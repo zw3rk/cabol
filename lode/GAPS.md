@@ -1,3 +1,31 @@
+## 2026-11-14 CABOL datum-less spends — slice limitation closed (lane 95)
+
+- **RESOLVED (lane 95, commit `3678856c9`; user decision 2026-11-13
+  "ignorers accept, readers reject").** `generate_v3_preamble`'s
+  Spending arm ran `validate_constr` over the V3 `Maybe Datum`
+  against `Just` for every SPENDING program whose LINKAGE
+  script-info group is untagged — added in `bd5981404` as a slice
+  limitation ("keeps Nothing unsupported in this slice"), pinned by
+  `test/test_v3_preamble.ml` "Nothing datum" `assert_reject` — so a
+  datum-ignoring program (CABOL range fixture,
+  `test/contracts/blaster_range_accepts_theorem_test.cabol`; CABOL
+  FC00 port with `SPEND-DATUM FILLER`) rejected a ledger-valid
+  datum-less spend (`SpendingScript TxOutRef (Maybe Datum)`,
+  `Constr 1 []`, CIP-69) that PasCard, AdaBasic, Karda, and CardaLog
+  all accept. Now: an untagged SPENDING program that never reads its
+  datum (no datum LINKAGE reference in the lowered body on any path,
+  no datum-root presence probe; a FILLER-only datum group is not a
+  read) accepts both Just and Nothing, while a program that reads a
+  datum field still rejects Nothing fail-closed with the named check
+  (`S-02A: Spending datum is not Just` kept). Malformed Maybe shapes
+  still reject with the named `S-02A` checks at every level; the
+  tagged M4 walker path is unchanged. Pinned by the converted
+  "Nothing datum" `assert_accept` plus a reader twin that keeps
+  `assert_reject`, both at default and `-O1`.
+- Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
+  ignorers accept) and the lane 93 survey
+  (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use

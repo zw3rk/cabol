@@ -2236,3 +2236,30 @@ Lane-37 runtime semantics (same user decision, lane 37, 2026-10-27): a `STRING` 
 **CBL-85 — MOVE of a `USAGE DATA` value into a group is a located compile error on the Cardano target (lane 72 r2, 2026-11-11; lane 76, 2026-11-11).** User decision 2026-11-11: a `MOVE` of a `USAGE DATA` value (a scalar or table-element source, `LINKAGE` or `WORKING-STORAGE`, qualified or not) into a group item has no defined landing — before, the scalar form compiled as a silent no-op (the members kept their `VALUE` defaults) and the element form faulted at run time — so it is refused at the `MOVE` statement, e.g. `prog.cabol:24:12: error: [CBL-85] cannot MOVE a USAGE DATA value into the group GD; MOVE it into a USAGE DATA item or a PIC field.` The same refusal covers every other source that denotes a Data value (lane 76): a live `SELECT`-bound name (including `UTXO-REFERENCE` binds, which hold a `TxOutRef` Data term), a `MAP-OF ... TO DATA` iteration binder, an `EVALUATE MATCHING` arm bind holding raw Data, a `CALL ... RETURNING` name registered Data-bound, a `SCRIPT-PARAMETERS` name, and a `FUNCTION` result of Data type (`I-DATA`, `B-DATA`, `LIST-DATA`, `CONSTR-DATA`, `HEAD-LIST`, `TAIL-LIST`), and the preamble-bound `CURRENT-SPENDING-UTXO` under Spending (a `TxOutRef` Data term; `CURRENT-POLICY-ID` is a bytestring, not Data). The refusal fires on both the pasted and the shared-`PERFORM` path at the default and zero call budgets. For `USAGE DATA` sources, `MOVE` is defined as follows: into a `USAGE DATA` item the value copies raw; into a `PIC` item it converts by the destination `PIC` (the transaction faults when the Data is of another kind, with the destination-`PIC` head); into a group it is this refusal. A `USAGE DATA` leaf under a static `OCCURS` group reads raw Data like an own-`OCCURS` table leaf. Writing into a `USAGE DATA` table element takes the write's kind (lane 76): a bytes write is stored as bytes Data (`bData`), an integer as integer Data (`iData`), and an already-Data value is stored raw — a bytes write no longer faults `Expected integer`. Still legal: a `MOVE` of a group into a `USAGE DATA` item, a group-to-group `MOVE`, and every `MOVE` whose destination is a `USAGE DATA` item or a `PIC` field. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply (same gate as CBL-57): the Midnight route behaves exactly as before. Regression: test/reg_CBL85_move_data_to_group.ml (CBL-85 refusal cells with message and line:col per source form at default and budget 0, pasted and shared, lane-76 binder/FUNCTION/CALL refusals with non-group-destination accepts, DATA-element write-kind value cells with static and dynamic subscripts and malformed twins, plus the kept lane-72 Data-to-Data accepts, PIC conversions, malformed twins, and nested-leaf value cells).
 
 **DON'T** — `MOVE DN(2) TO GD.` with `20 DN USAGE DATA OCCURS 3 TIMES` and `01 GD.` holding `05 GA PIC 9(5)` / `05 GB PIC X(3)`: it is refused with CBL-85 at the `MOVE` statement instead of faulting at run time (element) or silently keeping the member defaults (scalar); MOVE the value into a `USAGE DATA` item or a `PIC` field.
+
+## Lane 95 addendum (2026-11-14): datum-less spends for datum-ignoring programs
+
+User decision 2026-11-13 ("ignorers accept, readers reject"),
+implemented in `src/cps/transform.ml` (`generate_v3_preamble`'s Spending
+arm plus its helpers, commit `3678856c9`), pinned by
+`test/test_v3_preamble.ml` ("spending datum Nothing: ignorers accept,
+readers reject") and pluc cells at default, `-O1`, and `-O0`.
+
+The F2 table above (row 3: "the S-02A preamble requires Just — Nothing
+fails the script before the body") now holds only for programs that
+read the datum. An untagged SPENDING program that never reads its
+datum accepts a ledger-valid spend whose V3 ScriptInfo datum is
+Nothing (`Constr 1 []`, CIP-69); a program that reads a datum field
+still requires Just, fail-closed with the named
+`S-02A: Spending datum is not Just` check. "Reads the datum" means the
+lowered body references the datum variable (any datum LINKAGE
+item/child or FUNCTION read, on any path including PERFORMed
+paragraphs) or probes the datum root's presence; a FILLER-only datum
+group is not a read. Malformed Maybe shapes (wrong Data kind, a tag
+other than Just/Nothing, wrong field count) still reject with the
+named `S-02A` checks at every level. The tagged M4 walker path is
+unchanged (OPTIONAL children already accept Nothing; non-optional
+children pin their declared shape). This matches the recorded family
+behavior (PasCard, AdaBasic, Karda, CardaLog accept datum-less spends
+for datum-ignoring programs) and `lode/GAPS.md` ox-alpha R-1/R-2
+(2026-08-23).
