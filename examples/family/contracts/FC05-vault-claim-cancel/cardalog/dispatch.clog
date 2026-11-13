@@ -15,33 +15,43 @@
 :- predicate(cancel_tag/1).
 :- argument(cancel_tag/1, 1, integer, in).
 :- determinism(cancel_tag/1, semidet).
-:- predicate(selected_claim/1).
-:- argument(selected_claim/1, 1, integer, out).
-:- determinism(selected_claim/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
+:- predicate(selected_claim/2).
+:- argument(selected_claim/2, 1, integer, out).
+:- argument(selected_claim/2, 2, redeemer, in).
+:- determinism(selected_claim/2, semidet).
+:- predicate(selected_cancel/2).
+:- argument(selected_cancel/2, 1, integer, out).
+:- argument(selected_cancel/2, 2, redeemer, in).
+:- determinism(selected_cancel/2, semidet).
+:- predicate(has_redeemer_fields/1).
+:- argument(has_redeemer_fields/1, 1, redeemer, in).
+:- determinism(has_redeemer_fields/1, semidet).
 
 claim_tag(0).
 cancel_tag(1).
 
-selected_claim(Action) :-
-    tx_redeemer_constr(Action),
-    claim_tag(Action).
+has_redeemer_fields(Redeemer) :-
+    redeemer_field_value(Redeemer, 0, _).
 
-selected_cancel(Action) :-
+selected_claim(Action, Redeemer) :-
     tx_redeemer_constr(Action),
-    cancel_tag(Action).
+    claim_tag(Action),
+    not(has_redeemer_fields(Redeemer)).
+
+selected_cancel(Action, Redeemer) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action),
+    not(has_redeemer_fields(Redeemer)).
 
 vault(
     script_context(
         TxInfo,
-        _Redeemer,
+        Redeemer,
         spending_script(_TxOutRef,
                         just(vault_datum(Beneficiary, _Custodian, Deadline, Minimum)))
     )
 ) :-
-    selected_claim(_Action),
+    selected_claim(_Action, Redeemer),
     tx_signer(TxInfo, Beneficiary),
     sum(tx_output(Beneficiary, Amount), Amount, Paid),
     Paid >= Minimum,
@@ -51,10 +61,10 @@ vault(
 vault(
     script_context(
         TxInfo,
-        _Redeemer,
+        Redeemer,
         spending_script(_TxOutRef,
                         just(vault_datum(_Beneficiary, Custodian, _Deadline, _Minimum)))
     )
 ) :-
-    selected_cancel(_Action),
+    selected_cancel(_Action, Redeemer),
     tx_signer(TxInfo, Custodian).

@@ -329,6 +329,18 @@ tx_validity_strict_after(Fence) :-
 :- determinism(redeemer_constr_tag/2, semidet).
 :- primitive(redeemer_constr_tag/2, data_constr_tag).
 
+% Field existence on the redeemer, redeemer-typed end to end (lane 91):
+% the tag-only redeemer_constr_tag cannot see payloads, so locked
+% dispatches enforce exact nullary tags through this. The value column
+% is datum-typed (RData: no tag check), so a payload of any shape
+% counts as present and the dispatch rejects it fail-closed.
+:- predicate(redeemer_field_value/3).
+:- argument(redeemer_field_value/3, 1, redeemer, in).
+:- argument(redeemer_field_value/3, 2, integer, in).
+:- argument(redeemer_field_value/3, 3, datum, out).
+:- determinism(redeemer_field_value/3, semidet).
+:- primitive(redeemer_field_value/3, data_constr_field).
+
 :- predicate(context_redeemer/2).
 :- argument(context_redeemer/2, 1, script_context, in).
 :- argument(context_redeemer/2, 2, redeemer, out).

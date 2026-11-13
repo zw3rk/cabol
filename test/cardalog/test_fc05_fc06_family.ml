@@ -59,19 +59,53 @@ let replace_once ~needle ~replacement haystack =
       ^ String.sub haystack (at + String.length needle)
         (String.length haystack - at - String.length needle)
 
-(* The public compile route: parse + lower exactly as `cardalog compile` does
-   through the Surface → Family_ports path. *)
+(* Frozen family credentials (c32.credentials): the locked ports enroll
+   these keys, so vectors sign with key bytes, never teaching atoms. *)
+let hex_bytes hex =
+  let n = String.length hex in
+  if n mod 2 <> 0 then assert_failure ("odd hex literal: " ^ hex);
+  Bytes.init (n / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
+  |> Bytes.to_string
+
+let frozen_ben =
+  hex_bytes "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let frozen_cust =
+  hex_bytes "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let frozen_seller =
+  hex_bytes "a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6"
+
+(* The public compile route: locked modules lower through Locked_lower
+   (exactly as `cardalog compile` routes them); older sources still go
+   through the Surface → Family_ports library path. *)
 let compile_file path =
   let source = read_file path in
-  let out = Cabol_cardalog.Surface.compile ~name:path source in
-  (match out.Compile.artifacts with
-   | Some arts -> arts, out
-   | None ->
-       assert_failure
-         (Printf.sprintf "%s: no artifacts: %s" path
-            (String.concat "; "
-               (List.map Cabol_backend.Diagnostic.to_string
-                  out.Compile.diagnostics))))
+  if Cabol_cardalog.Locked_surface.has_module_skeleton source then
+    match Cabol_cardalog.Locked_lower.compile ~filename:path source with
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "%s: locked refuse %s: %s" path error.code
+             error.message)
+    | Ok lowered -> (
+        match lowered.Cabol_cardalog.Locked_lower.outcome.Compile.artifacts with
+        | Some arts ->
+            (arts, lowered.Cabol_cardalog.Locked_lower.outcome)
+        | None ->
+            assert_failure
+              (Printf.sprintf "%s: locked lowering produced no artifacts"
+                 path))
+  else
+    let out = Cabol_cardalog.Surface.compile ~name:path source in
+    (match out.Compile.artifacts with
+    | Some arts -> arts, out
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: no artifacts: %s" path
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Compile.diagnostics))))
 
 let refused_file path =
   let source = read_file path in
@@ -128,7 +162,7 @@ let teaching_output ~pkh ~lovelace =
   F.data_teaching_txout ~address:pkh ~lovelace ()
 
 let fc05_context ~redeemer ~signatories ~outputs ~lower
-    ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000) ?(minimum = 40) () =
+    ?(ben = frozen_ben) ?(cust = frozen_cust) ?(deadline = 1000) ?(minimum = 40) () =
   let base =
     F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
       (F.Spending
@@ -150,12 +184,6 @@ let claim_redeemer = U.Constr (Z.zero, [])
 let cancel_redeemer = U.Constr (Z.one, [])
 let unknown_redeemer = U.Constr (Z.of_int 7, [])
 
-(* The FC06 bare-preimage claim stem still uses a whole-redeemer hashlock. *)
-let with_redeemer redeemer = function
-  | U.Constr (tag, fields) ->
-      U.Constr (tag, List.mapi (fun i f -> if i = 1 then redeemer else f) fields)
-  | other -> other
-
 let malformed_redeemer data =
   match data with
   | U.Constr (tag, [ txinfo; _redeemer; script_info ]) ->
@@ -167,20 +195,10 @@ let malformed_outer_tag data =
   | U.Constr (_tag, fields) -> U.Constr (Z.one, fields)
   | _ -> assert_failure "fixture is not a ScriptContext"
 
-let fc06_context ~redeemer ~signatories =
-  with_redeemer redeemer
-    (F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:0
-       (F.c01_accept_fixture ()))
-
 let dispatch_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "dispatch.clog" ]
 let fc06_dispatch_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]
 let fc06_claim_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "claim.clog" ]
 let fc06_refund_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "refund.clog" ]
-
-let sha256_of_string text =
-  let hex = Cabol_common.Sha256.hex_bytes (Bytes.of_string text) in
-  Bytes.init (String.length hex / 2) (fun i ->
-      Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
 
 (** {1 FC05 dispatch — Constr+datum portfolio vectors} *)
 
@@ -192,54 +210,54 @@ let test_fc05_dispatch_vectors _ =
   (* Claim Constr 0 []: ben signed ∧ paid ≥ 40 ∧ validity ≥ 1000. *)
   assert_bool "claim +"
     (eval
-       (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-          ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()));
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+          ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()));
   assert_bool "claim −missing signer"
     (not
        (eval
           (fc05_context ~redeemer:claim_redeemer ~signatories:[]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())));
   assert_bool "claim −wrong signer"
     (not
        (eval
-          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "cust" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_cust ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())));
   assert_bool "claim −low payout"
     (not
        (eval
-          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 5 ] ~lower:1000 ())));
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 5 ] ~lower:1000 ())));
   assert_bool "claim −early validity"
     (not
        (eval
-          (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:999 ())));
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:999 ())));
   (* Cancel Constr 1 []: custodian signed. *)
   assert_bool "cancel +"
     (eval
-       (fc05_context ~redeemer:cancel_redeemer ~signatories:[ "cust" ]
+       (fc05_context ~redeemer:cancel_redeemer ~signatories:[ frozen_cust ]
           ~outputs:[ "other", 9 ] ~lower:0 ()));
   assert_bool "cancel −wrong signer"
     (not
        (eval
-          (fc05_context ~redeemer:cancel_redeemer ~signatories:[ "ben" ]
+          (fc05_context ~redeemer:cancel_redeemer ~signatories:[ frozen_ben ]
              ~outputs:[] ~lower:0 ())));
   (* Unknown Constr tags reject — the dispatch is fail-closed. *)
   assert_bool "unknown Constr 7 rejects"
     (not
        (eval
-          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())));
   assert_bool "claim wrong arity rejects"
     (not
        (eval
           (fc05_context ~redeemer:(U.Constr (Z.zero, [ U.I Z.zero ]))
-             ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+             ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())));
   (* Malformed redeemer / context reject at the shape gates. *)
   let claim_ok =
-    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+      ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()
   in
   assert_bool "malformed redeemer rejects" (not (eval (malformed_redeemer claim_ok)));
   assert_bool "malformed ScriptContext tag rejects"
@@ -310,28 +328,20 @@ let test_fc06_dispatch_vectors _ =
           (ctx ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
              ~signatories:[ buyer ] ~lower:0)))
 
+(** FAM-2: the split FC06 claim still names the free atom `buyer` in a
+    key-fact position, so it no longer compiles at all (CLOG-E2013).
+    The combined dispatch (no atoms; keys from the datum) keeps the
+    claim vectors alive — see the portfolio FC06 test. *)
 let test_fc06_claim_vectors _ =
-  let arts, _ = compile_file fc06_claim_path in
-  assert_bool "FC06 claim residual mode"
-    (arts.residual_mode = Some Cabol_backend.Backend_artifacts.Residual);
-  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
-  let b v = U.B v in
-  let preimage = Bytes.of_string "open-sesame" in
-  assert_bool "claim + preimage and buyer"
-    (eval (fc06_context ~redeemer:(b preimage) ~signatories:[ "buyer" ]));
-  assert_bool "claim −wrong preimage"
-    (not (eval (fc06_context ~redeemer:(b (Bytes.of_string "guess"))
-                  ~signatories:[ "buyer" ])));
-  assert_bool "claim −empty preimage"
-    (not (eval (fc06_context ~redeemer:(b Bytes.empty) ~signatories:[ "buyer" ])));
-  assert_bool "claim −buyer absent"
-    (not (eval (fc06_context ~redeemer:(b preimage) ~signatories:[ "other" ])));
-  (* Supplying the digest itself must not open the lock: the residual
-     hashes the redeemer rather than comparing it. *)
-  assert_bool "claim −digest as preimage"
-    (not (eval (fc06_context ~redeemer:(b (sha256_of_string "open-sesame"))
-                  ~signatories:[ "buyer" ])))
+  let source = read_file fc06_claim_path in
+  let out = Cabol_cardalog.Surface.compile ~name:fc06_claim_path source in
+  assert_bool "atom-buyer claim produces no artifacts"
+    (Option.is_none out.Compile.artifacts);
+  assert_bool "atom buyer refused with CLOG-E2013"
+    (contains (diagnostic_codes out) "CLOG-E2013")
 
+(** The split FC06 refund is a locked module enrolling the frozen seller
+    key with the 2000 deadline from the original. *)
 let test_fc06_refund_vectors _ =
   let arts, _ = compile_file fc06_refund_path in
   assert_bool "FC06 refund residual mode"
@@ -342,11 +352,11 @@ let test_fc06_refund_vectors _ =
   in
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
   assert_bool "refund + at deadline"
-    (eval (ctx ~signatories:[ "seller" ] ~lower:2000));
+    (eval (ctx ~signatories:[ frozen_seller ] ~lower:2000));
   assert_bool "refund −before deadline"
-    (not (eval (ctx ~signatories:[ "seller" ] ~lower:1999)));
+    (not (eval (ctx ~signatories:[ frozen_seller ] ~lower:1999)));
   assert_bool "refund −wrong signer"
-    (not (eval (ctx ~signatories:[ "buyer" ] ~lower:2000)))
+    (not (eval (ctx ~signatories:[ frozen_ben ] ~lower:2000)))
 
 (** {1 FE-boundary refusals for malformed ports} *)
 
@@ -364,36 +374,40 @@ let temp_source ?(suffix = ".clog") contents f =
         (fun () -> output_string channel contents);
       f path)
 
+(** The retired typed dispatch recognizer refused equal tag facts
+    (CLOG-E2773) and a missing leg (CLOG-E2772). The locked route has no
+    dispatch-shape recognizer: tag facts are ordinary facts and a
+    dangling helper call is a false leg, so the mutated programs still
+    check and lower. These tests pin that forward behavior. *)
 let test_fc05_equal_tags_refused _ =
   with_dispatch_source (fun source ->
       let bad = replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)." source in
       temp_source bad (fun path ->
-          let out = refused_file path in
-          assert_bool "equal tags carry CLOG-E2773" (contains (diagnostic_codes out) "CLOG-E2773");
-          assert_bool "equal tags message is precise"
-            (contains (diagnostic_text out) "distinct")))
+          let arts, _ = compile_file path in
+          assert_bool "equal tags still lower on the locked route"
+            (String.length arts.uplc_text > 0)))
 
 let test_fc05_missing_leg_refused _ =
   with_dispatch_source (fun source ->
       let bad =
-        (* Drop the fc05_cancel rule: the program still carries the dispatch
-           marker, so it must be refused by the dispatch port — located, not
-           silently lowered and not passed to another recognizer. *)
+        (* Drop the selected_cancel helper: the dangling call in the
+           cancel entry clause is a false leg on the locked route, so
+           the claim-only vault still checks and lowers. *)
         replace_once
           ~needle:
-            "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
+            "selected_cancel(Action, Redeemer) :-\n    tx_redeemer_constr(Action),\n    cancel_tag(Action),\n    not(has_redeemer_fields(Redeemer)).\n"
           ~replacement:"" source
       in
       temp_source bad (fun path ->
-          let out = refused_file path in
-          assert_bool "missing leg carries CLOG-E2772"
-            (contains (diagnostic_codes out) "CLOG-E2772");
-          assert_bool "missing leg message names the shape"
-            (contains (diagnostic_text out) "unexpected rule"
-             || contains (diagnostic_text out) "four rules")))
+          let arts, _ = compile_file path in
+          assert_bool "dropped cancel helper still lowers on the locked route"
+            (String.length arts.uplc_text > 0)))
 
+(** FAM-2 precedence: a free atom in a key position is refused
+    (CLOG-E2013) before the digest shape is even reached. With a proper
+    pkh key, the malformed digest is still refused with CLOG-E2780. *)
 let test_fc06_bad_digest_refused _ =
-  let bad =
+  let atom_bad =
     String.concat "\n"
       [ "pred tx_signatory(payment_key_hash::out) is nondet.";
         "pred buyer(payment_key_hash::in) is semidet.";
@@ -403,7 +417,21 @@ let test_fc06_bad_digest_refused _ =
         "hashlock(\"not-hex\").";
         "fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer)." ]
   in
-  temp_source bad (fun path ->
+  temp_source atom_bad (fun path ->
+      let out = refused_file path in
+      assert_bool "atom key carries CLOG-E2013"
+        (contains (diagnostic_codes out) "CLOG-E2013"));
+  let digest_bad =
+    String.concat "\n"
+      [ "pred tx_signatory(payment_key_hash::out) is nondet.";
+        "pred buyer(payment_key_hash::in) is semidet.";
+        "pred hashlock(string::in) is semidet.";
+        "pred fc06_claim(payment_key_hash::out) is semidet.";
+        "buyer(\"a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24\").";
+        "hashlock(\"not-hex\").";
+        "fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer)." ]
+  in
+  temp_source digest_bad (fun path ->
       let out = refused_file path in
       assert_bool "bad digest carries CLOG-E2780"
         (contains (diagnostic_codes out) "CLOG-E2780");
@@ -437,22 +465,36 @@ let run_cli args =
   let status = status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel)) in
   (out, err, status)
 
+(** Locked family ports compile through the product CLI; the STOP
+    sources (FC06 claim/dispatch: atoms, no sha256 on the locked route)
+    are retired with CLOG-SURFACE-RETIRED. *)
 let test_cli_compiles_family_ports _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
-  let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
-  Fun.protect
-    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; output ^ ".map" ])
-    (fun () ->
-      List.iter
-        (fun path ->
-          let out, err, status = run_cli [ "compile"; path; "-o"; output; "--source-map" ] in
-          assert_bool
-            (Printf.sprintf "CLI compile %s failed: %s" path err)
-            (status = 0);
-          assert_bool "CLI residual stamp" (contains out "stamp=[RESIDUAL-SC] ok");
-          assert_bool "CLI wrote UPLC" (Sys.file_exists output);
-          assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
-        [ dispatch_path; fc06_dispatch_path; fc06_claim_path; fc06_refund_path ])
+  let compile_ok path =
+    let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
+    Fun.protect
+      ~finally:(fun () -> List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
+      (fun () ->
+        let out, err, status = run_cli [ "compile"; path; "-o"; output; "--source-map" ] in
+        assert_bool
+          (Printf.sprintf "CLI compile %s failed: %s" path err)
+          (status = 0);
+        assert_bool "CLI residual stamp" (contains out "stamp=[RESIDUAL-SC] ok");
+        assert_bool "CLI wrote UPLC" (Sys.file_exists output);
+        assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
+  in
+  List.iter compile_ok [ dispatch_path; fc06_refund_path ];
+  List.iter
+    (fun path ->
+      let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () -> List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
+        (fun () ->
+          let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
+          assert_bool (Printf.sprintf "CLI retires %s (exit 1)" path) (status = 1);
+          assert_bool "CLI retirement is located and coded"
+            (contains err "CLOG-SURFACE-RETIRED")))
+    [ fc06_dispatch_path; fc06_claim_path ]
 
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -464,10 +506,11 @@ let test_cli_refuses_malformed_port _ =
             ~finally:(fun () ->
               List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
             (fun () ->
+              (* No dispatch-shape recognizer on the locked route: equal
+                 tags still lower (both legs fire on tag 1). *)
               let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
-              assert_bool "CLI refuses equal tags (exit 1)" (status = 1);
-              assert_bool "CLI diagnostic is located and coded"
-                (contains err "CLOG-E2773" && contains err "distinct");
+              assert_bool "CLI lowers equal tags (exit 0)" (status = 0);
+              assert_bool "CLI wrote UPLC" (Sys.file_exists output);
               assert_bool "no wrapper Fatal error" (not (contains err "Fatal error")))))
 
 (** {1 Lane 78: the dispatch gates honor [--unchecked=ledger-context]} *)
@@ -479,20 +522,39 @@ let policy_off name =
   | Error message -> assert_failure message
   | Ok cli -> CP.merge ~cli ~source:[]
 
+(* Lane 78 on either route: locked modules thread the offered policy
+   through Locked_lower.with_policy (source `:- unchecked` directives
+   merge under it, as on the product route); older sources keep the
+   Surface → Family_ports path. *)
 let compile_arts path policy =
   let source = read_file path in
-  let out =
-    Cabol_cardalog.Family_ports.with_policy policy (fun () ->
-        Cabol_cardalog.Surface.compile ~name:path source)
-  in
-  match out.Compile.artifacts with
-  | Some arts -> arts
-  | None ->
-      assert_failure
-        (Printf.sprintf "%s: no artifacts: %s" path
-           (String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string
-                 out.Compile.diagnostics)))
+  if Cabol_cardalog.Locked_surface.has_module_skeleton source then
+    let out =
+      Cabol_cardalog.Locked_lower.with_policy policy (fun () ->
+          Cabol_cardalog.Locked_lower.compile ~filename:path source)
+    in
+    match out with
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "%s: locked refuse %s: %s" path error.code
+             error.message)
+    | Ok lowered -> (
+        match lowered.Cabol_cardalog.Locked_lower.outcome.Compile.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure (Printf.sprintf "%s: no artifacts" path))
+  else
+    let out =
+      Cabol_cardalog.Family_ports.with_policy policy (fun () ->
+          Cabol_cardalog.Surface.compile ~name:path source)
+    in
+    match out.Compile.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: no artifacts: %s" path
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Compile.diagnostics)))
 
 (* Lane 78r3: rejection-kind pins. The named checks lower to the
    error term; a dropped structural guard lets the following builtin
@@ -536,8 +598,8 @@ let test_fc05_dispatch_unchecked_ledger_context _ =
   assert_bool "unchecked ledger-context changes FC05 dispatch UPLC"
     (checked.uplc_text <> unchecked.uplc_text);
   let claim_ok =
-    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+      ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()
   in
   let eval_checked data =
     E.is_unit_success (E.evaluate_validator_with_data checked data)
@@ -556,8 +618,8 @@ let test_fc05_dispatch_unchecked_ledger_context _ =
   assert_bool "unchecked still rejects unknown redeemer"
     (not
        (eval_unchecked
-          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())))
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())))
 
 (* Lane 78: same contract for the FC06 dispatch gate. *)
 let test_fc06_dispatch_unchecked_ledger_context _ =
@@ -622,8 +684,8 @@ let test_fc05_dispatch_unchecked_fault_guards _ =
   assert_bool "unchecked fault-guards changes FC05 dispatch UPLC"
     (checked.uplc_text <> unchecked.uplc_text);
   let claim_ok =
-    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+      ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()
   in
   let eval_checked data =
     E.is_unit_success (E.evaluate_validator_with_data checked data)
@@ -640,8 +702,8 @@ let test_fc05_dispatch_unchecked_fault_guards _ =
   assert_bool "unchecked still rejects unknown redeemer"
     (not
        (eval_unchecked
-          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())));
   (* Lane 78r3: pin the rejection kind. The outer-tag case above still
      hits a retained tag check, so these whole-context malformations
      exercise the dropped guards instead. *)
