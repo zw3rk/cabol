@@ -263,6 +263,42 @@ let run_compile ?environment ~source output =
         stdout = read stdout_path;
         stderr = read stderr_path })
 
+(** Contained pluc flat encode — mirrors [karda_main.pluc_flat_encode] for
+    blueprint compiledCode identity against published pretty bytes. Shared
+    with enrolled-bounds suites; keep it while they alias this module. *)
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  let module Pluc = Cabol_backend.Pluc_process in
+  if String.length uplc_text > Pluc.max_input_bytes then
+    Error
+      (Printf.sprintf "pluc flat encode input exceeds %d-byte cap"
+         Pluc.max_input_bytes)
+  else
+    Pluc.with_temp_files ~prefix:"karda_suite_bp_" (fun input _output ->
+        match Pluc.try_write_text input uplc_text with
+        | Error _ as error -> error
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited 0 ->
+                    Error "pluc flat encode produced empty output"
+                | Pluc.Exited code ->
+                    Error (Printf.sprintf "pluc flat encode exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error
+                      (Printf.sprintf
+                         "pluc flat encode was killed by signal %d" signal))))
+
 let assert_nonempty label path =
   assert_bool (label ^ " exists") (Sys.file_exists path);
   assert_bool (label ^ " is a regular file") (not (Sys.is_directory path));
