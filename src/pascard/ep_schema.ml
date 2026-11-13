@@ -45,6 +45,8 @@ type leg =
       interval : interval;
     }
   | Value_paid of { outputs_field : int; outputs_field_name : string }
+  | Mints_one of { mint_field : int; mint_field_name : string }
+  | Authority_spent of { inputs_field : int; inputs_field_name : string }
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -426,6 +428,41 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                 slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.outputs))
+  | Ep_prim.Mints_exactly_one, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.mint ->
+          Ok (Mints_one { mint_field = index; mint_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data mint field at \
+                TxInfo index %d (the shared mint walk projects that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.mint))
+  | Ep_prim.Authority_spent, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.inputs ->
+          Ok
+            (Authority_spent
+               { inputs_field = index; inputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data inputs field \
+                at TxInfo index %d (the shared authority walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.inputs))
   | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
       match tx_field_index field with
       | None ->

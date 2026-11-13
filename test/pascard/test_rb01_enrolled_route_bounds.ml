@@ -709,6 +709,15 @@ let test_fc00_has_no_dummy_walk _ =
 
 (* —— FC03 `bounded N` is an author cap; N < 1 is PASC-P5-E010 —— *)
 
+let has_substring hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  n <> 0 && go 0
+
 let replace_first source needle replacement =
   let rec find index =
     if index + String.length needle > String.length source then None
@@ -797,11 +806,16 @@ let purpose_mutation (id, rel, _) =
   if Ep.is_locked_surface source then (
     (* Locked states its purpose through the ScriptInfo cast; a purpose
        line is refused at parse (E002) and an unknown script type is
-       refused at unit resolution (E005). *)
+       refused at unit resolution (E005). Minting ports cast to
+       MintingScript instead of SpendingScript. *)
     assert_refused (id ^ "/purpose-line") (source ^ "\npurpose withdrawing\n");
+    let anchor =
+      if has_substring source "PlutusV3.SpendingScript" then
+        "PlutusV3.SpendingScript"
+      else "PlutusV3.MintingScript"
+    in
     assert_refused (id ^ "/unknown-script")
-      (replace_first source "PlutusV3.SpendingScript"
-         "PlutusV3.NoSuchScript"))
+      (replace_first source anchor "PlutusV3.NoSuchScript"))
   else
     let mutated =
       match id with

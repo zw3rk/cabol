@@ -63,6 +63,18 @@ type bool_expr =
       outputs_field_name : string;
       at : span;
     }
+  | E_mints_one of {
+      mint_field : int;
+      mint_field_name : string;
+      at : span;
+    }
+  | E_authority of {
+      txid : string;
+      index : int;
+      inputs_field : int;
+      inputs_field_name : string;
+      at : span;
+    }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -393,6 +405,21 @@ let operand_why = function
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
   | _ -> ""
 
+(* A 64-hex authority TxId decodes to 32 bytes; any other length
+   passes through raw. Mirrors the older route's
+   [normalize_source_txid]. *)
+let decode_authority_txid (value : string) : (string, string) result =
+  if String.length value <> 64 then Ok value
+  else
+    match Cabol_backend.Residual_line_dsl.decode_hex value with
+    | Some bytes -> Ok (Bytes.to_string bytes)
+    | None ->
+        Error
+          (Printf.sprintf
+             "the authority TxId %S is 64 characters but not hexadecimal: a \
+              64-character TxId is 64 hex characters (32 bytes)"
+             value)
+
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
     (bool_expr, error) result =
   match Ep_schema.find_predicate scope.schema name.text with
@@ -421,6 +448,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           [ canon tx; canon leg.range_field_name ]
                       | Ep_schema.Value_paid _ ->
                           failwith "value leg takes 3 operands"
+                      | Ep_schema.Mints_one _ ->
+                          failwith "mint leg takes 1 operand"
+                      | Ep_schema.Authority_spent _ ->
+                          failwith "authority leg takes 3 operands"
                     in
                     match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
@@ -461,7 +492,11 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                        "'%s' needs an integer-time operand%s"
                                        name.text (operand_why operand))
                             | Ep_schema.Value_paid _ ->
-                                failwith "value leg takes 3 operands")))
+                                failwith "value leg takes 3 operands"
+                            | Ep_schema.Mints_one _ ->
+                                failwith "mint leg takes 1 operand"
+                            | Ep_schema.Authority_spent _ ->
+                                failwith "authority leg takes 3 operands")))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -518,6 +553,95 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                                outputs_field_name;
                                                at;
                                              })))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Mints_one { mint_field; mint_field_name } -> (
+            (* Capability 4: the exactly-one leg reads only the
+               transaction; the shared mint walk finds the running
+               script's own policy (from ScriptInfo) in the mint Value
+               and accepts exactly one token of quantity one. *)
+            match args with
+            | [ a0 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () ->
+                        Ok
+                          (E_mints_one
+                             { mint_field; mint_field_name; at }))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Authority_spent { inputs_field; inputs_field_name } -> (
+            (* Capability 4: the authority leg reads the TxId as a
+               quoted literal and the index as an integer literal or
+               const, like the older route's authority leg (which
+               admits only literals and declared constants). A 64-hex
+               literal decodes to the 32-byte TxId; a 64-character
+               non-hex literal is refused; any other length passes
+               through raw — the same rule as the older route's
+               [normalize_source_txid]. The index must fit the backend
+               integer (the older route's finite-index rule). *)
+            match args with
+            | [ a0; a1; a2 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match a1 with
+                        | Str { value; at = tx_at } -> (
+                            match decode_authority_txid value with
+                            | Error detail ->
+                                err "PASC-EP-E008" tx_at detail
+                            | Ok txid -> (
+                                match check_value_operand scope a2 with
+                                | Error _ as e -> e
+                                | Ok index_operand -> (
+                                    match index_operand with
+                                    | O_lit n | O_const_int n ->
+                                        if not (Z.fits_int n) then
+                                          err "PASC-EP-E008" (expr_at a2)
+                                            (Printf.sprintf
+                                               "'%s' needs an authority \
+                                                index that fits the backend \
+                                                integer"
+                                               name.text)
+                                        else
+                                          Ok
+                                            (E_authority
+                                               {
+                                                 txid;
+                                                 index = Z.to_int n;
+                                                 inputs_field;
+                                                 inputs_field_name;
+                                                 at;
+                                               })
+                                    | _ ->
+                                        err "PASC-EP-E008" (expr_at a2)
+                                          (Printf.sprintf
+                                             "'%s' needs an integer-literal \
+                                              authority index%s"
+                                             name.text
+                                             (operand_why index_operand)))))
+                        | _ ->
+                            err "PASC-EP-E008" (expr_at a1)
+                              (Printf.sprintf
+                                 "'%s' needs a quoted authority TxId \
+                                  literal (64 hex characters)"
+                                 name.text)))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

@@ -670,7 +670,7 @@ let test_fc04_exact_hex_public_route _ =
   let src = read_file fc04_port_path in
   assert_bool "port carries authority TxId hex" (includes src authority_txid_hex);
   assert_bool "port uses exact AuthoritySpent spelling"
-    (includes src ("AuthoritySpent(\"" ^ authority_txid_hex ^ "\", 0)"));
+    (includes src ("AuthoritySpent(ctx.TxInfo, '" ^ authority_txid_hex ^ "', 0)"));
   assert_bool "port has no auth-tx teaching token"
     (not (includes src "auth-tx"));
   let arts = assert_public_arts ~label:"FC04" src in

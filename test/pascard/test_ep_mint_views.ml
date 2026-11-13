@@ -1,0 +1,592 @@
+(* EP-PASCARD capability 4 — mint views (FAM-1 parity row 4).
+   Locked [require(AuthoritySpent(ctx.TxInfo, '<64-hex>', 0));] and
+   [require(MintsExactlyOne(ctx.TxInfo));] reuse the shared backend's
+   mint walks through their leaf seam: the fragments project
+   mint/inputs themselves from the context variable and read the
+   running script's own policy from ScriptInfo, with the same
+   exactly-one/dedup shape the older routes use (serialized-identical
+   inputs count once; a second own-policy entry rejects; the
+   Guard_minting purpose check fails closed). The authority TxId and
+   index are compile-time like the older route (literals and declared
+   constants only): a 64-hex literal decodes to the 32-byte TxId, a
+   64-character non-hex literal is refused, any other length passes
+   through raw — the older route's [normalize_source_txid] rule; the
+   index must fit the backend integer (the older route's finite-index
+   rule). Like [case] (capability 1) and the value leg (capability 3)
+   the mint legs are terminal: mismatch and malformed shapes reject
+   without running the [fail] continuation, so mint legs under
+   connectives stay fail-closed (the older routes have no boolean
+   connectives over legs — every old leg is terminal too).
+   Tests (cells, all through the pinned pluc under direnv):
+   + mint_accepts_battery — the locked FC04-stem shape accepts the
+     one-shot mint and rejects two-tokens / quantity-two /
+     absent-own-policy / authority-absent / authority-twice /
+     authority-wrong-index, and ignores a foreign policy minting
+     alongside (default, -O1).
+   + mint_twin_agrees — the older-route twin (the verbatim FC04 port)
+     shows identical verdicts on the whole battery at default and
+     -O1.
+   + mint_malformed_and_purpose — a malformed mint Value and a
+     spending ScriptInfo reject on both routes (fail closed).
+   + mint_spending_gate — mint legs under a locked SpendingScript cast
+     compile but reject at runtime (fail closed); the older route
+     refuses the same shape at compile time (PASC-E2330), pinned.
+   + mint_or_terminal — an or-left mint leg stays fail-closed: a
+     mismatching mint with a satisfied right branch still rejects.
+   − mint_refusals — located checker refusals (E008, E2330 on the old
+     route), no artifact.
+   R mint_exemplar — the enrolled FC04 port rewrite agrees with the
+     verbatim original on the battery (default, -O1). *)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+module Pv3 = Cabol_common.Plutus_v3
+
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let repo_path rel = Filename.concat workspace_root rel
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None -> failwith "PASCARD_PUBLIC_CLI unset — run via @test/pascard/runtest"
+
+let fc04_port_path =
+  repo_path
+    "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard"
+
+let contains hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+(* Compile [src] with the public CLI at [opt] ("" = default). Returns the
+   UPLC text on success, fails the test with the CLI diagnostics. *)
+let compile_cli ~label ~opt src =
+  let src_path = Filename.temp_file "ep_mint_src" ".pascard" in
+  let uplc_path = Filename.temp_file "ep_mint_uplc" ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let cmd =
+        Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
+          (if opt = "" then "" else "-O " ^ opt)
+          (Filename.quote src_path) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let log =
+        Fun.protect
+          ~finally:(fun () -> try ignore (Unix.close_process_in ic) with _ -> ())
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_channel buf ic 4096
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      if Sys.file_exists uplc_path then (
+        let uplc = read_file uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        uplc)
+      else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Refuse [src] at the public CLI; the stderr must carry [code]. *)
+let assert_cli_refuses ~label ~code src =
+  let src_path = Filename.temp_file "ep_mint_neg" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_mint_neg" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
+        (contains log ("[" ^ code ^ "]")))
+
+let run_pluc uplc_path arg =
+  assert_bool "pluc is required for mint cells"
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let out_path = Filename.temp_file "ep-mint-pluc" ".stdout" in
+  let err_path = Filename.temp_file "ep-mint-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      close_noerr out_fd;
+      close_noerr err_fd;
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let argv =
+        [| "pluc"; "--costs-stdout"; "--timeout"; "25"; uplc_path; "--arg"; arg |]
+      in
+      let pid = Unix.create_process "pluc" argv Unix.stdin out_fd err_fd in
+      close_noerr out_fd;
+      close_noerr err_fd;
+      let _, status = Unix.waitpid [] pid in
+      let code =
+        match status with
+        | Unix.WEXITED c -> c
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read_file out_path, read_file err_path))
+
+type verdict = Accept | Reject
+
+let classify label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains stdout "(con unit ())" then Accept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
+  else if contains blob "error term" || contains blob "Encountered error" then
+    Reject
+  else if contains blob "Type mismatch:" || contains blob "Evaluation error:" then
+    (* Machine fault: a malformed ledger shape fails closed on both
+       routes. *)
+    Reject
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let evaluate label uplc arg =
+  let uplc_path = Filename.temp_file "ep-mint-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
+let assert_verdict label expected actual =
+  let show = function Accept -> "accept" | Reject -> "reject" in
+  assert_equal ~msg:label ~printer:show expected actual
+
+(* ------------------------------------------------------------------ *)
+(* Subjects.                                                          *)
+(* ------------------------------------------------------------------ *)
+
+let txid_hex = String.make 64 '1'
+
+(* Locked FC04-stem shape: MintingScript cast + AuthoritySpent (quoted
+   64-hex TxId literal) + MintsExactlyOne. *)
+let locked_mint_src =
+  Printf.sprintf
+    {|program FamilyOneShotMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, '%s', 0));
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+
+(* Older-route twin: the verbatim FC04 port. *)
+let twin_mint_src =
+  Printf.sprintf
+    {|program FamilyOneShotMint;
+params Context
+purpose minting
+begin
+  require Context.Tx.AuthoritySpent("%s", 0);
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.
+|} txid_hex
+
+(* Older-route spending+mint shell: the older route refuses mint legs
+   under a spending purpose (PASC-E2330). *)
+let old_spending_mint_src =
+  Printf.sprintf
+    {|program SpendMint;
+params Context
+purpose spending
+begin
+  require Context.Tx.AuthoritySpent("%s", 0);
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.
+|} txid_hex
+
+(* Locked spending-gated mint shape: compiles (the checker leaves
+   purpose interplay to the fragment guards) but rejects at runtime
+   (fail closed). *)
+let locked_spending_src =
+  Printf.sprintf
+    {|program SpendMintLocked;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(AuthoritySpent(ctx.TxInfo, '%s', 0));
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+
+(* Locked or-left shape: pins the terminal fail-closed semantics (a
+   mismatching mint with a satisfied right branch still rejects). *)
+let locked_or_src ben_hex =
+  Printf.sprintf
+    {|program MintOr;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo) or SignedBy(ctx.TxInfo, ben));
+  accept
+end.|} ben_hex
+
+let neg_shell cond =
+  Printf.sprintf
+    {|program MintNeg;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(%s);
+  accept
+end.|} cond
+
+let neg_param_shell cond =
+  Printf.sprintf
+    {|program MintNegParam;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; ix: Integer;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(%s);
+  accept
+end.|} cond
+
+(* ------------------------------------------------------------------ *)
+(* Context battery.                                                   *)
+(* ------------------------------------------------------------------ *)
+
+let decode_hex_exact what hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> failwith (what ^ " is not hex")
+
+let policy = decode_hex_exact "FC04 policy" "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+let other_policy = decode_hex_exact "other policy" (String.make 56 'a')
+let authority = decode_hex_exact "FC04 authority" (String.make 64 '1')
+let other_txid = decode_hex_exact "other txid" (String.make 64 '2')
+let ben28 = String.make 28 'b'
+
+let minting_base ?(policy_hint = policy) () =
+  Fx.Minting
+    { Fx.currency_symbol = policy_hint; redeemer_int = 0; lovelace_have = 0;
+      lovelace_need = 0 }
+
+let mint_ctx ~entries ~input_refs =
+  Fx.to_script_context_data
+    ~mint:(Fx.data_mint_value entries) ~input_refs
+    (minting_base ())
+
+let good_entries = [ (policy, [ ("nft", 1) ]) ]
+let good_refs = [ (other_txid, 0); (authority, 0) ]
+
+let data_constr tag fields = U.Constr (Z.of_int tag, fields)
+
+(* Render Data the way pluc parses an applied constant (old syntax:
+   Constr/I/B/List/Map — see scripts/cost/contexts.py render_arg). *)
+let rec render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) -> Printf.sprintf "(%s, %s)" (render_data k) (render_data v))
+              pairs))
+
+let arg_of_data d = Printf.sprintf "(con data (%s))" (render_data d)
+
+let rec replace_at index value = function
+  | [] -> None
+  | _ :: rest when index = 0 -> Some (value :: rest)
+  | head :: rest -> (
+      match replace_at (index - 1) value rest with
+      | None -> None
+      | Some rest -> Some (head :: rest))
+
+let alter_txinfo_field field value = function
+  | U.Constr (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; purpose ]) -> (
+      match replace_at field value fields with
+      | Some fields ->
+          U.Constr
+            (context_tag, [ U.Constr (txinfo_tag, fields); redeemer; purpose ])
+      | None -> assert_failure "TxInfo field index out of range")
+  | _ -> assert_failure "fixture is not a ScriptContext Constr"
+
+let spending_base_ctx ~mint ~input_refs =
+  Fx.to_script_context_data ~mint:(Fx.data_mint_value mint)
+    ~input_refs
+    (Fx.Spending
+       { Fx.tx_id = "mint-spend"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+         datum_beneficiary = ben28 })
+
+(* (label, entries, input_refs, expected verdict). *)
+let battery =
+  [
+    ("one-shot", good_entries, good_refs, Accept);
+    ("two-tokens", [ (policy, [ ("nft", 1); ("x", 1) ]) ], good_refs, Reject);
+    ("quantity-two", [ (policy, [ ("nft", 2) ]) ], good_refs, Reject);
+    ( "absent-policy",
+      [ (other_policy, [ ("nft", 1) ]) ],
+      good_refs,
+      Reject );
+    ("authority-absent", good_entries, [ (other_txid, 0) ], Reject);
+    ( "authority-twice",
+      good_entries,
+      [ (authority, 0); (authority, 0) ],
+      Reject );
+    ("authority-wrong-index", good_entries, [ (authority, 1) ], Reject);
+    ( "foreign-policy",
+      [ (policy, [ ("nft", 1) ]); (other_policy, [ ("nft", 5) ]) ],
+      good_refs,
+      Accept );
+  ]
+
+let run_battery ~label uplc =
+  List.iter
+    (fun (name, entries, refs, want) ->
+      let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
+      assert_verdict (label ^ "/" ^ name) want
+        (evaluate (label ^ "/" ^ name) uplc arg))
+    battery
+
+(* ------------------------------------------------------------------ *)
+(* Cells.                                                             *)
+(* ------------------------------------------------------------------ *)
+
+let test_mint_accepts_battery _ =
+  let uplc_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
+  run_battery ~label:"locked/default" uplc_default;
+  let uplc_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
+  run_battery ~label:"locked/-O1" uplc_o1
+
+let test_mint_twin_agrees _ =
+  (* The older-route FC04 port shows identical verdicts on the whole
+     battery at default and -O1: each cell below evaluates the same
+     argument on both artifacts and requires agreement, and each side
+     independently matches the expected table. *)
+  let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
+  let twin_default = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
+  let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
+  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" twin_mint_src in
+  run_battery ~label:"locked/default" locked_default;
+  run_battery ~label:"twin/default" twin_default;
+  run_battery ~label:"locked/-O1" locked_o1;
+  run_battery ~label:"twin/-O1" twin_o1;
+  List.iter
+    (fun (name, entries, refs, _want) ->
+      let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
+      let lv = evaluate ("agree/default/" ^ name) locked_default arg in
+      let tv = evaluate ("agree/default/" ^ name) twin_default arg in
+      assert_verdict ("agree/default/" ^ name) lv tv;
+      let lv1 = evaluate ("agree/-O1/" ^ name) locked_o1 arg in
+      let tv1 = evaluate ("agree/-O1/" ^ name) twin_o1 arg in
+      assert_verdict ("agree/-O1/" ^ name) lv1 tv1)
+    battery
+
+let test_mint_malformed_and_purpose _ =
+  (* A malformed mint Value and a spending ScriptInfo reject on both
+     routes: fail closed. *)
+  let locked = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
+  let twin = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
+  let malformed =
+    arg_of_data
+      (alter_txinfo_field Pv3.TxInfo.mint (data_constr 9 [])
+         (mint_ctx ~entries:good_entries ~input_refs:good_refs))
+  in
+  assert_verdict "malformed/locked" Reject
+    (evaluate "malformed/locked" locked malformed);
+  assert_verdict "malformed/twin" Reject
+    (evaluate "malformed/twin" twin malformed);
+  let spending =
+    arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
+  in
+  assert_verdict "purpose/locked" Reject
+    (evaluate "purpose/locked" locked spending);
+  assert_verdict "purpose/twin" Reject
+    (evaluate "purpose/twin" twin spending)
+
+let test_mint_spending_gate _ =
+  (* Mint legs under a locked SpendingScript cast compile but reject
+     at runtime (fail closed); the older route refuses the same shape
+     at compile time (PASC-E2330). The loosening is one-directional:
+     no program the older route accepts changes verdict. *)
+  let locked = compile_cli ~label:"locked-spending/default" ~opt:"" locked_spending_src in
+  let spending =
+    arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
+  in
+  assert_verdict "spending-gate/locked" Reject
+    (evaluate "spending-gate/locked" locked spending);
+  assert_cli_refuses ~label:"spending+mint refused on the old route"
+    ~code:"PASC-E2330" old_spending_mint_src
+
+let test_mint_or_terminal _ =
+  (* An or-left mint leg stays fail-closed: a mismatching mint with a
+     satisfied right branch still rejects (the leg is terminal, like
+     the older route's require legs and locked [case]). *)
+  let ben_hex =
+    let buf = Buffer.create 56 in
+    Bytes.iter
+      (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+      (Bytes.of_string ben28);
+    Buffer.contents buf
+  in
+  let uplc = compile_cli ~label:"or/default" ~opt:"" (locked_or_src ben_hex) in
+  let bad_mint =
+    arg_of_data
+      (Fx.to_script_context_data
+         ~mint:(Fx.data_mint_value [ (policy, [ ("nft", 2) ]) ])
+         ~input_refs:good_refs ~signatories:[ ben28 ] (minting_base ()))
+  in
+  assert_verdict "or/mint-false/signed" Reject
+    (evaluate "or/mint-false/signed" uplc bad_mint);
+  let good_mint =
+    arg_of_data
+      (Fx.to_script_context_data
+         ~mint:(Fx.data_mint_value good_entries)
+         ~input_refs:good_refs ~signatories:[] (minting_base ()))
+  in
+  assert_verdict "or/mint-true/unsigned" Accept
+    (evaluate "or/mint-true/unsigned" uplc good_mint);
+  let uplc_o1 = compile_cli ~label:"or/-O1" ~opt:"1" (locked_or_src ben_hex) in
+  assert_verdict "or/-O1/mint-false/signed" Reject
+    (evaluate "or/-O1/mint-false/signed" uplc_o1 bad_mint)
+
+let test_mint_txid_kinds _ =
+  assert_cli_refuses ~label:"64-char non-hex txid" ~code:"PASC-EP-E008"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" (String.make 64 'z')));
+  assert_cli_refuses ~label:"const txid" ~code:"PASC-EP-E008"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, ben, 0)");
+  assert_cli_refuses ~label:"param index" ~code:"PASC-EP-E008"
+    (neg_param_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', ix)" txid_hex));
+  assert_cli_refuses ~label:"bytes index" ~code:"PASC-EP-E008"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 'zero')" txid_hex));
+  assert_cli_refuses ~label:"huge index" ~code:"PASC-EP-E008"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', %s)" txid_hex
+          (String.make 30 '9')))
+
+let test_mint_arity _ =
+  assert_cli_refuses ~label:"mints two operands" ~code:"PASC-EP-E008"
+    (neg_shell "MintsExactlyOne(ctx.TxInfo, 0)");
+  assert_cli_refuses ~label:"authority one operand" ~code:"PASC-EP-E008"
+    (neg_shell "AuthoritySpent(ctx.TxInfo)");
+  assert_cli_refuses ~label:"authority first operand" ~code:"PASC-EP-E008"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ben, '%s', 0)" txid_hex))
+
+let test_mint_exemplar _ =
+  (* The enrolled FC04 port rewrite agrees with the verbatim original
+     on the battery (default, -O1). *)
+  assert_bool "enrolled FC04 port rewrite exists"
+    (Sys.file_exists fc04_port_path);
+  let src = read_file fc04_port_path in
+  assert_bool "rewrite reads the locked mint views"
+    (contains src "MintsExactlyOne(ctx.TxInfo)"
+    && contains src ("AuthoritySpent(ctx.TxInfo, '" ^ txid_hex ^ "', 0)"));
+  let uplc = compile_cli ~label:"fc04/default" ~opt:"" src in
+  let uplc_o1 = compile_cli ~label:"fc04/-O1" ~opt:"1" src in
+  let twin = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
+  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" twin_mint_src in
+  List.iter
+    (fun (name, entries, refs, _want) ->
+      let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
+      let lv = evaluate ("exemplar/default/" ^ name) uplc arg in
+      let tv = evaluate ("exemplar-twin/default/" ^ name) twin arg in
+      assert_verdict ("exemplar/default/" ^ name) lv tv;
+      let lv1 = evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg in
+      let tv1 = evaluate ("exemplar-twin/-O1/" ^ name) twin_o1 arg in
+      assert_verdict ("exemplar/-O1/" ^ name) lv1 tv1)
+    battery
+
+let () =
+  run_test_tt_main
+    ("test-ep-mint-views"
+    >::: [
+           "mint: battery accepts/rejects (default, -O1)"
+           >:: test_mint_accepts_battery;
+           "mint: older-route twin agrees (default, -O1)"
+           >:: test_mint_twin_agrees;
+           "mint: malformed and purpose reject on both routes"
+           >:: test_mint_malformed_and_purpose;
+           "mint: spending gate fail-closed (old refuses E2330)"
+           >:: test_mint_spending_gate;
+           "mint: or-left stays fail-closed" >:: test_mint_or_terminal;
+           "mint: txid/index kinds refused" >:: test_mint_txid_kinds;
+           "mint: arity refused" >:: test_mint_arity;
+           "mint: FC04 port exemplar agrees with the original"
+           >:: test_mint_exemplar;
+         ])

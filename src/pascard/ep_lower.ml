@@ -112,6 +112,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           (* The value walk projects outputs itself from the context;
              only datum-backed operands join the holder scan. *)
           (ti, scan_operand (scan_operand datum beneficiary) minimum)
+      | Chk.E_mints_one _ | Chk.E_authority _ ->
+          (* The mint walks project mint/inputs themselves from the
+             context like the value walk projects outputs: no holder
+             operands. *)
+          (ti, datum)
       | Chk.E_and { left; right; _ } | Chk.E_or { left; right; _ } ->
           scan_bool (scan_bool (ti, datum) left) right
       | Chk.E_not { inner; _ } -> scan_bool (ti, datum) inner
@@ -218,6 +223,91 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 ~index:schema.Ep_schema.re_field (fun redeemer_d ->
                   D.expect_bytes b ~d:redeemer_d ~reject:reject_malformed k))
       | _ -> failwith "ep_lower: integer operand where bytes are required"
+    (* Capability 4: the mint legs reuse the shared backend's mint
+       walks through their leaf seam ([Residual_sc_fragment]:
+       frontend-lowered terms compose as a leg's success). The
+       fragments project mint/inputs themselves from the context
+       variable and read the running script's own policy from
+       ScriptInfo, with the same exactly-one/dedup shape the older
+       routes use; the locked continuation becomes the leaf. The
+       authority TxId and index are compile-time (the older route
+       admits only literals and constants there), baked into the
+       fragment like the older route bakes them. A fragment
+       construction error is a compiler bug (fail fast): every input
+       here is valid by construction. *)
+    and with_mints_one ~at ~ok : C.term =
+      let fail_fragment code message =
+        failwith (Printf.sprintf "ep_lower: mint fragment %s: %s" code message)
+      in
+      let loc = Ep_syntax.to_ast_loc at in
+      let site name : Frag.site = { Frag.stable_name = name; loc } in
+      let scope_name =
+        Printf.sprintf "ep-mints-%d-%d" at.start_p.line at.start_p.col
+      in
+      let scope =
+        match Frag.scope scope_name with
+        | Ok scope -> scope
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let leaf =
+        match
+          Frag.leaf_term ~scope ~context_var:c.ctx_var
+            ~site:(site "mint-accept") ~term:ok
+        with
+        | Ok leaf -> leaf
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let frag =
+        match
+          Frag.minting_exactly_one_token ~scope ~context_var:c.ctx_var
+            ?max_policies:None ~site:(site "mint")
+            ~reject:"pascard locked: mint is not exactly one token"
+            ~success:leaf
+        with
+        | Ok frag -> frag
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      Frag.term frag
+    and with_authority_spent ~txid ~index ~at ~ok : C.term =
+      let fail_fragment code message =
+        failwith
+          (Printf.sprintf "ep_lower: authority fragment %s: %s" code message)
+      in
+      let loc = Ep_syntax.to_ast_loc at in
+      let site name : Frag.site = { Frag.stable_name = name; loc } in
+      let scope_name =
+        Printf.sprintf "ep-authority-%d-%d" at.start_p.line at.start_p.col
+      in
+      let scope =
+        match Frag.scope scope_name with
+        | Ok scope -> scope
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let leaf =
+        match
+          Frag.leaf_term ~scope ~context_var:c.ctx_var
+            ~site:(site "authority-accept") ~term:ok
+        with
+        | Ok leaf -> leaf
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let frag =
+        match
+          Frag.minting_authority_input_spent ~scope ~context_var:c.ctx_var
+            ~tx_id:(Bytes.of_string txid) ~index ?max_inputs:None
+            ~site:(site "authority")
+            ~reject:"pascard locked: authority input not spent" ~success:leaf
+        with
+        | Ok frag -> frag
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      Frag.term frag
     (* Capability 3: the value leg reuses the shared backend's bounded
        value walk through its leaf seam ([Residual_sc_fragment]:
        frontend-lowered terms compose as a leg's success). The fragment
@@ -362,6 +452,14 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              [top] is irrelevant here: the fragment carries its own
              located reject. *)
           with_value_paid ~beneficiary ~minimum ~at ~ok
+      | Chk.E_mints_one { at; _ } ->
+          (* Terminal leg like the value leg: the older routes have no
+             boolean connectives over legs, so mint legs under
+             connectives stay fail-closed. *)
+          with_mints_one ~at ~ok
+      | Chk.E_authority { txid; index; at; _ } ->
+          (* Terminal leg like the value leg (see above). *)
+          with_authority_spent ~txid ~index ~at ~ok
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"
