@@ -2862,33 +2862,51 @@ let test_cli_version _ =
   in
   assert_equal ~printer:string_of_int ~msg:"cardalog version exit 0" 0 status
 
-(** [cardalog explain] prints bounded-auth JSON explanation. The fixture
-    carries free atoms in key slots, so FAM-2 refuses it with the located
-    CLOG-E2013 key error on the live typed route (API and binary agree). *)
+(** [cardalog explain] prints bounded-auth JSON explanation. *)
 let test_cli_explain _ =
   let path =
     Filename.concat cardalog_project_root
       "test/cardalog/fixtures/lc2_bounded_auth.clog"
   in
-  (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
-  | Ok _ -> assert_failure "atom-keyed fixture must not prepare"
+  let prepared =
+    match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
+    | Ok prepared -> prepared
+    | Error message -> assert_failure message
+  in
+  let explanation = Cardalog_tooling.explain_bounded_auth prepared in
+  assert_bool "explain JSON names bounded-auth route"
+    (contains_substr explanation "bounded-auth");
+  skip_if (not (Sys.file_exists cardalog_exe))
+    "cardalog_main.exe not built";
+  let status =
+    Sys.command
+      (Printf.sprintf "%s explain %s >/dev/null 2>&1"
+         (Filename.quote cardalog_exe) (Filename.quote path))
+  in
+  assert_equal ~printer:string_of_int ~msg:"cardalog explain exit 0" 0 status;
+  (* The shipped example keeps free atoms in key slots: explain refuses
+     it with the located FAM-2 CLOG-E2013 key error on the live route. *)
+  let atom_path =
+    Filename.concat cardalog_project_root
+      "examples/cardalog/bounded_auth.clog"
+  in
+  (match Cardalog_tooling.prepare_bounded_auth ~input_file:atom_path with
+  | Ok _ -> assert_failure "atom-keyed example must not prepare"
   | Error message ->
       assert_bool "explain prepare refuses free atoms with CLOG-E2013"
         (contains_substr message "CLOG-E2013"));
-  skip_if (not (Sys.file_exists cardalog_exe))
-    "cardalog_main.exe not built";
   let err_tmp = Filename.temp_file "cardalog_cli_explain" ".err" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove err_tmp with _ -> ())
     (fun () ->
-      let status =
+      let atom_status =
         Sys.command
           (Printf.sprintf "%s explain %s >/dev/null 2>%s"
-             (Filename.quote cardalog_exe) (Filename.quote path)
+             (Filename.quote cardalog_exe) (Filename.quote atom_path)
              (Filename.quote err_tmp))
       in
       assert_equal ~printer:string_of_int ~msg:"cardalog explain exits 1" 1
-        status;
+        atom_status;
       let err =
         let ic = open_in_bin err_tmp in
         Fun.protect

@@ -866,15 +866,19 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
     pre_lock_regression_stop
 
 let test_pre_lock_bounded_auth_still_checks _ =
-  (* The bounded-auth fixture keeps free atoms in key slots on the live
-     typed route, so the CLI check refuses it (exit 1, CLOG-E2013), not
-     a green check. *)
+  (* The bounded-auth test fixture carries validated keys and checks
+     clean on the live typed route. The shipped example keeps free atoms
+     in key slots, so the CLI check refuses it (exit 1, CLOG-E2013). *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
-  let _stdout, stderr, status = run_cli [ "check"; fixture ] in
-  assert_equal ~msg:"bounded-auth check exit" 1 status;
-  assert_bool "bounded-auth refuses free atoms with CLOG-E2013"
+  let _stdout, _stderr, fixture_status = run_cli [ "check"; fixture ] in
+  assert_equal ~msg:"bounded-auth fixture check exit" 0 fixture_status;
+  let example = Filename.concat project_root "examples/cardalog/bounded_auth.clog" in
+  skip_if (not (Sys.file_exists example)) "bounded-auth example not present";
+  let _stdout, stderr, status = run_cli [ "check"; example ] in
+  assert_equal ~msg:"bounded-auth example check exit" 1 status;
+  assert_bool "bounded-auth example refuses free atoms with CLOG-E2013"
     (try
        ignore (Str.search_forward (Str.regexp_string "CLOG-E2013") stderr 0);
        true
