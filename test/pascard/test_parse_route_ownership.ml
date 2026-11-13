@@ -45,11 +45,6 @@ let fc07_port =
       Filename.concat (Sys.getcwd ())
         "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
 
-let canonical_example =
-  match Sys.getenv_opt "PASCARD_CANONICAL_EXAMPLE" with
-  | Some p when Sys.file_exists p -> p
-  | _ -> Filename.concat (Sys.getcwd ()) "examples/pascard/shared_signer.pascard"
-
 let with_temp_source ~prefix source f =
   let path = Filename.temp_file prefix ".pascard" in
   let oc = open_out_bin path in
@@ -112,6 +107,36 @@ let semantic_invalid_script_record_source =
       "end.";
       "" ]
 
+(** Script-record positive (FC07 shape, inline: the enrolled fixture now
+    carries the locked port, lane l88 b1). *)
+let script_record_positive_source =
+  String.concat "\n"
+    [ "program FamilyGiftSimple;";
+      "plutus v3";
+      "purpose spending";
+      "type GiftDatum record beneficiary:PubKeyHash";
+      "params Context: ScriptContext of GiftDatum";
+      "redeemer _";
+      "begin";
+      "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
+      "  accept";
+      "end.";
+      "" ]
+
+(** Canonical-current positive (inline: the enrolled fixture now carries
+    the locked port, lane l88 b1). *)
+let canonical_positive_source =
+  String.concat "\n"
+    [ "program SharedSigner;";
+      "params Context";
+      "const ben: PaymentKeyHash = \
+       \"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\";";
+      "begin";
+      "  require Context.Tx.SignedBy(ben);";
+      "  accept";
+      "end.";
+      "" ]
+
 (** Canonical-current family: no script-argument tokens. Truncated before
     [end.] — owned canonical diagnostic [PASC-P5-E012] at 5:1. *)
 let malformed_canonical_source =
@@ -125,15 +150,17 @@ let malformed_canonical_source =
 (* —— 1. FC07 script-record positive through the public CLI —— *)
 
 let test_cli_parse_accepts_fc07_script_record _ =
-  let status, stdout, stderr = cli_parse fc07_port in
-  assert_bool
-    ("parse FC07 must exit 0, got " ^ string_of_int status ^ "\n\
-      stderr:\n" ^ stderr)
-    (status = 0);
-  assert_bool "parse FC07 prints the program name"
-    (contains ~sub:"name: FamilyGiftSimple" stdout);
-  assert_bool "parse FC07 prints the params"
-    (contains ~sub:"params: [Context]" stdout)
+  with_temp_source ~prefix:"pasc_parse_r1_psr_" script_record_positive_source
+    (fun path ->
+      let status, stdout, stderr = cli_parse path in
+      assert_bool
+        ("parse FC07 must exit 0, got " ^ string_of_int status ^ "\n\
+          stderr:\n" ^ stderr)
+        (status = 0);
+      assert_bool "parse FC07 prints the program name"
+        (contains ~sub:"name: FamilyGiftSimple" stdout);
+      assert_bool "parse FC07 prints the params"
+        (contains ~sub:"params: [Context]" stdout))
 
 (* —— 2. Malformed script-record negative: owned located Menhir diagnostic —
 *)
@@ -179,16 +206,18 @@ let test_cli_parse_stays_syntax_only _ =
 (* —— 4. Canonical-current positive through the public CLI —— *)
 
 let test_cli_parse_accepts_canonical_current _ =
-  let status, stdout, stderr = cli_parse canonical_example in
-  assert_bool
-    ("parse canonical current must exit 0, got " ^ string_of_int status
-   ^ "\n\
-     stderr:\n" ^ stderr)
-    (status = 0);
-  assert_bool "canonical parse prints the program name"
-    (contains ~sub:"name: SharedSigner" stdout);
-  assert_bool "canonical parse prints the params"
-    (contains ~sub:"params: [Context]" stdout)
+  with_temp_source ~prefix:"pasc_parse_r1_pcan_" canonical_positive_source
+    (fun path ->
+      let status, stdout, stderr = cli_parse path in
+      assert_bool
+        ("parse canonical current must exit 0, got " ^ string_of_int status
+       ^ "\n\
+         stderr:\n" ^ stderr)
+        (status = 0);
+      assert_bool "canonical parse prints the program name"
+        (contains ~sub:"name: SharedSigner" stdout);
+      assert_bool "canonical parse prints the params"
+        (contains ~sub:"params: [Context]" stdout))
 
 (* —— 5. Malformed canonical-current negative —— *)
 
