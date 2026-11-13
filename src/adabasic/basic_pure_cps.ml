@@ -358,6 +358,10 @@ and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
   | Core.Transaction_validity_starts_after _ | Core.Context_validity_end
   | Core.Context_signers | Core.Context_validity_start
   | Core.Redeemer_constr_tag
+  (* Lane 89 r2: redeemer/script-field value views read the ledger context;
+     the general lowering rewrites them to decoded reader bindings. *)
+  | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+  | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
   | Core.Mints_asset_at_least _ | Core.Mints_asset_exactly _

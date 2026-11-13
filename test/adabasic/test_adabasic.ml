@@ -7195,6 +7195,11 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Context_validity_end
   | Basic_core.Context_signers | Basic_core.Context_validity_start
   | Basic_core.Redeemer_constr_tag
+  (* Lane 89 r2: the redeemer/script-field value views are live residual
+     reads like the M2 context projections above. *)
+  | Basic_core.Redeemer_int | Basic_core.Redeemer_time
+  | Basic_core.Redeemer_key | Basic_core.Script_ref
+  | Basic_core.Script_ref_id | Basic_core.Script_policy
   | Basic_core.Validity_ends_at_or_before _ | Basic_core.Validity_ends_before _
   | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
   | Basic_core.Outputs_pay_asset_at_least _ | Basic_core.Inputs_pay_asset_at_least _
