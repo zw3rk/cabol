@@ -491,7 +491,7 @@
       *
       *    apply's root-width require (MerklePatriciaForestry.scala
       *    111-113): the deployment root must be a blake2b digest.
-           MOVE FUNCTION LENGTH-BYTES(WS-ROOT)
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-ROOT)
                TO WS-ROOT-LEN
            IF WS-ROOT-LEN IS NOT EQUAL TO WS-DIGEST-SIZE
                REJECT BECAUSE "ROOT MUST BE 32 BYTES"
@@ -747,7 +747,7 @@
            MOVE WS-WALK-VALUE TO WS-CMB-R
            PERFORM HASH-PAIR
            MOVE WS-CMB-OUT TO WS-LEAF-HASH
-           MOVE FUNCTION APPEND-BYTES(WS-NULL-HASH, WS-LEAF-HASH)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NULL-HASH, WS-LEAF-HASH)
                TO WS-BOTH
            PERFORM VARYING WS-WALK-STEP FROM 1 BY 1
                    UNTIL WS-WALK-STEP IS GREATER THAN WS-NSTEPS
@@ -830,7 +830,7 @@
            MOVE WS-BR2-INCL-H TO WS-CMB-R
            PERFORM HASH-PAIR
            MOVE WS-CMB-OUT TO WS-BR2-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-BR2-EXCL-C, WS-BR2-INCL-C)
                TO WS-BOTH.
       *
@@ -874,7 +874,7 @@
            MOVE WS-FK2-NB-HASH TO WS-SM16-NB-H
            PERFORM FOLD-SPARSE-16
            MOVE WS-SM16-OUT TO WS-FK2-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-FK2-EXCL-C, WS-FK2-INCL-C)
                TO WS-BOTH.
       *
@@ -927,7 +927,7 @@
            MOVE WS-LEF-NB-HASH TO WS-SM16-NB-H
            PERFORM FOLD-SPARSE-16
            MOVE WS-SM16-OUT TO WS-LEF-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-LEF-EXCL-C, WS-LEF-INCL-C)
                TO WS-BOTH.
       *
@@ -961,7 +961,7 @@
                       WS-R-NIBBLE (WS-ROW),
                       WS-R-NPREFIX (WS-ROW))
                        TO WS-LAST-CONS
-                   MOVE FUNCTION APPEND-BYTES(
+                   MOVE FUNCTION APPEND-BYTESTRING(
                       WS-LAST-PFX, WS-LAST-CONS)
                        TO WS-LAST-APP
                    MOVE WS-LAST-APP TO WS-CMB-L
@@ -1012,7 +1012,7 @@
            MOVE WS-LAST-INCL-CH TO WS-FKO-CHILD
            PERFORM APPLY-FORK-ONE
            MOVE WS-FKO-OUT TO WS-LAST-INCL
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-LAST-EXCL, WS-LAST-INCL)
                TO WS-BOTH.
       *
@@ -1372,7 +1372,7 @@
                    FUNCTION QUOTIENT-INTEGER(WS-SUF-CURSOR, 2)
                MOVE FUNCTION SLICE-BYTES(
                   WS-SUF-QUOT,
-                  FUNCTION LENGTH-BYTES(WS-SUF-STR),
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
                   WS-SUF-STR)
                    TO WS-SUF-DROPPED
                MOVE FUNCTION CONS-BYTES(255, WS-SUF-DROPPED)
@@ -1385,7 +1385,7 @@
                       WS-SUF-QUOT, 2)
                MOVE FUNCTION SLICE-BYTES(
                   WS-SUF-QUOT,
-                  FUNCTION LENGTH-BYTES(WS-SUF-STR),
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
                   WS-SUF-STR)
                    TO WS-SUF-DROPPED
                COMPUTE WS-SUF-LOW =
@@ -1406,7 +1406,7 @@
       *    concatenation.
        HASH-PAIR.
            MOVE FUNCTION BLAKE2B-256(
-              FUNCTION APPEND-BYTES(WS-CMB-L, WS-CMB-R))
+              FUNCTION APPEND-BYTESTRING(WS-CMB-L, WS-CMB-R))
                TO WS-CMB-OUT.
       *
        END CONTRACT CU-229-SCALUS-MERKLE-PATRICIA-FORESTRY.

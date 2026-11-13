@@ -306,7 +306,7 @@
       *    The key is a valid public key hash: 28 bytes
       *    (76-77).
                        COMPUTE WS-KEY-LEN =
-                          FUNCTION LENGTH-BYTES(WS-KEY-INSERT)
+                          FUNCTION LENGTH-BYTESTRING(WS-KEY-INSERT)
                        IF WS-KEY-LEN IS NOT EQUAL TO 28
                            REJECT BECAUSE
                               "INSERT KEY MUST BE 28 BYTES"

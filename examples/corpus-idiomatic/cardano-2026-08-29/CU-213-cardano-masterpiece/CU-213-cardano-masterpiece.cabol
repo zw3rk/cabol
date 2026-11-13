@@ -497,13 +497,13 @@
       *    (197): short rejects inside the loop, long after it.
            MOVE FUNCTION SHA-256(WS-BMP-HEADER)
               TO WS-SHA-TMP
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-RAW-CID-PREFIX, WS-SHA-TMP)
               TO WS-HDR-CID
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-LINK-HEAD, WS-HDR-CID)
               TO WS-LINK-BODY
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-LINK-BODY, WS-LINK-MID-HDR)
               TO WS-LINKS-ACC
            MOVE WS-NEW-CIDS TO WS-CIDS
@@ -521,13 +521,13 @@
                  TO WS-HEAD-EL
               MOVE FUNCTION UN-B-DATA(WS-HEAD-EL)
                  TO WS-CID-EL
-              MOVE FUNCTION APPEND-BYTES
+              MOVE FUNCTION APPEND-BYTESTRING
                  (WS-LINK-HEAD, WS-CID-EL)
                  TO WS-LINK-BODY
-              MOVE FUNCTION APPEND-BYTES
+              MOVE FUNCTION APPEND-BYTESTRING
                  (WS-LINK-BODY, WS-LINK-MID-LEAF)
                  TO WS-LINK-BODY
-              MOVE FUNCTION APPEND-BYTES
+              MOVE FUNCTION APPEND-BYTESTRING
                  (WS-LINKS-ACC, WS-LINK-BODY)
                  TO WS-LINKS-ACC
               MOVE FUNCTION TAIL-LIST(WS-CIDS)
@@ -546,19 +546,19 @@
            MOVE WS-UNIXFS-HEAD TO WS-DAT-ACC
            PERFORM VARYING WS-DAT-STEP FROM 1 BY 1
                    UNTIL WS-DAT-STEP > 84
-              MOVE FUNCTION APPEND-BYTES
+              MOVE FUNCTION APPEND-BYTESTRING
                  (WS-DAT-ACC, WS-CHUNK-TAG)
                  TO WS-DAT-ACC
            END-PERFORM
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-DATA-FIELD-HDR, WS-DAT-ACC)
               TO WS-DAT-FIELD
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-LINKS-ACC, WS-DAT-FIELD)
               TO WS-ROOT-NODE
            MOVE FUNCTION SHA-256(WS-ROOT-NODE)
               TO WS-SHA-TMP
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-ROOT-CID-PREFIX, WS-SHA-TMP)
               TO WS-WHOLE-CID
            IF WS-NEW-RAW-CID IS NOT EQUAL TO WS-WHOLE-CID
@@ -678,14 +678,14 @@
                REJECT BECAUSE "LEAF INDEX IS IMMUTABLE"
            END-IF
            COMPUTE WS-NEW-CHUNK-LEN =
-              FUNCTION LENGTH-BYTES(WS-NEW-CHUNK)
+              FUNCTION LENGTH-BYTESTRING(WS-NEW-CHUNK)
            IF WS-NEW-CHUNK-LEN IS NOT EQUAL TO 12096
                REJECT BECAUSE
                   "CHUNK MUST BE 12096 BYTES"
            END-IF
            MOVE FUNCTION SHA-256(WS-NEW-CHUNK)
               TO WS-SHA-TMP
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-RAW-CID-PREFIX, WS-SHA-TMP)
               TO WS-LEAF-CID-CALC
            IF WS-LEAF-CID-FIELD IS NOT EQUAL TO
@@ -898,12 +898,12 @@
       *    0xFF halves, and its CID.
            MOVE FUNCTION REPLICATE-BYTE(6048, 255)
               TO WS-INIT-HALF
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-INIT-HALF, WS-INIT-HALF)
               TO WS-INIT-CHUNK
            MOVE FUNCTION SHA-256(WS-INIT-CHUNK)
               TO WS-SHA-TMP
-           MOVE FUNCTION APPEND-BYTES
+           MOVE FUNCTION APPEND-BYTESTRING
               (WS-RAW-CID-PREFIX, WS-SHA-TMP)
               TO WS-INIT-CID
       *    The hatched leaf is the first output at the address
