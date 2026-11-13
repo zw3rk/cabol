@@ -233,10 +233,13 @@ let parse_record_program (lines : (int * string) list) :
         let unquoted = strip_q token in
         if unquoted = "" then fail line "HAS_SIGNER needs a key"
         else
-          (* Keyhash parity with the CLI route: 56 hex characters decode to
-             the 28 real bytes; a 56-character non-hex literal is a located
-             refusal. *)
-          match Dsl.normalize_source_keyhash ~line unquoted with
+          (* Lane 89 B4 (FAM-2): 56 hex characters decode to the 28
+             real bytes; bare labels and short strings are located
+             refusals, not raw bytes. *)
+          match
+            Dsl.normalize_source_keyhash_strict ~line ~what:"HAS_SIGNER"
+              unquoted
+          with
           | Ok key -> push (Record_signer key) line
           | Error (msg, err_line) -> fail err_line msg
   in

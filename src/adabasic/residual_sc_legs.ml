@@ -383,12 +383,14 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                     :: !legs)
     else (
       legacy_seen := true;
-      (* Keyhash parity (review, AdaBasic highlights): a 56-hex-character
-         literal is a real keyhash — decode it so the on-chain comparison
-         sees the 28 bytes, exactly like the CLI route; a 56-character
-         literal that is not hex is a located refusal. Short teaching names
-         keep their raw bytes. *)
-      match Dsl.normalize_source_keyhash ~line:lineno (strip_q pkh) with
+      (* Lane 89 B4 (FAM-2): a 56-hex-character literal is a real
+         keyhash — decode it so the on-chain comparison sees the 28
+         bytes. Bare labels and short strings are located refusals, not
+         raw bytes. *)
+      match
+        Dsl.normalize_source_keyhash_strict ~line:lineno
+          ~what:"residual SC surface: HAS_SIGNER" (strip_q pkh)
+      with
       | Ok key ->
           legs := Signer key :: !legs
       | Error (msg, line) ->
@@ -591,13 +593,16 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                         "residual SC surface: SIGNER_COUNT authorized pkhs \
                          cannot contain reserved tokens"
                   else
-                    (* Exact 56-hex → 28 bytes; teaching names stay raw.
+                    (* Lane 89 B4 (FAM-2): exact 56-hex → 28 bytes; bare
+                       labels and short strings are located refusals.
                        Duplicate checks run on the normalized axis. *)
                     let rec normalize_all acc = function
                       | [] -> Ok (List.rev acc)
                       | pkh :: rest -> (
                           match
-                            Dsl.normalize_source_keyhash ~line:lineno pkh
+                            Dsl.normalize_source_keyhash_strict
+                              ~line:lineno
+                              ~what:"residual SC surface: SIGNER_COUNT" pkh
                           with
                           | Ok key -> normalize_all (key :: acc) rest
                           | Error (msg, line) -> Error (msg, line))

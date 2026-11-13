@@ -676,10 +676,11 @@ let resolve_narrowing_program (np : narrow_program) :
         let key = String.sub token 1 (String.length token - 2) in
         if key = "" then Error ("an empty key quotes nothing", Some line)
         else
-          (* Keyhash parity with the CLI route: 56 hex characters decode to
-             the 28 real bytes; 56 non-hex characters are a located
-             refusal. *)
-          match Dsl.normalize_source_keyhash ~line key with
+          (* Lane 89 B4 (FAM-2): 56 hex characters decode to the 28
+             real bytes; anything else quoted here is a located
+             refusal — bare labels and short strings are not keys.
+             Unquoted operands resolve through the WITH scope below. *)
+          match Dsl.normalize_source_keyhash_strict ~line ~what:"IN" key with
           | Ok key -> Ok (Op_key key)
           | Error (msg, err_line) -> Error (msg, Some err_line)
       else

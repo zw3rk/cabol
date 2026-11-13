@@ -374,6 +374,30 @@ let normalize_source_keyhash ~(line : int) (literal : string) :
               literal,
             line )
 
+(* Lane 89 B4 (FAM-2): the strict keyhash entry point. Only exact-56-hex
+   decodes; everything else is a located refusal. Additive: the teaching
+   passthrough in [normalize_source_keyhash] is untouched for the family
+   languages that still use it. *)
+let normalize_source_keyhash_strict ~(line : int) ~(what : string)
+    (literal : string) : (string, string * int) result =
+  if String.length literal <> 56 then
+    Error
+      ( Printf.sprintf
+          "%s needs a 56-hex-character keyhash (28 bytes); got %S — bare \
+           labels and short strings are not keys"
+          what literal,
+        line )
+  else
+    match decode_hex literal with
+    | Some bytes -> Ok (Bytes.to_string bytes)
+    | None ->
+        Error
+          ( Printf.sprintf
+              "%s: the 56-character keyhash %S is not hexadecimal; a keyhash \
+               is 56 hex characters (28 bytes)"
+              what literal,
+            line )
+
 let normalize_source_txid ~(line : int) (literal : string) :
     (string, string * int) result =
   if String.length literal <> 64 then Ok literal
