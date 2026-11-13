@@ -112,6 +112,22 @@ let shape_c =
   ^ k1 ^ "')),\n\
   \    tx_signer(TxInfo, pkh('" ^ k2 ^ "')).\n"
 
+let shape_e threshold =
+  ":- module(l94_shape_e, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(owner/1).\n\
+   :- argument(owner/1, 1, payment_key_hash, out).\n\
+   :- determinism(owner/1, nondet).\n\
+   owner(pkh('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).\n\
+   owner(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')).\n\
+   owner(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+  \    count(owner(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')), N),\n\
+  \    N >= "
+  ^ string_of_int threshold ^ ".\n"
+
 let shape_f = shape_a
 
 let shape_s tag =
@@ -319,6 +335,21 @@ let () =
                  let uplc = compile ?opt ~label:("shape-f-" ^ level) shape_f in
                  check_matrix ("shape-f/" ^ level) uplc fc03_matrix;
                  check_malformed ("shape-f/" ^ level) uplc))
+             levels
+         @ List.concat_map
+             (fun (level, opt) ->
+               [ (Printf.sprintf "shape-e/threshold-1/%s" level) >:: (fun _ ->
+                   let uplc = compile ?opt ~label:("shape-e-1-" ^ level) (shape_e 1) in
+                   let actual =
+                     classify "shape-e/threshold-1" (eval_arg uplc (context_of_sigs []))
+                   in
+                   assert_equal Accept actual);
+                 (Printf.sprintf "shape-e/threshold-2/%s" level) >:: (fun _ ->
+                   let uplc = compile ?opt ~label:("shape-e-2-" ^ level) (shape_e 2) in
+                   let actual =
+                     classify "shape-e/threshold-2" (eval_arg uplc (context_of_sigs []))
+                   in
+                   assert_equal Reject actual) ])
              levels
          @ List.concat_map
              (fun (level, opt) ->
