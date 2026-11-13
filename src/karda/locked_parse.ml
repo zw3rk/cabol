@@ -405,6 +405,13 @@ and parse_atom p =
        | Some _ ->
            pfail (tok_span (Option.get (pcurrent p))) "expected `)`"
        | None -> pfail (point_span ~line:1 ~col:1) "expected `)`")
+  | Some ({ tok = TBar; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* LD-K1: a prefix `|` is q/K reverse, which the locked expression
+         grammar does not support (`|` is infix or). Name the refusal
+         instead of the generic "expected an expression". *)
+      pfail (span_of ~line ~start_col:col ~end_col)
+        "`|` (reverse) is not supported in Karda"
   | Some t -> pfail (tok_span t) "expected an expression"
   | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
 

@@ -481,6 +481,27 @@ let test_diag_policy_non_boolean _ =
   assert_refusal_at ~label:"diag-policy-nonbool" ~code:"KARD-E2824" ~line:4
     (locked_source ~body:"  7\n" ())
 
+let test_diag_prefix_bar_reverse_refused _ =
+  (* LD-K1: a prefix `|` is q/K reverse, which the locked expression
+     grammar does not support (`|` is infix or). The refusal names the
+     operator instead of the generic "expected an expression". *)
+  match
+    compile_auto ~path:"diag-prefix-bar.karda"
+      (locked_source ~body:"  require[\"x\";|datum`beneficiary];\n  1b\n" ())
+  with
+  | Ok _ ->
+      assert_failure "diag-prefix-bar: expected refusal, compiled cleanly"
+  | Error message ->
+      assert_bool
+        "diag-prefix-bar: expected KARD-E2801"
+        (contains_sub ~sub:"KARD-E2801" message);
+      assert_bool
+        "diag-prefix-bar: expected located line 4"
+        (contains_sub ~sub:"line 4," message);
+      assert_bool
+        "diag-prefix-bar: named reverse refusal"
+        (contains_sub ~sub:"`|` (reverse) is not supported in Karda" message)
+
 let test_diag_cross_unit_comparison _ =
   (* PosixTime never orders bytes (KRD-09); byte arrays have no locked
      ordering comparison *)
@@ -1365,6 +1386,8 @@ let () =
              "require-vector" >:: test_diag_require_vector;
              "require-non-boolean" >:: test_diag_require_non_boolean;
              "policy-non-boolean" >:: test_diag_policy_non_boolean;
+             "prefix-bar-reverse-refused"
+             >:: test_diag_prefix_bar_reverse_refused;
              "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
              "string-key-needle" >:: test_diag_string_key_needle;
              "short-hash-literal" >:: test_diag_short_hash_literal;
