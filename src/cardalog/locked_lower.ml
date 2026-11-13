@@ -1277,7 +1277,7 @@ type compiled = {
   fail_closed_stub : string option;
 }
 
-let compile_with ?requested_optimization ~filename (source : string) =
+let compile_with ?requested_optimization ?output_file ~filename (source : string) =
   let* typed =
     match Locked_surface.check_program_typed ~filename source with
     | Ok typed -> Ok typed
@@ -1308,6 +1308,16 @@ let compile_with ?requested_optimization ~filename (source : string) =
       residual_mode = Some Backend_artifacts.Residual;
     }
   in
+  (* Parity with the older public route: when the caller knows the pretty
+     output path, the map names it (Source Map v3 "file"); otherwise the
+     backend keeps its "<input>.uplc" default. Mappings are unchanged. *)
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        let open Backend.Backend_input in
+        Some { loc_map = []; use_locs = []; use_site_names = []; output_file }
+  in
   let input : Backend_input.t =
     { program;
       source_files = [ { path = filename; content = Some source } ];
@@ -1315,7 +1325,7 @@ let compile_with ?requested_optimization ~filename (source : string) =
       language_id = "cardalog";
       language_version = "0.0.0";
       purpose = backend_purpose typed;
-      source_map_locs = None;
+      source_map_locs;
     }
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in

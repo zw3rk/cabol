@@ -1629,8 +1629,8 @@ let failure_of_locked_lower (error : Locked_lower.error) =
    established by a CLI wrapper): the artifact map carries the effective
    policy annotation here, mirroring the pre-wrapper [offered_policy]
    test. The CLI annotates in main instead. *)
-let compile_locked_structured ~direct ~requested_optimization ~input_file ~source =
-  match Locked_lower.compile_with ?requested_optimization ~filename:input_file source with
+let compile_locked_structured ~direct ~requested_optimization ~output_file ~input_file ~source =
+  match Locked_lower.compile_with ?requested_optimization ?output_file ~filename:input_file source with
   | Error error -> Error (failure_of_locked_lower error)
   | Ok compiled -> (
       match compiled.outcome.Backend.Compile.artifacts with
@@ -2377,7 +2377,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         (* EP-F1 M2: locked modules lower on the default route. The
            skeleton check comes first: a locked entry head starting with
            a legacy keyword (e.g. threshold_met/1) is not legacy. *)
-        compile_locked_structured ~direct ~requested_optimization ~input_file ~source
+        compile_locked_structured ~direct ~requested_optimization ~output_file:None ~input_file ~source
       else if legacy_line_surface source then
         match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
         | Error _ as error -> error
@@ -2765,7 +2765,8 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
         (* EP-F1: locked modules lower on the public (installed) route too;
            the skeleton check comes first so a locked entry head starting
            with a legacy keyword is not misrouted. *)
-        compile_locked_structured ~direct ~requested_optimization ~input_file ~source
+        compile_locked_structured ~direct ~requested_optimization
+          ~output_file:(Some output_file) ~input_file ~source
       else if Family_ports.typed_shape source then
         public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
