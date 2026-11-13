@@ -56,17 +56,19 @@ let try_compile_with ?requested_optimization ?residual_mode
               (error_outcome ?line ~code:"ABAS-SURFACE-RETIRED" ?filename
                  narrowing_retired_message)
           else if is_record_candidate src then
-            (* The record route is tried before the legacy scanner: its
-               declarations (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines)
-               are unknown lines there. *)
-            match parse_record_program lines with
-            | Error (msg, line) ->
-                Some (error_outcome ?line ~code:"ABAS-SC-RECORD" msg)
-            | Ok program ->
-                Some
-                  (Dsl.guarding_route ~code:"ABAS-SC-RECORD"
-                     ~language_id:"adabasic" (fun () ->
-                          compile_record_program_with ?requested_optimization ~residual_mode program))
+            (* FAM-1 (lane 89): the record surface (PLUTUS V3 / PURPOSE /
+               DATUM TYPE / CONTEXT / REDEEMER) is retired together with the
+               narrowing surface: it is not the forward CONTRACT surface.
+               Record candidates are recognized only to issue the located
+               ABAS-SURFACE-RETIRED diagnostic; no artifact is produced. *)
+            let line =
+              match lines with
+              | (first, _) :: _ -> Some first
+              | [] -> None
+            in
+            Some
+              (error_outcome ?line ~code:"ABAS-SURFACE-RETIRED" ?filename
+                 narrowing_retired_message)
           else
             match parse_legs_lines lines with
             | Not_residual -> None

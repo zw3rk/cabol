@@ -511,13 +511,22 @@ let test_route_inventory _ =
         "END WITH";
         "" ]
   in
-  classify "residual_sc_surface-narrowing" `Real (fun () ->
-      match
-        RSS.try_compile ~filename:"narrow.abas" ~output_file:"narrow.abas.uplc"
-          narrowing
-      with
-      | None -> assert_failure "residual_sc_surface narrowing did not compile"
-      | Some outcome -> outcome.artifacts);
+  (* FAM-1 (lane 89): the narrowing surface is retired — it produces no
+     artifacts (hence no source map) and reports the located
+     ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT surface. *)
+  (match RSS.try_compile ~filename:"narrow.abas" narrowing with
+  | None -> assert_failure "retired narrowing must still diagnose (Some)"
+  | Some outcome ->
+      assert_bool "retired narrowing produces no artifacts"
+        (outcome.Compile.artifacts = None);
+      (match outcome.Compile.diagnostics with
+      | [ diagnostic ] ->
+          assert_equal ~msg:"retirement code" "ABAS-SURFACE-RETIRED"
+            diagnostic.Diagnostic.code
+      | diagnostics ->
+          assert_failure
+            ("retired narrowing: expected exactly one diagnostic, got: "
+             ^ string_of_int (List.length diagnostics))));
   let fc03_source =
     String.concat "\n"
       [ "CONTRACT MultisigThreshold";

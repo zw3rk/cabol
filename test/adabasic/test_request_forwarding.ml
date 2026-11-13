@@ -1,9 +1,10 @@
 (* F4 of the optimization-flag review (round 2): the explicit optimization
-   request must reach the backend on the narrowing and the legacy library
-   paths too. Each entry is called with the request O0, O1, O2 and O3 and the
-   effective level stamped on the artifact must equal the request; a call
-   without a request keeps the default outcome (the old value and its
-   [_with] sibling agree). *)
+   request must reach the backend on the legacy library paths too. Each entry
+   is called with the request O0, O1, O2 and O3 and the effective level
+   stamped on the artifact must equal the request; a call without a request
+   keeps the default outcome (the old value and its [_with] sibling agree).
+   FAM-1 (lane 89): the narrowing entries are retired — every level reports
+   the ABAS-SURFACE-RETIRED diagnostic and no artifact. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -44,23 +45,63 @@ let check_levels name f =
 
 let some name = function Some out -> out | None -> assert_failure (name ^ ": None")
 
+(* FAM-1 (lane 89): the narrowing surface is retired — no entry point
+   produces an artifact from it at any requested level. Each entry reports
+   the located ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT
+   surface instead. *)
+let assert_retired name (out : Cabol_backend.Compile.compile_outcome) =
+  assert_bool (name ^ ": retired surface produces no artifacts")
+    (out.Cabol_backend.Compile.artifacts = None);
+  match out.Cabol_backend.Compile.diagnostics with
+  | [ diagnostic ] ->
+      let open Cabol_backend.Diagnostic in
+      assert_equal ~msg:(name ^ ": retirement code") "ABAS-SURFACE-RETIRED"
+        diagnostic.code;
+      assert_bool
+        (name ^ ": diagnostic names the forward surface, got: "
+        ^ to_string diagnostic)
+        (let text = to_string diagnostic in
+         let contains needle =
+           let n = String.length needle in
+           let rec loop i =
+             i + n <= String.length text
+             && (String.sub text i n = needle || loop (i + 1))
+           in
+           loop 0
+         in
+         contains "forward surface CONTRACT")
+  | diagnostics ->
+      assert_failure
+        (name ^ ": expected exactly one retirement diagnostic, got: "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string diagnostics))
+
 let test_narrowing_entries _ =
-  check_levels "Surface.parse_and_compile_with (narrowing)" (fun level ->
-      Surface.parse_and_compile_with ~requested_optimization:level
-        narrowing_source);
-  check_levels "Adabasic_canonical_cli.compile_source_with (narrowing)"
+  List.iter
     (fun level ->
-      Adabasic_canonical_cli.compile_source_with ~requested_optimization:level
-        ~filename:"narrowing.abas" narrowing_source);
-  check_levels "Adabasic_canonical_cli.compile_source_for_output_with"
-    (fun level ->
-      Adabasic_canonical_cli.compile_source_for_output_with
-        ~requested_optimization:level ~output_file:"narrowing.uplc"
-        ~filename:"narrowing.abas" narrowing_source);
-  check_levels "Residual_sc_surface.try_compile_with (narrowing)" (fun level ->
-      some "try_compile_with"
-        (Residual_sc_surface.try_compile_with ~requested_optimization:level
-           narrowing_source))
+      assert_retired
+        (Printf.sprintf "Surface.parse_and_compile_with (narrowing) %s"
+           (Level.to_string level))
+        (Surface.parse_and_compile_with ~requested_optimization:level
+           narrowing_source);
+      assert_retired
+        (Printf.sprintf "compile_source_with (narrowing) %s"
+           (Level.to_string level))
+        (Adabasic_canonical_cli.compile_source_with ~requested_optimization:level
+           ~filename:"narrowing.abas" narrowing_source);
+      assert_retired
+        (Printf.sprintf "compile_source_for_output_with (narrowing) %s"
+           (Level.to_string level))
+        (Adabasic_canonical_cli.compile_source_for_output_with
+           ~requested_optimization:level ~output_file:"narrowing.uplc"
+           ~filename:"narrowing.abas" narrowing_source);
+      assert_retired
+        (Printf.sprintf "try_compile_with (narrowing) %s"
+           (Level.to_string level))
+        (some "try_compile_with"
+           (Residual_sc_surface.try_compile_with ~requested_optimization:level
+              narrowing_source)))
+    levels
 
 let test_legacy_entries _ =
   List.iter
@@ -99,15 +140,18 @@ let test_cardano_policy _ =
       ("redeemer", [ Basic_ir.Ada_redeemer_message "Hello"; Basic_ir.Ada_has_signer "ben" ]);
       ("signer", [ Basic_ir.Ada_has_signer "ben" ]) ]
 
-(* No request: the old value and its sibling agree, and the narrowing source
-   keeps its default level (O1, as before the flag existed). *)
+(* No request: the old value and its sibling agree. FAM-1 (lane 89): on the
+   retired narrowing surface both spellings report the retirement diagnostic. *)
 let test_default_unchanged _ =
-  assert_equal ~msg:"parse_and_compile = parse_and_compile_with (narrowing)"
-    (Surface.parse_and_compile narrowing_source)
+  assert_retired "parse_and_compile (narrowing)"
+    (Surface.parse_and_compile narrowing_source);
+  assert_retired "parse_and_compile_with (narrowing)"
     (Surface.parse_and_compile_with narrowing_source);
-  assert_equal ~msg:"try_compile = try_compile_with (narrowing)"
-    (Residual_sc_surface.try_compile narrowing_source)
-    (Residual_sc_surface.try_compile_with narrowing_source);
+  assert_retired "try_compile (narrowing)"
+    (some "try_compile" (Residual_sc_surface.try_compile narrowing_source));
+  assert_retired "try_compile_with (narrowing)"
+    (some "try_compile_with"
+       (Residual_sc_surface.try_compile_with narrowing_source));
   assert_equal ~msg:"compile_legs = compile_legs_with"
     (Residual_sc_surface.compile_legs [ Residual_sc_surface.Signer "ben" ])
     (Residual_sc_surface.compile_legs_with [ Residual_sc_surface.Signer "ben" ])

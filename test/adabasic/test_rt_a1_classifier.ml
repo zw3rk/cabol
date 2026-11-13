@@ -8,7 +8,8 @@
 
    {ul
    {- {b +} valid AdaBasic still classifies as AdaBasic (canonical,
-      narrowing and legacy PROGRAM shapes route as before);}
+      narrowing and legacy PROGRAM shapes classify as before; canonical
+      still compiles, narrowing is retired with ABAS-SURFACE-RETIRED);}
    {- {b −} garbage gets the not-AdaBasic verdict — never the legacy
       narrative — on compile, check, eval and cost;}
    {- {b R} [reg_RT_A1_garbage_gets_not_adabasic_verdict] carries the
@@ -74,7 +75,11 @@ let legacy_source =
   "PROGRAM Hello\nDIM amount AS INT = 5\nREQUIRE amount > 0\nACCEPT\n"
 
 (** +: valid AdaBasic classifies as AdaBasic — every shape, and the
-    canonical shape still compiles end to end without any refusal. *)
+    canonical shape still compiles end to end without any refusal.
+    FAM-1 (lane 89): the narrowing surface is retired — it still
+    classifies as Narrowing (so the reader can diagnose it) but every
+    command refuses it with the located ABAS-SURFACE-RETIRED diagnostic
+    instead of compiling it. *)
 let test_valid_adabasic_classifies_as_adabasic _ =
   assert_equal ~msg:"canonical classifies as Canonical"
     Adabasic_canonical_cli.Canonical
@@ -93,7 +98,22 @@ let test_valid_adabasic_classifies_as_adabasic _ =
       assert_equal ~msg:"canonical compile exit" 0 code;
       assert_bool "canonical compile: no refusal narrative"
         (not (contains stderr "ABAS-CLI-NOT-ADABASIC")
-        && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")))
+        && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")));
+  with_source "adabasic-rt-a1" narrowing_source (fun path ->
+      List.iter
+        (fun command ->
+          let code, stdout, stderr = run_cli [ command; path ] in
+          assert_equal ~msg:(command ^ ": exit") 1 code;
+          assert_equal ~msg:(command ^ ": stdout empty") "" stdout;
+          assert_bool
+            (Printf.sprintf "%s: expected ABAS-SURFACE-RETIRED, got: %s"
+               command stderr)
+            (contains stderr "ABAS-SURFACE-RETIRED");
+          assert_bool
+            (Printf.sprintf "%s: diagnostic names the forward surface, got: %s"
+               command stderr)
+            (contains stderr "forward surface CONTRACT"))
+        [ "compile"; "check"; "eval"; "cost" ])
 
 (** −: garbage gets the not-AdaBasic verdict, never the legacy narrative,
     on every command that reads a source. *)

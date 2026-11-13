@@ -218,8 +218,9 @@ let test_flag_positions _ =
       assert_equal ~msg:"-O after the output" o3
         (run [ source; "-o"; out; "-O"; "3" ]))
 
-(* F4: the narrowing surface honours the level on every compile entry point
-   (it used to compile at O1 and warn "was not applied"). *)
+(* F4 (lane 89): the narrowing surface is retired — no compile entry point
+   produces an artifact from it at any level. Every entry refuses with the
+   located ABAS-SURFACE-RETIRED diagnostic and writes no output file. *)
 let narrowing_source_text =
   "PLUTUS V3\n\
    TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
@@ -238,11 +239,12 @@ let test_narrowing_entry_points _ =
       write src narrowing_source_text;
       let out = Filename.concat dir "n.uplc" in
       let entries =
-        [ ("compile", fun lvl -> [ "compile"; src; "-o"; out ] @ lvl);
-          ("compile --source-map",
+        [ ("compile", 1, fun lvl -> [ "compile"; src; "-o"; out ] @ lvl);
+          ("compile --source-map", 1,
            fun lvl -> [ "compile"; src; "-o"; out; "--source-map" ] @ lvl);
-          ("program compile", fun lvl -> [ "program"; "compile"; src; "-o"; out ] @ lvl);
-          ("public --source",
+          ("program compile", 1,
+           fun lvl -> [ "program"; "compile"; src; "-o"; out ] @ lvl);
+          ("public --source", 2,
            fun lvl ->
              [ "compile"; "--family-diagnostic"; "--source"; src; "--out"; out;
                "--compact-out"; Filename.concat dir "n.c"; "--map";
@@ -252,22 +254,24 @@ let test_narrowing_entry_points _ =
              @ lvl) ]
       in
       List.iter
-        (fun (label, args) ->
-          let run lvl =
-            let status, _, stderr = run_cli (args lvl) in
-            assert_equal ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
-              ~printer:string_of_int 0 status;
-            assert_bool (label ^ ": no \"was not applied\" warning: " ^ stderr)
-              (not (contains stderr "was not applied"));
-            read out
-          in
-          let o0 = run [ "-O"; "0" ] and o1 = run [ "-O"; "1" ]
-          and o2 = run [ "-O"; "2" ] and o3 = run [ "-O"; "3" ] in
-          assert_equal ~msg:(label ^ ": default = -O 3") o3 (run []);
-          assert_equal ~msg:(label ^ ": --no-optimize = -O 0") o0
-            (run [ "--no-optimize" ]);
-          assert_bool (label ^ ": -O 3 differs from -O 1") (o3 <> o1);
-          assert_bool (label ^ ": -O 2 differs from -O 1") (o2 <> o1))
+        (fun (label, expected_status, args) ->
+          List.iter
+            (fun lvl ->
+              let status, _, stderr = run_cli (args lvl) in
+              assert_equal
+                ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
+                ~printer:string_of_int expected_status status;
+              assert_bool
+                (label ^ ": ABAS-SURFACE-RETIRED, got: " ^ stderr)
+                (contains stderr "ABAS-SURFACE-RETIRED");
+              assert_bool
+                (label ^ ": diagnostic names the forward surface, got: "
+                ^ stderr)
+                (contains stderr "forward surface CONTRACT");
+              assert_bool (label ^ ": no file written")
+                (not (Sys.file_exists out)))
+            [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ]; [];
+              [ "--no-optimize" ] ]))
         entries)
 
 let () =
