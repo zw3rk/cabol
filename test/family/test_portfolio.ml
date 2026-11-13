@@ -39,6 +39,23 @@ let fam_path parts =
 let read_file path =
   In_channel.with_open_text path In_channel.input_all
 
+module LL = Cabol_cardalog.Locked_lower
+module LS = Cabol_cardalog.Locked_surface
+
+(** FAM-1 (lane 91): the locked module surface is the one forward surface.
+    Tracked [.clog] contract sources are locked modules and lower through
+    [Locked_lower]; older residual sources still compile through the
+    retained [Surface] lowering so their verdicts stay observable. *)
+let compile_cardalog src =
+  if LS.has_module_skeleton src then
+    match LL.compile ~filename:"<family-contract>" src with
+    | Ok lowered -> lowered.LL.outcome
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "locked cardalog contract refused: %s: %s"
+             error.LL.code error.LL.message)
+  else Cabol_cardalog.Surface.compile src
+
 let decode_hex_exact label hex =
   match Residual_line_dsl.decode_hex hex with
   | Some bytes -> Bytes.to_string bytes
@@ -213,7 +230,7 @@ let test_fc01_four_languages_enrolled_frozen_pkh _ =
         (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
         [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ] );
       ( "FC01 cardalog",
-        (fun s -> Cabol_cardalog.Surface.compile s),
+        (fun s -> compile_cardalog s),
         [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ] );
       ( "FC01 karda",
         (fun s -> Cabol_karda.Surface.compile_auto s),
@@ -367,7 +384,7 @@ let test_fc04_all_fe _ =
        [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]);
       ("FC04 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "adabasic"; "port.abas" ]);
-      ("FC04 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC04 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "cardalog"; "port.clog" ]);
       ("FC04 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "pascard"; "port.pascard" ]) ]
@@ -413,7 +430,7 @@ let test_fc02_karda _ =
        [ "contracts"; "FC02-hello-owner"; "karda"; "port.karda" ]);
       ("FC02 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC02-hello-owner"; "adabasic"; "port.abas" ]);
-      ("FC02 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC02 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC02-hello-owner"; "cardalog"; "port.clog" ]);
       ("FC02 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC02-hello-owner"; "pascard"; "port.pascard" ]) ]
@@ -595,7 +612,7 @@ let test_fc06_all_fe _ =
        [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ]);
       ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC06-htlc-hashlock"; "adabasic"; "port.abas" ]);
-      ("FC06 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC06 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]);
       ("FC06 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC06-htlc-hashlock"; "pascard"; "port.pascard" ]) ]
@@ -623,7 +640,7 @@ let test_fc00_residual_all_fe _ =
         contexts)
     [ ("FC00 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
        [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]);
-      ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC00 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC00-always-accept"; "cardalog"; "port.clog" ]);
       ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]);
@@ -663,7 +680,7 @@ let test_fc01_datum_deadline_all_fe _ =
        [ "contracts"; "FC01-vesting"; "karda"; "port.karda" ]);
       ("FC01 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ]);
-      ("FC01 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC01 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ]);
       ("FC01 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC01-vesting"; "pascard"; "port.pascard" ]) ]
@@ -683,7 +700,7 @@ let test_s02_every_family_source_is_purpose_gated _ =
     match ext with
     | ".karda" -> Some (Cabol_karda.Surface.compile_auto src)
     | ".abas" -> Some (Cabol_adabasic.Surface.parse_and_compile src)
-    | ".clog" -> Some (Cabol_cardalog.Surface.compile src)
+    | ".clog" -> Some (compile_cardalog src)
     | ".pascard" -> Some (Cabol_pascard.Pascard.compile_source src)
     | _ -> None
   in
@@ -752,7 +769,7 @@ let test_fc01_cardalog _ =
     read_file
       (fam_path [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ])
   in
-  let out = Cabol_cardalog.Surface.compile src in
+  let out = compile_cardalog src in
   let a = assert_arts ~label:"FC01 cardalog" out in
   assert_bool "FC01 clog residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
@@ -824,7 +841,6 @@ let test_fc01_claim_refund_all_fe _ =
   in
   let compile_pascard s = Cabol_pascard.Pascard.compile_source s in
   let compile_adabasic s = Cabol_adabasic.Surface.parse_and_compile s in
-  let compile_cardalog s = Cabol_cardalog.Surface.compile s in
   let compile_karda s = Cabol_karda.Surface.compile_auto s in
   check_claim ~label:"FC01 pascard claim" compile_pascard
    (fam_path [ "contracts"; "FC01-vesting"; "pascard"; "claim.pascard" ]);
@@ -872,7 +888,7 @@ let test_fc03_adabasic _ =
 
 let test_fc03_cardalog _ =
   check_fc03 ~label:"FC03 cardalog"
-   (fun s -> Cabol_cardalog.Surface.compile s)
+   (fun s -> compile_cardalog s)
    (fam_path [ "contracts"; "FC03-multisig-threshold"; "cardalog"; "port.clog" ])
 
 let test_fc03_karda _ =
@@ -912,7 +928,7 @@ let test_fc07_all_fe _ =
     (fun s -> Cabol_adabasic.Surface.parse_and_compile s)
     (fam_path [ "contracts"; "FC07-gift-simple"; "adabasic"; "port.abas" ]);
   check ~label:"FC07 cardalog"
-    (fun s -> Cabol_cardalog.Surface.compile s)
+    (fun s -> compile_cardalog s)
     (fam_path [ "contracts"; "FC07-gift-simple"; "cardalog"; "port.clog" ]);
   check ~label:"FC07 karda"
     (fun s -> Cabol_karda.Surface.compile_auto s)
@@ -1027,7 +1043,7 @@ let test_fc05_cancel_pascard _ =
 let shared_languages =
   [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
     ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
-    ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
+    ("cardalog", ".clog", fun s -> compile_cardalog s);
     ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
 
 let shared_stems = [ "shared_signer"; "shared_valid_from" ]

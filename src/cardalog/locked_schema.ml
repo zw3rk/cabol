@@ -732,6 +732,7 @@ let parse_schema ~filename ~module_name source =
 let embedded_text = function
   | "cardano_plutus_v3" -> Some Locked_library_data.cardano_plutus_v3
   | "vesting_datum_v1" -> Some Locked_library_data.vesting_datum_v1
+  | "gift_datum_v1" -> Some Locked_library_data.gift_datum_v1
   | _ -> None
 
 let embedded name =
