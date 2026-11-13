@@ -46,7 +46,9 @@ let pluc_flat_encode = Suite.pluc_flat_encode
 (* Counters — printed once at the end; asserted against the WO matrix. *)
 
 let identities = ref 0
+let retired_count = ref 0
 let signatory_count = ref 0
+let signatory_retired_count = ref 0
 let output_count = ref 0
 let cancel_count = ref 0
 let input_count = ref 0
@@ -57,6 +59,7 @@ let purpose_positive_count = ref 0
 let purpose_wrong_count = ref 0
 let mutant_diagnosed_count = ref 0
 let mutant_compiled_count = ref 0
+let mutant_retired_count = ref 0
 
 (* ------------------------------------------------------------------ *)
 (* Census oracle — the dispatch-base audit table, not a replacement
@@ -160,6 +163,46 @@ let census_routes () : (string * string * string * string) list =
              in
              Some (route, id, role, Filename.concat project_root relative)
          | _ -> None)
+
+(* FAM-1: only the rewritten FC ports are on the locked surface (FC01
+   claim/port/refund, FC07 port) — the same explicit locked list pinned by
+   test_karda_locked_route. Every other census route ships its retired
+   source and must refuse with KARD-SURFACE-RETIRED. *)
+let locked_routes =
+  [ "FC01/claim"; "FC01/port"; "FC01/refund"; "FC07/gift-simple" ]
+
+let census_path route =
+  match
+    List.find_opt
+      (fun (r, _, _, _) -> String.equal r route)
+      (census_routes ())
+  with
+  | Some (_, _, _, path) -> path
+  | None -> assert_failure ("no census source for " ^ route)
+
+(* A retired census route refuses the installed five-output compile with
+   the structured KARD-SURFACE-RETIRED diagnostic: status 2, no stdout,
+   no artifacts, no publication residue. *)
+let assert_installed_retired route path =
+  with_temp_dir ("rb01-retired-" ^ sanitize_route route) (fun root ->
+      let output = outputs root in
+      let result = run_compile ~source:path output in
+      assert_equal ~printer:string_of_int
+        ~msg:(route ^ " retired compile status") 2 result.status;
+      assert_equal ~msg:(route ^ " retired stdout") "" result.stdout;
+      assert_bool
+        (route ^ " retired diagnostic is KARD-SURFACE-RETIRED: "
+       ^ result.stderr)
+        (Suite.contains ~needle:"KARD-SURFACE-RETIRED" result.stderr);
+      (match Yojson.Safe.from_string result.stderr with
+      | `Assoc fields ->
+          assert_equal
+            ~msg:(route ^ " retired diagnostic code")
+            (Some (`String "KARD-SURFACE-RETIRED"))
+            (List.assoc_opt "code" fields)
+      | _ -> assert_failure (route ^ " retired diagnostic must be JSON"));
+      Suite.assert_no_artifacts output;
+      Suite.assert_no_publication_residue root)
 
 (* Count lines that BEGIN with `keyword:` — a declaration, not a comment
    that merely contains the word. *)
@@ -338,88 +381,16 @@ let inputs_of ~what context =
   | U.DataList ins -> ins
   | _ -> assert_failure (what ^ ": inputs is not a list")
 
-let mint_entries_of ~what context =
-  match txinfo_field ~what ~index:P.TxInfo.mint context with
-  | U.Map entries -> entries
-  | _ -> assert_failure (what ^ ": mint is not a map")
-
-let txin_txid ~what input =
-  match input with
-  | U.Constr (_, [ U.Constr (_, [ U.B txid; _index ]); _out ]) ->
-      Bytes.to_string txid
-  | _ -> assert_failure (what ^ ": expected a TxInInfo Constr")
-
-let payment_credential ~what output =
-  match output with
-  | U.Constr
-      ( _,
-        [
-          U.Constr (_, [ U.Constr (_, [ U.B key ]); _stake ]); _value; _d; _r;
-        ] ) ->
-      Bytes.to_string key
-  | _ -> assert_failure (what ^ ": expected a TxOut with a PubKey address")
-
-let with_output_credential ~what ~key output =
-  match output with
-  | U.Constr (tag, [ address; value; datum; reference ]) -> (
-      match address with
-      | U.Constr (atag, [ U.Constr (ctag, [ U.B old ]); stake ]) ->
-          let replacement = Bytes.of_string key in
-          if Bytes.equal old replacement then
-            assert_failure (what ^ ": no-op credential mutation");
-          U.Constr
-            ( tag,
-              [
-                U.Constr (atag, [ U.Constr (ctag, [ U.B replacement ]); stake ]);
-                value; datum; reference;
-              ] )
-      | _ -> assert_failure (what ^ ": unexpected address shape"))
-  | _ -> assert_failure (what ^ ": expected a TxOut Constr")
-
-let with_output_lovelace ~what ~amount output =
-  let replace = function
-    | U.Map [ (currency, U.Map [ (token, U.I old) ]) ] ->
-        let rebuilt = U.I (z amount) in
-        if Z.equal old (z amount) then
-          assert_failure (what ^ ": no-op lovelace mutation");
-        U.Map [ (currency, U.Map [ (token, rebuilt) ]) ]
-    | _ -> assert_failure (what ^ ": expected a single-entry ADA value")
-  in
-  match output with
-  | U.Constr (tag, [ address; value; datum; reference ]) ->
-      U.Constr (tag, [ address; replace value; datum; reference ])
-  | _ -> assert_failure (what ^ ": expected a TxOut Constr")
-
-let with_input_txid ~what ~txid input =
-  match input with
-  | U.Constr (tag, [ U.Constr (rtag, [ U.B old; index ]); out ]) ->
-      let replacement = Bytes.of_string txid in
-      if Bytes.equal old replacement then
-        assert_failure (what ^ ": no-op txid mutation");
-      U.Constr (tag, [ U.Constr (rtag, [ U.B replacement; index ]); out ])
-  | _ -> assert_failure (what ^ ": expected a TxInInfo Constr")
-
-(* Mint value helpers: the outer policy map with per-policy inner token
-   maps, as the FC04 residual walks it. *)
-let mint_entry policy_hex inner = (U.B (Bytes.of_string policy_hex), inner)
-
-let inner_one token_hex quantity =
-  U.Map [ (U.B (Bytes.of_string token_hex), U.I (z quantity)) ]
-
-let mint_of entries = U.Map entries
-
-let mint_policy_key ~what context =
-  let (_, _, _, script_info) = script_context_fields ~what context in
-  match script_info with
-  | U.Constr (_, [ U.B policy ]) -> Bytes.to_string policy
-  | _ -> assert_failure (what ^ ": expected a Minting ScriptInfo")
+(* FAM-1: the FC04/FC05/FC00 bound-walk surgery helpers are retired with
+   the matrices they served; the no-op control keeps with_signatories,
+   with_outputs, with_inputs, with_mint, and with_script_info. *)
 
 (* Distinct unrelated keys. All are valid hex strings so the pluc argument
-   renders a bytestring literal. *)
-let unrelated_signer index = Printf.sprintf "aa%02x" index
-let unrelated_ninth = "beef"
-let unrelated_policy index = Printf.sprintf "dd%054d" index
-let unrelated_txid = String.make 64 '3'
+   renders a bytestring literal. FAM-2: the locked membership walk
+   validates every signatory element at 28 bytes, so fillers are full
+   28-byte keys (56 hex chars), never short placeholders. *)
+let unrelated_signer index = String.make 26 'a' ^ Printf.sprintf "%02x" index
+let unrelated_ninth = "beef" ^ String.make 24 'f'
 
 let distinct_all keys =
   let rec loop seen = function
@@ -613,20 +584,28 @@ let test_census_oracle _ =
 (* 2. Installed/direct identity for all ten routes. *)
 
 let compile_route (route, _id, _role, path) =
-  let route_dir = Filename.concat run_root (sanitize_route route) in
-  if not (Sys.file_exists route_dir) then Unix.mkdir route_dir 0o700;
-  let output = outputs route_dir in
-  let result = run_compile ~source:path output in
-  assert_equal ~printer:string_of_int
-    ~msg:(route ^ " installed compile: " ^ result.stderr) 0 result.status;
-  assert_equal ~msg:(route ^ " stdout") "" result.stdout;
-  assert_equal ~msg:(route ^ " stderr") "" result.stderr;
-  Suite.assert_no_publication_residue route_dir;
-  (route, { route; source_path = path; source_text = read path;
-            pretty = output.pretty; output })
+  if not (List.mem route locked_routes) then begin
+    (* FAM-1: the retired census routes pin the refusal instead of
+       compiling — no route state is recorded for them. *)
+    assert_installed_retired route path;
+    incr retired_count;
+    None
+  end
+  else
+    let route_dir = Filename.concat run_root (sanitize_route route) in
+    if not (Sys.file_exists route_dir) then Unix.mkdir route_dir 0o700;
+    let output = outputs route_dir in
+    let result = run_compile ~source:path output in
+    assert_equal ~printer:string_of_int
+      ~msg:(route ^ " installed compile: " ^ result.stderr) 0 result.status;
+    assert_equal ~msg:(route ^ " stdout") "" result.stdout;
+    assert_equal ~msg:(route ^ " stderr") "" result.stderr;
+    Suite.assert_no_publication_residue route_dir;
+    Some { route; source_path = path; source_text = read path;
+           pretty = output.pretty; output }
 
 let test_installed_direct_identity _ =
-  route_states := List.map snd (List.map compile_route (census_routes ()));
+  route_states := List.filter_map compile_route (census_routes ());
   List.iter
     (fun state ->
       let route = state.route in
@@ -691,10 +670,18 @@ let test_installed_direct_identity _ =
       Suite.assert_coherent_map ~source:state.source_path
         ~pretty:state.pretty state.output.source_map;
       incr identities)
-    !route_states
+    !route_states;
+  (* FAM-1: four locked routes compile with full identity; the six retired
+     routes pin the refusal in compile_route above. *)
+  assert_equal ~msg:"locked route identities" 4 !identities;
+  assert_equal ~msg:"retired routes pin KARD-SURFACE-RETIRED" 6 !retired_count;
+  assert_equal ~msg:"every census route is classified" 10
+    (!identities + !retired_count)
 
 (* ------------------------------------------------------------------ *)
-(* 3. Signatory matrix — ten behaviors, four cases each. *)
+(* 3. Signatory matrix — ten behaviors: the four locked-route behaviors
+   execute four cases each; the six retired-route behaviors pin the
+   KARD-SURFACE-RETIRED refusal. *)
 
 type needed =
   | Datum_key of int
@@ -722,6 +709,13 @@ let test_signatory_matrix _ =
         | "FC05/cancel" -> "FC05/vault-claim-cancel"
         | "FC06/claim" | "FC06/refund" -> "FC06/htlc-hashlock"
         | _ -> route in
+      if not (List.mem artifact_route locked_routes) then begin
+        (* FAM-1: this behavior's route is retired — the installed compile
+           refuses with KARD-SURFACE-RETIRED, so there is no artifact to
+           execute the bound cases against. *)
+        assert_installed_retired artifact_route (census_path artifact_route);
+        incr signatory_retired_count
+      end else begin
       let state = state_of artifact_route in
       let base = frozen_case case_id in
       let label what = Printf.sprintf "%s %s [%s]" route case_id what in
@@ -778,174 +772,41 @@ let test_signatory_matrix _ =
           case (eight @ [ needed ]) Accept "S+1 needed only at 9";
           case (needed :: seven @ [ unrelated_ninth ]) Accept
             "S+1 prefix success plus unrelated ninth");
-      signatory_count := !signatory_count + 4)
+      signatory_count := !signatory_count + 4
+      end)
     signatory_behaviors
 
 (* ------------------------------------------------------------------ *)
-(* 4. FC05 outputs. *)
+(* 4. FC05 outputs — retired: the vault source refuses with
+   KARD-SURFACE-RETIRED, so the output bound matrix (4 + Cancel control)
+   has no artifact to execute. *)
 
 let test_fc05_outputs _ =
-  let claim = state_of "FC05/vault-claim-cancel" in
-  let base = frozen_case "fc05-claim-accept" in
-  let label what = Printf.sprintf "FC05 claim outputs [%s]" what in
-  let payment = List.nth (outputs_of ~what:"fc05" base) 0 in
-  let payment_key = payment_credential ~what:"fc05 frozen payment" payment in
-  assert_bool "FC05 payment goes to the datum beneficiary"
-    (String.equal payment_key (datum_key ~what:"fc05" ~index:0 base));
-  let unrelated_output index =
-    with_output_credential ~what:"fc05 unrelated output"
-      ~key:(unrelated_signer index) payment
-  in
-  let zero_payment =
-    with_output_lovelace ~what:"fc05 zero payment" ~amount:0 payment
-  in
-  let case outs expected what =
-    execute ~label:(label what) ~pretty:claim.pretty
-      (with_outputs outs base) expected
-  in
-  case (List.init 7 unrelated_output @ [ payment ]) Accept
-    "O=8 sufficient payment only at 8";
-  case (List.init 7 unrelated_output @ [ zero_payment ]) Reject
-    "O=8 insufficient payment";
-  case (List.init 7 unrelated_output @ [ zero_payment; payment ]) Accept
-    "O+1 sufficient payment only at 9";
-  case
-    (payment
-    :: List.init 7 unrelated_output
-    @ [ with_output_credential ~what:"fc05 ninth output" ~key:unrelated_ninth
-          payment ])
-    Accept "O+1 prefix payment plus unrelated ninth";
-  output_count := !output_count + 4;
-  (* Cancel arm control: the output bound applies only to the branch that
-     walks outputs. A valid custodian signature with nine unrelated
-     outputs must still accept. *)
-  let cancel_base = frozen_case "fc05-cancel-accept" in
-  execute ~label:"FC05 cancel [nine unrelated outputs]" ~pretty:claim.pretty
-    (with_outputs (List.init 9 unrelated_output) cancel_base)
-    Accept;
-  incr cancel_count
+  assert_installed_retired "FC05/vault-claim-cancel"
+    (census_path "FC05/vault-claim-cancel")
 
 (* ------------------------------------------------------------------ *)
-(* 5. FC04 inputs and policies. *)
+(* 5. FC04 inputs and policies — retired: the mint source refuses with
+   KARD-SURFACE-RETIRED, so the authority-input bound matrix (4) and the
+   outer-policy bound matrix (4 + inner negative) have no artifact to
+   execute. *)
 
 let test_fc04_inputs _ =
-  let state = state_of "FC04/nft-mint-one-shot" in
-  let base = frozen_case "fc04-accept" in
-  let authority = List.nth (inputs_of ~what:"fc04" base) 0 in
-  let authority_txid = txin_txid ~what:"fc04 authority" authority in
-  assert_bool "FC04 authority input is the source's 32-byte all-ones txid"
-    (String.length authority_txid = 32);
-  let unrelated_input =
-    with_input_txid ~what:"fc04 unrelated input" ~txid:unrelated_txid authority
-  in
-  let case ins expected what =
-    execute ~label:(Printf.sprintf "FC04 inputs [%s]" what) ~pretty:state.pretty
-      (with_inputs ins base) expected
-  in
-  case
-    (List.init 63 (fun _ -> unrelated_input) @ [ authority ])
-    Accept "I=64 authority last";
-  case (List.init 64 (fun _ -> unrelated_input)) Reject "I=64 authority absent";
-  case
-    (List.init 64 (fun _ -> unrelated_input) @ [ authority ])
-    Accept "I+1 authority last";
-  case
-    (authority :: List.init 64 (fun _ -> unrelated_input))
-    Accept "authority first plus over-bound tail";
-  input_count := !input_count + 4
+  assert_installed_retired "FC04/nft-mint-one-shot"
+    (census_path "FC04/nft-mint-one-shot")
 
 let test_fc04_policies _ =
-  let state = state_of "FC04/nft-mint-one-shot" in
-  let base = frozen_case "fc04-accept" in
-  let current = mint_policy_key ~what:"fc04" base in
-  let frozen_inner =
-    match mint_entries_of ~what:"fc04" base with
-    | (U.B policy, inner) :: _ when Bytes.equal policy (Bytes.of_string current)
-      -> inner
-    | _ -> assert_failure "fc04 frozen mint lacks the current-policy entry"
-  in
-  let unrelated_entry index =
-    mint_entry (unrelated_policy index) frozen_inner
-  in
-  distinct_all (current :: List.init 65 unrelated_policy);
-  let case mint expected what =
-    execute ~label:(Printf.sprintf "FC04 policies [%s]" what)
-      ~pretty:state.pretty (with_mint mint base) expected
-  in
-  case
-    (mint_of
-       (List.init 63 unrelated_entry @ [ mint_entry current frozen_inner ]))
-    Accept "P=64 current policy last";
-  case (mint_of (List.init 64 unrelated_entry)) Reject
-    "P=64 current policy absent";
-  case
-    (mint_of
-       (List.init 64 unrelated_entry @ [ mint_entry current frozen_inner ]))
-    Accept "P+1 current policy last";
-  case
-    (mint_of
-       (mint_entry current frozen_inner :: List.init 64 unrelated_entry))
-    Accept "current policy first plus over-bound tail";
-  policy_count := !policy_count + 4;
-  (* Current-policy inner exact-singleton rule retained: a second inner
-     asset — even at quantity zero — rejects within the bound. *)
-  let two_asset_inner =
-    U.Map
-      [ (U.B (Bytes.of_string "bb"), U.I (z 1));
-        (U.B (Bytes.of_string "cc"), U.I (z 0)) ]
-  in
-  case (mint_of [ mint_entry current two_asset_inner ]) Reject
-    "inner map has a second asset";
-  incr policy_inner_count
+  assert_installed_retired "FC04/nft-mint-one-shot"
+    (census_path "FC04/nft-mint-one-shot")
 
 (* ------------------------------------------------------------------ *)
-(* 6. FC00 noninterference. *)
+(* 6. FC00 noninterference — retired: the always-accept source refuses
+   with KARD-SURFACE-RETIRED, so the noninterference controls (4) have no
+   artifact to execute. *)
 
 let test_fc00_noninterference _ =
-  let state = state_of "FC00/always-accept" in
-  let base = frozen_case "fc00-accept" in
-  let signers =
-    match txinfo_field ~what:"fc00" ~index:P.TxInfo.signatories base with
-    | U.DataList items ->
-        List.map
-          (function
-            | U.B bytes -> Bytes.to_string bytes
-            | _ -> assert_failure "fc00 signatory is not a bytestring")
-          items
-    | _ -> assert_failure "fc00 signatories is not a list"
-  in
-  let outs = outputs_of ~what:"fc00" base in
-  let ins = inputs_of ~what:"fc00" base in
-  let unrelated_output index =
-    with_output_credential ~what:"fc00 unrelated output"
-      ~key:(unrelated_signer index) (List.nth outs 0)
-  in
-  let unrelated_input =
-    with_input_txid ~what:"fc00 unrelated input" ~txid:unrelated_txid
-      (List.nth ins 0)
-  in
-  let unrelated_mint_entry index =
-    mint_entry (unrelated_policy index) (inner_one "bb" 1)
-  in
-  execute ~label:"FC00 [9 signatories]" ~pretty:state.pretty
-    (with_signatories
-       (signers @ List.init (9 - List.length signers) unrelated_signer)
-       base)
-    Accept;
-  execute ~label:"FC00 [9 outputs]" ~pretty:state.pretty
-    (with_outputs
-       (outs @ List.init (9 - List.length outs) unrelated_output)
-       base)
-    Accept;
-  execute ~label:"FC00 [65 inputs]" ~pretty:state.pretty
-    (with_inputs
-       (ins @ List.init (65 - List.length ins) (fun _ -> unrelated_input))
-       base)
-    Accept;
-  execute ~label:"FC00 [65 policies]" ~pretty:state.pretty
-    (with_mint (mint_of (List.init 65 unrelated_mint_entry)) base)
-    Accept;
-  noninterference_count := !noninterference_count + 4
+  assert_installed_retired "FC00/always-accept"
+    (census_path "FC00/always-accept")
 
 (* ------------------------------------------------------------------ *)
 (* 7. Purpose matrix and source-purpose coherence. *)
@@ -1010,10 +871,16 @@ let test_purpose_coherence _ =
       let route = state.route in
       match expected_purpose route with
       | K.Spending ->
-          if
+          if String.equal route "FC07/gift-simple" then
+            (* LD-K3: purpose comes from the combinator — the locked gift
+               declares spendingValidator exactly once, never an `s:` line. *)
+            assert_equal
+              ~msg:(route ^ " declares spendingValidator exactly once") 1
+              (occurrence_count ~needle:"PlutusV3.spendingValidator"
+                 state.source_text)
+          else if
             String.equal route "FC05/vault-claim-cancel"
             || String.equal route "FC06/htlc-hashlock"
-            || String.equal route "FC07/gift-simple"
           then
             assert_equal ~msg:(route ^ " declares Spending exactly once") 1
               (occurrence_count ~needle:"s: Spending $ ctx`script"
@@ -1033,10 +900,25 @@ let test_purpose_coherence _ =
 (* 8. Source-purpose mutants. *)
 
 let mutant_of route source_text =
-  if
+  if List.mem route locked_routes then
+    (* LD-K3: purpose comes from the combinator. The mutant swaps the
+       spending combinator for the minting one; the compiled mutant must
+       then reject the original frozen accept context (status-0 branch). *)
+    let needle = "PlutusV3.spendingValidator" in
+    let replacement = "PlutusV3.mintingValidator" in
+    assert_equal ~msg:(route ^ " mutant target occurs once") 1
+      (occurrence_count ~needle source_text);
+    assert_equal ~msg:(route ^ " mutant replacement is absent") 0
+      (occurrence_count ~needle:replacement source_text);
+    let mutated = replace_once ~needle ~replacement source_text in
+    assert_equal ~msg:(route ^ " mutant removes the original token") 0
+      (occurrence_count ~needle mutated);
+    assert_equal ~msg:(route ^ " mutant inserts the replacement once") 1
+      (occurrence_count ~needle:replacement mutated);
+    (needle, replacement, mutated)
+  else if
     String.equal route "FC05/vault-claim-cancel"
     || String.equal route "FC06/htlc-hashlock"
-    || String.equal route "FC07/gift-simple"
   then
     (* Structured: replace only the declared Spending constructor. *)
     let needle = "s: Spending $ ctx`script" in
@@ -1094,7 +976,26 @@ let test_source_purpose_mutants _ =
           write mutant_path mutated;
           let output = outputs case_dir in
           let result = run_compile ~source:mutant_path output in
-          if result.status = 2 then begin
+          if not (List.mem route locked_routes) then begin
+            (* FAM-1: a mutant of a retired source is retired before purpose
+               diagnostics run — the structured refusal is
+               KARD-SURFACE-RETIRED with no artifact and no publication. *)
+            assert_equal ~printer:string_of_int
+              ~msg:(route ^ " retired mutant status") 2 result.status;
+            assert_equal ~msg:(route ^ " retired mutant stdout") ""
+              result.stdout;
+            (match Yojson.Safe.from_string result.stderr with
+            | `Assoc fields ->
+                assert_equal ~msg:(route ^ " retired mutant code")
+                  (Some (`String "KARD-SURFACE-RETIRED"))
+                  (List.assoc_opt "code" fields)
+            | _ ->
+                assert_failure (route ^ " retired mutant diagnostic must be JSON"));
+            Suite.assert_no_artifacts output;
+            Suite.assert_no_publication_residue case_dir;
+            incr mutant_retired_count
+          end
+          else if result.status = 2 then begin
             (* Located structured diagnostic, no artifact, no publication. *)
             assert_equal ~msg:(route ^ " mutant diagnostic stdout") ""
               result.stdout;
@@ -1161,7 +1062,8 @@ let test_source_purpose_mutants _ =
                  route result.status result.stderr))
         (census_routes ());
       assert_equal ~msg:"exactly ten source-purpose mutants" 10
-        (!mutant_diagnosed_count + !mutant_compiled_count))
+        (!mutant_diagnosed_count + !mutant_compiled_count
+       + !mutant_retired_count))
 
 (* ------------------------------------------------------------------ *)
 (* 9. Mutation-helper no-op control. *)
@@ -1208,33 +1110,46 @@ let test_counters _ =
   let bound_walks =
     !signatory_count + !output_count + !input_count + !policy_count
   in
-  assert_equal ~msg:"installed/direct route identities" 10 !identities;
-  assert_equal ~msg:"signatory assertions (10 behaviors x 4)" 40
+  (* FAM-1: four locked routes compile with full identity; the six retired
+     routes pin the KARD-SURFACE-RETIRED refusal instead of executing. *)
+  assert_equal ~msg:"locked route identities" 4 !identities;
+  assert_equal ~msg:"retired routes pin KARD-SURFACE-RETIRED" 6 !retired_count;
+  assert_equal ~msg:"signatory assertions (4 locked behaviors x 4)" 16
     !signatory_count;
-  assert_equal ~msg:"FC05 Claim output assertions" 4 !output_count;
-  assert_equal ~msg:"FC05 Cancel unread-output control" 1 !cancel_count;
-  assert_equal ~msg:"FC04 authority-input assertions" 4 !input_count;
-  assert_equal ~msg:"FC04 outer-policy assertions" 4 !policy_count;
-  assert_equal ~msg:"FC04 inner-map semantic negative" 1
+  assert_equal ~msg:"retired signatory behaviors pin the refusal" 6
+    !signatory_retired_count;
+  assert_equal ~msg:"FC05 output assertions (retired: pinned, not executed)" 0
+    !output_count;
+  assert_equal ~msg:"FC05 Cancel control (retired: pinned, not executed)" 0
+    !cancel_count;
+  assert_equal ~msg:"FC04 input assertions (retired: pinned, not executed)" 0
+    !input_count;
+  assert_equal ~msg:"FC04 policy assertions (retired: pinned, not executed)" 0
+    !policy_count;
+  assert_equal ~msg:"FC04 inner-map negative (retired: pinned, not executed)" 0
     !policy_inner_count;
-  assert_equal ~msg:"FC00 noninterference controls" 4 !noninterference_count;
-  assert_equal ~msg:"correct-purpose positives" 10 !purpose_positive_count;
-  assert_equal ~msg:"wrong-purpose executions (10 routes x 5)" 50
+  assert_equal ~msg:"FC00 noninterference (retired: pinned, not executed)" 0
+    !noninterference_count;
+  assert_equal ~msg:"correct-purpose positives (4 locked routes)" 4
+    !purpose_positive_count;
+  assert_equal ~msg:"wrong-purpose executions (4 locked routes x 5)" 20
     !purpose_wrong_count;
   assert_equal ~msg:"source-purpose mutants" 10
-    (!mutant_diagnosed_count + !mutant_compiled_count);
-  assert_bool "dynamic bound-walk assertions exceed the approved minimum 40"
-    (bound_walks > 40);
-  assert_equal ~msg:"bound-walk matrix supplies 52 assertions" 52 bound_walks;
+    (!mutant_diagnosed_count + !mutant_compiled_count + !mutant_retired_count);
+  assert_equal ~msg:"retired source-purpose mutants" 6 !mutant_retired_count;
+  assert_equal ~msg:"bound-walk matrix supplies 16 assertions on locked routes"
+    16 bound_walks;
   Printf.printf
-    "RB-01 counters: installed_direct_identities=%d signatory=%d output=%d \
-     input=%d policy=%d policy_inner=%d noninterference=%d \
-     purpose_positive=%d purpose_wrong=%d mutants_diagnosed=%d \
-     mutants_compiled=%d bound_walks=%d\n"
-    !identities !signatory_count !output_count !input_count !policy_count
+    "RB-01 counters: installed_direct_identities=%d retired=%d signatory=%d \
+     signatory_retired=%d output=%d input=%d policy=%d policy_inner=%d \
+     noninterference=%d purpose_positive=%d purpose_wrong=%d \
+     mutants_diagnosed=%d mutants_compiled=%d mutant_retired=%d \
+     bound_walks=%d\n"
+    !identities !retired_count !signatory_count !signatory_retired_count
+    !output_count !input_count !policy_count
     !policy_inner_count !noninterference_count !purpose_positive_count
     !purpose_wrong_count !mutant_diagnosed_count !mutant_compiled_count
-    bound_walks
+    !mutant_retired_count bound_walks
 
 let suite =
   "karda-enrolled-bounds-purpose"
