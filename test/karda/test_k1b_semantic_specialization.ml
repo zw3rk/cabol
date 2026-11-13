@@ -5,9 +5,7 @@ open Cabol_karda
 module S = Karda.Syntax
 module I = Array_ir
 module F3 = Fc03_residual
-module Eval = Cabol_backend.Eval_reference
 module Types = Cabol_kernel.Types
-module U = Cabol_uplc.Uplc_ast
 
 let fc01_source =
   "  out_creds : credential' (tx`outputs`address)\n\
@@ -110,30 +108,32 @@ let compile_result source route =
              ~fc05_specialization source)
   with Invalid_argument message -> Error message
 
-let artifact source route =
+let contains_sub ~sub value =
+  let length = String.length sub in
+  let limit = String.length value - length in
+  let rec loop index =
+    index <= limit && (String.sub value index length = sub || loop (index + 1))
+  in
+  length = 0 || loop 0
+
+(* FAM-1: the canonical array route is retired — every source through
+   Surface.compile_auto now refuses with KARD-SURFACE-RETIRED instead of
+   producing an artifact. *)
+let retired_path = function
+  | `Fc01 -> "test/karda/k1b-fc01.karda"
+  | `Fc03 -> "test/karda/k1b-fc03.karda"
+  | `Fc05 -> "test/karda/k1b-fc05.karda"
+
+let assert_retired source route =
+  let path = retired_path route in
   match compile_result source route with
-  | Error message -> assert_failure message
-  | Ok outcome ->
-      (* Datum-bound live FC01/FC05: specialization is probe-only. Error
-         diagnostics must be absent, and no KARD-W baking warning may remain. *)
-      assert_bool "specialized surface has no Error diagnostics"
-        (not (List.exists (fun d -> d.Diagnostic.severity = Diagnostic.Error)
-                outcome.diagnostics));
-      (match route with
-       | `Fc01 | `Fc05 ->
-           assert_bool "datum-bound live route carries no KARD-W baking warning"
-             (not
-                (List.exists
-                   (fun d ->
-                      String.length d.Diagnostic.code >= 8
-                      && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
-                   outcome.diagnostics))
-       | `Fc03 ->
-           assert_equal ~msg:"FC03 route has no diagnostics" []
-             outcome.diagnostics);
-      (match outcome.artifacts with
-       | Some artifact -> artifact
-       | None -> assert_failure "specialized surface emitted no artifact")
+  | Ok _ -> assert_failure (path ^ ": retired route must not compile")
+  | Error message ->
+      assert_bool (path ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" message);
+      assert_bool
+        (path ^ ": expected canonical-array retirement, got: " ^ message)
+        (contains_sub ~sub:"retired canonical array route" message)
 
 let test_parse_serialize_parse source =
   match S.parse source with
@@ -144,21 +144,19 @@ let test_parse_serialize_parse source =
        | Error error -> assert_failure (S.string_of_parse_error error)
        | Ok reparsed -> assert_equal serialized (S.serialize reparsed))
 
+(* FAM-1: the same sources now refuse through the retired canonical array
+   route; the parse/serialize round-trip above still pins the surface
+   selection. *)
 let test_round_trip_and_surface_selection _ =
   List.iter
     (fun (source, route) ->
       test_parse_serialize_parse source;
-      let artifact = artifact source route in
-      assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
-      assert_bool "selected source map is nonempty"
-        (match artifact.source_map_v3 with Some value -> value <> "" | None -> false))
+      assert_retired source route)
     [ (fc01_source, `Fc01); (fc03_source, `Fc03); (fc05_source, `Fc05) ]
 
 let test_reordered_semantic_positives _ =
   List.iter
-    (fun (source, route) ->
-      let artifact = artifact source route in
-      assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode)
+    (fun (source, route) -> assert_retired source route)
     [ (fc01_reordered_source, `Fc01);
       (fc03_reordered_source, `Fc03);
       (fc05_reordered_source, `Fc05) ];
@@ -372,99 +370,12 @@ let test_direct_live_provenance _ =
        assert_equal (Some Backend_artifacts.Residual)
          (Fc05_live.artifact compiled).residual_mode)
 
-(* ScriptInfo Spending with a Just datum: the live residuals read the
-   deadline (and FC05 the signer keys) from the datum, so every evaluation
-   context carries the specialization's datum. FC01's teaching datum is
-   [Constr 0 [B beneficiary; I amount; I deadline]]; FC05's is
-   [Constr 0 [B beneficiary; B custodian; I amount; I deadline]]. *)
-let spending_with_datum datum =
-  U.Constr
-    (Z.one,
-     [ U.Constr (Z.zero, [ U.B (Bytes.of_string "s02-fixture"); U.I Z.zero ]);
-       U.Constr (Z.zero, [ datum ]) ])
-
-let fc01_datum () =
-  U.Constr
-    (Z.zero,
-     [ U.B (Bytes.of_string "fc01-target"); U.I (Z.of_int 5);
-       U.I (Z.of_int 10) ])
-
-let fc05_datum () =
-  U.Constr
-    (Z.zero,
-     [ U.B (Bytes.of_string "fc05-target");
-       U.B (Bytes.of_string "fc05-custodian"); U.I (Z.of_int 5);
-       U.I (Z.of_int 10) ])
-
-let fc01_context outputs validity_lower =
-  let empty = U.DataList [] in
-  let output_data =
-    U.DataList
-      (List.map
-         (fun (address, lovelace) ->
-           Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ())
-         outputs)
-  in
-  let valid =
-    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_lower ()
-  in
-  let txinfo =
-    U.Constr
-      (Z.zero,
-       [ empty; empty; output_data; U.I Z.zero; empty; empty; empty; valid;
-         empty; empty; empty; empty; empty; empty; empty; empty ])
-  in
-  U.Constr (Z.zero, [ txinfo; U.I Z.zero; spending_with_datum (fc01_datum ()) ])
-
-let fc05_context ~action_tag ~outputs ~signers ~validity_lower =
-  let empty = U.DataList [] in
-  let valid =
-    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_lower ()
-  in
-  let txinfo =
-    U.Constr
-      (Z.zero,
-       [ empty; empty; U.DataList outputs; empty; empty; empty; empty; valid;
-         U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
-  in
-  U.Constr (Z.zero, [ txinfo; action_tag; spending_with_datum (fc05_datum ()) ])
-
+(* FAM-1: the live residuals are retired — the same sources now refuse
+   with KARD-SURFACE-RETIRED instead of evaluating accept/reject. *)
 let test_reference_accept_reject_each_live_residual _ =
-  let fc01 = artifact fc01_source `Fc01 in
-  assert_bool "FC01 reference accept"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data fc01
-          (fc01_context [ ("fc01-target", 5) ] 10)));
-  assert_bool "FC01 reference reject"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data fc01
-          (fc01_context [ ("fc01-target", 4) ] 10)));
-  let fc03 = artifact fc03_source `Fc03 in
-  let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let fc03_context signers =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:signers fixture
-  in
-  assert_bool "FC03 reference accept"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data fc03 (fc03_context [ "alice"; "bob" ])));
-  assert_bool "FC03 reference reject"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data fc03 (fc03_context [ "alice" ])));
-  let fc05 = artifact fc05_source `Fc05 in
-  let target = Types.Pub_key_hash.to_string fc05_specialization.beneficiary in
-  let custodian = Types.Pub_key_hash.to_string fc05_specialization.custodian in
-  let output = Cabol_kernel.Sc_fixture.data_teaching_txout ~address:target ~lovelace:5 () in
-  let signer value = U.B (Bytes.of_string value) in
-  assert_bool "FC05 reference accept"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data fc05
-          (fc05_context ~action_tag:(U.I Z.one) ~outputs:[ output ]
-             ~signers:[ signer target ] ~validity_lower:10)));
-  assert_bool "FC05 reference reject"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data fc05
-          (fc05_context ~action_tag:(U.I Z.one) ~outputs:[ output ]
-             ~signers:[ signer custodian ] ~validity_lower:10)))
+  assert_retired fc01_source `Fc01;
+  assert_retired fc03_source `Fc03;
+  assert_retired fc05_source `Fc05
 
 let assert_fail_closed label source route =
   (* G2 (class 5, DEBT-DEFECTS-4): legacy refusal strings name the source
@@ -486,14 +397,18 @@ let assert_fail_closed label source route =
         (String.length message - String.length prefix)
     else message
   in
+  (* FAM-1: every source through Surface.compile_auto now refuses with
+     KARD-SURFACE-RETIRED — the retirement is the fail-closed verdict. *)
   match compile_result source route with
-  | Ok outcome ->
-      (match outcome.artifacts with
-       | Some _ -> assert_failure (label ^ ": flagship artifact emitted")
-       | None -> assert_bool (label ^ ": diagnostics missing") (outcome.diagnostics <> []))
+  | Ok _ -> assert_failure (label ^ ": retired route must not compile")
   | Error message ->
-      assert_bool (label ^ ": missing semantic diagnostic: " ^ message)
-        (String.starts_with ~prefix:"KARD-E" (strip_prefix message))
+      assert_bool
+        (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" (strip_prefix message));
+      assert_bool
+        (label ^ ": expected canonical-array retirement, got: " ^ message)
+        (contains_sub ~sub:"retired canonical array route"
+           (strip_prefix message))
 
 let test_semantic_negatives_fail_closed _ =
   let fc01_wrong_projection =
@@ -606,9 +521,9 @@ let test_canonical_and_ordinary_default_behavior _ =
         "authorized: claim_selected | cancel_selected";
         "require[\"canonical\"] authorized" ]
   in
-  ignore (artifact canonical_fc03 `Fc03);
-  ignore (artifact canonical_fc01 `Fc01);
-  ignore (artifact canonical_fc05 `Fc05);
+  assert_retired canonical_fc03 `Fc03;
+  assert_retired canonical_fc01 `Fc01;
+  assert_retired canonical_fc05 `Fc05;
   assert_fail_closed "ordinary well-typed program" "x: 1\nrequire[\"positive\"] x >= 1" `Fc03
 
 let () =
