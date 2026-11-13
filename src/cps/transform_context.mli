@@ -280,6 +280,10 @@ type context = {
   lane86_loop_single : bool ref;
       (** Lane 86 r2 (review r1 B3): single-statement loop body gate.
           See the [.ml] comment. *)
+  lane86_has_size_clause : bool;
+      (** Lane 86 r3 (review r2 F1): the program carries an ON SIZE
+          ERROR or NOT ON SIZE ERROR clause. See the [.ml]
+          comment. *)
 }
 
 (** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one

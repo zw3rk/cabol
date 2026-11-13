@@ -2247,11 +2247,33 @@ let int_pow10 n =
   let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
   go n 1
 
+(** Lane 86 r3 (review r2 F1): the integer capacity of a numeric
+    picture string: [Some bound] for 9-bearing pictures without X/A
+    (P scaling via [size_int_digits]), [None] otherwise. Shared by
+    the receiver check ([size_bound_of_dest]) and the with-clause
+    group conversion (member pictures). *)
+let size_bound_of_pic pic =
+  let upper = String.uppercase_ascii pic in
+  let has c = String.contains upper c in
+  if (not (has '9')) || has 'X' || has 'A' then None
+  else
+    let has_v, intpart =
+      match String.index_opt upper 'V' with
+      | Some i -> (true, String.sub upper 0 i)
+      | None -> (false, upper)
+    in
+    Some
+      {
+        size_digits = size_int_digits ~has_v intpart;
+        size_signed = has 'S';
+      }
+
 (** Lane 86: numeric-PIC bound of the data item named [name] (working
     storage first, then linkage — the same scope as
     [Transform_expr.find_pic]). [None] when the name carries no
     resolvable numeric picture (group, alphanumeric, unknown) or is a
-    USAGE DATA receiver (not PIC-bounded: never a size error). *)
+    USAGE DATA receiver (not PIC-bounded: never a size error); the
+    picture case delegates to [size_bound_of_pic]. *)
 let size_bound_of_dest ctx name =
   let same n = String.uppercase_ascii n = String.uppercase_ascii name in
   let rec scan entries =
@@ -2280,21 +2302,7 @@ let size_bound_of_dest ctx name =
       | _ -> (
           match d.picture with
           | None -> None
-          | Some pic ->
-              let upper = String.uppercase_ascii pic in
-              let has c = String.contains upper c in
-              if (not (has '9')) || has 'X' || has 'A' then None
-              else
-                let has_v, intpart =
-                  match String.index_opt upper 'V' with
-                  | Some i -> (true, String.sub upper 0 i)
-                  | None -> (false, upper)
-                in
-                Some
-                  {
-                    size_digits = size_int_digits ~has_v intpart;
-                    size_signed = has 'S';
-                  }))
+          | Some pic -> size_bound_of_pic pic))
 
 (** Lane 86: bind [max_var] to 10^digits - 1. At most an 18-digit
     literal; wider capacities multiply <= 18-digit literal chunks
@@ -2478,6 +2486,94 @@ let lane86_ws_pic_data_source ctx op =
       = None
       && Transform_expr.cbl77_dispatch_pic ctx op <> None
   | _ -> false
+
+(** Lane 86 r3 (review r2 F1): with-clause numeric-to-group
+    conversion. When the program carries a SIZE ERROR clause
+    ([ctx.lane86_has_size_clause]) and a WORKING-STORAGE PIC numeric
+    scalar currently holding Data is moved into a group whose leaves
+    are all plain numeric scalars, unwrap to native and store the
+    truncated value into each leaf member (COBOL numeric move),
+    returning [Some term]. Any other shape — clause-free programs
+    (which keep the CBL-85 refusal byte-for-byte), non-numeric
+    sources or members, OCCURS/REDEFINES/USAGE members, nested
+    tables — returns [None]: the caller keeps the refusal. [grp_desc]
+    is the destination group description, [src_unwrap] its unwrap
+    primop (PUnIData for numeric sources). *)
+let lane86_group_data_conversion ctx grp_id grp_desc src_op src_term
+    src_unwrap =
+  let src_is_numeric =
+    match Transform_expr.cbl77_dispatch_pic ctx src_op with
+    | Some pic -> size_bound_of_pic pic <> None
+    | None -> false
+  in
+  if not ctx.lane86_has_size_clause then None
+  else if not (lane86_ws_pic_data_source ctx src_op) then None
+  else if not src_is_numeric then None
+  else if
+    Transform_expr.lane76_reaching_repr ctx src_op
+    <> Transform_context.Lane76_data
+  then None
+  else
+    let rec leaves acc = function
+      | [] -> Some (List.rev acc)
+      | entry :: rest -> (
+          match entry.node with
+          | ConditionName _ -> leaves acc rest
+          | DataDescription d -> (
+              if d.level = Level88 then leaves acc rest
+              else if d.occurs <> None || d.occurs_dynamic then None
+              else
+                match d.usage with
+                | Some Display | None -> (
+                    if
+                      List.exists
+                        (fun (alias, (base, _)) ->
+                          alias = d.name || base = d.name)
+                        ctx.redefines
+                    then None
+                    else
+                      match d.picture with
+                      | Some pic -> (
+                          match size_bound_of_pic pic with
+                          | Some bound -> leaves ((d.name, bound) :: acc) rest
+                          | None -> None)
+                      | None ->
+                          if Transform_expr.has_data_children d then
+                            match leaves [] d.subordinates with
+                            | None -> None
+                            | Some sub ->
+                                leaves (List.rev_append sub acc) rest
+                          else None)
+                | _ -> None))
+    in
+    match leaves [] grp_desc.subordinates with
+    | None | Some [] -> None
+    | Some members ->
+        let uw = fresh_var "grpconv" in
+        let k = fresh_cont "grpconv" in
+        let rec store_all = function
+          | [] -> mk_value VUnit
+          | (leaf, bound) :: rest ->
+              let keys =
+                let qual =
+                  Transform_perf.qualified_field_name grp_id leaf
+                in
+                if Transform_expr.is_cbl62_exempt ctx leaf then [ qual ]
+                else [ leaf; qual ]
+              in
+              List.iter
+                (fun key ->
+                  Transform_context.lane76_record_repr ctx key
+                    Transform_context.Lane76_int)
+                keys;
+              bind_size_trunc bound uw (fun t ->
+                  List.fold_right
+                    (fun key tail -> TLet (key, TVar t, tail))
+                    keys (store_all rest))
+        in
+        Some
+          (TLetCont (k, [ uw ], store_all members,
+             TPrimApp (src_unwrap, [ src_term ], k)))
 
 (** Lane 86 r3 (review r2 F2): the overflow-arm reaching state for a
     NOT-only ADD/SUBTRACT: the entry state with the destination forced
@@ -3110,14 +3206,16 @@ and transform_stmt_body ctx stmt =
            no-op) or the transaction faulted (element). Lane 76 r7:
            the refusal fires for a reaching Data value, or when
            main's declaration rule fires (a DATA-declared source
-           into a group). Lane 86 r2 narrows one arm: a
-           WORKING-STORAGE PIC-declared scalar holding a Data value
-           (e.g. I-DATA into PIC 9) converts via unwrap for group
-           members (COBOL numeric move; unIData faults fail-safe on
-           non-integers) instead of refusing, so checked-arithmetic
-           loop rests that preserve Data keep compiling. Linkage,
-           SELECT, MAP, array and declared-DATA sources still refuse;
-           every BASE refusal stays byte-for-byte. *)
+           into a group). Lane 86 r3 (review r2 F1): the conversion
+           arm applies only when the program carries a SIZE ERROR
+           clause somewhere (see [lane86_has_size_clause]): a
+           WORKING-STORAGE PIC numeric scalar holding a Data value
+           (e.g. I-DATA into PIC 9) unwraps and stores the truncated
+           value into each numeric member (COBOL numeric move;
+           unIData faults fail-safe on non-integers). Clause-free
+           programs keep the refusal byte-for-byte (BASE behaviour);
+           linkage, SELECT, MAP, array, declared-DATA and
+           non-all-numeric shapes still refuse. *)
         if src_raw_data_desc <> None && dest_is_group then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf
@@ -3128,7 +3226,25 @@ and transform_stmt_body ctx stmt =
         else if
           src_is_data_value && dest_is_group
           && lane86_ws_pic_data_source ctx src.node
-        then unwrap_with src_unwrap_primop id
+        then
+          (* Lane 86 r3 (review r2 F1): a with-clause program
+             converts a WS PIC numeric holding Data into an
+             all-numeric group (member-correct stores); anything else
+             — clause-free programs included — keeps the CBL-85
+             refusal. *)
+          match
+            Option.bind dest_desc (fun grp ->
+                lane86_group_data_conversion ctx id grp src.node
+                  src_term src_unwrap_primop)
+          with
+          | Some convert -> convert
+          | None ->
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "error: [CBL-85] cannot MOVE a USAGE DATA value into \
+                    the group %s; MOVE it into a USAGE DATA item or a PIC \
+                    field."
+                   id)
         else if src_is_data_value && dest_is_group then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf
@@ -10316,6 +10432,61 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
 (* Lane 59 r5: the r3 Data-write collector and its fixpoint are removed;
    the fail-safe whitelist rule above replaces them. *)
 
+(** Lane 86 r3 (review r2 F1): true when any ADD/SUBTRACT/COMPUTE in
+    the program carries ON SIZE ERROR or NOT ON SIZE ERROR — including
+    clauses nested in handler bodies, branches, SEARCH arms and inline
+    loop bodies (the caller walks every paragraph). A clause nested
+    anywhere marks the whole program for the WS-PIC-Data to group
+    conversion; unlisted statement forms are reads for this pass
+    (fail-closed: the conversion stays refused). *)
+let rec lane86_stmts_have_size_clause stmts =
+  List.exists lane86_stmt_has_size_clause stmts
+
+and lane86_stmt_has_size_clause stmt =
+  let in_opt = function
+    | None -> false
+    | Some stmts -> lane86_stmts_have_size_clause stmts
+  in
+  match stmt.node with
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      Option.is_some on_size_error
+      || Option.is_some not_on_size_error
+      || in_opt on_size_error || in_opt not_on_size_error
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      Option.is_some on_size_error
+      || Option.is_some not_on_size_error
+      || in_opt on_size_error || in_opt not_on_size_error
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      lane86_stmts_have_size_clause then_stmts || in_opt else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_, stmts) -> lane86_stmts_have_size_clause stmts)
+        when_clauses
+      || in_opt when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> lane86_stmts_have_size_clause arm.arm_stmts)
+        arms
+      || in_opt when_other
+  | PerformStmt perform -> lane86_perform_has_size_clause perform
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      lane86_stmts_have_size_clause at_end
+      || List.exists
+           (fun (_, stmts) -> lane86_stmts_have_size_clause stmts)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
+      lane86_stmts_have_size_clause at_end
+      || lane86_stmts_have_size_clause (snd when_clause)
+  | _ -> false
+
+and lane86_perform_has_size_clause = function
+  | PerformParagraph _ | PerformThru _ -> false
+  | PerformVarying { body; _ } | PerformUntil { body; _ }
+  | PerformTimes { body; _ } | PerformVaryingMap { body; _ } ->
+      lane86_stmts_have_size_clause body
+  | PerformTestAfter inner -> lane86_perform_has_size_clause inner
+
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
@@ -10326,13 +10497,21 @@ let transform_procedure ctx proc_div =
          loop-accumulator collection can gather writes of PERFORMed
          paragraphs transitively. Read-only for lowering; no term
          effect by itself. *)
+      let para_stmts =
+        List.map
+          (fun (para : paragraph node) ->
+            (para.node.name, List.concat para.node.sentences))
+          paragraphs
+      in
       let ctx =
         { ctx with
-          paragraph_stmts =
-            List.map
-              (fun (para : paragraph node) ->
-                (para.node.name, List.concat para.node.sentences))
-              paragraphs }
+          paragraph_stmts = para_stmts;
+          (* Lane 86 r3 (review r2 F1): the WS-PIC-Data to group
+             conversion applies only to programs carrying a SIZE
+             ERROR clause somewhere. *)
+          lane86_has_size_clause =
+            lane86_stmts_have_size_clause
+              (List.concat_map (fun (_, stmts) -> stmts) para_stmts) }
       in
       (* Lane 59 r3 (option A): drop declaration marks from WS leaf
          scalars with no Data-valued write anywhere (fixed point over

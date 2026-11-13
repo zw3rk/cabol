@@ -621,6 +621,14 @@ type context = {
       mint no fresh variables and keep byte-identical output. A
       reference cell so every [{ ctx with ... }] copy shares it;
       saved and restored around nested loops. *)
+  lane86_has_size_clause : bool;
+  (** Lane 86 r3 (review r2 F1): true when the program carries an
+      ON SIZE ERROR or NOT ON SIZE ERROR clause on any
+      ADD/SUBTRACT/COMPUTE (computed by a read-only pre-pass over
+      every paragraph before lowering). The WS-PIC-Data to group
+      conversion applies only then; clause-free programs keep the
+      CBL-85 refusal byte-for-byte. A plain field: set once at
+      procedure entry, every [{ ctx with ... }] copy preserves it. *)
 }
 
 (** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
@@ -891,6 +899,7 @@ let empty_context =
     lane86_pending_checked = ref None;
     lane86_loop_flag = ref None;
     lane86_loop_single = ref false;
+    lane86_has_size_clause = false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}
