@@ -463,6 +463,26 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
     | Basic_core.Redeemer_constr_tag ->
         if typ_equal expression.typ Basic_core.Integer then Ok ()
         else bad expression.span "redeemer Constr tag type is inconsistent"
+    (* Lane 89 r2: the redeemer/script-field value views carry the operand
+       type they elaborate from. *)
+    | Basic_core.Redeemer_int ->
+        if typ_equal expression.typ Basic_core.Integer then Ok ()
+        else bad expression.span "Ctx.Redeemer integer view type is inconsistent"
+    | Basic_core.Redeemer_time ->
+        if typ_equal expression.typ Basic_core.PosixTime then Ok ()
+        else bad expression.span "Ctx.Redeemer time view type is inconsistent"
+    | Basic_core.Redeemer_key ->
+        if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
+        else bad expression.span "Ctx.Redeemer key view type is inconsistent"
+    | Basic_core.Script_ref ->
+        if typ_equal expression.typ Basic_core.ScriptContext then Ok ()
+        else bad expression.span "Ctx.Script.Ref type is inconsistent"
+    | Basic_core.Script_ref_id ->
+        if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
+        else bad expression.span "Ctx.Script.Ref.Id type is inconsistent"
+    | Basic_core.Script_policy ->
+        if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
+        else bad expression.span "Ctx.Script.Policy type is inconsistent"
     | Basic_core.Validity_ends_at_or_before { bound }
     | Basic_core.Validity_ends_before { bound } -> (
         match check bound with
