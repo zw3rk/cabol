@@ -283,20 +283,10 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
       false
 
-(* FAM-1 (lane 89): the narrowing surface is retired on every CLI command.
-   Narrowing sources are recognized only to issue the located retirement
-   diagnostic naming the forward CONTRACT surface; they never produce an
-   artifact. *)
-let reject_narrowing ~command ~filename source =
-  match Adabasic_canonical_cli.route_source ~filename source with
-  | Adabasic_canonical_cli.Narrowing ->
-      let out =
-        Adabasic_canonical_cli.narrowing_retire_outcome ~command ~filename
-          source
-      in
-      print_diagnostics out.Compile.diagnostics;
-      true
-  | _ -> false
+(* PARITY GAP (lane 89 r2): the FAM-1 retirement is gated off until
+   forward parity (see [Residual_sc_surface.retirement_enabled]); no
+   narrowing guard is installed on any CLI command. Re-arm with the
+   retirement. *)
 
 let cmd_parse path =
   match read_file path with
@@ -304,7 +294,6 @@ let cmd_parse path =
       prerr_endline msg;
       1
   | Ok src when reject_legacy_program ~command:"parse" ~filename:path src -> 1
-  | Ok src when reject_narrowing ~command:"parse" ~filename:path src -> 1
   | Ok src -> (
       match Syntax_parser.parse ~filename:path src with
       | Error error ->
@@ -320,7 +309,6 @@ let cmd_explain path =
       prerr_endline msg;
       1
   | Ok src when reject_legacy_program ~command:"explain" ~filename:path src -> 1
-  | Ok src when reject_narrowing ~command:"explain" ~filename:path src -> 1
   | Ok src -> (
       match Adabasic_canonical_cli.explain_source ~filename:path src with
       | Error error ->
@@ -358,7 +346,6 @@ let cmd_format path =
             file only and does not format modules");
       1
   | Ok src when reject_legacy_program ~command:"format" ~filename:path src -> 1
-  | Ok src when reject_narrowing ~command:"format" ~filename:path src -> 1
   | Ok src -> (
       match Adabasic_canonical_cli.format_source ~filename:path src with
       | Error error ->
@@ -720,9 +707,9 @@ let cmd_compile_public_profile ?requested_optimization
     (parse + Basic_check). The retirement had rerouted [check] through the
     full compile, which conflated checking with lowering and refused every
     teaching CONTRACT whose statements have no residual artifact — the
-    structured-property sample among them. FAM-1 (lane 89): narrowing
-    sources are retired and never checked nor compiled; [compile_source]
-    reports the located ABAS-SURFACE-RETIRED diagnostic. *)
+    structured-property sample among them. PARITY GAP (lane 89 r2):
+    narrowing sources take the compile-based check as on main (their
+    grammar has no separate static checker). *)
 let cmd_check path ~family_diagnostic =
   match read_file path with
   | Error msg ->
@@ -754,18 +741,6 @@ let cmd_check path ~family_diagnostic =
                 prerr_endline (Printf.sprintf "fail: %s" path);
                 print_diagnostics out.diagnostics;
                 1))
-      | Adabasic_canonical_cli.Narrowing -> (
-          let out =
-            Adabasic_canonical_cli.narrowing_retire_outcome ~command:"check"
-              ~filename:path src
-          in
-          if family_diagnostic then (
-            emit_machine_diagnostic out.diagnostics;
-            1)
-          else (
-            prerr_endline (Printf.sprintf "fail: %s" path);
-            print_diagnostics out.diagnostics;
-            1))
       | _ -> (
       let out = Adabasic_canonical_cli.compile_source ~filename:path src in
       if Diagnostic.has_error out.diagnostics then (
@@ -859,7 +834,6 @@ let cmd_eval path ctx_args =
       1
   | Ok src when reject_legacy_program ~command:"eval" ~filename:path src ->
       1 (* M30: was 2, which is the documented reject verdict. *)
-  | Ok src when reject_narrowing ~command:"eval" ~filename:path src -> 1
   | Ok src -> (
       match parse_ctx Surface.default_eval_context None ctx_args with
       | Error msg ->
@@ -907,7 +881,6 @@ let cmd_cost path =
       prerr_endline msg;
       1
   | Ok src when reject_legacy_program ~command:"cost" ~filename:path src -> 1
-  | Ok src when reject_narrowing ~command:"cost" ~filename:path src -> 1
   | Ok src -> (
       match
         Adabasic_canonical_cli.cost_source ~filename:path src

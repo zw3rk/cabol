@@ -1546,6 +1546,8 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
           | Error _, _, _ -> unsupported_at [ require ])
       | body -> unsupported_at body)))
 
+module RSS = Residual_sc_surface
+
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
@@ -2005,11 +2007,21 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
-      (* FAM-1 (lane 89): the narrowing surface is retired. The classifier
-         still recognizes it so the user gets a located retirement
-         diagnostic naming the forward surface; no artifact is produced on
-         any route, under any policy. *)
-      narrowing_retire_outcome ~filename source
+      (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on
+         main; the retirement inside [Residual_sc_surface] (reached via
+         [RSS.try_compile_with]) is gated off until forward parity. *)
+      if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
+      else if script_params_path <> None then
+        sidecar_scope_error_outcome
+          ~reason:"the narrowing surface has no PARAMETER section"
+      else (
+        match RSS.try_compile_with ?requested_optimization ~output_file ~filename source with
+        | Some out -> out
+        | None ->
+            backend_error_outcome
+              "adabasic compile: narrowing source did not compile (expected \
+               PLUTUS \
+             V3 WITH … END WITH)")
   | Canonical -> (
       match Syntax_parser.parse ~filename source with
       | Error error when missing_validator_parse_error error ->
@@ -2071,9 +2083,7 @@ let eval_source_with ?requested_optimization ?(script_params_path) ~filename sou
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
   | Not_adabasic -> Error (not_adabasic_message ~command:"eval")
-  | Narrowing ->
-      Error (String.trim (narrowing_retire_message ~command:"eval"))
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       match
         compile_source_with ?requested_optimization ?script_params_path:(script_params_path : string option)
           ~filename source
@@ -2102,14 +2112,7 @@ let cost_source_with ?requested_optimization ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost", None)
   | Not_adabasic -> Error (not_adabasic_message ~command:"cost", None)
-  | Narrowing ->
-      (* M29: the message is unprefixed (the CLI adds "adabasic cost: "
-         once) and the failing outcome is kept so the located retirement
-         diagnostic reaches the user instead of being discarded. *)
-      Error
-        ( narrowing_retired_bare,
-          Some (narrowing_retire_outcome ~command:"cost" ~filename source) )
-  | Canonical -> (
+  | Narrowing | Canonical -> (
       if not (Residual.pluc_on_path ()) then
         Error
           ( "pluc not found on PATH (enter nix develop shell)",
