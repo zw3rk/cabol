@@ -1594,14 +1594,20 @@ location/code prefix twice. Pre-existing; out of the batch charter.
 Fix direction: keep the structured fields and make the message the bare
 message, then re-pin the AdaBasic diagnostic tests.
 
-### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (fixed 2026-11-13, lane 84 item 4)
 
 `Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
-with `position = { line; column }` — no filename — and
-`string_of_parse_error` renders `karda syntax <span>: <message>`, so a
-syntax diagnostic never names its file. Pre-existing; out of the batch
-charter. Fix direction: thread the filename through `parse`/`error`
-into the span and printer, then re-pin the Karda diagnostic tests.
+with `position = { line; column }` — no filename — and the bare
+`string_of_parse_error` still renders `karda syntax <span>: <message>`.
+The public routes now name the compiling file at the render boundary
+(G2 style, `src/karda/surface.ml` `prefix_legacy`/`prefix_controlled_legacy`):
+canonical already passed `~path` (`surface.ml:3573`); lane 84 prefixes the
+locked legacy text and the vector `karda vector…` errors, and the
+`compile_auto` bridge renders `auto.karda:`-style prefixes. Structured
+`compile_located` diagnostics always carried the file. Remainder: the
+bare library printers (`Syntax.string_of_parse_error` without `~path`,
+`Typed.string_of_error` on pathless splits) still render no filename —
+by design at that layer, since no path is known there.
 
 ### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
 

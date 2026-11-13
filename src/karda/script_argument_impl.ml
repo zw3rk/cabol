@@ -717,13 +717,32 @@ let split_private (src : string) : private_split =
           }
       end
 
+(** Project a raised [Controlled] refusal back to the legacy [Typed.error]
+    the public split contract returns. The legacy coordinate is the
+    [legacy_span] the refusal carries (the public/legacy projection pinned by
+    the legacy CLI text); only refusals without one fall back to the native
+    span. The surface handler adds the compiling file. *)
+let typed_of_controlled (r : Structured_refuse.t) : Typed.error =
+  let pos (p : Structured_refuse.position) : S.position =
+    { S.line = p.Structured_refuse.line; S.column = p.Structured_refuse.column
+    }
+  in
+  let span =
+    match r.Structured_refuse.legacy_span with
+    | Some legacy -> legacy
+    | None -> r.Structured_refuse.span
+  in
+  { Typed.code = r.Structured_refuse.code;
+    span =
+      { S.start_pos = pos span.start_pos; S.end_pos = pos span.end_pos };
+    message = r.Structured_refuse.message }
+
 let split (src : string) : (split option, Typed.error) result =
   try
     match split_private src with
     | Private_ok { split; _ } -> Ok split
     | Private_err (e, _) -> Error e
-  with Structured_refuse.Controlled r ->
-    raise (Structured_refuse.Controlled r)
+  with Structured_refuse.Controlled r -> Error (typed_of_controlled r)
 
 let line_indent_of indents line =
   match List.assoc_opt line indents with
@@ -1131,7 +1150,9 @@ and compile_body_with ?requested_optimization ~path ~line_indent (sp : split) : 
   let program =
     match S.parse sp.body with
     | Error parse_error ->
-        let legacy = S.string_of_parse_error parse_error in
+        (* The legacy CLI string names the compiling file, the way the
+           canonical parse errors do (DEBT-DEFECTS-4 remainder). *)
+        let legacy = S.string_of_parse_error ~path parse_error in
         raise (Structured_refuse.Controlled
           (Structured_refuse.make ~code:"KARD-E2001" ~span:(sr_span parse_error.span)
              ~message:parse_error.message

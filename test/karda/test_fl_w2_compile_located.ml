@@ -220,7 +220,9 @@ let legacy_mode_conflict =
    one of them"
 
 let test_auto_legacy_vector_empty _ =
-  assert_equal ~printer:Fun.id legacy_empty (auto_message "")
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_empty)
+    (auto_message "")
 
 let test_auto_vector_redeemer_validity_composes _ =
   let src = "REDEEMER-IS \"x\"\nVALID-LOWER >= 1\n" in
@@ -236,7 +238,9 @@ let test_auto_vector_redeemer_validity_composes _ =
 
 let test_auto_legacy_vector_redeemer_paid _ =
   let src = "REDEEMER-IS \"x\"\nPAID-TO \"addr\" >= 1\n" in
-  assert_equal ~printer:Fun.id legacy_redeemer_paid (auto_message src)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_redeemer_paid)
+    (auto_message src)
 
 let test_auto_legacy_threshold_validity _ =
   let src = threshold_validity_src in
@@ -272,9 +276,11 @@ let test_auto_legacy_narrowing_missing_version _ =
 
 let test_auto_legacy_script_argument_missing_version _ =
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  (* This shape refuses on the Structured_refuse path, whose legacy keeps the
-     historical unprefixed rendering. *)
-  assert_equal ~printer:Fun.id legacy_sa_missing_version (auto_message src)
+  (* Lane 84 item 4: the auto bridge legacy names the compiling file (G2
+     style); the message body is unchanged. *)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src)
 
 let test_narrowing_split_error_legacy _ =
   let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
@@ -291,17 +297,26 @@ let test_narrowing_split_error_legacy _ =
 
 let test_script_argument_split_ia_legacy _ =
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "Script_argument.split must raise Invalid_argument"
-   with Invalid_argument msg ->
-     assert_equal ~printer:Fun.id legacy_sa_missing_version msg)
+  (* Lane 84 item 4: the public split returns [Error _] — located — for a
+     malformed header instead of raising; the surface handler adds the
+     compiling file. *)
+  match Script_argument.split src with
+  | Ok _ -> assert_failure "expected Error Typed.error"
+  | Error e ->
+      assert_equal ~printer:Fun.id legacy_sa_missing_version
+        (Cabol_karda.Typed.string_of_error e);
+      assert_equal ~printer:Fun.id "KARD-E2501" e.code;
+      assert_equal 1 e.span.start_pos.line;
+      assert_equal 1 e.span.start_pos.column;
+      assert_equal 1 e.span.end_pos.line;
+      assert_equal 1 e.span.end_pos.column
 
 let test_auto_legacy_table _ =
   assert_equal ~printer:Fun.id legacy_table_e1008 (auto_message "TABLE t\n")
 
 let test_auto_legacy_e2215 _ =
-  assert_equal ~printer:Fun.id legacy_e2215
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2215)
     (auto_message (hashlock_src hashlock_bad_digest))
 
 (** Public Family_policy.recognise keeps the name-use sha256 span (hash_ok in
@@ -373,7 +388,9 @@ let legacy_narrowing_two_validity =
 let test_narrowing_two_validity_indented _ =
   let path = "narrow-two-validity.karda" in
   let src = narrowing_two_validity_src in
-  assert_equal ~printer:Fun.id legacy_narrowing_two_validity (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrowing_two_validity)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -401,7 +418,8 @@ let legacy_script_argument_two_validity =
 let test_script_argument_two_validity_indented _ =
   let path = "sa-two-validity.karda" in
   let src = script_argument_two_validity_src in
-  assert_equal ~printer:Fun.id legacy_script_argument_two_validity
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_script_argument_two_validity)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -603,12 +621,20 @@ let test_script_argument_missing_version_indented _ =
   assert_equal ~printer:Fun.id "KARD-E2501" d.code;
   assert_equal Diag.Parser d.origin;
   assert_primary ~path ~line:1 ~col_start:3 ~col_end:10 d;
-  assert_equal ~printer:Fun.id legacy_sa_missing_version (auto_message src);
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "Script_argument.split must raise Invalid_argument"
-   with Invalid_argument msg ->
-     assert_equal ~printer:Fun.id legacy_sa_missing_version msg)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src);
+  (* Lane 84 item 4: the public split returns [Error _] — located — instead
+     of raising; the Error carries the public legacy projection (1:1, pinned
+     by the legacy CLI text), while compile_located above carries native. *)
+  match Script_argument.split src with
+  | Ok _ -> assert_failure "expected Error Typed.error"
+  | Error e ->
+      assert_equal ~printer:Fun.id "KARD-E2501" e.code;
+      assert_equal 1 e.span.start_pos.line;
+      assert_equal 1 e.span.start_pos.column;
+      assert_equal 1 e.span.end_pos.line;
+      assert_equal 1 e.span.end_pos.column
 
 let test_narrowing_missing_version _ =
   let path = "narrow-missing-version.karda" in
@@ -1114,7 +1140,9 @@ let test_script_argument_unused_field_indented _ =
          assert_failure "compile must raise Invalid_argument"
        with Invalid_argument msg ->
          assert_equal ~printer:Fun.id legacy msg));
-  assert_equal ~printer:Fun.id legacy (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1142,7 +1170,9 @@ let family_threshold_src ?(indent = "") ~authorized ~threshold () =
 let assert_family_threshold_case ~path ~authorized ~threshold ~ia_exact
     ~expect_line ~col_start ~col_end =
   let src = family_threshold_src ~authorized ~threshold () in
-  assert_equal ~printer:Fun.id ia_exact (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia_exact)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1192,7 +1222,9 @@ let test_family_duplicate_authorized_indented _ =
   let ia =
     "authorized signer at index 1 duplicates an earlier signer: \"a1\""
   in
-  assert_equal ~printer:Fun.id ia (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1213,7 +1245,9 @@ let test_family_threshold_le0_indented _ =
      require[\"x\"] signer_ok\n"
   in
   let ia = "signer count threshold must be greater than 0 (got 0)" in
-  assert_equal ~printer:Fun.id ia (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1249,7 +1283,9 @@ let test_family_threshold_decoy_expression _ =
   let ia =
     "signer count threshold 3 exceeds number of authorized signers M=2"
   in
-  assert_equal ~printer:Fun.id ia (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1944,7 +1980,9 @@ let test_fc05_noncanonical_selector_indented_literal _ =
      selects its first arm with \"CLAIM\" and its second with \"CANCEL\"; this \
      selector states \"CLOSE\""
   in
-  assert_equal ~printer:Fun.id legacy (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -2083,12 +2121,14 @@ let test_vector_unknown_line_located _ =
 
 let test_auto_legacy_vacuous_then_signer _ =
   let src = "&/ ()\nSIGNER \"x\"\n" in
-  assert_equal ~printer:Fun.id vacuous_mix_exact (auto_message src)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ vacuous_mix_exact)
+    (auto_message src)
 
 let test_auto_legacy_signer_then_vacuous _ =
   let src = "SIGNER \"x\"\n&/ ()\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ vacuous_mix_exact)
+    ("auto.karda:karda vector line 2, column 1: " ^ vacuous_mix_exact)
     (auto_message src)
 
 let test_located_vacuous_then_signer _ =
@@ -2106,7 +2146,7 @@ let test_located_signer_then_vacuous_lowering _ =
   let path = "vacuous-mix-rev.karda" in
   let src = "SIGNER \"x\"\n&/ ()\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ vacuous_mix_exact)
+    ("auto.karda:karda vector line 2, column 1: " ^ vacuous_mix_exact)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2173,7 +2213,7 @@ let test_vector_duplicate_valid_lower_scan_first _ =
   let path = "vec-dup-valid-scan.karda" in
   let src = "VALID-LOWER >= 1\nVALID-LOWER >= 2\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2188,7 +2228,7 @@ let test_vector_duplicate_valid_lower_end_scan _ =
   let path = "vec-dup-valid-end.karda" in
   let src = "VALID-LOWER >= DATUM-DEADLINE\nVALID-LOWER >= 1\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2208,7 +2248,9 @@ let legacy_mint_mix =
 let test_vector_mint_signer_scan_first _ =
   let path = "vec-mint-signer-scan.karda" in
   let src = "MINT-ONE\nSIGNER \"x\"\n" in
-  assert_equal ~printer:Fun.id legacy_mint_mix (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_mint_mix)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -2223,7 +2265,7 @@ let test_vector_mint_signer_end_scan _ =
   let path = "vec-mint-signer-end.karda" in
   let src = "SIGNER \"x\"\nMINT-ONE\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ legacy_mint_mix)
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_mint_mix)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2242,10 +2284,10 @@ let test_vector_duplicate_mode_order_swap _ =
   let src_a = "MODE RESIDUAL\nMODE FIXTURE-RESIDUAL\n" in
   let src_b = "MODE FIXTURE-RESIDUAL\nMODE RESIDUAL\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ legacy_dup_mode)
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_mode)
     (auto_message src_a);
   assert_equal ~printer:Fun.id
-    ("karda vector line 2, column 1: " ^ legacy_dup_mode)
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_mode)
     (auto_message src_b);
   List.iter
     (fun (path, src) ->
@@ -2267,7 +2309,7 @@ let test_vector_signer_count_threshold_zero _ =
   let path = "vec-sc-zero.karda" in
   let src = "SIGNER-COUNT 0 OF \"alice\"\n" in
   assert_equal ~printer:Fun.id
-    ("karda vector line 1, column 1: " ^ legacy_signer_count_n_zero)
+    ("auto.karda:karda vector line 1, column 1: " ^ legacy_signer_count_n_zero)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2368,11 +2410,10 @@ let test_sa_e2512_underscore_value _ =
     "KARD-E2512 line 3, column 1-line 3, column 1: a minting source must read \
      its redeemer: the redeemer binding is what carries the Minting purpose gate"
   in
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "expected Invalid_argument"
-   with Invalid_argument msg -> assert_equal ~printer:Fun.id ia msg);
-  assert_equal ~printer:Fun.id ia (auto_message src);
+  (match Script_argument.split src with
+   | Ok _ -> assert_failure "expected Error Typed.error"
+   | Error e -> assert_equal ~printer:Fun.id ia (Cabol_karda.Typed.string_of_error e));
+  assert_equal ~printer:Fun.id ("auto.karda:" ^ ia) (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -2755,7 +2796,9 @@ let test_vector_redeemer_is_sha256_conflict_span _ =
     "REDEEMER-IS \"hi\"\n  REDEEMER-SHA256 \
      \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n"
   in
-  assert_equal ~printer:Fun.id legacy_redeemer_both (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_redeemer_both)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -2775,7 +2818,9 @@ let test_vector_datum_deadline_paid_conflict_span _ =
   let src =
     "VALID-LOWER >= DATUM-DEADLINE\n  PAID-TO \"addr\" >= 1\n"
   in
-  assert_equal ~printer:Fun.id legacy_datum_paid (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_datum_paid)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in

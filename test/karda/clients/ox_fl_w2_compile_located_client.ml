@@ -45,11 +45,13 @@ let legacy_sa =
    header must state its Plutus version: `plutus: v3`"
 
 let () =
+  (* Lane 84 item 4: the legacy CLI text names the compiling file (G2 style);
+     the vector message body is unchanged. *)
   (try
      ignore (Surface.compile_auto ~path:"client.karda" "");
      prerr_endline "ox_fl_w2_karda: empty did not raise";
      exit 1
-   with Invalid_argument s when s = legacy_empty -> ());
+   with Invalid_argument s when s = "client.karda:" ^ legacy_empty -> ());
   (try
      ignore (Surface.compile_auto ~path:"client.karda" "TABLE t\n");
      prerr_endline "ox_fl_w2_karda: compile_auto did not raise";
@@ -63,28 +65,31 @@ let () =
    | Ok _ ->
        prerr_endline "ox_fl_w2_karda: narrowing split expected Error";
        exit 1);
-  (try
-     ignore
-       (Script_argument.split
-          "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n");
-     prerr_endline "ox_fl_w2_karda: script_argument.split did not raise";
-     exit 1
-   with Invalid_argument s when s = legacy_sa -> ()
-      | Invalid_argument s ->
-          prerr_endline ("ox_fl_w2_karda: script_argument mismatch: " ^ s);
-          exit 1);
+  (match
+     Script_argument.split
+       "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
+   with
+   | Error e when Typed.string_of_error e = legacy_sa -> ()
+   | Error e ->
+       prerr_endline
+         ("ox_fl_w2_karda: script_argument mismatch: " ^ Typed.string_of_error e);
+       exit 1
+   | Ok _ ->
+       prerr_endline "ox_fl_w2_karda: script_argument.split expected Error";
+       exit 1);
   (* Indented first declaration: native purpose token cols 3–10; legacy 1:1. *)
   let indented_sa =
     "  purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
   in
-  (try
-     ignore (Script_argument.split indented_sa);
-     prerr_endline "ox_fl_w2_karda: indented sa split did not raise";
-     exit 1
-   with Invalid_argument s when s = legacy_sa -> ()
-      | Invalid_argument s ->
-          prerr_endline ("ox_fl_w2_karda: indented sa legacy mismatch: " ^ s);
-          exit 1);
+  (match Script_argument.split indented_sa with
+   | Error e when Typed.string_of_error e = legacy_sa -> ()
+   | Error e ->
+       prerr_endline
+         ("ox_fl_w2_karda: indented sa legacy mismatch: " ^ Typed.string_of_error e);
+       exit 1
+   | Ok _ ->
+       prerr_endline "ox_fl_w2_karda: indented sa split expected Error";
+       exit 1);
   let indented_out =
     Surface.compile_located ~path:"sa-indented.karda" indented_sa
   in
