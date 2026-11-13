@@ -423,16 +423,24 @@ diagnostics.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
-- **LD-C1** — column cliff: statement-anchored level/comment recognition +
-  loud diagnostic on fixed-form reading failure. Rationale: behavioral
-  lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
-  needs a designed proposal and sign-off.
+- **LD-C1** — IMPLEMENTED (user decision 2026-11-13, lane 92): a `*`
+  comment line inside an unfinished statement is a located PARSE-044
+  refusal (`'*' starts a comment inside an unfinished statement; use *>`
+  ...); unfinished = previous significant token ends a value and the
+  line is exactly optional `-` + integer literal + period. `*>` is the
+  escape hatch; well-formed programs byte-identical. Regression:
+  test/reg_LDC1_star_comment.ml. Rationale: behavioral lexer change.
 - **LD-C2** — retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as
   the sole 88-level writer. Rationale: breaking grammar change.
 - **LD-C3** — bind LINKAGE roles by recognized names with position fallback
   that must diagnose. Rationale: behavioral binding-contract change.
-- **LD-C4** — one canonical spelling per builtin; refuse alias spellings.
-  Rationale: behavioral (breaks sources using aliases).
+- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92): one
+  canonical spelling per builtin FUNCTION/CALL name; alias spellings are
+  refused with a located TYPE009 naming the canonical (checker +
+  lowering; builtin names case-sensitive; Midnight intrinsics exempt).
+  Tracked sources rewritten to canonical with byte-identical UPLC.
+  Regression: test/reg_LDC4_canonical_spellings.ml. Rationale: behavioral
+  (breaks sources using aliases).
 - **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.
   Rationale: turns a documented no-op into a refusal — behavioral.
 - **LD-C7** — `cabol preprocess` COPYBOOK resolution against the contract's
