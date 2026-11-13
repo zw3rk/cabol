@@ -1511,6 +1511,15 @@ test/reg_CBL86_on_size_error.ml (45 value cells with real pluc at
 O3/O1/O0, default and zero call budgets, incl. an over-budget shared
 paragraph, plus malformed twins).
 
+Note 2026-11-13 (lane 86 r3, review r2 F2): the checked semantics
+apply per statement — only when THAT statement carries ON SIZE ERROR
+or NOT ON SIZE ERROR. A NOT-only statement on overflow skips the NOT
+body and stores the truncated value (low-order digits; unsigned
+wraps modulo 10^digits). A statement with no phrase keeps the
+historical unbounded behaviour (no truncation), also inside a
+handler body and in a program that carries the clause elsewhere;
+bare statements do not truncate.
+
 ### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
 
 Seen 2026-10-14 in two implementer environments (not in the controller's

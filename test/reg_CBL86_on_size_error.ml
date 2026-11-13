@@ -560,7 +560,8 @@ let not_only_fit _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "1")
 
-(* NOT ONLY, overflowing: field unchanged, NOT body skipped. *)
+(* NOT ONLY, overflowing: NOT body skipped, field stores the truncated
+   value (1000 mod 1000 = 0 into PIC 9(3)); F stays 0. *)
 let not_only_overflow _ =
   check_value ~label:"not-only-overflow"
     ~source:

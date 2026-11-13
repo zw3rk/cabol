@@ -1283,11 +1283,23 @@ field:
 - if the result fits the field's integer digits (an unsigned field
   receiving a negative result does not fit), it is stored and the
   `NOT ON SIZE ERROR` body runs;
-- if it does not fit, the field keeps its old value and the `ON SIZE
-  ERROR` body runs instead.
+- if it does not fit and the statement carries `ON SIZE ERROR`, the
+  field keeps its old value and the `ON SIZE ERROR` body runs
+  instead;
+- if it does not fit and the statement carries only `NOT ON SIZE
+  ERROR`, the `NOT` body is skipped and the field stores the
+  truncated value (the low-order digits that fit: `COMPUTE N = 12`
+  into `PIC 9` stores `2`; a negative result into an unsigned field
+  wraps modulo `10^digits`).
+
+The semantics of a statement change only when that statement itself
+carries `ON SIZE ERROR` or `NOT ON SIZE ERROR`. A statement with no
+phrase keeps today's behaviour (no truncation) — also inside a
+handler body and in a program that carries the clause elsewhere.
 
 `DIVIDE` by zero (the `/` operator) with the clause is a size error,
-so the `ON SIZE ERROR` body runs; without the clause it faults as
+so the `ON SIZE ERROR` body runs (with `NOT` only, the `NOT` body is
+skipped and nothing stores); without the clause it faults as
 before, and a literal `/ 0` without the clause is still refused
 (`STMT002`). Truncation of excess fraction digits is not a size
 error — only the integer part is checked. `USAGE DATA` receivers are

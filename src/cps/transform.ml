@@ -2318,6 +2318,57 @@ let bind_size_max digits max_var body =
         let acc_var = fresh_var "sizeacc" in
         TLet (acc_var, mk_value (VInt (int_pow10 c)), chain acc_var rest)
 
+(** Lane 86 r3 (review r2 F2): bind [m_var] to 10^digits (the
+    truncation modulus). Same chunking as [bind_size_max] above, but
+    without the final minus one; kept separate so that helper's
+    byte-identical output is untouched. *)
+let bind_size_modulus digits m_var body =
+  if digits <= 18 then
+    TLet (m_var, mk_value (VInt (int_pow10 digits)), body)
+  else
+    let rec chunks n = if n <= 18 then [ n ] else 18 :: chunks (n - 18) in
+    let rec chain acc_var = function
+      | [] -> TLet (m_var, mk_var acc_var, body)
+      | c :: rest ->
+          let p_var = fresh_var "sizep10" in
+          TLet (p_var, mk_value (VInt (int_pow10 c)),
+            bind_primop PMul [ mk_var acc_var; mk_var p_var ] acc_var (chain acc_var rest))
+    in
+    match chunks digits with
+    | [] -> TLet (m_var, mk_value (VInt 1), body)
+    | c :: rest ->
+        let acc_var = fresh_var "sizeacc" in
+        TLet (acc_var, mk_value (VInt (int_pow10 c)), chain acc_var rest)
+
+(** Lane 86 r3 (review r2 F2): bind the COBOL truncated value of
+    [TVar result_var] for [bound] and pass its variable to [body]: the
+    low-order digits that fit. An unsigned picture wraps modulo
+    10^digits (Euclidean: [PMod] then shift a negative remainder up
+    once, so SUBTRACT 1 FROM 0 into PIC 9 stores 9); a signed
+    picture keeps the sign of the low-order digits ([PRemainder]).
+    [digits] 0 (a below-1 P picture, review r2 F4) truncates
+    everything to 0. *)
+let bind_size_trunc bound result_var body =
+  let m_var = fresh_var "sizemod" in
+  let t_var = fresh_var "sizetrunc" in
+  bind_size_modulus bound.size_digits m_var
+    (if bound.size_signed then
+       bind_primop PRemainder [ mk_var result_var; mk_var m_var ] t_var
+         (body t_var)
+     else
+       let raw_var = fresh_var "sizetruncraw" in
+       let neg_var = fresh_var "sizetruncneg" in
+       let shift_var = fresh_var "sizetruncshift" in
+       let pick = fresh_cont "sizetruncpick" in
+       bind_primop PMod [ mk_var result_var; mk_var m_var ] raw_var
+         (bind_primop PLt [ mk_var raw_var; mk_value (VInt 0) ] neg_var
+            (TLetCont (pick, [ t_var ], body t_var,
+               TIf (mk_var neg_var,
+                 bind_primop PAdd [ mk_var raw_var; mk_var m_var ]
+                   shift_var
+                   (TContApp (pick, [ mk_var shift_var ])),
+                 TContApp (pick, [ mk_var raw_var ]))))))
+
 (** Lane 86: bind [ovf_var] to the overflow boolean for [TVar result_var]
     against [bound]: result > max OR result < min, where min is
     0 - max for a signed picture and 0 for an unsigned one (a negative
@@ -2363,9 +2414,14 @@ let lane86_flag_wrap ctx is_ovf prefix =
 (** Lane 86: [TIf] selecting [on_body] on overflow of [TVar result_var]
     against [bound], else [fit_body]. The decision variable carries the
     [lane86ck] mark so [splice_kernel] descends two-self checked joins
-    (review r1 B3) while leaving no-clause joins alone. *)
-let size_branch ctx bound result_var on_body fit_body =
-  let on_body = lane86_flag_wrap ctx true on_body in
+    (review r1 B3) while leaving no-clause joins alone.
+    Lane 86 r3 (review r2 F2): [ovf_store] wraps the overflow arm
+    (identity by default). A NOT-only statement passes a truncation
+    store: on overflow the receiver gets the truncated value and the
+    NOT body is skipped (COBOL: without ON the receiver is not
+    preserved). *)
+let size_branch ctx bound result_var ?(ovf_store = Fun.id) on_body fit_body =
+  let on_body = lane86_flag_wrap ctx true (ovf_store on_body) in
   let fit_body = lane86_flag_wrap ctx false fit_body in
   let ovf = fresh_var "lane86ck" in
   bind_overflow_bool bound result_var ovf (TIf (mk_var ovf, on_body, fit_body))
@@ -2423,6 +2479,24 @@ let lane86_ws_pic_data_source ctx op =
       && Transform_expr.cbl77_dispatch_pic ctx op <> None
   | _ -> false
 
+(** Lane 86 r3 (review r2 F2): the overflow-arm reaching state for a
+    NOT-only ADD/SUBTRACT: the entry state with the destination forced
+    to the stored integer representation (the arm stores the truncated
+    native). Plain destinations bind [id]; REDEFINES destinations
+    splice into the base, and both splice shapes record the base as
+    [Int] (see [lane76_record_splice_write]). Non-scalar destinations
+    never stash, so they keep the entry state. *)
+let lane86_notonly_ovf_state ctx entry dest =
+  match dest with
+  | OpIdentifier id ->
+      let key =
+        match List.assoc_opt id ctx.redefines with
+        | Some (base_field, _) -> base_field
+        | None -> id
+      in
+      (key, Transform_context.Lane76_int) :: entry
+  | _ -> entry
+
 (** Lane 86 r2 (review r1 B2): after a single-receiver checked
     ADD/SUBTRACT body is built, stash per-arm rest data when the
     size-join is ambiguous. [outer] rebuilds the statement skeleton
@@ -2430,24 +2504,28 @@ let lane86_ws_pic_data_source ctx op =
     fit arm without its rest (store plus NOT body). The overflow arm
     needs no separate copy here: with one receiver nothing stores
     before the overflow decision, so the entry-lowered ON body is
-    exact. Single top-level [let] (no [transform_stmts]
-    dependency): the shape arms call it with their pieces. *)
-let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_on
-    s_not =
+    exact — except for a NOT-only statement, whose truncation store
+    ([ovf_store]) runs on the overflow arm against [s_ovf] (see
+    [lane86_notonly_ovf_state]). Single top-level [let] (no
+    [transform_stmts] dependency): the shape arms call it with their
+    pieces. *)
+let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_ovf
+    s_not ~ovf_store =
   let s_fit = s_not @ Transform_context.lane76_snapshot_repr ctx in
-  if lane86_states_agree [ s_on; s_fit ] then ()
+  if lane86_states_agree [ s_ovf; s_fit ] then ()
   else
     ctx.lane86_pending_checked :=
       Some
         {
           pending_stmt = stmt;
           pending_div0 = None;
-          pending_ovf = s_on;
+          pending_ovf = s_ovf;
           pending_fit = s_fit;
           pending_combine =
             (fun seq _rest_div0 rest_ovf rest_fit ->
               outer
-                (size_branch ctx bound v (seq on_body rest_ovf)
+                (size_branch ctx bound v ~ovf_store
+                   (seq on_body rest_ovf)
                    (seq fit_prefix rest_fit)));
         }
 
@@ -3414,6 +3492,24 @@ and transform_stmt_body ctx stmt =
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
                 | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                    (* Lane 86 r3 (review r2 F2): a NOT-only statement
+                       stores the truncated value on overflow (COBOL:
+                       without ON the receiver is not preserved). *)
+                    let not_only =
+                      Option.is_none on_size_error
+                      && Option.is_some not_on_size_error
+                    in
+                    let ovf_store =
+                      if not not_only then Fun.id
+                      else fun tail ->
+                        bind_size_trunc bound sum (fun t ->
+                            Utils.CpsPatterns.sequence
+                              [ store_hist t; tail ])
+                    in
+                    let s_ovf =
+                      if not not_only then s_on
+                      else lane86_notonly_ovf_state ctx s_on dest
+                    in
                     let fit_prefix =
                       Utils.CpsPatterns.sequence
                         [ store_hist sum; not_body ]
@@ -3435,8 +3531,10 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_on s_not;
-                    outer (size_branch ctx bound sum on_body fit_prefix))
+                        fit_prefix outer s_ovf s_not ~ovf_store;
+                    outer
+                      (size_branch ctx bound sum ~ovf_store on_body
+                         fit_prefix))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -3455,6 +3553,23 @@ and transform_stmt_body ctx stmt =
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
                     let k = fresh_cont "add" in
                     let sum = fresh_var "add_result" in
+                    (* Lane 86 r3 (review r2 F2): a NOT-only statement
+                       stores the truncated value on overflow (COBOL:
+                       without ON the receiver is not preserved). *)
+                    let not_only =
+                      Option.is_none on_size_error
+                      && Option.is_some not_on_size_error
+                    in
+                    let ovf_store =
+                      if not not_only then Fun.id
+                      else fun tail ->
+                        bind_size_trunc bound sum (fun t ->
+                            TLet (id, TVar t, tail))
+                    in
+                    let s_ovf =
+                      if not not_only then s_on
+                      else lane86_notonly_ovf_state ctx s_on dest
+                    in
                     let fit_prefix = TLet (id, TVar sum, not_body) in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -3472,8 +3587,10 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_on s_not;
-                    outer (size_branch ctx bound sum on_body fit_prefix))
+                        fit_prefix outer s_ovf s_not ~ovf_store;
+                    outer
+                      (size_branch ctx bound sum ~ovf_store on_body
+                         fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -3515,6 +3632,25 @@ and transform_stmt_body ctx stmt =
                            TLetCont (k_add, [sum], store_hist sum,
                              TPrimApp (PAdd, [current_val; src_val], k_add))
                        | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                           (* Lane 86 r3 (review r2 F2): a NOT-only
+                              statement stores the truncated value on
+                              overflow (COBOL: without ON the receiver
+                              is not preserved). *)
+                           let not_only =
+                             Option.is_none on_size_error
+                             && Option.is_some not_on_size_error
+                           in
+                           let ovf_store =
+                             if not not_only then Fun.id
+                             else fun tail ->
+                               bind_size_trunc bound sum (fun t ->
+                                   Utils.CpsPatterns.sequence
+                                     [ store_hist t; tail ])
+                           in
+                           let s_ovf =
+                             if not not_only then s_on
+                             else lane86_notonly_ovf_state ctx s_on dest
+                           in
                            let fit_prefix =
                              Utils.CpsPatterns.sequence
                                [ store_hist sum; not_body ]
@@ -3538,8 +3674,10 @@ and transform_stmt_body ctx stmt =
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound sum on_body
-                               fit_prefix outer s_on s_not;
-                           outer (size_branch ctx bound sum on_body fit_prefix)))
+                               fit_prefix outer s_ovf s_not ~ovf_store;
+                           outer
+                             (size_branch ctx bound sum ~ovf_store
+                                on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -3644,6 +3782,24 @@ and transform_stmt_body ctx stmt =
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
                 | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                    (* Lane 86 r3 (review r2 F2): a NOT-only statement
+                       stores the truncated value on overflow (COBOL:
+                       without ON the receiver is not preserved). *)
+                    let not_only =
+                      Option.is_none on_size_error
+                      && Option.is_some not_on_size_error
+                    in
+                    let ovf_store =
+                      if not not_only then Fun.id
+                      else fun tail ->
+                        bind_size_trunc bound diff (fun t ->
+                            Utils.CpsPatterns.sequence
+                              [ store_hist t; tail ])
+                    in
+                    let s_ovf =
+                      if not not_only then s_on
+                      else lane86_notonly_ovf_state ctx s_on dest
+                    in
                     let fit_prefix =
                       Utils.CpsPatterns.sequence
                         [ store_hist diff; not_body ]
@@ -3664,8 +3820,10 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_on s_not;
-                    outer (size_branch ctx bound diff on_body fit_prefix))
+                        fit_prefix outer s_ovf s_not ~ovf_store;
+                    outer
+                      (size_branch ctx bound diff ~ovf_store on_body
+                         fit_prefix))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -3684,6 +3842,23 @@ and transform_stmt_body ctx stmt =
                     (* Lane 86: bind the difference, check it, store only on fit. *)
                     let k = fresh_cont "sub" in
                     let diff = fresh_var "sub_result" in
+                    (* Lane 86 r3 (review r2 F2): a NOT-only statement
+                       stores the truncated value on overflow (COBOL:
+                       without ON the receiver is not preserved). *)
+                    let not_only =
+                      Option.is_none on_size_error
+                      && Option.is_some not_on_size_error
+                    in
+                    let ovf_store =
+                      if not not_only then Fun.id
+                      else fun tail ->
+                        bind_size_trunc bound diff (fun t ->
+                            TLet (id, TVar t, tail))
+                    in
+                    let s_ovf =
+                      if not not_only then s_on
+                      else lane86_notonly_ovf_state ctx s_on dest
+                    in
                     let fit_prefix = TLet (id, TVar diff, not_body) in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -3701,8 +3876,10 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_on s_not;
-                    outer (size_branch ctx bound diff on_body fit_prefix))
+                        fit_prefix outer s_ovf s_not ~ovf_store;
+                    outer
+                      (size_branch ctx bound diff ~ovf_store on_body
+                         fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -3744,6 +3921,25 @@ and transform_stmt_body ctx stmt =
                            TLetCont (k_sub, [diff], store_hist diff,
                              TPrimApp (PSub, [current_val; src_val], k_sub))
                        | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                           (* Lane 86 r3 (review r2 F2): a NOT-only
+                              statement stores the truncated value on
+                              overflow (COBOL: without ON the receiver
+                              is not preserved). *)
+                           let not_only =
+                             Option.is_none on_size_error
+                             && Option.is_some not_on_size_error
+                           in
+                           let ovf_store =
+                             if not not_only then Fun.id
+                             else fun tail ->
+                               bind_size_trunc bound diff (fun t ->
+                                   Utils.CpsPatterns.sequence
+                                     [ store_hist t; tail ])
+                           in
+                           let s_ovf =
+                             if not not_only then s_on
+                             else lane86_notonly_ovf_state ctx s_on dest
+                           in
                            let fit_prefix =
                              Utils.CpsPatterns.sequence
                                [ store_hist diff; not_body ]
@@ -3767,8 +3963,10 @@ and transform_stmt_body ctx stmt =
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound diff on_body
-                               fit_prefix outer s_on s_not;
-                           outer (size_branch ctx bound diff on_body fit_prefix)))
+                               fit_prefix outer s_ovf s_not ~ovf_store;
+                           outer
+                             (size_branch ctx bound diff ~ovf_store
+                                on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -3846,6 +4044,14 @@ and transform_stmt_body ctx stmt =
               let s_on = Transform_context.lane76_snapshot_repr ctx in
               Transform_context.lane76_restore_repr ctx entry;
               Some (bounds, entry, s_on, on_zero)
+      in
+      (* Lane 86 r3 (review r2 F2): a NOT-only statement stores the
+         truncated value into each overflowing receiver on overflow
+         (COBOL: without ON the receiver is not preserved) and skips
+         the NOT body. *)
+      let not_only =
+        Option.is_none on_size_error
+        && Option.is_some not_on_size_error
       in
       let raw_term =
         Transform_expr.transform_arith_expr ~statement:"COMPUTE" ctx expr
@@ -3937,8 +4143,8 @@ and transform_stmt_body ctx stmt =
                   | Some bound -> (d, Some (bound, fresh_var "sizeovf")))
                 dests bounds
             in
-            let primary_store =
-              match extra_dests, Transform_expr.redefines_splice_write ctx dest (TVar tmp) with
+            let primary_store_of v =
+              match extra_dests, Transform_expr.redefines_splice_write ctx dest (TVar v) with
               | [], Some splice ->
                   Transform_expr.lane76_record_splice_write ctx dest stored;
                   splice
@@ -3948,19 +4154,26 @@ and transform_stmt_body ctx stmt =
                     (fun extra ->
                       Transform_context.lane76_record_repr ctx extra stored)
                     extra_dests;
-                  TLet (dest, TVar tmp, mk_value VUnit)
-            in
-            let cond_store store_term ovf_opt =
-              match ovf_opt with
-              | None -> store_term
-              | Some (_, ovf) ->
-                  TIf (mk_var ovf, mk_value VUnit, store_term)
+                  TLet (dest, TVar v, mk_value VUnit)
             in
             let stores =
               List.mapi
                 (fun i (d, ovf_opt) ->
-                  if i = 0 then cond_store primary_store ovf_opt
-                  else cond_store (TLet (d, TVar tmp, mk_value VUnit)) ovf_opt)
+                  let store_of =
+                    if i = 0 then primary_store_of
+                    else (fun v -> TLet (d, TVar v, mk_value VUnit))
+                  in
+                  match ovf_opt with
+                  | None -> store_of tmp
+                  | Some (bound, ovf) when not_only ->
+                      (* Lane 86 r3 (review r2 F2): NOT-only
+                         overflow stores the truncated value (a
+                         native integer, like the fit store). *)
+                      TIf (mk_var ovf,
+                        bind_size_trunc bound tmp store_of,
+                        store_of tmp)
+                  | Some (_, ovf) ->
+                      TIf (mk_var ovf, mk_value VUnit, store_of tmp))
                 per
             in
             (* Lane 86 r2 (review r1 B1): the overflow arm runs after
@@ -3969,14 +4182,18 @@ and transform_stmt_body ctx stmt =
                zero divisor still routes to the entry-lowered
                [on_zero], where nothing stored). With a single
                receiver the overflow arm stores nothing, so the entry
-               copy is exact and reused. *)
+               copy is exact and reused — except for a NOT-only
+               statement (review r2 F2), whose overflow arm stores the
+               truncated value into every receiver, making the
+               post-store state exact on every arm. *)
             let post_store = Transform_context.lane76_snapshot_repr ctx in
             let on_overflow, s_ovf_end =
               match extra_dests with
-              | [] -> (on_zero, s_on)
+              | [] when not not_only -> (on_zero, s_on)
               | _
-                when lane86_norm_state post_store
-                     = lane86_norm_state entry ->
+                when (not not_only)
+                     && lane86_norm_state post_store
+                        = lane86_norm_state entry ->
                   (* The fitting stores prove the entry
                      representations, so the entry-lowered copy is
                      exact (and byte-identical to the historical
