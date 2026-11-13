@@ -1117,7 +1117,30 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
       match (th_self, el_self) with
       | false, true -> splice_exit th true el
       | true, false -> splice_exit el false th
-      | true, true -> None
+      | true, true -> (
+          (* Lane 86 (mirroring lane 41 r9 review B4 in [kernel_exits]):
+             a two-self [TIf] is a join, not an exit — but either arm
+             may still complete past its own recursion (a checked
+             arithmetic statement's size branch: each arm runs
+             handler code, then the spliced iteration rest, which
+             either exits or recurses). Leaving the whole [TIf] alone
+             drops the outer continuation: the loop's exit values go
+             stale past a nested loop (or the loop never exits).
+             Descend into both arms and keep every side that threads;
+             the one-self treatment applies recursively inside. A
+             pure-recurse join threads neither side and keeps today's
+             [None]. *)
+          match
+            ( splice_kernel count ~force_gate ~exit_conts self after th,
+              splice_kernel count ~force_gate ~exit_conts self after el )
+          with
+          | None, None -> None
+          | th_opt, el_opt ->
+              Some
+                (TIf
+                   ( c,
+                     (match th_opt with Some t -> t | None -> th),
+                     (match el_opt with Some t -> t | None -> el) )))
       | false, false ->
           (* Degenerate kernel exit (lane 41 r9, CBL67 N4): neither
              arm recurses — a one-shot loop whose recursion was
