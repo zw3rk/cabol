@@ -1272,6 +1272,43 @@ today's behavior. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule
 does not apply. Register entry: CBL-75 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## ON SIZE ERROR follows COBOL (CBL-86)
+
+On the Cardano target, an arithmetic statement — `ADD`, `SUBTRACT`,
+`COMPUTE` — carrying `ON SIZE ERROR` and/or `NOT ON SIZE ERROR`
+checks its result against each receiving field's `PIC` (user decision
+2026-11-13). The expression is evaluated once; then, per receiving
+field:
+
+- if the result fits the field's integer digits (an unsigned field
+  receiving a negative result does not fit), it is stored and the
+  `NOT ON SIZE ERROR` body runs;
+- if it does not fit, the field keeps its old value and the `ON SIZE
+  ERROR` body runs instead.
+
+`DIVIDE` by zero (the `/` operator) with the clause is a size error,
+so the `ON SIZE ERROR` body runs; without the clause it faults as
+before, and a literal `/ 0` without the clause is still refused
+(`STMT002`). Truncation of excess fraction digits is not a size
+error — only the integer part is checked. `USAGE DATA` receivers are
+not `PIC`-bounded, so no check applies to them. With several
+receiving fields, each stores iff it fits and the `ON SIZE ERROR`
+body runs iff any one of them overflows. `ROUNDED` is not a CABOL
+phrase: `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a second
+receiving field. Statements without the clause compile exactly as
+before (byte-identical UPLC at default, `-O1` and `-O0`).
+
+```cobol
+           ADD 100 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.
+```
+
+with `01 WS-N PIC 9(3) VALUE 950.` leaves `WS-N` at `950` and sets
+`WS-F` to `7`; with `WS-N` at `0` it stores `100` and sets `WS-F` to
+`1`. The rule holds on the pasted and the shared-`PERFORM` path, at
+the default and the zero call budget, and inside every inline loop
+form. `Midnight` targets are unaffected. Register entry: CBL-86 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Subcommands
 
 ### Midnight product commands

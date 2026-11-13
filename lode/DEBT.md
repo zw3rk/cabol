@@ -1494,6 +1494,23 @@ dropped handler, located at the clause, or an enforced PIC range when the
 handler is present (that would be a language change; ask first). Related:
 GAP-M5 in `lode/GAPS.md`.
 
+Closed 2026-11-13 by lane family/cabol-size-error-20261113 (commits
+1848a107a lowering, 174fd8334 per-field stores + paragraph writes,
+431962085 r1 cells): ON SIZE ERROR follows COBOL (user decision
+2026-11-13) — CBL-86 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+and USAGE.md. A checked ADD/SUBTRACT/COMPUTE evaluates once, checks
+the result against each receiving field's PIC (integer digits; an
+unsigned PIC rejects a negative result), stores iff it fits and runs
+NOT ON SIZE ERROR, else leaves the receiver unchanged and runs ON
+SIZE ERROR; DIVIDE by zero with the clause is a size error
+(STMT002 skipped), without it today's fault/refusal. Statements
+without the clause are byte-identical to main (36/36 probe outputs
+across default/-O1/-O0). Regression:
+test/reg_CBL86_on_size_error.ml (45 value cells with real pluc at
+O3/O1/O0, default and zero call budgets, incl. an over-budget shared
+paragraph, plus malformed twins).
+
 ### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
 
 Seen 2026-10-14 in two implementer environments (not in the controller's
