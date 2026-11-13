@@ -1,15 +1,16 @@
-% line_always_accept.clog — the FC00 line-oriented Cardano policy (L45).
-%
-% The line route (the Surface line scanner behind the public line compile)
-% takes bare policy legs; `always_accept.` is its FC00 shape. The default
-% `cardalog compile` lowers it through the same public line route as the
-% family ports:
-%
-%   cardalog compile examples/cardalog/line_always_accept.clog -o /tmp/line.uplc
-%   -> stamp=[RESIDUAL-SC] ok
-%
-% Richer line legs (tx_signed_by, tx_redeemer_message, authority_spent,
-% mints_exactly_one, tx_signer_count) are exercised by the FC0x family
-% ports under examples/family/contracts/*/cardalog/.
+% line_always_accept.clog — the FC00 line-oriented Cardano policy (L45),
+% rewritten to a locked module (FAM-1). Accepts every spending context;
+% a foreign script purpose still refuses at the purpose gate (S-02).
+:- module(line_always_accept, [main/1]).
+:- use_module(cardano_plutus_v3).
 
-always_accept.
+:- plutus(v3).
+:- export_validator(main/1).
+
+main(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+).
