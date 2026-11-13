@@ -420,6 +420,14 @@ diagnostics.
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
   rows; breaking.
+  PasCard status 2026-11-13 (lane l88): rule adopted and enforced — the
+  product route compiles only the locked surface; canonical_v2, the
+  Menhir script-record route and the legacy route refuse with a located
+  retirement diagnostic naming the locked form. Legacy parsers ship for
+  regression tests only. 59/163 tracked older-route programs rewritten to
+  the locked surface with verdict-pair agreement; the remaining ~102 wait
+  on controller per-program picks (lane l88 report, DECISIONS NEEDED).
+  Row stays OPEN for the other languages and the PasCard rollout.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
