@@ -5976,7 +5976,6 @@ let key_cd_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
 let key_ef_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
 let key_ab_bytes = String.make 28 '\xab'
 let key_cd_bytes = String.make 28 '\xcd'
-let key_ef_bytes = String.make 28 '\xef'
 
 (** W11-D010: residual SC REJECT must not compile as accept residual. *)
 let test_w11_residual_sc_reject_error _ =

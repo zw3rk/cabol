@@ -39,7 +39,6 @@ let bob_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
 let carol_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
 let alice_bytes = String.make 28 '\xab'
 let bob_bytes = String.make 28 '\xcd'
-let carol_bytes = String.make 28 '\xef'
 
 let signer_src =
   Printf.sprintf "PROGRAM A1C-Signer\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
