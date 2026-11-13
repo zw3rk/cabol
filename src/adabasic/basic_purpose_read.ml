@@ -496,13 +496,65 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
    internal callers. *)
 let unlowered_code = "ABAS-E2401"
 
+(* Lane 89 r2 B3: the check mirrors two more compile-chain codes. The
+   message strings repeat [Adabasic_canonical_cli]'s [e2401_body_message],
+   [e2402_outcome] and [e2403_outcome] texts verbatim so a check refusal
+   carries the same words compile wraps in ABAS-LOWER; the LD-A2 matrix
+   pins all three. *)
+let unlowered_purpose_code = "ABAS-E2402"
+let unlowered_literal_code = "ABAS-E2403"
+let unlowered_body_message =
+  "checked validator body has no supported AdaBasic lowering"
+let unlowered_purpose_message =
+  "checked validator purpose has no supported AdaBasic lowering"
+let unlowered_literal_message = "integer literal outside the finite backend range"
+
+(* Lane 89 r2 B3: strip source parentheses the way the structural route's
+   [time_literal] does, so the check finds the same literal compile does. *)
+let rec strip_parens (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Parenthesized inner -> strip_parens inner
+  | _ -> expression
+
+(* Lane 89 r2 B3: the structural route's out-of-range literal law. Only
+   the single-REQUIRE-before-ACCEPT shape reaches the literal-range site:
+   [require_intrinsic] classifies any other REQUIRE as unsupported, and
+   the Claim/Cancel/Refund/arithmetic plans never carry a [Time]
+   literal. Mirror that shape exactly so the refusal fires only where
+   compile emits ABAS-E2403. *)
+let oor_validity_literal_span (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require expression -> (
+      match (strip_parens expression).Core.node with
+      | Core.Transaction_validity_starts_at_or_after { deadline }
+      | Core.Validity_starts_at_or_after { deadline; _ } -> (
+          match (strip_parens deadline).Core.node with
+          | Core.Time value when not (Z.fits_int value) ->
+              Some (strip_parens deadline).Core.span
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let e2403_exact_shape (body : Core.statement list) =
+  match body with
+  | [ require; { Core.node = Core.Accept; _ } ] ->
+      oor_validity_literal_span require
+  | _ -> None
+
 let refuse_unlowered ~(validator : Core.validator)
     ~(functions_bodies : Core.function_definition list) : error option =
   let purpose = validator.Core.purpose in
   let has_context = Option.is_some validator.Core.context in
   let has_parameters = validator.Core.parameters <> [] in
-  if has_parameters then None
-  else
+  (* Lane 89 r2 B3: no blanket parameter exemption. Each arm below
+     states its own parameter discipline, mirroring the compile-chain arm
+     that owns the shape: parameterized validators reach the same routes
+     as parameter-free ones except for the parameter-aware CONTEXT route
+     (mutually exclusive with CONTEXT at the parser, ABAS-E2101), the
+     general route (which declines parameters), and the structural
+     Claim/Cancel/Refund/arithmetic plans plus the factory hint (which
+     own their shapes and never produce the codes below). *)
+  begin
     (* See the lowering exactly what it sees: CONST binds are folded by
        normalization and FUNCTION calls are unfolded by inlining (both run
        before every route). Spans survive both, so refusals stay located
@@ -516,6 +568,10 @@ let refuse_unlowered ~(validator : Core.validator)
     let fail span message =
       if Option.is_none !failure then
         failure := Some { Syntax.code = unlowered_code; span; message }
+    in
+    let fail_as code span message =
+      if Option.is_none !failure then
+        failure := Some { Syntax.code = code; span; message }
     in
     let r1_sha2 span =
       fail span
@@ -739,18 +795,71 @@ let refuse_unlowered ~(validator : Core.validator)
                "MATCH and WITH have no supported lowering under ANY \
                 CONTEXT; name a SPENDING CONTEXT")
            (fun node span -> r2_node node span)
-           body
-     | Some Core.Spending when not has_context ->
-         if
-           (not (structural_ok body))
-           && not enrolled_ok && not boolean_ok && not if_ok
-         then
-           (* The refusal lands on the first surviving statement: spans
-              survive normalization and inlining, so this is exactly
-              where the lowering chain would point too. *)
-           (match body with
-            | first :: _ -> spn_body first.Core.span
-            | [] -> ())
+           body;
+         (* Lane 89 r2 B3: without CONTEXT the compile chain's
+            purpose-match arm refuses every ANY validator at the
+            validator span, and with parameters the general route
+            declines while the context route only supports SPENDING —
+            so every remaining parameterized ANY shape fails compile.
+            Neither shape compiles, so refusing here changes no
+            compiling program. The walk above keeps construct-span
+            precision for the listed reads; [fail] is first-wins. *)
+         if (not has_context) || has_parameters then
+           fail validator.span unlowered_body_message
+     | Some Core.Spending when not has_context -> (
+         (* Lane 89 r2 B3: the out-of-range literal law fires on the
+            exact structural shape with or without parameters (the
+            structural match never looks at parameters). *)
+         match e2403_exact_shape body with
+         | Some literal_span ->
+             fail_as unlowered_literal_code literal_span
+               unlowered_literal_message
+         | None -> (
+             (* Lane 89 r2 B3: a parameterized single-SHA2 REQUIRE that
+                no route owns (non-literal operands never enroll as
+                GEN-6) reaches the structural route's unsupported arm at
+                the REQUIRE's span. *)
+             match body with
+             | [ { Core.node =
+                     Core.Require
+                       { Core.node = Core.Sha2_256_equals _; _ };
+                   span = require_span;
+                   _ };
+                 { Core.node = Core.Accept; _ } ]
+               when has_parameters && not enrolled_ok && not boolean_ok
+                    && not if_ok ->
+                 fail_as unlowered_code require_span unlowered_body_message
+             | _ ->
+                 if has_parameters then ()
+                   (* The Claim/Cancel/Refund/arithmetic plans and the
+                      factory hint own every other parameterized shape. *)
+                 else if
+                   (not (structural_ok body))
+                   && not enrolled_ok && not boolean_ok && not if_ok
+                 then
+                   (* The refusal lands on the first surviving statement:
+                      spans survive normalization and inlining, so this
+                      is exactly where the lowering chain would point
+                      too. *)
+                   (match body with
+                    | first :: _ -> spn_body first.Core.span
+                    | [] -> ())))
+     | Some
+         ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+         | Core.Proposing )
+       when not has_context ->
+         (* Lane 89 r2 B3: without CONTEXT the only claimants for a
+            named non-SPENDING purpose are the core enrolled legs
+            (GEN-5 mint-only, GEN-7 empty ACCEPT on the four purposes,
+            GEN-11 inlines into the same legs; GEN-6 is Spending-only
+            and GEN-10 needs CONTEXT); the value/datum/validity-end
+            routes are Spending-gated, the CONTEXT-needing routes
+            decline, and the chain's purpose-match arm emits ABAS-E2402
+            at the validator span. Parameters change nothing in that
+            dispatch, so the arm runs with or without them. *)
+         if (not enrolled_ok) && not boolean_ok && not if_ok then
+           fail_as unlowered_purpose_code validator.span
+             unlowered_purpose_message
      | _ when has_context ->
          (* Lane 89 r2 (FAM-1 parity): the redeemer and script-field value
             views lower only on the general route, which declines WITH and
@@ -821,6 +930,7 @@ let refuse_unlowered ~(validator : Core.validator)
           }
     in
     Option.map attribute !failure
+  end
 
 (* Enforce the table at every FUNCTION call in a checked validator body.
    Direct reads are enforced during checking; calls are enforced here so

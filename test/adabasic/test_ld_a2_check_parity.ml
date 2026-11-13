@@ -9,8 +9,22 @@
      control flow and user FUNCTIONs still check and compile.
    - SPENDING without CONTEXT: only ACCEPT and a single signer/validity
      REQUIRE before ACCEPT lower; anything else is refused at check at
-     the first statement's span. Parameterized validators are exempt
-     (factory command hint and MA-arithmetic plan territory).
+     the first statement's span. Parameterized SPENDING bodies stay
+     exempt (factory command hint and MA-arithmetic plan territory)
+     except the single-REQUIRE out-of-range validity literal (ABAS-E2403)
+     and the single non-literal SHA2 REQUIRE (ABAS-E2401), which reach
+     the structural route's located sites with or without parameters.
+   - Non-SPENDING named purposes without CONTEXT: only the core
+     enrolled legs (GEN-5 mint-only, GEN-7 empty ACCEPT on the four
+     purposes, GEN-11 inlinings) lower; anything else is refused at
+     check at the validator span (ABAS-E2402), with or without
+     parameters.
+   - Parameterized ANY validators never lower (the general route
+     declines parameters, the context route only supports SPENDING):
+     listed reads and MATCH/WITH are refused at the construct's span
+     (ABAS-E2401) and anything else at the validator span; ANY without
+     CONTEXT is refused at the validator span with or without
+     parameters.
    - CONTEXT validators keep their route: bare reads and bare MATCH fail
      at compile, but ABAS-CTX-CORE now carries the construct's position
      instead of 1:1. *)
@@ -80,6 +94,22 @@ let expect_refusal ~label ~code ~line ~needle src =
     (label ^ ": message names " ^ needle)
     (contains ~needle error.Syntax.message);
   (* The same refusal surfaces through compile (check runs first). *)
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  assert_bool
+    (label ^ ": compile surfaces " ^ code)
+    (contains ~needle:code text)
+
+(* B3: the out-of-range literal law points at the literal token itself;
+   pin the column as well as the line. *)
+let expect_refusal_at ~label ~code ~line ~column ~needle src =
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": code") code error.Syntax.code;
+  assert_equal ~msg:(label ^ ": line") line error.Syntax.span.start.line;
+  assert_equal ~msg:(label ^ ": column") column
+    error.Syntax.span.start.column;
+  assert_bool
+    (label ^ ": message names " ^ needle)
+    (contains ~needle error.Syntax.message);
   let text = compile_none ~filename:"ld-a2.abas" src in
   assert_bool
     (label ^ ": compile surfaces " ^ code)
@@ -337,6 +367,199 @@ let test_spn_parameterized_exempt _ =
   ignore (check_ok ~filename:"ld-a2.abas" src)
 
 (* ------------------------------------------------------------------ *)
+(* B3: non-SPENDING named purposes without CONTEXT (ABAS-E2402)        *)
+
+let mint_source = source [ "VALIDATOR V MINTING" ]
+
+let huge_literal = "1267650600228229401496703205376"
+
+let test_nonspn_mint_accept_refused _ =
+  expect_refusal ~label:"B3 mint accept" ~code:"ABAS-E2402" ~line:3
+    ~needle:"purpose" (mint_source [ "ACCEPT" ])
+
+let test_nonspn_mint_sha2_refused _ =
+  expect_refusal ~label:"B3 mint sha2" ~code:"ABAS-E2402" ~line:3
+    ~needle:"purpose"
+    (mint_source
+       [ Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "ACCEPT" ])
+
+let test_nonspn_param_mint_sha2_refused _ =
+  expect_refusal ~label:"B3 param mint sha2" ~code:"ABAS-E2402" ~line:3
+    ~needle:"purpose"
+    (source
+       [ "VALIDATOR V MINTING"; "PARAMETER K AS PaymentKeyHash" ]
+       [ Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "ACCEPT" ])
+
+let test_nonspn_param_mint_arith_refused _ =
+  expect_refusal ~label:"B3 param mint arith" ~code:"ABAS-E2402" ~line:3
+    ~needle:"purpose"
+    (source
+       [ "VALIDATOR V MINTING"; "PARAMETER A AS INT"; "PARAMETER B AS INT" ]
+       [ "COMPUTE Q AS INT = A + B"; "REQUIRE Q = A"; "ACCEPT" ])
+
+let test_nonspn_still_compiles _ =
+  let srcs =
+    [
+      ("rewarding accept", source [ "VALIDATOR V REWARDING" ] [ "ACCEPT" ]);
+      ( "mint mints-exactly-one",
+        mint_source [ "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT" ] );
+      ( "param mint mints-exactly-one",
+        source
+          [ "VALIDATOR V MINTING"; "PARAMETER K AS PaymentKeyHash" ]
+          [ "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT" ] );
+    ]
+  in
+  List.iter
+    (fun (label, src) ->
+      ignore (check_ok ~filename:"ld-a2.abas" src);
+      ignore (compile_ok ~filename:"ld-a2.abas" src);
+      ignore label)
+    srcs
+
+(* ------------------------------------------------------------------ *)
+(* B3: out-of-range validity literal (ABAS-E2403, literal span)         *)
+
+let test_spn_validity_oor_refused _ =
+  expect_refusal_at ~label:"B3 validity oor" ~code:"ABAS-E2403" ~line:4
+    ~column:49 ~needle:"finite backend range"
+    (spn_source
+       [
+         Printf.sprintf "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
+           huge_literal;
+         "ACCEPT";
+       ])
+
+let test_spn_param_validity_oor_refused _ =
+  expect_refusal_at ~label:"B3 param validity oor" ~code:"ABAS-E2403" ~line:5
+    ~column:49 ~needle:"finite backend range"
+    (source
+       [ "VALIDATOR V SPENDING"; "PARAMETER K AS PaymentKeyHash" ]
+       [
+         Printf.sprintf "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
+           huge_literal;
+         "ACCEPT";
+       ])
+
+let test_spn_validity_in_range_compiles _ =
+  let srcs =
+    [
+      ( "plain",
+        spn_source
+          [
+            "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
+            "ACCEPT";
+          ] );
+      ( "param",
+        source
+          [ "VALIDATOR V SPENDING"; "PARAMETER K AS PaymentKeyHash" ]
+          [
+            "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
+            "ACCEPT";
+          ] );
+    ]
+  in
+  List.iter
+    (fun (label, src) ->
+      ignore (check_ok ~filename:"ld-a2.abas" src);
+      ignore (compile_ok ~filename:"ld-a2.abas" src);
+      ignore label)
+    srcs
+
+(* ------------------------------------------------------------------ *)
+(* B3: parameterized SHA2 (ABAS-E2401)                                  *)
+
+let test_r1_param_sha2_refused _ =
+  expect_refusal ~label:"B3 param R1 sha2" ~code:"ABAS-E2401" ~line:5
+    ~needle:"SHA2_256_EQ"
+    (source
+       [ "VALIDATOR V"; "PARAMETER K AS PaymentKeyHash" ]
+       [ Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "ACCEPT" ])
+
+let test_spn_param_sha2_name_refused _ =
+  expect_refusal ~label:"B3 param SPN sha2 name" ~code:"ABAS-E2401" ~line:5
+    ~needle:"no supported AdaBasic lowering"
+    (source
+       [ "VALIDATOR V SPENDING"; "PARAMETER H AS ByteString" ]
+       [ Printf.sprintf "REQUIRE SHA2_256_EQ(H, \"%s\")" digest_hex; "ACCEPT" ])
+
+let test_spn_param_sha2_enrolled_compiles _ =
+  (* Literal-operand SHA2 enrolls as GEN-6 with or without parameters. *)
+  let src =
+    source
+      [ "VALIDATOR V SPENDING"; "PARAMETER K AS PaymentKeyHash" ]
+      [ Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+          digest_hex;
+        "ACCEPT" ]
+  in
+  ignore (check_ok ~filename:"ld-a2.abas" src);
+  ignore (compile_ok ~filename:"ld-a2.abas" src)
+
+(* ------------------------------------------------------------------ *)
+(* B3: parameterized ANY (ABAS-E2401)                                   *)
+
+let any_param_ctx_source =
+  source
+    [ "VALIDATOR V"; "  ANY CONTEXT Ctx"; "  PARAMETER K AS PaymentKeyHash" ]
+
+let test_any_param_ctx_sign_refused _ =
+  expect_refusal ~label:"B3 param ANY sign" ~code:"ABAS-E2401" ~line:6
+    ~needle:"TRANSACTION_SIGNED_BY"
+    (any_param_ctx_source
+       [ "  REQUIRE TRANSACTION_SIGNED_BY(K)"; "  ACCEPT" ])
+
+let test_any_param_ctx_sha2_refused _ =
+  expect_refusal ~label:"B3 param ANY sha2" ~code:"ABAS-E2401" ~line:6
+    ~needle:"SHA2_256_EQ"
+    (any_param_ctx_source
+       [ Printf.sprintf "  REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "  ACCEPT" ])
+
+let test_any_param_ctx_match_refused _ =
+  expect_refusal ~label:"B3 param ANY match" ~code:"ABAS-E2401" ~line:7
+    ~needle:"MATCH"
+    (source
+       [
+         "TYPE Claim AS CONSTR 0 ()";
+         "VALIDATOR V";
+         "  ANY CONTEXT Ctx";
+         "  PARAMETER K AS PaymentKeyHash";
+       ]
+       [
+         "  MATCH Ctx.REDEEMER";
+         "  WHEN AS Claim";
+         "  ACCEPT";
+         "  WHEN OTHER";
+         "  REJECT \"no\"";
+         "  END MATCH";
+       ])
+
+let test_any_param_nctx_accept_refused _ =
+  expect_refusal ~label:"B3 param ANY accept" ~code:"ABAS-E2401" ~line:3
+    ~needle:"no supported AdaBasic lowering"
+    (source
+       [ "VALIDATOR V ANY"; "PARAMETER K AS PaymentKeyHash" ]
+       [ "ACCEPT" ])
+
+let test_any_param_nctx_pure_refused _ =
+  expect_refusal ~label:"B3 param ANY pure" ~code:"ABAS-E2401" ~line:3
+    ~needle:"no supported AdaBasic lowering"
+    (source
+       [ "VALIDATOR V ANY"; "PARAMETER K AS PaymentKeyHash" ]
+       [ "REQUIRE 1 = 2"; "ACCEPT" ])
+
+let test_any_param_ctx_pure_refused _ =
+  expect_refusal ~label:"B3 param ANY ctx pure" ~code:"ABAS-E2401" ~line:3
+    ~needle:"no supported AdaBasic lowering"
+    (any_param_ctx_source [ "  REQUIRE 1 = 2"; "  ACCEPT" ])
+
+(* ------------------------------------------------------------------ *)
 (* CONTEXT route: real positions at compile (ABAS-CTX-CORE)            *)
 
 let compile_text ~filename src =
@@ -403,6 +626,28 @@ let suite =
          "SPN enrolled still compiles" >:: test_spn_enrolled_still_compiles;
          "SPN unowned refused" >:: test_spn_unowned_refused;
          "SPN parameterized exempt" >:: test_spn_parameterized_exempt;
+         "B3 nonSPN mint accept refused" >:: test_nonspn_mint_accept_refused;
+         "B3 nonSPN mint sha2 refused" >:: test_nonspn_mint_sha2_refused;
+         "B3 nonSPN param mint sha2 refused"
+         >:: test_nonspn_param_mint_sha2_refused;
+         "B3 nonSPN param mint arith refused"
+         >:: test_nonspn_param_mint_arith_refused;
+         "B3 nonSPN still compiles" >:: test_nonspn_still_compiles;
+         "B3 validity oor refused" >:: test_spn_validity_oor_refused;
+         "B3 param validity oor refused"
+         >:: test_spn_param_validity_oor_refused;
+         "B3 validity in range compiles" >:: test_spn_validity_in_range_compiles;
+         "B3 param R1 sha2 refused" >:: test_r1_param_sha2_refused;
+         "B3 param SPN sha2 name refused" >:: test_spn_param_sha2_name_refused;
+         "B3 param SPN sha2 enrolled compiles"
+         >:: test_spn_param_sha2_enrolled_compiles;
+         "B3 param ANY ctx sign refused" >:: test_any_param_ctx_sign_refused;
+         "B3 param ANY ctx sha2 refused" >:: test_any_param_ctx_sha2_refused;
+         "B3 param ANY ctx match refused" >:: test_any_param_ctx_match_refused;
+         "B3 param ANY nctx accept refused"
+         >:: test_any_param_nctx_accept_refused;
+         "B3 param ANY nctx pure refused" >:: test_any_param_nctx_pure_refused;
+         "B3 param ANY ctx pure refused" >:: test_any_param_ctx_pure_refused;
          "CTX-CORE bare read position" >:: test_ctx_core_bare_read_position;
          "CTX-CORE bare match position" >:: test_ctx_core_bare_match_position;
        ]
