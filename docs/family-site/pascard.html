@@ -26,7 +26,7 @@
 
   <section class="page-hero">
     <h1>PasCard <span class="badge product">Product track</span></h1>
-    <p class="tagline">Pascal-ish line surface → UPLC via shared backend. Live residual SC (C01/C06), case/variant, bounded lists, recursive sum N&gt;8, CLI with blueprint and pluc costs.</p>
+    <p class="tagline">Pascal-shaped locked surface → UPLC via shared backend. One forward form (<code>uses PlutusV3</code>, checked <code>as</code> casts), two policy calls (<code>SignedBy</code>, <code>StartsAtOrAfter</code>), six purposes, CLI with blueprint and pluc costs.</p>
     <nav class="lang-subnav" aria-label="Languages">
       <a href="pascard.html" class="active">PasCard</a>
       <a href="adabasic.html">AdaBasic</a>
@@ -44,18 +44,18 @@
       pascard version
     </div>
     <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
-      Build: <code>make pascard</code> · examples: <code>make examples-pascard</code> · suite ~249 OK
+      Build: <code>make pascard</code> · examples: <code>make examples-pascard</code> · suite: <code>make test-pascard</code>
     </p>
   </section>
 
   <section class="section">
     <h2>Surface highlights</h2>
     <ul class="fact-list">
-      <li>✅ Menhir + RD fallback · require chains · multi-line case/if</li>
-      <li>✅ enum / variant / record · schema fingerprint lock</li>
-      <li>✅ C01 residual SC + C06 mint residual (fixture-bound paths)</li>
-      <li>✅ bound / list / threshold · recursive sum API (N&gt;8)</li>
+      <li>✅ locked <code>ep_*</code> surface · <code>uses PlutusV3</code> + checked <code>as</code> casts · require chains</li>
+      <li>✅ <code>PaymentKeyHash('hex')</code> key constructor · single const/type/var section sets · subranges</li>
+      <li>✅ two policy calls (<code>SignedBy</code>, <code>StartsAtOrAfter</code>) · datum records by checked cast</li>
       <li>✅ six purposes parse+compile · blueprint / pluc when present</li>
+      <li>✅ retired routes refuse located (<code>PASC-SURFACE-RETIRED</code>, <code>PASC-CLI-LEGACY-RETIRE</code>)</li>
       <li>⬜ FE LSP · some residuals honest <code>source_map_v3=None</code></li>
     </ul>
   </section>
@@ -64,48 +64,57 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
-        <pre><code class="language-pascard">program CanonicalClaimV2;
-params Context
+        <div class="example-caption">examples/pascard/shared_signer.pascard</div>
+        <pre><code class="language-pascard">program SharedSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
-  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, ben));
   accept
 end.</code></pre>
       </div>
 
       <div>
         <div class="example-caption">examples/pascard/canonical_threshold_v2.pascard</div>
-        <pre><code class="language-pascard">program CanonicalThresholdV2;
-params Context
-type AuthorizerSet = set of PaymentKeyHash max 3;
-const Authorizers: AuthorizerSet = set(a1, a2, a3);
+        <pre><code class="language-pascard">const
+  a1: PaymentKeyHash = PaymentKeyHash('070a...');
+  a2: PaymentKeyHash = PaymentKeyHash('3660...');
+  a3: PaymentKeyHash = PaymentKeyHash('92f7...');
 begin
-  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) &gt;= 2;
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require((SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a2))
+       or (SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a3))
+       or (SignedBy(ctx.TxInfo, a2) and SignedBy(ctx.TxInfo, a3)));
   accept
 end.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">examples/pascard/canonical_recovery_vault.pascard</div>
-        <pre><code class="language-pascard">program CanonicalRecoveryVault;
-params Context
-purpose spending
-type RecoveryAction = (Claim, Cancel);
-begin
-  case Context.Redeemer of
-    Claim: begin
-      require Context.Tx.SignedBy(beneficiary);
-      require Context.Validity.StartsAtOrAfter(1000);
-      require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);
-      accept
-    end;
-    Cancel: begin
-      require Context.Tx.SignedBy(custodian);
-      accept
-    end
-  end
+        <div class="example-caption">test/family/locked_fc01/family_vesting_claim.pascard (locked fixture)</div>
+        <pre><code class="language-pascard">begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
 end.</code></pre>
       </div>
     </div>
@@ -113,7 +122,7 @@ end.</code></pre>
 
   <section class="section">
     <h2>Honesty</h2>
-    <p class="tagline">Recursive bulk (P1) is a public API path; fixed N≤8 unrolls remain teaching. Live SC uses fixture injection / residual CEK — not full on-chain TxInfo decode of every Plutus V3 field.</p>
+    <p class="tagline">Locked reads go through checked casts — a purpose gate plus the declared datum record. Fields the ledger never carries (mint, outputs, redeemer payloads, hashes) have no accessor: programs that need them stay on the retired routes and refuse located. Retired shapes produce no artifact.</p>
     <p><a class="button" href="matrix.html">Feature matrix →</a></p>
   </section>
 </main>

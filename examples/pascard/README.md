@@ -1,76 +1,80 @@
-# PasCard examples (v2 product surface)
+# PasCard examples (locked product surface)
 
 > **Scope — recognizer, not a Pascal (LD-P1).** PasCard is a *closed-world
 > recognizer* for a small Pascal-shaped Cardano contract surface, not a
-> Pascal implementation. Only the exact v2 constructs shown in this
+> Pascal implementation. Only the exact locked constructs shown in this
 > directory are recognized; anything else — including mainstream Pascal
 > features (bitwise integer operators, pointers, files, objects, general
 > recursion) — is deliberately refused with a located diagnostic. There is
 > no intent to grow toward general Pascal.
 
-Minimal **v2 Pascal** fixtures for the PasCard frontend (`cabol.pascard` /
-`src/pascard/`). These are the only files compiled by `make examples-pascard`.
+Minimal **locked-surface** fixtures for the PasCard frontend
+(`src/pascard/`). These are the only files compiled by `make examples-pascard`.
 
 ## Status
 
 | Piece | State |
 |-------|--------|
-| Menhir v2 Pascal surface | **Live** — implicit default on `pascard compile|check|parse` |
-| FC01 claim / FC03 threshold / FC05 recovery vault | **Live** — canonical examples below |
-| v1 line DSL, Wirth teaching, residual line-DSL | **Retired** — archived under `legacy/` (non-build) |
+| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the only compiling route on `pascard compile\|check\|parse` |
+| Canonical v2, Menhir script-record/narrowing, nongoal | **Retired** — `compile`/`check` refuse with located 1:1 `PASC-SURFACE-RETIRED`, which names the locked form; no artifact |
+| Legacy line DSL | **Retired** — refuses with `PASC-CLI-LEGACY-RETIRE`; archived under `legacy/` (non-build) |
+| Family ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples | **Live** — locked ports below |
 
-## v2 surface sketch
+## Locked surface sketch
 
 ```pascal
-program CanonicalClaimV2;
-params Context
+program SharedSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
-  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, ben));
   accept
 end.
 ```
 
-Product examples must use `params Context`, `require Context.Tx.*` /
-`Context.Validity.*` (or bounded-set thresholds / FC05 case arms). There is
-**no** `--language-version` flag — v2 is the only CLI path.
-
-### Canonical context bounds
-
-Every source compiled by the shared canonical threshold or paid-walk compiler
-uses the same fixed ledger bounds: at most eight signatories and eight outputs
-for the lists it reads. This includes authored sources with symbolic keys, not
-only the enrolled example files. Program names and filenames do not select a
-different bound.
-
-`CountUnique(Context.Tx.Signatories bounded 8 in Authorizers)` asserts the
-canonical signatory bound. A positive `bounded 9` still parses, but canonical
-compilation rejects it with `PASC-P5-E010` at the bound token. The authorizer
-set's declared capacity is separate; a valid `max 4` set remains supported.
-
-A canonical payment check reads the complete output list before it can
-succeed. Eight valid outputs can succeed; nine reject even when the first
-output already pays enough. A branch that does not read outputs, such as FC05
-Cancel, does not reject merely because nine outputs exist.
-
-These rules describe the shared canonical source compiler. Existing separate
-source-free library and teaching helpers keep their own documented behavior.
+Product examples use `uses PlutusV3`, `plutus v3`,
+`params ctx: PlutusV3.ScriptContext`, one `const`/`type`/`var` section
+set, and checked `as` casts. Key hashes are declared 28-byte values via
+the `PaymentKeyHash('hex')` constructor (FAM-2); bare labels and plain
+strings are refused in key slots. Datum records admit `PaymentKeyHash`
+and `PosixTime` fields. The only policy calls are `SignedBy` and
+`StartsAtOrAfter` (closed bound). There is **no** `--language-version`
+flag — locked is the only CLI path.
 
 ## Product examples
 
 | File | Shape |
 |------|--------|
-| `canonical_claim_v2.pascard` | FC01 vesting claim (signer + validity + paid-to) |
-| `canonical_threshold_v2.pascard` | FC03 multisig threshold (`CountUnique` bounded set) |
-| `canonical_recovery_vault.pascard` | FC05 Claim/Cancel case on `Context.Redeemer` |
+| `shared_signer.pascard` | Single-key gate (`SignedBy` const) |
+| `shared_signer_count.pascard` | Fixed 2-of-3 as pairwise `SignedBy` and/or |
+| `shared_valid_from.pascard` | Validity lower bound (`StartsAtOrAfter`) |
+| `canonical_threshold_v2.pascard` | FC03 multisig threshold (same pairwise shape) |
+| `../family/contracts/*/pascard/` | Family ports: FC00 accept-all, FC01 vesting (claim/port/refund), FC03 threshold, FC05 cancel, FC07 gift |
+
+`canonical_claim_v2.pascard`, `canonical_recovery_vault.pascard` and
+`shared_paid_to.pascard` (value checks: no value traversal on the locked
+surface) and the FC02/FC04/FC05-vault+claim/FC06 ports (message, mint,
+dispatch, hash checks: not on the locked surface) retire with
+`PASC-SURFACE-RETIRED` until their recorded lane decisions land.
 
 ## CLI
 
 ```bash
 make pascard
-dune exec -- pascard compile examples/pascard/canonical_claim_v2.pascard -o /tmp/a.uplc
-dune exec -- pascard parse examples/pascard/canonical_threshold_v2.pascard
+dune exec -- pascard compile examples/pascard/shared_signer.pascard -o /tmp/a.uplc
+dune exec -- pascard parse examples/pascard/shared_signer.pascard
 ```
 
 ### Compile all product examples
@@ -96,7 +100,7 @@ make test-pascard
 open Cabol_pascard
 
 let out =
-  Pascard.compile_file "examples/pascard/canonical_claim_v2.pascard"
+  Pascard.compile_file "examples/pascard/shared_signer.pascard"
 in
 match out.artifacts with
 | Some arts -> print_endline arts.uplc_text
@@ -107,6 +111,6 @@ match out.artifacts with
 
 ## Related docs
 
-- `examples/pascard/legacy/README.md` — retired surfaces
+- `examples/pascard/legacy/README.md` — retired surfaces (non-build archive)
 - `lode/language-family/SURFACE-RETIREMENT-POLICY.md`
 - `lode/language-family/m3/PASCARD-C01-ROADMAP.md`

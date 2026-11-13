@@ -447,8 +447,17 @@ diagnostics.
   migration cross-checks then retire. Rationale: breaking.
 - **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
   to canonical. Rationale: breaking grammar changes (same work).
+  PasCard status 2026-11-13 (lane l88): done on the locked surface, which
+  is the only forward form — one const/type/var section set, inclusive
+  subranges; the older routes that kept `set of` and one-line record forms
+  retire (FAM-1), and every rewritten program carries a single section set.
 - **LD-P3** — deprecate bare-label atoms (silent identity forgery).
   Rationale: breaking (FAM-2 prerequisite).
+  PasCard status 2026-11-13 (lane l88): done on the locked surface —
+  key slots take only `PaymentKeyHash('hex')` (bare labels, plain strings
+  and 56-hex-in-quotes are located errors); the older routes that honored
+  them retire (FAM-1). Verdict evidence: a 3-byte bare-label key accepted
+  by the old route is refused by the locked checked cast.
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
 - **LD-A3** — port narrowing's ideas into canonical; retire the third

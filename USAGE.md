@@ -318,9 +318,18 @@ except AdaBasic `contract compile`):
   compiles under every flag with identical output (no ledger shape to
   read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
 - PasCard locked surface: honours (all three; `fault-guards` at default
-  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
-  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
-  Legacy is retired and fails without the flag too.
+  O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
+  surface (`uses PlutusV3;`, `plutus v3;`,
+  `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the only
+  compiling route. Canonical v2, menhir script-record/narrowing and
+  nongoal refuse `compile` and `check` with located 1:1
+  `[PASC-SURFACE-RETIRED]`, which names the locked form and produces no
+  artifact; the legacy line-DSL surface refuses with
+  `[PASC-CLI-LEGACY-RETIRE]` (archived samples under
+  `examples/pascard/legacy/` are not compiled). `--unchecked` on a
+  retired route refuses first (`[PASC-CHECK-ROUTE] route ...` names the
+  retired route), so the classes cannot be turned off there.
 - AdaBasic general route (locked fixture, general programs, R2):
   honours (same D2 note). `contract compile` / `compile-contract`:
   refuses every class with an unlocated error (`error: route contract
@@ -332,8 +341,8 @@ except AdaBasic `contract compile`):
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
 whose tag and arity must match the declared record — a datum with any
-other tag or arity rejects at the B1 boundary, on every route that
-decodes a datum (the canonical and teaching routes pin tag 0).
+other tag or arity rejects at the B1 boundary. Only the locked surface
+decodes datums now (canonical, menhir and teaching routes are retired).
 Fields the body never
 reads are never decoded: a datum of the declared width accepts
 regardless of unread-field kinds or values (for example a
