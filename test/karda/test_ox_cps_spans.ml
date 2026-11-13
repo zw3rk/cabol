@@ -187,26 +187,6 @@ let artifacts_of label (outcome : Compile.compile_outcome) =
         (label ^ " produced no artifacts: "
         ^ String.concat "; " (List.map Diagnostic.to_string outcome.diagnostics))
 
-(** FAM-1: the narrowing / script-argument / canonical Surface routes are
-    retired. The located outcome carries no artifacts and the single
-    KARD-SURFACE-RETIRED error naming the retired shape (the source map stays
-    trivially unavailable). *)
-let assert_surface_retired ~shape label (outcome : Compile.compile_outcome) =
-  assert_equal ~msg:(label ^ ": retired route has no artifacts") None
-    outcome.artifacts;
-  match
-    List.filter
-      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
-      outcome.diagnostics
-  with
-  | [ diag ] ->
-      assert_equal ~msg:(label ^ ": retired code") "KARD-SURFACE-RETIRED"
-        diag.Diagnostic.code;
-      assert_bool
-        (label ^ ": retired shape: " ^ diag.Diagnostic.message)
-        (contains ~needle:shape diag.Diagnostic.message)
-  | _ -> assert_failure (label ^ ": retired route must report one Error")
-
 let decode_map label text =
   match
     Source_map_v3.decode ~empty_policy:Source_map_v3.Require_nonempty text
@@ -719,14 +699,18 @@ let test_disabled_routes_none _ =
   assert_equal ~msg:"smoke map is disabled" None smoke.source_map_v3;
   assert_bool "smoke CPS stays unlocated"
     (not (has_located (Karda.smoke_program ()).body));
-  (* FAM-1: the narrowing / script-argument Surface routes are retired; the
-     located refusal carries no artifacts (hence no map) and names the
-     retired shape. *)
-  assert_surface_retired ~shape:"narrowing surface" "narrowing"
-    (Surface.compile_located ~path:"karda-narrowing.karda" narrowing_source);
-  assert_surface_retired ~shape:"script-argument surface" "script-argument"
-    (Surface.compile_located ~path:"karda-script-argument.karda"
-       script_argument_source)
+  let narrowing =
+    artifacts_of "narrowing"
+      (Surface.compile_located ~path:"karda-narrowing.karda" narrowing_source)
+  in
+  assert_equal ~msg:"narrowing map is disabled" None narrowing.source_map_v3;
+  let script_argument =
+    artifacts_of "script-argument"
+      (Surface.compile_located ~path:"karda-script-argument.karda"
+         script_argument_source)
+  in
+  assert_equal ~msg:"script_argument map is disabled"
+    None script_argument.source_map_v3
 
 let test_explicit_tables_win_and_are_retained _ =
   let plan, compiled = compile_fc01_live () in
@@ -858,24 +842,18 @@ let test_route_inventory _ =
   let _fc05_plan, fc05 = compile_fc05_live () in
   require_located "inventory FC05 live" (Fc05_live.cps_program fc05).body;
   require_table "inventory FC05 live" (Fc05_live.input fc05);
-  (* FAM-1: Surface's parsed FC01 arm is a retired canonical route: it refuses
-     with KARD-SURFACE-RETIRED (naming the canonical array route) before any
-     located CPS is produced. *)
-  (match
-     try
-       Ok
-         (Surface.compile_auto ~path:fc01_path
-            ~fc01_specialization:fc01_spec fc01_source)
-     with Invalid_argument message -> Error message
-   with
-   | Ok _ -> assert_failure "surface FC01 retired route must not compile"
-   | Error message ->
-       assert_bool
-         ("surface FC01 expected KARD-SURFACE-RETIRED, got: " ^ message)
-         (contains ~needle:"KARD-SURFACE-RETIRED" message);
-       assert_bool
-         ("surface FC01 expected canonical-array shape, got: " ^ message)
-         (contains ~needle:"canonical array route" message));
+  (* Surface's parsed FC01 arm uses the same real located route. *)
+  let surface =
+    artifacts_of "surface FC01"
+      (Surface.compile_auto ~path:fc01_path ~fc01_specialization:fc01_spec
+         fc01_source)
+  in
+  (match surface.source_map_v3 with
+   | None -> assert_failure "surface FC01 map missing"
+   | Some text ->
+       assert_no_fusion_filename "surface FC01" text;
+       assert_bool "surface FC01 output path"
+         (contains ~needle:("\"file\": \"" ^ fc01_path ^ ".uplc\"") text));
   (* Narrowing and Script_argument are public hand-built routes. Their maps
      remain explicitly disabled, both directly and through Surface. *)
   let narrowing =

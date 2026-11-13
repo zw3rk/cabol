@@ -123,14 +123,9 @@ let assert_no_z_overflow label f =
   try f () with
   | Z.Overflow -> assert_failure (label ^ ": raised Z.Overflow")
 
-(** FAM-1: the canonical array route is retired. Surface.compile_auto refuses
-    these sources with KARD-SURFACE-RETIRED (naming the retired canonical
-    array route) before the old host-domain specialization checks run; the
-    located outcome and the CLI carry the same refusal. The E2424 / E2421 /
-    E2420 / E2451 / E2452 / E2450 / E2212 codes stay pinned by the Fc01_live /
-    Fc03_live / Fc05_live lower_source legs in the matrices below and by
-    test_fc01_live / test_fc03_live / test_fc05_live. *)
-let retired_shape = "canonical array route"
+let string_of_primary_span (loc : Cabol_backend.Diagnostic.loc) =
+  Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
+    loc.col_start loc.line_end loc.col_end
 
 let assert_error ~label ~code ~span (error : Typed.error) =
   assert_equal ~msg:(label ^ ": code") code error.Typed.code;
@@ -194,32 +189,16 @@ let run_cli ~source ~args =
       in
       (status, stdout, stderr, residue))
 
-let assert_cli_domain ~label ~code:_code ~span:_span ~source ~args =
+let assert_cli_domain ~label ~code ~span ~source ~args =
   assert_no_z_overflow label (fun () ->
       let status, stdout, stderr, residue = run_cli ~source ~args in
       assert_equal ~msg:(label ^ ": exit") 1 status;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
-      assert_bool (label ^ ": stderr retired")
-        (includes stderr "KARD-SURFACE-RETIRED");
-      assert_bool (label ^ ": stderr shape") (includes stderr retired_shape);
+      assert_bool (label ^ ": stderr code") (includes stderr code);
+      assert_bool (label ^ ": stderr span") (includes stderr span);
       assert_equal ~msg:(label ^ ": no UPLC/map residue") [] residue)
 
-let assert_retired_located ~label (out : Cabol_backend.Compile.compile_outcome) =
-  assert_equal ~msg:(label ^ ": located no artifacts") None out.artifacts;
-  match
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.severity = Cabol_backend.Diagnostic.Error)
-      out.diagnostics
-  with
-  | [ diag ] ->
-      assert_equal ~msg:(label ^ ": located retired") "KARD-SURFACE-RETIRED"
-        diag.code;
-      assert_bool (label ^ ": located shape")
-        (includes diag.message retired_shape)
-  | _ -> assert_failure (label ^ ": located expected one Error")
-
-let assert_surface_fc01 ~label ~code:_code ~span:_span specialization =
+let assert_surface_fc01 ~label ~code ~span specialization =
   assert_no_z_overflow (label ^ "/auto") (fun () ->
       match
         try
@@ -231,17 +210,31 @@ let assert_surface_fc01 ~label ~code:_code ~span:_span specialization =
       with
       | None -> assert_failure (label ^ ": compile_auto must refuse")
       | Some message ->
-          assert_bool (label ^ ": auto retired")
-            (includes message "KARD-SURFACE-RETIRED");
-          assert_bool (label ^ ": auto shape")
-            (includes message retired_shape));
+          assert_bool (label ^ ": auto code") (includes message code);
+          assert_bool (label ^ ": auto span") (includes message span));
   assert_no_z_overflow (label ^ "/located") (fun () ->
-      assert_retired_located ~label
-        (Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda")
-           ~fc01_specialization:specialization fc01_source))
+      let out =
+        Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda")
+          ~fc01_specialization:specialization fc01_source
+      in
+      assert_equal ~msg:(label ^ ": located no artifacts") None out.artifacts;
+      match
+        List.filter
+          (fun (d : Cabol_backend.Diagnostic.t) ->
+            d.severity = Cabol_backend.Diagnostic.Error)
+          out.diagnostics
+      with
+      | [ diag ] ->
+          assert_equal ~msg:(label ^ ": located code") code diag.code;
+          (match diag.primary with
+           | None -> assert_failure (label ^ ": located missing primary")
+           | Some loc ->
+               assert_equal ~msg:(label ^ ": located span") span
+                 (string_of_primary_span loc))
+      | _ -> assert_failure (label ^ ": located expected one Error"))
 
-let assert_surface_fc05 ?(source = fc05_source) ~label ~code:_code
-    ~span:_span specialization =
+let assert_surface_fc05 ?(source = fc05_source) ~label ~code ~span
+    specialization =
   assert_no_z_overflow (label ^ "/auto") (fun () ->
       match
         try
@@ -253,16 +246,30 @@ let assert_surface_fc05 ?(source = fc05_source) ~label ~code:_code
       with
       | None -> assert_failure (label ^ ": compile_auto must refuse")
       | Some message ->
-          assert_bool (label ^ ": auto retired")
-            (includes message "KARD-SURFACE-RETIRED");
-          assert_bool (label ^ ": auto shape")
-            (includes message retired_shape));
+          assert_bool (label ^ ": auto code") (includes message code);
+          assert_bool (label ^ ": auto span") (includes message span));
   assert_no_z_overflow (label ^ "/located") (fun () ->
-      assert_retired_located ~label
-        (Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda")
-           ~fc05_specialization:specialization source))
+      let out =
+        Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda")
+          ~fc05_specialization:specialization source
+      in
+      assert_equal ~msg:(label ^ ": located no artifacts") None out.artifacts;
+      match
+        List.filter
+          (fun (d : Cabol_backend.Diagnostic.t) ->
+            d.severity = Cabol_backend.Diagnostic.Error)
+          out.diagnostics
+      with
+      | [ diag ] ->
+          assert_equal ~msg:(label ^ ": located code") code diag.code;
+          (match diag.primary with
+           | None -> assert_failure (label ^ ": located missing primary")
+           | Some loc ->
+               assert_equal ~msg:(label ^ ": located span") span
+                 (string_of_primary_span loc))
+      | _ -> assert_failure (label ^ ": located expected one Error"))
 
-let assert_surface_fc03_source ~label ~code:_code ~span:_span source =
+let assert_surface_fc03_source ~label ~code ~span source =
   assert_no_z_overflow (label ^ "/auto") (fun () ->
       match
         try
@@ -272,14 +279,27 @@ let assert_surface_fc03_source ~label ~code:_code ~span:_span source =
       with
       | None -> assert_failure (label ^ ": compile_auto must refuse")
       | Some message ->
-          assert_bool (label ^ ": auto retired")
-            (includes message "KARD-SURFACE-RETIRED");
-          assert_bool (label ^ ": auto shape")
-            (includes message retired_shape));
+          assert_bool (label ^ ": auto code") (includes message code);
+          assert_bool (label ^ ": auto span") (includes message span));
   assert_no_z_overflow (label ^ "/located") (fun () ->
-      assert_retired_located ~label
-        (Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda")
-           source))
+      let out =
+        Surface.compile_located ~path:("ox-overflow-" ^ label ^ ".karda") source
+      in
+      assert_equal ~msg:(label ^ ": located no artifacts") None out.artifacts;
+      match
+        List.filter
+          (fun (d : Cabol_backend.Diagnostic.t) ->
+            d.severity = Cabol_backend.Diagnostic.Error)
+          out.diagnostics
+      with
+      | [ diag ] ->
+          assert_equal ~msg:(label ^ ": located code") code diag.code;
+          (match diag.primary with
+           | None -> assert_failure (label ^ ": located missing primary")
+           | Some loc ->
+               assert_equal ~msg:(label ^ ": located span") span
+                 (string_of_primary_span loc))
+      | _ -> assert_failure (label ^ ": located expected one Error"))
 
 (* ---- FC01 ---- *)
 
