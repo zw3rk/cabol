@@ -37,6 +37,8 @@ type operand =
   | O_const_bytes of string
   | O_const_int of Z.t
   | O_lit of Z.t
+  | O_redeemer
+  | O_bytes_lit of string
 
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
 
@@ -284,7 +286,13 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
     (at : span) : (operand, error) result =
   let sels = List.map (fun (s : ident) -> s.text) selectors in
   let si_name = scope.schema.Ep_schema.si_field_name in
+  let re_name = scope.schema.Ep_schema.re_field_name in
   match (List.map canon sels, scope.datum_record) with
+  | [ s1 ], _ when String.equal s1 (canon re_name) ->
+      (* Capability 2: the context redeemer reads as bytes (the
+         undecoded redeemer Data; the leg unBData's it with no length
+         gate, like the older route's Message walk). *)
+      Ok O_redeemer
   | [ s1; s2; field ], Some record_ref
     when String.equal s1 (canon si_name)
          && String.equal s2 (canon record_ref.dr_opt_field) -> (
@@ -313,6 +321,8 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
 let operand_is_bytes = function
   | O_datum { spec = F_bytes; _ }
   | O_const_bytes _
+  | O_bytes_lit _
+  | O_redeemer
   | O_param { pty = P_pkh; _ } ->
       true
   | O_datum _ | O_const_int _ | O_lit _ | O_param _ -> false
@@ -324,17 +334,20 @@ let operand_is_int = function
   | O_lit _
   | O_param { pty = P_int; _ } ->
       true
-  | O_datum _ | O_const_bytes _ | O_param _ -> false
+  | O_datum _ | O_const_bytes _ | O_bytes_lit _ | O_redeemer | O_param _ ->
+      false
 
 let expr_at : expr -> span = function
   | Path p -> p.at
   | Int i -> i.at
+  | Str s -> s.at
   | Call c -> c.at
 
 let check_value_operand scope (e : expr) : (operand, error) result =
   match e with
   | Path { root; selectors; at } -> resolve_path scope root selectors at
   | Int { value; at = _ } -> Ok (O_lit value)
+  | Str { value; at = _ } -> Ok (O_bytes_lit value)
   | Call _ ->
       err "PASC-EP-E008" (expr_at e) "expected a value operand here"
 
@@ -369,6 +382,8 @@ let operand_why = function
       Printf.sprintf " (script parameter '%s' is an Integer)" name
   | O_param { name; pty = P_pkh } ->
       Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
+  | O_redeemer -> " (the redeemer reads as bytes here)"
+  | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
   | _ -> ""
 
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
@@ -482,11 +497,32 @@ let rec check_bool scope (e : expr) : (bool_expr, error) result =
                       | _ -> failwith "matched above"
                     in
                     Ok (E_cmp { op; left; right; at })
+                  else if operand_is_bytes left && operand_is_bytes right then
+                    (* Capability 2: byte strings compare for equality
+                       only (the Message check and its twin); ordering
+                       stays integer-only. *)
+                    let op =
+                      match op with
+                      | "=" -> Some Cmp_eq
+                      | "<>" -> Some Cmp_ne
+                      | _ -> None
+                    in
+                    (match op with
+                    | Some op -> Ok (E_cmp { op; left; right; at })
+                    | None ->
+                        err "PASC-EP-E008" at
+                          "only '=' and '<>' compare byte strings")
                   else
                     err "PASC-EP-E008" at
-                      (Printf.sprintf "comparisons compare integer operands%s"
+                      (Printf.sprintf
+                         "comparisons need two integer or two byte-string \
+                          operands%s"
                          (operand_why
-                            (if operand_is_int left then right else left)))
+                            (if
+                               operand_is_int left
+                               || operand_is_bytes left
+                             then right
+                             else left)))
               | (Error _ as e), _ | _, (Error _ as e) -> e)
           | _ -> err "PASC-EP-E008" at "a comparison takes 2 operands")
       | "neg" | "+" | "-" | "*" ->

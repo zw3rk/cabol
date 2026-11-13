@@ -22,6 +22,7 @@ let canon s = String.lowercase_ascii s
 let expr_at : expr -> span = function
   | Path p -> p.at
   | Int i -> i.at
+  | Str s -> s.at
   | Call c -> c.at
 
 type kind = K_bool | K_value
@@ -60,7 +61,7 @@ let no_calls_here name =
 
 let rec expr_has_routine_call table : expr -> (ident * span) option =
   function
-  | Path _ | Int _ -> None
+  | Path _ | Int _ | Str _ -> None
   | Call { name; args; at } -> (
       match find_routine table name.text with
       | Some _ -> Some (name, at)
@@ -118,7 +119,7 @@ let param_path_with_selectors params =
   let rec in_expr : expr -> (ident * span) option = function
     | Path { root; selectors = _ :: _; at } when is_param root.text ->
         Some (root, at)
-    | Path _ | Int _ -> None
+    | Path _ | Int _ | Str _ -> None
     | Call { args; _ } -> in_args args
   and in_args = function
     | [] -> None
@@ -167,7 +168,7 @@ let is_predicate predicates name =
     predicates
 
 let expr_kind predicates table : expr -> kind option = function
-  | Path _ | Int _ -> Some K_value
+  | Path _ | Int _ | Str _ -> Some K_value
   | Call { name; args = _; _ } -> (
       match find_routine table name.text with
       | Some (Func f) -> Some f.return_kind
@@ -366,6 +367,7 @@ let rec subst_expr (args : (string * expr) list) : expr -> expr = function
       | None -> e)
   | Path _ as e -> e
   | Int _ as e -> e
+  | Str _ as e -> e
   | Call c -> Call { c with args = List.map (subst_expr args) c.args }
 
 let rec subst_stmt (args : (string * expr) list) : stmt -> stmt = function
@@ -405,7 +407,7 @@ let bind_args name params (args : expr list) at :
          params args)
 
 let rec expand_expr table : expr -> (expr, error) result = function
-  | (Path _ | Int _) as e -> Ok e
+  | (Path _ | Int _ | Str _) as e -> Ok e
   | Call { name; args; at } -> (
       match expand_args table args with
       | Error _ as e -> e

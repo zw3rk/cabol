@@ -88,6 +88,7 @@ type type_decl =
 type expr =
   | Path of { root : ident; selectors : ident list; at : span }
   | Int of { value : Z.t; at : span }
+  | Str of { value : string; at : span }
   | Call of { name : ident; args : expr list; at : span }
 
 type stmt =

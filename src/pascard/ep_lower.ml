@@ -41,6 +41,23 @@ let compare_vars b ~op ~left ~right ~reject next =
   compare_terms b ~op ~left_term:(D.v b left) ~right_term:(D.v b right)
     ~reject next
 
+(* Capability 2: byte-string equality over PEqualsByteString — the same
+   prim the older route's Message walk uses. The checker admits only
+   '=' and '<>' here; anything else is a checker bug (fail fast). *)
+let compare_bytes_vars b ~op ~left ~right ~reject next =
+  let ck = D.fresh b "bec" and cv = D.fresh b "bev" in
+  let branch =
+    match op with
+    | Chk.Cmp_eq -> C.TIf (D.v b cv, next, reject)
+    | Chk.Cmp_ne -> C.TIf (D.v b cv, reject, next)
+    | _ -> failwith "ep_lower: ordering comparison on byte strings"
+  in
+  C.TLetCont
+    ( ck,
+      [ cv ],
+      branch,
+      C.TPrimApp (C.PEqualsByteString, [ D.v b left; D.v b right ], ck) )
+
 let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     (c : Chk.checked) : C.program =
   let b = D.make_builder_with ~policy ~filename in
@@ -83,7 +100,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let rec scan_operand datum = function
       | Chk.O_datum { index; _ } -> index :: datum
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
-        ->
+      | Chk.O_redeemer | Chk.O_bytes_lit _ ->
           datum
     and scan_bool (ti, datum) = function
       | Chk.E_signed_by { signer; sigs_field; _ } ->
@@ -169,7 +186,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             ~reject:reject_malformed
                             (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
                                ~reject:reject_malformed (k v)) ) )))
-      | Chk.O_datum _ | Chk.O_const_bytes _ | Chk.O_param _ ->
+      | Chk.O_datum _ | Chk.O_const_bytes _ | Chk.O_param _
+      | Chk.O_redeemer | Chk.O_bytes_lit _ ->
           failwith "ep_lower: bytes operand where an integer is required"
     and with_bytes_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
@@ -178,10 +196,22 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.O_const_bytes s ->
           let v = D.fresh b "cst" in
           C.TLet (v, D.byts b s, k v)
+      | Chk.O_bytes_lit s ->
+          let v = D.fresh b "lit" in
+          C.TLet (v, D.byts b s, k v)
       | Chk.O_param { name; pty = Chk.P_pkh } -> k (param_var name)
       | Chk.O_datum { index; spec = Chk.F_bytes } ->
           D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
             ~index (fun d -> D.expect_bytes28 b ~d ~reject:reject_malformed k)
+      | Chk.O_redeemer ->
+          (* Capability 2: project the redeemer out of the context and
+             unBData it with no length gate — the message is arbitrary
+             bytes, like the older route's Message walk (unConstrData
+             the context, tail past txinfo, head the redeemer). *)
+          D.un_constr b ~scrut:c.ctx_var (fun _ctx_tag ctx_fields ->
+              D.proj_field b ~fields:ctx_fields
+                ~index:schema.Ep_schema.re_field (fun redeemer_d ->
+                  D.expect_bytes b ~d:redeemer_d ~reject:reject_malformed k))
       | _ -> failwith "ep_lower: integer operand where bytes are required"
     (* A boolean condition with success/failure continuations. [top] is
        true only for the direct child of a [require]: there a false
@@ -258,15 +288,23 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.E_not { inner; at = _ } ->
           with_bool ~cond:inner ~ok:fail ~fail:ok ~top:false
       | Chk.E_cmp { op; left; right; at } ->
-          with_int_operand ~operand:left ~at
-            ~reject_malformed:
-              (rej at "pascard locked: malformed comparison operand")
-            (fun l ->
-              with_int_operand ~operand:right ~at
-                ~reject_malformed:
-                  (rej at "pascard locked: malformed comparison operand")
-                (fun r ->
-                  compare_vars b ~op ~left:l ~right:r ~reject:fail ok))
+          let reject_malformed =
+            rej at "pascard locked: malformed comparison operand"
+          in
+          if Chk.operand_is_bytes left then
+            (* Capability 2: the checker guarantees both sides are
+               bytes; PEqualsByteString is total, so only the verdict
+               (not a fault) separates match from mismatch. *)
+            with_bytes_operand ~operand:left ~at ~reject_malformed (fun l ->
+                with_bytes_operand ~operand:right ~at ~reject_malformed
+                  (fun r ->
+                    compare_bytes_vars b ~op ~left:l ~right:r ~reject:fail
+                      ok))
+          else
+            with_int_operand ~operand:left ~at ~reject_malformed (fun l ->
+                with_int_operand ~operand:right ~at ~reject_malformed
+                  (fun r ->
+                    compare_vars b ~op ~left:l ~right:r ~reject:fail ok))
     (* One policy statement; [next] builds the continuation. *)
     and with_policy_stmt ~stmt (next : unit -> C.term) : C.term =
       match stmt with

@@ -197,6 +197,14 @@ and parse_primary c =
   | K_int _ ->
       let value, tok_span = read_int c "integer" in
       Int { value; at = tok_span }
+  | K_string _ ->
+      let tok = advance c in
+      let value =
+        match tok.kind with
+        | K_string s -> s
+        | _ -> failwith "ep_parse: string token lost its text"
+      in
+      Str { value; at = tok.span }
   | K_ident _ ->
       let root = read_ident c "expression" in
       parse_path_or_call c root
@@ -249,7 +257,10 @@ and parse_call_args c =
       first :: !rest
 
 and expr_span = function
-  | Path p -> p.at | Int i -> i.at | Call c -> c.at
+  | Path p -> p.at
+  | Int i -> i.at
+  | Str s -> s.at
+  | Call c -> c.at
 
 and expr_end e = (expr_span e).end_p
 
