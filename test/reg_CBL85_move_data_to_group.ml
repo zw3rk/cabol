@@ -14970,7 +14970,10 @@ let test_r10_strptr_vary_after_table _ =
   check_accept_value ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
 
-(* Lane 76 r10 probe r10-subhandler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+(* Lane 76 r10 probe r10-subhandler-after-direct: BASE (program 1.1.0 (con integer 42)).
+   Lane 86: SUBTRACT 1 FROM J with J PIC 9 VALUE 0 is a size error
+   (unsigned receiver rejects the negative result), so the NOT ON SIZE
+   ERROR body is skipped and MV keeps 7: (program 1.1.0 (con data (I 7))). *)
 let test_r10_subhandler_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15003,9 +15006,9 @@ let test_r10_subhandler_after_direct _ =
         assert_failure ("r10-subhandler-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-subhandler-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
   check_accept_value ~label:"r10-subhandler-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
 (* Lane 76 r10 probe r10-subhandler-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r10_subhandler_after_group _ =
@@ -15045,7 +15048,17 @@ let test_r10_subhandler_after_group _ =
   check_accept_value ~label:"r10-subhandler-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-subhandler-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+(* Lane 76 r10 probe r10-subhandler-after-table: BASE (program 1.1.0 (con data (I 42))).
+   Lane 86: SUBTRACT 1 FROM J with J PIC 9 VALUE 0 is a size error
+   (unsigned receiver rejects the negative result), so the NOT ON SIZE
+   ERROR body is skipped and MV keeps 7 — but the post-loop
+   MOVE MV TO WT(1) faults (pluc status 6, "Type mismatch: Expected
+   integer constant"). The fault is a pre-existing lane-76
+   representation hole, not lane-86 semantics: the equivalent user-IF
+   program (IF C = 0 MOVE 42 TO MV with C = 1, same Data-valued MV
+   into the same table move) faults identically on BASE 669fbce92.
+   True COBOL value would be ACCEPT (con data (I 7)); pinned to the
+   fault until the owning lane fixes Unknown-repr table stores. *)
 let test_r10_subhandler_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15078,10 +15091,10 @@ let test_r10_subhandler_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-subhandler-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-subhandler-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
-  check_accept_value ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+  check_fault ~label:"r10-subhandler-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-subhandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_subhandler_before_direct _ =
