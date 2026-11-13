@@ -670,6 +670,7 @@ let parse_text ~(expect : string) ~(source : string) (text : string) :
 (** The embedded libraries: import name → source text. *)
 let embedded =
   [ ("VestingDatumV1", Locked_lib_text.vesting_datum_v1);
+    ("GiftDatumV1", Locked_lib_text.gift_datum_v1);
     ("PlutusV3", Locked_lib_text.plutus_v3) ]
 
 let read_sibling ~(dir : string) (name : string) : (string * string) option =

@@ -1,8 +1,14 @@
-% W9-003 vault Stage S3 residual SC cancel path (canonical array).
-% Custodian must sign; stamp [RESIDUAL-SC]
-authorized: ["cust"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-enough: count >= 1
-require["the custodian must sign"] enough
+/ vault_s3_cancel.karda — locked Karda module form (FAM-1 forward surface).
+/ Custodian cancel: the custodian key must have signed. The 4-byte
+/ teaching name "cust" is not a key hash (FAM-2): the custodian is the
+/ 28-byte key below. The policy reads no datum, so the dataless
+/ anyValidator carries it.
+/ The business logic receives the checked ScriptContext.
+imports:`PlutusV3;
+cancelLogic:{[ctx]
+  require["vault cancel";0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc in ctx[`tx;`signatories]];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[cancelLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

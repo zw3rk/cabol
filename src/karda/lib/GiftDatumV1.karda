@@ -1,0 +1,10 @@
+/ GiftDatumV1.q
+module GiftDatumV1;
+imports:`PlutusV3;
+
+GiftDatum:PlutusV3.constrType[
+  0;
+  `beneficiary!(
+    PlutusV3.PubKeyHash
+   )
+ ];
