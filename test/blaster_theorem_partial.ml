@@ -484,7 +484,7 @@ let test_model_divide_by_zero_preserves_failure _ =
 let test_model_index_bytestring_preserves_failure _ =
   let spec =
     spec_of_theorem
-      "TRANSACTION FEE IS LESS THAN FUNCTION INDEX-BYTESTRING(BENEFICIARY-PKH, 9)"
+      "TRANSACTION FEE IS LESS THAN FUNCTION INDEX-BYTES(BENEFICIARY-PKH, 9)"
   in
   assert_contains spec
     "(match (match indexByteString (cabolBytes_beneficiary_pkh ctx) (9) with\n        | .ok value => some value\n        | .error _ => none) with\n   | some value => value\n   | none => 0)";

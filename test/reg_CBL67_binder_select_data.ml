@@ -179,7 +179,7 @@ let assert_cbl67_refused_at ~label ~needle ?(needle_offset = 0) ~message
 let hint_generic = "\nhint: compare two numerics or two alphanumerics"
 
 let hint_data =
-  "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+  "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQ-DATA"
 
 (* Round-5 T3 flip 1: MAP key binder (BYTESTRING) against 1. The WS
    homonym declares the opposite kind (PIC S9); the binder wins. *)
@@ -860,7 +860,7 @@ let t_r9_data_ordering_refuses _ =
     ~message:
       ("cannot compare Data item KD with Data item VD\n\
         hint: Data supports only equality comparisons; use FUNCTION \
-        EQUALS-DATA")
+        EQ-DATA")
     (map_program ~contract:"C67-R9-DD-ORDER" ~ws:ws_bytes_homonyms
        ~map_line:"MD MAP-OF DATA TO DATA" ~key_var:"KD" ~value_var:"VD"
        ~map_name:"MD" "KD < VD")
@@ -1325,16 +1325,16 @@ let t_r10_gap_scriptparam_outcomes _ =
 
 (* Unproven FUNCTION result: the classifier answers Unknown for
    non-Bool FUNCTION calls (the hook), while the CBL-67 check decides
-   from the table — SHA2-256 proves Bytes, so `= "a"` compiles and
+   from the table — SHA-256 proves Bytes, so `= "a"` compiles and
    evaluates the same at O0 and O3. *)
 let t_r10_gap_func_unknown_outcomes _ =
   let source =
     ws_write_program ~contract:"C67-R10-GAP-FUNC" ~selects:""
       ~ws:"       01 P PIC X VALUE \"a\".\n" ~linkage:linkage_block
-      ~stmts:"           IF FUNCTION SHA2-256(P) = \"a\" ACCEPT ELSE ACCEPT END-IF."
+      ~stmts:"           IF FUNCTION SHA-256(P) = \"a\" ACCEPT ELSE ACCEPT END-IF."
   in
   assert_cli_compiles_every_level ~label:"c67-r10-gap-func"
-    ~hook_present:[ ("FUNCTION SHA2-256(P)", "Unknown") ]
+    ~hook_present:[ ("FUNCTION SHA-256(P)", "Unknown") ]
     source;
   assert_o0_o3_outcomes ~label:"c67-r10-gap-func" ~arg:unused_datum_arg_r9
     ~o0:0 ~o3:0 source
