@@ -451,6 +451,14 @@ diagnostics.
   is the only forward form — one const/type/var section set, inclusive
   subranges; the older routes that kept `set of` and one-line record forms
   retire (FAM-1), and every rewritten program carries a single section set.
+  DONE (lane l88): the locked surface enforces a single section set and
+  inclusive subranges; `set of` sources retire at the product route with
+  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge E004
+  kept, product pins retired, forward threshold is the locked FC03 port)
+  and test_named_not_set.ml; docs in USAGE.md, examples/pascard/README.md
+  and docs/family-site/pascard.html describe only the locked form
+  (commits f416c3665, 518f9f3e4, 73bee6f71). Remaining older-route sources
+  are tracked by the FAM-1 rollout, not this row.
 - **LD-P3** — deprecate bare-label atoms (silent identity forgery).
   Rationale: breaking (FAM-2 prerequisite).
   PasCard status 2026-11-13 (lane l88): done on the locked surface —
@@ -458,6 +466,14 @@ diagnostics.
   and 56-hex-in-quotes are located errors); the older routes that honored
   them retire (FAM-1). Verdict evidence: a 3-byte bare-label key accepted
   by the old route is refused by the locked checked cast.
+  DONE (lane l88): locked key slots take only `PaymentKeyHash('hex')`,
+  declared consts, datum fields — bare labels refuse with PASC-EP-E008,
+  plain strings and bare hex with PASC-EP-E002, pinned in
+  test_undeclared_ident_atoms.ml (7 locked positions + 16 retired-route
+  retirement pins, 23/23) and test_approved_public_routes.ml (typed
+  constructor needle); FC07 pluc probe proves non-28-byte signatories are
+  malformed rejects with no length-cap change (commits c9798700b,
+  6f5b85740, 67e89cbe2).
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
 - **LD-A3** — port narrowing's ideas into canonical; retire the third
