@@ -2286,19 +2286,33 @@ let bind_overflow_bool bound result_var ovf_var body =
 
 (** Lane 86 r2 (review r1 B2): bind the loop arm flag when a loop is
     lowering a single-statement body. [is_ovf] selects the literal:
-    overflow arms bind [true], fit arms [false]. A [None] flag (all
-    straight-line code) leaves the prefix unchanged. *)
+    overflow arms bind [true], fit arms [false]. Outside such a
+    body ([lane86_loop_single] false, all straight-line code) the
+    prefix is unchanged and no fresh variable is minted. Inside, the
+    flag variable is minted on first use and shared by all arms, so
+    no-clause programs (which never reach checked lowering) keep
+    byte-identical output. *)
 let lane86_flag_wrap ctx is_ovf prefix =
-  match !(ctx.lane86_loop_flag) with
-  | None -> prefix
-  | Some flag -> TLet (flag, mk_value (VBool is_ovf), prefix)
+  if not !(ctx.lane86_loop_single) then prefix
+  else
+    let flag =
+      match !(ctx.lane86_loop_flag) with
+      | Some flag -> flag
+      | None ->
+          let flag = fresh_var "lane86arm" in
+          ctx.lane86_loop_flag := Some flag;
+          flag
+    in
+    TLet (flag, mk_value (VBool is_ovf), prefix)
 
 (** Lane 86: [TIf] selecting [on_body] on overflow of [TVar result_var]
-    against [bound], else [fit_body]. *)
+    against [bound], else [fit_body]. The decision variable carries the
+    [lane86ck] mark so [splice_kernel] descends two-self checked joins
+    (review r1 B3) while leaving no-clause joins alone. *)
 let size_branch ctx bound result_var on_body fit_body =
   let on_body = lane86_flag_wrap ctx true on_body in
   let fit_body = lane86_flag_wrap ctx false fit_body in
-  let ovf = fresh_var "sizeovf" in
+  let ovf = fresh_var "lane86ck" in
   bind_overflow_bool bound result_var ovf (TIf (mk_var ovf, on_body, fit_body))
 
 (** Lane 86: the receiving name whose PIC bounds an ADD/SUBTRACT
@@ -3844,6 +3858,15 @@ and transform_stmt_body ctx stmt =
                 ovf_vars
                 (mk_value (VBool false))
             in
+            (* Lane 86 r2 (review r1 B3): bind the overflow decision to a
+               marked variable so [splice_kernel] descends two-self
+               checked joins while leaving no-clause joins alone (see
+               [size_branch]). With-clause only; no-clause programs
+               never build this. *)
+            let mark_decide on_arm off_arm =
+              let ck = fresh_var "lane86ck" in
+              TLet (ck, or_chain, TIf (mk_var ck, on_arm, off_arm))
+            in
             let bind_checks body =
               List.fold_right
                 (fun (_, ovf_opt) acc ->
@@ -3865,7 +3888,7 @@ and transform_stmt_body ctx stmt =
               | [] -> fit_prefix
               | _ ->
                   Utils.CpsPatterns.sequence
-                    (stores @ [ TIf (or_chain, on_overflow, not_body) ])
+                    (stores @ [ mark_decide on_overflow not_body ])
             in
             let core = TLet (tmp, expr_term, bind_checks tail) in
             (* Lane 86: hoisted divisor-zero checks, innermost divisor
@@ -3912,7 +3935,7 @@ and transform_stmt_body ctx stmt =
                  let decide =
                    match ovf_vars with
                    | [] -> arm_fit
-                   | _ -> TIf (or_chain, arm_ovf, arm_fit)
+                   | _ -> mark_decide arm_ovf arm_fit
                  in
                  let tail =
                    Utils.CpsPatterns.sequence (stores @ [ decide ])
@@ -8578,7 +8601,7 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      empty tail as above. *)
                   let body =
                     match
-                      (if !(cached_ctx.lane86_loop_flag) <> None && rest = []
+                      (if !(cached_ctx.lane86_loop_single) && rest = []
                        then None
                        else take_lane86_pending cached_ctx s)
                     with
@@ -8646,7 +8669,7 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      survives (a singleton has no tail to specialise,
                      so standing down is a no-op semantically). *)
                   (match
-                    (if !(ctx.lane86_loop_flag) <> None && rest = [] then
+                    (if !(ctx.lane86_loop_single) && rest = [] then
                        None
                      else take_lane86_pending ctx s)
                    with

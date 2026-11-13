@@ -607,14 +607,19 @@ type context = {
       exactly one sequencer step (stale entries are cleared
       unread). *)
   lane86_loop_flag : string option ref;
-  (** Lane 86 r2 (review r1 B2): when a loop lowering lowers a
+  (** Lane 86 r2 (review r1 B2): arm flag variable for loop
+      cooperation, minted on demand (see [lane86_loop_single]):
+      [None] unless an ambiguous checked statement in a
+      single-statement loop body stashed and bound it. A reference
+      cell so every [{ ctx with ... }] copy shares it; saved and
+      restored around nested loops. *)
+  lane86_loop_single : bool ref;
+  (** Lane 86 r2 (review r1 B3): true while a loop lowers a
       single-statement body that may be an ambiguous checked
-      statement, it installs a fresh flag variable here. An ambiguous
-      checked statement lowered while this is set binds the flag in
-      each arm (overflow [true], fit [false]) so the loop can return
-      the last iteration's arm and select per-arm post-loop code.
-      [None] outside such bodies (straight-line code is unaffected).
-      A reference cell so every [{ ctx with ... }] copy shares it;
+      statement. Checked lowering mints [lane86_loop_flag] on demand
+      only in this case, so no-clause programs (which never stash)
+      mint no fresh variables and keep byte-identical output. A
+      reference cell so every [{ ctx with ... }] copy shares it;
       saved and restored around nested loops. *)
 }
 
@@ -885,6 +890,7 @@ let empty_context =
     lane76_value_repr = ref [];
     lane86_pending_checked = ref None;
     lane86_loop_flag = ref None;
+    lane86_loop_single = ref false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

@@ -273,6 +273,15 @@ let rec contains_self_app name t =
   | THalt t -> contains_self_app name t
   | _ -> false
 
+(** Lane 86 r2 (review r1 B3): true iff a [TIf] condition is a checked
+    size-branch decision variable (minted by lane 86 as
+    ["lane86ck..."], never by user source or other lowerings). Only
+    such joins descend in [splice_kernel]; all no-clause two-self
+    joins keep the pre-lane-86 [None] for byte-identity. *)
+let lane86_marked_check = function
+  | TVar v -> String.starts_with ~prefix:"lane86ck" v
+  | _ -> false
+
 (** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
     return the self binder name. Loops are the only producers of
     [fix] applications. Deliberately NOT matched through [TLocated]
@@ -1053,11 +1062,9 @@ and rebuild_selflam count ?(force_gate = false) ?(exit_conts = []) self after t 
     and the search continues into the [self]-applying branch (an
     exit-flag wrapper hides the until check underneath; the until
     core's own rest lives in its non-self branch). A [TIf] with two
-    self-applying branches is a join, not an exit — but either arm
-    may still complete past its own recursion, so the splice
-    descends into both arms and keeps every side that threads (a
-    pure-recurse join threads neither side and keeps today's
-    [None]). A [TIf] with no
+    self-applying branches is a join, not an exit, and is left alone
+    (lane 86 r2 review r1 B3: descending changed no-clause bytes).
+    A [TIf] with no
     self-applying branch completes the kernel invocation on both
     arms, so both arms are exits ([kernel_exits] classifies them that
     way too) and [after] is sequenced there exactly as
@@ -1124,19 +1131,13 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
       match (th_self, el_self) with
       | false, true -> splice_exit th true el
       | true, false -> splice_exit el false th
-      | true, true -> (
-          (* Lane 86 (mirroring lane 41 r9 review B4 in [kernel_exits]):
-             a two-self [TIf] is a join, not an exit — but either arm
-             may still complete past its own recursion (a checked
-             arithmetic statement's size branch: each arm runs
-             handler code, then the spliced iteration rest, which
-             either exits or recurses). Leaving the whole [TIf] alone
-             drops the outer continuation: the loop's exit values go
-             stale past a nested loop (or the loop never exits).
-             Descend into both arms and keep every side that threads;
-             the one-self treatment applies recursively inside. A
-             pure-recurse join threads neither side and keeps today's
-             [None]. *)
+      | true, true when lane86_marked_check c -> (
+          (* Lane 86 r2 (review r1 B3): a two-self checked size branch
+             still descends (commit 5ed2462e9's repair for nested
+             checked loops: leaving it alone drops the outer
+             continuation past a nested loop). Unmarked two-self joins
+             (all no-clause programs) keep the pre-lane-86 [None],
+             preserving byte-identity. *)
           match
             ( splice_kernel count ~force_gate ~exit_conts self after th,
               splice_kernel count ~force_gate ~exit_conts self after el )
@@ -1148,6 +1149,11 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
                    ( c,
                      (match th_opt with Some t -> t | None -> th),
                      (match el_opt with Some t -> t | None -> el) )))
+      | true, true ->
+          (* Lane 86 r2 (review r1 B3): an unmarked two-self [TIf] is
+             a join, not an exit — leave it alone (the pre-lane-86
+             rule), preserving no-clause byte-identity. *)
+          None
       | false, false ->
           (* Degenerate kernel exit (lane 41 r9, CBL67 N4): neither
              arm recurses — a one-shot loop whose recursion was
@@ -4130,14 +4136,17 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let accumulator_inits =
     List.map (make_accumulator_init ctx) mutated
   in
-  (* Lane 86 r2 (review r1 B2): a single-statement body may be an
-     ambiguous checked statement. Install a fresh arm flag BEFORE the
-     body lowers so its lowering binds the taken arm ([true] on
-     overflow, [false] on fit; see [Transform.lane86_flag_wrap]).
-     Saved and restored around the body (nested loops in turn). *)
+  (* Lane 86 r2 (review r1 B2/B3): a single-statement body may be an
+     ambiguous checked statement. Mark it BEFORE the body lowers so
+     checked lowering mints and binds the arm flag on demand ([true]
+     on overflow, [false] on fit; see [Transform.lane86_flag_wrap]).
+     No fresh variable is minted here, so no-clause bodies keep
+     byte-identical output. Saved and restored around the body
+     (nested loops in turn). *)
   let saved_loop_flag = !(ctx.lane86_loop_flag) in
+  let saved_loop_single = !(ctx.lane86_loop_single) in
   (match body with
-   | [ _ ] -> ctx.lane86_loop_flag := Some (fresh_var "lane86arm")
+   | [ _ ] -> ctx.lane86_loop_single := true
    | _ -> ());
   let body_term = transform_stmts body_ctx body in
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
@@ -4198,6 +4207,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         | Some exit_term -> until_exit_ref := exit_term)
    | _ -> ());
   ctx.lane86_loop_flag := saved_loop_flag;
+  ctx.lane86_loop_single := saved_loop_single;
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)
