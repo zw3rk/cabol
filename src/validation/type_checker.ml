@@ -361,9 +361,16 @@ let b3 k1 k2 k3 r : builtin_spec =
   { arity = Fixed 3; kinds = [ k1; k2; k3 ]; result = r; params = None }
 
 (** Canonical (hyphen) spellings of every builtin FUNCTION the Cardano
-    lowering maps (Cabol_cps.Transform_expr). Underscore spellings and
-    letter case are normalized before lookup. Midnight intrinsics are
-    not listed here: midnight_ir owns them. Result kinds mirror the
+    lowering maps (Cabol_cps.Transform_expr). LD-C4 (user decision
+    2026-11-13): exactly one spelling per builtin is accepted — the
+    keys below. Underscore spellings, letter-case variants, and the
+    abbreviations in [function_alias_table] are refused with a located
+    diagnostic naming the canonical spelling ([resolve_function_name]);
+    nothing here normalizes them into hidden aliases. Midnight
+    intrinsics are not listed here: midnight_ir owns them. The full
+    canonical registry (FUNCTION and CALL forms, with the documented
+    basis for each choice) is recorded in the lane report
+    (T/muse/l92-cabol/report.md) and USAGE.md. Result kinds mirror the
     UPLC primop the lowering applies (uplc_ast.ml signatures):
     hashes/append/slice/cons/complement/shift/rotate/bitwise-bytes/
     integer-to-bytes/un-b-data/serialise/G1-compress to ByteString;
@@ -416,66 +423,35 @@ let builtin_function_table : (string * builtin_spec) list =
       Some "policy, name" }
   in
   [ ("SHA-256", h_bytes);
-    ("SHA2-256", h_bytes);
-    ("SHA256", h_bytes);
     ("SHA3-256", h_bytes);
     ("BLAKE2B-256", h_bytes);
     ("BLAKE2B-224", h_bytes);
     ("KECCAK-256", h_bytes);
-    ("VERIFY-ED25519", h3);
     ("VERIFY-ED25519-SIGNATURE", h3);
     ("VERIFY-ECDSA-SECP256K1-SIGNATURE", h3);
     ("VERIFY-SCHNORR-SECP256K1-SIGNATURE", h3);
     ("APPEND-BYTESTRING", b2 KBytes KBytes RBytes);
-    ("APPEND-BYTES", b2 KBytes KBytes RBytes);
-    ("SLICE-BYTESTRING", b3 KInt KInt KBytes RBytes);
     ("SLICE-BYTES", b3 KInt KInt KBytes RBytes);
     ("LENGTH-BYTESTRING", h_len);
-    ("LENGTH-BYTES", h_len);
-    ("EQ-BYTESTRING", b2 KBytes KBytes RBool);
-    ("EQ-BYTES", b2 KBytes KBytes RBool);
-    ("EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
     ("EQUALS-BYTES", b2 KBytes KBytes RBool);
-    ("LT-BYTESTRING", b2 KBytes KBytes RBool);
     ("LT-BYTES", b2 KBytes KBytes RBool);
-    ("LESS-THAN-BYTESTRING", b2 KBytes KBytes RBool);
-    ("LESS-THAN-BYTES", b2 KBytes KBytes RBool);
-    ("LE-BYTESTRING", b2 KBytes KBytes RBool);
-    ("LE-BYTES", b2 KBytes KBytes RBool);
     ("LESS-THAN-EQUALS-BYTESTRING", b2 KBytes KBytes RBool);
-    ("LESS-THAN-EQUALS-BYTES", b2 KBytes KBytes RBool);
-    ("LESS-THAN-OR-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
-    ("LESS-THAN-OR-EQUAL-BYTES", b2 KBytes KBytes RBool);
-    ("LESS-THAN-EQUAL-BYTESTRING", b2 KBytes KBytes RBool);
-    ("LESS-THAN-EQUAL-BYTES", b2 KBytes KBytes RBool);
-    ("CONS-BYTESTRING", b2 KInt KBytes RBytes);
     ("CONS-BYTES", b2 KInt KBytes RBytes);
-    ("INDEX-BYTESTRING", b2 KBytes KInt RInt);
     ("INDEX-BYTES", b2 KBytes KInt RInt);
     ("AND-BYTESTRING", b3 KBool KBytes KBytes RBytes);
-    ("AND-BYTES", b3 KBool KBytes KBytes RBytes);
     ("OR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
-    ("OR-BYTES", b3 KBool KBytes KBytes RBytes);
     ("XOR-BYTESTRING", b3 KBool KBytes KBytes RBytes);
-    ("XOR-BYTES", b3 KBool KBytes KBytes RBytes);
     ("COMPLEMENT-BYTESTRING", h_bytes);
-    ("COMPLEMENT-BYTES", h_bytes);
     ("SHIFT-BYTESTRING", b2 KBytes KInt RBytes);
-    ("SHIFT-BYTES", b2 KBytes KInt RBytes);
     ("ROTATE-BYTESTRING", b2 KBytes KInt RBytes);
-    ("ROTATE-BYTES", b2 KBytes KInt RBytes);
     ("TEST-BIT-BYTESTRING", b2 KBytes KInt RBool);
-    ("TEST-BIT-BYTES", b2 KBytes KInt RBool);
     ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool RBytes);
-    ("WRITE-BIT-BYTES", b3 KBytes KInt KBool RBytes);
     ("REPLICATE-BYTE", b2 KInt KInt RBytes);
     ("BYTESTRING-AND", gb_bitwise3);
     ("BYTESTRING-OR", gb_bitwise3);
     ("BYTESTRING-XOR", gb_bitwise3);
     ("INTEGER-TO-BYTESTRING", b3 KBool KInt KInt RBytes);
-    ("INTEGER-TO-BYTES", b3 KBool KInt KInt RBytes);
     ("BYTESTRING-TO-INTEGER", b2 KBool KBytes RInt);
-    ("BYTES-TO-INTEGER", b2 KBool KBytes RInt);
     ("ADD-INTEGER", i_int);
     ("SUBTRACT-INTEGER", i_int);
     ("MULTIPLY-INTEGER", i_int);
@@ -484,16 +460,9 @@ let builtin_function_table : (string * builtin_spec) list =
     ("REMAINDER-INTEGER", i_int);
     ("MOD-INTEGER", i_int);
     ("EQ-INTEGER", i_bool);
-    ("EQUALS-INTEGER", i_bool);
-    ("LT-INTEGER", i_bool);
     ("LESS-THAN-INTEGER", i_bool);
     ("LE-INTEGER", i_bool);
-    ("LESS-THAN-EQUALS-INTEGER", i_bool);
-    ("LESS-THAN-OR-EQUAL-INTEGER", i_bool);
-    ("LESS-THAN-EQUAL-INTEGER", i_bool);
     ("EQ-DATA", b2 KData KData RBool);
-    ("EQUALS-DATA", b2 KData KData RBool);
-    ("DATA-EQUALS", b2 KData KData RBool);
     ("I-DATA", b_elt KInt RData);
     ("B-DATA", b_elt KBytes RData);
     ( "LIST-DATA",
@@ -510,7 +479,6 @@ let builtin_function_table : (string * builtin_spec) list =
     ("UN-I-DATA", d_int);
     ("UN-B-DATA", d_bytes);
     ("SERIALISE-DATA", d_bytes);
-    ("SERIALIZE-DATA", d_bytes);
     ("BLS12-381-G1-ADD", b2 KG1 KG1 RG1);
     ("BLS12-381-G1-NEG", b_elt KG1 RG1);
     ("BLS12-381-G1-SCALARMUL", b2 KInt KG1 RG1);
@@ -573,10 +541,236 @@ let normalise_function_name name =
     (fun c -> if c = '_' then '-' else c)
     (String.uppercase_ascii name)
 
+(** LD-C4 retired spellings: every non-canonical spelling that still
+    names a known builtin, mapping to its canonical key. Abbreviations
+    (SHA256, SHA2-256) and the losing family members (APPEND-BYTES,
+    LENGTH-BYTES, ...). Case and underscore variants of a canonical key
+    need no entry: the normalise rule maps them onto the canonical key
+    (e.g. "append_bytestring" normalises to APPEND-BYTESTRING). *)
+let function_alias_table : (string * string) list =
+  [
+    ("SHA256", "SHA-256");
+    ("SHA2-256", "SHA-256");
+    ("VERIFY-ED25519", "VERIFY-ED25519-SIGNATURE");
+    ("APPEND-BYTES", "APPEND-BYTESTRING");
+    ("SLICE-BYTESTRING", "SLICE-BYTES");
+    ("LENGTH-BYTES", "LENGTH-BYTESTRING");
+    ("EQ-BYTESTRING", "EQUALS-BYTES");
+    ("EQ-BYTES", "EQUALS-BYTES");
+    ("EQUALS-BYTESTRING", "EQUALS-BYTES");
+    ("LT-BYTESTRING", "LT-BYTES");
+    ("LESS-THAN-BYTESTRING", "LT-BYTES");
+    ("LESS-THAN-BYTES", "LT-BYTES");
+    ("LE-BYTESTRING", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LE-BYTES", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LESS-THAN-EQUALS-BYTES", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LESS-THAN-OR-EQUAL-BYTESTRING", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LESS-THAN-OR-EQUAL-BYTES", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LESS-THAN-EQUAL-BYTESTRING", "LESS-THAN-EQUALS-BYTESTRING");
+    ("LESS-THAN-EQUAL-BYTES", "LESS-THAN-EQUALS-BYTESTRING");
+    ("CONS-BYTESTRING", "CONS-BYTES");
+    ("INDEX-BYTESTRING", "INDEX-BYTES");
+    ("AND-BYTES", "AND-BYTESTRING");
+    ("OR-BYTES", "OR-BYTESTRING");
+    ("XOR-BYTES", "XOR-BYTESTRING");
+    ("COMPLEMENT-BYTES", "COMPLEMENT-BYTESTRING");
+    ("SHIFT-BYTES", "SHIFT-BYTESTRING");
+    ("ROTATE-BYTES", "ROTATE-BYTESTRING");
+    ("TEST-BIT-BYTES", "TEST-BIT-BYTESTRING");
+    ("WRITE-BIT-BYTES", "WRITE-BIT-BYTESTRING");
+    ("INTEGER-TO-BYTES", "INTEGER-TO-BYTESTRING");
+    ("BYTES-TO-INTEGER", "BYTESTRING-TO-INTEGER");
+    ("EQUALS-INTEGER", "EQ-INTEGER");
+    ("LT-INTEGER", "LESS-THAN-INTEGER");
+    ("LESS-THAN-EQUALS-INTEGER", "LE-INTEGER");
+    ("LESS-THAN-OR-EQUAL-INTEGER", "LE-INTEGER");
+    ("LESS-THAN-EQUAL-INTEGER", "LE-INTEGER");
+    ("EQUALS-DATA", "EQ-DATA");
+    ("DATA-EQUALS", "EQ-DATA");
+    ("SERIALIZE-DATA", "SERIALISE-DATA");
+  ]
+
+(** LD-C4 resolution of a source FUNCTION spelling: [Canonical] for an
+    exact canonical key (the match is case-sensitive — the contract
+    grants case-insensitivity to data names only, never to builtin
+    names), [Alias canonical] for any other spelling that still names a
+    known builtin (case/underscore variants via normalisation,
+    abbreviations via [function_alias_table]), [Unknown] otherwise.
+    [Alias] spellings are refused by the checker ([check_function_call])
+    and the lowering; [Unknown] keeps today's behaviour (a TYPE008
+    advisory at check time, a runtime VBuiltin dispatch below). *)
+type function_name_resolution =
+  | Canonical
+  | Alias of string
+  | Unknown
+
+let resolve_function_name fname : function_name_resolution =
+  if List.mem_assoc fname builtin_function_table then Canonical
+  else
+    let norm = normalise_function_name fname in
+    if List.mem_assoc norm builtin_function_table then Alias norm
+    else
+      (match List.assoc_opt norm function_alias_table with
+      | Some canonical -> Alias canonical
+      | None -> Unknown)
+
+(** Canonical key for kind/position queries: aliases resolve to their
+    canonical spelling so a refused program still classifies operands
+    the decided way instead of cascading new diagnostics. *)
+let canonical_function_key name =
+  match resolve_function_name name with
+  | Alias canonical -> canonical
+  | Canonical -> (
+      (* [name] is an exact table key here. *)
+      name)
+  | Unknown -> normalise_function_name name
+
+(** LD-C4 canonical CALL builtins: the exact literal spellings the
+    Cardano lowering accepts (Cabol_cps.Transform.dispatch_table in
+    transform.ml, minus [blake2b], which is an alias of [blake2b_256]).
+    This list mirrors that table — a consistency test
+    (test/reg_LDC4_canonical_spellings.ml) compiles one probe per name
+    on each side. CALL strings are exact values: any other spelling
+    that still names a known builtin (letter-case variants, [blake2b])
+    is refused via [call_alias_target]. Unknown names keep today's
+    behaviour (Midnight intrinsics such as CALL "GET-LOCAL-WITNESS",
+    the datum-schema family, and truly unknown names are diagnosed —
+    or not — downstream of the checker). *)
+let canonical_call_names : string list =
+  [
+      "sha256";
+      "sha3_256";
+      "blake2b_256";
+      "blake2b_224";
+      "keccak_256";
+      "verify-ed25519-signature";
+      "verify-ecdsa-secp256k1-signature";
+      "verify-schnorr-secp256k1-signature";
+      "bls12_381_g1_add";
+      "bls12_381_g1_neg";
+      "bls12_381_g1_scalarmul";
+      "bls12_381_g1_equal";
+      "bls12_381_g1_hashtogroup";
+      "bls12_381_g1_compress";
+      "bls12_381_g1_uncompress";
+      "bls12_381_g2_add";
+      "bls12_381_g2_neg";
+      "bls12_381_g2_scalarmul";
+      "bls12_381_g2_equal";
+      "bls12_381_g2_hashtogroup";
+      "bls12_381_g2_compress";
+      "bls12_381_g2_uncompress";
+      "bls12_381_millerloop";
+      "bls12_381_mulmlresult";
+      "bls12_381_finalverify";
+      "and-bytestring";
+      "or-bytestring";
+      "xor-bytestring";
+      "complement-bytestring";
+      "shift-bytestring";
+      "rotate-bytestring";
+      "test-bit-bytestring";
+      "write-bit-bytestring";
+      "replicate-byte";
+      "cons-bytestring";
+      "integer-to-bytestring";
+      "bytestring-to-integer";
+      "value-of-output-asset";
+      "value-of-input-asset";
+      "value-of-mint-asset";
+      "value-spent-of-asset";
+      "value-paid-to-pubkey";
+      "sum-output-value-of-asset";
+      "sum-reference-input-value-of-asset";
+      "sum-input-lovelace";
+      "sum-output-lovelace";
+      "count-tx-outputs-at-script-with-asset";
+      "count-tx-inputs-at-script-with-asset";
+      "count-output-assets";
+      "count-input-assets";
+      "count-mint-assets";
+      "count-mint-assets-under-policy";
+      "value-of-nth-input-asset";
+      "value-of-nth-output-asset";
+      "tx-valid-from";
+      "tx-valid-to";
+      "validate-time-at-or-before";
+      "validate-time-at-or-after";
+      "count-tx-inputs-at-script";
+      "sum-input-value-at-script";
+      "count-tx-outputs-at-script";
+      "count-tx-inputs";
+      "count-tx-outputs";
+      "count-tx-reference-inputs";
+      "count-tx-reference-inputs-at-script";
+      "own-script-credential";
+      "own-script-hash";
+      "script-credential-equals";
+      "count-tx-outputs-at-own-script";
+      "value-paid-to-own-script";
+      "reward-credential";
+      "count-tx-withdrawals";
+      "count-tx-withdrawals-at-credential";
+      "sum-withdrawal-lovelace";
+      "withdrawal-lovelace-at-credential";
+      "count-tx-outputs-at-address-with-lovelace-at-least";
+      "count-tx-inputs-at-address-with-lovelace-at-least";
+      "sum-output-value-at-address";
+      "sum-input-value-at-address";
+      "sum-output-value-at-script";
+      "read-output-datum-field-int";
+      "read-output-datum-field-bytes";
+      "read-output-datum-field-data";
+      "read-reference-input-datum-field-int";
+      "read-reference-input-datum-field-bytes";
+      "read-reference-input-datum-field-data";
+      "read-input-datum-field-int";
+      "read-input-datum-field-bytes";
+      "read-input-datum-field-data";
+      "count-signatures-in";
+      "data-constr-tag";
+      "data-constr-field-int";
+      "data-constr-field-bytes";
+      "data-constr-field-data";
+      "data-equals";
+      "map-value-of-key";
+      "map-contains-key";
+      "map-entry-count";
+      "data-as-integer";
+      "data-as-bytestring";
+      "get-current-time";
+      "append-string";
+      "equals-string";
+      "encode-utf8";
+      "decode-utf8";
+      "choose-data";
+      "choose-unit";
+      "mk-nil-pair-data";
+  ]
+
+(** LD-C4 CALL alias resolution: [Some canonical] for a non-canonical
+    spelling that still names a known builtin, [None] for canonical
+    and unknown spellings. Dynamic CALL targets are not resolved here:
+    they already compare exact bytes at run time. *)
+let call_alias_table : (string * string) list = [ ("blake2b", "blake2b_256") ]
+
+let call_alias_target name : string option =
+  if List.mem name canonical_call_names then None
+  else
+    let lower = String.lowercase_ascii name in
+    if List.mem lower canonical_call_names then Some lower
+    else List.assoc_opt lower call_alias_table
+
 let function_result_kind norm : result_kind =
   match List.assoc_opt norm builtin_function_table with
   | Some spec -> spec.result
-  | None -> RUnknown
+  | None -> (
+      match List.assoc_opt norm function_alias_table with
+      | Some canonical -> (
+          match List.assoc_opt canonical builtin_function_table with
+          | Some spec -> spec.result
+          | None -> RUnknown)
+      | None -> RUnknown)
 
 (** 0-based positions of a FUNCTION's whole-table parameters: an
     unsubscripted table field there reads the whole table as one Data
@@ -588,10 +782,9 @@ let function_result_kind norm : result_kind =
       ([PUnListData]), consumed by nullList/headList/tailList;
       CONSTR-DATA position 1 (fields): lifted, unlisted, consumed by
       constrData as the fields list);
-    - the parameter accepts ANY Data value there (SERIALISE-DATA /
-      SERIALIZE-DATA position 0: serialiseData takes any Data;
-      EQ-DATA / EQUALS-DATA / DATA-EQUALS positions 0 and 1:
-      equalsData takes any two Data; LIST-DATA every item position:
+    - the parameter accepts ANY Data value there (SERIALISE-DATA
+      position 0: serialiseData takes any Data; EQ-DATA positions 0
+      and 1: equalsData takes any two Data; LIST-DATA every item position:
       each item is consed as one Data value, and a whole table is one
       such value).
     Every other [KData] position expects ONE Data value of one
@@ -611,42 +804,33 @@ let function_result_kind norm : result_kind =
     (Cabol_cps.Transform_expr); [function_any_data_positions] below
     is the any-Data subset, used to name the [Data_any] whole reason. *)
 let function_list_positions name nargs : int list option =
-  match normalise_function_name name with
-  | "NULL-LIST" | "NULL_LIST" | "HEAD-LIST" | "HEAD_LIST" | "TAIL-LIST"
-  | "TAIL_LIST" ->
-      Some [ 0 ]
-  | "CONSTR-DATA" | "CONSTR_DATA" -> Some [ 1 ]
-  | "SERIALISE-DATA" | "SERIALISE_DATA" | "SERIALIZE-DATA" | "SERIALIZE_DATA"
-    ->
-      Some [ 0 ]
-  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA" | "DATA-EQUALS"
-  | "DATA_EQUALS" ->
-      Some [ 0; 1 ]
-  | "LIST-DATA" | "LIST_DATA" ->
-      Some (List.init nargs Fun.id)
-  | _ -> (
-      match List.assoc_opt (normalise_function_name name) builtin_function_table
-      with
+  (* LD-C4: aliases resolve to canonical before matching, so only
+     canonical keys appear below. *)
+  match canonical_function_key name with
+  | "NULL-LIST" | "HEAD-LIST" | "TAIL-LIST" -> Some [ 0 ]
+  | "CONSTR-DATA" -> Some [ 1 ]
+  | "SERIALISE-DATA" -> Some [ 0 ]
+  | "EQ-DATA" -> Some [ 0; 1 ]
+  | "LIST-DATA" -> Some (List.init nargs Fun.id)
+  | key -> (
+      match List.assoc_opt key builtin_function_table with
       | None -> None
       | Some _ -> Some [])
 
 (** The any-Data subset of [function_list_positions]: positions whose
     parameter accepts ANY Data value, so a whole table is one legal
-    value there (SERIALISE-DATA / SERIALIZE-DATA, EQ-DATA /
-    EQUALS-DATA / DATA-EQUALS, LIST-DATA items). The FUNCTION surface
+    value there (SERIALISE-DATA, EQ-DATA, LIST-DATA items; alias
+    spellings resolve to canonical in [canonical_function_key]). The FUNCTION surface
     names these [Data_any] (distinct from the list-consuming
     [List_param]). Always a subset of [function_list_positions] for
     the same [(name, nargs)]: every entry here appears above. *)
 let function_any_data_positions name nargs : int list =
-  match normalise_function_name name with
-  | "SERIALISE-DATA" | "SERIALISE_DATA" | "SERIALIZE-DATA" | "SERIALIZE_DATA"
-    ->
-      [ 0 ]
-  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA" | "DATA-EQUALS"
-  | "DATA_EQUALS" ->
-      [ 0; 1 ]
-  | "LIST-DATA" | "LIST_DATA" ->
-      List.init nargs Fun.id
+  (* LD-C4: aliases resolve to canonical before matching, so only
+     canonical keys appear below. *)
+  match canonical_function_key name with
+  | "SERIALISE-DATA" -> [ 0 ]
+  | "EQ-DATA" -> [ 0; 1 ]
+  | "LIST-DATA" -> List.init nargs Fun.id
   | _ -> []
 
 (** A DATA ITEM's run-time kind is not fixed by its PICTURE in CABOL:
@@ -758,16 +942,33 @@ let describe_operand tbl op : string =
       | None -> Printf.sprintf "unknown identifier %s" field)
 
 let check_function_call ctx tbl loc fname args =
-  let norm = normalise_function_name fname in
+  (* LD-C4: an alias spelling is refused outright (named canonical),
+     with no arity/kind cascade; unknown names keep TYPE008. *)
+  (match resolve_function_name fname with
+  | Alias canonical ->
+      add_warning ctx loc "TYPE009"
+        (Printf.sprintf
+           "FUNCTION %s is not the canonical spelling; use FUNCTION %s"
+           fname canonical)
+  | Canonical | Unknown -> ());
+  let norm = canonical_function_key fname in
   match List.assoc_opt norm builtin_function_table with
   | None ->
-      add_warning ctx loc "TYPE008"
-        (Printf.sprintf
-           "FUNCTION %s is not mapped by this compiler (no UPLC builtin \
-            implements it); supported FUNCTION names: %s"
-           fname
-           (String.concat ", " supported_function_names))
+      (match resolve_function_name fname with
+      | Alias _ -> ()
+      | _ ->
+          add_warning ctx loc "TYPE008"
+            (Printf.sprintf
+               "FUNCTION %s is not mapped by this compiler (no UPLC builtin \
+                implements it); supported FUNCTION names: %s"
+               fname
+               (String.concat ", " supported_function_names)))
   | Some spec -> (
+      (* LD-C4: the alias refusal above is the whole diagnostic for an
+         alias spelling — no arity/kind cascade. *)
+      match resolve_function_name fname with
+      | Alias _ -> ()
+      | Canonical | Unknown ->
       let arity_ok, arity_message =
         match spec.arity with
         | Fixed n when List.length args <> n ->
@@ -1024,8 +1225,24 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
           stmts ss;
           stmts at_end)
       [@warning "@8@9"])
-  | CallStmt { call_target = _; using_params; returning = _ } ->
-      List.iter op using_params
+  | CallStmt { call_target; using_params; returning = _ } -> (
+      (* LD-C4: a static CALL alias spelling is refused outright
+         (named canonical). Unknown names keep today's behaviour
+         (Midnight intrinsics, datum-schema family, and truly unknown
+         names are diagnosed — or not — downstream); dynamic targets
+         already compare exact bytes at run time. *)
+      (match call_target with
+      | CallLiteral name -> (
+          match call_alias_target name with
+          | Some canonical ->
+              add_warning ctx loc "TYPE009"
+                (Printf.sprintf
+                   "CALL \"%s\" is not the canonical spelling; use CALL \
+                    \"%s\""
+                   name canonical)
+          | None -> ())
+      | CallIdentifier _ -> ());
+      List.iter op using_params)
   | GobackStmt (Some value) -> op value
   | GobackStmt None -> ()
   | DisplayStmt value -> op value

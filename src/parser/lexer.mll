@@ -82,6 +82,18 @@ let is_value_producing_token = function
     and reset to [false] in [reset_state] so it can't leak across parses. *)
 let blaster_mode = ref false
 
+(** Last token produced by [raw_token] (recorded in the [token] wrapper,
+    so every entry — [next_token] and direct [Lexer.token] users — keeps
+    it current), plus picture-string tokens (recorded in [next_token]'s
+    pic-clause branch). Read ONLY by the ['*'] rule for LD-C1 (user
+    decision 2026-11-13): a line-start ['*'] (not ['*>']) that falls
+    inside an unfinished statement is a located refusal instead of a
+    comment. At the moment the ['*'] action runs, this still holds the
+    last token lexed on a previous line — the current line has emitted
+    nothing ([line_has_token] is false) — so it IS the previous
+    significant token. Reset in [reset_state] like the other globals. *)
+let last_lexed_token : Parser.token option ref = ref None
+
 (** Decode a hex string of even length over [0-9a-fA-F] to a raw
     byte string. Used by the x"…" hex-literal lex rule so contracts
     can embed binary bytestrings inline — needed for CIP-68
@@ -174,6 +186,72 @@ let integer_literal_of_digits ?(negative = false) s pos =
         if negative then -v else v
       end
 
+(** LD-C1 (user decision 2026-11-13): is the rest of the current lexing
+    line — from just past a line-start ['*'] — exactly an optional [-],
+    an integer literal, and the sentence period (trailing blanks only)?
+    Such a line is indistinguishable from a ['*']-multiplication
+    continuation (`COMPUTE N = I + 1` / `* 7.` reads as
+    `... + 1 * 7.`), so the ['*'] rule refuses it instead of lexing a
+    comment. Anything else (prose, numbered lists like `* 3. An ...`,
+    a bare `*`, `* datum.`) stays a comment.
+
+    Pure lookahead over the lex buffer: nothing is consumed. Answers
+    [false] when the line's end is not yet in the buffer (a refill
+    boundary can only occur on a very long line; treating it as a
+    comment is the safe direction — no new refusal on unseen text). *)
+let star_line_is_integer_dot lexbuf =
+  let buf = lexbuf.Lexing.lex_buffer in
+  let len = lexbuf.Lexing.lex_buffer_len in
+  let i = ref lexbuf.Lexing.lex_curr_pos in
+  let peek () = if !i < len then Some (Bytes.get buf !i) else None in
+  let advance () = incr i in
+  let skip_blanks () =
+    let rec go () =
+      match peek () with
+      | Some (' ' | '\t' | '\r') -> advance (); go ()
+      | _ -> ()
+    in
+    go ()
+  in
+  let is_digit c = c >= '0' && c <= '9' in
+  skip_blanks ();
+  (match peek () with
+  | Some '-' -> advance (); skip_blanks ()
+  | _ -> ());
+  (* One digit run with single interior underscores, mirroring the
+     [integer] regex ([digit ('_'? digit)*]): a trailing underscore
+     with no digit after it is not a literal, so `* 7_.` stays a
+     comment (it is a lex error under either reading). *)
+  let digits = ref 0 in
+  let trailing_underscore = ref false in
+  let rec scan_digits () =
+    match peek () with
+    | Some c when is_digit c ->
+        advance (); incr digits; trailing_underscore := false; scan_digits ()
+    | Some '_' ->
+        advance ();
+        (match peek () with
+        | Some c when is_digit c ->
+            advance (); incr digits; trailing_underscore := false;
+            scan_digits ()
+        | _ -> trailing_underscore := true)
+    | _ -> ()
+  in
+  scan_digits ();
+  if !digits = 0 || !trailing_underscore then false
+  else begin
+    skip_blanks ();
+    match peek () with
+    | Some '.' ->
+        advance ();
+        skip_blanks ();
+        (match peek () with
+        | Some '\n' -> true
+        | None -> lexbuf.Lexing.lex_eof_reached
+        | _ -> false)
+    | _ -> false
+  end
+
 }
 
 (* Regular expressions *)
@@ -222,7 +300,26 @@ rule raw_token = parse
      token, i.e. a rejection — so this only adds accepted surface). *)
   | "*>"     { comment lexbuf }
   | '*' {
-      if !line_has_token then MULTIPLY else comment lexbuf
+      if !line_has_token then MULTIPLY
+      (* LD-C1 (user decision 2026-11-13): a `*` comment line inside an
+         unfinished statement is a located refusal. The statement is
+         unfinished exactly when the previous significant token ends a
+         value — the same set that makes a following `-digits` read as
+         subtraction ([is_value_producing_token]) — and the line is
+         exactly an optional `-`, an integer literal, and the sentence
+         period ([star_line_is_integer_dot]), i.e. the line is
+         indistinguishable from a `*`-multiplication continuation.
+         Anything else stays a comment: prose and numbered lists after
+         WHEN/ELSE/END-IF/conditions/period-less statements, bare `*`
+         lines, comments after a period or at file start, and the `*>`
+         digraph anywhere (the documented escape hatch). *)
+      else if is_value_producing_token !last_lexed_token
+              && star_line_is_integer_dot lexbuf then
+        raise (LexError
+          ("'*' starts a comment inside an unfinished statement; use \
+            *> for a comment or put the operand on the previous line",
+           lexbuf.lex_start_p))
+      else comment lexbuf
     }
   
   (* Level numbers — recognized only when they START before column 20
@@ -698,6 +795,7 @@ let reset_state () =
   prev_emitted_token := None;
   blaster_mode := false;
   line_has_token := false;
+  last_lexed_token := None;
   Syntax_helper.qr_reset_source_levels ()
 
 (** Token entry point: the bare rule plus the [line_has_token]
@@ -706,6 +804,7 @@ let reset_state () =
 let token lexbuf =
   let tok = raw_token lexbuf in
   line_has_token := true;
+  last_lexed_token := Some tok;
   tok
 
 (** Create a lexer from a string *)
@@ -731,6 +830,7 @@ let next_token lexbuf =
       pic_mode := false;
       let tok = pic_clause lexbuf in
       line_has_token := true;
+      last_lexed_token := Some tok;
       tok
     end else
       token lexbuf

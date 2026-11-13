@@ -7295,10 +7295,13 @@ and transform_call_stmt ctx call =
       else Transform_expr.refuse_operand_element ctx op)
     call.using_params;
   let dispatch_table = [
-    (* Cryptographic hashes (1 arg). *)
+    (* Cryptographic hashes (1 arg). LD-C4: canonical spellings only —
+       "blake2b" was an alias of "blake2b_256" and is refused by the
+       alias check below (and the checker above); the dynamic CALL
+       chain below compares exact bytes, so it already refuses it at
+       run time with "Unknown dynamic CALL target". *)
     ("sha256",            unary_primop PSha256       "sha256");
     ("sha3_256",          unary_primop PSha3_256     "sha3_256");
-    ("blake2b",           unary_primop PBlake2b_256  "blake2b");
     ("blake2b_256",       unary_primop PBlake2b_256  "blake2b_256");
     ("blake2b_224",       unary_primop PBlake2b_224  "blake2b_224");
     ("keccak_256",        unary_primop PKeccak_256   "keccak_256");
@@ -7465,14 +7468,26 @@ and transform_call_stmt ctx call =
     ("choose-unit",       choose_unit_call);
     ("mk-nil-pair-data",  mk_nil_pair_data_call);
   ] in
+  (* LD-C4 (user decision 2026-11-13): CALL strings are exact values
+     — the table holds the one canonical spelling per builtin.
+     [resolve_name] lowercases only so the alias check below can name
+     the canonical spelling for letter-case variants; every accepted
+     name matches its key exactly. *)
   let resolve_name name =
     let lower = String.lowercase_ascii name in
     List.assoc_opt lower dispatch_table
   in
   match call.call_target with
-  | CallLiteral name ->
-      (match resolve_name name with
-       | Some builder -> builder ctx call
+  | CallLiteral name -> (
+      match Cabol_validation.Type_checker.call_alias_target name with
+      | Some canonical ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "CALL \"%s\" is not the canonical spelling; use CALL \"%s\""
+               name canonical)
+      | None -> (
+          match resolve_name name with
+          | Some builder -> builder ctx call
        | None -> (
            (* D-S (gap-closure 2026-10-03): the datum-schema product
               family rides the CALL surface. A "datum-schema-<module>"
@@ -7506,7 +7521,7 @@ and transform_call_stmt ctx call =
                     typed, located error instead of a runtime TError artifact. *)
                  Error.raise_located !Utils.current_stmt_loc
                    (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
-                      name)))
+                      name))))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
