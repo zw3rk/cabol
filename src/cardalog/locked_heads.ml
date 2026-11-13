@@ -141,7 +141,8 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
   | Atom value -> (
       (* EP-F1 M3: a bare atom in a declared position is a 0-arity
          constructor when one is declared (`closed`, `neg_inf`); an
-         undeclared atom keeps the lenient reading. *)
+         undeclared atom keeps the lenient reading — except in a
+         payment_key_hash field (FAM-2/LD-D4: a free atom is never a key). *)
       match Locked_schema.find_constructor schema_env value 0 with
       | Some decl -> (
           match datum_field_types decl expected with
@@ -155,7 +156,17 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
                      span = term.span;
                    })
           | _ -> Ok (Locked_typed.P_atom { value; span = term.span }))
-      | None -> Ok (Locked_typed.P_atom { value; span = term.span }))
+      | None -> (
+          match Locked_schema.flatten_type expected with
+          | `Named "payment_key_hash" ->
+              Error
+                (err "CLOG-E3012" term.span
+                   (Printf.sprintf
+                      "free atom `%s` in a payment_key_hash datum field: a key \
+                       field takes only pkh('56-hex') or a declared key \
+                       variable (FAM-2/LD-D4)"
+                      value))
+          | _ -> Ok (Locked_typed.P_atom { value; span = term.span })))
   | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
       (* The `pkh/1` typed constant keeps its pre-library reading
          everywhere: a validated literal pinning its field by use. *)

@@ -722,7 +722,21 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                           (Locked_typed.A_string
                              (literal_payload (string_of_ltyp typ) value)
                           :: collected)))
-            | Atom value -> Ok (Locked_typed.A_atom value :: collected)
+            | Atom value -> (
+                (* FAM-2/LD-D4: a free atom is never a key. A
+                   payment_key_hash position takes only pkh('56-hex') or a
+                   declared key variable. *)
+                match expected with
+                | Some (typ, _mode)
+                  when ltyp_equal typ (named "payment_key_hash") ->
+                    Error
+                      (err "CLOG-E3012" argument.span
+                         (Printf.sprintf
+                            "free atom `%s` in a payment_key_hash position %d of \
+                             `%s`: a key position takes only pkh('56-hex') or a \
+                             declared key variable (FAM-2/LD-D4)"
+                            value (index + 1) name))
+                | _ -> Ok (Locked_typed.A_atom value :: collected))
             | Compound { name = constructor_name; arguments = [ inner ]; _ }
               when constructor_name.node = "pkh" -> (
                 match expected with
@@ -1390,6 +1404,16 @@ let check_facts (st : check_state) : (unit, locked_error) result =
                     match hex_literal_problem (string_of_ltyp typ) value with
                     | Some problem -> Error (err "CLOG-E3011" argument.span problem)
                     | None -> Ok ())
+                | (Atom value, Some typ)
+                  when ltyp_equal typ (named "payment_key_hash") ->
+                    (* FAM-2/LD-D4: a free atom is never a key. *)
+                    Error
+                      (err "CLOG-E3012" argument.span
+                         (Printf.sprintf
+                            "free atom `%s` in a payment_key_hash position %d of \
+                             fact `%s`: a key position takes only pkh('56-hex') \
+                             or a declared key variable (FAM-2/LD-D4)"
+                            value (index + 1) name))
                 | (Atom _, Some _) -> Ok ()
                 | (Atom value, None) ->
                     if not (is_lower_name value) then

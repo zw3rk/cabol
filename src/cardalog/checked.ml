@@ -389,7 +389,8 @@ let script_hash_literal_error =
 (* V-L (gap-closure 2026-10-03): the nominal types whose quoted literals are
    hex-decoded, exactly like the payment_key_hash precedent (FAM-2/LD-D4).
    currency_symbol is a 28-byte policy id; token_name is 0-32 arbitrary
-   bytes. Atoms remain the untyped atom contract for every nominal; only the
+   bytes. Atoms keep the untyped atom contract for every nominal except
+   payment_key_hash (FAM-2/LD-D4: a free atom is never a key); only the
    quoted-literal spelling gains the typed decode. *)
 (* I-L (gap-closure 2026-10-03): script_hash is the 28-byte credential
    payload nominal of the running validator's own Plutus V3 script
@@ -463,6 +464,16 @@ let check_term (variables : variables) (expected : typ)
       | Integer -> type_mismatch source.span expected String)
   | Syntax.Atom name -> (
       match expected with
+      | Named nominal when String.equal nominal "payment_key_hash" ->
+          (* FAM-2/LD-D4: a free atom is never a key. A payment_key_hash
+             position takes only pkh('56-hex') or a declared key variable. *)
+          Error
+            (make_error "CLOG-E2013" source.span
+               (Printf.sprintf
+                  "free atom `%s` in a payment_key_hash position: a key \
+                   position takes only pkh('56-hex') or a declared key \
+                   variable (FAM-2/LD-D4)"
+                  name))
       | Named nominal ->
           Ok
             ( {

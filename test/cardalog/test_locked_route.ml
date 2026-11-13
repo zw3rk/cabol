@@ -719,6 +719,45 @@ claim(
   in
   expect_refusal "CLOG-E3011" 12 13 source |> ignore
 
+let test_free_atom_key_fact_refused _ =
+  (* FAM-2/LD-D4: a free atom in a payment_key_hash fact position is a
+     located check error, not a compile-time "no on-chain meaning". *)
+  let source =
+    skeleton_source "claim/1"
+    ^ {|
+:- predicate(beneficiary/1).
+:- argument(beneficiary/1, 1, payment_key_hash, in).
+:- determinism(beneficiary/1, semidet).
+
+beneficiary(ben).
+
+claim(
+    script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, nothing))
+) :-
+    tx_signer(TxInfo, Who),
+    beneficiary(Who).
+|}
+  in
+  expect_refusal "CLOG-E3012" 12 13 source |> ignore
+
+let test_free_atom_key_body_goal_refused _ =
+  (* FAM-2/LD-D4: same rule in a rule-body goal position. *)
+  let source =
+    skeleton_source "claim/1"
+    ^ {|
+:- predicate(beneficiary/1).
+:- argument(beneficiary/1, 1, payment_key_hash, in).
+:- determinism(beneficiary/1, semidet).
+
+claim(
+    script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, nothing))
+) :-
+    tx_signer(TxInfo, Who),
+    beneficiary(ben).
+|}
+  in
+  expect_refusal "CLOG-E3012" 16 17 source |> ignore
+
 let test_incomplete_declaration _ =
   let source =
     skeleton_source "claim/1"
@@ -765,7 +804,9 @@ claim(
 (* Recorded at the lane base (pre-landing build): every canonical cardalog
    example still exits 1 with exactly this first diagnostic code after the
    route landing — the narrowing, bounded-auth, and typed routes are
-   untouched. *)
+   untouched by the landing. FAM-2/LD-D4 (lane 91) intentionally moves the
+   free-atom files below from CLOG-LC2-E-SHAPE to the located CLOG-E2013
+   key error: the rejection stands, earlier and located. *)
 let pre_lock_regression : (string * string) list =
   [ ("examples/family/contracts/FC00-always-accept/cardalog/port.clog", "CLOG-E2001");
     ("examples/family/contracts/FC01-vesting/cardalog/claim.clog", "CLOG-SC-NARROW-ROUTE");
@@ -774,13 +815,13 @@ let pre_lock_regression : (string * string) list =
     ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", "CLOG-LC2-E-SHAPE");
+    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog", "CLOG-E2013");
+    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", "CLOG-E2013");
     ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-LC2-E-SHAPE");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog", "CLOG-LC2-E-SHAPE");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog", "CLOG-E2013");
     ("examples/family/contracts/FC07-gift-simple/cardalog/port.clog", "CLOG-SC-NARROW-ROUTE");
   ]
 
@@ -801,12 +842,19 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
     pre_lock_regression
 
 let test_pre_lock_bounded_auth_still_checks _ =
-  (* The typed bounded-auth port keeps its own green route. *)
+  (* FAM-2/LD-D4 (lane 91): the bounded-auth fixture's teaching atoms in
+     key positions are now a located check error (exit 1, CLOG-E2013), not
+     a green check. Item 2 rewrites the fixture to the locked surface. *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
-  let _stdout, _stderr, status = run_cli [ "check"; fixture ] in
-  assert_equal ~msg:"bounded-auth check exit" 0 status
+  let _stdout, stderr, status = run_cli [ "check"; fixture ] in
+  assert_equal ~msg:"bounded-auth check exit" 1 status;
+  assert_bool "bounded-auth refuses with CLOG-E2013"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "CLOG-E2013") stderr 0);
+       true
+     with Not_found -> false)
 
 (* {6 Suite} *)
 
@@ -848,6 +896,8 @@ let suite =
       "export not in list" >:: test_export_validator_not_in_export_list;
       "datum field type conflict" >:: test_datum_field_type_conflict_across_clauses;
       "wrong hex literal" >:: test_wrong_hex_literal_length_in_fact;
+      "free atom key fact refused" >:: test_free_atom_key_fact_refused;
+      "free atom key body goal refused" >:: test_free_atom_key_body_goal_refused;
       "incomplete declaration" >:: test_incomplete_declaration;
       "duplicate use_module" >:: test_duplicate_use_module;
       "wrong plutus version" >:: test_wrong_plutus_version;
