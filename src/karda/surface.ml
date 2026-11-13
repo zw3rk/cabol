@@ -2612,28 +2612,10 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
-(** Prefix a legacy CLI refusal string with the compiling file (G2 style).
-    The default sentinel is not a real file, so it keeps the historical
-    rendering; an already-prefixed string is left alone. *)
-let prefix_legacy ~path (legacy : string) : string =
-  if String.equal path public_fc03_default_path then legacy
-  else
-    let prefix = path ^ ":" in
-    if String.length legacy >= String.length prefix
-       && String.sub legacy 0 (String.length prefix) = prefix then legacy
-    else prefix ^ legacy
-
-(** Prefix a controlled refusal's legacy CLI text with the compiling file.
-    The structured code/span/message are untouched; only the legacy
-    rendering gains the path. *)
-let prefix_controlled_legacy ~path (error : Structured_refuse.t) :
-    Structured_refuse.t =
-  let legacy =
-    match error.legacy_invalid_argument with
-    | Some s -> s
-    | None -> Structured_refuse.string_of_error error
-  in
-  { error with legacy_invalid_argument = Some (prefix_legacy ~path legacy) }
+(** Installed-API contract (gate r88): the legacy [Invalid_argument] strings on
+    the public routes keep their exact historical rendering with no filename
+    prefix. Filenames travel in the structured diagnostics
+    ([compile_located]) and the pre-existing [Typed.Refuse] G2 rendering. *)
 
 let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
@@ -3375,11 +3357,9 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
                 in
                 compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
             | Error vec_err ->
-                (* Keep the first canonical parse error; do not reparse.
-                   The legacy CLI text names the compiling file (G2 style);
-                   the vector message body is unchanged. *)
+                (* Keep the first canonical parse error; do not reparse. *)
                 if vec_err = vector_shape_error then refuse_parse parse_error
-                else raise (Invalid_argument (prefix_legacy ~path vec_err))))
+                else raise (Invalid_argument vec_err)))
 
   | Ok [] ->
       (match route_control with
@@ -3397,10 +3377,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
             resolve_vector_mode ~refuse ?residual_mode legs.mode
           in
           compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
-      (* The legacy CLI text names the compiling file (G2 style); the
-         vector message body is unchanged. *)
-      | Error vec_err ->
-          raise (Invalid_argument (prefix_legacy ~path vec_err))))
+      | Error vec_err -> raise (Invalid_argument vec_err)))
 
 
 (** Public headerless compile — unchanged signature. *)
@@ -3539,15 +3516,8 @@ let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
      and comment-aware, so every program that parsed before keeps its exact
      route; Expected (flagship) control is never rerouted. *)
   if (not expected) && Locked_surface.owns src then
-    (* Locked refusals carry code+span but no filename in their legacy CLI
-       text (DEBT-DEFECTS-4 remainder). Prefix the compiling file; the
-       structured diagnostic is unchanged. *)
-    (try
-       Locked_surface.compile_with ?requested_optimization ?output_file ~path
-         ~check_policy src
-     with Structured_refuse.Controlled error ->
-       raise
-         (Structured_refuse.Controlled (prefix_controlled_legacy ~path error)))
+    Locked_surface.compile_with ?requested_optimization ?output_file ~path
+      ~check_policy src
   else
   match Narrowing.split src with
   | Error error -> refuse error
@@ -3611,15 +3581,7 @@ let compile_auto_with ?requested_optimization ?(name = "Karda-surface-residual")
           in
           raise (Invalid_argument legacy)
       | Structured_refuse.Controlled error ->
-          (* Lane 84 item 4: lowering-time refusals (recogniser, legs,
-             narrowing/script-argument/constr compile) name the compiling
-             file the same way; structured code/span/message are untouched. *)
-          Structured_refuse.raise_invalid_argument
-            (prefix_controlled_legacy ~path error)
-      | Invalid_argument msg ->
-          (* Lane 84 item 4: bare legacy raises from inside the route
-             (library compile entries) gain the file idempotently. *)
-          raise (Invalid_argument (prefix_legacy ~path msg)))
+          Structured_refuse.raise_invalid_argument error)
 
 (** Whether the source declares a KRD-29 parameter block. Route-honesty helper
     for the CLI verbs that cannot value parameters ([eval] / [cost] / the
