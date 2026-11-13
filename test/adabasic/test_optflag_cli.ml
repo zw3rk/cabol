@@ -239,12 +239,14 @@ let test_narrowing_entry_points _ =
       write src narrowing_source_text;
       let out = Filename.concat dir "n.uplc" in
       let entries =
-        [ ("compile", 1, fun lvl -> [ "compile"; src; "-o"; out ] @ lvl);
-          ("compile --source-map", 1,
+        [ ("compile", 1, true, fun lvl -> [ "compile"; src; "-o"; out ] @ lvl);
+          ("compile --source-map", 1, true,
            fun lvl -> [ "compile"; src; "-o"; out; "--source-map" ] @ lvl);
-          ("program compile", 1,
+          ("program compile", 1, true,
            fun lvl -> [ "program"; "compile"; src; "-o"; out ] @ lvl);
-          ("public --source", 2,
+          (* The public --source entry emits machine diagnostics (schema,
+             code, span — no human message), so only the code is pinned. *)
+          ("public --source", 2, false,
            fun lvl ->
              [ "compile"; "--family-diagnostic"; "--source"; src; "--out"; out;
                "--compact-out"; Filename.concat dir "n.c"; "--map";
@@ -254,7 +256,7 @@ let test_narrowing_entry_points _ =
              @ lvl) ]
       in
       List.iter
-        (fun (label, expected_status, args) ->
+        (fun (label, expected_status, expect_message, args) ->
           List.iter
             (fun lvl ->
               let status, _, stderr = run_cli (args lvl) in
@@ -264,14 +266,15 @@ let test_narrowing_entry_points _ =
               assert_bool
                 (label ^ ": ABAS-SURFACE-RETIRED, got: " ^ stderr)
                 (contains stderr "ABAS-SURFACE-RETIRED");
-              assert_bool
-                (label ^ ": diagnostic names the forward surface, got: "
-                ^ stderr)
-                (contains stderr "forward surface CONTRACT");
+              if expect_message then
+                assert_bool
+                  (label ^ ": diagnostic names the forward surface, got: "
+                  ^ stderr)
+                  (contains stderr "forward surface CONTRACT");
               assert_bool (label ^ ": no file written")
                 (not (Sys.file_exists out)))
             [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ]; [];
-              [ "--no-optimize" ] ]))
+              [ "--no-optimize" ] ])
         entries)
 
 let () =
