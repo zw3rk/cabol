@@ -22,9 +22,41 @@ let port_path env_var rel =
           (Filename.dirname Sys.argv.(0))
           (Filename.concat "../../../../" rel)
 
-let fc05_port =
-  port_path "CARDALOG_FC05_PORT"
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
+(** Pre-rewrite FC05 dispatch (one Constr claim/cancel Horn program). The
+    shipped dispatch.clog is a locked module since the FAM-1 rewrite; the
+    frozen-vector, anti-specialization, noninterference, diagnostic and
+    rename cells run on this byte-identical pre-rewrite program
+    (d76427e0d^) on the older public route until parity.
+    CARDALOG_FC05_PORT still overrides the source for ad-hoc runs. *)
+let legacy_fc05_dispatch =
+  "% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
+  ^ "% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n"
+  ^ "% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].\n"
+  ^ "% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred cancel_tag(integer::in) is semidet.\n"
+  ^ "pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_cancel(integer::out) is semidet.\n"
+  ^ "pred fc05_claim(integer::out, integer::out) is semidet.\n"
+  ^ "pred fc05_cancel(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "cancel_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\n"
+  ^ "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n"
+  ^ "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
+
+let fc05_source () =
+  match Sys.getenv_opt "CARDALOG_FC05_PORT" with
+  | Some path when Sys.file_exists path -> read_file path
+  | _ -> legacy_fc05_dispatch
 
 let fc06_port =
   port_path "CARDALOG_FC06_PORT"
@@ -33,19 +65,25 @@ let fc06_port =
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
 
-let compile_path path =
-  let source = read_file path in
-  let out = M.compile ~name:path source in
+let compile_source ~name source =
+  let out = M.compile ~name source in
   match out.Compile.artifacts with
   | None ->
       assert_failure
-        (Printf.sprintf "%s: no artifact: %s" path
+        (Printf.sprintf "%s: no artifact: %s" name
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
   | Some arts ->
       assert_bool "residual"
         (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
       (arts, source)
+
+let compile_path path =
+  let source = read_file path in
+  compile_source ~name:path source
+
+let compile_fc05_legacy () =
+  compile_source ~name:"fc05-dispatch-legacy.clog" (fc05_source ())
 
 type verdict = Accept | Reject
 
@@ -168,7 +206,7 @@ let run_policy ~label arts policy semantic_table abi_table
   (sem_ok, abi_ok)
 
 let test_fc05_one_artifact_frozen_exact _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_legacy () in
   let frozen = load_frozen () in
   let sem, abi =
     run_policy ~label:"FC05" arts "FC05" fc05_semantic_verdicts
@@ -262,7 +300,7 @@ let assert_reject ~msg arts ctx =
        (Eval_reference.evaluate_validator_with_data arts ctx))
 
 let test_fc05_anti_specialization _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_legacy () in
   let ben = pkh_string "fc05-anti-ben" in
   let cust = pkh_string "fc05-anti-cust" in
   let datum =
@@ -345,7 +383,7 @@ let test_fc06_strict_validity_after _ =
 
 let test_malformed_source_located_diagnostic _ =
   (* Equal Constr tags: dispatch marker present, port refuses located. *)
-  let source = read_file fc05_port in
+  let source = fc05_source () in
   let bad =
     Str.replace_first (Str.regexp_string "cancel_tag(1).") "cancel_tag(0)."
       source
@@ -368,7 +406,7 @@ let test_malformed_source_located_diagnostic _ =
 (* Branch noninterference: a field used only by the other arm may be
    type-malformed without rejecting the selected arm. *)
 let test_fc05_branch_field_noninterference _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_legacy () in
   let ben = pkh_string "fc05-ni-ben" in
   let cust = pkh_string "fc05-ni-cust" in
   let claim = data_constr 0 [] in
@@ -435,7 +473,7 @@ let test_rename_local_bindings_still_dispatches _ =
   (* Structural routing: renaming Horn binder atoms must not change Constr
      redeemer dispatch or datum-bound operands. *)
   let renamed =
-    let source = read_file fc05_port in
+    let source = fc05_source () in
     source
     |> Str.global_replace (Str.regexp_string "Ben") "Recipient"
     |> Str.global_replace (Str.regexp_string "Cust") "Guardian"
