@@ -187,8 +187,40 @@ let reg_RT_K1_LD_K4_fixture_literals _ =
   | Karda_cli_honesty.Teaching_vector_source _ -> ()
   | _ -> assert_failure "expected the source-fixture verdict"
 
+(** D2 (r2): a locked source stating its own [0x] keys classifies to the
+    source-derived fixture (stamp [FIXTURE-FROM-SOURCE]); a locked source
+    with no key literal keeps the generic fixture ([FIXTURE-LOCKED]). *)
+let test_LD_K4_locked_source_fixture _ =
+  let read path =
+    let ic = open_in_bin path in
+    let n = in_channel_length ic in
+    let s = really_input_string ic n in
+    close_in ic;
+    s
+  in
+  let keyed = read (example "shared_signer.karda") in
+  (match Karda_cli_honesty.classify_route keyed with
+   | Karda_cli_honesty.Teaching_locked_source data ->
+       assert_equal ~msg:"keyed locked source stamps from-source"
+         "[FIXTURE-FROM-SOURCE]"
+         (Karda_cli_honesty.honesty_stamp
+            (Karda_cli_honesty.Teaching_locked_source data))
+   | _ -> assert_failure "keyed locked source must use the source fixture");
+  let keyless =
+    "imports:`PlutusV3;\n\
+     p:{[ctx]\n\
+    \  1b\n\
+     };\n\
+     compiledValidator:PlutusV3.anyValidator[p];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+  in
+  (match Karda_cli_honesty.classify_route keyless with
+   | Karda_cli_honesty.Teaching_locked _ -> ()
+   | _ -> assert_failure "keyless locked source must keep the generic fixture")
+
 let suite =
   "karda RT-K1 RT-K2 LD-K4 L40" >::: [
+    "LD-K4 locked source fixture derivation" >:: test_LD_K4_locked_source_fixture;
     "LD-K4 K19 source fixture accepts" >:: test_LD_K4_k19_source_fixture_accepts;
     "LD-K4 L40 unparsable unsupported" >:: test_LD_K4_L40_unparsable_is_unsupported;
     "RT-K1 shared signer source fixture accepts" >:: test_RT_K1_shared_signer_accepts;
