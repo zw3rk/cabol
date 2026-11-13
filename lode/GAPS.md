@@ -445,6 +445,15 @@ diagnostics.
   Rationale: breaking surface retirement.
 - **LD-K3** — purpose-from-type endpoint; `purpose:` headers become
   migration cross-checks then retire. Rationale: breaking.
+- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda):**
+  the locked module form — not canonical-array — is the one forward
+  surface (FAM-1; narrowing, constr-case, script-argument, vector and
+  canonical refuse with located `KARD-SURFACE-RETIRED`); payment key
+  hashes are typed `0x` + 56 hex literals, strings/symbols refused in
+  key slots (FAM-2); the supported q/K subset is published with bounds
+  and prefix `|` refused by name (LD-K1); purpose comes from the
+  purpose combinator, `purpose:` headers are refused (LD-K3).
+  Supersedes the LD-K2 canonical-array endpoint above for Karda.
 - **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
   to canonical. Rationale: breaking grammar changes (same work).
 - **LD-P3** — deprecate bare-label atoms (silent identity forgery).
