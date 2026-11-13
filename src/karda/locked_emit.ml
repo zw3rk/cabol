@@ -1356,6 +1356,27 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
     | LValidityFrom | LValidityTo -> true
     | _ -> false
   in
+  (* A [count = 1] test needs no fixpoint walk: a list is a singleton iff
+     it is non-empty with an empty tail. The verdict matches the general
+     count on every list (empty and multi-element both fail the equality;
+     a non-list faults the nullList probe either way), and the enclosing
+     require keeps its message, so the named check where it is kept is
+     unchanged. Only the equality with the literal one fuses; every other
+     count comparison keeps the general walk. The fusion fires only where
+     the O3 backend realizes its saving (the D2 bit is set exactly at
+     O3): below O3 the general walk is byte-stable, so -O0/-O1/-O2
+     artifacts — and their fees — cannot move. *)
+  let fuse_singleton_count () =
+    Cabol_common.Check_policy.d2_on !active_policy
+  in
+  let singleton_subject =
+    if not (fuse_singleton_count ()) then None
+    else
+      match op, left, right with
+      | IEq, LCount subject, LInt one when Z.equal one Z.one -> Some subject
+      | IEq, LInt one, LCount subject when Z.equal one Z.one -> Some subject
+      | _ -> None
+  in
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
@@ -1371,10 +1392,38 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
             ~infinite:(fun () -> fence_infinite ~upper ~k))
-  | false, false ->
-      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_int ~path ~env ~txinfo ~own_policy right
-            ~k:(fun rv -> int_cmp_k op lv rv ~k))
+  | false, false -> (
+      match singleton_subject with
+      | Some subject ->
+          (* A single join continuation carries the result: the rest of the
+             program is bound once, not once per branch (the unjoined shape
+             tripled the continuation and grew -O1 artifacts). *)
+          emit_as_list ~path ~env ~txinfo ~own_policy subject
+            ~k:(fun lst ->
+              let is_empty = H.fresh_var "lk_sg_empty" in
+              let tail = H.fresh_var "lk_sg_tail" in
+              let tail_empty = H.fresh_var "lk_sg_tail_empty" in
+              let result = H.fresh_var "lk_sg_result" in
+              let k_join = H.fresh_cont "lk_sg_join" in
+              C.TLetCont (k_join, [ result ], k result,
+                H.bind_primop C.PNullList [ C.TVar lst ] is_empty
+                  (C.TIf
+                     ( C.TVar is_empty,
+                       C.TContApp (k_join, [ C.TValue (C.VBool false) ]),
+                       H.bind_primop C.PTailList [ C.TVar lst ] tail
+                         (H.bind_primop C.PNullList [ C.TVar tail ]
+                            tail_empty
+                            (C.TIf
+                               ( C.TVar tail_empty,
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool true) ]),
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool false) ])
+                               )))))))
+      | None ->
+          emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+              emit_as_int ~path ~env ~txinfo ~own_policy right
+                ~k:(fun rv -> int_cmp_k op lv rv ~k)))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
