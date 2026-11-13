@@ -1,9 +1,8 @@
 (* Named types that are not declared bounded sets must not be classified as
    set constants at the surface bridge. Action types and unknown/future
-   nominal names refuse at the bridge with exactly one located PASC-P5-E004
-   on the named type token — no SURFACE_OK and no pretty rewrite-as-scalar.
-   The product route retires every [set(...)] source with
-   PASC-SURFACE-RETIRED (LD-P2/FAM-1). *)
+   nominal names refuse with exactly one located PASC-P5-E004 on the named
+   type token — no SURFACE_OK and no pretty rewrite-as-scalar. Public
+   compile pins the same code/message/span with artifacts=None. *)
 
 open OUnit2
 
@@ -70,14 +69,16 @@ let assert_bridge_e004 ~label ~type_name ~line err =
       assert_equal ~msg:(label ^ ": bridge end column") col_end
         p.S.end_pos.S.column
 
-let assert_product_retired ~label src =
+let assert_compile_e004 ~label ~type_name ~line src =
+  let col_start, col_end = type_token_columns type_name in
+  let expected_msg = expected_message type_name in
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with exn ->
       assert_failure
         (label ^ ": unexpected exception " ^ Printexc.to_string exn)
   in
-  assert_equal ~msg:(label ^ ": retired artifacts=None") None
+  assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
   let errors =
     List.filter
@@ -85,11 +86,24 @@ let assert_product_retired ~label src =
         d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_equal ~msg:(label ^ ": exactly one retire error") 1
+  assert_equal ~msg:(label ^ ": exactly one compile error") 1
     (List.length errors);
   let diag = List.hd errors in
-  assert_equal ~msg:(label ^ ": retire code") "PASC-SURFACE-RETIRED"
-    diag.Cabol_backend.Diagnostic.code
+  assert_equal ~msg:(label ^ ": compile code") "PASC-P5-E004"
+    diag.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": compile message") expected_msg
+    diag.Cabol_backend.Diagnostic.message;
+  match diag.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": missing primary span")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": compile start line") line
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": compile end line") line
+        loc.Cabol_backend.Diagnostic.line_end;
+      assert_equal ~msg:(label ^ ": compile start column") col_start
+        loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": compile end column") col_end
+        loc.Cabol_backend.Diagnostic.col_end
 
 let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
   (match B.of_v2_string ~filename src with
@@ -100,8 +114,7 @@ let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
            "%s: SURFACE_OK (named non-set must refuse at bridge); pretty=%S"
            label pretty)
   | Error err -> assert_bridge_e004 ~label ~type_name ~line err);
-  (* Retired at the product route; the bridge diagnostic is unchanged. *)
-  assert_product_retired ~label src
+  assert_compile_e004 ~label ~type_name ~line src
 
 let test_action_type_not_bounded_set _ =
   assert_named_not_set_refusal ~label:"RecoveryAction as set"

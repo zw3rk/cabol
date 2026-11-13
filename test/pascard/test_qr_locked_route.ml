@@ -326,29 +326,21 @@ end.
 (* Route-register regression set (FC00–FC07, the 12 port/claim/…)      *)
 (* ------------------------------------------------------------------ *)
 
-(* FAM-1 rollout split: decided ports parse clean; decision-blocked
-   ports (decisions-1b draft) retire at parse with PASC-SURFACE-RETIRED.
-   Each blocked port rejoins the decided list with its kept rewrite. *)
-let route_register_decided =
+let route_register_examples =
   List.map repo_path
     [
       "examples/family/contracts/FC00-always-accept/pascard/port.pascard";
     "examples/family/contracts/FC01-vesting/pascard/port.pascard";
     "examples/family/contracts/FC01-vesting/pascard/claim.pascard";
     "examples/family/contracts/FC01-vesting/pascard/refund.pascard";
-    "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard";
-    "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard";
-      "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
-    ]
-
-let route_register_retired =
-  List.map repo_path
-    [
     "examples/family/contracts/FC02-hello-owner/pascard/port.pascard";
+    "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard";
     "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard";
     "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard";
     "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard";
+    "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard";
     "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard";
+      "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
     ]
 
 (* ------------------------------------------------------------------ *)
@@ -571,26 +563,7 @@ let test_route_register_regression _test_ctxt =
         (path ^ ": stderr should carry no diagnostics: "
         ^ String.escaped stderr)
         (String.trim stderr = ""))
-    route_register_decided
-
-let test_route_register_retired _test_ctxt =
-  List.iter
-    (fun path ->
-      assert_bool (path ^ " exists") (Sys.file_exists path);
-      let status, _stdout, stderr = cli_parse path in
-      assert_equal ~msg:(path ^ ": exit") 1 status;
-      let want = "error: [PASC-SURFACE-RETIRED]" in
-      let contains hay needle =
-        let n = String.length needle and m = String.length hay in
-        let rec go i =
-          i + n <= m && (String.sub hay i n = needle || go (i + 1))
-        in
-        go 0
-      in
-      assert_bool
-        (path ^ ": retirement diagnostic in: " ^ String.escaped stderr)
-        (contains stderr want))
-    route_register_retired
+    route_register_examples
 
 let test_fc01_claim_still_residual _test_ctxt =
   let path =
@@ -633,10 +606,8 @@ let () =
          "spot: as-type mismatch located" >:: test_spot_as_type_mismatch;
          "retired one-line record spelling refused"
          >:: test_retired_record_spelling_refused;
-         "FC00-FC07 decided route register still parses exit 0"
+         "FC00-FC07 route register still parses exit 0"
          >:: test_route_register_regression;
-         "FC02/FC04/FC05/FC06 blocked ports retire at parse"
-         >:: test_route_register_retired;
          "FC01-claim still compiles to residual" >::
          test_fc01_claim_still_residual;
        ])
