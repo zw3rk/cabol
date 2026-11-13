@@ -908,7 +908,23 @@ CardaLog-lane edit: either port it to the shared fragment core or re-encode it
 onto the Map Value walk. Until then it is fenced: it rejects chain-shaped
 Values rather than mis-reading them.
 
-### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
+### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin (closed)
+
+**CLOSED 2026-11-13, lane 82.** Was OPEN: the FC01 artifact exceeds the
+four historical ceilings. Re-measured at HEAD and session base
+669fbce92 (identical bytes): pretty 32087, compact 25083, flat 686,
+double_cbor 692 — exactly the pinned observations
+(test_flagship_envelope green, 16 tests), so no observation re-pin is
+needed. The ceilings stay as historical ledger-budget probes by design
+(ceiling_for: metrics exceed them on purpose; tests pin the measured
+exceedance, not the ceiling itself), so no ceiling re-pin either:
+raising them would erase the probe and bless current sizes without a
+budget justification. The flagship FC01 path already shares the single
+decoded context (bounded_value_paid_to_at_least_in_context inside
+with_decoded_context); the remaining cost is required checks, and
+lane-82's walk sharing does not move the flagship artifact (BASE==HEAD
+bytes). The size-reduction alternative (bounded-variant gate) remains a
+separate optimization, not a re-pin.
 
 The S1 real-shape paid walk roughly doubles the FC01 flagship artifact
 (measured native pretty 36,678 bytes, compact 6,457, flat 821,
@@ -1016,6 +1032,49 @@ nothing left to delete or keep. Remaining references are intentional
 history: the negative importability pins in
 `test_adabasic_installed_api.ml` (the boundary that proves they stay
 gone) and historical review docs. No code change.
+
+### DEBT-ABAS-FUSED-SIGNER-WALK: fusing signer validation into the membership walk (possible future cost item, 2026-11-13)
+
+Idea (lane 83 item 5, commit `a5b4b9e3d`, reverted by controller ruling
+on review r1 `lode/critical-review/adabasic-sweep/REVIEW.md`, REVISE):
+`with_signers` bound the decoded signatories without the standalone
+per-element validation walk; `lower_signer_present` validated each
+element (Data kind probe under the same fault-guard/D2 gates, unBData,
+28-byte keyhash length with the same explicit rejects) and threaded a
+matched flag through the same pass — one list walk instead of two.
+Measured saving on the 12-case survey: locked-fc01 vesting_claim
+-1,328.97 lovelace at default / -219.76 at -O1; 11/12 artifacts
+byte-identical at both levels.
+
+Review counterexamples any revival must fix (B1/B2/B3):
+
+1. B1 — skipped validation: the fused walk runs only when a membership
+   call executes, so a membership in an untaken branch (`branch.abas`,
+   `or.abas`, `any-branch.abas`: `IF Ctx.ValidityStart >= D.Deadline`
+   takes ACCEPT while `REQUIRE D.Beneficiary IN Ctx.Signers` sits in the
+   dead branch) skips element validation entirely — malformed
+   signatories (bad bytes lengths 0/27/29, all four non-bytes Data kinds
+   before/after/between matches) accept where BASE rejects. A revival
+   must keep eager validation of every element whenever BASE validates,
+   on every accepting path. Also flips rejection kind on combined
+   faults (29-byte signer after a match + bad validity range: BASE's
+   explicit key-hash rejection becomes an evaluator fault at default).
+2. B2 — strengthened `--unchecked`: the fused membership always
+   length-checks and walks the full suffix, ignoring the
+   ledger-context/txinfo-arity suppression that previously bypassed
+   validation — BASE successes under `--unchecked=ledger-context` /
+   `txinfo-arity` become rejections. A revival must keep each
+   `--unchecked` policy's accept set exactly.
+3. B3 — higher fees on accepting rows: +49.1 (locked, 14 signers, match
+   first, default), +58.7 (O1), +673.5 (two membership checks, 1
+   signer, default), +1,323.7 (ledger-context off), +1,957.2/+4,096.7
+   (32 signers, first match, default/O1). Repeated membership calls
+   repeat validation BASE did once, and the tail keeps walking after a
+   match.
+
+Revival gate: eager validation on every BASE-validated path, exact
+`--unchecked` accept sets, no fee rise on any accepting row, and the
+reviewer's full differential matrix green.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
@@ -1606,14 +1665,21 @@ location/code prefix twice. Pre-existing; out of the batch charter.
 Fix direction: keep the structured fields and make the message the bare
 message, then re-pin the AdaBasic diagnostic tests.
 
-### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
 `Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
-with `position = { line; column }` — no filename — and
+with `position = { line; column }` — no filename — and the bare
 `string_of_parse_error` renders `karda syntax <span>: <message>`, so a
 syntax diagnostic never names its file. Pre-existing; out of the batch
-charter. Fix direction: thread the filename through `parse`/`error`
-into the span and printer, then re-pin the Karda diagnostic tests.
+charter. Lane 84 item 4 briefly prefixed the compiling file onto the
+public legacy `Invalid_argument` texts, but gate r88 pinned the exact
+installed-API text as a contract (`test_fl_w2_installed_client`
+"api compat client"): the prefix is reverted, and the legacy strings
+keep their historical unprefixed rendering on every public route.
+Filenames remain available in the structured `compile_located`
+diagnostics and the pre-existing `Typed.Refuse` G2 rendering.
+Fix direction: thread the filename through `parse`/`error` into the
+span and printer, then re-pin the Karda diagnostic tests.
 
 ### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
 
@@ -3214,6 +3280,23 @@ cycle guard, mirroring the lane-71 `txinfo_skip_*` analysis
 behavior): roughly 100 lines in the verdict-critical path plus its own
 verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
 that rule; until then the head check stays.
+
+Follow-up (lane 85, 2026-11-13): re-verified at HEAD, no code change.
+The narrow probe (`head SI variable + body spending_outref narrow`) still
+measures exactly 327 flat bytes at default / 984 at -O1 with both walks
+present. Fresh re-runs of the lane-77 probe sets against this HEAD give
+58/58 verdict-identical cells vs review-r4 PRE and 90/90 vs the
+review-r5 adversarial PRE contract (the only deltas vs the recorded
+r4/r5 HEAD snapshots are the intended post-snapshot fixes: the r6 B1
+same-value repair on gate-datum and the r5 whole-helper repair, both
+pinned in `test_locked_purpose.ml`). Per-site D2 equivalence holds, but
+verdict identity still needs first-goal dominance plus the recursive
+every-path narrow proof (a pre-narrow failing goal changes the reject
+kind; a narrow under `not`/`count`/`sum` accepts-or-filters a malformed
+SI instead of rejecting — the B1 episode showed this flip class with 36
+accept-regressions). ~100 lines in the verdict-critical lowering plus
+proof matrix for +5B/+44B on a rare shape is not cheap, so the head
+check stays per the order's fallback.
 
 ### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
 

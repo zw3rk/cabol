@@ -75,7 +75,6 @@ let fresh supply label span =
 type info = {
   supply : supply;
   enum_index : string -> string -> int option;
-  policy : Cabol_common.Check_policy.t;
 }
 
 let lambda parameter body =
@@ -179,123 +178,52 @@ and lower_divide info env span left right k =
               [ left_value; Builder.var sp m ] k_num))
         (Builder.prim sp Cps.PMod [ left_value; right_value ] k_mod))
 
-(* Fused validating membership over the decoded signatories list value.
-   The general route binds the list without element checks, so this walk
-   validates every element and reports presence in one pass: per element,
-   the Data kind probe (the same fault-guard/D2 gates the standalone
-   validation used), unBData, the 28-byte keyhash length (the same
-   explicit rejects, see [Basic_ctx_decode.malformed_value] and the
-   key-hash length message), then the needle comparison, threading a
-   matched flag. The walk visits the whole list even after a match, so a
-   malformed element anywhere rejects exactly as validate-then-search
-   did; the empty list reports absent. Every bound signatories use is a
-   membership search (any other list use has no lowering), so no program
-   loses its element check. *)
+(* First-match membership over the decoded signatories list value.
+   The list was fully validated when M2 decoded it, so the walk only
+   compares. Each element unBData-decodes (trapping fail-closed on a
+   malformed element) and compares equal against the needle. *)
 and lower_signer_present info _env span signers_var needle k =
   let sp = Runtime.builder_span span in
   let supply = info.supply in
-  let policy = info.policy in
-  let fault_on =
-    Cabol_common.Check_policy.class_on policy
-      Cabol_common.Check_policy.Fault_guards
-  in
   let self = fresh supply "mem_self" span in
   let xs = fresh supply "mem_xs" span in
-  let matched = fresh supply "mem_matched" span in
   let callback = fresh supply "mem_callback" span in
   let null_k = fresh supply "mem_null_k" span in
   let is_null = fresh supply "mem_is_null" span in
   let head_k = fresh supply "mem_head_k" span in
   let head = fresh supply "mem_head" span in
-  let kind_k = fresh supply "mem_kind_k" span in
-  let kind_ok = fresh supply "mem_kind_ok" span in
   let bytes_k = fresh supply "mem_bytes_k" span in
   let head_bytes = fresh supply "mem_head_bytes" span in
-  let len_k = fresh supply "mem_len_k" span in
-  let len = fresh supply "mem_len" span in
-  let len_eq_k = fresh supply "mem_len_eq_k" span in
-  let len_ok = fresh supply "mem_len_ok" span in
   let equal_k = fresh supply "mem_equal_k" span in
   let equal = fresh supply "mem_equal" span in
   let tail_k = fresh supply "mem_tail_k" span in
   let tail = fresh supply "mem_tail" span in
-  let branch i = Builder.bool sp (i = 4) in
-  let check_length bytes_var body =
-    Builder.letcont sp len_k [ len ]
-      (Builder.letcont sp len_eq_k [ len_ok ]
-         (Builder.if_ sp (Builder.var sp len_ok) body
-            (Builder.error sp "AdaBasic key hash is not 28 bytes"))
-         (Builder.prim sp Cps.PEq
-            [ Builder.var sp len; Builder.integer sp (Z.of_int 28) ]
-            len_eq_k))
-      (Builder.prim sp Cps.PLengthOfByteString [ Builder.var sp bytes_var ]
-         len_k)
-  in
-  let check_kind head_var body =
-    if
-      fault_on
-      && Cabol_common.Check_policy.class_on policy
-           Cabol_common.Check_policy.Field_kinds
-      && not (Cabol_common.Check_policy.d2_on policy)
-    then
-      Builder.letcont sp kind_k [ kind_ok ]
-        (Builder.if_ sp (Builder.var sp kind_ok) body
-           (Builder.error sp "AdaBasic script context value is malformed"))
-        (Builder.prim sp Cps.PChooseData
-           [
-             Builder.var sp head_var;
-             branch 0;
-             branch 1;
-             branch 2;
-             branch 3;
-             branch 4;
-             branch 5;
-           ]
-           kind_k)
-    else body
-  in
   let walk =
     Builder.letcont sp null_k [ is_null ]
       (Builder.if_ sp (Builder.var sp is_null)
-         (Builder.app sp (Builder.var sp callback) [ Builder.var sp matched ])
+         (Builder.app sp (Builder.var sp callback) [ Builder.bool sp false ])
          (Builder.letcont sp head_k [ head ]
-            (check_kind head
-               (Builder.letcont sp bytes_k [ head_bytes ]
-                  (check_length head_bytes
-                     (Builder.letcont sp equal_k [ equal ]
-                        (Builder.letcont sp tail_k [ tail ]
-                           (Builder.if_ sp (Builder.var sp equal)
-                              (Builder.app sp (Builder.var sp self)
-                                 [
-                                   Builder.var sp tail;
-                                   Builder.bool sp true;
-                                   Builder.var sp callback;
-                                 ])
-                              (Builder.app sp (Builder.var sp self)
-                                 [
-                                   Builder.var sp tail;
-                                   Builder.var sp matched;
-                                   Builder.var sp callback;
-                                 ]))
-                           (Builder.prim sp Cps.PTailList
-                              [ Builder.var sp xs ] tail_k))
-                     (Builder.prim sp Cps.PEqualsByteString
-                        [ needle; Builder.var sp head_bytes ] equal_k)))
-                  (Builder.prim sp Cps.PUnBData [ Builder.var sp head ]
-                     bytes_k)))
+            (Builder.letcont sp bytes_k [ head_bytes ]
+               (Builder.letcont sp equal_k [ equal ]
+                  (Builder.if_ sp (Builder.var sp equal)
+                     (Builder.app sp (Builder.var sp callback)
+                        [ Builder.bool sp true ])
+                     (Builder.letcont sp tail_k [ tail ]
+                        (Builder.app sp (Builder.var sp self)
+                           [ Builder.var sp tail; Builder.var sp callback ])
+                        (Builder.prim sp Cps.PTailList
+                           [ Builder.var sp xs ] tail_k)))
+                  (Builder.prim sp Cps.PEqualsByteString
+                     [ needle; Builder.var sp head_bytes ] equal_k))
+               (Builder.prim sp Cps.PUnBData [ Builder.var sp head ] bytes_k))
             (Builder.prim sp Cps.PHeadList [ Builder.var sp xs ] head_k)))
       (Builder.prim sp Cps.PNullList [ Builder.var sp xs ] null_k)
   in
   let loop = fresh supply "mem_loop" span in
   let result = fresh supply "mem_result" span in
-  Builder.let_ sp loop
-    (fix (lambda self (lambda xs (lambda matched (lambda callback walk)))))
+  Builder.let_ sp loop (fix (lambda self (lambda xs (lambda callback walk))))
     (Builder.app sp (Builder.var sp loop)
-       [
-         Builder.var sp signers_var;
-         Builder.bool sp false;
-         lambda result (k (Builder.var sp result));
-       ])
+       [ Builder.var sp signers_var; lambda result (k (Builder.var sp result)) ])
 
 and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
     Cps.term =
@@ -713,13 +641,7 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
       try
         let span = validator.Core.span in
         let supply = make_supply () in
-        let info =
-          {
-            supply;
-            enum_index = enum_index_of contract;
-            policy = Cabol_common.Check_policy.all_on;
-          }
-        in
+        let info = { supply; enum_index = enum_index_of contract } in
         let param_vars, env =
           List.fold_left
             (fun (vars, env) (binding : Core.binding) ->

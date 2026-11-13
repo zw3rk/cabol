@@ -272,9 +272,12 @@ let test_auto_legacy_narrowing_missing_version _ =
 
 let test_auto_legacy_script_argument_missing_version _ =
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  (* This shape refuses on the Structured_refuse path, whose legacy keeps the
-     historical unprefixed rendering. *)
-  assert_equal ~printer:Fun.id legacy_sa_missing_version (auto_message src)
+  (* The public split returns [Error _] (item 4 split contract), so the
+     auto bridge raises [Typed.Refuse]; the pre-existing G2 rendering
+     names the non-sentinel path. The message body is unchanged. *)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src)
 
 let test_narrowing_split_error_legacy _ =
   let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
@@ -291,11 +294,19 @@ let test_narrowing_split_error_legacy _ =
 
 let test_script_argument_split_ia_legacy _ =
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "Script_argument.split must raise Invalid_argument"
-   with Invalid_argument msg ->
-     assert_equal ~printer:Fun.id legacy_sa_missing_version msg)
+  (* Lane 84 item 4: the public split returns [Error _] — located — for a
+     malformed header instead of raising; the surface handler adds the
+     compiling file. *)
+  match Script_argument.split src with
+  | Ok _ -> assert_failure "expected Error Typed.error"
+  | Error e ->
+      assert_equal ~printer:Fun.id legacy_sa_missing_version
+        (Cabol_karda.Typed.string_of_error e);
+      assert_equal ~printer:Fun.id "KARD-E2501" e.code;
+      assert_equal 1 e.span.start_pos.line;
+      assert_equal 1 e.span.start_pos.column;
+      assert_equal 1 e.span.end_pos.line;
+      assert_equal 1 e.span.end_pos.column
 
 let test_auto_legacy_table _ =
   assert_equal ~printer:Fun.id legacy_table_e1008 (auto_message "TABLE t\n")
@@ -603,12 +614,20 @@ let test_script_argument_missing_version_indented _ =
   assert_equal ~printer:Fun.id "KARD-E2501" d.code;
   assert_equal Diag.Parser d.origin;
   assert_primary ~path ~line:1 ~col_start:3 ~col_end:10 d;
-  assert_equal ~printer:Fun.id legacy_sa_missing_version (auto_message src);
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "Script_argument.split must raise Invalid_argument"
-   with Invalid_argument msg ->
-     assert_equal ~printer:Fun.id legacy_sa_missing_version msg)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src);
+  (* Lane 84 item 4: the public split returns [Error _] — located — instead
+     of raising; the Error carries the public legacy projection (1:1, pinned
+     by the legacy CLI text), while compile_located above carries native. *)
+  match Script_argument.split src with
+  | Ok _ -> assert_failure "expected Error Typed.error"
+  | Error e ->
+      assert_equal ~printer:Fun.id "KARD-E2501" e.code;
+      assert_equal 1 e.span.start_pos.line;
+      assert_equal 1 e.span.start_pos.column;
+      assert_equal 1 e.span.end_pos.line;
+      assert_equal 1 e.span.end_pos.column
 
 let test_narrowing_missing_version _ =
   let path = "narrow-missing-version.karda" in
@@ -2368,11 +2387,13 @@ let test_sa_e2512_underscore_value _ =
     "KARD-E2512 line 3, column 1-line 3, column 1: a minting source must read \
      its redeemer: the redeemer binding is what carries the Minting purpose gate"
   in
-  (try
-     ignore (Script_argument.split src);
-     assert_failure "expected Invalid_argument"
-   with Invalid_argument msg -> assert_equal ~printer:Fun.id ia msg);
-  assert_equal ~printer:Fun.id ia (auto_message src);
+  (match Script_argument.split src with
+   | Ok _ -> assert_failure "expected Error Typed.error"
+   | Error e -> assert_equal ~printer:Fun.id ia (Cabol_karda.Typed.string_of_error e));
+  (* Same G2 bridge rendering as the missing-version cases above: the
+     split [Error _] reaches the auto bridge as [Typed.Refuse], which
+     names the non-sentinel path. *)
+  assert_equal ~printer:Fun.id ("auto.karda:" ^ ia) (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in

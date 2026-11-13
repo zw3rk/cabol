@@ -1489,11 +1489,16 @@ let gate_directives filename =
       | Error _ -> None
       | Ok program -> Some program.checks)
 
-(** Lane 83 item 3: effective gate policy for [contract compile]/
-    [compile-contract]: the raw CLI selection merged with the source file's
-    own directives (exactly the merge the positional route uses), keyed to
-    the compilation level like the caller-provided policy. Falls back to
-    the caller-provided policy when the source contributes nothing. *)
+(** Lane 83 item 3 (r2 fix for review B4): position lookup for the
+    [contract compile]/[compile-contract] gate refusal. The raw CLI
+    selection merged with the source file's own directives (exactly the
+    merge the positional route uses), keyed to the compilation level like
+    the caller-provided policy. Falls back to the caller-provided policy
+    when the source contributes nothing. This merged policy is ONLY a
+    position source for the located diagnostic — the refusal DECISION and
+    message stay on the caller-provided (CLI-only) policy, so the refused
+    set equals BASE's exactly (r1 ruling: every program BASE compiled
+    still compiles, including source-directive-only suppressions). *)
 let gate_policy ~check_cli ~fallback ~requested_optimization request =
   match gate_directives request.contract_source with
   | None -> fallback
@@ -1505,15 +1510,26 @@ let gate_policy ~check_cli ~fallback ~requested_optimization request =
       Cabol_common.Check_policy.with_d2_for_level level
         (Cabol_common.Check_policy.merge ~cli:check_cli ~source:directives)
 
-(** Lane 83 item 3: the gate refusal as a located diagnostic in the
-    route's existing [ABAS-CHECK-ROUTE] style. A class turned off on the
-    command line is cited at the input file (1:1); a class turned off by
-    an in-source directive is cited at that directive's position. The
-    message text, the refused set, and the exit status are unchanged. *)
-let gate_diagnostic request policy message =
+(** Lane 83 item 3 (r2 fix for review B4): the gate refusal as a located
+    diagnostic in the route's existing [ABAS-CHECK-ROUTE] style.
+    [cli_policy] is the caller-provided (CLI-only) policy the refusal was
+    decided on; [merged] additionally carries the source directives for
+    position lookup. A refused class that is also suppressed by an
+    in-source directive is cited at that directive's position; otherwise
+    the input file (1:1). The message text, the refused set, and the exit
+    status are BASE's unchanged. *)
+let gate_diagnostic request cli_policy merged message =
   let primary =
-    match policy.Cabol_common.Check_policy.suppressed with
-    | (_, Cabol_common.Check_policy.Source { file; line; column }) :: _ ->
+    match
+      List.find_opt
+        (fun (klass, origin) ->
+          (match origin with
+          | Cabol_common.Check_policy.Source _ -> true
+          | Cabol_common.Check_policy.Command_line -> false)
+          && not (Cabol_common.Check_policy.class_on cli_policy klass))
+        merged.Cabol_common.Check_policy.suppressed
+    with
+    | Some (_, Cabol_common.Check_policy.Source { file; line; column }) ->
         {
           Diagnostic.filename = file;
           line_start = line;
@@ -1542,15 +1558,20 @@ let run_with ?requested_optimization
     match parse_args operation args with
     | Error message -> prerr_endline message; 1
     | Ok request -> (
+        (* r2 fix for review B4: the refusal decision and message use
+           the caller-provided (CLI-only) policy, exactly as BASE did —
+           source-directive-only suppressions compile. The merged policy
+           only positions the located diagnostic. *)
         let policy =
           gate_policy ~check_cli ~fallback:check_policy ~requested_optimization
             request
         in
-        Cabol_common.Check_policy.report policy;
-        match Cabol_common.Check_policy.refusal ~route:"contract" policy with
+        Cabol_common.Check_policy.report check_policy;
+        match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
         | Some message ->
             prerr_endline
-              (Diagnostic.to_string (gate_diagnostic request policy message));
+              (Diagnostic.to_string
+                 (gate_diagnostic request check_policy policy message));
             1
         | None -> (
             match read_binary request.contract_source with
