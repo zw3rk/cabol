@@ -737,11 +737,16 @@ let indexed_output_source_fact_projection_blocks
         |> List.split
       in
       let projection_lines = List.concat projection_lines in
+      (* The per-predicate `try clear hSourceN` lines are intentionally not
+         emitted: the obligation validator enforces the source hypotheses,
+         and clearing them lets the closing tactic falsify with a vacuous
+         context (see the note in theorem_projection_fact_lines). The
+         projected Indexed facts stay; the originals stay with them. *)
+      let _ = clear_lines in
       if projection_lines = [] then
         ("", "")
       else
-        ( "  all_goals\n" ^ String.concat "" projection_lines,
-          "  all_goals\n" ^ String.concat "" clear_lines )
+        ("  all_goals\n" ^ String.concat "" projection_lines, "")
 
 let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
     ~projection =
@@ -849,38 +854,6 @@ let theorem_can_clear_projection_facts ~program theorem =
       entry_paragraph_is_unconditional_accept program
   | BlasterAcceptsImplies _ -> false
 
-let theorem_can_clear_valid_context_facts theorem =
-  match theorem.conclusion with
-  | BlasterPredicatesImplyAccepts _ -> true
-  | BlasterAcceptsImplies _ -> false
-
-let theorem_should_preserve_valid_context_fact ~program theorem guard =
-  let guard = String.trim guard in
-  let preserve_current_redeemer =
-    theorem_purpose program theorem = Spending
-  in
-  string_contains ~needle:"ctx.scriptContextScriptInfo" guard
-  (* Spending structural splits simp `cabolValidOutputs` even when the
-     theorem body never mentions outputs (ctf-02 after OCCURS-1 pin).
-     Clearing it then simping it yields Unknown identifier. *)
-  || String.equal guard "cabolValidOutputs ctx"
-  || (preserve_current_redeemer
-      && string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard)
-  || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
-  || string_contains ~needle:"cabolSpendingOwnInputPresent ctx" guard
-  || string_has_prefix ~prefix:"(match ctx.scriptContextTxInfo" guard
-  ||
-  (string_has_prefix ~prefix:"(match " guard
-   &&
-   (string_contains ~needle:"PathField" guard
-    (* WO-D2b validated-precondition hypotheses pin the shapes the
-       defaulting-op reads depend on; the final SMT call needs them to
-       keep the typed guard arms unreachable. *)
-    || string_contains ~needle:"cabolDataConstrFieldData" guard
-    || string_contains ~needle:"cabolSpendingDatum" guard
-    || string_contains ~needle:"ctx.scriptContextRedeemer" guard
-    || string_contains ~needle:"ownTxOutRef" guard))
-
 let theorem_projection_fact_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in
   let script_accepts =
@@ -937,52 +910,27 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
          if theorem_hypothesis_is_integer_equals hypothesis then
            base
            ^ Printf.sprintf
-               "  have %s :=\n    cabolIntegerEquals_eq _ _ %s\n  clear %s\n"
+               "  have %s :=\n    cabolIntegerEquals_eq _ _ %s\n"
                (theorem_source_fact_name index hypothesis)
-               source_name
                source_name
          else
            base)
   in
-  let clear_projection_facts =
-    let valid_names =
-      if theorem_can_clear_valid_context_facts theorem then
-        valid_context
-        |> List.mapi (fun index guard ->
-             if
-               theorem_should_preserve_valid_context_fact
-                 ~program
-                 theorem
-                 guard
-             then
-               None
-             else
-               Some
-                 (Printf.sprintf "hValidContext%d" (index + 1)))
-        |> List.filter_map (fun name -> name)
-      else
-        []
-    in
-    let source_names =
-      if theorem_can_clear_projection_facts ~program theorem then
-        source_hypotheses
-        |> List.mapi (fun index hypothesis ->
-             theorem_source_fact_name index hypothesis)
-      else
-        []
-    in
-    match valid_names @ source_names with
-    | [] -> ""
-    | names ->
-        Printf.sprintf
-          "  clear %s\n"
-          (String.concat " " names)
-  in
+  (* The obligation validator enforces every valid-context and source
+     hypothesis: Obligations.lean `<name>_obligation` is the full
+     hypotheses -> goal implication, and the compiled program checks the
+     enforced ones at runtime. Clearing any derived fact lets the closing
+     tactic falsify the goal with a context that violates the cleared
+     hypothesis — a vacuous counterexample that refutes nothing about the
+     stated theorem. So no derived fact is cleared here: the kept set is
+     exactly the obligation's antecedent set (all hValidContext* and all
+     hSource*, plus their Indexed projections). Only the subsumed
+     conjunctions are dropped, and that clear is lossless (every conjunct
+     is projected into its own hypothesis above). *)
   base_facts @ valid_facts @ source_facts
   |> String.concat ""
   |> fun facts ->
   facts ^ "  clear hHypotheses hValidContext hSourceHypotheses\n"
-  ^ clear_projection_facts
 
 let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in
