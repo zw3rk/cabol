@@ -9,12 +9,11 @@
    R2 shape), and R1 ([plutus vN], no params, no uses, no casts, no
    old-spelling marker). PAS-26: a [uses] line plus a [params] line whose
    first item is a script-parameter type ([params fee: PaymentKeyHash;])
-   also routes here, for a located refusal (the context is missing).
+   also routes here, for a located refusal (the context is missing). A
+   source with a [uses] line and none of these
+   keeps its older route; Menhir parses and drops the [uses] names.
    [check_source]/[compile_source]/[parse_source] run the new lexer/
-   parser/checker/lowering.
-   FAM-1 (Phase-8, 2026-11-13): this compiler owns every locked-surface
-   source; every other v2 source retires in [Product_compile] and never
-   reaches this entry. *)
+   parser/checker/lowering. *)
 
 module Diag = Cabol_backend.Diagnostic
 module B = Cabol_backend
@@ -131,10 +130,22 @@ let is_locked_surface (src : string) : bool =
       in
       has_locked_header || locked_or_named || r1
 
-(* A locked-shape header ([uses] and [params]) with no [plutus] token
-   reaches this compiler directly (FAM-1: the product entry routes every
-   locked-surface source here); the locked parser reports the missing
-   line. No older route owns such a source, which has a [params] line. *)
+(* A locked-shape header ([uses] and [params]) with no [plutus] token.
+   The older-surface route selector sends a source without [plutus] to
+   the canonical owner, whose refusal ("expected params") misdescribes
+   it; the locked parser reports the missing line. Only the refusal of
+   such sources moves: none compiles on the older route, which has no
+   [params] line. *)
+let is_locked_shape_missing_plutus (src : string) : bool =
+  is_locked_surface src
+  &&
+  match Ep_lex.tokenize ~file:"<dispatch>" src with
+  | Error _ -> false
+  | Ok tokens ->
+      let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
+      List.mem Ep_lex.K_uses kinds
+      && List.mem Ep_lex.K_params kinds
+      && not (List.mem Ep_lex.K_plutus kinds)
 
 (* --- Diagnostics. --- *)
 

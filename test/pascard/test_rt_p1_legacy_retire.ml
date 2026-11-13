@@ -1,22 +1,18 @@
 (* RT-P1 (2026-09-12 defect campaign) — dedicated legacy-surface retirement
-   diagnostic. FAM-1 (Phase-8, 2026-11-13) conversion: the legacy message
-   now names the locked forward form (the v2 syntax it used to name is
-   itself retired); the canonical + script-record positive controls retire
-   with [PASC-SURFACE-RETIRED].
+   diagnostic.
 
    Legacy line-oriented PROGRAM sources (the retired W6-era surface:
-   `program <Name>` without the `;`/params/const headers, or `begin`
-   directly after the header) used to die inside the canonical v2
+   `program <Name>` without the current `;`/params/const headers, or
+   `begin` directly after the header) used to die inside the canonical v2
    parser as a generic [PASC-P5-E010] "expected ';'" / "expected params".
    The route owner now refuses them up front with
-   [PASC-CLI-LEGACY-RETIRE] naming the locked forward form (contrast
-   AdaBasic's ABAS-CLI-LEGACY-RETIRE).
+   [PASC-CLI-LEGACY-RETIRE] naming the migration path (contrast AdaBasic's
+   ABAS-CLI-LEGACY-RETIRE).
 
    Tests (test law +/−/R), through the public [Pascard] facade:
    + rt_p1_pos_legacy_gets_retire_diagnostic — legacy sources get the
-     retirement diagnostic with locked-form guidance, and retired v2
-     sources (canonical + script-record) get [PASC-SURFACE-RETIRED]
-     with no artifacts.
+     retirement diagnostic with migration guidance, and current-route
+     sources (canonical + script-record) still compile untouched.
    − rt_p1_neg_no_generic_e010_for_legacy — no legacy-class source reports
      the generic [PASC-P5-E010] anymore.
    R reg_RT_P1_expected_semicolon_gone — the review's captured refusal
@@ -118,30 +114,17 @@ let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
                in
                go 0
              in
-             contains "locked surface"
-             && contains "uses PlutusV3;"
-             && contains "examples/pascard/legacy");
+             contains "migrate" && contains "examples/pascard/legacy");
           (* Located at the program header (line 1), not EOF. *)
           (match d.Diag.primary with
           | Some loc -> assert_equal ~msg:(label ^ ": primary line") 1 loc.Diag.line_start
           | None -> assert_failure (label ^ ": retire diagnostic unlocated"))))
     legacy_sources;
-  (* FAM-1: the retired v2 sources retire with PASC-SURFACE-RETIRED and no
-     artifacts (rule 4 conversion of the old positive controls). *)
-  List.iter
-    (fun (label, src) ->
-      let outcome = P.compile_source src in
-      assert_equal ~msg:(label ^ ": no artifacts") None
-        outcome.Compile.artifacts;
-      let codes =
-        List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
-      in
-      assert_bool
-        (label ^ ": carries the v2 retirement diagnostic, got: "
-        ^ String.concat ", " codes)
-        (List.mem "PASC-SURFACE-RETIRED" codes))
-    [ ("canonical", canonical_source);
-      ("script-record", script_record_source) ]
+  (* Positive control: current sources are untouched. *)
+  (match (P.compile_source canonical_source).Compile.artifacts with
+  | Some _ -> () | None -> assert_failure "canonical control broke");
+  (match (P.compile_source script_record_source).Compile.artifacts with
+  | Some _ -> () | None -> assert_failure "script-record control broke")
 
 let test_rt_p1_neg_no_generic_e010_for_legacy _ =
   List.iter
