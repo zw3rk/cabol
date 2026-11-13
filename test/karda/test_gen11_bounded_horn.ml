@@ -26,10 +26,26 @@ open Cabol_karda
 
 module Eval = Eval_reference
 module Fixture = Cabol_kernel.Sc_fixture
+module U = Cabol_uplc.Uplc_ast
 
 let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
   | Invalid_argument message -> Error message
+
+let artifacts_of ~label = function
+  | Error message ->
+      assert_failure (label ^ ": compile_auto refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
 
 let contains text needle =
   let rec find i =
@@ -66,25 +82,6 @@ let assert_no_catalog ~label src =
   assert_bool
     (label ^ ": source must not use FC04/FC06 catalog names")
     (not (uses_catalog_name src))
-
-(** FAM-1: every non-locked Karda route is retired. A retired source must not
-    compile: [compile_auto] raises [Invalid_argument] whose message carries
-    the KARD-SURFACE-RETIRED refusal naming the retired shape. Returns the
-    refusal message so callers can pin extra standing properties. *)
-let assert_retired ?shape ~path src =
-  match compile_auto ~path src with
-  | Ok _ -> assert_failure (path ^ ": retired route must not compile")
-  | Error message ->
-      assert_bool (path ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
-        (contains message "KARD-SURFACE-RETIRED");
-      (match shape with
-      | None -> ()
-      | Some phrase ->
-          assert_bool
-            (path ^ ": retirement names the retired shape (" ^ phrase ^ "): "
-           ^ message)
-            (contains message phrase));
-      message
 
 let fc06_name_needles = [ "fc06"; "htlc"; "hashlock"; "buyer"; "seller" ]
 
@@ -160,7 +157,70 @@ let spending ?(signatories = []) ?(output_addrs = []) ?(validity_lower = 0) ()
   Fixture.to_script_context_data ~signatories ~output_addrs ~validity_lower
     (Fixture.c01_accept_fixture ())
 
+let with_redeemer_bytes ctx payload =
+  match ctx with
+  | U.Constr (tag, txinfo :: _redeemer :: script_info :: rest) ->
+      U.Constr (tag, txinfo :: U.B payload :: script_info :: rest)
+  | _ ->
+      assert_failure
+        "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
+let spending_preimage ?(signatories = []) ?(validity_lower = 0) message =
+  with_redeemer_bytes
+    (spending ~signatories ~validity_lower ())
+    (Bytes.of_string message)
+
+let map_spending_datum f = function
+  | U.Constr
+      ( outer_tag,
+        [ txinfo; redeemer;
+          U.Constr
+            ( script_tag,
+              [ out_ref; U.Constr (maybe_tag, [ datum ]) ] ) ] ) ->
+      U.Constr
+        ( outer_tag,
+          [ txinfo; redeemer;
+            U.Constr
+              ( script_tag,
+                [ out_ref; U.Constr (maybe_tag, [ f datum ]) ] ) ] )
+  | _ ->
+      assert_failure "expected Spending ScriptContext with Just datum"
+
+(** Constr 0 index 0 is the first unique [datum.<name>]; [unlock] alone is
+    field 0, so the teaching datum is [Constr 0 [I unlock]]. *)
+let with_unlock_datum ~unlock ctx =
+  map_spending_datum
+    (fun _ -> U.Constr (Z.zero, [ U.I (Z.of_int unlock) ]))
+    ctx
+
+let spending_preimage_unlock ?(validity_lower = 0) ~unlock message =
+  with_unlock_datum ~unlock (spending_preimage ~validity_lower message)
+
+let policy = "deadbeef"
+
+let minting ~entries =
+  Fixture.to_script_context_data
+    ~mint:(Fixture.data_mint_value entries)
+    (Fixture.Minting
+       {
+         currency_symbol = policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+       })
+
+let one_token = minting ~entries:[ (policy, [ ("tok", 1) ]) ]
+let zero_mint = minting ~entries:[]
+let two_tokens = minting ~entries:[ (policy, [ ("tok", 2) ]) ]
+
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+let assert_accept ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
 
 let assert_reject ~label arts ctx =
   let outcome = eval arts ctx in
@@ -168,6 +228,30 @@ let assert_reject ~label arts ctx =
     (Printf.sprintf "%s: expected reject, got %s" label
        (Eval.string_of_outcome outcome))
     (Eval.is_failure outcome)
+
+let assert_sha256_residual ~label arts =
+  (match arts.Backend_artifacts.residual_mode with
+   | Some Backend_artifacts.Residual -> ()
+   | Some mode ->
+       assert_failure
+         (label ^ ": residual_mode is "
+         ^ Backend_artifacts.string_of_residual_mode mode)
+   | None -> assert_failure (label ^ ": residual_mode is missing"));
+  assert_bool
+    (label ^ ": UPLC must hash the redeemer (sha2_256)")
+    (contains arts.Backend_artifacts.uplc_text "sha2_256")
+
+let assert_minting_residual ~label arts =
+  (match arts.Backend_artifacts.residual_mode with
+   | Some Backend_artifacts.Residual -> ()
+   | Some mode ->
+       assert_failure
+         (label ^ ": residual_mode is "
+         ^ Backend_artifacts.string_of_residual_mode mode)
+   | None -> assert_failure (label ^ ": residual_mode is missing"));
+  assert_bool
+    (label ^ ": UPLC must walk the mint Value (unMapData)")
+    (contains arts.Backend_artifacts.uplc_text "unMapData")
 
 let assert_sha256_only ~label src digest =
   match Family_policy.recognise (parse src) with
@@ -199,50 +283,88 @@ let assert_mints_one ~label src =
       assert_bool (label ^ ": not always-accept")
         (not legs.Family_policy.always)
 
+let compile_hashlock_and_eval ~label src digest =
+  assert_no_catalog ~label src;
+  assert_sha256_only ~label src digest;
+  let arts = artifacts_of ~label (compile_auto ~path:label src) in
+  assert_sha256_residual ~label arts;
+  assert_accept ~label:(label ^ ": matching preimage") arts
+    (spending_preimage secret);
+  assert_reject ~label:(label ^ ": wrong message") arts
+    (spending_preimage "password");
+  assert_reject ~label:(label ^ ": empty preimage") arts (spending_preimage "");
+  assert_reject ~label:(label ^ ": hex digest supplied as preimage") arts
+    (spending_preimage digest);
+  assert_reject ~label:(label ^ ": raw digest supplied as preimage") arts
+    (with_redeemer_bytes (spending ())
+       (Cabol_common.Sha256.sha256_bytes (Bytes.of_string secret)));
+  assert_reject ~label:(label ^ ": spending integer redeemer") arts
+    (spending ());
+  assert_reject ~label:(label ^ ": minting purpose") arts one_token;
+  arts
+
+(** Fail-closed text with no published artifact. Shape codes only — never an
+    FC06 factory name. *)
+let fail_closed_text ~label src =
+  assert_no_catalog ~label src;
+  match compile_auto ~path:label src with
+  | Error message ->
+      assert_bool (label ^ ": empty refusal") (message <> "");
+      assert_bool
+        (label ^ ": must not name an FC06 factory, got: " ^ message)
+        (not (contains_fc06_name message));
+      message
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some _ ->
+          assert_failure
+            (label ^ ": must fail-close with no artifact (not an FC06 residual)")
+      | None ->
+          assert_bool (label ^ ": refused with a diagnostic")
+            (Diagnostic.has_error outcome.diagnostics);
+          let text =
+            String.concat "; "
+              (List.map Diagnostic.to_string outcome.diagnostics)
+          in
+          assert_bool
+            (label ^ ": must not name an FC06 factory, got: " ^ text)
+            (not (contains_fc06_name text));
+          text)
+
 let test_known_secret_digest _ =
   assert_equal ~printer:(fun s -> s) secret_digest (digest_of secret);
   assert_equal ~printer:string_of_int 64 (String.length secret_digest)
 
 let test_named_locked_dag_compiles_and_evals _ =
   let src = named_locked_source secret_digest in
-  (* FAM-1: the named sha256 DAG is retired with the canonical array route.
-     The parse-level family shape still recognises sha256-only. *)
-  assert_no_catalog ~label:"gen11-named-locked" src;
-  assert_sha256_only ~label:"gen11-named-locked" src secret_digest;
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-named-locked.karda" src
+  let _arts =
+    compile_hashlock_and_eval ~label:"test/karda/gen11-named-locked.karda" src
+      secret_digest
   in
-  assert_bool
-    ("named locked DAG must not name an FC06 factory, got: " ^ message)
-    (not (contains_fc06_name message))
+  ()
 
 let test_named_hashed_then_locked_compiles_and_evals _ =
   let src = named_hashed_locked_source secret_digest in
-  (* FAM-1: the three-level hash DAG is retired with the canonical array
-     route. The parse-level family shape still recognises sha256-only. *)
-  assert_no_catalog ~label:"gen11-named-hashed-locked" src;
-  assert_sha256_only ~label:"gen11-named-hashed-locked" src secret_digest;
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-named-hashed-locked.karda" src
+  let _arts =
+    compile_hashlock_and_eval
+      ~label:"test/karda/gen11-named-hashed-locked.karda" src secret_digest
   in
-  assert_bool
-    ("named hashed+locked DAG must not name an FC06 factory, got: " ^ message)
-    (not (contains_fc06_name message))
+  ()
 
 let test_gen5_minted_ok_still_compiles _ =
   assert_no_catalog ~label:"gen11-gen5-mint" gen5_nested_mint;
   assert_mints_one ~label:"gen11-gen5-mint" gen5_nested_mint;
-  (* FAM-1: GEN-5 minted/ok is retired with the canonical array route. The
-     parse-level family shape still recognises mint-one. *)
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-gen5-minted-ok.karda" gen5_nested_mint
+  let arts =
+    artifacts_of ~label:"gen11-gen5-minted-ok"
+      (compile_auto ~path:"test/karda/gen11-gen5-minted-ok.karda"
+         gen5_nested_mint)
   in
-  assert_bool
-    ("GEN-5 minted/ok must not name an FC06 factory, got: " ^ message)
-    (not (contains_fc06_name message))
+  assert_minting_residual ~label:"gen11-gen5-minted-ok" arts;
+  assert_accept ~label:"one-token mint" arts one_token;
+  assert_reject ~label:"zero mint" arts zero_mint;
+  assert_reject ~label:"quantity 2" arts two_tokens;
+  assert_reject ~label:"spending purpose" arts
+    (spending ~signatories:[ "ben" ] ())
 
 let test_sha256_plus_validity_lowers_both_legs _ =
   let src = mixed_sha256_validity secret_digest in
@@ -258,15 +380,22 @@ let test_sha256_plus_validity_lowers_both_legs _ =
          legs.Family_policy.deadline;
        assert_equal ~msg:"mixed shape has no paid leg" None
          legs.Family_policy.paid);
-  (* FAM-1: sha256'+validity is retired with the canonical array route before
-     either enrolled leg lowers. *)
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-sha256-validity.karda" src
+  let arts =
+    artifacts_of ~label:"sha256+validity"
+      (compile_auto ~path:"test/karda/gen11-sha256-validity.karda" src)
   in
+  assert_bool "mixed sha256+validity UPLC is nonempty"
+    (String.length arts.uplc_text > 0);
   assert_bool
-    ("mixed sha256+validity must not name an FC06 factory, got: " ^ message)
-    (not (contains_fc06_name message))
+    ("mixed sha256+validity must not name an FC06 factory, got: "
+   ^ arts.uplc_text)
+    (not (contains_fc06_name arts.uplc_text));
+  assert_accept ~label:"matching preimage and validity-from >= 1000" arts
+    (spending_preimage ~validity_lower:1000 secret);
+  assert_reject ~label:"wrong preimage at validity-from 1000" arts
+    (spending_preimage ~validity_lower:1000 "password");
+  assert_reject ~label:"matching preimage but validity-from below bound" arts
+    (spending_preimage ~validity_lower:0 secret)
 
 let test_sha256_plus_datum_validity_lowers_both_legs _ =
   let src = mixed_sha256_datum_validity secret_digest in
@@ -289,16 +418,32 @@ let test_sha256_plus_datum_validity_lowers_both_legs _ =
          [ "unlock" ] legs.Family_policy.datum_fields;
        assert_equal ~msg:"no paid leg" None legs.Family_policy.paid;
        assert_equal ~msg:"no authorized set" [] legs.Family_policy.authorized);
-  (* FAM-1: sha256'+datum-validity is retired with the canonical array route
-     before either enrolled leg lowers. *)
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-sha256-datum-validity.karda" src
+  let arts =
+    artifacts_of ~label:"sha256+datum-validity"
+      (compile_auto ~path:"test/karda/gen11-sha256-datum-validity.karda" src)
   in
+  assert_bool "mixed sha256+datum-validity UPLC is nonempty"
+    (String.length arts.uplc_text > 0);
   assert_bool
     ("mixed sha256+datum-validity must not name an FC06 factory, got: "
-   ^ message)
-    (not (contains_fc06_name message))
+   ^ arts.uplc_text)
+    (not (contains_fc06_name arts.uplc_text));
+  assert_bool "UPLC must hash the redeemer (sha2_256)"
+    (contains arts.uplc_text "sha2_256");
+  assert_accept
+    ~label:"matching preimage and validity_lower >= datum.unlock" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:1000 secret);
+  assert_reject ~label:"wrong preimage even when time is late" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:1000 "password");
+  assert_reject ~label:"matching preimage but validity_lower < datum.unlock"
+    arts
+    (spending_preimage_unlock ~validity_lower:999 ~unlock:1000 secret);
+  assert_reject
+    ~label:"matching preimage but datum.unlock is still in the future" arts
+    (spending_preimage_unlock ~validity_lower:2000 ~unlock:5000 secret);
+  assert_reject
+    ~label:"default vesting datum (bytes at Constr 0 field 0) is not unlock"
+    arts (spending_preimage ~validity_lower:2000 secret)
 
 let read_file path =
   let ic = open_in_bin path in
@@ -309,6 +454,10 @@ let write_file path text =
   let oc = open_out_bin path in
   Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
       output_string oc text)
+
+let with_terminal_newline text =
+  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
+  else text ^ "\n"
 
 let test_cli_compile_sha256_datum_validity_file _ =
   let src = mixed_sha256_datum_validity secret_digest in
@@ -335,46 +484,53 @@ let test_cli_compile_sha256_datum_validity_file _ =
       in
       let stderr = read_file stderr_path in
       let combined = read_file stdout_path ^ stderr in
-      (* FAM-1: the sha256'+datum-validity source is retired; the CLI
-         refuses it with KARD-SURFACE-RETIRED and writes no UPLC. *)
-      assert_bool
-        ("karda compile FILE must refuse the retired route, stderr: " ^ stderr)
-        (status <> 0);
-      assert_bool
-        ("CLI must report KARD-SURFACE-RETIRED, got: " ^ combined)
-        (contains combined "KARD-SURFACE-RETIRED");
-      assert_bool
-        ("CLI must name the retired canonical array route, got: " ^ combined)
-        (contains combined "retired canonical array route");
+      assert_equal
+        ~msg:("karda compile FILE must exit 0, stderr: " ^ stderr)
+        0 status;
+      assert_bool ("must not raise KARD-E2216, got: " ^ combined)
+        (not (contains combined "KARD-E2216"));
       assert_bool ("CLI must not name an FC06 factory, got: " ^ combined)
         (not (contains_fc06_name combined));
-      assert_bool "karda compile FILE wrote no UPLC on refusal"
-        (not (Sys.file_exists output)))
+      assert_bool "karda compile FILE wrote UPLC" (Sys.file_exists output);
+      let cli_uplc = read_file output in
+      assert_bool "CLI UPLC is nonempty" (String.length cli_uplc > 0);
+      assert_bool
+        ("CLI UPLC must not name an FC06 factory, got: " ^ cli_uplc)
+        (not (contains_fc06_name cli_uplc));
+      let arts =
+        artifacts_of ~label:"cli-sha256-datum-validity"
+          (compile_auto ~path:source src)
+      in
+      assert_equal ~msg:"CLI UPLC matches Surface.compile_auto"
+        (with_terminal_newline arts.uplc_text)
+        (with_terminal_newline cli_uplc))
 
 let test_tautology_still_e2213 _ =
-  (* FAM-1: the retired canonical array route is refused before the
-     KARD-E2213 leg diagnostic runs. *)
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-tautology.karda" tautology_source
-  in
-  assert_bool
-    ("tautology must not name an FC06 factory, got: " ^ message)
-    (not (contains_fc06_name message))
+  match compile_auto ~path:"test/karda/gen11-tautology.karda" tautology_source
+  with
+  | Ok _ -> assert_failure "well-typed x >= 1 must fail closed"
+  | Error message ->
+      assert_bool ("library expected KARD-E2213, got: " ^ message)
+        (contains message "KARD-E2213");
+      assert_bool "library keeps the canonical unsupported message"
+        (contains message
+           "canonical lowering through Surface.compile_auto is not yet supported");
+      assert_bool
+        ("tautology must not name an FC06 factory, got: " ^ message)
+        (not (contains_fc06_name message))
 
 let test_extra_unexplained_binding_fail_closes _ =
   let src = extra_unexplained_source secret_digest in
-  (* FAM-1: the extra conjunct refuses the sha256 family shape, and the
-     retired canonical array route fires before any fallback typing. *)
-  assert_no_catalog ~label:"gen11-extra-unexplained" src;
-  let message =
-    assert_retired ~shape:"retired canonical array route"
-      ~path:"test/karda/gen11-extra-unexplained.karda" src
+  let text =
+    fail_closed_text ~label:"test/karda/gen11-extra-unexplained.karda" src
   in
+  (* After the extra conjunct refuses the sha256 family shape, fallback
+     typing may surface KARD-E2001 (unknown [redeemer.message]) instead
+     of generic E2213. Either is a shape code; neither is an FC06 name. *)
   assert_bool
-    ("extra unexplained require conjunct must not name an FC06 factory, \
-      got: " ^ message)
-    (not (contains_fc06_name message))
+    ("extra unexplained require conjunct must fail closed with a shape \
+      code, got: " ^ text)
+    (contains text "KARD-E")
 
 let test_mixed_spending_mint_fail_closes _ =
   assert_no_catalog ~label:"gen11-mixed" mixed_spending_mint;
