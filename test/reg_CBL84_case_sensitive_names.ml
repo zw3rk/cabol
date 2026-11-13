@@ -3288,6 +3288,193 @@ let r11_file_cells =
       ])
     [ ("", None); ("-b0", Some 0) ]
 
+(** Lane 69 r12 (review r11 B1): a caller that overwrites its nested
+    callee's result through shared calls — the reported binding is
+    the installation that reaches the use (the caller's later write),
+    at default and budget-0, for the read and write twins. *)
+let r12_nested_overwrite_source ~id ~use_line =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           COMPUTE QQ = 0.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM P.\n"
+  ^ use_line
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM R.\n"
+  ^ "           COMPUTE QQ = 1.\n"
+  ^ "       R.\n"
+  ^ "           COMPUTE QQ = 2.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r12_nested_overwrite_cells =
+  List.concat_map
+    (fun (tag, use_line, ref_needle, ref_offset) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = r12_nested_overwrite_source ~id ~use_line in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              let ref_idx =
+                index_of ~label source ref_needle + ref_offset
+              in
+              let rline, rcol0 = line_col_of_index source ref_idx in
+              let didx =
+                index_of ~label source "COMPUTE QQ = 1." + 8
+              in
+              let dline, dcol0 = line_col_of_index source didx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                   you mean QQ (declared at %d:%d)? Names are \
+                   case-sensitive."
+                  label rline (rcol0 + 1) dline (dcol0 + 1)
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: live binding, not the \
+                       overwritten callee install" label)))
+        [ ("", None); ("-b0", Some 0) ])
+    [
+      ("R12-NESTED-AFTER-READ", "           COMPUTE L = qq.\n",
+       "COMPUTE L = qq", 12);
+      ("R12-NESTED-AFTER-WRITE", "           MOVE 9 TO qq.\n",
+       "MOVE 9 TO qq", 10);
+    ]
+
+(** Lane 69 r12 (review r11 B2): a SEARCH nested two paragraphs deep
+    is evaluated only where its own binder is live. R's SEARCH spells
+    P's VARYING counter: the exact spelling compiles at both budgets
+    (b0: improvement over the backend free-variable failure), the
+    case-only spelling refuses against P's installation — never
+    against MAIN's same-spelled-or-not binding. *)
+let r12_nested_search_source ~id ~outer ~step =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ Printf.sprintf "           COMPUTE %s = 0.\n" outer
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+  ^ "           PERFORM R\n"
+  ^ "           END-PERFORM.\n"
+  ^ "       R.\n"
+  ^ Printf.sprintf "           SEARCH T VARYING %s\n" step
+  ^ "               AT END CONTINUE\n"
+  ^ "               WHEN 1 = 1 CONTINUE\n"
+  ^ "           END-SEARCH.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r12_nested_search_exact_cells =
+  List.concat_map
+    (fun outer ->
+      List.map
+        (fun (suffix, budget) ->
+          let tag =
+            Printf.sprintf "R12-NESTED-SEARCH-%s-EXACT" outer
+          in
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source =
+            r12_nested_search_source ~id ~outer ~step:"QQ"
+          in
+          (tag ^ suffix) >:: (fun _ ->
+              require_pluc ();
+              let text =
+                refusal_text_isolated ~label:id ~source ~budget
+              in
+              assert_equal "COMPILED" text
+                ~msg:(id ^ ": P-bound SEARCH compiles");
+              let uplc = compile_isolated ~label:id ~source ~budget in
+              let status, out = eval_uplc uplc "(con unit ())" in
+              assert_bool
+                (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+                (status = 0);
+              assert_equal "(program 1.1.0 (con integer 0))" (first_line out)
+                ~msg:(id ^ ": value")))
+        [ ("", None); ("-b0", Some 0) ])
+    [ "qq"; "QQ"; "Z" ]
+
+let r12_nested_search_bad_cells =
+  (* Route split, verified against r11 HEAD and BASE: at the default
+     budget the pasted scope still sees MAIN's exact qq binder, so
+     outer=qq compiles on both compilers (control); every other cell
+     refuses against P's installation — never MAIN's. *)
+  List.concat_map
+    (fun (outer, def_expect) ->
+      List.concat_map
+        (fun (suffix, budget, expect) ->
+          let tag = Printf.sprintf "R12-NESTED-SEARCH-%s-BAD" outer in
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source =
+            r12_nested_search_source ~id ~outer ~step:"qq"
+          in
+          let label = id in
+          let want =
+            if suffix = "" then def_expect else "REFUSE"
+          in
+          [ (tag ^ suffix) >:: (fun _ ->
+              if want = "COMPILED" then (
+                require_pluc ();
+                let text =
+                  refusal_text_isolated ~label ~source ~budget
+                in
+                assert_equal "COMPILED" text
+                  ~msg:(id ^ ": default control compiles");
+                let uplc = compile_isolated ~label ~source ~budget in
+                let status, out = eval_uplc uplc "(con unit ())" in
+                assert_bool
+                  (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+                  (status = 0);
+                assert_equal "(program 1.1.0 (con integer 0))" (first_line out)
+                  ~msg:(id ^ ": value"))
+              else (
+                ignore expect;
+                let text =
+                  refusal_text_isolated ~label ~source ~budget
+                in
+                let ref_idx =
+                  index_of ~label source "VARYING qq" + 8
+                in
+                let rline, rcol0 = line_col_of_index source ref_idx in
+                let didx =
+                  index_of ~label source "VARYING QQ FROM" + 8
+                in
+                let dline, dcol0 = line_col_of_index source didx in
+                let expected =
+                  Printf.sprintf
+                    "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                     you mean QQ (declared at %d:%d)? Names are \
+                     case-sensitive."
+                    label rline (rcol0 + 1) dline (dcol0 + 1)
+                in
+                assert_equal expected text
+                  ~msg:(Printf.sprintf "%s: P-scope binding, not MAIN" label))) ])
+        [ ("", None, def_expect); ("-b0", Some 0, "REFUSE") ])
+    [ ("qq", "COMPILED"); ("QQ", "REFUSE"); ("Z", "REFUSE") ]
+
+
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -3311,6 +3498,9 @@ let suite =
            r11_refusal_cells;
            r11_exact_cells;
            r11_file_cells;
+           r12_nested_overwrite_cells;
+           r12_nested_search_exact_cells;
+           r12_nested_search_bad_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
