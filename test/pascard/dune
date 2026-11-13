@@ -324,17 +324,14 @@
  (libraries cabol.pascard cabol.backend ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
-  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard
-  ../../examples/pascard/shared_signer.pascard)
+  ../../test/family/locked_fc01/family_vesting_claim.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
-   (setenv PASCARD_FC07_PORT
-    %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
-   (setenv PASCARD_CANONICAL_EXAMPLE
-    %{dep:../../examples/pascard/shared_signer.pascard}
+   (setenv PASCARD_LOCKED_FIXTURE
+    %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
     (setenv OUNIT_RUNNER sequential
-     (run %{test})))))))
+     (run %{test}))))))
 
 ; OX-E01/E03/E09 v2-only public route consolidation (RED then GREEN).
 (test
