@@ -522,6 +522,34 @@ let divide_fit _ =
          \           GOBACK RETURNING WS-N.")
     ~expected:(int_result "-3")
 
+(* Lane 86 r2 (review r1 nonblocking): 1/1 is a fitting division —
+   stores 1 and runs NOT (executable value, not a compile pin). *)
+let divide_one_by_one _ =
+  check_value ~label:"divide-one-by-one"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 1 / 1 ON SIZE ERROR MOVE 7 TO WS-F NOT \
+          ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r2 (review r1 nonblocking): -1/0 is a zero-divisor size
+   error — runs ON, leaves the receiver (executable value). *)
+let divide_neg_one_by_zero _ =
+  check_value ~label:"divide-neg-one-by-zero"
+    ~source:
+      (prog
+         "       01 WS-N PIC S9(8) VALUE 5.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = -1 / 0 ON SIZE ERROR MOVE 7 TO WS-F NOT \
+          ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
 (* NOT ONLY, fitting: stores and runs NOT. *)
 let not_only_fit _ =
   check_value ~label:"not-only-fit"
@@ -1101,6 +1129,8 @@ let suite =
          "compute-multi-fit" >:: compute_multi_fit;
          "divide-dynamic-zero" >:: divide_dynamic_zero;
          "divide-dynamic-zero-n" >:: divide_dynamic_zero_n;
+         "divide-one-by-one" >:: divide_one_by_one;
+         "divide-neg-one-by-zero" >:: divide_neg_one_by_zero;
          "divide-literal-zero" >:: divide_literal_zero;
          "divide-fit" >:: divide_fit;
          "not-only-fit" >:: not_only_fit;
