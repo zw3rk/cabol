@@ -374,6 +374,66 @@ let temp_source ?(suffix = ".clog") contents f =
         (fun () -> output_string channel contents);
       f path)
 
+(** Tag-disjoint dispatch legs commute: reordered facts/rules must agree
+    with the canonical order on every vector. The locked lowering lays
+    clauses out in source order (bytes differ), but verdicts are order
+    insensitive. *)
+let test_fc05_reordered_orders_agree _ =
+  let source = read_file dispatch_path in
+  let reorder_facts =
+    replace_once ~needle:"claim_tag(0).\ncancel_tag(1)."
+      ~replacement:"cancel_tag(1).\nclaim_tag(0)." source
+  in
+  let claim_clause =
+    "vault(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef,\n                        just(vault_datum(Beneficiary, _Custodian, Deadline, Minimum)))\n    )\n) :-\n    selected_claim(_Action, Redeemer),\n    tx_signer(TxInfo, Beneficiary),\n    sum(tx_output(Beneficiary, Amount), Amount, Paid),\n    Paid >= Minimum,\n    tx_validity_start(TxInfo, From),\n    From >= Deadline."
+  in
+  let cancel_clause =
+    "vault(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef,\n                        just(vault_datum(_Beneficiary, Custodian, _Deadline, _Minimum)))\n    )\n) :-\n    selected_cancel(_Action, Redeemer),\n    tx_signer(TxInfo, Custodian)."
+  in
+  let reorder_rules =
+    replace_once ~needle:(claim_clause ^ "\n\n" ^ cancel_clause)
+      ~replacement:(cancel_clause ^ "\n\n" ^ claim_clause) source
+  in
+  let vectors =
+    [
+      ("claim +", fc05_context ~redeemer:claim_redeemer
+         ~signatories:[ frozen_ben ]
+         ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ());
+      ("claim wrong signer", fc05_context ~redeemer:claim_redeemer
+         ~signatories:[ frozen_cust ]
+         ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ());
+      ("claim wrong arity", fc05_context
+         ~redeemer:(U.Constr (Z.zero, [ U.I Z.zero ]))
+         ~signatories:[ frozen_ben ]
+         ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ());
+      ("cancel +", fc05_context ~redeemer:cancel_redeemer
+         ~signatories:[ frozen_cust ]
+         ~outputs:[ frozen_ben, 20 ] ~lower:0 ());
+      ("cancel wrong signer", fc05_context ~redeemer:cancel_redeemer
+         ~signatories:[ frozen_ben ] ~outputs:[] ~lower:0 ());
+    ]
+  in
+  let eval_all arts =
+    List.map
+      (fun (label, data) ->
+        (label, E.is_unit_success (E.evaluate_validator_with_data arts data)))
+      vectors
+  in
+  let canonical = eval_all (fst (compile_file dispatch_path)) in
+  List.iter
+    (fun (label, src) ->
+      temp_source src (fun path ->
+          let arts, _ = compile_file path in
+          let got = eval_all arts in
+          assert_equal ~msg:("reordered " ^ label ^ " agrees")
+            ~printer:(fun verdicts ->
+              String.concat "; "
+                (List.map
+                   (fun (case, ok) -> case ^ "=" ^ string_of_bool ok)
+                   verdicts))
+            canonical got))
+    [ ("facts", reorder_facts); ("rules", reorder_rules) ]
+
 (** The retired typed dispatch recognizer refused equal tag facts
     (CLOG-E2773) and a missing leg (CLOG-E2772). The locked route has no
     dispatch-shape recognizer: tag facts are ordinary facts and a
@@ -793,6 +853,7 @@ let test_fc06_dispatch_unchecked_fault_guards _ =
 let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
+    "fc05 reordered orders agree" >:: test_fc05_reordered_orders_agree;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;
     "fc06 claim vectors" >:: test_fc06_claim_vectors;
