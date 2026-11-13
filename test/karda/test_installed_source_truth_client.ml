@@ -120,17 +120,6 @@ let includes text part =
     in
     loop 0
 
-let expect_retired_canonical label f =
-  try
-    ignore (f ());
-    fail ("retired route unexpectedly compiled: " ^ label)
-  with Invalid_argument message ->
-    if not (includes message "KARD-SURFACE-RETIRED") then
-      fail (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
-    else if not (includes message "retired canonical array route") then
-      fail (label ^ ": expected canonical-array shape, got: " ^ message)
-    else print_endline ("installed " ^ label ^ " retired canonical ok")
-
 let () =
   let spec_a =
     { Fc01_live.beneficiary = pkh "installed-a";
@@ -140,14 +129,20 @@ let () =
     { Fc01_live.beneficiary = pkh "installed-b";
       minimum = Z.of_int 99; deadline = Z.of_int 1000 }
   in
-  (* FAM-1: the canonical array FC01 source retires on the installed
-     Surface.compile_auto — both specializations refuse identically. *)
-  expect_retired_canonical "FC01 specialization-a" (fun () ->
-      Surface.compile_auto ~path:"installed-fc01-a.karda"
-        ~fc01_specialization:spec_a fc01_source);
-  expect_retired_canonical "FC01 specialization-b" (fun () ->
-      Surface.compile_auto ~path:"installed-fc01-b.karda"
-        ~fc01_specialization:spec_b fc01_source);
+  let out_a =
+    Surface.compile_auto ~path:"installed-fc01-a.karda"
+      ~fc01_specialization:spec_a fc01_source
+  in
+  let out_b =
+    Surface.compile_auto ~path:"installed-fc01-b.karda"
+      ~fc01_specialization:spec_b fc01_source
+  in
+  (match out_a.Compile.artifacts, out_b.Compile.artifacts with
+   | Some a, Some b ->
+       if not (String.equal a.uplc_text b.uplc_text) then
+         fail "FC01 specialization changed UPLC under installed Surface.compile_auto"
+       else print_endline "installed FC01 specialization independence ok"
+   | _ -> fail "FC01 compile_auto missing artifacts");
 
   let fc05_a =
     { Fc05_live.beneficiary = pkh "installed-ben-a";
@@ -159,27 +154,28 @@ let () =
       custodian = pkh "installed-cus-b";
       minimum = Z.of_int 50; deadline = Z.of_int 999 }
   in
-  expect_retired_canonical "FC05 specialization-a" (fun () ->
-      Surface.compile_auto ~path:"installed-fc05-a.karda"
-        ~fc05_specialization:fc05_a fc05_source);
-  expect_retired_canonical "FC05 specialization-b" (fun () ->
-      Surface.compile_auto ~path:"installed-fc05-b.karda"
-        ~fc05_specialization:fc05_b fc05_source);
+  let fc05_out_a =
+    Surface.compile_auto ~path:"installed-fc05-a.karda"
+      ~fc05_specialization:fc05_a fc05_source
+  in
+  let fc05_out_b =
+    Surface.compile_auto ~path:"installed-fc05-b.karda"
+      ~fc05_specialization:fc05_b fc05_source
+  in
+  (match fc05_out_a.Compile.artifacts, fc05_out_b.Compile.artifacts with
+   | Some a, Some b ->
+       if not (String.equal a.uplc_text b.uplc_text) then
+         fail "FC05 specialization changed UPLC under installed Surface.compile_auto"
+       else print_endline "installed FC05 specialization independence ok"
+   | _ -> fail "FC05 compile_auto missing artifacts");
 
   let located =
     Surface.compile_located ~path:"installed-fc01-located.karda"
       ~fc01_specialization:spec_a fc01_source
   in
-  (match located.Compile.artifacts, located.Compile.diagnostics with
-   | None, [ d ]
-     when includes
-            (Cabol_backend.Diagnostic.to_string d)
-            "KARD-SURFACE-RETIRED"
-          && includes
-               (Cabol_backend.Diagnostic.to_string d)
-               "retired canonical array route" ->
-       print_endline "installed compile_located retired ok"
-   | _ -> fail "compile_located must report the retired canonical refusal");
+  (match located.Compile.artifacts with
+   | None -> fail "compile_located missing FC01 artifacts"
+   | Some _ -> print_endline "installed compile_located signature ok");
 
   (* Public Narrowing.compile / Script_argument.compile promise Invalid_argument,
      not Typed.Refuse, on owned refusals. Messages must carry the exact
@@ -381,11 +377,9 @@ let test_installed_source_truth_client _ =
           assert_bool
             (Printf.sprintf "installed-client stdout missing %S" marker)
             (includes run_out marker))
-        [ "installed FC01 specialization-a retired canonical ok";
-          "installed FC01 specialization-b retired canonical ok";
-          "installed FC05 specialization-a retired canonical ok";
-          "installed FC05 specialization-b retired canonical ok";
-          "installed compile_located retired ok";
+        [ "installed FC01 specialization independence ok";
+          "installed FC05 specialization independence ok";
+          "installed compile_located signature ok";
           "installed Narrowing.compile Invalid_argument ok";
           "installed Script_argument.compile Invalid_argument ok";
           "installed FC03 public APIs present";

@@ -499,15 +499,21 @@ let test_parser_errors _ctx =
       assert_equal ~printer:string_of_int ~msg:expected 1 status;
       assert_contains expected expected stderr)
     cases;
-  (* GEN-9 retired (FAM-1): flagship-less plan over a retired canonical
-     array source now refuses with KARD-SURFACE-RETIRED. *)
-  let status, stdout, stderr = run ~source:fc03_source "plan" [ "gen9.karda" ] in
-  assert_equal ~printer:string_of_int ~msg:"flagship-less retired plan exit" 1
+  (* GEN-9 positive: flagship-less plan over a real source succeeds. *)
+  let source_path = write_source fc03_source "-gen9" in
+  let stdout_path = source_path ^ ".out" in
+  let command_line =
+    String.concat " "
+      [ quote karda_exe; quote "plan"; quote source_path; ">";
+        quote stdout_path; "2>/dev/null" ]
+  in
+  let status = Sys.command command_line in
+  let text = read_file stdout_path in
+  List.iter (fun path -> try Sys.remove path with _ -> ())
+    [ source_path; stdout_path ];
+  assert_equal ~printer:string_of_int ~msg:"flagship-less plan succeeds" 0
     status;
-  assert_equal ~msg:"retired plan: stdout stays pure" "" stdout;
-  assert_contains "flagship-less retired plan" "KARD-SURFACE-RETIRED" stderr;
-  assert_contains "flagship-less retired plan" "retired canonical array route"
-    stderr
+  assert_contains "flagship-less plan stamps a route" "route=" text
 
 let test_cross_flag_errors _ctx =
   let cases =
@@ -842,21 +848,21 @@ let test_fc00_always_accept_cli _ctx =
   in
   let port_path = find_port (Filename.dirname executable) in
   skip_if (port_path = None) "FC00 family port absent";
-  (* FAM-1: the enrolled always-accept port is a retired canonical array
-     route — the CLI refuses with KARD-SURFACE-RETIRED. *)
   let source = read_file (Option.get port_path) in
   let path = write_source source "-fc00" in
   let output = path ^ ".uplc" in
   Fun.protect
     ~finally:(fun () -> List.iter (fun file -> try Sys.remove file with _ -> ()) [ path; output ])
     (fun () ->
-      let status, stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
-      assert_bool "fc00 retired: non-zero exit" (status <> 0);
-      assert_contains "fc00 retired" "KARD-SURFACE-RETIRED" stderr;
-      assert_contains "fc00 retired" "retired canonical array route" stderr;
-      assert_equal ~msg:"fc00 retired: stdout stays pure" "" stdout;
-      assert_bool "fc00 retired: no UPLC written"
-        (not (Sys.file_exists output)));
+      let status, _stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
+      assert_exit "fc00 compile exit 0" 0 (status, "", stderr);
+      assert_bool "fc00 wrote the .uplc artifact" (Sys.file_exists output);
+      assert_bool "fc00 artifact is the small accept-all (< 24k, not the ~56k threshold)"
+        (Sys.file_exists output
+         && (let channel = open_in_bin output in
+             Fun.protect
+               ~finally:(fun () -> close_in_noerr channel)
+               (fun () -> in_channel_length channel) < 24_000)));
   let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
   let stray_path = write_source stray "-fc00-stray" in
   let stray_output = stray_path ^ ".uplc" in
@@ -868,11 +874,8 @@ let test_fc00_always_accept_cli _ctx =
       let status, stdout, stderr =
         run ~source:stray "compile" [ stray_path; "-o"; stray_output ]
       in
-      (* FAM-1: the malformed retired-route stray retires before the old
-         E2216 leg diagnostic runs. *)
       assert_bool "fc00 stray statement: non-zero exit" (status <> 0);
-      assert_contains "fc00 stray statement" "KARD-SURFACE-RETIRED" stderr;
-      assert_contains "fc00 stray statement" "retired canonical array route" stderr;
+      assert_contains "fc00 stray statement" "KARD-E2216" stderr;
       assert_equal ~msg:"fc00 stray statement: stdout stays pure" "" stdout;
       assert_bool "fc00 stray statement: no UPLC written"
         (not (Sys.file_exists stray_output)))

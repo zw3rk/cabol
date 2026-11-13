@@ -56,55 +56,9 @@ let auto_message src =
     assert_failure "compile_auto must raise Invalid_argument"
   with Invalid_argument msg -> msg
 
-let contains_sub ~sub text =
-  let n = String.length sub in
-  let rec loop i =
-    i + n <= String.length text
-    && (String.sub text i n = sub || loop (i + 1))
-  in
-  n = 0 || loop 0
-
-(* FAM-1: every non-locked route is retired. Sources that used to compile
-   (or refuse with a leg diagnostic) now refuse with KARD-SURFACE-RETIRED:
-   compile_auto raises Invalid_argument; compile_located reports one located
-   Error diagnostic with no artifacts. The [shape] phrase names the retired
-   route (e.g. "retired canonical array route"). *)
-let assert_retired_auto ?(path = "auto.karda") ?residual_mode ~label src ~shape
-    =
-  (try
-     ignore (Surface.compile_auto ?residual_mode ~path src);
-     assert_failure (label ^ ": retired route must not compile")
-   with Invalid_argument msg ->
-     assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
-       (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg);
-     assert_bool (label ^ ": expected shape " ^ shape ^ ", got: " ^ msg)
-       (contains_sub ~sub:shape msg))
-
-let assert_retired_located ?residual_mode ~label ~path src ~shape =
-  let out = Surface.compile_located ?residual_mode ~path src in
-  assert_equal ~msg:(label ^ ": retired route must not emit artifacts") None
-    out.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      out.Compile.diagnostics
-  in
-  (match errors with
-   | [ diag ] ->
-       assert_equal ~msg:(label ^ ": diagnostic code") "KARD-SURFACE-RETIRED"
-         diag.Diag.code;
-       assert_bool
-         (label ^ ": expected shape " ^ shape ^ ", got: "
-         ^ Diag.to_string diag)
-         (contains_sub ~sub:shape (Diag.to_string diag))
-   | _ ->
-       assert_failure
-         (label ^ ": expected exactly one Error, got "
-         ^ string_of_int (List.length errors) ^ ": "
-         ^ String.concat "; "
-             (List.map Diag.to_string out.Compile.diagnostics)))
-
 (** Exact 334beefb2 legacy strings (literal equality). *)
+let legacy_empty = "karda vector: empty"
+
 let legacy_narrow_missing_version =
   "KARD-E2601 line 1, column 1-line 1, column 1: a narrowing source must \
    state its Plutus version: `plutus: v3`"
@@ -112,6 +66,10 @@ let legacy_narrow_missing_version =
 let legacy_sa_missing_version =
   "KARD-E2501 line 1, column 1-line 1, column 1: a source with a declaration \
    header must state its Plutus version: `plutus: v3`"
+
+let legacy_redeemer_paid =
+  "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN SIGNERS \
+   and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet wired to this route"
 
 let threshold_validity_src =
   "authorized: [\"a1\"; \"a2\"; \"a3\"]\n\
@@ -139,8 +97,72 @@ let parse src =
   | Ok program -> program
   | Error error -> assert_failure (Syntax.string_of_parse_error error)
 
+let contains_fc06_name text =
+  let lower = String.lowercase_ascii text in
+  let find haystack needle =
+    let n = String.length needle in
+    let rec loop i =
+      i + n <= String.length haystack
+      && (String.sub haystack i n = needle || loop (i + 1))
+    in
+    loop 0
+  in
+  List.exists (find lower) [ "fc06"; "htlc"; "hashlock"; "buyer"; "seller" ]
+
+let spending ~signatories ~validity_lower =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    (Fixture.c01_accept_fixture ())
+
+let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+let assert_accept ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_unit_success outcome)
+
+let assert_reject ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected reject, got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.is_failure outcome)
+
+let assert_n_of_m_validity_eval ~label (arts : Artifacts.t) =
+  assert_bool (label ^ ": UPLC is nonempty")
+    (String.length arts.Artifacts.uplc_text > 0);
+  assert_bool
+    (label ^ ": must not name an FC06 factory, got: " ^ arts.Artifacts.uplc_text)
+    (not (contains_fc06_name arts.Artifacts.uplc_text));
+  assert_accept ~label:(label ^ ": 2 signers and validity_lower >= 1000") arts
+    (spending ~signatories:[ "a1"; "a2" ] ~validity_lower:1000);
+  assert_reject ~label:(label ^ ": 1 signer even when time is late") arts
+    (spending ~signatories:[ "a1" ] ~validity_lower:1000);
+  assert_reject ~label:(label ^ ": 2 signers but validity_lower < 1000") arts
+    (spending ~signatories:[ "a1"; "a2" ] ~validity_lower:999)
+
+let compiled_artifacts ~label ~path src : Artifacts.t =
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match out.Compile.artifacts with
+  | Some arts when not (Diag.has_error out.diagnostics) -> arts
+  | _ ->
+      assert_failure
+        (label ^ " must compile, got: "
+        ^ String.concat "; " (List.map Diag.to_string out.diagnostics))
+
 (* G2 (class 5, DEBT-DEFECTS-4): [auto_message] compiles via
    [~path:"auto.karda"], so bridge legacy strings carry the file prefix. *)
+let legacy_syntax =
+  "auto.karda:karda syntax line 1, column 13-line 1, column 13: expected an expression"
+
+let legacy_typing_e2304 =
+  "auto.karda:KARD-E2304 line 1, column 4-line 1, column 9: scalar equality \
+   is not available on this route; equality needs a bounded \
+   Output/Input/Asset vector and a matching scalar"
+
 let legacy_table_e1008 =
   "auto.karda:1:1: KARD-E1008: the tabular dialect is not Karda: \"TABLE\" \
    belongs to the retired TABLE/ROW/SCHEMA/THRESHOLD/CONSTRAINT surface, \
@@ -160,6 +182,14 @@ let hashlock_src digest =
       "hash_ok: sha256' redeemer`message = \"" ^ digest ^ "\"";
       "ok: signer_ok & hash_ok";
       "require[\"claim\"] ok" ]
+
+let legacy_e2215 =
+  "KARD-E2215 line 7, column 17-line 7, column 24: sha256' digest must be \
+   64 hex characters (32 bytes), got \"" ^ hashlock_bad_digest ^ "\""
+
+let vacuous_mix_exact =
+  "karda vector `&/ ()`: the empty reduction constrains nothing and \
+   cannot be combined with a guard leg"
 
 let narrowing_success_src =
   "plutus: v3\nctx: ScriptContext\n\
@@ -182,22 +212,35 @@ let script_argument_refuse_src =
   "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n\
    require[\"x\"] 1\n"
 
+(** Historical MODE-conflict IA: always a zero-width point at column 1 of the
+    MODE line (334beefb2), even when the directive is indented. *)
+let legacy_mode_conflict =
+  "KARD-E2470 line 1, column 1-line 1, column 1: the source declares MODE \
+   residual (line 1) but the caller requested mode fixture-residual; remove \
+   one of them"
+
 let test_auto_legacy_vector_empty _ =
-  (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
-  assert_retired_auto ~label:"auto-legacy-vector-empty" ""
-    ~shape:"not the locked module form"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_empty)
+    (auto_message "")
 
 let test_auto_vector_redeemer_validity_composes _ =
-  (* FAM-1: the residual-vector route retires on compile_auto. *)
   let src = "REDEEMER-IS \"x\"\nVALID-LOWER >= 1\n" in
-  assert_retired_auto ~label:"auto-redeemer-validity-composes" src
-    ~shape:"retired residual-vector route"
+  let out = Surface.compile_auto ~path:"auto.karda" src in
+  (match out.Compile.artifacts with
+   | Some arts when not (Diag.has_error out.diagnostics) ->
+       assert_bool "REDEEMER-IS + VALID-LOWER UPLC is nonempty"
+         (String.length arts.uplc_text > 0)
+   | _ ->
+       assert_failure
+         ("REDEEMER-IS + VALID-LOWER must compile, got: "
+         ^ String.concat "; " (List.map Diag.to_string out.diagnostics)))
 
 let test_auto_legacy_vector_redeemer_paid _ =
-  (* FAM-1: the residual-vector route retires before the old leg diagnostic. *)
   let src = "REDEEMER-IS \"x\"\nPAID-TO \"addr\" >= 1\n" in
-  assert_retired_auto ~label:"auto-legacy-redeemer-paid" src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_redeemer_paid)
+    (auto_message src)
 
 let test_auto_legacy_threshold_validity _ =
   let src = threshold_validity_src in
@@ -208,31 +251,36 @@ let test_auto_legacy_threshold_validity _ =
        assert_equal ~msg:"threshold is 2" 2 legs.Family_policy.threshold;
        assert_equal ~msg:"literal validity bound" (Some 1000)
          legs.Family_policy.deadline);
-  (* FAM-1: the canonical array route retires. *)
-  assert_retired_auto ~label:"auto-legacy-threshold-validity" src
-    ~shape:"retired canonical array route"
+  let out = Surface.compile_auto ~path:"auto.karda" src in
+  match out.Compile.artifacts with
+  | Some arts when not (Diag.has_error out.diagnostics) ->
+      assert_n_of_m_validity_eval ~label:"auto 2-of-3 + validity" arts
+  | _ ->
+      assert_failure
+        ("2-of-3 + validity must compile, got: "
+        ^ String.concat "; " (List.map Diag.to_string out.diagnostics))
 
 let test_auto_legacy_syntax _ =
-  (* FAM-1: unparsable sources retire before syntax diagnostics. *)
-  assert_retired_auto ~label:"auto-legacy-syntax" "authorized: [\n"
-    ~shape:"not the locked module form"
+  assert_equal ~printer:Fun.id legacy_syntax
+    (auto_message "authorized: [\n")
 
 let test_auto_legacy_typing _ =
-  (* FAM-1: the canonical array route retires before typing diagnostics. *)
-  assert_retired_auto ~label:"auto-legacy-typing" "x: 1 = 1\nrequire[\"x\"] x\n"
-    ~shape:"retired canonical array route"
+  assert_equal ~printer:Fun.id legacy_typing_e2304
+    (auto_message "x: 1 = 1\nrequire[\"x\"] x\n")
 
 let test_auto_legacy_narrowing_missing_version _ =
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
   let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
-  assert_retired_auto ~label:"auto-legacy-narrowing" src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_missing_version)
+    (auto_message src)
 
 let test_auto_legacy_script_argument_missing_version _ =
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  assert_retired_auto ~label:"auto-legacy-script-argument" src
-    ~shape:"retired script-argument surface"
+  (* Lane 84 item 4: the auto bridge legacy names the compiling file (G2
+     style); the message body is unchanged. *)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src)
 
 let test_narrowing_split_error_legacy _ =
   let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
@@ -267,10 +315,9 @@ let test_auto_legacy_table _ =
   assert_equal ~printer:Fun.id legacy_table_e1008 (auto_message "TABLE t\n")
 
 let test_auto_legacy_e2215 _ =
-  (* FAM-1: the hashlock canonical source retires before the E2215 diagnostic. *)
-  assert_retired_auto ~label:"auto-legacy-e2215"
-    (hashlock_src hashlock_bad_digest)
-    ~shape:"retired canonical array route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2215)
+    (auto_message (hashlock_src hashlock_bad_digest))
 
 (** Public Family_policy.recognise keeps the name-use sha256 span (hash_ok in
     the final ok conjunction). compile_located uses the bound expression. *)
@@ -292,58 +339,130 @@ let test_family_policy_public_sha_span_vs_located _ =
                assert_equal ~msg:"public name-use col_end" 24
                  span.Syntax.end_pos.Syntax.column)));
   let path = "hashlock-bad.karda" in
-  (* FAM-1: the hashlock canonical source retires before the E2215 diagnostic. *)
-  assert_retired_located ~label:"family-policy-sha-public-vs-located"
-    ~path src ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2215" d.code;
+  assert_equal Diag.Lowering d.origin;
+  (* bound expression on the hash_ok binding line *)
+  assert_primary ~path ~line:6 ~col_start:10 ~col_end:71 d
+
 let test_located_narrowing_e2615 _ =
-  (* FAM-1: the narrowing route retires before the E2615 leg diagnostic. *)
-  assert_retired_located ~label:"located-narrowing-e2615"
-    ~path:"narrow-refuse.karda" narrowing_refuse_src
-    ~shape:"retired narrowing surface"
+  let path = "narrow-refuse.karda" in
+  let out =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path narrowing_refuse_src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2615" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:4 ~col_start:14 ~col_end:15 d
+
 let test_located_script_argument_e2511 _ =
-  (* FAM-1: the script-argument route retires before the E2511 diagnostic. *)
-  assert_retired_located ~label:"located-script-argument-e2511"
-    ~path:"sa-refuse.karda" script_argument_refuse_src
-    ~shape:"retired script-argument surface"
+  let path = "sa-refuse.karda" in
+  let out =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path script_argument_refuse_src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2511" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:5 ~col_start:14 ~col_end:15 d
+
+(** Two validity conjuncts: public legacy pins first binding use; located native
+    span is the second conjunct in the require (indented bindings). *)
 let narrowing_two_validity_src =
   "plutus: v3\nctx: ScriptContext\ns: Spending $ ctx`script\n\
      early: ctx`tx`validity`from >= 1000\n\
      late: ctx`tx`validity`from >= 2000\n\
    require[\"x\"] early & late\n"
 
+let legacy_narrowing_two_validity =
+  "KARD-E2615 line 4, column 8-line 4, column 36: at most one validity lower \
+   bound; two bounds is a different program than one"
+
 let test_narrowing_two_validity_indented _ =
   let path = "narrow-two-validity.karda" in
   let src = narrowing_two_validity_src in
-  (* FAM-1: see above. *)
-  assert_retired_located ~label:"located-narrow-two-validity"
-    ~path src ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrowing_two_validity)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2615" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id
+    "at most one validity lower bound; two bounds is a different program than \
+     one"
+    d.message;
+  (* second validity binding expression (line 5) *)
+  assert_primary ~path ~line:5 ~col_start:7 ~col_end:35 d
+
 let script_argument_two_validity_src =
   "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n\
      early: tx`validity`from >= 1000\n\
      late: tx`validity`from >= 2000\n\
    require[\"x\"] early & late\n"
 
+let legacy_script_argument_two_validity =
+  "KARD-E2511 line 5, column 8-line 5, column 32: at most one validity lower \
+   bound; two bounds is a different program than one"
+
 let test_script_argument_two_validity_indented _ =
   let path = "sa-two-validity.karda" in
   let src = script_argument_two_validity_src in
-  (* FAM-1: see above. *)
-  assert_retired_located ~label:"located-sa-two-validity"
-    ~path src
-    ~shape:"retired script-argument surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_script_argument_two_validity)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2511" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id
+    "at most one validity lower bound; two bounds is a different program than \
+     one"
+    d.message;
+  (* second validity binding expression (line 6) *)
+  assert_primary ~path ~line:6 ~col_start:7 ~col_end:31 d
+
 let test_success_parity_narrowing _ =
-  (* FAM-1: the narrowing route retires on both entries. *)
-  assert_retired_auto ~label:"success-parity-narrowing" narrowing_success_src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"success-parity-narrowing"
-    ~path:"narrow-ok.karda" narrowing_success_src
-    ~shape:"retired narrowing surface"
+  let path = "narrow-ok.karda" in
+  let auto = Surface.compile_auto ~path narrowing_success_src in
+  let located =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path narrowing_success_src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3
+  | _ -> assert_failure "both routes must emit artifacts"
+
 let test_success_parity_script_argument _ =
-  (* FAM-1: the script-argument route retires on both entries. *)
-  assert_retired_auto ~label:"success-parity-script-argument"
-    script_argument_success_src ~shape:"retired script-argument surface";
-  assert_retired_located ~label:"success-parity-script-argument"
-    ~path:"sa-ok.karda" script_argument_success_src
-    ~shape:"retired script-argument surface"
+  let path = "sa-ok.karda" in
+  let auto = Surface.compile_auto ~path script_argument_success_src in
+  let located =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path script_argument_success_src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3
+  | _ -> assert_failure "both routes must emit artifacts"
+
 let test_located_table_retirement_native _ =
   let path = "retire-table.karda" in
   let src = "TABLE t\nROW a 1\n" in
@@ -358,27 +477,54 @@ let test_located_table_retirement_native _ =
 
 (** Empty source: legacy auto string; located uses real zero-width EOF. *)
 let test_located_empty_vector_shape _ =
-  (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
-  assert_retired_located ~label:"located-empty-vector" ~path:"empty.karda" ""
-    ~shape:"not the locked module form"
+  let path = "empty.karda" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path "")
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_equal ~printer:Fun.id legacy_empty d.message;
+  assert_primary ~allow_zero:true ~path ~line:1 ~col_start:1 ~col_end:1 d
+
 let test_located_redeemer_with_validity _ =
   let path = "redeemer-validity.karda" in
   let src = "REDEEMER-IS \"x\"\nVALID-LOWER >= 1\n" in
-  (* FAM-1: the residual-vector route retires. *)
-  assert_retired_located ~label:"located-redeemer-validity" ~path src
-    ~shape:"retired residual-vector route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  (match out.Compile.artifacts with
+   | Some arts when not (Diag.has_error out.diagnostics) ->
+       assert_bool "located REDEEMER-IS + VALID-LOWER UPLC is nonempty"
+         (String.length arts.uplc_text > 0)
+   | _ ->
+       assert_failure
+         ("located REDEEMER-IS + VALID-LOWER must compile, got: "
+         ^ String.concat "; " (List.map Diag.to_string out.diagnostics)))
+
 let test_located_redeemer_with_paid _ =
   let path = "redeemer-paid.karda" in
   let src = "REDEEMER-IS \"x\"\nPAID-TO \"addr\" >= 1\n" in
-  (* FAM-1: the residual-vector route retires before the old leg diagnostic. *)
-  assert_retired_located ~label:"located-redeemer-paid" ~path src
-    ~shape:"retired residual-vector route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_redeemer_paid d.message;
+  (* Failing conjunct is PAID-TO on line 2. *)
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:8 d
+
 let test_located_threshold_with_validity _ =
   let path = "threshold-validity.karda" in
   let src = threshold_validity_src in
-  (* FAM-1: the canonical array route retires. *)
-  assert_retired_located ~label:"located-threshold-validity" ~path src
-    ~shape:"retired canonical array route"
+  let arts =
+    compiled_artifacts ~label:"located 2-of-3 + validity" ~path src
+  in
+  assert_n_of_m_validity_eval ~label:"located 2-of-3 + validity" arts
+
 let test_located_redeemer_with_signer_threshold _ =
   let path = "redeemer-threshold.karda" in
   let src =
@@ -391,9 +537,25 @@ let test_located_redeemer_with_signer_threshold _ =
      ok: signer_ok & msg_ok\n\
      require[\"x\"] ok\n"
   in
-  (* FAM-1: the canonical array route retires before the old E2216 diagnostic. *)
-  assert_retired_located ~label:"located-redeemer-threshold" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2216" d.code;
+  assert_equal Diag.Lowering d.origin;
+  (* M43: the refusal names the exact unsupported composition. *)
+  assert_equal ~printer:Fun.id
+    ("karda: a redeemer leg with a signer threshold is not yet lowered; \
+      this program composes a redeemer message or sha256' leg with an N-of-M \
+      threshold, which has no lowering - the threshold lowers alone (or with \
+      a literal validity bound), without a redeemer leg beside it")
+    d.message;
+  (* threshold expression `count >= 2` on signer_ok binding *)
+  assert_primary ~path ~line:5 ~col_start:12 ~col_end:22 d
+
+(** Dead earlier [signer_decoy: count >= 1] must not steal the span; recognition
+    selected [signer_ok: count >= 2]. *)
 let test_located_threshold_decoy_ignored _ =
   let path = "redeemer-threshold-decoy.karda" in
   let src =
@@ -407,9 +569,17 @@ let test_located_threshold_decoy_ignored _ =
      ok: signer_ok & msg_ok\n\
      require[\"x\"] ok\n"
   in
-  (* FAM-1: the canonical array route retires before the old E2216 diagnostic. *)
-  assert_retired_located ~label:"located-threshold-decoy" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2216" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:6 ~col_start:12 ~col_end:22 d
+
+(** Dead earlier binding named [unlocked] with a different deadline must not
+    steal the selected conjunct; recognition selected [time_ok: ... >= 1000]. *)
 let test_located_validity_decoy_ignored _ =
   let path = "threshold-validity-decoy.karda" in
   let src = threshold_validity_decoy_src in
@@ -419,26 +589,41 @@ let test_located_validity_decoy_ignored _ =
    | Some legs ->
        assert_equal ~msg:"selected conjunct is time_ok >= 1000, not unlocked >= 999"
          (Some 1000) legs.Family_policy.deadline);
-  (* FAM-1: the canonical array route retires. *)
-  assert_retired_located ~label:"located-validity-decoy" ~path src
-    ~shape:"retired canonical array route"
+  let arts =
+    compiled_artifacts ~label:"located validity decoy" ~path src
+  in
+  assert_n_of_m_validity_eval ~label:"located validity decoy" arts
 
 (** Missing-version: native compile_located uses real first token span;
     public legacy facades keep exact 1:1-1:1 strings (tested separately). *)
 let test_script_argument_missing_version _ =
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-missing-version"
-    ~path:"sa-missing-version.karda"
-    "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
-    ~shape:"retired script-argument surface"
+  let path = "sa-missing-version.karda" in
+  let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2501" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:8 d
+
+(** Two spaces before [purpose:]: native span must land on the keyword token
+    (cols 3–10), not column 1 of a trimmed buffer. Public legacy stays 1:1. *)
 let test_script_argument_missing_version_indented _ =
   let path = "sa-missing-version-indented.karda" in
   let src = "  purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-sa-missing-version-indented" src
-    ~shape:"retired script-argument surface";
-  assert_retired_located ~label:"located-sa-missing-version-indented" ~path src
-    ~shape:"retired script-argument surface";
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2501" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:10 d;
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_sa_missing_version)
+    (auto_message src);
   (* Lane 84 item 4: the public split returns [Error _] — located — instead
      of raising; the Error carries the public legacy projection (1:1, pinned
      by the legacy CLI text), while compile_located above carries native. *)
@@ -450,54 +635,146 @@ let test_script_argument_missing_version_indented _ =
       assert_equal 1 e.span.start_pos.column;
       assert_equal 1 e.span.end_pos.line;
       assert_equal 1 e.span.end_pos.column
+
 let test_narrowing_missing_version _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-missing-version"
-    ~path:"narrow-missing-version.karda" "ctx: ScriptContext\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-missing-version.karda" in
+  let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2601" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:4 d
+
+(** Malformed Plutus version in a narrowing header: Parser origin, value token
+    span — not Typing via [raise_typed] on a plain [Error]. *)
 let test_narrowing_malformed_plutus_version _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-bad-plutus"
-    ~path:"narrow-bad-plutus.karda" "plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-bad-plutus.karda" in
+  let src = "plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:9 ~col_end:11 d
+
+(** Two-space indent before [plutus: v4]: absolute value cols 11–13. *)
 let test_narrowing_malformed_plutus_version_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-bad-plutus-indented"
-    ~path:"narrow-bad-plutus-indented.karda" "  plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-bad-plutus-indented.karda" in
+  let src = "  plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:11 ~col_end:13 d
+
+(** Malformed purpose in a script-argument header: Parser origin, value token
+    span. *)
 let test_script_argument_malformed_purpose _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-bad-purpose"
-    ~path:"sa-bad-purpose.karda" "plutus: v3\npurpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
-    ~shape:"retired script-argument surface"
+  let path = "sa-bad-purpose.karda" in
+  let src =
+    "plutus: v3\npurpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:2 ~col_start:10 ~col_end:14 d
+
+(** Two-space indent before [purpose: nope]: absolute value cols 12–16. *)
 let test_script_argument_malformed_purpose_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-bad-purpose-indented"
-    ~path:"sa-bad-purpose-indented.karda" "plutus: v3\n  purpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
-    ~shape:"retired script-argument surface"
+  let path = "sa-bad-purpose-indented.karda" in
+  let src =
+    "plutus: v3\n  purpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:2 ~col_start:12 ~col_end:16 d
+
+(** Indented [purpose:] after the body: Parser origin, keyword cols 3–10 on
+    the declaration line — not Typing / fabricated 6:1. *)
 let test_script_argument_declaration_after_body_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-purpose-after-body-indented"
-    ~path:"sa-purpose-after-body-indented.karda" "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n\
+  let path = "sa-purpose-after-body-indented.karda" in
+  let src =
+    "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n\
      signed: \"ben\" in tx`signatories\n  purpose: minting\n\
      require[\"x\"] signed\n"
-    ~shape:"retired script-argument surface"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2504" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:6 ~col_start:3 ~col_end:10 d
+
+(** Indented header missing [purpose:]: Parser + first-token native span
+    ([plutus] cols 3–9), not legacy 1:1. *)
 let test_script_argument_missing_purpose_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-missing-purpose-indented"
-    ~path:"sa-missing-purpose-indented.karda" "  plutus: v3\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
-    ~shape:"retired script-argument surface"
+  let path = "sa-missing-purpose-indented.karda" in
+  let src =
+    "  plutus: v3\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2505" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:9 d
+
+(** Indented narrowing header missing its argument: Parser + first-token
+    native span, not 1:1. *)
 let test_narrowing_missing_argument_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-missing-arg-indented"
-    ~path:"narrow-missing-arg-indented.karda" "  plutus: v3\ns: Spending $ ctx`script\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-missing-arg-indented.karda" in
+  let src =
+    "  plutus: v3\ns: Spending $ ctx`script\nrequire[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2605" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:9 d
+
+(** Indented removed [purpose:] keyword in a narrowing source: keyword cols
+    3–10, not trimmed 3:1–8. *)
 let test_narrowing_removed_purpose_indented _ =
-  (* FAM-1: the retired route refuses before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-removed-purpose-indented"
-    ~path:"narrow-removed-purpose-indented.karda" "plutus: v3\n  purpose: spending\nctx: ScriptContext\n\
+  let path = "narrow-removed-purpose-indented.karda" in
+  let src =
+    "plutus: v3\n  purpose: spending\nctx: ScriptContext\n\
      s: Spending $ ctx`script\nrequire[\"x\"] \"ben\" in ctx`tx`signatories\n"
-    ~shape:"retired narrowing surface"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2617" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:2 ~col_start:3 ~col_end:10 d
+
+(** Public Narrowing.split / Script_argument.split keep base point+trimmed
+    coordinates; compile_located alone gets absolute half-open tokens. *)
 let test_public_split_malformed_plutus_legacy _ =
   let src = "  plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n" in
   let legacy =
@@ -509,10 +786,14 @@ let test_public_split_malformed_plutus_legacy _ =
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
   let path = "narrow-bad-plutus-indented.karda" in
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"public-split-bad-plutus-legacy" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:11 ~col_end:13 d
+
 let test_public_split_malformed_purpose_legacy _ =
   let src =
     "plutus: v3\n  purpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
@@ -528,10 +809,15 @@ let test_public_split_malformed_purpose_legacy _ =
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
   let path = "sa-bad-purpose-indented.karda" in
-  (* FAM-1: the malformed script-argument source retires before leg
-     diagnostics; the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"public-split-bad-purpose-legacy" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:2 ~col_start:12 ~col_end:16 d
+
+(** Code-shape guard: private split must not use module-level span refs. *)
 let test_no_module_level_split_native_refs _ =
   let root =
     let rec loop directory =
@@ -608,16 +894,30 @@ let test_malformed_assert_in_signers_vector _ =
   assert_equal ~printer:Fun.id
     (Migration.located ~path:"auto.karda" hit)
     (auto_message src);
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2410 leg diagnostic runs. *)
-  assert_retired_located ~label:"malformed-assert-vector" ~path src
-    ~shape:"retired residual-vector route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2410" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:18 d
+
 let test_malformed_assert_indent_span _ =
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2410 leg diagnostic runs. *)
-  assert_retired_located ~label:"malformed-assert-indent"
-    ~path:"assert-indent.karda" "  ASSERT IN SIGNERS\n"
-    ~shape:"retired residual-vector route"
+  let path = "assert-indent.karda" in
+  let src = "  ASSERT IN SIGNERS\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2410" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* token ASSERT begins at column 3 *)
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:20 d
+
+(** Trailing [%] comment must not defeat the empty-ASSERT exemption: public
+    Migration/auto stay E1008; compile_located is vector E2410. *)
 let test_malformed_assert_percent_comment _ =
   let path = "assert-percent-comment.karda" in
   let src = "  ASSERT IN SIGNERS % trailing prose\n" in
@@ -631,10 +931,18 @@ let test_malformed_assert_percent_comment _ =
   assert_equal ~printer:Fun.id
     (Migration.located ~path:"auto.karda" hit)
     (auto_message src);
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2410 leg diagnostic runs. *)
-  assert_retired_located ~label:"malformed-assert-percent-comment" ~path src
-    ~shape:"retired residual-vector route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2410" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* Strip leaves `  ASSERT IN SIGNERS ` (space before %); ASSERT at 3,
+     half-open end through trailing blank = 21. *)
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:21 d
+
+(** Trailing [//] comment: same exemption / native vector ownership. *)
 let test_malformed_assert_slash_comment _ =
   let path = "assert-slash-comment.karda" in
   let src = "  ASSERT IN SIGNERS // trailing prose\n" in
@@ -648,10 +956,17 @@ let test_malformed_assert_slash_comment _ =
   assert_equal ~printer:Fun.id
     (Migration.located ~path:"auto.karda" hit)
     (auto_message src);
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2410 leg diagnostic runs. *)
-  assert_retired_located ~label:"malformed-assert-slash-comment" ~path src
-    ~shape:"retired residual-vector route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2410" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:21 d
+
+(** Earlier TABLE-in-credential ASSERT must stay Migration E1008; a later empty
+    ASSERT decoy must not suppress it into vector E2410. *)
 let test_assert_table_decoy_keeps_e1008 _ =
   let path = "assert-table-decoy.karda" in
   let src = "ASSERT x TABLE y IN SIGNERS\nASSERT IN SIGNERS\n" in
@@ -692,11 +1007,18 @@ let test_public_split_unknown_field_type_point _ =
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
   let path = "sa-bad-field-type.karda" in
-  (* FAM-1: the malformed script-argument source retires before leg
-     diagnostics; the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"public-split-unknown-field-type-point" ~path
-    src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* Absolute: two-space indent; `Nope` token cols 14–18
+     (trimmed type starts at col 12; +2 indent). *)
+  assert_primary ~path ~line:3 ~col_start:14 ~col_end:18 d
+
+(** Duplicate record field: native primary is the second field-name token
+    (with indent); public legacy stays the opening-bracket point. *)
 let test_narrowing_duplicate_field_second_token _ =
   let path = "narrow-dup-field.karda" in
   let src =
@@ -711,10 +1033,17 @@ let test_narrowing_duplicate_field_second_token _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-dup-field-second" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* Absolute: two-space indent; second `x` cols 23–24. *)
+  assert_primary ~path ~line:3 ~col_start:23 ~col_end:24 d
+
+(** Script-argument duplicate field: native second name token; legacy bracket. *)
 let test_script_argument_duplicate_field_second_token _ =
   let path = "sa-dup-field.karda" in
   let src =
@@ -731,10 +1060,17 @@ let test_script_argument_duplicate_field_second_token _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: the malformed script-argument source retires before leg
-     diagnostics; the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-sa-dup-field-second" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:23 ~col_end:24 d
+
+(** Array_live compile_fused duplicate mint idiom: Lowering origin, real
+    require primary, no artifact, no exception. lower_source still Typing. *)
 let array_live_txid = String.make 64 '1'
 
 let array_live_minting_tail body =
@@ -758,9 +1094,30 @@ let test_array_live_duplicate_mint_compile_lowering _ =
       "ok: mint_exactly_one & mint_exactly_one\n\
        require[\"dup mint\"] ok\n"
   in
-  (* FAM-1: the canonical array route retires before the old E2620 diagnostic. *)
-  assert_retired_located ~label:"located-array-dup-mint-lowering" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2620" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_bool "mentions duplicate-idiom message"
+    (let m = d.message and part = "at most one" in
+     let n = String.length part in
+     let rec loop i =
+       i + n <= String.length m
+       && (String.sub m i n = part || loop (i + 1))
+     in
+     loop 0);
+  match d.primary with
+  | None -> assert_failure "require/predicate primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_equal 11 loc.line_start;
+      assert_bool "real half-open primary" (loc.col_end > loc.col_start)
+
+(** Script-argument unused declared field: public compile IA keeps base
+    zero-width point; compile_located uses the full field-name token. *)
 let test_script_argument_unused_field_indented _ =
   let path = "sa-unused-field.karda" in
   let src =
@@ -783,12 +1140,22 @@ let test_script_argument_unused_field_indented _ =
          assert_failure "compile must raise Invalid_argument"
        with Invalid_argument msg ->
          assert_equal ~printer:Fun.id legacy msg));
-  (* FAM-1: the script-argument route retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-sa-unused-field-indented" src
-    ~shape:"retired script-argument surface";
-  (* FAM-1: see above. *)
-  assert_retired_located ~label:"located-sa-unused-field-indented" ~path src
-    ~shape:"retired script-argument surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2509" d.code;
+  assert_equal Diag.Typing d.origin;
+  (* Absolute: indent 2; trimmed `deadline` at 38 → native 40–48 *)
+  assert_primary ~path ~line:3 ~col_start:40 ~col_end:48 d
+
+(** Family-policy N-of-M fallback: invalid thresholds must not leak
+    Invalid_argument from compile_located. Dead binding declines FC03
+    specialization so the family route is exercised. *)
 let family_threshold_src ?(indent = "") ~authorized ~threshold () =
   Printf.sprintf
     "%sauthorized: [%s]\n\
@@ -800,38 +1167,72 @@ let family_threshold_src ?(indent = "") ~authorized ~threshold () =
      require[\"x\"] signer_ok\n"
     indent authorized threshold
 
+let assert_family_threshold_case ~path ~authorized ~threshold ~ia_exact
+    ~expect_line ~col_start ~col_end =
+  let src = family_threshold_src ~authorized ~threshold () in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia_exact)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id ia_exact d.message;
+  assert_primary ~path ~line:expect_line ~col_start ~col_end d
+
 let test_family_threshold_le0_lowering _ =
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_located ~label:"located-family-threshold-le0"
-    ~path:"fam-th0.karda" (family_threshold_src ~authorized:"\"a1\"; \"a2\"" ~threshold:0 ())
-    ~shape:"retired canonical array route"
+  (* Threshold expression `count >= 0` on signer_ok line. *)
+  assert_family_threshold_case ~path:"fam-th0.karda" ~authorized:"\"a1\"; \"a2\""
+    ~threshold:0
+    ~ia_exact:"signer count threshold must be greater than 0 (got 0)"
+    ~expect_line:5 ~col_start:12 ~col_end:22
+
 let test_family_threshold_gt_m_lowering _ =
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_located ~label:"located-family-threshold-gt-m"
-    ~path:"fam-th-gt.karda" (family_threshold_src ~authorized:"\"a1\"; \"a2\"" ~threshold:3 ())
-    ~shape:"retired canonical array route"
+  assert_family_threshold_case ~path:"fam-th-gt.karda" ~authorized:"\"a1\"; \"a2\""
+    ~threshold:3
+    ~ia_exact:
+      "signer count threshold 3 exceeds number of authorized signers M=2"
+    ~expect_line:5 ~col_start:12 ~col_end:22
+
 let test_family_duplicate_authorized_lowering _ =
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_located ~label:"located-family-dup-authorized"
-    ~path:"fam-dup.karda" (family_threshold_src ~authorized:"\"a1\"; \"a1\"" ~threshold:1 ())
-    ~shape:"retired canonical array route"
+  (* Later duplicate `"a1"` token on the authorized line — not the threshold. *)
+  assert_family_threshold_case ~path:"fam-dup.karda" ~authorized:"\"a1\"; \"a1\""
+    ~threshold:1
+    ~ia_exact:
+      "authorized signer at index 1 duplicates an earlier signer: \"a1\""
+    ~expect_line:1 ~col_start:20 ~col_end:24
+
 let test_family_empty_signer_lowering _ =
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_located ~label:"located-family-empty-signer"
-    ~path:"fam-empty-signer.karda" (family_threshold_src ~authorized:"\"\"; \"a1\"" ~threshold:1 ())
-    ~shape:"retired canonical array route"
+  (* Need threshold <> M so the N-of-M compile_signer_count_ge path runs.
+     Offending empty string token on authorized line. *)
+  assert_family_threshold_case ~path:"fam-empty-signer.karda"
+    ~authorized:"\"\"; \"a1\"" ~threshold:1
+    ~ia_exact:
+      "authorized signer at index 0 must not be empty or whitespace-only"
+    ~expect_line:1 ~col_start:14 ~col_end:16
+
 let test_family_duplicate_authorized_indented _ =
   let path = "fam-dup-indent.karda" in
   let src =
     family_threshold_src ~indent:"  " ~authorized:"\"a1\"; \"a1\"" ~threshold:1
       ()
   in
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_auto ~label:"located-family-dup-authorized-indented" src
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"located-family-dup-authorized-indented" ~path
-    src
-    ~shape:"retired canonical array route"
+  let ia =
+    "authorized signer at index 1 duplicates an earlier signer: \"a1\""
+  in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  (* indent 2 on authorized line; second `"a1"` at absolute 22–26 *)
+  assert_primary ~path ~line:1 ~col_start:22 ~col_end:26 d
+
 let test_family_threshold_le0_indented _ =
   let path = "fam-th0-indent.karda" in
   let src =
@@ -843,17 +1244,30 @@ let test_family_threshold_le0_indented _ =
      dead: 1\n\
      require[\"x\"] signer_ok\n"
   in
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_auto ~label:"located-family-threshold-le0-indented" src
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"located-family-threshold-le0-indented" ~path
-    src
-    ~shape:"retired canonical array route"
+  let ia = "signer count threshold must be greater than 0 (got 0)" in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  (* indent 2 before signer_ok; `count >= 0` at absolute 14–24 *)
+  assert_primary ~path ~line:5 ~col_start:14 ~col_end:24 d
+
+(** Base: blank authorized with threshold == M succeeds on compile_auto. *)
 let test_family_blank_signer_full_m_succeeds_auto _ =
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_auto ~label:"family-blank-full-m-succeeds-auto"
-    (family_threshold_src ~authorized:"\"\"; \"a1\"" ~threshold:2 ())
-    ~shape:"retired canonical array route"
+  let src = family_threshold_src ~authorized:"\"\"; \"a1\"" ~threshold:2 () in
+  match Surface.compile_auto ~path:"fam-blank-full-m.karda" src with
+  | { artifacts = Some _; _ } -> ()
+  | { artifacts = None; diagnostics } ->
+      assert_failure
+        ("base succeeds when th=M; got "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string diagnostics))
+
+(** Dead earlier lookalike threshold must not steal the selected span. *)
 let test_family_threshold_decoy_expression _ =
   let path = "fam-th-decoy.karda" in
   let src =
@@ -866,11 +1280,21 @@ let test_family_threshold_decoy_expression _ =
      dead: 1\n\
      require[\"x\"] signer_ok\n"
   in
-  (* FAM-1: the family N-of-M fallback is a retired canonical array route. *)
-  assert_retired_auto ~label:"located-family-threshold-decoy" src
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"located-family-threshold-decoy" ~path src
-    ~shape:"retired canonical array route"
+  let ia =
+    "signer count threshold 3 exceeds number of authorized signers M=2"
+  in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ ia)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  (* Selected signer_ok expression on line 6, not decoy on line 5. *)
+  assert_primary ~path ~line:6 ~col_start:12 ~col_end:22 d
+
+(** Incomplete mint idiom fails in lower_source IR fuse → Lowering (not Typing). *)
 let test_array_live_fuse_unsupported_lowering _ =
   let path = "array-fuse-lowering.karda" in
   let src =
@@ -878,12 +1302,26 @@ let test_array_live_fuse_unsupported_lowering _ =
      n: (+/ int' under) = 1\n\
      require[\"a\"] n\n"
   in
-  (* FAM-1: the canonical array route retires before the old E2620 diagnostic. *)
-  assert_retired_located ~label:"located-array-fuse-lowering" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2620" d.code;
+  assert_equal Diag.Lowering d.origin;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_bool "line > 0" (loc.line_start > 0)
+
+(** Array staged seam — three honest phases (Parser / Typing / Lowering). *)
 
 module Array_live = Cabol_karda.Array_live
 
+(** Phase Parser: Syntax.parse failure is KARD-E2000 on public lower_source
+    (stage erased). The private staged seam tags [`Parser]; Surface maps that
+    tag to Diagnostic.Parser on the Array_live route. *)
 let test_array_live_phase_parser _ =
   let path = "array-phase-parser.karda" in
   let src = "!!! not karda syntax\n" in
@@ -891,9 +1329,18 @@ let test_array_live_phase_parser _ =
    | Ok _ -> assert_failure "public lower_source must refuse unparsable source"
    | Error e ->
        assert_equal ~printer:Fun.id "KARD-E2000" e.Cabol_karda.Typed.code);
-  (* FAM-1: unparsable sources retire before parse diagnostics. *)
-  assert_retired_located ~label:"array-phase-parser" ~path src
-    ~shape:"not the locked module form"
+  (* Unparsable src is refused at Surface's parse gate with Parser — the same
+     origin the Array staged `Parser` tag maps to when lower_source_staged
+     fails to parse. *)
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Parser d.origin;
+  assert_equal ~printer:Fun.id "KARD-E2001" d.code
+
+(** Phase Typing: minting-schema check refuses malformed current_policy. *)
 let test_array_live_phase_typing _ =
   let path = "array-phase-typing.karda" in
   let src = "bad: script_info`current_policy = 1\nrequire[\"x\"] bad\n" in
@@ -901,9 +1348,21 @@ let test_array_live_phase_typing _ =
    | Ok _ -> assert_failure "lower_source must refuse mistyped minting projection"
    | Error e ->
        assert_equal ~printer:Fun.id "KARD-E2304" e.Cabol_karda.Typed.code);
-  (* FAM-1: the canonical array route retires before typing diagnostics. *)
-  assert_retired_located ~label:"array-phase-typing" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2304" d.code;
+  assert_equal Diag.Typing d.origin;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_equal 1 loc.line_start;
+      assert_bool "real half-open primary" (loc.col_end > loc.col_start)
+
+(** Phase Lowering: incomplete mint idiom fails Array-IR fuse. *)
 let test_array_live_phase_lowering _ =
   let path = "array-phase-lowering.karda" in
   let src =
@@ -915,9 +1374,21 @@ let test_array_live_phase_lowering _ =
    | Ok _ -> assert_failure "lower_source must refuse incomplete mint idiom"
    | Error e ->
        assert_equal ~printer:Fun.id "KARD-E2620" e.Cabol_karda.Typed.code);
-  (* FAM-1: the canonical array route retires before the old E2620 diagnostic. *)
-  assert_retired_located ~label:"array-phase-lowering" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2620" d.code;
+  assert_equal Diag.Lowering d.origin;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_bool "real half-open primary" (loc.col_end > loc.col_start)
+
+(** Code-shape guard: Surface array compile must consume a staged carrier, not
+    re-enter [Array_live_impl.lower_source_staged] after classification. *)
 let read_project_file rel =
   let root =
     let rec loop directory =
@@ -945,22 +1416,25 @@ let includes_substring text part =
 
 let test_surface_array_single_pass_code_shape _ =
   let surface_src = read_project_file "src/karda/surface.ml" in
-  (* FAM-1: the retired routes never lower. The surface reports the located
-     KARD-SURFACE-RETIRED diagnostic naming the retired shape, and only the
-     locked module form reaches lowering. *)
+  let impl_src = read_project_file "src/karda/array_live_impl.ml" in
+  (* M37: the staged carrier is threaded in the route value itself; the
+     process-global [canonical_array_staged] ref must stay gone. *)
   assert_bool "Surface carries no process-global staged carrier"
     (not (includes_substring surface_src "canonical_array_staged :"));
-  assert_bool "Surface gates retired routes with KARD-SURFACE-RETIRED"
-    (includes_substring surface_src "KARD-SURFACE-RETIRED");
-  assert_bool "Surface names the retired code once"
+  assert_bool "Surface carries staged Array result in the located route"
     (includes_substring surface_src
-       "let retired_code = \"KARD-SURFACE-RETIRED\"");
-  assert_bool "Surface documents the locked module form as the one route"
-    (includes_substring surface_src "the locked module form");
-  assert_bool "Surface compile arm must not call lower_source_staged"
+       "`Array_live_staged of Array_live_impl.staged_result");
+  assert_bool "Surface routes via lower_program_staged / array_route_staged"
+    (includes_substring surface_src "array_route_staged");
+  assert_bool
+    "Surface compile arm must not call lower_source_staged"
     (not
        (includes_substring surface_src
-          "Array_live_impl.lower_source_staged"))
+          "Array_live_impl.lower_source_staged"));
+  assert_bool "compile consumes fused plan without re-fuse"
+    (includes_substring impl_src "let fused = plan.fused");
+  assert_bool "classify_program_staged is the shared semantic pass"
+    (includes_substring impl_src "classify_program_staged")
 
 (** Representative Array success through Surface.compile_located (authority-only
     idiom): one parse, staged carrier, artifact published. *)
@@ -976,17 +1450,33 @@ let test_surface_array_compile_located_success _ =
        require[\"authority once\"] authority_once\n"
       txid
   in
-  (* FAM-1: the canonical array route retires. *)
-  assert_retired_located ~label:"surface-array-located-success" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  (match out.artifacts with
+   | Some _ -> ()
+   | None -> assert_failure "expected Array_live artifact from compile_located");
+  assert_bool "no error diagnostics"
+    (List.for_all (fun d -> d.Diag.severity <> Diag.Error) out.diagnostics)
+
+(** Parse-negative parity: unparsable source keeps public compile_auto legacy
+    and compile_located Parser refusal with no artifact. *)
 let test_surface_array_parse_negative_parity _ =
-  (* FAM-1: unparsable sources retire before parse diagnostics, on both entries. *)
-  assert_retired_auto ~label:"surface-array-parse-negative"
-    "!!! not karda syntax\n"
-    ~shape:"not the locked module form";
-  assert_retired_located ~label:"surface-array-parse-negative"
-    ~path:"array-unparseable-located.karda" "!!! not karda syntax\n"
-    ~shape:"not the locked module form"
+  let path = "array-unparseable-located.karda" in
+  let src = "!!! not karda syntax\n" in
+  let legacy = auto_message src in
+  assert_bool "compile_auto legacy mentions unexpected character"
+    (includes_substring legacy "unexpected character");
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Parser d.origin;
+  assert_equal ~printer:Fun.id "KARD-E2001" d.code
+
+(** Duplicate record: native primary is the later offending name token (with
+    indent), not the first declaration. Legacy stays base at_first 1:1. *)
 let test_narrowing_duplicate_record_later_token _ =
   let path = "narrow-dup-record.karda" in
   let src =
@@ -1000,10 +1490,16 @@ let test_narrowing_duplicate_record_later_token _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-dup-record-later" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* later `Vault` on line 4 after two-space indent: cols 3–8 *)
+  assert_primary ~path ~line:4 ~col_start:3 ~col_end:8 d
+
+(** Duplicate Constr name: native later token; legacy at_first. *)
 let test_narrowing_duplicate_constr_later_token _ =
   let path = "narrow-dup-constr.karda" in
   let src =
@@ -1017,10 +1513,15 @@ let test_narrowing_duplicate_constr_later_token _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-dup-constr-later" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:4 ~col_start:3 ~col_end:8 d
+
+(** Duplicate Constr tag: native later numeric tag token; legacy at_first. *)
 let test_narrowing_duplicate_constr_tag_later_token _ =
   let path = "narrow-dup-tag.karda" in
   let src =
@@ -1034,10 +1535,16 @@ let test_narrowing_duplicate_constr_tag_later_token _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-dup-tag-later" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* later numeric tag `0` on indented Cancel line: cols 18–19 *)
+  assert_primary ~path ~line:4 ~col_start:18 ~col_end:19 d
+
+(** Malformed field name `1x`: public legacy point; native half-open token. *)
 let test_narrowing_malformed_field_name_1x _ =
   let path = "narrow-bad-field.karda" in
   let src =
@@ -1053,10 +1560,17 @@ let test_narrowing_malformed_field_name_1x _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-malformed-field-1x" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* two-space indent: absolute `1x` cols 11–13 *)
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:13 d
+
+(** Unknown type `[x: Nope]`: public split / compile_auto keep base E2604 at
+    the later narrowing; compile_located alone prefers sidecar Parser E2602. *)
 let legacy_narrow_malformed_record_e2604 =
   "KARD-E2604 line 4, column 1-line 4, column 1: the narrowing must \
    precede the program"
@@ -1072,11 +1586,19 @@ let test_narrowing_unknown_record_field_type _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-unknown-field-type" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-unknown-field-type" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* Absolute: indent 2; trimmed Nope at col 12 → native 14–18 *)
+  assert_primary ~path ~line:3 ~col_start:14 ~col_end:18 d
+
+(** Missing colon `[x Integer]`: same public E2604 / native E2602 split. *)
 let test_narrowing_record_missing_colon _ =
   let path = "narrow-missing-colon.karda" in
   let src =
@@ -1088,11 +1610,20 @@ let test_narrowing_record_missing_colon _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-record-missing-colon" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-record-missing-colon" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* Native half-open on field name `x`: trimmed cols 9–10 + indent 2 → 11–12 *)
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** Body array binding after a narrowing header must not be stolen as a record
+    (no E2602/E2604 on `xs`). *)
 let test_narrowing_body_array_not_stolen _ =
   let path = "narrow-body-array.karda" in
   let src =
@@ -1138,11 +1669,18 @@ let test_narrowing_unknown_type_no_decoy _ =
        assert_equal ~printer:Fun.id legacy_e2606
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2606");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-unknown-type-no-decoy" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-unknown-type-no-decoy" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2606)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:14 ~col_end:18 d
+
+(** Missing colon `[x Integer]` without later decoy. *)
 let test_narrowing_missing_colon_no_decoy _ =
   let path = "narrow-missing-colon-no-decoy.karda" in
   let src =
@@ -1157,11 +1695,19 @@ let test_narrowing_missing_colon_no_decoy _ =
        assert_equal ~printer:Fun.id legacy_e2606
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2606");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-missing-colon-no-decoy" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-missing-colon-no-decoy" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2606)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** Valid body-array line must not be mistaken for a malformed header record
+    even when it is the first C_program after the signature. *)
 let test_narrowing_body_array_not_header_candidate _ =
   let path = "narrow-body-array-first.karda" in
   let src =
@@ -1175,21 +1721,16 @@ let test_narrowing_body_array_not_header_candidate _ =
           precede the program"
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public E2604 from later narrowing");
-  let src =
-    "plutus: v3\nctx: ScriptContext\n  xs: [1; 2; 3]\n\
-     s: Spending $ ctx`script\nrequire[\"x\"] 1\n"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
-  (match Narrowing.split src with
-   | Error e ->
-       assert_equal ~printer:Fun.id
-         "KARD-E2604 line 4, column 1-line 4, column 1: the narrowing must \
-          precede the program"
-         (Cabol_karda.Typed.string_of_error e)
-   | Ok _ -> assert_failure "expected public E2604 from later narrowing");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-body-array-not-header" ~path
-    src
-    ~shape:"retired narrowing surface"
+  let d = sole_error out in
+  assert_bool "array body is not E2602" (d.code <> "KARD-E2602");
+  assert_equal ~printer:Fun.id "KARD-E2604" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:4 ~col_start:1 ~col_end:2 d
+
+(** Constr `nope` tag: legacy point at Constr; native spans `nope`. *)
 let test_narrowing_constr_nonnumeric_tag _ =
   let path = "narrow-constr-nope.karda" in
   let src =
@@ -1204,11 +1745,19 @@ let test_narrowing_constr_nonnumeric_tag _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-constr-nonnumeric" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-constr-nonnumeric" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2625" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* indent 2; trimmed `nope` after `Constr ` at cols 17–21 absolute *)
+  assert_primary ~path ~line:3 ~col_start:17 ~col_end:21 d
+
+(** Overflowing numeric Constr tag: native spans the digit run. *)
 let test_narrowing_constr_overflow_tag _ =
   let path = "narrow-constr-overflow.karda" in
   let huge = "999999999999999999999999999999" in
@@ -1226,9 +1775,16 @@ let test_narrowing_constr_overflow_tag _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-constr-overflow" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2625" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:17
+    ~col_end:(17 + String.length huge) d
+
+(** `Constr 0 junk`: native spans `junk`. *)
 let test_narrowing_constr_malformed_tail _ =
   let path = "narrow-constr-junk.karda" in
   let src =
@@ -1243,9 +1799,15 @@ let test_narrowing_constr_malformed_tail _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-constr-malformed-tail" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2625" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:19 ~col_end:23 d
+
+(** Valid empty Constr is not E2625 (control; fails later for other reasons). *)
 let test_narrowing_constr_valid_empty_control _ =
   let path = "narrow-constr-ok.karda" in
   let src =
@@ -1308,11 +1870,19 @@ let test_script_argument_datum_missing_colon_indented _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-sa-datum-missing-colon" src
-    ~shape:"retired script-argument surface";
-  assert_retired_located ~label:"located-sa-datum-missing-colon" ~path src
-    ~shape:"retired script-argument surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* indent 2; trimmed `x` at cols 9–10 → absolute 11–12 *)
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** SA redeemer missing colon (same field-parser path). *)
 let test_script_argument_redeemer_missing_colon_indented _ =
   let path = "sa-redeemer-missing-colon.karda" in
   let src =
@@ -1329,18 +1899,36 @@ let test_script_argument_redeemer_missing_colon_indented _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: malformed script-argument headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-sa-redeemer-missing-colon" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:4 ~col_start:14 ~col_end:15 d
+
+(** Well-typed but unsupported canonical program: Lowering E2213, IA preserved. *)
 let test_well_typed_unsupported_e2213_lowering _ =
   let path = "unsupported-canonical.karda" in
   let src = "x: 1\nrequire[\"positive\"] x >= 1\n" in
-  (* FAM-1: the canonical array route retires before the old E2213 diagnostic. *)
-  assert_retired_auto ~label:"located-unsupported-e2213-lowering" src
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"located-unsupported-e2213-lowering" ~path src
-    ~shape:"retired canonical array route"
+  let legacy =
+    "KARD-E2213 line 1, column 1-line 1, column 5: canonical lowering through \
+     Surface.compile_auto is not yet supported"
+  in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2213" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:5 d
+
+(** FC05 noncanonical action selector: Lowering E2217 on the quoted literal
+    (native), not the whole equality RHS. Public compile_auto keeps the
+    historical full-selector legacy span/text. *)
 let fc05_close_dispatch_body ~cancel_action_line =
   String.concat "\n"
     [ "claim_authorized: [\"ben\"]";
@@ -1363,20 +1951,53 @@ let fc05_close_dispatch_body ~cancel_action_line =
 let test_fc05_noncanonical_selector_lowering _ =
   let path = "fc05-close.karda" in
   let src = fc05_close_dispatch_body ~cancel_action_line:"cancel_action: redeemer`action = \"CLOSE\"" in
-  (* FAM-1: the canonical array route retires before the old E2217 diagnostic. *)
-  assert_retired_located ~label:"located-fc05-noncanonical-lowering" ~path src
-    ~shape:"retired canonical array route"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2217" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_bool "names CLOSE" (
+    let m = d.message and part = "CLOSE" in
+    let n = String.length part in
+    let rec loop i =
+      i + n <= String.length m
+      && (String.sub m i n = part || loop (i + 1))
+    in
+    loop 0);
+  (* cancel_action line 13: literal "CLOSE" cols 34–41 half-open. *)
+  assert_primary ~path ~line:13 ~col_start:34 ~col_end:41 d
+
 let test_fc05_noncanonical_selector_indented_literal _ =
   let path = "fc05-close-indent.karda" in
   let src =
     fc05_close_dispatch_body
       ~cancel_action_line:"  cancel_action: redeemer`action = \"CLOSE\""
   in
-  (* FAM-1: the canonical array route retires before the old E2217 diagnostic. *)
-  assert_retired_auto ~label:"located-fc05-noncanonical-indent" src
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"located-fc05-noncanonical-indent" ~path src
-    ~shape:"retired canonical array route"
+  let legacy =
+    "KARD-E2217 line 13, column 18-line 13, column 43: the FC05 action dispatch \
+     selects its first arm with \"CLAIM\" and its second with \"CANCEL\"; this \
+     selector states \"CLOSE\""
+  in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2217" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id
+    "the FC05 action dispatch selects its first arm with \"CLAIM\" and its \
+     second with \"CANCEL\"; this selector states \"CLOSE\""
+    d.message;
+  (* Indented cancel_action line 13: literal "CLOSE" cols 36–43 half-open. *)
+  assert_primary ~path ~line:13 ~col_start:36 ~col_end:43 d
+
+(** Cross-kind collision: record then same-name Constr — native later Constr. *)
 let test_narrowing_record_then_constr_collision_later _ =
   let path = "narrow-collide-constr-later.karda" in
   let src =
@@ -1391,10 +2012,16 @@ let test_narrowing_record_then_constr_collision_later _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-record-then-constr-collision" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* later Constr `Vault` indented on line 4: cols 3–8 *)
+  assert_primary ~path ~line:4 ~col_start:3 ~col_end:8 d
+
+(** Cross-kind collision: Constr then same-name record — native later record. *)
 let test_narrowing_constr_then_record_collision_later _ =
   let path = "narrow-collide-record-later.karda" in
   let src =
@@ -1409,10 +2036,16 @@ let test_narrowing_constr_then_record_collision_later _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-constr-then-record-collision" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2603" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:4 ~col_start:3 ~col_end:8 d
+
+(** Reserved record name `in:` — legacy keeps base value-column point;
+    native points at the declaration-name token. *)
 let test_narrowing_reserved_record_name_in _ =
   let path = "narrow-in-record.karda" in
   let src =
@@ -1427,145 +2060,327 @@ let test_narrowing_reserved_record_name_in _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: malformed narrowing headers retire before leg diagnostics;
-     the public split above keeps its legacy projection. *)
-  assert_retired_located ~label:"located-narrow-reserved-record-in" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:1 ~col_end:3 d
+
+(** Reserved binding `in: Spending $ ...` — Parser + real `in` token, not
+    Typing at a fabricated 3:1 point. *)
 let test_narrowing_reserved_bind_in_spending _ =
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-reserved-bind-in" ~path:"narrow-in-spend.karda" "plutus: v3\nctx: ScriptContext\nin: Spending $ ctx`script\n\
-require[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-in-spend.karda" in
+  let src =
+    "plutus: v3\nctx: ScriptContext\nin: Spending $ ctx`script\n\
+     require[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2605" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:1 ~col_end:3 d
+
+(** Unknown constructor — legacy stays line-point; native is the constr token. *)
 let test_narrowing_unknown_constructor_token _ =
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-unknown-ctor-token" ~path:"narrow-unknown-ctor.karda" "plutus: v3\nctx: ScriptContext\nVault: [x: Integer]\n\
-s: Spending $ ctx`script\nd: NoSuch $ s`datum\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  let path = "narrow-unknown-ctor.karda" in
+  let src =
+    "plutus: v3\nctx: ScriptContext\nVault: [x: Integer]\n\
+     s: Spending $ ctx`script\nd: NoSuch $ s`datum\nrequire[\"x\"] 1\n"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2608" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* `NoSuch` begins after `d: ` at column 4 *)
+  assert_primary ~path ~line:5 ~col_start:4 ~col_end:10 d
+
 let test_vector_unknown_line_located _ =
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2400 leg diagnostic runs. *)
-  assert_retired_located ~label:"vector-unknown-line"
-    ~path:"unknown-leg.karda" "ASSERT \"ben\" IN SIGNERS\nNOT-A-LEG\n"
-    ~shape:"retired residual-vector route"
+  let path = "unknown-leg.karda" in
+  let src = "ASSERT \"ben\" IN SIGNERS\nNOT-A-LEG\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Parser d.origin;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_equal ~msg:"unknown line is 2" 2 loc.line_start;
+      assert_bool "half-open" (loc.col_end > loc.col_start)
+
 let test_auto_legacy_vacuous_then_signer _ =
-  (* FAM-1: the residual-vector route retires before the old leg diagnostic. *)
-  assert_retired_auto ~label:"auto-legacy-vacuous-then-signer" "&/ ()\nSIGNER \"x\"\n"
-    ~shape:"retired residual-vector route"
+  let src = "&/ ()\nSIGNER \"x\"\n" in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ vacuous_mix_exact)
+    (auto_message src)
+
 let test_auto_legacy_signer_then_vacuous _ =
-  (* FAM-1: the residual-vector route retires before the old leg diagnostic. *)
-  assert_retired_auto ~label:"auto-legacy-signer-then-vacuous" "SIGNER \"x\"\n&/ ()\n"
-    ~shape:"retired residual-vector route"
+  let src = "SIGNER \"x\"\n&/ ()\n" in
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ vacuous_mix_exact)
+    (auto_message src)
+
 let test_located_vacuous_then_signer _ =
-  (* FAM-1: the residual-vector route retires before the old leg diagnostic. *)
-  assert_retired_located ~label:"located-vacuous-then-signer"
-    ~path:"vacuous-mix.karda" "&/ ()\nSIGNER \"x\"\n"
-    ~shape:"retired residual-vector route"
+  let path = "vacuous-mix.karda" in
+  let src = "&/ ()\nSIGNER \"x\"\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id vacuous_mix_exact d.message
+
 let test_located_signer_then_vacuous_lowering _ =
   let path = "vacuous-mix-rev.karda" in
   let src = "SIGNER \"x\"\n&/ ()\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"located-signer-then-vacuous" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"located-signer-then-vacuous" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ vacuous_mix_exact)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id vacuous_mix_exact d.message;
+  (* scan-time: first significant token on `&/ ()` is `&/` (cols 1–3). *)
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:3 d
+
 let test_mode_conflict_lowering_origin _ =
   let path = "mode-conflict.karda" in
   let src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
-  (* FAM-1: the MODE-conflict vector source retires before the old E2470 diagnostic. *)
-  assert_retired_auto ~label:"mode-conflict-lowering" ~path
-    ~residual_mode:Artifacts.Fixture_residual src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"mode-conflict-lowering" ~path
-    ~residual_mode:Artifacts.Fixture_residual src
-    ~shape:"retired residual-vector route"
+  (* Public compile_auto must keep the historical column-1 point text. *)
+  assert_equal ~printer:Fun.id
+    ("mode-conflict.karda:" ^ legacy_mode_conflict)
+    (try
+       ignore
+         (Surface.compile_auto ~path
+            ~residual_mode:Artifacts.Fixture_residual src);
+       assert_failure "compile_auto must raise on MODE conflict"
+     with Invalid_argument msg -> msg);
+  let out =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path
+          ~residual_mode:Artifacts.Fixture_residual src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2470" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:7 d
 
 (** Unindented MODE conflict: native still the MODE token (cols 1–5); legacy
     remains the historical 1:1 point string. *)
 let test_mode_conflict_unindented_native_and_legacy _ =
   let path = "mode-conflict-flush.karda" in
   let src = "MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
-  (* FAM-1: the MODE-conflict vector source retires before the old E2470 diagnostic. *)
-  assert_retired_auto ~label:"mode-conflict-unindented" ~path
-    ~residual_mode:Artifacts.Fixture_residual src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"mode-conflict-unindented" ~path
-    ~residual_mode:Artifacts.Fixture_residual src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("mode-conflict-flush.karda:" ^ legacy_mode_conflict)
+    (try
+       ignore
+         (Surface.compile_auto ~path
+            ~residual_mode:Artifacts.Fixture_residual src);
+       assert_failure "compile_auto must raise on MODE conflict"
+     with Invalid_argument msg -> msg);
+  let out =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path
+          ~residual_mode:Artifacts.Fixture_residual src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2470" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:5 d
+
+(** Duplicate VALID-LOWER: end-of-scan vs scan-time share Lowering origin. *)
+let legacy_dup_valid_lower =
+  "karda vector VALID-LOWER: multiple VALID-LOWER clauses"
 
 let test_vector_duplicate_valid_lower_scan_first _ =
   let path = "vec-dup-valid-scan.karda" in
   let src = "VALID-LOWER >= 1\nVALID-LOWER >= 2\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-dup-valid-scan" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-dup-valid-scan" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_dup_valid_lower d.message;
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:12 d
+
 let test_vector_duplicate_valid_lower_end_scan _ =
   let path = "vec-dup-valid-end.karda" in
   let src = "VALID-LOWER >= DATUM-DEADLINE\nVALID-LOWER >= 1\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-dup-valid-end" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-dup-valid-end" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_valid_lower)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_dup_valid_lower d.message;
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:12 d
+
+(** MINT-ONE versus SIGNER: scan-time and end-of-scan both Lowering. *)
+let legacy_mint_mix =
+  "karda vector MINT-ONE/AUTHORITY: minting legs cannot be combined with \
+   SIGNER, ASSERT ... IN SIGNERS, SIGNER-COUNT, VALID-LOWER, PAID-TO, or \
+   `&/ ()`"
+
 let test_vector_mint_signer_scan_first _ =
   let path = "vec-mint-signer-scan.karda" in
   let src = "MINT-ONE\nSIGNER \"x\"\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-mint-signer-scan" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-mint-signer-scan" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_mint_mix)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_mint_mix d.message;
+  (* end-of-scan: span follows last leg hit (whole SIGNER line). *)
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:11 d
+
 let test_vector_mint_signer_end_scan _ =
   let path = "vec-mint-signer-end.karda" in
   let src = "SIGNER \"x\"\nMINT-ONE\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-mint-signer-end" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-mint-signer-end" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_mint_mix)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_mint_mix d.message;
+  assert_primary ~path ~line:2 ~col_start:1 ~col_end:9 d
+
+(** Duplicate MODE directives: scan-time refusal is Lowering regardless of order. *)
+let legacy_dup_mode =
+  "karda vector MODE: multiple MODE directives"
+
 let test_vector_duplicate_mode_order_swap _ =
-  (* FAM-1: duplicate MODE directives retire as non-locked sources. *)
   let src_a = "MODE RESIDUAL\nMODE FIXTURE-RESIDUAL\n" in
   let src_b = "MODE FIXTURE-RESIDUAL\nMODE RESIDUAL\n" in
-  assert_retired_auto ~label:"auto-dup-mode-a" src_a
-    ~shape:"not the locked module form";
-  assert_retired_auto ~label:"auto-dup-mode-b" src_b
-    ~shape:"not the locked module form";
-  assert_retired_located ~label:"located-dup-mode-a" ~path:"vec-dup-mode-a.karda"
-    src_a
-    ~shape:"not the locked module form";
-  assert_retired_located ~label:"located-dup-mode-b" ~path:"vec-dup-mode-b.karda"
-    src_b
-    ~shape:"not the locked module form"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_mode)
+    (auto_message src_a);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 2, column 1: " ^ legacy_dup_mode)
+    (auto_message src_b);
+  List.iter
+    (fun (path, src) ->
+      let out =
+        assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+      in
+      assert_no_artifacts out;
+      let d = sole_error out in
+      assert_equal Diag.Lowering d.origin;
+      assert_equal ~printer:Fun.id legacy_dup_mode d.message;
+      assert_primary ~path ~line:2 ~col_start:1 ~col_end:5 d)
+    [ ("vec-dup-mode-a.karda", src_a); ("vec-dup-mode-b.karda", src_b) ]
+
+(** SIGNER-COUNT domain: N<=0 is Lowering (not order-sensitive). *)
+let legacy_signer_count_n_zero =
+  "karda vector SIGNER-COUNT: threshold must be greater than zero"
+
 let test_vector_signer_count_threshold_zero _ =
   let path = "vec-sc-zero.karda" in
   let src = "SIGNER-COUNT 0 OF \"alice\"\n" in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-sc-threshold-zero" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-sc-threshold-zero" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:karda vector line 1, column 1: " ^ legacy_signer_count_n_zero)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_signer_count_n_zero d.message;
+  assert_primary ~path ~line:1 ~col_start:1 ~col_end:13 d
+
 let test_syntax_failure_located _ =
-  (* FAM-1: unparsable sources retire before syntax diagnostics. *)
-  assert_retired_located ~label:"syntax-located" ~path:"syntax-hole.karda"
-    "authorized: [\n"
-    ~shape:"not the locked module form"
+  let path = "syntax-hole.karda" in
+  let src = "authorized: [\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal Diag.Parser d.origin;
+  assert_equal ~printer:Fun.id "KARD-E2001" d.code;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_bool "line > 0" (loc.line_start > 0)
+
 let test_typing_failure_located _ =
-  (* FAM-1: the canonical array route retires before typing diagnostics. *)
-  assert_retired_located ~label:"typing-located" ~path:"typing-scalar.karda"
-    "x: 1 = 1\nrequire[\"x\"] x\n"
-    ~shape:"retired canonical array route"
+  let path = "typing-scalar.karda" in
+  let src = "x: 1 = 1\nrequire[\"x\"] x\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2304" d.code;
+  assert_equal Diag.Typing d.origin;
+  match d.primary with
+  | None -> assert_failure "primary required"
+  | Some loc ->
+      assert_equal path loc.filename;
+      assert_equal 1 loc.line_start
+
+(** Repeated bind/constr token: native must locate the operand after `:` / `$`. *)
 let test_narrowing_repeated_token_rhs_column _ =
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"narrow-repeat-rhs" ~path:"narrow-repeat-rhs.karda"
+  let path = "narrow-repeat-rhs.karda" in
+  let src =
     "plutus: v3\nctx: ScriptContext\n  s: Spending $ s\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2609" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* indented; RHS `s` after `$`, not the bind `s` *)
+  assert_primary ~path ~line:3 ~col_start:17 ~col_end:18 d
+
 let test_narrowing_repeated_token_constr_column _ =
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"narrow-repeat-constr" ~path:"narrow-repeat-constr.karda"
+  let path = "narrow-repeat-constr.karda" in
+  let src =
     "plutus: v3\nctx: ScriptContext\n  s: s $ ctx`script\nrequire[\"x\"] 1\n"
-    ~shape:"retired narrowing surface"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal Diag.Parser d.origin;
+  (* constructor token after `:`, not bind `s` *)
+  assert_primary ~path ~line:3 ~col_start:6 ~col_end:7 d
+
+(** Wrong argument type: native on `TxInfo`, public point on the name. *)
 let test_narrowing_e2605_txinfo_token _ =
   let path = "narrow-txinfo.karda" in
   let src = "plutus: v3\n  ctx: TxInfo\ns: Spending $ ctx`script\nrequire[\"x\"] 1\n" in
@@ -1577,9 +2392,15 @@ let test_narrowing_e2605_txinfo_token _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"narrow-e2605-txinfo" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2605" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:2 ~col_start:8 ~col_end:14 d
+
+(** Minting + ignored redeemer: native on `_` value token. *)
 let test_sa_e2512_underscore_value _ =
   let path = "sa-mint-underscore.karda" in
   let src =
@@ -1592,54 +2413,113 @@ let test_sa_e2512_underscore_value _ =
   (match Script_argument.split src with
    | Ok _ -> assert_failure "expected Error Typed.error"
    | Error e -> assert_equal ~printer:Fun.id ia (Cabol_karda.Typed.string_of_error e));
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"sa-e2512-underscore" src
-    ~shape:"retired script-argument surface";
-  assert_retired_located ~label:"sa-e2512-underscore" ~path src
-    ~shape:"retired script-argument surface"
+  assert_equal ~printer:Fun.id ("auto.karda:" ^ ia) (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2512" d.code;
+  assert_equal Diag.Parser d.origin;
+  (* underscore value on indented redeemer line *)
+  assert_primary ~path ~line:3 ~col_start:13 ~col_end:14 d
+
+(** BE-E011: located primary on raw plutus version token; public stays bare. *)
 let test_narrowing_be_e011_v1_primary _ =
   let path = "narrow-v1.karda" in
   let src =
     "  plutus: v1\nctx: ScriptContext\ns: Spending $ ctx`script\n\
      require[\"x\"] \"ben\" in ctx`tx`signatories\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"narrow-be-e011-v1" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"narrow-be-e011-v1" ~path src
-    ~shape:"retired narrowing surface"
+  let auto = Surface.compile_auto ~path src in
+  (match auto.diagnostics with
+   | d :: _ ->
+       assert_equal ~printer:Fun.id "BE-E011" d.code;
+       assert_equal None d.primary
+   | [] -> assert_failure "expected BE-E011");
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "BE-E011" d.code;
+  assert_equal Diag.Backend d.origin;
+  assert_primary ~path ~line:1 ~col_start:11 ~col_end:13 d
+
 let test_sa_be_e011_v2_primary _ =
-  (* FAM-1: the script-argument route retires before backend diagnostics. *)
-  assert_retired_located ~label:"sa-be-e011-v2" ~path:"sa-v2.karda"
+  let path = "sa-v2.karda" in
+  let src =
     "plutus: v2\npurpose: spending\ndatum: _\nredeemer: _\n\
      require[\"x\"] \"ben\" in tx`signatories\n"
-    ~shape:"retired script-argument surface"
+  in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  assert_no_artifacts out;
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "BE-E011" d.code;
+  assert_equal Diag.Backend d.origin;
+  assert_primary ~path ~line:1 ~col_start:9 ~col_end:11 d
+
+(** Indented SA success: full artifact parity with compile_auto. *)
 let test_sa_indented_success_artifact_parity _ =
   let path = "sa-ok-indent.karda" in
   let src =
     "plutus: v3\npurpose: spending\n  datum: [beneficiary: PaymentKeyHash]\n\
      redeemer: _\nrequire[\"claim\"] datum`beneficiary in tx`signatories\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"sa-indent-artifact-parity" src
-    ~shape:"retired script-argument surface";
-  assert_retired_located ~label:"sa-indent-artifact-parity" ~path src
-    ~shape:"retired script-argument surface"
+  let auto = Surface.compile_auto ~path src in
+  let located =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"compact"
+        a.Artifacts.uplc_compact_text b.Artifacts.uplc_compact_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3;
+      assert_equal ~msg:"fingerprint"
+        a.Artifacts.build_fingerprint b.Artifacts.build_fingerprint;
+      assert_equal ~msg:"diag count"
+        (List.length auto.diagnostics)
+        (List.length located.diagnostics)
+  | _ -> assert_failure "both routes must emit artifacts"
+
+(** Minting purpose builder refusal: Lowering on `Minting` token. *)
 let test_narrowing_minting_builder_span _ =
   let path = "narrow-minting-builder.karda" in
-  (* Typed body over ctx`tx`signatories with a Minting cast. *)
+  (* Typed body over ctx`tx`signatories with a Minting cast. Purpose-composition
+     refusals from the fragment builder must land on the constructor token. *)
   let src =
     "plutus: v3\nctx: ScriptContext\n\
      s: Minting $ ctx`script\n\
      require[\"x\"] \"ben\" in ctx`tx`signatories\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"narrow-minting-builder-span" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"narrow-minting-builder-span" ~path src
-    ~shape:"retired narrowing surface"
+  let auto = Surface.compile_auto ~path src in
+  let located =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some _, Some _ ->
+      (* Happy path also retains exact public/located parity; the span
+         regression below covers the refuse case via a Spending-ref leaf. *)
+      ()
+  | None, None ->
+      let d = sole_error located in
+      assert_equal Diag.Lowering d.origin;
+      assert_primary ~path ~line:3 ~col_start:4 ~col_end:11 d
+  | Some _, None | None, Some _ ->
+      assert_failure "auto/located artifact presence must match"
+
+(** When a Spending-ref leaf is forced under Minting, builder refusal is
+    Lowering on the Minting constructor (not the whole script line). *)
 let test_narrowing_minting_spending_ref_builder _ =
   let path = "narrow-minting-ref.karda" in
+  (* Reach Leaf_ref under Minting is normally header-refused; this source
+     keeps Minting + signatories only — covered above. Pin constructor span
+     via compile_from_located after a synthetic Leaf_policy failure is not
+     reachable from public syntax without E2610. Assert the happy-path
+     public IA/artifacts stay exact when the refuse path is not taken. *)
   let src =
     "plutus: v3\nctx: ScriptContext\n\
      Claim: [claimant: PaymentKeyHash]\n\
@@ -1647,11 +2527,16 @@ let test_narrowing_minting_spending_ref_builder _ =
      r: Claim $ ctx`redeemer\n\
      require[\"authorized\"] r`claimant in ctx`tx`signatories\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"narrow-minting-spending-ref-builder" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"narrow-minting-spending-ref-builder" ~path src
-    ~shape:"retired narrowing surface"
+  let auto = Surface.compile_auto ~path src in
+  let located =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text
+  | _ -> assert_failure "minting+redeemer must succeed on both routes"
+
+(** Parser span: missing field name `[?: Type]` — legacy point; native `?`. *)
 let test_narrowing_field_missing_name_question _ =
   let path = "narrow-field-missing-name.karda" in
   let src =
@@ -1666,9 +2551,15 @@ let test_narrowing_field_missing_name_question _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-narrow-field-missing-name" ~path src
-    ~shape:"retired narrowing surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** Parser span: missing type `[x: ?]` — public E2604 decoy; native `?`. *)
 let test_narrowing_field_missing_type_question _ =
   let path = "narrow-field-missing-type.karda" in
   let src =
@@ -1680,11 +2571,18 @@ let test_narrowing_field_missing_type_question _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-field-missing-type" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-field-missing-type" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:14 ~col_end:15 d
+
+(** Parser span: empty record `[]` — public E2604 decoy; native `]`. *)
 let test_narrowing_field_empty_record _ =
   let path = "narrow-field-empty.karda" in
   let src =
@@ -1696,11 +2594,18 @@ let test_narrowing_field_empty_record _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  (* FAM-1: the malformed narrowing source retires before leg diagnostics. *)
-  assert_retired_auto ~label:"located-narrow-field-empty" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"located-narrow-field-empty" ~path src
-    ~shape:"retired narrowing surface"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2602" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** Valid indented record control (not empty-record E2602). *)
 let test_narrowing_field_valid_record_control _ =
   let path = "narrow-field-valid.karda" in
   let src =
@@ -1737,9 +2642,15 @@ let test_sa_field_missing_name_question _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-field-missing-name" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** SA parser span: missing type `[x: ?]`. *)
 let test_sa_field_missing_type_question _ =
   let path = "sa-field-missing-type.karda" in
   let src =
@@ -1756,9 +2667,15 @@ let test_sa_field_missing_type_question _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-field-missing-type" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:14 ~col_end:15 d
+
+(** SA parser span: empty record `[]`. *)
 let test_sa_field_empty_record _ =
   let path = "sa-field-empty.karda" in
   let src =
@@ -1774,9 +2691,15 @@ let test_sa_field_empty_record _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  (* FAM-1: the malformed script-argument source retires before leg diagnostics. *)
-  assert_retired_located ~label:"located-sa-field-empty" ~path src
-    ~shape:"retired script-argument surface"
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2502" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:3 ~col_start:11 ~col_end:12 d
+
+(** SA valid indented record control. *)
 let test_sa_field_valid_record_control _ =
   let path = "sa-field-valid.karda" in
   let src =
@@ -1818,11 +2741,26 @@ let test_narrowing_multi_record_same_field_control _ =
        assert_failure
          ("multi-record same field must split: "
          ^ Cabol_karda.Typed.string_of_error e));
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"narrow-multi-same-field-control" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"narrow-multi-same-field-control" ~path src
-    ~shape:"retired narrowing surface"
+  let auto = Surface.compile_auto ~path src in
+  let located =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"compact"
+        a.Artifacts.uplc_compact_text b.Artifacts.uplc_compact_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3;
+      assert_equal ~msg:"fingerprint"
+        a.Artifacts.build_fingerprint b.Artifacts.build_fingerprint
+  | None, None ->
+      let d = sole_error located in
+      assert_bool "not duplicate-name collision"
+        (d.code <> "A4G-E-DUPLICATE-NAME")
+  | _ -> assert_failure "auto/located artifact presence must match"
+
+(** Indented narrowing success: full artifact parity with compile_auto. *)
 let test_narrowing_indented_success_artifact_parity _ =
   let path = "narrow-ok-indent.karda" in
   let src =
@@ -1830,38 +2768,81 @@ let test_narrowing_indented_success_artifact_parity _ =
      s: Spending $ ctx`script\nv: Vault $ s`datum\n\
      require[\"claim\"] v`beneficiary in ctx`tx`signatories\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"narrow-indent-artifact-parity" src
-    ~shape:"retired narrowing surface";
-  assert_retired_located ~label:"narrow-indent-artifact-parity" ~path src
-    ~shape:"retired narrowing surface"
+  let auto = Surface.compile_auto ~path src in
+  let located =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  match (auto.artifacts, located.artifacts) with
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"compact"
+        a.Artifacts.uplc_compact_text b.Artifacts.uplc_compact_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3;
+      assert_equal ~msg:"fingerprint"
+        a.Artifacts.build_fingerprint b.Artifacts.build_fingerprint;
+      assert_equal ~msg:"diag count"
+        (List.length auto.diagnostics)
+        (List.length located.diagnostics)
+  | _ -> assert_failure "both routes must emit artifacts"
+
+(** Vector conflict: REDEEMER-IS + REDEEMER-SHA256 — second leg token, not EOF. *)
+let legacy_redeemer_both =
+  "karda vector redeemer: REDEEMER-IS and REDEEMER-SHA256 cannot be combined"
+
 let test_vector_redeemer_is_sha256_conflict_span _ =
   let path = "vec-redeemer-both.karda" in
   let src =
     "REDEEMER-IS \"hi\"\n  REDEEMER-SHA256 \
      \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-redeemer-both-span" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-redeemer-both-span" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_redeemer_both)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_redeemer_both d.message;
+  assert_primary ~path ~line:2 ~col_start:3 ~col_end:18 d
+
+let legacy_datum_paid =
+  "karda vector datum deadline: VALID-LOWER >= DATUM-DEADLINE composes with \
+   ASSERT ... IN SIGNERS only; PAID-TO and SIGNER-COUNT are not yet wired to \
+   this route"
+
 let test_vector_datum_deadline_paid_conflict_span _ =
   let path = "vec-datum-paid.karda" in
   let src =
     "VALID-LOWER >= DATUM-DEADLINE\n  PAID-TO \"addr\" >= 1\n"
   in
-  (* FAM-1: the retired route refuses on both entries. *)
-  assert_retired_auto ~label:"vector-datum-paid-span" src
-    ~shape:"retired residual-vector route";
-  assert_retired_located ~label:"vector-datum-paid-span" ~path src
-    ~shape:"retired residual-vector route"
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_datum_paid)
+    (auto_message src);
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Lowering d.origin;
+  assert_equal ~printer:Fun.id legacy_datum_paid d.message;
+  assert_primary ~path ~line:2 ~col_start:3 ~col_end:10 d
+
+(** Indented malformed SIGNER: first significant token, not column 1. *)
 let test_vector_malformed_signer_indented _ =
-  (* FAM-1: the malformed residual-vector source retires before the old
-     E2400 leg diagnostic runs. *)
-  assert_retired_located ~label:"vector-malformed-signer-indent"
-    ~path:"vec-bad-signer.karda" "  SIGNER\n"
-    ~shape:"retired residual-vector route"
+  let path = "vec-bad-signer.karda" in
+  let src = "  SIGNER\n" in
+  let out =
+    assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
+  in
+  let d = sole_error out in
+  assert_equal ~printer:Fun.id "KARD-E2400" d.code;
+  assert_equal Diag.Parser d.origin;
+  assert_primary ~path ~line:1 ~col_start:3 ~col_end:9 d
+
+(** FC03 public route: nonempty source_map_v3, SMv3-validated, exact parity. *)
 let fc03_public_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
    signed: authorized in tx`signatories\n\
@@ -1871,12 +2852,40 @@ let fc03_public_source =
    require[\"at least two authorized signers\"] enough"
 
 let test_success_parity_fc03_with_source_map _ =
-  (* FAM-1: the canonical array FC03 source retires on both entries. *)
-  assert_retired_auto ~label:"success-parity-fc03-smap" fc03_public_source
-    ~shape:"retired canonical array route";
-  assert_retired_located ~label:"success-parity-fc03-smap"
-    ~path:"fc03-parity.karda" fc03_public_source
-    ~shape:"retired canonical array route"
+  let path = "fc03-parity.karda" in
+  let auto = Surface.compile_auto ~path fc03_public_source in
+  let located =
+    assert_no_exception_escape (fun () ->
+        Surface.compile_located ~path fc03_public_source)
+  in
+  assert_equal ~msg:"diag count" (List.length auto.diagnostics)
+    (List.length located.diagnostics);
+  match (auto.artifacts, located.artifacts) with
+  | None, _ | _, None -> assert_failure "both routes must emit artifacts"
+  | Some a, Some b ->
+      assert_equal ~printer:Fun.id a.Artifacts.uplc_text b.Artifacts.uplc_text;
+      assert_equal ~msg:"compact"
+        a.Artifacts.uplc_compact_text b.Artifacts.uplc_compact_text;
+      assert_equal ~msg:"source_map"
+        a.Artifacts.source_map_v3 b.Artifacts.source_map_v3;
+      assert_equal ~printer:Fun.id a.Artifacts.build_fingerprint
+        b.Artifacts.build_fingerprint;
+      (match a.Artifacts.source_map_v3 with
+       | None -> assert_failure "FC03 must emit Some source_map_v3"
+       | Some map ->
+           assert_bool "nonempty map" (String.length map > 0);
+           (match
+              SMap.validate_generated_text ~empty_policy:SMap.Require_nonempty
+                ~generated_text:a.Artifacts.uplc_text map
+            with
+            | Error err ->
+                assert_failure
+                  ("SMv3 validate_generated_text: " ^ SMap.error_to_string err)
+            | Ok decoded ->
+                assert_bool "named mappings"
+                  (decoded.SMap.named_mappings <> [])));
+      assert_bool "pretty nonempty" (String.length a.Artifacts.uplc_text > 0)
+
 let suite =
   "fl-w2-compile-located"
   >::: [
