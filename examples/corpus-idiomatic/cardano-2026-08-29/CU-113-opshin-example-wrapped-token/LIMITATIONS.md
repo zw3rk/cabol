@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: Parse not run — interlock I-6 reserves co
 - Parse gate not run by this lane (controller verifies); shell mirrors accepted route-register shell-4 forms (CU-084:48-54, CU-104:57-63, CU-201:31-39)
 
 Lane uncertainties for the reviewer: Two judgment calls for the controller/reviewer: (1) which leg of the dual-purpose source to render - I chose spending because the source's own build command is `opshin build spending` (:66) and the spending leg owns the address whose credential hash is the policy id (:33-39); the minting leg is disclosed as the dropped alternative (PAS-20) and per-unit cross-language reconciliation is controller-owned. (2) Parse gate not run: lanes are barred from running parsers/builds (controller verifies); the shell is the exact accepted shell-4 form, so route-register parse is expected but unverified here.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-113-opshin-example-wrapped-token agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

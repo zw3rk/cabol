@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: Parse/build verification is the controller'
 - Header reviewer left literal 'queued' per PAS-21(1); reviewer identity filled only by the controller after senior review.
 
 Lane uncertainties for the reviewer: Subject choice (PAS-20): sibling-language lanes may instead instantiate a validator; controller reconciles per unit — the header discloses the dropped relocation alternative. Posture: the whole module is inexpressible, so PAS-19 defers the rung to review; artifact carries the cross-repo (Anastasia-Labs/aiken-design-patterns) precedent bare accept, documented fail-open, with the net-relation sentence (neither stronger nor weaker vs the module itself, which defines no acceptance relation; strictly weaker vs any validator calling these functions and rejecting on false). Parse gate NOT run by this lane (ask forbids parsers/builds; L-4): body uses only route-register shell tokens (verified by grep, 0 stray tokens) and is expected to parse — controller verifies per A5/A6. Poly.scala (sha256 2714df48…, same pinned commit) was read as dependency evidence for prose only; it is not the pinned unit source.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-230-scalus-bilinear-accumulators agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

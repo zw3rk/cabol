@@ -39,6 +39,7 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 - Source has no signers, deadlines, amounts, hash literals, or mint logic; none added (A7).
 
 Lane uncertainties for the reviewer: Purpose/subject judgment: the source declares no validator or purpose; I followed the CU-089 same-repo precedent (purpose none, clauseless shell) because exports split 2/2 between consumer-side helpers (characteristically spending validators) and withdrawal-side wrappers, and `rewarding` is unspellable (PAS-15(13)). The parallel AdaBasic lane's sibling artifact (CU-085-merkleized-validator.abas, written during this ask, not touched by me) chose `purpose spending` with the same no-policy body — both readings are precedented (CU-084/086 vs CU-089); per PAS-20 the controller reconciles subjects per unit, and my header records the dropped spending alternative with its reason. Parse gate not run (lane law: no parsers/compilers in this lane); shell-1 forms are route-register and expected to parse.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-085-merkleized-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

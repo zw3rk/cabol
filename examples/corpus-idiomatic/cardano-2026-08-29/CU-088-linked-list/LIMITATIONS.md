@@ -42,6 +42,7 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
 - Parse gate not run (lane-forbidden); shell 1 is route-register per PAS-17(1) and expected to parse — controller verifies.
 
 Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting' (census-established combined token, CU-061 precedent) with CU-085's clauseless-library treatment, because the module's exports span both consumer purposes by its own design; a reviewer could prefer CU-085's plain 'none' or CU-084's 'spending' (its two spend-side helpers) — the header states the full rationale. CU-085/CU-087 are same-wave W4 siblings (reviewer queued), not accepted prior-wave artifacts; where this artifact goes beyond accepted W1/pilot precedent (CU-084/086/061) it follows CU-085's written rationale, which itself cites the accepted units. Parse gate not run (lanes are forbidden to run parsers; controller verifies): shell 1 is a route-register shell expected to parse per the style guide's parse-gate note.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-088-linked-list agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

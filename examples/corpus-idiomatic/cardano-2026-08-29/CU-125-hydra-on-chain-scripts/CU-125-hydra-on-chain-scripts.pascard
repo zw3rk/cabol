@@ -33,15 +33,24 @@
     locked record can declare Bytes, Data, and list-of-Data and still
     fails the checked datum leg. Parse, check, and compile are
     separate: this artifact's recorded refusal is the parse of the
-    canonical datum below. *)
-
+    canonical datum below.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-125-hydra-on-chain-scripts
+    (pinned pluc, default and -O1).
+*)
 program HydraOnChainScripts;
-params Context
-purpose spending
-type DepositDatum record
-  headId: ByteArray;
-  deadline: Integer;
-  commits: List;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
 end.
