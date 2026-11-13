@@ -6346,10 +6346,13 @@ let test_abas_id_03_structural_errors _ =
   in
   a2a_assert_error ~label:"empty ELSE" ~filename:"structure.abas" ~line:4
     ~column:1 ~code:"ABAS-E2101" empty_else;
+  (* LD-A4 (lane 89): ELSE is optional — the no-ELSE block parses;
+     the trailing ACCEPT terminates the PROGRAM body. *)
+  ignore
+    (a2a_parse ~filename:"structure.abas"
+        "PROGRAM E\nIF TRUE THEN\nACCEPT\nEND IF\nACCEPT\n" : Syntax_ast.program);
   let malformed_sources =
     [
-      ("missing ELSE",
-        "PROGRAM E\nIF TRUE THEN\nACCEPT\nEND IF\n");
       ("missing END IF",
         "PROGRAM E\nIF TRUE THEN\nACCEPT\nELSE\nREJECT \"no\"\n");
       ("missing END SELECT",

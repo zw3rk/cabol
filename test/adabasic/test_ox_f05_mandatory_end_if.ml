@@ -269,6 +269,111 @@ ACCEPT|}
   let reparsed = parse formatted in
   assert_equal formatted (A.Syntax_format.format reparsed)
 
+(* LD-A4 (lane 89): ELSE is optional; END IF stays mandatory. An omitted
+   ELSE is an empty else arm — execution continues after END IF. *)
+
+let test_optional_else_parses_checks_and_roundtrips _ =
+  let program =
+    parse
+      {|PROGRAM NoElse
+IF TRUE THEN
+REQUIRE TRUE
+END IF
+ACCEPT|}
+  in
+  (match program.items with
+   | [ A.Syntax_ast.Statement statement; A.Syntax_ast.Statement _ ] ->
+       (match statement.node with
+        | A.Syntax_ast.If (_, then_block, else_block) ->
+            assert_equal 1 (List.length then_block.items);
+            assert_equal [] else_block.items
+        | _ -> assert_failure "expected IF")
+   | _ -> assert_failure "expected IF then ACCEPT");
+  (match
+     A.Basic_check.check_source ~filename
+       {|PROGRAM NoElseCheck
+DIM X AS INTEGER
+IF TRUE THEN
+X = 1
+END IF
+ACCEPT|}
+   with
+   | Ok _ -> ()
+   | Error error -> assert_failure (A.Syntax.error_to_string error));
+  let formatted = A.Syntax_format.format program in
+  assert_bool "formatter emits no ELSE for an omitted ELSE"
+    (not (contains formatted "ELSE"));
+  assert_equal formatted (A.Syntax_format.format (parse formatted))
+
+let test_no_else_continues_after_end_if _ =
+  (* X is assigned only on the THEN path; after END IF it is not
+     definitely assigned, so REQUIRE X is use-before-assign. *)
+  (match
+     A.Basic_check.check_source ~filename
+       {|PROGRAM NoElseFlow
+DIM X AS INTEGER
+IF TRUE THEN
+X = 1
+END IF
+REQUIRE X = 1
+ACCEPT|}
+   with
+   | Ok _ -> assert_failure "omitted ELSE must not definitely assign"
+   | Error error ->
+       assert_equal ~msg:"no-ELSE use-before-assign code" "ABAS-E2205"
+         error.code);
+  (* The explicit-ELSE twin assigning on both paths still checks. *)
+  (match
+     A.Basic_check.check_source ~filename
+       {|PROGRAM BothBranchesFlow
+DIM X AS INTEGER
+IF TRUE THEN
+X = 1
+ELSE
+X = 2
+END IF
+REQUIRE X = 1
+ACCEPT|}
+   with
+   | Ok _ -> ()
+   | Error error -> assert_failure (A.Syntax.error_to_string error))
+
+let test_missing_end_if_without_else_still_refused _ =
+  (* EOF after a non-terminal arm: END IF is still mandatory. *)
+  (match
+     A.Syntax_parser.parse ~filename
+       "PROGRAM MissingEndIf\nIF TRUE THEN\nREQUIRE TRUE\nACCEPT"
+   with
+   | Ok _ -> assert_failure "missing END IF parsed without ELSE"
+   | Error error ->
+       assert_equal ~msg:"no-ELSE missing END IF code" A.Syntax_parser.malformed
+         error.code;
+       assert_equal ~msg:"no-ELSE missing END IF message" "IF requires END IF"
+         error.message);
+  (* A mismatched terminator names the missing END IF and the optional ELSE. *)
+  (match
+     A.Syntax_parser.parse ~filename
+       "PROGRAM MissingEndIf\nIF TRUE THEN\nREQUIRE TRUE\nEND SELECT\n"
+   with
+   | Ok _ -> assert_failure "mismatched terminator parsed without ELSE"
+   | Error error ->
+       assert_equal ~msg:"no-ELSE mismatched terminator code"
+         A.Syntax_parser.malformed error.code;
+       assert_equal ~msg:"no-ELSE mismatched terminator message"
+         "IF requires END IF (ELSE is optional)" error.message;
+       assert_equal ~msg:"no-ELSE mismatched terminator line" 4
+         error.span.start.line)
+
+let test_empty_then_without_else_still_refused _ =
+  match
+    A.Syntax_parser.parse ~filename "PROGRAM EmptyThen\nIF TRUE THEN\nEND IF\nACCEPT"
+  with
+  | Ok _ -> assert_failure "empty THEN parsed without ELSE"
+  | Error error ->
+      assert_equal ~msg:"empty THEN code" A.Syntax_parser.malformed error.code;
+      assert_equal ~msg:"empty THEN message" "IF THEN requires a non-empty block"
+        error.message
+
 let suite =
   "ox-f05-mandatory-end-if" >::: [
     "inline IF at EOF requires END IF" >:: test_inline_at_eof_requires_end_if;
@@ -292,6 +397,14 @@ let suite =
     "concise IF exact spans" >:: test_concise_spans_include_real_terminator;
     "IF formatter round-trip and idempotence"
       >:: test_formatter_roundtrip_and_idempotence;
+    "optional ELSE parses checks and round-trips"
+      >:: test_optional_else_parses_checks_and_roundtrips;
+    "omitted ELSE continues after END IF"
+      >:: test_no_else_continues_after_end_if;
+    "missing END IF without ELSE refused"
+      >:: test_missing_end_if_without_else_still_refused;
+    "empty THEN without ELSE refused"
+      >:: test_empty_then_without_else_still_refused;
   ]
 
 let () = run_test_tt_main suite

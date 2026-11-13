@@ -77,9 +77,7 @@ DIM Paid AS Lovelace                            ' local accumulator
 FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8  ' bounded iteration
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
-  ELSE
-    REQUIRE TRUE
-  END IF                                        ' END IF is mandatory
+  END IF                                        ' ELSE is optional; END IF is mandatory
 NEXT Output
 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
@@ -91,8 +89,8 @@ END CONTRACT
 
 `REQUIRE` carries the policy predicates (`SIGNER_PRESENT`,
 `VALIDITY_STARTS_AT_OR_AFTER`, `OUTPUT_PAID_TO`, `TX_OUTPUT_SUM`, …); the
-body owns the semantics. `IF` requires `END IF` — the historically optional
-form was retired together with the legacy surface. `'` starts a line comment
+body owns the semantics. `IF` requires `END IF`; `ELSE` is optional — omitting it means execution
+continues after `END IF`. `'` starts a line comment
 (COBOL/BASIC style); `REM …` is also a comment.
 
 ### Retired `PROGRAM` surface
