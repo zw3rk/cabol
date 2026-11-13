@@ -49,21 +49,30 @@ let assert_error_mentions name src needle =
    validator. After the fix the line survives filtering and produces a
    located error; REM<space>… and a bare REM still comment. *)
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. The remediation subject is the REM /
+   threshold handling, not the key. *)
+let woi_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
 let i01_typo_src =
-  "PROGRAM WO-I01-Typo\n\
-   REQUIRE HAS_SIGNER \"alice\"\n\
-   REMQIRE TX_LOWER_BOUND >= 1000\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I01-Typo\n\
+     REQUIRE HAS_SIGNER \"%s\"\n\
+     REMQIRE TX_LOWER_BOUND >= 1000\n\
+     ACCEPT\n"
+    woi_hex
 
 let test_i01_typo_remqire_is_an_error _ =
   assert_error_mentions "REMQIRE typo is refused" i01_typo_src "REMQIRE"
 
 let i01_rem_src =
-  "PROGRAM WO-I01-Rem\n\
-   REM deadline check is deferred\n\
-   REM\n\
-   REQUIRE HAS_SIGNER \"alice\"\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I01-Rem\n\
+     REM deadline check is deferred\n\
+     REM\n\
+     REQUIRE HAS_SIGNER \"%s\"\n\
+     ACCEPT\n"
+    woi_hex
 
 let test_i01_rem_spellings_still_comment _ =
   assert_compiles "REM / REM<space> still comments" i01_rem_src
@@ -121,11 +130,13 @@ let test_i02_record_negative_deadline_is_an_error _ =
     i02_record_negative_deadline "must not be negative"
 
 let i02_positive_src =
-  "PROGRAM WO-I02-Positive\n\
-   REQUIRE HAS_SIGNER alice\n\
-   REQUIRE TX_LOWER_BOUND >= 1000\n\
-   REQUIRE VALUE_PAID_TO alice >= 40\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I02-Positive\n\
+     REQUIRE HAS_SIGNER %s\n\
+     REQUIRE TX_LOWER_BOUND >= 1000\n\
+     REQUIRE VALUE_PAID_TO alice >= 40\n\
+     ACCEPT\n"
+    woi_hex
 
 let test_i02_nonnegative_literals_still_compile _ =
   assert_compiles "non-negative thresholds still compile" i02_positive_src

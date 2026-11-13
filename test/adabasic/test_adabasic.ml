@@ -7029,13 +7029,17 @@ let test_w11_b_duplicate_validity_and_paid_legs _ =
     cases
 
 let test_w11_b_surface_vesting_paths _ =
+  (* Lane 89 B4 (FAM-2): vesting claim/refund keys are exact 56-hex
+     literals; signatory contexts carry the decoded bytes. *)
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let claim_src =
-    "PROGRAM Claim\nREQUIRE HAS_SIGNER beneficiary\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+    Printf.sprintf
+      "PROGRAM Claim\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+      key_ab_hex
   in
   let claim = Surface.parse_and_compile claim_src in
   let refund_src =
-    "PROGRAM Refund\nREQUIRE HAS_SIGNER custodian\nACCEPT\n"
+    Printf.sprintf "PROGRAM Refund\nREQUIRE HAS_SIGNER %s\nACCEPT\n" key_cd_hex
   in
   let refund = Surface.parse_and_compile refund_src in
   let some_artifacts label (out : Cabol_backend.Compile.compile_outcome) =
@@ -7049,12 +7053,12 @@ let test_w11_b_surface_vesting_paths _ =
     (claim_artifacts.uplc_text <> refund_artifacts.uplc_text);
   let claim_ok =
     Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ "beneficiary" ] ~validity_lower:1000
+      ~signatories:[ key_ab_bytes ] ~validity_lower:1000
       ~output_addrs:[ ("x", 1) ] fx
   in
   let claim_early =
     Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ "beneficiary" ] ~validity_lower:999
+      ~signatories:[ key_ab_bytes ] ~validity_lower:999
       ~output_addrs:[ ("x", 1) ] fx
   in
   let claim_wrong_signer =
@@ -7074,7 +7078,7 @@ let test_w11_b_surface_vesting_paths _ =
           claim_wrong_signer));
   let refund_ok =
     Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ "custodian" ] ~validity_lower:1
+      ~signatories:[ key_cd_bytes ] ~validity_lower:1
       ~output_addrs:[ ("x", 1) ] fx
   in
   let refund_wrong_signer =
