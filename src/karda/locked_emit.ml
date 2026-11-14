@@ -164,6 +164,7 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LConstrFields a
   | LCount a
   | LFirst a
+  | LField (a, _)
   | LByteLen a
   | LByteInt a
   | LSha256 a ->
@@ -1942,6 +1943,16 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LNominalField (subject, idx) ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d -> project_field ~cell:d ~idx k)
+  | LField (subject, idx) ->
+      (* 3G: positional subset projection. Same unvalidated decode as a
+         nominal read ([open_cell] with no guard: any tag, any arity at
+         least idx+1); out-of-range and non-Constr cells fault exactly
+         like the older route's per-field reads. Key lists, nominal
+         records and unnarrowed script info never reach here: the
+         checker refuses them, so the FAM-2 key walk stays the only
+         reader of signatories. *)
+      emit_as_data ~path ~env ~txinfo ~own_policy subject
+        ~k:(fun d -> project_field ~cell:d ~idx k)
   | LByteLen operand ->
       emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
         ~k:(fun xb -> prim_k C.PLengthOfByteString [ C.TVar xb ] ~k)
@@ -2092,7 +2103,7 @@ and emit_as_int ~(path : string) ~(env : lenv)
         let raw = env_var env name in
         prim_k C.PUnIData [ C.TVar raw ] ~k
       else k (env_var env name)
-  | LNominalField _ ->
+  | LNominalField _ | LField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
@@ -2119,7 +2130,7 @@ and emit_as_rawbytes ~(path : string) ~(env : lenv)
       else
         let raw = env_var env name in
         prim_k C.PUnBData [ C.TVar raw ] ~k
-  | LNominalField _ ->
+  | LNominalField _ | LField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnBData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_rawbytes on a non-bytes operand"
@@ -2139,7 +2150,7 @@ and emit_as_data ~(path : string) ~(env : lenv)
   | LName name when env_repr env name = RBytes ->
       let v = H.fresh_var "lk_bytes_data" in
       H.bind_primop C.PBData [ C.TVar (env_var env name) ] v (k v)
-  | LBytes _ | LName _ | LFirst _ | LCast _ | LNominalField _ ->
+  | LBytes _ | LName _ | LFirst _ | LField _ | LCast _ | LNominalField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
 
@@ -2160,7 +2171,7 @@ and emit_as_list ~(path : string) ~(env : lenv)
       if env_repr env name = RData then
         prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
       else k (env_var env name)
-  | LFirst _ | LNominalField _ ->
+  | LFirst _ | LNominalField _ | LField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | LInputsTxid -> inputs_txid_list ~txinfo ~k_out:k
@@ -2244,8 +2255,8 @@ and emit_reduce ~(path : string) ~(env : lenv)
   | LInVec (needles, list_side, elem) ->
       emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum ~elem
         needles list_side ~k
-  | (LName _ | LNominalField _ | LWhere _ | LMintQuantity | LInputsIndex
-    | LEqVec _ | LAndVec _) ->
+  | (LName _ | LNominalField _ | LField _ | LWhere _ | LMintQuantity
+    | LInputsIndex | LEqVec _ | LAndVec _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->
           let k_r = H.fresh_cont "lk_red_out" in

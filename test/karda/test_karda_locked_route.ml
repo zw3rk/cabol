@@ -1975,6 +1975,166 @@ let test_eval_mint_once_verdicts _ =
   assert_reject ~label:(label ^ "-wrong-purpose") arts
     (ctx ~tag_override:(Some 1) ())
 
+(* Extension G (lane 90 r2): positional subset projection field[cell;n].
+   The cell must be raw data (an unwrapped datum cell; never the script
+   info — R2 narrowing still gates purpose reads — and never a key list
+   or a nominal record, which keep their own readers); the index is a
+   static literal 0-255. The projection decodes like a nominal read
+   (any tag, arity at least n+1) so per-arm subset reads ignore the
+   other arms' fields, exactly like the retired constr-case route's
+   per-field reads. *)
+let field_program ~reads =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  rawDatum: s`datum;";
+      "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+      "  maybeFields: constrFields[rawDatum];";
+      "  require[\"datum must be present\"; 1 = count[maybeFields]];";
+      "  datum: first[maybeFields];";
+      reads;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let field_accept_source =
+  field_program
+    ~reads:
+      "  beneficiary: field[datum; 0];\n\
+      \  deadline: field[datum; 1];\n\
+      \  signed: beneficiary in ctx`tx`signatories;\n\
+      \  timely: ctx`tx[`validity;`from] >= deadline;\n\
+      \  ok: signed & timely;\n\
+      \  require[\"field vesting\"; ok];"
+
+let test_form_field_projection _ =
+  assert_check_positive_aux "form-field" field_accept_source
+
+let test_diag_field_computed_index _ =
+  assert_refusal ~label:"field-computed-index" ~code:"KARD-E2905"
+    ~contains:"literal"
+    (field_program
+       ~reads:
+         "  n: count[constrFields[datum]];\n\
+         \  v: field[datum; n];\n\
+         \  require[\"field vesting\"; v = v];")
+
+let test_diag_field_key_list _ =
+  assert_refusal ~label:"field-key-list" ~code:"KARD-E2905" ~contains:"field"
+    (field_program
+       ~reads:
+         ("  authorized: [0x" ^ pkh_a ^ "];\n\
+          \  v: field[authorized; 0];\n\
+         \  require[\"field vesting\"; v = v];"))
+
+let test_diag_field_script_info _ =
+  assert_refusal ~label:"field-script-info" ~code:"KARD-E2905"
+    ~contains:"field"
+    (field_program ~reads:"  v: field[s; 0];\n  require[\"field vesting\"; v = v];")
+
+let test_diag_field_arity _ =
+  assert_refusal ~label:"field-arity" ~code:"KARD-E2905" ~contains:"2 arguments"
+    (field_program
+       ~reads:"  v: field[datum];\n  require[\"field vesting\"; v = v];")
+
+let test_diag_field_index_range _ =
+  assert_refusal ~label:"field-index-range" ~code:"KARD-E2905"
+    ~contains:"literal"
+    (field_program
+       ~reads:"  v: field[datum; 256];\n  require[\"field vesting\"; v = v];")
+
+let test_eval_field_verdicts _ =
+  let label = "eval-field" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") field_accept_source)
+  in
+  let arts_o1 = compile_o1 ~label field_accept_source in
+  let good_datum = constr 0 [ fb pkh_a; i 2000 ] in
+  let good_ctx ~signatories ~lower =
+    spending_ctx ~datum:(Some good_datum) ~tag_override:None ~signatories
+      ~lower_closed:true lower ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-accept") arts
+        (good_ctx ~signatories:[ fb pkh_b; fb pkh_a ] ~lower:(Finite 2000));
+      assert_reject ~label:(label ^ tag ^ "-wrong-signer") arts
+        (good_ctx ~signatories:[ fb pkh_b ] ~lower:(Finite 2000));
+      assert_reject ~label:(label ^ tag ^ "-too-early") arts
+        (good_ctx ~signatories:[ fb pkh_a ] ~lower:(Finite 1000)))
+    [ ("", arts); ("-O1", arts_o1) ];
+  (* A datum whose tag differs still projects positionally: the subset
+     read ignores the tag exactly like the retired per-field reads. *)
+  let tag1_datum = constr 1 [ fb pkh_a; i 2000 ] in
+  assert_accept ~label:(label ^ "-tag-1-projects") arts
+    (spending_ctx ~datum:(Some tag1_datum) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* Out-of-range and non-Constr cells fault at use, like the older
+     route's per-field reads: the evaluator reports failure. *)
+  let short_source =
+    field_program
+      ~reads:
+        "  v: field[datum; 5];\n\
+        \  require[\"field vesting\"; v = v];"
+  in
+  let short_arts =
+    artifacts_of ~label:"field-oob"
+      (compile_auto ~path:"field-oob.karda" short_source)
+  in
+  assert_reject ~label:(label ^ "-oob-faults") short_arts
+    (good_ctx ~signatories:[ fb pkh_a ] ~lower:(Finite 2000))
+
+(* A field can itself carry a list (the old route reads heads of nominal
+   list fields the same way): count/first over a field projection decode
+   through UnListData — a non-list field faults fail-closed. *)
+let field_list_source =
+  field_program
+    ~reads:
+      "  ks: field[datum; 1];\n\
+      \  n: count[ks];\n\
+      \  head: first[ks];\n\
+      \  signed: head in ctx`tx`signatories;\n\
+      \  ok: signed & (n >= 1);\n\
+      \  require[\"field list\"; ok];"
+
+let test_form_field_list_compose _ =
+  assert_check_positive_aux "form-field-list" field_list_source
+
+let test_eval_field_list_verdicts _ =
+  let label = "eval-field-list" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") field_list_source)
+  in
+  let with_keys keys = constr 0 [ fb pkh_a; dlist (List.map fb keys) ] in
+  assert_accept ~label:(label ^ "-accept") arts
+    (spending_ctx ~datum:(Some (with_keys [ pkh_a; pkh_b ]))
+       ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+       (Finite 2000) ());
+  assert_reject ~label:(label ^ "-head-unsigned") arts
+    (spending_ctx ~datum:(Some (with_keys [ pkh_b ])) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* An integer field is not a list: UnListData faults fail-closed. *)
+  let int_field_source =
+    field_program
+      ~reads:
+        "  ks: field[datum; 1];\n\
+        \  n: count[ks];\n\
+        \  require[\"field list\"; n >= 1];"
+  in
+  let int_arts =
+    artifacts_of ~label:"field-int-list"
+      (compile_auto ~path:"field-int-list.karda" int_field_source)
+  in
+  assert_reject ~label:(label ^ "-int-field-faults") int_arts
+    (spending_ctx
+       ~datum:(Some (constr 0 [ fb pkh_a; i 7 ]))
+       ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+       (Finite 2000) ())
+
 let () =
   run_test_tt_main
     (TestList
@@ -1991,6 +2151,8 @@ let () =
              "sha256-digest" >:: test_form_sha256_digest;
              "dispatch-constr" >:: test_form_dispatch_constr;
              "list-literal" >:: test_form_list_literal;
+             "field-projection" >:: test_form_field_projection;
+             "field-list-compose" >:: test_form_field_list_compose;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
              "spending-narrow-cast" >:: test_form_spending_narrow_cast;
@@ -2023,6 +2185,11 @@ let () =
              "sha256-int-operand" >:: test_diag_sha256_int_operand;
              "dispatch-unknown-variant" >:: test_diag_dispatch_unknown_variant;
              "dispatch-duplicate-arm" >:: test_diag_dispatch_duplicate_arm;
+             "field-computed-index" >:: test_diag_field_computed_index;
+             "field-key-list" >:: test_diag_field_key_list;
+             "field-script-info" >:: test_diag_field_script_info;
+             "field-arity" >:: test_diag_field_arity;
+             "field-index-range" >:: test_diag_field_index_range;
              "list-empty" >:: test_diag_list_empty;
              "list-mixed" >:: test_diag_list_mixed;
              "unknown-datum-module" >:: test_diag_unknown_datum_module;
@@ -2056,6 +2223,8 @@ let () =
              "threshold-count" >:: test_eval_threshold_count;
              "htlc-claim-verdicts" >:: test_eval_htlc_claim_verdicts;
              "vault-claim-verdicts" >:: test_eval_vault_claim_verdicts;
+             "field-verdicts" >:: test_eval_field_verdicts;
+             "field-list-verdicts" >:: test_eval_field_list_verdicts;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

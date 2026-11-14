@@ -28,6 +28,7 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
         | Some (_, _, bound) -> provenance_of_lexpr env (n :: seen) bound)
   | LNominalField (s, _) | LConstrFields s | LFirst s ->
       provenance_of_lexpr env seen s
+  | LField (s, _) -> provenance_of_lexpr env seen s
   | LCast { cspelling; csubject; _ } ->
       if is_plutus_ledger_spelling cspelling then
         provenance_of_lexpr env seen csubject
@@ -78,10 +79,11 @@ let is_int_lowerable = function
   | _ -> false
 
 (** How a non-lowerable operand reads, for refusal messages. Only
-    [`first[…]`] reaches these refusals today; anything else reports its
-    checked type. *)
+    [`first[…]`] and [`field[…]`] reach these refusals today; anything
+    else reports its checked type. *)
 let shape_note = function
   | LFirst _ -> "`first[…]` (the head of a data list)"
+  | LField _ -> "`field[…]` (a positional Constr field)"
   | _ -> "a non-lowerable shape"
 
 (* [check_expr] → (lowered, type).
@@ -1301,6 +1303,59 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
   if name = "cast" then
     check_cast ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack
       ~prefix ~statetbl ~span arg_exprs
+  else if name = "field" then (
+    (* 3G: positional Constr-field projection for per-arm subset reads.
+       The cell must be raw data (an unwrapped datum cell; never the
+       script info — R2 narrowing still gates purpose reads — and never
+       a key list or a nominal record, which keep their own readers);
+       the index must be a static non-negative literal (bounded so the
+       lowering unrolls). *)
+    match arg_exprs with
+    | [ list_e; idx_e ] -> (
+        let (llx, lty) =
+          match
+            check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~scope ~stack ~prefix ~statetbl list_e
+          with
+          | AStatic _ ->
+              refuse code_call_misuse span
+                "`field` takes data, not a static value: lambdas, \
+                 projections and types never flow into a primitive"
+          | AVal (lx, ty) -> (lx, ty)
+        in
+        (match lty with
+        | TBytes | TString | TPubKeyHash | TUnknown -> ()
+        | other ->
+            refuse code_call_misuse span
+              (Printf.sprintf
+                 "`field` projects a raw Constr data cell (unwrap the \
+                  datum first); it never reads key lists, nominal \
+                  records, or unnarrowed script info; this argument is %s"
+                 (ty_name other)));
+        let (ilx, ity) =
+          match
+            check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~scope ~stack ~prefix ~statetbl idx_e
+          with
+          | AStatic _ ->
+              refuse code_call_misuse (span_of_expr idx_e)
+                "`field` index must be a non-negative integer literal"
+          | AVal (lx, ty) -> (lx, ty)
+        in
+        match ilx, ity with
+        | LInt v, TInt
+          when Z.fits_int v && Z.to_int v >= 0 && Z.to_int v <= 255 ->
+            (LField (llx, Z.to_int v), TUnknown)
+        | _ ->
+            refuse code_call_misuse (span_of_expr idx_e)
+              "`field` index must be a non-negative integer literal \
+               (0-255); bind nothing, compute nothing")
+    | _ ->
+        refuse code_call_misuse span
+          (Printf.sprintf
+             "`field` takes 2 arguments (a raw Constr data cell and a \
+              literal index); this call supplies %d"
+             (List.length arg_exprs)))
   else (
     if List.length arg_exprs <> 1 then
     refuse code_call_misuse span

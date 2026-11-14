@@ -436,6 +436,7 @@ type lexpr =
   | LConstrFields of lexpr              (* M4: constrFields[x] — the field list *)
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
+  | LField of lexpr * int               (* 3G: field[xs; n] — positional projection *)
   | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
                cctx : ctx_shape option; cshapes : shape_kind option list;
                cledger : bool }
@@ -544,7 +545,7 @@ let preferred_repr (e : lexpr) : repr =
   | LInputsIndex | LMintPolicy | LMintQuantity | LWhere _ ->
       RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
-  | LFirst _ | LCast _ | LNominalField _ ->
+  | LFirst _ | LField _ | LCast _ | LNominalField _ ->
       RData
   | LCmpInt _ -> RBool
   | LInVec _ | LEqVec _ | LAndVec _ -> RBool
@@ -758,6 +759,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
   | LConstrTag a | LConstrFields a | LCount a | LFirst a ->
       expr_mentions_mint a
+  | LField (a, _) -> expr_mentions_mint a
   | LCast { csubject = a; _ } -> expr_mentions_mint a
   | LNominalField (a, _) -> expr_mentions_mint a
   | LByteLen a | LByteInt a -> expr_mentions_mint a
