@@ -1012,7 +1012,7 @@ mod tests {
             *byte = index as u8;
         }
         let (low, high) = encode_secret(&secret).expect("32 bytes always encode");
-        let mut fields = [low, high];
+        let fields = [low, high];
         let mut view = &fields[..];
         let bytes =
             bytes_from_field_repr(&mut view, COMMIT_SECRET_BYTES).expect("packing inverts");

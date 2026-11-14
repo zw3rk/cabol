@@ -9,9 +9,11 @@
 //! the pinned upstream VM and the actual preimage → pinned tagged check-body
 //! decode → genuine upstream `check`/`prove`/client-side `verify`.
 //!
-//! Status: the code-owned registry enrolls exactly two rows (`MAP-READ-JS` /
+//! Status: the code-owned registry enrolls exactly four rows (`MAP-READ-JS` /
 //! `insert_and_read` and `MAP-READ-JS` / `read_balance`, actual SDK-observed
-//! C1 digests); every other triple still fails closed at
+//! C1 digests, plus `MAP-INSERT-ABI` / `update_balance` and `MAP-DATA-INSERT`
+//! / `update_registry`, golden-derived digests with pending-certificate key
+//! slots); every other triple still fails closed at
 //! `map-enrollment-missing`. The stages
 //! after enrollment are REAL upstream calls, not stubs: the enrolled native
 //! circuit digest checks, the real source/ABI/exec byte verification with the
@@ -62,10 +64,14 @@ use crate::map_registry::LedgerCellRow;
 use crate::map_registry::MapEnrollment;
 use crate::map_registry::lookup_enrollment;
 use crate::map_request::InitialStateEntry;
+use crate::map_request::InitialStateValue;
 use crate::map_request::MAP_CHECK_BODY_MAX_BYTES;
 use crate::map_request::MAP_CIRCUIT_INSERT_AND_READ;
 use crate::map_request::MAP_CIRCUIT_READ;
+use crate::map_request::MAP_CIRCUIT_UPDATE_BALANCE;
+use crate::map_request::MAP_CIRCUIT_UPDATE_REGISTRY;
 use crate::map_request::MAP_ELEMENT_MAX_WIDTH;
+use crate::map_request::MAP_FIELD_VALUE_WIDTH_BYTES;
 use crate::map_request::MAP_KEY_WIDTH_BYTES;
 use crate::map_request::MAP_VALUE_WIDTH_BYTES;
 use crate::map_request::ValidatedMapRequest;
@@ -132,10 +138,13 @@ const MAP_EXEC_MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// Enrolled op-shape names recorded in `MapEnrollment.enrolled_ops`.
 const ENROLLED_OPS_READ4: &str = "read4";
 const ENROLLED_OPS_INSERT5_READ4: &str = "insert5-read4";
+const ENROLLED_OPS_INSERT5: &str = "insert5";
 
-/// The enrolled C1 return: `Uint<64>` is exactly 8 bytes.
+/// The enrolled C1 read return: `Uint<64>` is exactly 8 bytes.
 const MAP_RETURN_TYPE: &str = "Uint<64>";
 const MAP_RETURN_BYTES: usize = 8;
+/// The enrolled C1 standalone-insert return: `[]` carries no value bytes.
+const MAP_RETURN_TYPE_UNIT: &str = "[]";
 
 fn map_error(code: &'static str, message: &'static str) -> AppError {
     AppError { code, message }
@@ -352,8 +361,10 @@ fn check_insert_segment(ops: &[Value]) -> Result<(), AppError> {
 /// Accepts exactly the C1 present-read shape (4 ops, `read_balance`) or the
 /// full C1 insert-then-read shape (5 insert ops followed by 4 read ops,
 /// `insert_and_read`) from `src/midnight/transcript_repr.mli`. Anything else —
-/// scalar 3-op programs, insert-only fragments, cached-Popeq member guards,
-/// wrong order — refuses here, never as a map proof.
+/// scalar 3-op programs, standalone 5-op insert fragments, cached-Popeq
+/// member guards, wrong order — refuses here, never as a map proof.
+/// Standalone 5-op inserts (`update_balance`, `update_registry`) never pass
+/// through this combined shape; they bind per-circuit below.
 pub fn check_c1_public_shape(ops: &[Value]) -> Result<(), AppError> {
     match ops.len() {
         4 => check_read_segment(ops),
@@ -366,16 +377,27 @@ pub fn check_c1_public_shape(ops: &[Value]) -> Result<(), AppError> {
 }
 
 /// Post-enrollment per-circuit binding: the op count must match the enrolled op
-/// shape for the requested circuit.
+/// shape for the requested circuit. Reads bind through the combined shape
+/// above; standalone inserts bind their own 5-op segment here (a bare 5-op
+/// fragment is not a full `insert_and_read` program and never passes as one).
 fn check_circuit_shape_binding(
     circuit: &str,
     ops: &[Value],
     enrollment: &MapEnrollment,
 ) -> Result<(), AppError> {
-    check_c1_public_shape(ops)?;
     let expected = match (circuit, ops.len()) {
-        (MAP_CIRCUIT_READ, 4) => ENROLLED_OPS_READ4,
-        (MAP_CIRCUIT_INSERT_AND_READ, 9) => ENROLLED_OPS_INSERT5_READ4,
+        (MAP_CIRCUIT_READ, 4) => {
+            check_c1_public_shape(ops)?;
+            ENROLLED_OPS_READ4
+        }
+        (MAP_CIRCUIT_INSERT_AND_READ, 9) => {
+            check_c1_public_shape(ops)?;
+            ENROLLED_OPS_INSERT5_READ4
+        }
+        (MAP_CIRCUIT_UPDATE_BALANCE, 5) | (MAP_CIRCUIT_UPDATE_REGISTRY, 5) => {
+            check_insert_segment(ops)?;
+            ENROLLED_OPS_INSERT5
+        }
         _ => {
             return Err(map_error(
                 "map-transcript-shape-unsupported",
@@ -451,6 +473,13 @@ fn u64_element(value: u64) -> Result<AlignedValue, AppError> {
     )
 }
 
+/// One 32-byte disclosed DATA value, packed exactly as the upstream field
+/// encoder packs a single 32-byte atom (the same atom shape as a key limb,
+/// at the Field value width the `update_registry` ABI declares).
+fn field_element(value: &[u8; MAP_FIELD_VALUE_WIDTH_BYTES]) -> Result<AlignedValue, AppError> {
+    aligned_element(value.to_vec(), MAP_FIELD_VALUE_WIDTH_BYTES as u32)
+}
+
 fn key_element(key: &[u8; MAP_KEY_WIDTH_BYTES]) -> Result<AlignedValue, AppError> {
     aligned_element(key.to_vec(), MAP_KEY_WIDTH_BYTES as u32)
 }
@@ -518,6 +547,53 @@ fn expected_insert_program(
         MapOperation::Ins {
             cached: true,
             n: 1,
+        },
+    ])
+}
+
+/// The code-owned exact C1 DATA insert row (`update_registry`): the same
+/// insert shape with a 32-byte Field value pushed into storage — disclosed
+/// `USAGE DATA` lowers as a Field 32-byte value slot in the value `push`.
+fn expected_insert_field_program(
+    key: &[u8; MAP_KEY_WIDTH_BYTES],
+    value: &[u8; MAP_FIELD_VALUE_WIDTH_BYTES],
+) -> Result<Vec<MapOperation>, AppError> {
+    Ok(vec![
+        index_operation(false, true, vec![cell_limb_element()?]),
+        MapOperation::Push {
+            storage: false,
+            value: cell_state(key_element(key)?),
+        },
+        MapOperation::Push {
+            storage: true,
+            value: cell_state(field_element(value)?),
+        },
+        MapOperation::Ins {
+            cached: false,
+            n: 1,
+        },
+        MapOperation::Ins {
+            cached: true,
+            n: 1,
+        },
+    ])
+}
+
+/// The adapter-built verification read for a standalone DATA insert: the
+/// exact C1 present-read row with a 32-byte Field claim. This read is not a
+/// circuit claim (the insert circuits return `[]`); the replay runs it in
+/// verify mode against the post-insert state to prove the entry landed.
+fn expected_read_field_program(
+    key: &[u8; MAP_KEY_WIDTH_BYTES],
+    claim: &[u8; MAP_FIELD_VALUE_WIDTH_BYTES],
+) -> Result<Vec<MapOperation>, AppError> {
+    Ok(vec![
+        MapOperation::Dup { n: 0 },
+        index_operation(false, false, vec![cell_limb_element()?]),
+        index_operation(false, false, vec![key_element(key)?]),
+        MapOperation::Popeq {
+            cached: false,
+            result: field_element(claim)?,
         },
     ])
 }
@@ -656,12 +732,30 @@ fn canonical_ledger_layout_sha256(cells: &[LedgerCellRow]) -> String {
     sha256_hex(repr.as_bytes())
 }
 
-/// The single ledger shape this adapter replays: one exact
-/// `Map<Bytes<32>, Uint<64>>` at cell 0. Verify-mode replay hardcodes a
-/// one-field contract state addressed through the cell-0 limb, so any other
-/// ledger shape — including a second cell — must refuse rather than replay
-/// against the wrong state.
-const MAP_LEDGER_COMPACT_TYPE: &str = "Map<Bytes<32>, Uint<64>>";
+/// The single ledger shape this adapter replays: one exact map at cell 0.
+/// Verify-mode replay hardcodes a one-field contract state addressed through
+/// the cell-0 limb, so any other ledger shape — including a second cell —
+/// must refuse rather than replay against the wrong state.
+const MAP_LEDGER_COMPACT_TYPE_UINT64: &str = "Map<Bytes<32>, Uint<64>>";
+const MAP_LEDGER_COMPACT_TYPE_FIELD: &str = "Map<Bytes<32>, Field>";
+
+/// The exact ledger map type the enrolled row replays: derived from the
+/// code-owned key/value widths, never from caller layouts. The Uint64 profile
+/// replays `Map<Bytes<32>, Uint<64>>`, the Field profile
+/// `Map<Bytes<32>, Field>`; anything else refuses.
+fn expected_ledger_map_type(enrollment: &MapEnrollment) -> Result<&'static str, AppError> {
+    match (
+        enrollment.key_width_bytes,
+        enrollment.value_width_bytes,
+    ) {
+        (MAP_KEY_WIDTH_BYTES, MAP_VALUE_WIDTH_BYTES) => Ok(MAP_LEDGER_COMPACT_TYPE_UINT64),
+        (MAP_KEY_WIDTH_BYTES, MAP_FIELD_VALUE_WIDTH_BYTES) => Ok(MAP_LEDGER_COMPACT_TYPE_FIELD),
+        _ => Err(map_error(
+            "map-ledger-layout-mismatch",
+            "the enrolled boundary names no supported single-map layout",
+        )),
+    }
+}
 
 /// Authoritative ledger order from the enrolled ABI bytes: ALL-AND-ONLY the
 /// `storage == "ledger"` rows of ABI `declarationAbi.storage[]`, in ABI
@@ -734,7 +828,7 @@ fn check_supported_ledger_shape(
     if abi_order.len() != 1 || exec_rows.len() != 1 || enrollment.ledger_cells.len() != 1 {
         return Err(mismatch());
     }
-    if abi_order[0].1 != MAP_LEDGER_COMPACT_TYPE {
+    if abi_order[0].1 != expected_ledger_map_type(enrollment)? {
         return Err(mismatch());
     }
     if exec_rows[0].0 != 0 || enrollment.ledger_cells[0].cell != 0 {
@@ -869,7 +963,8 @@ fn empty_ledger() -> MapLedger {
 
 /// Thread the bounded public entries through the exact upstream insert program
 /// to rebuild the verify-mode replay state. Every entry executes; the VM
-/// decides the outcome.
+/// decides the outcome. The program variant follows the entry value kind:
+/// Uint64 entries run the integer insert, Field entries the DATA insert.
 fn build_initial_ledger(entries: &[InitialStateEntry]) -> Result<MapLedger, AppError> {
     let failed = || {
         map_error(
@@ -879,7 +974,10 @@ fn build_initial_ledger(entries: &[InitialStateEntry]) -> Result<MapLedger, AppE
     };
     let mut state = empty_ledger();
     for entry in entries {
-        let program = expected_insert_program(&entry.key, entry.value)?;
+        let program = match &entry.value {
+            InitialStateValue::Uint64(value) => expected_insert_program(&entry.key, *value)?,
+            InitialStateValue::Field32(value) => expected_insert_field_program(&entry.key, value)?,
+        };
         let initial = vec![VmValue::new(ValueStrength::Strong, state)];
         match run_program(&initial, &program, None, &INITIAL_COST_MODEL) {
             Ok(results) => {
@@ -927,9 +1025,12 @@ fn exec_verify_replay(
 /// Full public replay for the requested circuit from the SAME validated typed
 /// programs the transcript binding already checked: execute them in verify
 /// mode against the request-carried public initial state. Inserts thread
-/// state into the read; the read must accept with the claimed value. The
-/// returned gas always covers the FULL circuit program — the 4-op read, or
-/// the whole 9-op insert+read — never just the trailing read segment.
+/// state into the read; the read must accept with the claimed value.
+/// Standalone inserts verify their own post-state through the adapter-built
+/// read-back (the circuit returns `[]`, so no request claim exists to check).
+/// The returned gas always covers the FULL circuit program — the 4-op read,
+/// the whole 9-op insert+read, or the standalone 5-op insert — never just a
+/// trailing segment.
 fn replay_validated_programs(
     request: &ValidatedMapRequest,
     programs: &TypedMapPrograms,
@@ -961,6 +1062,34 @@ fn replay_validated_programs(
             // its gas is a segment check only. The reported bound below
             // measures the full nine-op program from the initial state.
             exec_verify_replay(&next, read)?;
+            exec_verify_replay(&state, &programs.full())
+        }
+        TypedMapPrograms::Insert { insert, read_back } => {
+            let inserted = vec![VmValue::new(ValueStrength::Strong, state.clone())];
+            let next = match run_program(&inserted, insert, None, &INITIAL_COST_MODEL) {
+                Ok(results) => results
+                    .stack
+                    .last()
+                    .map(|cell| cell.value.clone())
+                    .ok_or_else(|| {
+                        map_error(
+                            "map-replay-failed",
+                            "the insert replay left no threaded state",
+                        )
+                    })?,
+                Err(_) => {
+                    return Err(map_error(
+                        "map-replay-failed",
+                        "the insert replay refused",
+                    ));
+                }
+            };
+            // The post-state must carry the written entry: the adapter-built
+            // read-back accepts against it in verify mode. A lying transcript
+            // (or a tampered written value) refuses here, never as a proof.
+            // The reported bound below measures the full five-op program from
+            // the initial state.
+            exec_verify_replay(&next, read_back)?;
             exec_verify_replay(&state, &programs.full())
         }
     }
@@ -1268,17 +1397,26 @@ enum TypedMapPrograms {
         insert: Vec<MapOperation>,
         read: Vec<MapOperation>,
     },
+    /// A standalone disclosed insert (`update_balance`, `update_registry`):
+    /// the requested 5-op insert plus the adapter-built verification read
+    /// (`read_back`), which the replay runs against the post-insert state to
+    /// prove the entry landed. The circuit itself returns `[]`.
+    Insert {
+        insert: Vec<MapOperation>,
+        read_back: Vec<MapOperation>,
+    },
 }
 
 impl TypedMapPrograms {
-    /// The full proven program in execution order: the 4-op read, or the 5-op
-    /// insert followed by the 4-op read.
+    /// The full proven program in execution order: the 4-op read, the 5-op
+    /// insert followed by the 4-op read, or the standalone 5-op insert.
     fn full(&self) -> Vec<MapOperation> {
         match self {
             TypedMapPrograms::Read { actual } => actual.clone(),
             TypedMapPrograms::InsertAndRead { insert, read } => {
                 insert.iter().chain(read.iter()).cloned().collect()
             }
+            TypedMapPrograms::Insert { insert, .. } => insert.clone(),
         }
     }
 }
@@ -1298,17 +1436,19 @@ fn validated_typed_programs(
         )
     };
     if request.circuit == MAP_CIRCUIT_READ {
-        let expected = expected_read_program(&request.account_key, request.claimed_value)?;
+        let claim = request.claimed_value.ok_or_else(unsupported)?;
+        let expected = expected_read_program(&request.account_key, claim)?;
         let actual = request_program_from_ops(&request.transcript_ops)?;
         check_program_matches_expected(&actual, &expected)?;
         Ok(TypedMapPrograms::Read { actual })
     } else if request.circuit == MAP_CIRCUIT_INSERT_AND_READ {
         let written = request.new_balance.ok_or_else(unsupported)?;
+        let claim = request.claimed_value.ok_or_else(unsupported)?;
         if request.transcript_ops.len() != 9 {
             return Err(unsupported());
         }
         let expected_insert = expected_insert_program(&request.account_key, written)?;
-        let expected_read = expected_read_program(&request.account_key, request.claimed_value)?;
+        let expected_read = expected_read_program(&request.account_key, claim)?;
         let actual_insert = request_program_from_ops(&request.transcript_ops[..5])?;
         let actual_read = request_program_from_ops(&request.transcript_ops[5..])?;
         check_program_matches_expected(&actual_insert, &expected_insert)?;
@@ -1316,6 +1456,32 @@ fn validated_typed_programs(
         Ok(TypedMapPrograms::InsertAndRead {
             insert: actual_insert,
             read: actual_read,
+        })
+    } else if request.circuit == MAP_CIRCUIT_UPDATE_BALANCE {
+        let written = request.new_balance.ok_or_else(unsupported)?;
+        if request.transcript_ops.len() != 5 {
+            return Err(unsupported());
+        }
+        let expected_insert = expected_insert_program(&request.account_key, written)?;
+        let actual_insert = request_program_from_ops(&request.transcript_ops)?;
+        check_program_matches_expected(&actual_insert, &expected_insert)?;
+        let read_back = expected_read_program(&request.account_key, written)?;
+        Ok(TypedMapPrograms::Insert {
+            insert: actual_insert,
+            read_back,
+        })
+    } else if request.circuit == MAP_CIRCUIT_UPDATE_REGISTRY {
+        let payload = request.payload.ok_or_else(unsupported)?;
+        if request.transcript_ops.len() != 5 {
+            return Err(unsupported());
+        }
+        let expected_insert = expected_insert_field_program(&request.account_key, &payload)?;
+        let actual_insert = request_program_from_ops(&request.transcript_ops)?;
+        check_program_matches_expected(&actual_insert, &expected_insert)?;
+        let read_back = expected_read_field_program(&request.account_key, &payload)?;
+        Ok(TypedMapPrograms::Insert {
+            insert: actual_insert,
+            read_back,
         })
     } else {
         Err(unsupported())
@@ -1328,9 +1494,10 @@ fn validated_typed_programs(
 /// duplicated, truncated or extended preimage vector refuses even when every
 /// requested key/value field is still present somewhere in it; a requested
 /// program that differs from the proven one refuses even when its key/value
-/// memberships are unchanged. Fails closed before any proving and never
-/// rebuilds transcripts from assumptions. The SDK opening, binding input and
-/// communications commitment in the preimage are preserved untouched.
+/// memberships are unchanged. Standalone inserts carry no `popeq`, so their
+/// preimage outputs must be exactly empty. Fails closed before any proving and
+/// never rebuilds transcripts from assumptions. The SDK opening, binding input
+/// and communications commitment in the preimage are preserved untouched.
 fn check_claim_binding(
     programs: &TypedMapPrograms,
     ppi: &ProofPreimage,
@@ -1580,6 +1747,9 @@ fn resolve_map_artifacts(
 
 /// Defense in depth: the adapter emits the enrolled return value, so the proof
 /// index must actually expect the enrolled return type for this circuit.
+/// Reads (`Uint<64>`) must present an 8-byte return; standalone inserts
+/// (`[]`) must present NO return value, with the byte length absent or zero
+/// (the OCaml emitter records no byte length for `[]`).
 fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Result<(), AppError> {
     let missing = || {
         map_error(
@@ -1599,18 +1769,44 @@ fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Resul
                 .is_some_and(|name| name == enrollment.circuit)
         })
         .ok_or_else(missing)?;
-    if !row
+    let present = row
         .get("returnValuePresent")
         .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
+        .unwrap_or(false);
+    let expected = json_obj(row, "returnValue").map_err(|_| missing())?;
+    let return_type = json_str(expected, "returnType").map_err(|_| missing())?;
+    if enrollment.return_type == MAP_RETURN_TYPE_UNIT {
+        if present {
+            return Err(map_error(
+                "map-request-boundary-unsupported",
+                "the enrolled map insert boundary must present no return value",
+            ));
+        }
+        if return_type != MAP_RETURN_TYPE_UNIT {
+            return Err(map_error(
+                "map-request-boundary-unsupported",
+                "the enrolled map insert boundary return value must be []",
+            ));
+        }
+        let len_ok = match expected.get("returnExactByteLength") {
+            None | Some(Value::Null) => true,
+            Some(Value::Number(length)) => length.as_u64() == Some(0),
+            _ => false,
+        };
+        if !len_ok {
+            return Err(map_error(
+                "map-request-boundary-unsupported",
+                "the enrolled map insert boundary return value must be []",
+            ));
+        }
+        return Ok(());
+    }
+    if !present {
         return Err(map_error(
             "map-request-boundary-unsupported",
             "the enrolled map boundary must present a return value",
         ));
     }
-    let expected = json_obj(row, "returnValue").map_err(|_| missing())?;
-    let return_type = json_str(expected, "returnType").map_err(|_| missing())?;
     let return_len = json_u64(expected, "returnExactByteLength").map_err(|_| missing())? as usize;
     if return_type != enrollment.return_type
         || return_type != MAP_RETURN_TYPE
@@ -1622,6 +1818,35 @@ fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Resul
         ));
     }
     Ok(())
+}
+
+/// The adapter-emitted return bytes for the enrolled circuit: the 8-byte
+/// little-endian claim for `Uint<64>` reads, empty for `[]` standalone
+/// inserts (which carry no `popeq` output and no claimed value).
+fn proof_return_bytes(
+    request: &ValidatedMapRequest,
+    enrollment: &MapEnrollment,
+) -> Result<Vec<u8>, AppError> {
+    if enrollment.return_type == MAP_RETURN_TYPE_UNIT {
+        if request.claimed_value.is_some() {
+            return Err(map_error(
+                "map-request-boundary-unsupported",
+                "a standalone map insert carries no claimed return value",
+            ));
+        }
+        return Ok(Vec::new());
+    }
+    if enrollment.return_type == MAP_RETURN_TYPE {
+        let claimed = request.claimed_value.ok_or(map_error(
+            "map-request-boundary-unsupported",
+            "the enrolled read boundary must carry a claimed value",
+        ))?;
+        return Ok(claimed.to_le_bytes().to_vec());
+    }
+    Err(map_error(
+        "map-request-boundary-unsupported",
+        "the enrolled map boundary names no supported return type",
+    ))
 }
 
 /// Explicit map dispatcher + enrollment plumbing. Fails closed until C1
@@ -1773,8 +1998,7 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
     })?;
     let proof_digest = sha256_hex(&proof_bytes);
 
-    let mut claim_bytes = Vec::new();
-    claim_bytes.extend_from_slice(&request.claimed_value.to_le_bytes());
+    let claim_bytes = proof_return_bytes(&request, enrollment)?;
     let proof_output = serde_json::json!({
         "contract": request.contract,
         "circuit": request.circuit,
@@ -2028,8 +2252,7 @@ pub async fn prove_map_sdk_and_verify(args: ProveMapSdkAndVerifyArgs) -> Result<
     })?;
     let proof_digest = sha256_hex(&proof_bytes);
 
-    let mut claim_bytes = Vec::new();
-    claim_bytes.extend_from_slice(&request.claimed_value.to_le_bytes());
+    let claim_bytes = proof_return_bytes(&request, enrollment)?;
     let proof_output = serde_json::json!({
         "contract": request.contract,
         "circuit": request.circuit,
@@ -2196,11 +2419,12 @@ mod tests {
             }],
             initial_state: vec![InitialStateEntry {
                 key: [0xabu8; MAP_KEY_WIDTH_BYTES],
-                value: 10,
+                value: InitialStateValue::Uint64(10),
             }],
             account_key: [0xabu8; MAP_KEY_WIDTH_BYTES],
             new_balance: None,
-            claimed_value: 10,
+            payload: None,
+            claimed_value: Some(10),
             check_body_path: PathBuf::from("check-body.bin"),
         }
     }
@@ -2657,7 +2881,7 @@ mod tests {
         // Claiming 11 while the transcript proves 10 breaks the request
         // against its own code-owned row before any preimage is consulted.
         let mut request = synthetic_request();
-        request.claimed_value = 11;
+        request.claimed_value = Some(11);
         let error = match validated_typed_programs(&request) {
             Ok(_) => panic!("lying claim must refuse"),
             Err(error) => error,
@@ -2677,6 +2901,546 @@ mod tests {
             Err(error) => error,
         };
         assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    const FIELD_PAYLOAD_HEX: &str = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+
+    fn insert5_request_ops(value_hex: &str, value_width: u64) -> Vec<Value> {
+        vec![
+            json!({ "op": "idx", "cached": false, "pushPath": true, "path": cell_path() }),
+            json!({ "op": "push", "storage": false,
+                    "value": { "bytes": AB_KEY_HEX, "width": 32 } }),
+            json!({ "op": "push", "storage": true,
+                    "value": { "bytes": value_hex, "width": value_width } }),
+            json!({ "op": "ins", "cached": false, "n": 1 }),
+            json!({ "op": "ins", "cached": true, "n": 1 }),
+        ]
+    }
+
+    fn update_balance_request() -> ValidatedMapRequest {
+        let mut request = synthetic_request();
+        request.contract = "MAP-INSERT-ABI".to_string();
+        request.circuit = MAP_CIRCUIT_UPDATE_BALANCE.to_string();
+        request.transcript_ops = insert5_request_ops(TEN_LE_HEX, 8);
+        request.initial_state.clear();
+        request.new_balance = Some(10);
+        request.claimed_value = None;
+        request
+    }
+
+    fn field_payload() -> [u8; MAP_FIELD_VALUE_WIDTH_BYTES] {
+        [0xcdu8; MAP_FIELD_VALUE_WIDTH_BYTES]
+    }
+
+    fn update_registry_request() -> ValidatedMapRequest {
+        let mut request = synthetic_request();
+        request.profile = crate::map_request::MAP_PROFILE_C1_FIELD.to_string();
+        request.contract = "MAP-DATA-INSERT".to_string();
+        request.circuit = MAP_CIRCUIT_UPDATE_REGISTRY.to_string();
+        request.transcript_ops = insert5_request_ops(FIELD_PAYLOAD_HEX, 32);
+        request.initial_state.clear();
+        request.new_balance = None;
+        request.payload = Some(field_payload());
+        request.claimed_value = None;
+        request.ledger_layout = vec![crate::map_request::LedgerLayoutRow {
+            cell: 0,
+            compact_name: "registry".to_string(),
+            descriptor: "d2".to_string(),
+        }];
+        request
+    }
+
+    fn update_balance_enrollment() -> &'static MapEnrollment {
+        &crate::map_registry::UPDATE_BALANCE_ENROLLMENT
+    }
+
+    fn update_registry_enrollment() -> &'static MapEnrollment {
+        &crate::map_registry::UPDATE_REGISTRY_ENROLLMENT
+    }
+
+    #[test]
+    fn insert5_segment_accepts_both_value_widths_at_shape() {
+        // The standalone insert segment (idx{pushPath}, push key, push value,
+        // ins, ins{cached} — 0x70/0x10/0x11/0x91/0xA1) validates for both the
+        // 8-byte integer and the 32-byte Field value pushes.
+        check_insert_segment(&insert5_request_ops(TEN_LE_HEX, 8))
+            .expect("uint insert5 segment validates");
+        check_insert_segment(&insert5_request_ops(FIELD_PAYLOAD_HEX, 32))
+            .expect("field insert5 segment validates");
+        // Flipped storage flag on the value push breaks the shape.
+        let mut bad = insert5_request_ops(TEN_LE_HEX, 8);
+        bad[2] = json!({ "op": "push", "storage": false,
+                         "value": { "bytes": TEN_LE_HEX, "width": 8 } });
+        assert_eq!(
+            check_insert_segment(&bad)
+                .expect_err("flipped storage must refuse")
+                .code,
+            "map-transcript-shape-unsupported"
+        );
+        // Missing pushed path breaks the shape.
+        let mut bad = insert5_request_ops(TEN_LE_HEX, 8);
+        bad[0] = json!({ "op": "idx", "cached": false, "pushPath": false,
+                         "path": cell_path() });
+        assert_eq!(
+            check_insert_segment(&bad)
+                .expect_err("missing pushPath must refuse")
+                .code,
+            "map-transcript-shape-unsupported"
+        );
+    }
+
+    #[test]
+    fn standalone_insert_binding_accepts_per_circuit_five_ops() {
+        check_circuit_shape_binding(
+            MAP_CIRCUIT_UPDATE_BALANCE,
+            &insert5_request_ops(TEN_LE_HEX, 8),
+            update_balance_enrollment(),
+        )
+        .expect("update_balance binds its five ops");
+        check_circuit_shape_binding(
+            MAP_CIRCUIT_UPDATE_REGISTRY,
+            &insert5_request_ops(FIELD_PAYLOAD_HEX, 32),
+            update_registry_enrollment(),
+        )
+        .expect("update_registry binds its five ops");
+    }
+
+    #[test]
+    fn standalone_insert_binding_refuses_cross_circuit_counts() {
+        // Nine ops are not a standalone insert, even for the insert circuits.
+        assert_eq!(
+            check_circuit_shape_binding(
+                MAP_CIRCUIT_UPDATE_BALANCE,
+                &insert_and_read_ops(),
+                update_balance_enrollment(),
+            )
+            .expect_err("nine ops are not update_balance")
+            .code,
+            "map-transcript-shape-unsupported"
+        );
+        // Five ops are not an insert_and_read program, even with its row.
+        assert_eq!(
+            check_circuit_shape_binding(
+                MAP_CIRCUIT_INSERT_AND_READ,
+                &insert5_request_ops(TEN_LE_HEX, 8),
+                &crate::map_registry::INSERT_AND_READ_ENROLLMENT,
+            )
+            .expect_err("five ops are not insert_and_read")
+            .code,
+            "map-transcript-shape-unsupported"
+        );
+        // Five honest ops against the wrong enrolled op shape refuse.
+        assert_eq!(
+            check_circuit_shape_binding(
+                MAP_CIRCUIT_UPDATE_BALANCE,
+                &insert5_request_ops(TEN_LE_HEX, 8),
+                &crate::map_registry::READ_BALANCE_ENROLLMENT,
+            )
+            .expect_err("op-shape mismatch must refuse")
+            .code,
+            "map-transcript-shape-unsupported"
+        );
+    }
+
+    #[test]
+    fn honest_update_balance_program_matches_insert_row() {
+        let request = update_balance_request();
+        let programs = validated_typed_programs(&request).expect("honest update validates");
+        let (inputs, outputs) = transcript_vectors(&programs.full());
+        assert_eq!(programs.full().len(), 5);
+        assert!(outputs.is_empty(), "standalone inserts carry no popeq output");
+        assert!(!inputs.is_empty());
+        // The request program equals the code-owned insert row exactly.
+        let expected =
+            expected_insert_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        check_program_matches_expected(&programs.full(), &expected)
+            .expect("honest update matches the exact row");
+    }
+
+    #[test]
+    fn honest_update_registry_program_matches_field_insert_row() {
+        let request = update_registry_request();
+        let programs = validated_typed_programs(&request).expect("honest registry validates");
+        let (inputs, outputs) = transcript_vectors(&programs.full());
+        assert_eq!(programs.full().len(), 5);
+        assert!(outputs.is_empty(), "DATA inserts carry no popeq output");
+        assert!(!inputs.is_empty());
+        let expected =
+            expected_insert_field_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], &field_payload())
+                .expect("row builds");
+        check_program_matches_expected(&programs.full(), &expected)
+            .expect("honest registry matches the exact field row");
+    }
+
+    #[test]
+    fn standalone_insert_tampers_refuse_before_any_proof() {
+        // `TypedMapPrograms` implements no `Debug`, so rejections surface
+        // through the same explicit match the read-circuit tamper tests use,
+        // never through `expect_err`.
+        let typed_error = |request: &ValidatedMapRequest, what: &'static str| match validated_typed_programs(
+            request,
+        ) {
+            Ok(_) => panic!("{what}"),
+            Err(error) => error,
+        };
+        // Wrong key: the transcript no longer matches the request's own row.
+        let mut request = update_balance_request();
+        request.transcript_ops[1] = json!({ "op": "push", "storage": false,
+            "value": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
+        assert_eq!(
+            typed_error(&request, "wrong-key program must refuse").code,
+            "map-program-mismatch"
+        );
+        // Wrong value: the push no longer equals the written balance.
+        let mut request = update_balance_request();
+        request.transcript_ops[2] = json!({ "op": "push", "storage": true,
+            "value": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
+        assert_eq!(
+            typed_error(&request, "wrong-value program must refuse").code,
+            "map-program-mismatch"
+        );
+        // Wrong DATA payload: 32-byte value replaced by another.
+        let mut request = update_registry_request();
+        let mut other = field_payload();
+        other[0] ^= 0xff;
+        request.transcript_ops[2] = json!({ "op": "push", "storage": true,
+            "value": { "bytes": hex::encode(&other[..]), "width": 32 } });
+        assert_eq!(
+            typed_error(&request, "wrong-payload program must refuse").code,
+            "map-program-mismatch"
+        );
+        // Missing written value: no typed row can be built.
+        let mut request = update_balance_request();
+        request.new_balance = None;
+        assert_eq!(
+            typed_error(&request, "missing write must refuse").code,
+            "map-request-boundary-unsupported"
+        );
+        let mut request = update_registry_request();
+        request.payload = None;
+        assert_eq!(
+            typed_error(&request, "missing payload must refuse").code,
+            "map-request-boundary-unsupported"
+        );
+    }
+
+    #[test]
+    fn replay_accepts_standalone_inserts_and_verifies_post_state() {
+        // Genuine verify-mode VM execution: the honest integer insert accepts
+        // from an empty initial state and the read-back proves the entry.
+        replay_request(&update_balance_request()).expect("honest update replays");
+        // Same for the DATA insert with its 32-byte Field value.
+        replay_request(&update_registry_request()).expect("honest registry replays");
+        // Field initial-state threading: a pre-existing Field entry survives
+        // alongside the newly inserted one.
+        let mut threaded = update_registry_request();
+        threaded.initial_state = vec![InitialStateEntry {
+            key: [0x01u8; MAP_KEY_WIDTH_BYTES],
+            value: InitialStateValue::Field32([0x02u8; MAP_FIELD_VALUE_WIDTH_BYTES]),
+        }];
+        replay_request(&threaded).expect("threaded registry replays");
+    }
+
+    #[test]
+    fn replay_refuses_lying_read_back_for_standalone_insert() {
+        // The insert program is honest, but the read-back claims a different
+        // value: the post-state check refuses, proving the verification is
+        // real and not a replay of the request's own transcript.
+        let request = update_balance_request();
+        let programs = validated_typed_programs(&request).expect("honest update validates");
+        let lying = match programs {
+            TypedMapPrograms::Insert { insert, .. } => TypedMapPrograms::Insert {
+                insert,
+                read_back: expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 11)
+                    .expect("lying read builds"),
+            },
+            _ => panic!("expected an Insert program"),
+        };
+        assert_eq!(
+            replay_validated_programs(&request, &lying)
+                .expect_err("lying read-back must refuse")
+                .code,
+            "map-replay-failed"
+        );
+        // Same for the DATA insert with a tampered Field read-back.
+        let request = update_registry_request();
+        let programs = validated_typed_programs(&request).expect("honest registry validates");
+        let mut lying_payload = field_payload();
+        lying_payload[0] ^= 0xff;
+        let lying = match programs {
+            TypedMapPrograms::Insert { insert, .. } => TypedMapPrograms::Insert {
+                insert,
+                read_back: expected_read_field_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], &lying_payload)
+                    .expect("lying field read builds"),
+            },
+            _ => panic!("expected an Insert program"),
+        };
+        assert_eq!(
+            replay_validated_programs(&request, &lying)
+                .expect_err("lying field read-back must refuse")
+                .code,
+            "map-replay-failed"
+        );
+    }
+
+    #[test]
+    fn standalone_insert_claim_binding_requires_empty_outputs() {
+        // The honest 5-op program binds with exactly empty outputs.
+        let programs =
+            validated_typed_programs(&update_balance_request()).expect("honest update validates");
+        let (inputs, outputs) = transcript_vectors(&programs.full());
+        assert!(outputs.is_empty());
+        check_claim_binding(&programs, &ppi_with(inputs.clone(), vec![]))
+            .expect("empty outputs bind");
+        // Any output at all refuses, even with exact inputs.
+        assert_eq!(
+            check_claim_binding(&programs, &ppi_with(inputs, vec![test_fr(9)]))
+                .expect_err("non-empty outputs must refuse")
+                .code,
+            "map-claim-mismatch"
+        );
+    }
+
+    #[test]
+    fn ledger_map_type_follows_enrolled_widths() {
+        assert_eq!(
+            expected_ledger_map_type(update_balance_enrollment()).expect("uint row types"),
+            "Map<Bytes<32>, Uint<64>>"
+        );
+        assert_eq!(
+            expected_ledger_map_type(update_registry_enrollment()).expect("field row types"),
+            "Map<Bytes<32>, Field>"
+        );
+        let mut bad = crate::map_registry::READ_BALANCE_ENROLLMENT;
+        bad.value_width_bytes = 16;
+        assert_eq!(
+            expected_ledger_map_type(&bad)
+                .expect_err("unsupported widths must refuse")
+                .code,
+            "map-ledger-layout-mismatch"
+        );
+    }
+
+    #[test]
+    fn enrolled_source_bundle_verifies_data_insert_layout() {
+        // The exact DATA bundle shape: one Field ledger map plus linkage
+        // arguments; the Field row binds the layout.
+        let dir = bundle_dir("data-insert");
+        let source = b"test-data-contract-source";
+        let abi = test_abi_bytes(&[
+            ("registry", "Map<Bytes<32>, Field>", "ledger"),
+            ("payload", "Field", "linkage"),
+            ("account_key", "Bytes<32>", "linkage"),
+        ]);
+        let exec = test_exec_bytes(&[(0, "registry", "d2")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "registry",
+            descriptor: "d2",
+        }]);
+        let enrollment = MapEnrollment {
+            profile: crate::map_request::MAP_PROFILE_C1_FIELD,
+            contract: "MAP-DATA-INSERT-TEST",
+            circuit: MAP_CIRCUIT_UPDATE_REGISTRY,
+            key_location: "test-only-location",
+            ledger_cells: cells,
+            source_sha256: leak_str(sha256_hex(source)),
+            abi_sha256: leak_str(sha256_hex(&abi)),
+            exec_sha256: leak_str(sha256_hex(&exec)),
+            ledger_layout_sha256: leak_str(canonical_ledger_layout_sha256(cells)),
+            bzkir_sha256: leak_str(sha256_hex(b"test-bzkir")),
+            prover_key_sha256: leak_str(sha256_hex(b"test-prover-key")),
+            verifier_key_sha256: leak_str(sha256_hex(b"test-verifier-key")),
+            zkir_text_sha256: leak_str(sha256_hex(b"test-zkir-text")),
+            enrolled_ops: "insert5",
+            return_type: "[]",
+            key_width_bytes: MAP_KEY_WIDTH_BYTES,
+            value_width_bytes: MAP_FIELD_VALUE_WIDTH_BYTES,
+        };
+        write_bundle(&dir, source, &abi, &exec);
+        verify_enrolled_source_identity(&dir, &enrollment).expect("DATA bundle verifies");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn uint_bundle_refuses_against_field_enrollment() {
+        // Same names and cells, but a Uint64 ledger type under a Field
+        // enrollment: the supported-shape rule refuses before name checks.
+        let dir = bundle_dir("uint-vs-field");
+        let source = b"test-data-contract-source";
+        let abi = test_abi_bytes(&[("registry", "Map<Bytes<32>, Uint<64>>", "ledger")]);
+        let exec = test_exec_bytes(&[(0, "registry", "d2")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "registry",
+            descriptor: "d2",
+        }]);
+        let enrollment = MapEnrollment {
+            profile: crate::map_request::MAP_PROFILE_C1_FIELD,
+            contract: "MAP-DATA-INSERT-TEST",
+            circuit: MAP_CIRCUIT_UPDATE_REGISTRY,
+            key_location: "test-only-location",
+            ledger_cells: cells,
+            source_sha256: leak_str(sha256_hex(source)),
+            abi_sha256: leak_str(sha256_hex(&abi)),
+            exec_sha256: leak_str(sha256_hex(&exec)),
+            ledger_layout_sha256: leak_str(canonical_ledger_layout_sha256(cells)),
+            bzkir_sha256: leak_str(sha256_hex(b"test-bzkir")),
+            prover_key_sha256: leak_str(sha256_hex(b"test-prover-key")),
+            verifier_key_sha256: leak_str(sha256_hex(b"test-verifier-key")),
+            zkir_text_sha256: leak_str(sha256_hex(b"test-zkir-text")),
+            enrolled_ops: "insert5",
+            return_type: "[]",
+            key_width_bytes: MAP_KEY_WIDTH_BYTES,
+            value_width_bytes: MAP_FIELD_VALUE_WIDTH_BYTES,
+        };
+        write_bundle(&dir, source, &abi, &exec);
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("uint bundle under field enrollment must refuse");
+        assert_eq!(error.code, "map-ledger-layout-mismatch");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn runner_output_index(circuit: &str, present: bool, return_type: &str, len: Value) -> Value {
+        json!({
+            "officialDirectProofArtifacts": { "circuits": [] },
+            "officialDirectProofRunner": {
+                "proofRunnerOutputContract": {
+                    "circuits": [
+                        { "compactName": circuit,
+                          "returnValuePresent": present,
+                          "returnValue": {
+                              "returnType": return_type,
+                              "returnExactByteLength": len,
+                          } },
+                    ],
+                },
+            },
+        })
+    }
+
+    #[test]
+    fn unit_return_boundary_requires_absent_return_value() {
+        let enrollment = update_balance_enrollment();
+        // The OCaml emitter records no byte length for `[]`: Null binds.
+        check_map_return_boundary(
+            &runner_output_index("update_balance", false, "[]", Value::Null),
+            enrollment,
+        )
+        .expect("absent [] return binds");
+        // A zero length binds as well; anything else refuses.
+        check_map_return_boundary(
+            &runner_output_index("update_balance", false, "[]", json!(0)),
+            enrollment,
+        )
+        .expect("zero-length [] return binds");
+        assert_eq!(
+            check_map_return_boundary(
+                &runner_output_index("update_balance", false, "[]", json!(8)),
+                enrollment,
+            )
+            .expect_err("nonzero length must refuse")
+            .code,
+            "map-request-boundary-unsupported"
+        );
+        assert_eq!(
+            check_map_return_boundary(
+                &runner_output_index("update_balance", true, "[]", Value::Null),
+                enrollment,
+            )
+            .expect_err("presented [] return must refuse")
+            .code,
+            "map-request-boundary-unsupported"
+        );
+        assert_eq!(
+            check_map_return_boundary(
+                &runner_output_index("update_balance", false, "Uint<64>", Value::Null),
+                enrollment,
+            )
+            .expect_err("wrong return type must refuse")
+            .code,
+            "map-request-boundary-unsupported"
+        );
+    }
+
+    #[test]
+    fn uint_return_boundary_still_requires_eight_bytes() {
+        // The read boundary behavior is unchanged by the `[]` support.
+        let enrollment = &crate::map_registry::READ_BALANCE_ENROLLMENT;
+        check_map_return_boundary(
+            &runner_output_index("read_balance", true, "Uint<64>", json!(8)),
+            enrollment,
+        )
+        .expect("eight-byte Uint<64> return binds");
+        assert_eq!(
+            check_map_return_boundary(
+                &runner_output_index("read_balance", false, "Uint<64>", json!(8)),
+                enrollment,
+            )
+            .expect_err("absent read return must refuse")
+            .code,
+            "map-request-boundary-unsupported"
+        );
+    }
+
+    #[test]
+    fn proof_return_bytes_follow_enrolled_return_type() {
+        // Reads emit the 8-byte little-endian claim; inserts emit nothing.
+        let read = synthetic_request();
+        let read_row = &crate::map_registry::READ_BALANCE_ENROLLMENT;
+        assert_eq!(
+            proof_return_bytes(&read, read_row).expect("read return encodes"),
+            10u64.to_le_bytes().to_vec()
+        );
+        let update = update_balance_request();
+        assert_eq!(
+            proof_return_bytes(&update, update_balance_enrollment())
+                .expect("insert return is empty"),
+            Vec::<u8>::new()
+        );
+        let registry = update_registry_request();
+        assert_eq!(
+            proof_return_bytes(&registry, update_registry_enrollment())
+                .expect("DATA insert return is empty"),
+            Vec::<u8>::new()
+        );
+        // A claim on an insert row refuses; a missing claim on a read refuses.
+        let mut lying = update;
+        lying.claimed_value = Some(10);
+        assert_eq!(
+            proof_return_bytes(&lying, update_balance_enrollment())
+                .expect_err("insert claim must refuse")
+                .code,
+            "map-request-boundary-unsupported"
+        );
+        let mut claimless = read;
+        claimless.claimed_value = None;
+        assert_eq!(
+            proof_return_bytes(&claimless, read_row)
+                .expect_err("claimless read must refuse")
+                .code,
+            "map-request-boundary-unsupported"
+        );
+    }
+
+    #[test]
+    fn enrolled_update_source_digest_rejects_tampered_bytes() {
+        // The code-owned digest never matches altered bundle bytes: the same
+        // fail-closed byte check the runtime runs before any proof call.
+        let error = verify_artifact_digest(
+            b"tampered-contract-source",
+            update_balance_enrollment().source_sha256,
+            "must refuse",
+        )
+        .expect_err("tampered update source must refuse");
+        assert_eq!(error.code, "map-artifact-digest-mismatch");
+        let error = verify_artifact_digest(
+            b"tampered-contract-source",
+            update_registry_enrollment().source_sha256,
+            "must refuse",
+        )
+        .expect_err("tampered registry source must refuse");
+        assert_eq!(error.code, "map-artifact-digest-mismatch");
     }
 
     #[test]

@@ -1,19 +1,26 @@
-//! Explicit strict map request (v2) for the C1 Bytes32/Uint64 boundary.
+//! Explicit strict map request (v2) for the C1 Bytes32 map boundary, Uint64 and
+//! Field values.
 //!
 //! Provenance: `lode/MIDNIGHT_NEXT.md` N2 (E4 map boundary); brief pins upstream
 //! revision `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR 2.1.0, serialized
 //! IR 2.0. This module is additive: the frozen v1 `prove-and-verify` contract
-//! in `lib.rs` is unchanged. The code-owned registry enrolls both exact
-//! SDK-proved C1 circuits; other triples still fail closed downstream.
+//! in `lib.rs` is unchanged. The code-owned registry enrolls the two exact
+//! SDK-proved `MAP-READ-JS` circuits plus the standalone disclosed inserts
+//! `MAP-INSERT-ABI` / `update_balance` and `MAP-DATA-INSERT` /
+//! `update_registry`; other triples still fail closed downstream.
 //! Requests cannot supply enrollment identities.
 //!
-//! C1 actual source: `test/golden/midnight/map_read_js/map_read_js.cabol`
+//! C1 actual sources: `test/golden/midnight/map_read_js/map_read_js.cabol`
 //! (`MAP-READ-JS`), circuits `insert_and_read` (5 insert ops + 4 read ops) and
-//! `read_balance` (4 read ops). The request retains the complete ordered ledger
-//! layout and the required call arguments (key/value + claimed read value) so
-//! the adapter can validate the requested claim against the actual preimage.
-//! The private check body is a RAW tagged-binary `/check` file (`.bin`), never
-//! JSON and never committed.
+//! `read_balance` (4 read ops); `test/golden/midnight/map_insert_abi/`
+//! (`MAP-INSERT-ABI`), circuit `update_balance` (5 insert ops, no read, no
+//! return); `test/golden/midnight/map_data_insert/` (`MAP-DATA-INSERT`),
+//! circuit `update_registry` (5 insert ops with a 32-byte Field value, no
+//! read, no return). The request retains the complete ordered ledger
+//! layout and the required call arguments (key/value for inserts, key/value +
+//! claimed read value for reads) so the adapter can validate the requested
+//! claim against the actual preimage. The private check body is a RAW
+//! tagged-binary `/check` file (`.bin`), never JSON and never committed.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -30,15 +37,19 @@ pub const MAP_REQUEST_VERSION: u8 = 2;
 pub const MAP_TARGET: &str = "MIDNIGHT-ZKIR-V1";
 /// Exact C1 profile: Bytes32 map key, Uint64 map value.
 pub const MAP_PROFILE_C1: &str = "c1-bytes32-uint64-v1";
+/// Exact C1 profile: Bytes32 map key, Field (32-byte DATA) map value.
+pub const MAP_PROFILE_C1_FIELD: &str = "c1-bytes32-field-v1";
 
 /// Bound on the map request document itself.
 pub const MAP_REQUEST_MAX_BYTES: u64 = 1024 * 1024;
 /// Bound on the uncommitted private SDK `/check` body file (raw tagged binary).
 pub const MAP_CHECK_BODY_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
-/// Key/value widths of the exact C1 profile.
+/// Key/value widths of the exact C1 profiles: every enrolled map uses a
+/// Bytes32 key; Uint64 values are 8 bytes, Field (DATA) values are 32 bytes.
 pub const MAP_KEY_WIDTH_BYTES: usize = 32;
 pub const MAP_VALUE_WIDTH_BYTES: usize = 8;
+pub const MAP_FIELD_VALUE_WIDTH_BYTES: usize = 32;
 
 /// Bound on request-carried public initial ledger entries. C1 needs at most
 /// two coexisting pairs; the bound keeps adversarial requests small while the
@@ -46,12 +57,16 @@ pub const MAP_VALUE_WIDTH_BYTES: usize = 8;
 pub const MAP_INITIAL_STATE_MAX_ENTRIES: usize = 8;
 
 /// Width bound for a single transcript path/payload/result element. C1 uses
-/// widths 1 (cell limb), 8 (Uint64 value) and 32 (Bytes32 key).
+/// widths 1 (cell limb), 8 (Uint64 value) and 32 (Bytes32 key, Field value).
 pub const MAP_ELEMENT_MAX_WIDTH: u64 = 32;
 
 /// The two C1 circuits of `MAP-READ-JS`.
 pub const MAP_CIRCUIT_READ: &str = "read_balance";
 pub const MAP_CIRCUIT_INSERT_AND_READ: &str = "insert_and_read";
+/// The standalone disclosed integer insert of `MAP-INSERT-ABI`.
+pub const MAP_CIRCUIT_UPDATE_BALANCE: &str = "update_balance";
+/// The standalone disclosed DATA insert of `MAP-DATA-INSERT`.
+pub const MAP_CIRCUIT_UPDATE_REGISTRY: &str = "update_registry";
 
 /// Transcript-VM op vocabulary admitted by `src/midnight/transcript_repr.mli`.
 const MAP_OP_VOCABULARY: &[&str] = &[
@@ -84,6 +99,16 @@ pub struct LedgerLayoutRow {
     pub descriptor: String,
 }
 
+/// One bounded public ledger value: a Uint64 integer for the
+/// `c1-bytes32-uint64-v1` profile, a 32-byte Field for the
+/// `c1-bytes32-field-v1` profile. The request profile decides which variant
+/// validates; cross-kind values refuse at request validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InitialStateValue {
+    Uint64(u64),
+    Field32([u8; 32]),
+}
+
 /// One bounded public initial-state entry: a map key plus its public value.
 /// Carries only public ledger data from SDK lineage; never witnesses or
 /// private transcripts. The adapter threads these entries through the exact
@@ -91,7 +116,7 @@ pub struct LedgerLayoutRow {
 #[derive(Debug, Clone)]
 pub struct InitialStateEntry {
     pub key: [u8; MAP_KEY_WIDTH_BYTES],
-    pub value: u64,
+    pub value: InitialStateValue,
 }
 
 /// The validated map request: every string/structural invariant holds, but
@@ -106,10 +131,18 @@ pub struct ValidatedMapRequest {
     pub ledger_layout: Vec<LedgerLayoutRow>,
     pub initial_state: Vec<InitialStateEntry>,
     pub account_key: [u8; MAP_KEY_WIDTH_BYTES],
-    /// Present exactly for `insert_and_read`; must equal `claimed_value`.
+    /// Present exactly for `insert_and_read` (where it must equal
+    /// `claimed_value`) and `update_balance` (standalone integer insert, no
+    /// claim). Absent for reads and DATA inserts.
     pub new_balance: Option<u64>,
+    /// The disclosed DATA value: present exactly for `update_registry`.
+    /// Bound by ABI compact name `payload` (argument 0); callers pass it
+    /// under the `payload` key regardless of declaration order.
+    pub payload: Option<[u8; MAP_FIELD_VALUE_WIDTH_BYTES]>,
     /// The requested read claim, validated against the actual preimage.
-    pub claimed_value: u64,
+    /// Present exactly for the read circuits; standalone inserts carry no
+    /// claim and no `popeq` output.
+    pub claimed_value: Option<u64>,
     pub check_body_path: PathBuf,
 }
 
@@ -314,11 +347,28 @@ fn check_op_details(ops: &[Value]) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Parse one bounded public ledger value for the request profile: the uint64
+/// profile accepts JSON numbers or decimal strings (exactly the legacy
+/// shape), the Field profile accepts exactly 64-hex-char 32-byte values.
+/// Cross-kind values refuse here, before any VM replay.
+fn parse_initial_value(value: &Value, profile: &str) -> Option<InitialStateValue> {
+    if profile == MAP_PROFILE_C1_FIELD {
+        parse_key_hex(value).map(InitialStateValue::Field32)
+    } else if profile == MAP_PROFILE_C1 {
+        parse_u64_field(value).map(InitialStateValue::Uint64)
+    } else {
+        None
+    }
+}
+
 /// Validate the bounded public initial ledger state: `{entries:
 /// [{key,value}]}` with at most `MAP_INITIAL_STATE_MAX_ENTRIES` entries,
-/// exact 32-byte keys, u64-or-decimal-string values and no duplicate keys.
+/// exact 32-byte keys, profile-kind values and no duplicate keys.
 /// This is public SDK-lineage state only; witnesses never validate here.
-fn check_public_initial_state(state: &Value) -> Result<Vec<InitialStateEntry>, AppError> {
+fn check_public_initial_state(
+    state: &Value,
+    profile: &str,
+) -> Result<Vec<InitialStateEntry>, AppError> {
     let malformed = || {
         map_error(
             "map-initial-state-malformed",
@@ -340,7 +390,10 @@ fn check_public_initial_state(state: &Value) -> Result<Vec<InitialStateEntry>, A
             return Err(malformed());
         }
         let key = obj.get("key").and_then(parse_key_hex).ok_or_else(malformed)?;
-        let value = obj.get("value").and_then(parse_u64_field).ok_or_else(malformed)?;
+        let value = obj
+            .get("value")
+            .and_then(|value| parse_initial_value(value, profile))
+            .ok_or_else(malformed)?;
         if out.iter().any(|seen: &InitialStateEntry| seen.key == key) {
             return Err(malformed());
         }
@@ -349,7 +402,7 @@ fn check_public_initial_state(state: &Value) -> Result<Vec<InitialStateEntry>, A
     Ok(out)
 }
 
-fn check_cell_layout(layout: &Value) -> Result<u64, AppError> {
+fn check_cell_layout(layout: &Value, profile: &str) -> Result<u64, AppError> {
     let malformed = || {
         map_error(
             "map-layout-malformed",
@@ -366,8 +419,16 @@ fn check_cell_layout(layout: &Value) -> Result<u64, AppError> {
         .get("valueWidth")
         .and_then(Value::as_u64)
         .ok_or_else(malformed)?;
+    // The cell widths follow the request profile: 32/8 for the Uint64
+    // profile, 32/32 for the Field profile. Validation order guarantees the
+    // profile is already one of the two enrolled ones here.
+    let expected_value_width = if profile == MAP_PROFILE_C1_FIELD {
+        MAP_FIELD_VALUE_WIDTH_BYTES
+    } else {
+        MAP_VALUE_WIDTH_BYTES
+    };
     if key_width as usize != MAP_KEY_WIDTH_BYTES
-        || value_width as usize != MAP_VALUE_WIDTH_BYTES
+        || value_width as usize != expected_value_width
     {
         return Err(malformed());
     }
@@ -439,13 +500,29 @@ fn parse_key_hex(value: &Value) -> Option<[u8; MAP_KEY_WIDTH_BYTES]> {
     Some(key)
 }
 
-/// Retain the required call arguments: the 32-byte account key plus the claimed
-/// read value; `newBalance` is present exactly for `insert_and_read` and must
-/// equal the claim (the insert writes what the read returns).
-fn check_call_arguments(
-    arguments: &Value,
-    circuit: &str,
-) -> Result<([u8; MAP_KEY_WIDTH_BYTES], Option<u64>, u64), AppError> {
+/// The retained call arguments: account key plus exactly the value/claim
+/// slots the requested circuit declares. Read circuits carry the claimed
+/// read value; standalone inserts carry their written value and no claim.
+struct CallArguments {
+    account_key: [u8; MAP_KEY_WIDTH_BYTES],
+    new_balance: Option<u64>,
+    payload: Option<[u8; MAP_FIELD_VALUE_WIDTH_BYTES]>,
+    claimed_value: Option<u64>,
+}
+
+/// Retain the required call arguments per circuit:
+/// - `read_balance` (and any unenrolled circuit, which refuses downstream):
+///   `accountKey` + `claimedValue`, no `newBalance` — exactly the legacy
+///   shape; unknown extras stay ignored as before.
+/// - `insert_and_read`: `accountKey` + `newBalance` + `claimedValue` with the
+///   write equal to the claim — exactly the legacy shape.
+/// - `update_balance`: `accountKey` + exactly one of `newBalance` (canonical,
+///   matching the ABI compact name) or `insertValue` (accepted alias); no
+///   `claimedValue` (there is no `popeq` output) and no DATA `payload`.
+/// - `update_registry`: `accountKey` + `payload` (the 32-byte disclosed DATA
+///   value, ABI argument 0, passed under the `payload` key regardless of
+///   declaration order); no `claimedValue`, no integer value slot.
+fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArguments, AppError> {
     let malformed = || {
         map_error(
             "map-callargs-malformed",
@@ -457,21 +534,64 @@ fn check_call_arguments(
         .get("accountKey")
         .and_then(parse_key_hex)
         .ok_or_else(malformed)?;
-    let claimed_value = obj
-        .get("claimedValue")
-        .and_then(parse_u64_field)
-        .ok_or_else(malformed)?;
-    let new_balance = match obj.get("newBalance") {
-        None => None,
-        Some(value) => Some(parse_u64_field(value).ok_or_else(malformed)?),
+    let optional_u64 = |key: &str| match obj.get(key) {
+        None => Ok(None),
+        Some(value) => parse_u64_field(value).map(Some).ok_or_else(malformed),
     };
-    let wants_insert = circuit == MAP_CIRCUIT_INSERT_AND_READ;
-    match (wants_insert, new_balance) {
-        (true, Some(written)) if written == claimed_value => {}
-        (false, None) => {}
-        _ => return Err(malformed()),
+    let claimed_value = optional_u64("claimedValue")?;
+    let new_balance = optional_u64("newBalance")?;
+    let insert_value = optional_u64("insertValue")?;
+    let payload = match obj.get("payload") {
+        None => None,
+        Some(value) => Some(parse_key_hex(value).ok_or_else(malformed)?),
+    };
+    if circuit == MAP_CIRCUIT_INSERT_AND_READ {
+        match (new_balance, claimed_value) {
+            (Some(written), Some(claim)) if written == claim => Ok(CallArguments {
+                account_key,
+                new_balance,
+                payload: None,
+                claimed_value,
+            }),
+            _ => Err(malformed()),
+        }
+    } else if circuit == MAP_CIRCUIT_UPDATE_BALANCE {
+        if claimed_value.is_some() || payload.is_some() {
+            return Err(malformed());
+        }
+        let written = match (new_balance, insert_value) {
+            (Some(value), None) => value,
+            (None, Some(value)) => value,
+            _ => return Err(malformed()),
+        };
+        Ok(CallArguments {
+            account_key,
+            new_balance: Some(written),
+            payload: None,
+            claimed_value: None,
+        })
+    } else if circuit == MAP_CIRCUIT_UPDATE_REGISTRY {
+        if claimed_value.is_some() || new_balance.is_some() || insert_value.is_some() {
+            return Err(malformed());
+        }
+        let payload = payload.ok_or_else(malformed)?;
+        Ok(CallArguments {
+            account_key,
+            new_balance: None,
+            payload: Some(payload),
+            claimed_value: None,
+        })
+    } else {
+        match (claimed_value, new_balance) {
+            (Some(_), None) => Ok(CallArguments {
+                account_key,
+                new_balance: None,
+                payload: None,
+                claimed_value,
+            }),
+            _ => Err(malformed()),
+        }
     }
-    Ok((account_key, new_balance, claimed_value))
 }
 
 /// Read and strictly validate a v2 map request. Enrollment, artifact digests,
@@ -503,10 +623,10 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
             "the map request target must be MIDNIGHT-ZKIR-V1",
         ));
     }
-    if document.profile != MAP_PROFILE_C1 {
+    if document.profile != MAP_PROFILE_C1 && document.profile != MAP_PROFILE_C1_FIELD {
         return Err(map_error(
             "map-request-profile-unsupported",
-            "the map request profile must be the exact C1 Bytes32/Uint64 profile",
+            "the map request profile must be an enrolled C1 Bytes32 map profile",
         ));
     }
     if document.contract.is_empty() || document.circuit.is_empty() {
@@ -517,11 +637,11 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
     }
     check_op_vocabulary(&document.transcript_ops)?;
     check_op_details(&document.transcript_ops)?;
-    let cell = check_cell_layout(&document.ledger_cell_layout)?;
+    let cell = check_cell_layout(&document.ledger_cell_layout, &document.profile)?;
     let ledger_layout = check_ledger_layout(&document.ledger_layout, cell)?;
-    let initial_state = check_public_initial_state(&document.public_initial_state)?;
-    let (account_key, new_balance, claimed_value) =
-        check_call_arguments(&document.call_arguments, &document.circuit)?;
+    let initial_state =
+        check_public_initial_state(&document.public_initial_state, &document.profile)?;
+    let call = check_call_arguments(&document.call_arguments, &document.circuit)?;
     let check_body_path = resolve_check_body_path(path, &document.check_body_path)?;
     Ok(ValidatedMapRequest {
         profile: document.profile,
@@ -531,9 +651,10 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
         cell,
         ledger_layout,
         initial_state,
-        account_key,
-        new_balance,
-        claimed_value,
+        account_key: call.account_key,
+        new_balance: call.new_balance,
+        payload: call.payload,
+        claimed_value: call.claimed_value,
         check_body_path,
     })
 }
@@ -638,11 +759,15 @@ mod tests {
         assert_eq!(validated.cell, 0);
         assert_eq!(validated.transcript_ops.len(), 4);
         assert_eq!(validated.initial_state.len(), 1);
-        assert_eq!(validated.initial_state[0].value, 10);
+        assert_eq!(
+            validated.initial_state[0].value,
+            InitialStateValue::Uint64(10)
+        );
         assert_eq!(validated.ledger_layout.len(), 1);
         assert_eq!(validated.ledger_layout[0].compact_name, "balances");
-        assert_eq!(validated.claimed_value, 10);
+        assert_eq!(validated.claimed_value, Some(10));
         assert!(validated.new_balance.is_none());
+        assert!(validated.payload.is_none());
         assert_eq!(
             validated.check_body_path,
             dir.join("check-body.bin")
@@ -658,7 +783,8 @@ mod tests {
         assert_eq!(validated.circuit, MAP_CIRCUIT_INSERT_AND_READ);
         assert_eq!(validated.transcript_ops.len(), 9);
         assert_eq!(validated.new_balance, Some(10));
-        assert_eq!(validated.claimed_value, 10);
+        assert_eq!(validated.claimed_value, Some(10));
+        assert!(validated.payload.is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -976,6 +1102,289 @@ mod tests {
         assert_eq!(
             read_validated_map_request(&missing)
                 .expect_err("missing entries must refuse")
+                .code,
+            "map-initial-state-malformed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const REQUEST_AB_KEY: &str =
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+
+    fn field_hex() -> String {
+        "ab".repeat(32)
+    }
+
+    fn insert5_ops(value_hex: &str, value_width: u64) -> serde_json::Value {
+        serde_json::json!([
+            { "op": "idx", "cached": false, "pushPath": true,
+              "path": [{ "bytes": "", "width": 1 }] },
+            { "op": "push", "storage": false,
+              "value": { "bytes": REQUEST_AB_KEY, "width": 32 } },
+            { "op": "push", "storage": true,
+              "value": { "bytes": value_hex, "width": value_width } },
+            { "op": "ins", "cached": false, "n": 1 },
+            { "op": "ins", "cached": true, "n": 1 },
+        ])
+    }
+
+    fn update_balance_request(call_args: serde_json::Value) -> serde_json::Value {
+        minimal_request(serde_json::json!({
+            "contract": "MAP-INSERT-ABI",
+            "circuit": MAP_CIRCUIT_UPDATE_BALANCE,
+            "transcriptOps": insert5_ops("0a00000000000000", 8),
+            "callArguments": call_args,
+        }))
+    }
+
+    fn update_registry_request(call_args: serde_json::Value) -> serde_json::Value {
+        let payload = field_hex();
+        minimal_request(serde_json::json!({
+            "profile": MAP_PROFILE_C1_FIELD,
+            "contract": "MAP-DATA-INSERT",
+            "circuit": MAP_CIRCUIT_UPDATE_REGISTRY,
+            "transcriptOps": insert5_ops(&payload, 32),
+            "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 32 },
+            "ledgerLayout": [
+                { "cell": 0, "compactName": "registry", "descriptor": "d2" }
+            ],
+            "publicInitialState": { "entries": [
+                { "key": REQUEST_AB_KEY, "value": payload }
+            ] },
+            "callArguments": call_args,
+        }))
+    }
+
+    #[test]
+    fn update_balance_request_validates_standalone_insert() {
+        let dir = temp_dir("update-balance");
+        let path = write_request(
+            &dir,
+            "request.json",
+            update_balance_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "newBalance": "10",
+            })),
+        );
+        let validated = read_validated_map_request(&path).expect("update_balance validates");
+        assert_eq!(validated.profile, MAP_PROFILE_C1);
+        assert_eq!(validated.contract, "MAP-INSERT-ABI");
+        assert_eq!(validated.circuit, MAP_CIRCUIT_UPDATE_BALANCE);
+        assert_eq!(validated.transcript_ops.len(), 5);
+        assert_eq!(validated.new_balance, Some(10));
+        assert!(validated.payload.is_none());
+        assert!(validated.claimed_value.is_none());
+        assert_eq!(validated.ledger_layout[0].compact_name, "balances");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_balance_insert_value_alias_validates() {
+        // `insertValue` is the accepted alias for the canonical `newBalance`.
+        let dir = temp_dir("update-alias");
+        let path = write_request(
+            &dir,
+            "request.json",
+            update_balance_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "insertValue": "10",
+            })),
+        );
+        let validated = read_validated_map_request(&path).expect("insertValue alias validates");
+        assert_eq!(validated.new_balance, Some(10));
+        assert!(validated.claimed_value.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_balance_rejects_claim_payload_and_dual_values() {
+        let dir = temp_dir("update-reject");
+        for (name, args) in [
+            // A claimed value has no meaning without a `popeq` output.
+            (
+                "claim.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "newBalance": "10",
+                    "claimedValue": "10",
+                }),
+            ),
+            // A DATA payload has no meaning on the integer circuit.
+            (
+                "payload.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "newBalance": "10",
+                    "payload": field_hex(),
+                }),
+            ),
+            // Both value spellings at once is ambiguous.
+            (
+                "dual.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "newBalance": "10",
+                    "insertValue": "10",
+                }),
+            ),
+            // Neither value spelling present.
+            (
+                "missing.json",
+                serde_json::json!({ "accountKey": REQUEST_AB_KEY }),
+            ),
+        ] {
+            let path = write_request(&dir, name, update_balance_request(args));
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("bad update_balance args must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_registry_request_validates_standalone_data_insert() {
+        let dir = temp_dir("update-registry");
+        let payload = field_hex();
+        let path = write_request(
+            &dir,
+            "request.json",
+            update_registry_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "payload": payload,
+            })),
+        );
+        let validated = read_validated_map_request(&path).expect("update_registry validates");
+        assert_eq!(validated.profile, MAP_PROFILE_C1_FIELD);
+        assert_eq!(validated.contract, "MAP-DATA-INSERT");
+        assert_eq!(validated.circuit, MAP_CIRCUIT_UPDATE_REGISTRY);
+        assert_eq!(validated.transcript_ops.len(), 5);
+        assert!(validated.new_balance.is_none());
+        assert!(validated.claimed_value.is_none());
+        let stored = validated.payload.expect("payload must validate");
+        assert_eq!(hex::encode(&stored[..]), payload);
+        assert_eq!(validated.ledger_layout[0].compact_name, "registry");
+        assert_eq!(validated.ledger_layout[0].descriptor, "d2");
+        assert_eq!(
+            validated.initial_state[0].value,
+            InitialStateValue::Field32(stored)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_registry_rejects_wrong_slots() {
+        let dir = temp_dir("registry-reject");
+        let payload = field_hex();
+        for (name, args) in [
+            // Integer slots have no meaning on the DATA circuit.
+            (
+                "new-balance.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": payload,
+                    "newBalance": "10",
+                }),
+            ),
+            (
+                "claim.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": payload,
+                    "claimedValue": "10",
+                }),
+            ),
+            // Missing or short payload.
+            (
+                "missing.json",
+                serde_json::json!({ "accountKey": REQUEST_AB_KEY }),
+            ),
+            (
+                "short.json",
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": "ab",
+                }),
+            ),
+        ] {
+            let path = write_request(&dir, name, update_registry_request(args));
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("bad update_registry args must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profile_gated_widths_and_values_refuse_cross_kind() {
+        let dir = temp_dir("profile-widths");
+        // A 32-byte cell width on the Uint64 profile is not the C1 shape.
+        let wide = write_request(
+            &dir,
+            "wide.json",
+            minimal_request(
+                serde_json::json!({ "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 32 } }),
+            ),
+        );
+        assert_eq!(
+            read_validated_map_request(&wide)
+                .expect_err("wide layout on uint profile must refuse")
+                .code,
+            "map-layout-malformed"
+        );
+        // A 64-hex-char value on the Uint64 profile is not a u64.
+        let payload = field_hex();
+        let hex_value = write_request(
+            &dir,
+            "hex-value.json",
+            minimal_request(serde_json::json!({ "publicInitialState": { "entries": [
+                { "key": REQUEST_AB_KEY, "value": payload }
+            ] } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&hex_value)
+                .expect_err("field value on uint profile must refuse")
+                .code,
+            "map-initial-state-malformed"
+        );
+        // An 8-byte cell width on the Field profile is not the C1 DATA shape.
+        let narrow = write_request(
+            &dir,
+            "narrow.json",
+            update_registry_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "payload": field_hex(),
+            })),
+        );
+        let mut document: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&narrow).expect("fixture reads"))
+                .expect("fixture parses");
+        document["ledgerCellLayout"] =
+            serde_json::json!({ "cell": 0, "keyWidth": 32, "valueWidth": 8 });
+        std::fs::write(&narrow, serde_json::to_string(&document).expect("fixture writes"))
+            .expect("fixture rewrites");
+        assert_eq!(
+            read_validated_map_request(&narrow)
+                .expect_err("narrow layout on field profile must refuse")
+                .code,
+            "map-layout-malformed"
+        );
+        // A decimal value on the Field profile is not a 32-byte Field.
+        let mut decimal = update_registry_request(serde_json::json!({
+            "accountKey": REQUEST_AB_KEY,
+            "payload": field_hex(),
+        }));
+        decimal["publicInitialState"] =
+            serde_json::json!({ "entries": [{ "key": REQUEST_AB_KEY, "value": "10" }] });
+        let decimal_path = write_request(&dir, "decimal.json", decimal);
+        assert_eq!(
+            read_validated_map_request(&decimal_path)
+                .expect_err("decimal value on field profile must refuse")
                 .code,
             "map-initial-state-malformed"
         );
