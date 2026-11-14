@@ -435,6 +435,263 @@ let test_value_dynamic_written_alias_digests _ =
            level))
     [ Opt4.default; Opt4.O1 ]
 
+(* ---------- LD-C4 B1 (r3): falsely-static channels are dynamic ---------- *)
+
+(* B1(a): SET of an 88-level writes its parent item, for TO TRUE and
+   TO FALSE alike. The target is never statically known: no TYPE009. *)
+
+let set88_prelude body =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4S.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET PIC X(7) VALUE "blake2b".
+   88 USE-SHA VALUE "sha256".
+   88 USE-KEC VALUE "keccak_256".
+   88 USE-B2B VALUE "blake2b".
+01 D PIC X(32).
+01 S PIC X(3) VALUE "abc".
+PROCEDURE DIVISION.
+MAIN.
+%s
+GOBACK RETURNING D.
+END CONTRACT LDC4S.
+|}
+    body
+
+let test_dynamic_set88_shapes_no_type009 _ =
+  assert_prog_no_type009
+    (set88_prelude "       SET USE-SHA TO TRUE.\n       CALL TARGET USING S RETURNING D.");
+  assert_prog_no_type009
+    (set88_prelude "       SET USE-KEC TO TRUE.\n       CALL TARGET USING S RETURNING D.");
+  assert_prog_no_type009
+    (set88_prelude "       SET USE-B2B TO TRUE.\n       CALL TARGET USING S RETURNING D.");
+  assert_prog_no_type009
+    (set88_prelude "       SET USE-SHA TO FALSE.\n       CALL TARGET USING S RETURNING D.")
+
+(* B1(a): the SET may live in another paragraph; the write is global. *)
+let test_dynamic_set88_other_paragraph_no_type009 _ =
+  assert_prog_no_type009
+    (set88_prelude
+       "       PERFORM SETUP.\n       CALL TARGET USING S RETURNING D.\n       GOBACK RETURNING D.\nSETUP.\n       SET USE-SHA TO TRUE.")
+
+let eval_output uplc =
+  require_pluc4 ();
+  let uplc_path = Filename.temp_file "reg_ldc4_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let cmd =
+        Printf.sprintf "%s --timeout 15 %s --arg '(con data (I 0))'"
+          (Filename.quote pluc_bin4) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let out =
+        Fun.protect
+          ~finally:(fun () -> ignore (Unix.close_process_in ic))
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_string buf (input_line ic ^ "\n")
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      out)
+
+let eval_has_hex ~label ~hex uplc =
+  let out = eval_output uplc in
+  assert_bool
+    (Printf.sprintf "%s: expected digest %s, got: %s" label hex
+       (String.sub out 0 (min 200 (String.length out))))
+    (has_substring out hex)
+
+(* B1(a) value cells: each SET dispatches the parent's runtime value. *)
+let test_value_set88_digests _ =
+  let sha256_abc =
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  in
+  let keccak256_abc =
+    "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45"
+  in
+  let blake2b256_abc =
+    "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+  in
+  List.iter
+    (fun level ->
+      eval_has_hex ~label:"set88-sha" ~hex:sha256_abc
+        (compile_uplc4 ~label:"set88-sha"
+           (set88_prelude
+              "       SET USE-SHA TO TRUE.\n       CALL TARGET USING S RETURNING D.")
+           level);
+      eval_has_hex ~label:"set88-keccak" ~hex:keccak256_abc
+        (compile_uplc4 ~label:"set88-keccak"
+           (set88_prelude
+              "       SET USE-KEC TO TRUE.\n       CALL TARGET USING S RETURNING D.")
+           level);
+      eval_has_hex ~label:"set88-alias" ~hex:blake2b256_abc
+        (compile_uplc4 ~label:"set88-alias"
+           (set88_prelude
+              "       SET USE-B2B TO TRUE.\n       CALL TARGET USING S RETURNING D.")
+           level))
+    [ Opt4.default; Opt4.O1; Opt4.O0 ]
+
+(* B1: a faulting dynamic dispatch evaluates to a fault (exit nonzero),
+   exactly as the BASE-compiled artifact does. *)
+let eval_faults ~label uplc =
+  require_pluc4 ();
+  let uplc_path = Filename.temp_file "reg_ldc4_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let cmd =
+        Printf.sprintf "%s --timeout 15 %s --arg '(con data (I 0))' >/dev/null 2>&1"
+          (Filename.quote pluc_bin4) (Filename.quote uplc_path)
+      in
+      let rc = Sys.command cmd in
+      assert_bool
+        (Printf.sprintf "%s: expected a runtime fault, exited %d" label rc)
+        (rc <> 0))
+
+(* B1(b): a LINKAGE item is bound from the script context — its VALUE
+   text is never the dispatch value. No TYPE009; lowers everywhere. *)
+let linkage_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4L.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 D PIC X(32).
+01 S PIC X(3) VALUE "abc".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 R-TRANSACTION.
+   10 FILLER PIC X(1).
+05 R-REDEEMER.
+   10 TARGET PIC X(7) VALUE "blake2b".
+PROCEDURE DIVISION.
+MAIN.
+       CALL TARGET USING S RETURNING D.
+GOBACK RETURNING D.
+END CONTRACT LDC4L.
+|}
+
+let test_dynamic_linkage_no_type009 _ =
+  assert_prog_no_type009 linkage_source
+
+let test_dynamic_linkage_compiles_and_faults _ =
+  List.iter
+    (fun level ->
+      eval_faults ~label:"linkage-dynamic"
+        (compile_uplc4 ~label:"linkage-dynamic" linkage_source level))
+    [ Opt4.default; Opt4.O1; Opt4.O0 ]
+
+(* B1(b): a write through a REDEFINES alias writes the base item. *)
+let redefines_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4E.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET PIC X(7) VALUE "blake2b".
+01 ALIAS REDEFINES TARGET PIC X(7).
+01 D PIC X(32).
+01 S PIC X(3) VALUE "abc".
+PROCEDURE DIVISION.
+MAIN.
+       MOVE "sha256 " TO ALIAS.
+       CALL TARGET USING S RETURNING D.
+GOBACK RETURNING D.
+END CONTRACT LDC4E.
+|}
+
+let test_dynamic_redefines_no_type009 _ =
+  assert_prog_no_type009 redefines_source
+
+let test_dynamic_redefines_compiles_and_faults _ =
+  List.iter
+    (fun level ->
+      eval_faults ~label:"redefines-dynamic"
+        (compile_uplc4 ~label:"redefines-dynamic" redefines_source level))
+    [ Opt4.default; Opt4.O1; Opt4.O0 ]
+
+(* B1(b): a group MOVE writes every subordinate. *)
+let group_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4G.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 TARGET PIC X(7) VALUE "blake2b".
+01 G2.
+   05 T2 PIC X(7) VALUE "sha256 ".
+01 D PIC X(32).
+01 S PIC X(3) VALUE "abc".
+PROCEDURE DIVISION.
+MAIN.
+       MOVE G2 TO G1.
+       CALL TARGET USING S RETURNING D.
+GOBACK RETURNING D.
+END CONTRACT LDC4G.
+|}
+
+let test_dynamic_group_no_type009 _ =
+  assert_prog_no_type009 group_source
+
+(* R1: the BASE-success runtime-valued CALL in another paragraph keeps
+   dispatching the canonical digest at every level. Mirrors the
+   reviewer's k_written_other_paragraph probe exactly (no trailing
+   GOBACK after the SETUP move — shared-PERFORM fall-through). *)
+let written_para_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4P.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TARGET PIC X(7) VALUE "blake2b".
+01 D PIC X(32).
+01 S PIC X(3) VALUE "abc".
+PROCEDURE DIVISION.
+MAIN.
+       PERFORM SETUP.
+       CALL TARGET USING S RETURNING D.
+GOBACK RETURNING D.
+SETUP.
+       MOVE "blake2b" TO TARGET.
+END CONTRACT LDC4P.
+|}
+
+let test_value_written_other_paragraph_digests _ =
+  List.iter
+    (fun level ->
+      eval_has_digest ~label:"written-other-paragraph"
+        (compile_uplc4 ~label:"written-other-paragraph" written_para_source
+           level))
+    [ Opt4.default; Opt4.O1; Opt4.O0 ]
+
 (* B2: the dynamic canonical target returns the same digest. *)
 let test_value_dynamic_canonical_digests _ =
   List.iter
@@ -549,6 +806,24 @@ let () =
            >:: test_value_dynamic_written_alias_digests;
            "value: dynamic canonical returns the digest"
            >:: test_value_dynamic_canonical_digests;
+           "dynamic SET-88 shapes check clean"
+           >:: test_dynamic_set88_shapes_no_type009;
+           "dynamic SET-88 in another paragraph checks clean"
+           >:: test_dynamic_set88_other_paragraph_no_type009;
+           "value: SET-88 dispatches each digest"
+           >:: test_value_set88_digests;
+           "dynamic LINKAGE target checks clean"
+           >:: test_dynamic_linkage_no_type009;
+           "dynamic LINKAGE target compiles and faults"
+           >:: test_dynamic_linkage_compiles_and_faults;
+           "dynamic REDEFINES write checks clean"
+           >:: test_dynamic_redefines_no_type009;
+           "dynamic REDEFINES write compiles and faults"
+           >:: test_dynamic_redefines_compiles_and_faults;
+           "dynamic group MOVE checks clean"
+           >:: test_dynamic_group_no_type009;
+           "value: written target in another paragraph digests"
+           >:: test_value_written_other_paragraph_digests;
            "canonical FUNCTION count is 84, CALL names 108"
            >:: test_canonical_function_count;
            "checker FUNCTION keys self-consistent"
