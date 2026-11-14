@@ -296,6 +296,29 @@ let expect_syntax_error ~label ~source =
 
 let ws_nf = "       01 WS-N PIC 9(3) VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
 let int_result s = Printf.sprintf "(program 1.1.0 (con integer %s))" s
+let data_result s = Printf.sprintf "(program 1.1.0 (con data %s))" s
+
+let str_contains hay needle =
+  let h = String.length hay and n = String.length needle in
+  let rec go i =
+    if i + n > h then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+(** A with-clause-free program BASE refuses must be refused identically:
+    the CPS transform raises [Transform_error.Error]; assert the
+    diagnostic needle (e.g. "[CBL-85]"). *)
+let expect_transform_error ~label ~source ~needle =
+  (try
+     ignore (compile_source ~label ~source Opt.O3);
+     assert_failure (label ^ ": expected a transform refusal, compiled")
+   with Cabol_cps.Transform_error.Error err ->
+     let msg = Cabol_cps.Transform_error.to_string err in
+     assert_bool
+       (label ^ ": refusal mentions " ^ needle ^ ", got: " ^ msg)
+       (str_contains msg needle))
 
 (* ADD fit: 0 + 1 into 9(3) stores and runs NOT ON SIZE ERROR. *)
 let add_fit _ =
