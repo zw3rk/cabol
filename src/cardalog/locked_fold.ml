@@ -1,4 +1,29 @@
-(* Count/Sum as ONE Set fold over the whole relation (lane 94 r2).
+(* Count/Sum as ONE Set fold over the whole relation (lane 94 r2, r5
+   uniform convention).
+
+   UNIFORM INVARIANT (r5: one convention everywhere; covers F7, F8 and
+   the dead rowkey lambda parameter):
+   - Every lowered term in a fold denotes the UPDATED seen-set (or
+     counter/sum state) of the current derivation, starting from the
+     walk/clause entry state.
+   - A walk's loop wraps its OWN continuation around the row body:
+       self tail (<row body under repoint mode acc acc, leaf = clause_leaf>) rowkey
+     The loop -- never a row leaf -- runs the rest of the walk. No leaf
+     embeds recurse_with; no leaf re-runs an outer continuation.
+   - bind_or_test_member misses to ~fail:seen_in (the row entry state);
+     walk decode misses via mode_dec = repoint mode acc acc (the walk
+     entry state); an empty walk returns acc.
+   - Hence a miss anywhere (pattern, compare, helper n levels deep,
+     inner walk with zero rows) yields the current state and the
+     enclosing walk continues with it; a second matching inner row only
+     updates the state once per outer row (dedup idempotent, counter
+     folds use provably-distinct keys so no repeat is possible).
+   - The single-clause repoint (repoint mode seen' seen' under the goals
+     after the call) is right in every position under this invariant:
+     inside a walk row it yields the row entry state, which the walk's
+     own wrapper feeds back into the walk.
+   - Marker folds (integer counter, no identity) set Count.no_rowkey and
+     their walks drop the rowkey lambda parameter entirely.
 
    A `sum(Inner, Value, Result)` goal folds the inner call's derivations
    into a single threaded seen-set of distinct full keys, then totals the
@@ -477,14 +502,18 @@ let tuples_need_no_dedup tuples =
 
 (* {1 Walks threading the seen-set and the rowkey} *)
 
-(* A bounded list walk threading the seen-set and the rowkey: [row]
-   sees each decoded element, the current seen-set and rowkey, and a
-   recurse-with function taking the updated pair. The seen-set and the
-   rowkey start from the walk's entry state on every walk. An empty walk
-   returns the entry seen-set without running the row continuation, so
-   the rest of the clause is skipped and the remaining clauses still
-   run. A row whose continuation misses continues the walk with the
-   row's entry state: every row is visited and validated. *)
+(* A bounded list walk threading the seen-set and the rowkey (uniform
+   invariant): [row] sees each decoded element plus the current
+   seen-set and rowkey and denotes the updated state of the current
+   derivation; the loop wraps its OWN continuation around it. The
+   seen-set and the rowkey start from the walk's entry state on every
+   walk. An empty walk returns the entry seen-set without running the
+   row continuation. A row whose body misses yields the row entry state
+   and the loop continues with it: every row is visited and validated. *)
+let mode_drops_rowkey = function
+  | Count { no_rowkey = true; _ } -> true
+  | _ -> false
+
 let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_rep
     list_data ~seen ~rowkey row =
   let loop = fresh scope "loop" in
@@ -492,34 +521,50 @@ let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_re
   let pairs = fresh scope "rows" in
   let acc = fresh scope "seen" in
   let rowkey_var = fresh scope "count_row" in
+  let mode_dec acc_term =
+    repoint mode acc_term acc_term
+  in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span pairs ] (fun is_null ->
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span pairs ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
-                  let skip =
-                    Builder.app span (C.TVar self)
-                      [ tail; Builder.var span acc; Builder.var span rowkey_var ]
-                  in
-                  let mode_dec = repoint mode (Builder.var span acc) skip in
+                  let mode_dec = mode_dec (Builder.var span acc) in
                   decode_to scope ~mode:mode_dec ~user_data span elem_rep head
                     (fun element ->
-                      row element (Builder.var span acc)
-                        (Builder.var span rowkey_var)
-                        (fun acc' rowkey' ->
-                          Builder.app span (C.TVar self)
-                            [ tail; acc'; rowkey' ]))))
+                      if mode_drops_rowkey mode then
+                        let* row_state =
+                          row element (Builder.var span acc)
+                            (Builder.unit span)
+                        in
+                        Ok
+                          (Builder.app span (C.TVar self)
+                             [ tail; row_state ])
+                      else
+                        let* row_state =
+                          row element (Builder.var span acc)
+                            (Builder.var span rowkey_var)
+                        in
+                        Ok
+                          (Builder.app span (C.TVar self)
+                             [ tail; row_state; Builder.var span rowkey_var ]))))
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
   let start converted =
-    Ok
-      (Builder.let_ span loop
-         (fix_app span
-            (lambda self
-               (lambda pairs (lambda acc (lambda rowkey_var body)))))
-         (Builder.app span (Builder.var span loop)
-            [ converted; seen; rowkey ]))
+    if mode_drops_rowkey mode then
+      Ok
+        (Builder.let_ span loop
+           (fix_app span (lambda self (lambda pairs (lambda acc body))))
+           (Builder.app span (Builder.var span loop) [ converted; seen ]))
+    else
+      Ok
+        (Builder.let_ span loop
+           (fix_app span
+              (lambda self
+                 (lambda pairs (lambda acc (lambda rowkey_var body)))))
+           (Builder.app span (Builder.var span loop)
+              [ converted; seen; rowkey ]))
   in
   let unwrap () = with_prim scope span C.PUnListData [ list_data ] start in
   (* A list projected from datum or redeemer Data misses on the wrong
@@ -545,35 +590,51 @@ let walk_map_fold scope ?(user_data = false) (span : Builder.span) mode key_rep 
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
                   with_prim scope span C.PFstPair [ head ] (fun key_data ->
                       with_prim scope span C.PSndPair [ head ] (fun val_data ->
-                          let skip =
-                            Builder.app span (C.TVar self)
-                              [
-                                tail;
-                                Builder.var span acc;
-                                Builder.var span rowkey_var;
-                              ]
+                          let mode_dec =
+                            repoint mode (Builder.var span acc)
+                              (Builder.var span acc)
                           in
-                          let mode_dec = repoint mode (Builder.var span acc) skip in
                           decode_to scope ~mode:mode_dec ~user_data span key_rep
                             key_data (fun key ->
                               decode_to scope ~mode:mode_dec ~user_data span
                                 val_rep val_data (fun value ->
-                                  row key value (Builder.var span acc)
-                                    (Builder.var span rowkey_var)
-                                    (fun acc' rowkey' ->
-                                      Builder.app span (C.TVar self)
-                                        [ tail; acc'; rowkey' ])))))))
+                                  if mode_drops_rowkey mode then
+                                    let* row_state =
+                                      row key value (Builder.var span acc)
+                                        (Builder.unit span)
+                                    in
+                                    Ok
+                                      (Builder.app span (C.TVar self)
+                                         [ tail; row_state ])
+                                  else
+                                    let* row_state =
+                                      row key value (Builder.var span acc)
+                                        (Builder.var span rowkey_var)
+                                    in
+                                    Ok
+                                      (Builder.app span (C.TVar self)
+                                         [
+                                           tail;
+                                           row_state;
+                                           Builder.var span rowkey_var;
+                                         ])))))))
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
   let start converted =
-    Ok
-      (Builder.let_ span loop
-         (fix_app span
-            (lambda self
-               (lambda pairs (lambda acc (lambda rowkey_var body)))))
-         (Builder.app span (Builder.var span loop)
-            [ converted; seen; rowkey ]))
+    if mode_drops_rowkey mode then
+      Ok
+        (Builder.let_ span loop
+           (fix_app span (lambda self (lambda pairs (lambda acc body))))
+           (Builder.app span (Builder.var span loop) [ converted; seen ]))
+    else
+      Ok
+        (Builder.let_ span loop
+           (fix_app span
+              (lambda self
+                 (lambda pairs (lambda acc (lambda rowkey_var body)))))
+           (Builder.app span (Builder.var span loop)
+              [ converted; seen; rowkey ]))
   in
   let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
   let mode_unwrap = repoint mode seen seen in
@@ -626,26 +687,19 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         let user = argument_user_data bound list_arg in
         walk_list_fold scope ~user_data:user span mode elem_rep list_term ~seen
           ~rowkey
-          (fun element seen_in rowkey_in recurse_with ->
+          (fun element seen_in rowkey_in ->
             bind_or_test_member scope ~user_data:user span loc bound elem_arg
-              elem_rep element
-              ~fail:(recurse_with seen_in rowkey_in)
-              (fun bound1 ->
-                let row_fail = recurse_with seen_in rowkey_in in
-                let mode_row = repoint mode seen_in row_fail in
-                let row_leaf bound' seen' rowkey' =
-                  let* seen'' = clause_leaf bound' seen' rowkey' in
-                  Ok (recurse_with seen'' rowkey_in)
-                in
+              elem_rep element ~fail:seen_in (fun bound1 ->
+                let mode_row = repoint mode seen_in seen_in in
                 match mode with
                 | Count { no_rowkey = true; _ } ->
-                    rest bound1 mode_row seen_in rowkey_in row_leaf
+                    rest bound1 mode_row seen_in rowkey_in clause_leaf
                 | _ ->
                     encode_seen_key scope span elem_rep element (fun row_data ->
                         with_prim scope span C.PMkCons
                           [ row_data; rowkey_in ]
                           (fun rowkey' ->
-                            rest bound1 mode_row seen_in rowkey' row_leaf)))))
+                            rest bound1 mode_row seen_in rowkey' clause_leaf)))))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -668,24 +722,15 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
         let user = argument_user_data bound map_arg in
         walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term
           ~seen ~rowkey
-          (fun key_term val_term seen_in rowkey_in recurse_with ->
+          (fun key_term val_term seen_in rowkey_in ->
             bind_or_test_member scope ~user_data:user span loc bound key_arg
-              key_rep key_term
-              ~fail:(recurse_with seen_in rowkey_in)
-              (fun bound1 ->
+              key_rep key_term ~fail:seen_in (fun bound1 ->
                 bind_or_test_member scope ~user_data:user span loc bound1 val_arg
-                  val_rep val_term
-                  ~fail:(recurse_with seen_in rowkey_in)
-                  (fun bound2 ->
-                    let row_fail = recurse_with seen_in rowkey_in in
-                    let mode_row = repoint mode seen_in row_fail in
-                    let row_leaf bound' seen' rowkey' =
-                      let* seen'' = clause_leaf bound' seen' rowkey' in
-                      Ok (recurse_with seen'' rowkey_in)
-                    in
+                  val_rep val_term ~fail:seen_in (fun bound2 ->
+                    let mode_row = repoint mode seen_in seen_in in
                     match mode with
                     | Count { no_rowkey = true; _ } ->
-                        rest bound2 mode_row seen_in rowkey_in row_leaf
+                        rest bound2 mode_row seen_in rowkey_in clause_leaf
                     | _ ->
                         encode_seen_key scope span key_rep key_term
                           (fun key_data ->
@@ -708,7 +753,7 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
                                                   [ row_data; rowkey_in ]
                                                   (fun rowkey' ->
                                                     rest bound2 mode_row
-                                                      seen_in rowkey' row_leaf)))))))))))
+                                                      seen_in rowkey' clause_leaf)))))))))))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -726,19 +771,14 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
     match args with map_arg :: _ -> argument_user_data bound map_arg | [] -> false
   in
   walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term ~seen ~rowkey
-    (fun key_value val_value seen_in rowkey_in recurse_with ->
+    (fun key_value val_value seen_in rowkey_in ->
       let mode_row = repoint mode seen_in seen_in in
-      let row_leaf bound' seen' rowkey' =
-        let* seen'' = clause_leaf bound' seen' rowkey' in
-        Ok (recurse_with seen'' rowkey_in)
-      in
       let* then_ =
         out_unify scope ~mode:mode_row ~user_data:user span loc bound val_arg
           val_rep val_value (fun bound' ->
-            rest bound' mode_row seen_in rowkey_in row_leaf)
+            rest bound' mode_row seen_in rowkey_in clause_leaf)
       in
-      if_eq scope span key_rep key_value key_term ~then_
-        ~else_:(recurse_with seen_in rowkey_in))
+      if_eq scope span key_rep key_value key_term ~then_ ~else_:seen_in)
 
 (* Encode one call actual under the post-body bindings as Data for the
    head-projection tuple. Returns None when the actual is a variable
