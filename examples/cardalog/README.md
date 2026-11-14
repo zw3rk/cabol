@@ -47,6 +47,11 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   equality). Every other opaque head position keeps the E3007 refusal.
   Cells: `test/cardalog/test_locked_head_redeemer.ml`.
 
+- 64-hex `tx_out_id` literal — G3: `tx_out_id` joins the hex scalars
+  (exactly 64 hexadecimal characters, decoded to 32 bytes; anything
+  else is E3011). Check-time cells in `test/cardalog/test_locked_txid.ml`;
+  the decoded bytes reach the chain with G4.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

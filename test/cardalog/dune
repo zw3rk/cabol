@@ -510,6 +510,16 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G3 (lane 91): tx_out_id 64-hex literal validation (check-time cells;
+; lowering arrives with G4).
+(test
+ (name test_locked_txid)
+ (modules test_locked_txid)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)

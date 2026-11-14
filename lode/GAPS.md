@@ -1,3 +1,12 @@
+## 2026-11-14 CardaLog FAM-1 G3 tx_out_id literal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G3):** `tx_out_id` joins the hex
+  scalars with an exactly-64-hex rule (E3011 otherwise), decoded to 32
+  bytes by the generic payload. Cells in `test/cardalog/test_locked_txid.ml`
+  (9/9 check-time: valid 64-hex accepted incl. a full module compile,
+  56/63/65-hex, non-hex, odd-length and empty refused). No library change,
+  so the fingerprint stands; the decoded bytes reach the chain with G4.
+
 ## 2026-11-14 CardaLog FAM-1 G2 head redeemer literal gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G2):** locked heads take a
