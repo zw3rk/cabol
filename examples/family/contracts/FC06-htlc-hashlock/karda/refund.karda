@@ -8,9 +8,10 @@
 / (The port's Refund arm is a different program: real datum seller key
 / with a strict `>` bound.)
 /
-/ The retired fragment's ambient `datum`deadline` reads field 1 of an
-/ arity-2 datum; the locked rewrite pins that shape explicitly with the
-/ VestingDatumV1 cast (Constr 0 [beneficiary, deadline]). Verdict twins
+/ The retired fragment's ambient `datum`deadline` reads field 1 of the
+/ datum Constr (any tag, arity >= 2); the locked rewrite pins the
+/ canonical vesting shape explicitly with the VestingDatumV1 cast
+/ (Constr 0 [beneficiary, deadline]). Verdict twins
 / (default and -O1) agree on every ledger-shaped context; contexts with
 / short teaching signatories are refused by the named KRD-10 key-shape
 / check (the retired bytewise accepts there were holes, now closed).
