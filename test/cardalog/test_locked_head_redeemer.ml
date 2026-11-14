@@ -10,9 +10,10 @@
     Cells: locked accept/reject at default and -O1 through the pinned
     pluc binary (head mismatch is boolean False at both levels; a Constr
     redeemer hits the named bytes-tag check at both levels — the head
-    match is not a D2 fault-drop point); a twin on the older route (the shipped FC02 port, which
-    tests the message in the body) with identical verdicts; refusal
-    cells pinning E3007 everywhere except the redeemer string slot. *)
+    match is not a D2 fault-drop point); a twin on the older route (the
+    pre-rewrite FC02 port, inlined below, which tests the message in
+    the body) with identical verdicts; refusal cells pinning E3007
+    everywhere except the redeemer string slot. *)
 
 open OUnit2
 
@@ -194,27 +195,22 @@ let test_locked_embeds_compare _ =
   assert_bool "O1 UPLC compares with equalsByteString"
     (contains_sub ~sub:"equalsByteString" uplc_o1)
 
-(** {1 Older-route twin: the shipped FC02 port} *)
+(** {1 Older-route twin: the pre-rewrite FC02 port} *)
 
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
-      else loop parent
-  in
-  loop (Sys.getcwd ())
-
-let fc02_port_path =
-  Filename.concat project_root
-    (Filename.concat "examples"
-       (Filename.concat "family"
-          (Filename.concat "contracts"
-             (Filename.concat "FC02-hello-owner"
-                (Filename.concat "cardalog" "port.clog")))))
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
+(* The shipped port.clog is a locked module since the FAM-1 Item-4
+   rewrite; the twin cells run on this byte-identical pre-rewrite
+   program (md5 d87e63ec3fbae9c6429c0a15b7efdb4d) on the older public
+   route until parity. *)
+let legacy_fc02_port =
+  "% FC02 hello-owner — typed owner 56-hex fact, then a variable Horn rule.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_message(string::out) is semidet.\n"
+  ^ "pred owner(payment_key_hash::in) is semidet.\n"
+  ^ "pred hello_owner(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "owner(\"0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898\").\n"
+  ^ "\n"
+  ^ "hello_owner(Key) :- owner(Key), tx_signatory(Key), \
+     tx_redeemer_message(\"Hello, World!\").\n"
 
 let frozen_ben =
   let hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
@@ -253,14 +249,14 @@ let twin_ctx ~redeemer ~signatories =
    locked route matches it in the head — verdicts identical on the
    same vectors, mechanisms documented. *)
 let test_twin_accept _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts
           (twin_ctx ~redeemer:(bytes message) ~signatories:[ owner_key ])))
 
 let test_twin_reject _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 wrong message rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts

@@ -1,3 +1,25 @@
+## 2026-11-14 CardaLog FAM-1 Item-4 FC02 rewrite — DONE (lane 91)
+
+- **DONE 2026-11-14 (lane 91, item 4):** `FC02-hello-owner/cardalog/port.clog`
+  rewritten as a locked module (FAM-1 forward surface): validated
+  `pkh('0ee8…f898')` owner fact, head-spelled `"Hello, World!"`
+  redeemer literal (G2), `tx_signer` then `owner` test. Verdicts
+  preserved (portfolio 33/33; fee-harness hello_ok accept,
+  hello_bad_message + hello_unsigned reject, kind `check` both
+  routes). G1/G2/G6/G7 older-route twins now run on a byte-identical
+  inline of the pre-rewrite program (md5
+  d87e63ec3fbae9c6429c0a15b7efdb4d).
+- Fees (rule 5, before -> after): 14451.4550208 -> 33804.3766599
+  (+19353, +134%; cpu 6554648 -> 14469919, mem 24937 -> 59915,
+  witness 285 -> 666 B). The rise is the forward route's decided
+  checks: ruling-18 entry-gate shape validation at every projection
+  (entry gate alone measures 26918 with a trivial body; short-TxInfo
+  goes from a legacy evaluator fault to a locked named check),
+  FAM-2 per-element key-width validation with no short-circuit, and
+  ADDENDUM-3 redeemer-shape strictness. Cross-language FC02 fees for
+  context: karda 12681, cabol 16694, adabasic 21512, pascard 28543.
+  Listed as a top rise; no programs outside the STOP set change fee.
+
 ## 2026-11-14 CardaLog FAM-1 G7 user-primitive gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G7):** user programs can wire

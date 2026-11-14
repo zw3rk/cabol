@@ -14,9 +14,10 @@
 
     Cells: locked bytes test/bind, mixed Data/bytes test, and integer
     tag test at default and -O1 through the pinned pluc binary; the
-    shipped FC02 port as the bytes/mixed older-route twin and the
-    enrolled FC06 dispatch (claim leg held good, tag varied) as the
-    integer twin, all with identical verdicts;
+    pre-rewrite FC02 port (inlined below, byte-identical) as the
+    bytes/mixed older-route twin and the enrolled FC06 dispatch
+    (claim leg held good, tag varied) as the integer twin, all with
+    identical verdicts;
     E3009/E3010/E3103/CLOG-LC2-E-PARSE refusals. *)
 
 open OUnit2
@@ -313,12 +314,21 @@ let project_root =
   in
   loop (Sys.getcwd ())
 
-let fc02_port_path =
-  Filename.concat project_root
-    (Filename.concat "examples"
-       (Filename.concat "family"
-          (Filename.concat "contracts"
-             (Filename.concat "FC02-hello-owner" (Filename.concat "cardalog" "port.clog")))))
+(* The shipped FC02 port.clog is a locked module since the FAM-1
+   Item-4 rewrite; the bytes/mixed twin cells run on this
+   byte-identical pre-rewrite program (md5
+   d87e63ec3fbae9c6429c0a15b7efdb4d) on the older public route until
+   parity. *)
+let legacy_fc02_port =
+  "% FC02 hello-owner — typed owner 56-hex fact, then a variable Horn rule.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_message(string::out) is semidet.\n"
+  ^ "pred owner(payment_key_hash::in) is semidet.\n"
+  ^ "pred hello_owner(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "owner(\"0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898\").\n"
+  ^ "\n"
+  ^ "hello_owner(Key) :- owner(Key), tx_signatory(Key), \
+     tx_redeemer_message(\"Hello, World!\").\n"
 
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
@@ -347,18 +357,18 @@ let twin_ctx ~signatories ~redeemer =
             datum_beneficiary = "cust";
           }))
 
-(* The bytes/mixed twin is the shipped FC02 port: the older
+(* The bytes/mixed twin is the pre-rewrite FC02 port (inlined above): the older
    `tx_redeemer_message("Hello, World!")` literal match decides the
    same verdicts the locked `=` tests decide. *)
 let test_twin_bytes_accept _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts
           (twin_ctx ~signatories:[ owner_key ] ~redeemer:(bytes message))))
 
 let test_twin_bytes_reject _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 wrong message rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts
@@ -366,7 +376,7 @@ let test_twin_bytes_reject _ =
              ~redeemer:(bytes "Goodbye, World!"))))
 
 let test_twin_constr_reject _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 Constr redeemer rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts

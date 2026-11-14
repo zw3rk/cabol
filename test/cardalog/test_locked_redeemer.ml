@@ -8,10 +8,11 @@
     and -O1.
 
     Cells: locked accept/reject/fault at default and -O1 through the
-    pinned pluc binary; a twin on the older route (the shipped FC02
-    port, which tests `tx_redeemer_message("Hello, World!")` in the
-    body) with identical verdicts; check-time refusals (E3009 unbound,
-    E3010 mistyped) and the lower-time atom refusal (E3103). *)
+    pinned pluc binary; a twin on the older route (the pre-rewrite
+    FC02 port, inlined below, which tests
+    `tx_redeemer_message("Hello, World!")` in the body) with identical
+    verdicts; check-time refusals (E3009 unbound, E3010 mistyped) and
+    the lower-time atom refusal (E3103). *)
 
 open OUnit2
 
@@ -176,25 +177,22 @@ let test_locked_embeds_unwrap _ =
   in
   assert_bool "O1 UPLC unwraps with unBData" (contains_sub ~sub:"unBData" uplc_o1)
 
-(** {1 Older-route twin: the shipped FC02 port} *)
+(** {1 Older-route twin: the pre-rewrite FC02 port} *)
 
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
-      else loop parent
-  in
-  loop (Sys.getcwd ())
-
-let fc02_port_path =
-  Filename.concat project_root
-    (Filename.concat "examples"
-       (Filename.concat "family"
-          (Filename.concat "contracts"
-             (Filename.concat "FC02-hello-owner"
-                (Filename.concat "cardalog" "port.clog")))))
+(* The shipped port.clog is a locked module since the FAM-1 Item-4
+   rewrite; the twin cells run on this byte-identical pre-rewrite
+   program (md5 d87e63ec3fbae9c6429c0a15b7efdb4d) on the older public
+   route until parity. *)
+let legacy_fc02_port =
+  "% FC02 hello-owner — typed owner 56-hex fact, then a variable Horn rule.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_message(string::out) is semidet.\n"
+  ^ "pred owner(payment_key_hash::in) is semidet.\n"
+  ^ "pred hello_owner(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "owner(\"0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898\").\n"
+  ^ "\n"
+  ^ "hello_owner(Key) :- owner(Key), tx_signatory(Key), \
+     tx_redeemer_message(\"Hello, World!\").\n"
 
 let owner_key_hex = "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
 
@@ -202,8 +200,6 @@ let owner_key =
   Bytes.init (String.length owner_key_hex / 2) (fun i ->
       Char.chr (int_of_string ("0x" ^ String.sub owner_key_hex (i * 2) 2)))
   |> Bytes.to_string
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
 
 let frozen_ben =
   let hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
@@ -243,20 +239,20 @@ let twin_ctx ~redeemer =
    suites do: the enrolled route's residual envelope is the pinned
    evaluation path there, as the pluc binary is here. *)
 let test_twin_accept _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts (twin_ctx ~redeemer:(bytes message))))
 
 let test_twin_reject _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 wrong message rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts
           (twin_ctx ~redeemer:(bytes "Goodbye, World!"))))
 
 let test_twin_constr_reject _ =
-  let arts = compile_older ~label:"twin" (read_file fc02_port_path) in
+  let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 Constr redeemer rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts

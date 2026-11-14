@@ -813,6 +813,7 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC01-vesting/cardalog/claim.clog";
     "examples/family/contracts/FC01-vesting/cardalog/port.clog";
     "examples/family/contracts/FC01-vesting/cardalog/refund.clog";
+    "examples/family/contracts/FC02-hello-owner/cardalog/port.clog";
     "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
@@ -821,11 +822,11 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 2): the gap inventory keeps these five on the
-   live older route until the locked surface reaches parity. *)
+(* STOP set (lane 91 round 2): the gap inventory keeps these four on the
+   live older route until the locked surface reaches parity (FC02 moved
+   to a locked module in the Item-4 rewrite). *)
 let pre_lock_regression_stop : (string * string) list =
-  [ ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
+  [ ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");

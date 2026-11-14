@@ -77,8 +77,9 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   literal — nominal casts are program-level primitives, G7); two
   opaque Data sides are E3010. Cells:
   `test/cardalog/test_locked_equal.ml` (34/34: locked bytes/bind/
-  mixed/int tests at default and `-O1` through pinned pluc, shipped
-  FC02 port as the bytes/mixed twin, enrolled FC06 dispatch as the
+  mixed/int tests at default and `-O1` through pinned pluc, the
+  pre-rewrite FC02 port (byte-identical inline since the Item-4
+  rewrite) as the bytes/mixed twin, enrolled FC06 dispatch as the
   integer twin, all with identical verdicts, E3009/E3010/E3103 plus
   parse refusals). No library change, so the fingerprint stands.
 
@@ -94,7 +95,8 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   `test/cardalog/test_locked_user_primitive.ml` (15/15: a user
   `copy_bytes/2` wired to `bytes_identity` threads redeemer bytes
   through the cast into a `=` test, accept/reject at default and
-  `-O1` through pinned pluc, shipped FC02 port as the twin with
+  `-O1` through pinned pluc, the pre-rewrite FC02 port
+  (byte-identical inline since the Item-4 rewrite) as the twin with
   identical verdicts, E3006/E3010/E3015/E3017 refusals). No library
   change, so the fingerprint stands.
 
