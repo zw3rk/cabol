@@ -1324,7 +1324,11 @@ let suite =
             unchanged — only the sizes moved.
             Lane 57 (gate-cost): the dominated Constr-kind probe in
             the TxOutRef arm is removed (-5 flat bytes on b14, -5
-            on b15, measured); decisions unchanged. *)
+            on b15, measured); decisions unchanged.
+            Lane 95 r2 N2: the datum-ignoring Maybe dispatch is
+            list-case-first (one fields projection, one fewer null
+            test; +12 flat bytes on b14, +12 on b15, measured);
+            decisions and values unchanged. *)
          "c42_b14_gate"
          >:: check_gate_cell "c42_b14_gate" ~source:c42_b14
               ~cases:
@@ -1341,22 +1345,22 @@ let suite =
                 ];
          "c42_b14_exact"
          >:: check_exact_cell "c42_b14_exact" ~source:c42_b14
-              ~cases:[ ("dflt", d0, int234, 1153, true) ];
+              ~cases:[ ("dflt", d0, int234, 1165, true) ];
          "c42_b15_exact"
          >:: check_exact_cell "c42_b15_exact" ~source:c42_b15
-              ~cases:[ ("dflt", d0, int4, 1115, true) ];
+              ~cases:[ ("dflt", d0, int4, 1127, true) ];
          "c42_gate_fallback_refuse"
          >:: check_fallback_cell "c42_gate_fallback_refuse" ~source:c42_b14
-              ~mode:"1" ~head:int234 ~exact_flat:1153;
+              ~mode:"1" ~head:int234 ~exact_flat:1165;
          "c42_gate_fallback_raise"
          >:: check_fallback_cell "c42_gate_fallback_raise" ~source:c42_b14
-              ~mode:"raise" ~head:int234 ~exact_flat:1153;
+              ~mode:"raise" ~head:int234 ~exact_flat:1165;
          "c42_gate_both_fail"
          >:: check_both_fail_cell "c42_gate_both_fail"
               ~source:"THIS IS NOT CABOL\n";
          "c42_b14_direct_text"
          >:: check_direct_text_cell "c42_b14_direct_text" ~source:c42_b14
-              ~exact_flat:1153;
+              ~exact_flat:1165;
        ]
 
 let () = run_test_tt_main suite
