@@ -19,8 +19,9 @@
    the total never dedups by value alone. Where derivations are
    provably distinct (ledger-distinct input rows; a fact-only relation
    whose head tuples enumerate pairwise distinct, even filtered by an
-   outer binding; ground negation, which is emptiness) the leaf conses
-   a marker with no identity and no membership test. A call actual the
+   outer binding; ground negation, which is emptiness) the fold threads
+   an integer counter with no identity and no membership test: there is
+   no seen-set. A call actual the
    clause never bound cannot dedup: count every path.
 
    Ledger walks validate every row they visit: a malformed row faults
@@ -51,8 +52,8 @@
 
    A nested aggregate is a scalar: its own self-contained fold binds one
    value per outer row. Ground negation is emptiness: the inner goal
-   folds with a marker leaf and a holding inner goal fails the current
-   path. *)
+   folds with an integer counter and a holding inner goal fails the
+   current path. *)
 
 open Locked_lower_common
 
@@ -836,15 +837,15 @@ let freshen_wildcards scope (actuals : T.call_arg list) : T.call_arg list =
       | actual -> actual)
     actuals
 
-(* What one leaf conses per derivation. Marker conses a marker with no
-   identity and no membership test: the count is the number of
-   derivations, which is the Set count exactly when derivations are
-   provably distinct (ledger-distinct input rows, provenance-free
-   emptiness, or the static pairwise-distinct analysis). Otherwise the
-   full key dedups: a derived relation (K_declared/K_defined) keys by
-   its head tuple alone, matching the reference Set semantics (walk
-   rows are provenance, not identity); the direct imported relation
-   keys by its walk rows alone. *)
+(* What one count/sum leaf keys by. Marker needs no identity: the fold
+   threads an integer counter (there is no seen-set and no membership
+   test) exactly when counting every derivation is the Set count, i.e.
+   derivations are provably distinct (ledger-distinct input rows,
+   provenance-free emptiness, or the static pairwise-distinct
+   analysis). Otherwise the full key dedups: a derived relation
+   (K_declared/K_defined) keys by its head tuple alone, matching the
+   reference Set semantics (walk rows are provenance, not identity);
+   the direct imported relation keys by its walk rows alone. *)
 type leaf_key =
   | Key_marker
   | Key_derived
@@ -1133,8 +1134,10 @@ and enum_primitive scope (span : Builder.span) (loc : Syntax.span)
 (* {1 Relation leaves and aggregate entries} *)
 
 (* Count one complete derivation: cons its key unless it is already
-   seen. A call actual the clause never bound cannot dedup: count every
-   path. *)
+   seen. The marker key needs no identity: the fold threads an integer
+   counter (there is no seen-set and no membership test) and the leaf
+   bumps it per derivation. A call actual the clause never bound cannot
+   dedup: count every path. *)
 and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
     key actuals bound1 seen rowkey =
   let cons_key key =
@@ -1142,9 +1145,9 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
   in
   match key with
   | Key_marker ->
-      with_prim scope span C.PListData [ rowkey ] (fun marker ->
-          with_prim scope span C.PMkCons [ marker; seen ] (fun consed ->
-              Ok consed))
+      with_prim scope span C.PAdd
+        [ seen; Builder.integer span Z.one ]
+        (fun total -> Ok total)
   | Key_derived | Key_direct ->
       let actuals =
         match key with
@@ -1253,12 +1256,13 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                                           ~skip:seen ~count:consed))))))
             | Key_marker -> cons_key headkey))
 
-(* Decide what one count/sum leaf conses. Inputs walk ledger-distinct
-   rows (distinct by TxOutRef), so membership can never hit: cons a
-   marker. A fact-only relation whose head tuples enumerate pairwise
-   distinct needs no dedup either, even filtered by an outer binding.
-   Otherwise the full key: the head tuple alone for a derived relation,
-   the walk rows alone for a direct imported relation. *)
+(* Decide what one count/sum leaf keys by. Inputs walk ledger-distinct
+   rows (distinct by TxOutRef), so membership can never hit: counts use
+   the integer counter. A fact-only relation whose head tuples
+   enumerate pairwise distinct needs no dedup either, even filtered by
+   an outer binding. Otherwise the full key: the head tuple alone for
+   a derived relation, the walk rows alone for a direct imported
+   relation. *)
 and choose_leaf_key scope kind name arity actuals =
   match kind with
   | T.K_imported _ when String.equal name "tx_input_value" -> Key_marker
@@ -1291,7 +1295,11 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
             (fun bound' -> k bound')
       | None ->
           let key = choose_leaf_key scope kind name arity args in
-          let* seen0 = mk_nil_data scope span in
+          let* seen0 =
+            match key with
+            | Key_marker -> Ok (Builder.integer span Z.zero)
+            | Key_derived | Key_direct -> mk_nil_data scope span
+          in
           let* rowkey0 = mk_nil_data scope span in
           let mode0 = Count { acc = seen0; fail = seen0 } in
           let leaf bound1 seen rowkey =
@@ -1305,7 +1313,10 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
               rowkey0 leaf
           in
           let* total =
-            count_length scope span seen_final (fun total -> Ok total)
+            match key with
+            | Key_marker -> Ok seen_final
+            | Key_derived | Key_direct ->
+                count_length scope span seen_final (fun total -> Ok total)
           in
           out_unify scope span loc bound (T.A_var result) RInt total
             (fun bound' -> k bound'))
@@ -1387,21 +1398,18 @@ and lower_negation scope ~mode (span : Builder.span)
         match static with
         | Some count -> Ok (Builder.integer span count)
         | None ->
-            let* seen0 = mk_nil_data scope span in
-            let* rowkey0 = mk_nil_data scope span in
-            let mode0 = Count { acc = seen0; fail = seen0 } in
-            let leaf _bound1 seen rowkey =
-              with_prim scope span C.PListData [ rowkey ] (fun marker ->
-                  with_prim scope span C.PMkCons [ marker; seen ]
-                    (fun consed -> Ok consed))
+            let zero = Builder.integer span Z.zero in
+            let mode0 = Count { acc = zero; fail = zero } in
+            let leaf _bound1 seen _rowkey =
+              with_prim scope span C.PAdd
+                [ seen; Builder.integer span Z.one ]
+                (fun total -> Ok total)
             in
             let inner_goal =
               T.G_call { name; arity; args; kind; span = inner_span }
             in
-            let* seen_final =
-              enum_goals scope [ inner_goal ] bound mode0 seen0 rowkey0 leaf
-            in
-            count_length scope span seen_final (fun total -> Ok total)
+            let* rowkey0 = mk_nil_data scope span in
+            enum_goals scope [ inner_goal ] bound mode0 zero rowkey0 leaf
       in
       let n = fresh_src scope "neg" in
       out_unify scope span loc bound (T.A_var n) RInt total (fun bound' ->
