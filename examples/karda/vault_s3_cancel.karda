@@ -1,14 +1,28 @@
-/ vault_s3_cancel.karda — locked Karda module form (FAM-1 forward surface).
-/ Custodian cancel: the custodian key must have signed. The 4-byte
-/ teaching name "cust" is not a key hash (FAM-2): the custodian is the
-/ 28-byte key below. The policy reads no datum, so the dataless
-/ anyValidator carries it.
-/ The business logic receives the checked ScriptContext.
+/ vault_s3_cancel — locked rewrite (lane 90 r2 item 4).
+/
+/ Teaching fragment, kept exactly: the custodian "cust" must have
+/ signed; nothing else is required. The retired legs (quoted verbatim
+/ from the array route):
+/   authorized: ["cust"]
+/   signed: authorized in tx`signatories
+/   flags: int' signed
+/   count: +/ flags
+/   enough: count >= 1
+/   require["the custodian must sign"] enough
+/ The locked form spells the same legs with shipped prims: the "cust"
+/ string list stays bytes (FAM-2: never a key). No datum read: the
+/ leg reads the transaction, and the Spending narrow keeps the retired
+/ envelope's S-02 purpose gate (a non-Spending context rejects).
 imports:`PlutusV3;
 cancelLogic:{[ctx]
-  require["vault cancel";0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc in ctx[`tx;`signatories]];
+  s: Spending $ ctx`scriptInfo;
+  authorized: ["cust"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count >= 1;
+  require["the custodian must sign"; enough];
   1b
  };
 compiledValidator:PlutusV3.anyValidator[cancelLogic];
-/ Entry selection is explicit; the binding name has no special meaning.
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];
