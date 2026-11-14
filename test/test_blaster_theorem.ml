@@ -14728,6 +14728,16 @@ let test_generator_keeps_obligation_hypotheses _ =
        assert_failure
          (Printf.sprintf "expected no derived-hypothesis clear, got: %s"
             line));
+  (* Dead-clear removal (lane 93 round 4): the per-predicate
+     `try clear hSourceN` lines are gone, so the generated proof text
+     must contain exactly one clear line — the lossless bundle clear. *)
+  let clear_count =
+    lean |> String.split_on_char '\n'
+    |> List.filter (fun line -> string_contains line "clear ")
+    |> List.length
+  in
+  assert_equal ~msg:"expected exactly the bundle clear line"
+    ~printer:string_of_int 1 clear_count;
   assert_contains lean "have hSource1 :";
   assert_contains lean "have hValidContext1 :";
   assert_contains lean "have hValidContext19 :"
