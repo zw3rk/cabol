@@ -269,7 +269,7 @@ let cmd_parse path =
                     (fun (sp : S.script_param) -> sp.S.sp_name.S.text)
                     prog.script_params));
           let kind = function
-            | S.Assign _ | S.ResultAssign _ -> None
+            | S.Assign _ | S.Assign_output _ | S.ResultAssign _ -> None
             | S.Require _ -> Some "require-cardano"
             | S.If _ -> Some "if"
             | S.Case _ -> Some "case"

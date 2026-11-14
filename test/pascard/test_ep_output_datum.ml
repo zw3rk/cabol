@@ -1,0 +1,612 @@
+(* EP-PASCARD capability 8 — OutputDatum continuation reads on the
+   locked surface (FAM-1 parity row 8; the 30 output_datum_reads pins).
+
+   A typed output cast opens one continuation output's inline datum:
+
+     Cont :=
+       OutputDatum(ctx.TxInfo, <output>) as C;
+
+   [C] is a declared in-file record (the ABI: its constr tag and exact
+   field count, like the spending datum cast). Each field read walks
+   the output's inline datum from the context and fails closed on a
+   missing (NoDatum), hash-only, or misshapen datum; the arity and tag
+   are pinned per use (L1: one cast binds exactly one output; output
+   indices are compile-time literals, unrolled like the older route
+   unrolls them). The older route reads the same cells untyped
+   ([Context.Tx.OutputDatum(<n>).BytesField(<i>) /
+   .IntField(<i>)]); twin agreement below is verdict-for-verdict on
+   shared fixtures (ruling 18, FAM-2).
+
+   Refusals (checker, no artifact): unknown output fields, a bare
+   output record as an operand, in-branch casts, and non-literal
+   output indices stay errors.
+
+   No tracked program enrolls here yet: CU-012 needs the bare-compare
+   shape plus output reads (bare compare is still refused), and FC06's
+   Claim preimage rides redeemer field 0 (no per-arm field reads yet);
+   the battery is synthetic with older-route twins (cap-5 precedent).
+   CU-012 stays in the FAIL set for both reasons.
+
+   Tests (cells, all through the pinned pluc under direnv):
+   + cont_agrees[_o1] — the continuation gate (SignedBy owner,
+     strict StartsAfter deadline, both from output 0's inline datum)
+     agrees with the older twin on the accept/reject truth table
+     (default, -O1).
+   + shape_agrees[_o1] — missing / hash-only / short / long /
+     mistyped-payload datums reject on both routes (default, -O1).
+   + tag_gate — a wrong-tag payload rejects against the default
+     record on locked while the older route ignores tags (recorded
+     divergence); the declared-tag port agrees with the twin.
+   + oob_agrees — output index 1 on a single-output context rejects
+     on both routes (default, -O1).
+   − refusals — unknown fields, bare records as operands, in-branch
+     casts, and non-literal indices stay errors on locked.
+*)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None -> failwith "PASCARD_PUBLIC_CLI unset — run via @test/pascard/runtest"
+
+let contains hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+(* Compile [src] with the public CLI at [opt] ("" = default). Returns the
+   UPLC text on success, fails the test with the CLI diagnostics. *)
+let compile_cli ~label ~opt src =
+  let src_path = Filename.temp_file "ep_outdatum_src" ".pascard" in
+  let uplc_path = Filename.temp_file "ep_outdatum_uplc" ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let cmd =
+        Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
+          (if opt = "" then "" else "-O " ^ opt)
+          (Filename.quote src_path) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let log =
+        Fun.protect
+          ~finally:(fun () -> try ignore (Unix.close_process_in ic) with _ -> ())
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_channel buf ic 4096
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      if Sys.file_exists uplc_path then (
+        let uplc = read_file uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        uplc)
+      else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Refuse [src] at the public CLI; the stderr must carry [code]. *)
+let assert_cli_refuses ~label ~code src =
+  let src_path = Filename.temp_file "ep_outdatum_neg" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_outdatum_neg" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
+        (contains log ("[" ^ code ^ "]")))
+
+let run_pluc uplc_path arg =
+  assert_bool "pluc is required for output-datum cells"
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let out_path = Filename.temp_file "ep-outdatum-pluc" ".stdout" in
+  let err_path = Filename.temp_file "ep-outdatum-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      close_noerr out_fd;
+      close_noerr err_fd;
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let argv =
+        [| "pluc"; "--costs-stdout"; "--timeout"; "25"; uplc_path; "--arg"; arg |]
+      in
+      let pid = Unix.create_process "pluc" argv Unix.stdin out_fd err_fd in
+      close_noerr out_fd;
+      close_noerr err_fd;
+      let _, status = Unix.waitpid [] pid in
+      let code =
+        match status with
+        | Unix.WEXITED c -> c
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read_file out_path, read_file err_path))
+
+type verdict = Accept | Reject
+
+let classify label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains stdout "(con unit ())" then Accept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
+  else if contains blob "error term" || contains blob "Encountered error" then
+    Reject
+  else if contains blob "Type mismatch:" || contains blob "Evaluation error:" then
+    (* Machine fault: a malformed ledger shape fails closed on both
+       routes. *)
+    Reject
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let evaluate label uplc arg =
+  let uplc_path = Filename.temp_file "ep-outdatum-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
+let assert_verdict label expected actual =
+  let show = function Accept -> "accept" | Reject -> "reject" in
+  assert_equal ~msg:label ~printer:show expected actual
+
+(* ------------------------------------------------------------------ *)
+(* Subjects.                                                          *)
+(* ------------------------------------------------------------------ *)
+
+(* Locked continuation gate: output [<idx>]'s inline datum carries the
+   owner and the deadline; accept iff the owner signs and validity
+   starts strictly after the deadline. [tag_opt] declares an explicit
+   Constr tag on the record when set. *)
+let locked_cont_src_tag idx tag_opt =
+  let tag_decl =
+    match tag_opt with None -> "" | Some t -> Printf.sprintf " constr %d" t
+  in
+  Printf.sprintf
+    {|program Cap8Cont;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  C = record%s
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Cont: C;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Cont :=
+    OutputDatum(ctx.TxInfo, %d) as C;
+  require(SignedBy(ctx.TxInfo, Cont.owner));
+  require(StartsAfter(ctx.TxInfo.Validity, Cont.deadline));
+  accept
+end.|} tag_decl idx
+
+(* Older-route twin: the same gate through the untyped positional
+   output reads (the D-P ladder shape). *)
+let twin_cont_src idx =
+  Printf.sprintf
+    {|program ContLadder;
+params Context
+purpose spending
+begin
+  require Context.Tx.SignedBy(Context.Tx.OutputDatum(%d).BytesField(0));
+  require Context.Validity.StartsAfter(Context.Tx.OutputDatum(%d).IntField(1));
+  accept
+end.
+|} idx idx
+
+let neg_shell cast_body check_body =
+  Printf.sprintf
+    {|program OutNeg;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  C = record
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Cont: C;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+%s
+%s
+  accept
+end.|} cast_body check_body
+
+let good_cast =
+  "  Cont :=\n    OutputDatum(ctx.TxInfo, 0) as C;"
+
+(* ------------------------------------------------------------------ *)
+(* Context battery.                                                   *)
+(* ------------------------------------------------------------------ *)
+
+(* Render Data the way pluc parses an applied constant (old syntax:
+   Constr/I/B/List/Map — see scripts/cost/contexts.py render_arg). *)
+let rec render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (render_data k) (render_data v))
+              pairs))
+
+let arg_of_data d = Printf.sprintf "(con data (%s))" (render_data d)
+
+(* Replace TxInfo field 2 (outputs) item [idx]'s datum (field 2) with
+   [datum_value] wholesale. *)
+let set_output_datum idx datum_value ctx =
+  let replace_at n value fields =
+    let rec go i = function
+      | [] -> None
+      | _ :: rest when i = 0 -> Some (value :: rest)
+      | head :: rest -> (
+          match go (i - 1) rest with None -> None | Some r -> Some (head :: r))
+    in
+    go n fields
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) -> (
+          match List.nth_opt fields 2 with
+          | Some (U.DataList outs) -> (
+              match List.nth_opt outs idx with
+              | Some (U.Constr (txout_tag, txout_fields)) -> (
+                  match replace_at 2 datum_value txout_fields with
+                  | None -> assert_failure "TxOut has no datum field"
+                  | Some txout_fields ->
+                      let outs =
+                        List.mapi
+                          (fun i out ->
+                            if i = idx then U.Constr (txout_tag, txout_fields)
+                            else out)
+                          outs
+                      in
+                      let fields =
+                        match replace_at 2 (U.DataList outs) fields with
+                        | None -> assert_failure "TxInfo has no outputs field"
+                        | Some fields -> fields
+                      in
+                      U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest))
+              | _ -> assert_failure "output is not a Constr TxOut")
+          | _ -> assert_failure "TxInfo.outputs is not a DataList")
+      | _ -> assert_failure "txinfo is not a Constr")
+  | _ -> assert_failure "context is not a Constr"
+
+(* REAL Plutus V3 interval with a controlled finite lower bound (see
+   test_ep_starts_after.ml). *)
+let test_interval ~lower ~closed =
+  let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+  let closure c = U.Constr (Z.of_int (if c then 1 else 0), []) in
+  let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+  let upper = bound (finite_ext (lower + 1_000_000)) (closure false) in
+  U.Constr (Z.zero, [ bound (finite_ext lower) (closure closed); upper ])
+
+(* Replace TxInfo field 7 (valid range) wholesale. *)
+let set_valid_range (iv : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) -> (
+          let rec replace_at index value = function
+            | [] -> None
+            | _ :: rest when index = 0 -> Some (value :: rest)
+            | head :: rest -> (
+                match replace_at (index - 1) value rest with
+                | None -> None
+                | Some rest -> Some (head :: rest))
+          in
+          match replace_at 7 iv fields with
+          | None -> assert_failure "TxInfo has no field 7"
+          | Some fields ->
+              U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest))
+      | _ -> assert_failure "txinfo is not a Constr")
+  | _ -> assert_failure "context is not a Constr"
+
+let owner28 = String.make 28 'o'
+let other28 = String.make 28 'x'
+
+(* Output 0's inline datum: Constr 0 [B owner; I deadline]. *)
+let good_datum owner deadline =
+  U.Constr (Z.zero, [ U.B (Bytes.of_string owner); U.I (Z.of_int deadline) ])
+
+let inline datum = U.Constr (Z.of_int 2, [ datum ])
+
+let cont_base ~range ~signatories datum_value =
+  let base =
+    Fx.to_script_context_data ~signatories
+      (Fx.Spending
+         {
+           Fx.tx_id = "cap8-cont";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 100;
+           lovelace_need = 0;
+           datum_beneficiary = "ben";
+         })
+  in
+  set_output_datum 0 datum_value (set_valid_range range base)
+
+(* + the continuation gate agrees with the older twin, default. *)
+let run_cont_agrees ~label ~opt =
+  let locked =
+    compile_cli ~label:("locked cont " ^ label) ~opt (locked_cont_src_tag 0 None)
+  in
+  let twin =
+    compile_cli ~label:("older cont twin " ^ label) ~opt (twin_cont_src 0)
+  in
+  List.iter
+    (fun (name, range, signatories, datum_value, want) ->
+      let arg = arg_of_data (cont_base ~range ~signatories datum_value) in
+      assert_verdict ("locked-cont/" ^ name) want
+        (evaluate ("locked-cont/" ^ name) locked arg);
+      assert_verdict ("twin-cont/" ^ name) want
+        (evaluate ("twin-cont/" ^ name) twin arg))
+    [
+      ( "accepts",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        inline (good_datum owner28 1000),
+        Accept );
+      ( "unsigned-rejects",
+        test_interval ~lower:1001 ~closed:true,
+        [],
+        inline (good_datum owner28 1000),
+        Reject );
+      ( "at-rejects",
+        test_interval ~lower:1000 ~closed:true,
+        [ owner28 ],
+        inline (good_datum owner28 1000),
+        Reject );
+      ( "open-below-rejects",
+        test_interval ~lower:999 ~closed:false,
+        [ owner28 ],
+        inline (good_datum owner28 1000),
+        Reject );
+      ( "open-above-accepts",
+        test_interval ~lower:1000 ~closed:false,
+        [ owner28 ],
+        inline (good_datum owner28 1000),
+        Accept );
+      ( "wrong-owner-rejects",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        inline (good_datum other28 1000),
+        Reject );
+    ]
+
+let test_cont_agrees _ = run_cont_agrees ~label:"default" ~opt:""
+
+let test_cont_agrees_o1 _ = run_cont_agrees ~label:"-O1" ~opt:"1"
+
+(* + malformed output datums reject on both routes, default and -O1.
+   Missing and hash-only fail the inline gate; short, long, and
+   mistyped payloads fail the exact tag+arity shape. *)
+let run_shape_agrees ~label ~opt =
+  let locked =
+    compile_cli ~label:("locked shape " ^ label) ~opt (locked_cont_src_tag 0 None)
+  in
+  let twin =
+    compile_cli ~label:("older shape twin " ^ label) ~opt (twin_cont_src 0)
+  in
+  let range = test_interval ~lower:1001 ~closed:true in
+  List.iter
+    (fun (name, datum_value) ->
+      let arg = arg_of_data (cont_base ~range ~signatories:[ owner28 ] datum_value) in
+      assert_verdict ("locked-shape/" ^ name) Reject
+        (evaluate ("locked-shape/" ^ name) locked arg);
+      assert_verdict ("twin-shape/" ^ name) Reject
+        (evaluate ("twin-shape/" ^ name) twin arg))
+    [
+      ("missing", U.Constr (Z.zero, []));
+      ("hash-only", U.Constr (Z.of_int 1, [ U.B (Bytes.of_string owner28) ]));
+      ("short", inline (U.Constr (Z.zero, [ U.B (Bytes.of_string owner28) ])));
+      ( "long",
+        inline
+          (U.Constr
+             (Z.zero,
+              [
+                U.B (Bytes.of_string owner28);
+                U.I (Z.of_int 1000);
+                U.B (Bytes.of_string other28);
+              ])) );
+      ( "swapped",
+        inline
+          (U.Constr
+             (Z.zero, [ U.I (Z.of_int 1000); U.B (Bytes.of_string owner28) ]))
+      );
+    ]
+
+let test_shape_agrees _ = run_shape_agrees ~label:"default" ~opt:""
+
+let test_shape_agrees_o1 _ = run_shape_agrees ~label:"-O1" ~opt:"1"
+
+(* + the Constr tag is part of the pinned shape: a tag-5 payload with
+   the right fields rejects against the default (tag-0) record on
+   locked, while the older route ignores datum tags and accepts
+   (recorded divergence, not a narrowing: every tracked pin and
+   program reads tag-0 datums, and the port declares the tag — the
+   explicit-tag program below agrees with the twin). *)
+let test_tag_gate _ =
+  let locked =
+    compile_cli ~label:"locked tag gate" ~opt:"" (locked_cont_src_tag 0 None)
+  in
+  let locked_tagged =
+    compile_cli ~label:"locked tagged record" ~opt:""
+      (locked_cont_src_tag 0 (Some 5))
+  in
+  let twin = compile_cli ~label:"older tag twin" ~opt:"" (twin_cont_src 0) in
+  let range = test_interval ~lower:1001 ~closed:true in
+  let datum_value =
+    inline
+      (U.Constr
+         (Z.of_int 5, [ U.B (Bytes.of_string owner28); U.I (Z.of_int 1000) ]))
+  in
+  let arg =
+    arg_of_data (cont_base ~range ~signatories:[ owner28 ] datum_value)
+  in
+  assert_verdict "locked-tag/wrong-tag-rejects" Reject
+    (evaluate "locked-tag/wrong-tag-rejects" locked arg);
+  assert_verdict "twin-tag/ignores-tag-accepts" Accept
+    (evaluate "twin-tag/ignores-tag-accepts" twin arg);
+  assert_verdict "locked-tagged/declared-tag-accepts" Accept
+    (evaluate "locked-tagged/declared-tag-accepts" locked_tagged arg);
+  assert_verdict "twin-tagged/twin-accepts" Accept
+    (evaluate "twin-tagged/twin-accepts" twin arg)
+
+(* + an out-of-range output index rejects on both routes (the walk
+   faults the list builtin; the machine fault is a fail-closed
+   reject). *)
+let run_oob_agrees ~label ~opt =
+  let locked =
+    compile_cli ~label:("locked oob " ^ label) ~opt (locked_cont_src_tag 1 None)
+  in
+  let twin =
+    compile_cli ~label:("older oob twin " ^ label) ~opt (twin_cont_src 1)
+  in
+  let range = test_interval ~lower:1001 ~closed:true in
+  let arg =
+    arg_of_data
+      (cont_base ~range ~signatories:[ owner28 ]
+         (inline (good_datum owner28 1000)))
+  in
+  assert_verdict "locked-oob/index-1-rejects" Reject
+    (evaluate "locked-oob/index-1-rejects" locked arg);
+  assert_verdict "twin-oob/index-1-rejects" Reject
+    (evaluate "twin-oob/index-1-rejects" twin arg)
+
+let test_oob_agrees _ = run_oob_agrees ~label:"default" ~opt:""
+
+let test_oob_agrees_o1 _ = run_oob_agrees ~label:"-O1" ~opt:"1"
+
+(* − located checker refusals, no artifact: unknown output fields, a
+   bare output record as an operand, an output cast in a branch, and
+   a non-literal output index stay errors. *)
+let test_refusals _ =
+  assert_cli_refuses ~label:"unknown output field" ~code:"PASC-EP-E008"
+    (neg_shell good_cast
+       "  require(StartsAfter(ctx.TxInfo.Validity, Cont.nope));");
+  assert_cli_refuses ~label:"bare output record as bytes operand"
+    ~code:"PASC-EP-E008"
+    (neg_shell good_cast "  require(SignedBy(ctx.TxInfo, Cont));");
+  assert_cli_refuses ~label:"bare output record as int operand"
+    ~code:"PASC-EP-E008"
+    (neg_shell good_cast
+       "  require(StartsAfter(ctx.TxInfo.Validity, Cont));");
+  assert_cli_refuses ~label:"output cast in a branch" ~code:"PASC-EP-E007"
+    {|program OutNegBranch;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  C = record
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Cont: C;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      Cont :=
+        OutputDatum(ctx.TxInfo, 0) as C;
+      accept;
+    constr 1:
+      accept;
+  end;
+end.|};
+  assert_cli_refuses ~label:"non-literal output index" ~code:"PASC-EP-E002"
+    {|program OutNegIndex;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  C = record
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Cont: C;
+  n: Integer;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Cont :=
+    OutputDatum(ctx.TxInfo, n) as C;
+  accept
+end.|}
+
+let suite =
+  "ep-output-datum"
+  >::: [
+         "continuation gate agrees on both routes" >:: test_cont_agrees;
+         "continuation gate agrees at -O1" >:: test_cont_agrees_o1;
+         "malformed datums reject on both routes" >:: test_shape_agrees;
+         "malformed datums reject at -O1" >:: test_shape_agrees_o1;
+         "Constr tag pinned; declared-tag port agrees" >:: test_tag_gate;
+         "out-of-range output rejects on both routes" >:: test_oob_agrees;
+         "out-of-range output rejects at -O1" >:: test_oob_agrees_o1;
+         "checker refusals (E007/E008/E002 locked)" >:: test_refusals;
+       ]
+
+let () = run_test_tt_main suite

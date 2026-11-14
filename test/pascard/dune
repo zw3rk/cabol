@@ -1110,6 +1110,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; OutputDatum continuation reads on the locked route (capability 8).
+(test
+ (name test_ep_output_datum)
+ (modules test_ep_output_datum)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Check-class directives on the locked route.
 (test
  (name test_check_policy)

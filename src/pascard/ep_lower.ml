@@ -101,7 +101,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let rec scan_operand datum = function
       | Chk.O_datum { index; _ } -> index :: datum
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
-      | Chk.O_redeemer | Chk.O_bytes_lit _ ->
+      | Chk.O_redeemer | Chk.O_bytes_lit _ | Chk.O_output_datum _ ->
+          (* Output-datum reads walk inline from the context per use
+             (like the value walk projects outputs itself); no holder
+             operands. *)
           datum
     and scan_bool (ti, datum) = function
       | Chk.E_signed_by { signer; sigs_field; _ } ->
@@ -169,9 +172,32 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         | Some datum -> List.length datum.Chk.layout)
         "epdt"
     in
+    (* Capability 8: read one output-datum field inline from the
+       context and hand its Data to [k]. The declared record pins
+       the constr tag and exact field count (like the spending datum
+       cast); a missing, hash-only or misshapen datum fails closed.
+       Output indices are compile-time (the older route admits only
+       literals there), unrolled into the walk like the older route
+       unrolls them. *)
+    let rec with_output_datum ~output ~index ~arity ~tag ~at
+        (k : string -> C.term) : C.term =
+      let _ = at in
+      D.with_output_datum_fields b ~ctx_var:c.ctx_var ~output ~tag ~arity
+        ~reject_missing:
+          (rej at
+             (Printf.sprintf "pascard locked: output %d has no inline datum"
+                output))
+        ~reject_shape:
+          (rej at
+             (Printf.sprintf
+                "pascard locked: malformed output %d datum (want Constr %d \
+                 with %d fields)"
+                output tag arity))
+        (fun datum_fields ->
+          D.proj_field b ~fields:datum_fields ~index (fun d -> k d))
     (* Decode one int operand to a variable. Bytes operands here are a
        checker bug (fail fast). *)
-    let rec with_int_operand ~operand ~at ~reject_malformed
+    and with_int_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
       let _ = at in
       match operand with
@@ -201,8 +227,32 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             ~reject:reject_malformed
                             (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
                                ~reject:reject_malformed (k v)) ) )))
-      | Chk.O_datum _ | Chk.O_const_bytes _ | Chk.O_param _
-      | Chk.O_redeemer | Chk.O_bytes_lit _ ->
+      | Chk.O_output_datum { output; index; spec = Chk.F_int; arity; tag } ->
+          (* Capability 8: an int field read from output [output]'s
+             inline datum (same decode as a spending datum field). *)
+          with_output_datum ~output ~index ~arity ~tag ~at (fun d ->
+              D.expect_int b ~d ~reject:reject_malformed (fun v -> k v))
+      | Chk.O_output_datum
+          { output; index; spec = Chk.F_sub (lower, upper); arity; tag } ->
+          (* Capability 8: a subrange field read from an output
+             datum (decode as int, then bounds-check, as for a
+             spending datum subrange field). *)
+          with_output_datum ~output ~index ~arity ~tag ~at (fun d ->
+              D.expect_int b ~d ~reject:reject_malformed (fun v ->
+                  let lo = D.fresh b "slo" in
+                  let hi = D.fresh b "shi" in
+                  C.TLet
+                    ( lo,
+                      D.z b lower,
+                      C.TLet
+                        ( hi,
+                          D.z b upper,
+                          compare_vars b ~op:Chk.Cmp_le ~left:lo ~right:v
+                            ~reject:reject_malformed
+                            (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
+                               ~reject:reject_malformed (k v)) ) )))
+      | Chk.O_datum _ | Chk.O_output_datum _ | Chk.O_const_bytes _
+      | Chk.O_param _ | Chk.O_redeemer | Chk.O_bytes_lit _ ->
           failwith "ep_lower: bytes operand where an integer is required"
     and with_bytes_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
@@ -227,6 +277,13 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               D.proj_field b ~fields:ctx_fields
                 ~index:schema.Ep_schema.re_field (fun redeemer_d ->
                   D.expect_bytes b ~d:redeemer_d ~reject:reject_malformed k))
+      | Chk.O_output_datum
+            { output; index; spec = Chk.F_bytes; arity; tag } ->
+          (* Capability 8: a bytes field read from output [output]'s
+             inline datum (same bounded decode as a spending datum
+             bytes field). *)
+          with_output_datum ~output ~index ~arity ~tag ~at (fun d ->
+              D.expect_bytes28 b ~d ~reject:reject_malformed k)
       | _ -> failwith "ep_lower: integer operand where bytes are required"
     (* Capability 4: the mint legs reuse the shared backend's mint
        walks through their leaf seam ([Residual_sc_fragment]:

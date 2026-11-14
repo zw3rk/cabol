@@ -99,6 +99,13 @@ type stmt =
       as_type : dotted;
       at : span;
     }
+  | Assign_output of {
+      target : ident;
+      output : Z.t;
+      output_at : span;
+      as_type : dotted;
+      at : span;
+    }
   | Require of { name : ident; args : expr list; at : span }
   | If of {
       cond : expr;

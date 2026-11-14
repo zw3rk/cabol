@@ -33,6 +33,13 @@ type pty = P_pkh | P_int | P_data
 
 type operand =
   | O_datum of { index : int; spec : fspec }
+  | O_output_datum of {
+      output : int;
+      index : int;
+      spec : fspec;
+      arity : int;
+      tag : int;
+    }
   | O_param of { name : string; pty : pty }
   | O_const_bytes of string
   | O_const_int of Z.t
@@ -175,6 +182,7 @@ and var_kind =
   | V_context
   | V_cast of { purpose : Ep_units.purpose; case_shape : Ep_schema.case_shape }
   | V_datum of datum_record_ref
+  | V_output_datum of { output : int; record : Ep_units.record_shape }
 
 and datum_record_ref = {
   dr_unit : string option;
@@ -271,6 +279,27 @@ let rec resolve_path scope (root : ident) (selectors : ident list)
                 Ok (O_datum { index; spec }))
         | _ ->
             err "PASC-EP-E008" at "expected a '<datum>.<field>' path here")
+    | Some (_, V_output_datum { output; record }) -> (
+        match selectors with
+        | [ field ] -> (
+            match field_in_record record field.text with
+            | None ->
+                err "PASC-EP-E008" field.at
+                  (Printf.sprintf "record %s has no field '%s'"
+                     record.record_name field.text)
+            | Some (index, spec) ->
+                Ok
+                  (O_output_datum
+                     {
+                       output;
+                       index;
+                       spec;
+                       arity = List.length record.fields;
+                       tag = record.constr_tag;
+                     }))
+        | _ ->
+            err "PASC-EP-E008" at
+              "expected a '<output-datum>.<field>' path here")
     | Some _ ->
         err "PASC-EP-E008" root.at
           (Printf.sprintf "'%s' is not a bound datum var" root.text)
@@ -347,21 +376,25 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
 
 let operand_is_bytes = function
   | O_datum { spec = F_bytes; _ }
+  | O_output_datum { spec = F_bytes; _ }
   | O_const_bytes _
   | O_bytes_lit _
   | O_redeemer
   | O_param { pty = P_pkh; _ } ->
       true
-  | O_datum _ | O_const_int _ | O_lit _ | O_param _ -> false
+  | O_datum _ | O_output_datum _ | O_const_int _ | O_lit _ | O_param _ -> false
 
 let operand_is_int = function
   | O_datum { spec = F_int; _ }
   | O_datum { spec = F_sub _; _ }
+  | O_output_datum { spec = F_int; _ }
+  | O_output_datum { spec = F_sub _; _ }
   | O_const_int _
   | O_lit _
   | O_param { pty = P_int; _ } ->
       true
-  | O_datum _ | O_const_bytes _ | O_bytes_lit _ | O_redeemer | O_param _ ->
+  | O_datum _ | O_output_datum _ | O_const_bytes _ | O_bytes_lit _
+  | O_redeemer | O_param _ ->
       false
 
 let expr_at : expr -> span = function
@@ -411,6 +444,9 @@ let operand_why = function
       Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
   | O_redeemer -> " (the redeemer reads as bytes here)"
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
+  | O_output_datum { output; _ } ->
+      Printf.sprintf " (output %d's inline datum reads through its cast here)"
+        output
   | _ -> ""
 
 (* Capability 5: the older route's sha256 digest rule (the general
@@ -452,6 +488,10 @@ let decode_authority_txid (value : string) : (string, string) result =
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
     (bool_expr, error) result =
   match Ep_schema.find_predicate scope.schema name.text with
+  | None when String.equal (canon name.text) "outputdatum" ->
+      err "PASC-EP-E008" name.at
+        "output datums read through a cast: 'X := OutputDatum(ctx.TxInfo, \
+         <output>) as <Module>.<Record>'"
   | None ->
       err "PASC-EP-E008" name.at
         (Printf.sprintf "unknown predicate '%s': the locked surface knows %s"
@@ -814,8 +854,11 @@ let rec check_bool scope (e : expr) : (bool_expr, error) result =
 
 (* --- Casts (M1 rules, plus bare in-file record types). --- *)
 
-let check_assign scope ~(target : ident) ~(subject : ident)
-    ~(selector : ident) ~(as_type : dotted) ~(at : span) =
+(* Shared target checks for checked casts (M1 rules): the target must
+   be a declared, unbound var whose declared type matches [as_type],
+   and [as_type] must resolve. Returns the resolved type. *)
+let check_cast_target scope ~(target : ident) ~(as_type : dotted)
+    ~(at : span) : (Ep_types.typename, error) result =
   if not (is_declared scope target.text) then
     err "PASC-EP-E007" target.at
       (Printf.sprintf "'%s' is not a declared var binding" target.text)
@@ -852,105 +895,142 @@ let check_assign scope ~(target : ident) ~(subject : ident)
               in
               match resolved_as_type with
               | Error _ as e -> e
-              | Ok (Ep_types.T_purpose (purpose, case)) -> (
-                  match scope.ctx_var with
+              | Ok resolved ->
+                  let _ = at in
+                  Ok resolved)
+
+(* Capability 8: an output-datum cast binds an output's inline datum
+   to a declared record ([Cont := OutputDatum(ctx.TxInfo, N) as R]).
+   The record declares the datum ABI (constr tag and exact field
+   count, like the spending datum cast); each field read walks the
+   output's inline datum from the context and fails closed on a
+   missing, hash-only or misshapen datum. *)
+let check_assign_output scope ~(target : ident) ~(output : Z.t)
+    ~(output_at : span) ~(as_type : dotted) ~(at : span) =
+  match check_cast_target scope ~target ~as_type ~at with
+  | Error _ as e -> e
+  | Ok (Ep_types.T_record { record; _ }) -> (
+      match Z.to_int output with
+      | exception Z.Overflow ->
+          err "PASC-EP-E008" output_at
+            "the output index is too large to address"
+      | n when n < 0 ->
+          err "PASC-EP-E008" output_at
+            "the output index must be a non-negative integer literal"
+      | n ->
+          scope.bound <-
+            scope.bound
+            @ [ (target.text, V_output_datum { output = n; record }) ];
+          Ok ())
+  | Ok _ ->
+      err "PASC-EP-E009" at
+        "an output cast narrows to a declared record type"
+
+let check_assign scope ~(target : ident) ~(subject : ident)
+    ~(selector : ident) ~(as_type : dotted) ~(at : span) =
+  match check_cast_target scope ~target ~as_type ~at with
+  | Error _ as e -> e
+  | Ok resolved -> (
+      match resolved with
+      | Ep_types.T_purpose (purpose, case) -> (
+          match scope.ctx_var with
+          | None ->
+              err "PASC-EP-E009" subject.at
+                "a purpose cast needs the context parameter"
+          | Some ctx ->
+              if not (String.equal (canon subject.text) (canon ctx))
+              then
+                err "PASC-EP-E009" subject.at
+                  (Printf.sprintf
+                     "the %s cast narrows the context: '%s' is not \
+                      the context parameter '%s'"
+                     (String.concat "." as_type.segments)
+                     subject.text ctx)
+              else
+                let si_name = scope.schema.Ep_schema.si_field_name in
+                if not (String.equal (canon selector.text) (canon si_name))
+                then
+                  err "PASC-EP-E009" selector.at
+                    (Printf.sprintf "the purpose cast narrows %s.%s, not \
+                                     %s.%s"
+                       ctx si_name subject.text selector.text)
+                else
+                  match scope.purpose with
+                  | Some (p, _) when p <> purpose ->
+                      err "PASC-EP-E011" at
+                        (Printf.sprintf
+                           "conflicting purpose casts: %s here, %s \
+                            above"
+                           (String.concat "." as_type.segments)
+                           (Ep_units.purpose_type_name p))
+                  | _ ->
+                      (match scope.purpose with
+                      | None -> scope.purpose <- Some (purpose, at)
+                      | _ -> ());
+                      scope.bound <-
+                        scope.bound
+                        @ [
+                            ( target.text,
+                              V_cast { purpose; case_shape = case } );
+                          ];
+                      Ok ())
+      | Ep_types.T_record { unit; record } -> (
+          match scope.ctx_var with
+          | Some ctx
+            when String.equal (canon subject.text) (canon ctx) ->
+              err "PASC-EP-E009" subject.at
+                "the datum cast narrows a bound script var, not the \
+                 context"
+          | _ -> (
+              match lookup_bound scope subject.text with
+              | None ->
+                  err "PASC-EP-E007" subject.at
+                    (Printf.sprintf
+                       "'%s' is not bound yet; the entry casts run \
+                        in order"
+                       subject.text)
+              | Some (_, V_cast cast) -> (
+                  let opt_field =
+                    List.find_opt
+                      (fun (fname, ftype) ->
+                        String.equal (canon fname)
+                          (canon selector.text)
+                        && match ftype with
+                           | Ep_units.F_variant _ -> true
+                           | _ -> false)
+                      cast.case_shape.Ep_schema.case_fields
+                  in
+                  match opt_field with
                   | None ->
-                      err "PASC-EP-E009" subject.at
-                        "a purpose cast needs the context parameter"
-                  | Some ctx ->
-                      if not (String.equal (canon subject.text) (canon ctx))
-                      then
-                        err "PASC-EP-E009" subject.at
-                          (Printf.sprintf
-                             "the %s cast narrows the context: '%s' is not \
-                              the context parameter '%s'"
-                             (String.concat "." as_type.segments)
-                             subject.text ctx)
-                      else
-                        let si_name = scope.schema.Ep_schema.si_field_name in
-                        if not (String.equal (canon selector.text) (canon si_name))
-                        then
-                          err "PASC-EP-E009" selector.at
-                            (Printf.sprintf "the purpose cast narrows %s.%s, not \
-                                             %s.%s"
-                               ctx si_name subject.text selector.text)
-                        else
-                          match scope.purpose with
-                          | Some (p, _) when p <> purpose ->
-                              err "PASC-EP-E011" at
-                                (Printf.sprintf
-                                   "conflicting purpose casts: %s here, %s \
-                                    above"
-                                   (String.concat "." as_type.segments)
-                                   (Ep_units.purpose_type_name p))
-                          | _ ->
-                              (match scope.purpose with
-                              | None -> scope.purpose <- Some (purpose, at)
-                              | _ -> ());
-                              scope.bound <-
-                                scope.bound
-                                @ [
-                                    ( target.text,
-                                      V_cast { purpose; case_shape = case } );
-                                  ];
-                              Ok ())
-              | Ok (Ep_types.T_record { unit; record }) -> (
-                  match scope.ctx_var with
-                  | Some ctx
-                    when String.equal (canon subject.text) (canon ctx) ->
-                      err "PASC-EP-E009" subject.at
-                        "the datum cast narrows a bound script var, not the \
-                         context"
-                  | _ -> (
-                      match lookup_bound scope subject.text with
-                      | None ->
-                          err "PASC-EP-E007" subject.at
-                            (Printf.sprintf
-                               "'%s' is not bound yet; the entry casts run \
-                                in order"
-                               subject.text)
-                      | Some (_, V_cast cast) -> (
-                          let opt_field =
-                            List.find_opt
-                              (fun (fname, ftype) ->
-                                String.equal (canon fname)
-                                  (canon selector.text)
-                                && match ftype with
-                                   | Ep_units.F_variant _ -> true
-                                   | _ -> false)
-                              cast.case_shape.Ep_schema.case_fields
-                          in
-                          match opt_field with
-                          | None ->
-                              err "PASC-EP-E009" selector.at
-                                (Printf.sprintf
-                                   "'%s' is not a datum field of '%s'"
-                                   selector.text
-                                   cast.case_shape.Ep_schema.case_name)
-                          | Some (fname, _) ->
-                              let datum_ref =
-                                {
-                                  dr_unit = unit;
-                                  dr_record = record;
-                                  dr_case = cast.case_shape;
-                                  dr_opt_field = fname;
-                                }
-                              in
-                              scope.bound <-
-                                scope.bound
-                                @ [ (target.text, V_datum datum_ref) ];
-                              scope.datum_record <- Some datum_ref;
-                              Ok ())
-                      | Some _ ->
-                          err "PASC-EP-E009" subject.at
-                            (Printf.sprintf
-                               "the datum cast narrows a bound script var, \
-                                not '%s'"
-                               subject.text)))
-              | Ok _ ->
-                  err "PASC-EP-E005" as_type.at
-                    (Printf.sprintf "cannot cast to '%s'"
-                       (String.concat "." as_type.segments)))
+                      err "PASC-EP-E009" selector.at
+                        (Printf.sprintf
+                           "'%s' is not a datum field of '%s'"
+                           selector.text
+                           cast.case_shape.Ep_schema.case_name)
+                  | Some (fname, _) ->
+                      let datum_ref =
+                        {
+                          dr_unit = unit;
+                          dr_record = record;
+                          dr_case = cast.case_shape;
+                          dr_opt_field = fname;
+                        }
+                      in
+                      scope.bound <-
+                        scope.bound
+                        @ [ (target.text, V_datum datum_ref) ];
+                      scope.datum_record <- Some datum_ref;
+                      Ok ())
+              | Some _ ->
+                  err "PASC-EP-E009" subject.at
+                    (Printf.sprintf
+                       "the datum cast narrows a bound script var, \
+                        not '%s'"
+                       subject.text)))
+      | _ ->
+          err "PASC-EP-E005" as_type.at
+            (Printf.sprintf "cannot cast to '%s'"
+               (String.concat "." as_type.segments)))
 
 let unbound_vars scope =
   List.filter_map
@@ -973,11 +1053,17 @@ let dominates scope at what =
 let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
     (policy_stmt option, error) result =
   match stmt with
-  | Assign _ when in_branch ->
+  | Assign _ | Assign_output _ when in_branch ->
       err "PASC-EP-E007" (stmt_at stmt)
         "a checked cast never sits in a branch; casts precede the policy"
   | Assign { target; subject; selector; as_type; at } -> (
       match check_assign scope ~target ~subject ~selector ~as_type ~at with
+      | Error _ as e -> e
+      | Ok () -> Ok None)
+  | Assign_output { target; output; output_at; as_type; at } -> (
+      match
+        check_assign_output scope ~target ~output ~output_at ~as_type ~at
+      with
       | Error _ as e -> e
       | Ok () -> Ok None)
   | Require { name; args; at } -> (
@@ -1095,6 +1181,7 @@ and checkbranch scope (stmt : stmt) : (policy_stmt, error) result =
 
 and stmt_at : stmt -> span = function
   | Assign a -> a.at
+  | Assign_output a -> a.at
   | Require r -> r.at
   | If i -> i.at
   | Accept s -> s
@@ -1405,7 +1492,9 @@ and check_with_params prog units schema infile consts
                     "unreachable: the policy already ended"
                 else
                   let is_assign =
-                    match stmt with Assign _ -> true | _ -> false
+                    match stmt with
+                    | Assign _ | Assign_output _ -> true
+                    | _ -> false
                   in
                   if (not is_assign) && not !policy_started then
                     policy_started := true;
@@ -1438,7 +1527,9 @@ and check_with_params prog units schema infile consts
 and assemble prog scope (pname : ident) (policy : policy_stmt list) :
     (checked, error) result =
   let has_assigns =
-    List.exists (function Assign _ -> true | _ -> false) prog.body
+    List.exists
+      (function Assign _ | Assign_output _ -> true | _ -> false)
+      prog.body
   in
   let cast_vars =
     List.filter_map

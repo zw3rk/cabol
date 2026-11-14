@@ -88,7 +88,7 @@ let rec stmt_has_routine_call table : stmt -> (ident * span) option =
               match i.else_branch with
               | None -> None
               | Some s -> stmt_has_routine_call table s)))
-  | Assign _ | Accept _ | Reject _ -> None
+  | Assign _ | Assign_output _ | Accept _ | Reject _ -> None
   | ResultAssign r -> expr_has_routine_call table r.value
   | Case c -> (
       match expr_has_routine_call table c.scrutinee with
@@ -140,7 +140,7 @@ let param_path_with_selectors params =
                 | None -> None
                 | Some s -> in_stmt s)))
     | ResultAssign r -> in_expr r.value
-    | Assign _ | Accept _ | Reject _ | CallStmt _ -> None
+    | Assign _ | Assign_output _ | Accept _ | Reject _ | CallStmt _ -> None
     | Case c -> (
         match in_expr c.scrutinee with
         | Some _ as found -> found
@@ -211,6 +211,10 @@ let check_proc_body table params body : (unit, error) result =
         | Ok () -> check rest)
   and check_one = function
     | Assign a ->
+        err "PASC-EP-E014" a.at
+          "a checked cast never sits in a routine body; casts precede \
+           the policy"
+    | Assign_output a ->
         err "PASC-EP-E014" a.at
           "a checked cast never sits in a routine body; casts precede \
            the policy"
@@ -381,7 +385,9 @@ let rec subst_stmt (args : (string * expr) list) : stmt -> stmt = function
           then_branch = subst_stmt args i.then_branch;
           else_branch = Option.map (subst_stmt args) i.else_branch;
         }
-  | (Assign _ | Accept _ | Reject _ | CallStmt _ | ResultAssign _) as s -> s
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | CallStmt _
+    | ResultAssign _) as s ->
+      s
   | Case c ->
       Case
         {
@@ -468,7 +474,8 @@ and expand_branch table : stmt -> (stmt, error) result = function
                              then_branch;
                              else_branch = Some else_branch;
                            })))))
-  | (Assign _ | Accept _ | Reject _ | ResultAssign _) as s -> Ok s
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | ResultAssign _) as s ->
+      Ok s
   | Case c -> (
       match expand_expr table c.scrutinee with
       | Error _ as e -> e
@@ -526,7 +533,8 @@ and expand_top table : stmt -> (stmt list, error) result = function
       match expand_branch table (Case c) with
       | Error _ as e -> e
       | Ok s -> Ok [ s ])
-  | (Assign _ | Accept _ | Reject _ | ResultAssign _) as s -> Ok [ s ]
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | ResultAssign _) as s ->
+      Ok [ s ]
 
 let expand ~predicates (prog : program) : (program, error) result =
   match validate_routines predicates prog.routines with

@@ -413,6 +413,45 @@ let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
 let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d ~want:2 ~reject k
 
+module P3 = Cabol_common.Plutus_v3
+
+(** Capability 8: project output [output]'s inline datum fields from a
+    raw ScriptContext: [k datum_fields]. The walk mirrors the older
+    route's output-datum residual: TxOut must be a Constr, its datum
+    must be inline ([Constr 2 [Data]] — a missing or hash-only datum
+    runs [reject_missing]), and the datum Data must be [Constr
+    tag] with exactly [arity] fields (the declared record ABI, like
+    the spending datum cast — a misshapen datum runs
+    [reject_shape]). A short outputs list faults the list builtin
+    (fail-closed). Ledger slot numbers come from [Plutus_v3]. *)
+let with_output_datum_fields b ~ctx_var ~output ~tag ~arity ~reject_missing
+    ~reject_shape (k : string -> C.term) : C.term =
+  let reject = reject_missing in
+  un_constr b ~scrut:ctx_var (fun _ctx_tag ctx_fields ->
+      proj_field b ~fields:ctx_fields ~index:0 (fun txinfo_d ->
+          un_constr b ~scrut:txinfo_d (fun _ti_tag ti_fields ->
+              proj_field b ~fields:ti_fields ~index:P3.TxInfo.outputs
+                (fun outputs_d ->
+                un_list_data b ~d:outputs_d (fun outs ->
+                    proj_field b ~fields:outs ~index:output (fun out_d ->
+                        expect_constr_exact b ~d:out_d
+                          ~tag:P3.TxOut.constr_tag ~arity:4 ~reject
+                          (fun out_fields ->
+                            proj_field b ~fields:out_fields
+                              ~index:P3.TxOut.datum (fun datum_opt_d ->
+                                expect_constr_exact b ~d:datum_opt_d
+                                  ~tag:
+                                    P3.OutputDatum.inline_datum_tag ~arity:1
+                                  ~reject (fun od_fields ->
+                                    proj_field b ~fields:od_fields
+                                      ~index:
+                                        P3.OutputDatum.datum_value_idx
+                                      (fun datum_d ->
+                                        expect_constr_exact b ~d:datum_d ~tag
+                                          ~arity ~reject:reject_shape
+                                          (fun datum_fields ->
+                                            k datum_fields)))))))))))
+
 (** ScriptContext shape: [Constr tag] with the transaction value at
     [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
     scriptinfo_d]. Every other field is accepted as any Data. All

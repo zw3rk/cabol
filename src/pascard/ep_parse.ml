@@ -383,23 +383,46 @@ let rec parse_stmt ~in_routine c =
               ignore
                 (expect c "';'" (function K_semi -> true | _ -> false)
                   : token);
-              let subject, selector =
-                match rhs with
-                | Path { root; selectors = [ sel ]; _ } -> (root, sel)
-                | _ ->
-                    fail (peek c)
-                      "a checked cast narrows one dotted projection \
-                       (<subject>.<Selector> as <Module>.<Type>)"
-              in
-              Assign
-                {
-                  target;
-                  subject;
-                  selector;
-                  as_type;
-                  at =
-                    span target.at.file target.at.start_p as_type.at.end_p;
-                }
+              (match rhs with
+              | Path { root; selectors = [ sel ]; _ } ->
+                  Assign
+                    {
+                      target;
+                      subject = root;
+                      selector = sel;
+                      as_type;
+                      at =
+                        span target.at.file target.at.start_p as_type.at.end_p;
+                    }
+              | Call { name; args = [ subject; index ]; _ }
+                when String.lowercase_ascii name.text = "outputdatum" -> (
+                  let output, output_at =
+                    match (subject, index) with
+                    | ( Path { root; selectors = [ sel ]; _ },
+                        Int { value; at } )
+                      when String.lowercase_ascii root.text = "ctx"
+                           && String.lowercase_ascii sel.text = "txinfo" ->
+                        (value, at)
+                    | _ ->
+                        fail (peek c)
+                          "an output cast reads OutputDatum(ctx.TxInfo, \
+                           <non-negative integer literal>)"
+                  in
+                  Assign_output
+                    {
+                      target;
+                      output;
+                      output_at;
+                      as_type;
+                      at =
+                        span target.at.file target.at.start_p as_type.at.end_p;
+                    })
+              | _ ->
+                  fail (peek c)
+                    "a checked cast narrows one dotted projection \
+                     (<subject>.<Selector> as <Module>.<Type>) or one \
+                     output datum (X := OutputDatum(ctx.TxInfo, <output>) \
+                     as <Module>.<Type>)")
           | _ ->
               if not in_routine then
                 fail (peek c) "expected 'as' with the narrowed type"
@@ -424,6 +447,7 @@ let rec parse_stmt ~in_routine c =
 
 and stmt_end : stmt -> span = function
   | Assign a -> a.at
+  | Assign_output a -> a.at
   | Require r -> r.at
   | If i -> i.at
   | Reject s -> s
