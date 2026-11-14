@@ -15,6 +15,9 @@ adabasic-context-once-no-fc07 keep added test_a4o_context_once_order on
 2026-10-19, lane 61 added test_ledgershape_payload on 2026-11-10); a new
 registration must be added there too. Lane 67 re-pinned
 test_ledgershape_payload on 2026-11-10 (added the FC04 port.abas dep).
+Lane 89 added test_ld_a2_check_parity (LD-A2 check/compile parity,
+6fa7cf3b9) and test_cap_forward_views (FAM-1 forward redeemer/script-field
+views, 0747a9fde); both are recorded in LATER_REGISTRATIONS below.
 """
 
 from collections import Counter
@@ -117,6 +120,9 @@ LATER_REGISTRATIONS = {
     'afadd0e714c1fa7a0352ae3ee8c9ee9a028c83e82c80a1476f8fcbe2a0b8976a': 'test name test_adabasic_context_evidence',
     'b1db52b9dcdadfbc0074e7adf2624ff70db208f46b3d11beec6a6019f4a655a0': 'test name test_a4o_context_once_order',
     '3811fb562e9a232b8bf2073a52cdf19cca50b773e457b1992274755d21ad6198': 'test name test_ledgershape_payload',
+    # Lane 89 additions (whole-stanza SHA-256 over test/adabasic/dune):
+    'e021c2419d1bfd8bfa5e0f51beebebb0516f0acb81ab10af6a9a866588d0e29e': 'test name test_ld_a2_check_parity',
+    '6aaac7bc13d679b035c986a11e7ddbd032d08f5b7299138a118f7fc847f90d21': 'test name test_cap_forward_views',
 }
 
 
@@ -163,8 +169,8 @@ class CaptureMergeTest(unittest.TestCase):
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
         self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(LATER_REGISTRATIONS), 22)
-        self.assertEqual(len(stanzas(self.source)), 100)
+        self.assertEqual(len(LATER_REGISTRATIONS), 24)
+        self.assertEqual(len(stanzas(self.source)), 102)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
