@@ -293,9 +293,9 @@ type shape_kind = Shape_bytes | Shape_int | Shape_bytes28
 (** What a membership walk owes each element.
 
     [BEHash28] is the signatories view, or a list declared to contain
-    [PubKeyHash]. Every element must be bytes of length
-    [Locked_prim.pub_key_hash_bytes]; a miss is the script error, and the
-    walk does not stop at the first match. [BEPlain] is [Bytes],
+    [PubKeyHash]. Elements compare bytewise (D2/item-4): any width
+    matches, kind mismatches compare false, and the walk does not stop
+    at the first match. [BEPlain] is [Bytes],
     [ScriptHash], string, or a raw Data list used as bytes. Any width
     matches, and a non-bytes element is the previous [unBData] fault:
     that path does not promise a total kind decode. *)

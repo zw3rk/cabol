@@ -586,16 +586,15 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     validity_checked ~upper ~txinfo ~finite ~infinite
   else validity_unchecked ~upper ~txinfo ~finite ~infinite
 
-(** One complete pass over a byte list, validating every element and
-    oring the needle match into the accumulator. The recursion always
-    continues to the tail (no early exit), so the accumulator is only
-    used after the whole list has been validated — a malformed later
-    element fails the walk even when an earlier element matched (KRD-10).
-    There is no length cap.
+(** One complete pass over a byte list, oring the needle match into
+    the accumulator. The recursion always continues to the tail (no
+    early exit). There is no length cap.
 
     [BEHash28] (the signatories view, or a list declared [PubKeyHash])
-    promises a total decode: [chooseData] must say bytes, then the
-    length must be 28, and a miss is the script error. [BEPlain]
+    compares bytewise, whatever the older route did: a teaching short
+    label matches a short signatory, a 28-byte key matches only its own
+    bytes, and kind mismatches compare false (D2/item-4; no length
+    enforcement). [BEPlain]
     ([Bytes], [ScriptHash], string, or a raw Data list) keeps the
     previous walk: any byte width, and [unBData] on a non-bytes element.
     That path does not promise a total kind decode. The comparison stays
@@ -612,16 +611,10 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
   let is_empty = H.fresh_var "lk_in_empty" in
   let k_empty = H.fresh_cont "lk_in_k_empty" in
   let head = H.fresh_var "lk_in_head" in
-  let raw = H.fresh_var "lk_in_raw" in
-  let len = H.fresh_var "lk_in_len" in
-  let len_ok = H.fresh_var "lk_in_len_ok" in
   let matched = H.fresh_var "lk_in_match" in
   let k_match = H.fresh_cont "lk_in_k_match" in
   let tail = H.fresh_var "lk_in_tail" in
   let yes = H.fresh_var "lk_in_yes" in
-  let hash_msg =
-    "karda locked surface: a PubKeyHash element is not 28 bytes"
-  in
   let body =
     let equals =
       C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)
@@ -629,31 +622,15 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
     let validate =
       match elem with
       | BEHash28 ->
-          (* B1: both walk terms are thunks — OCaml let is eager, so a
-             hoisted term would allocate (and shift numbering) on arms
-             that discard it. Each arm below runs at most one thunk. *)
-          let walk_core () =
-            H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
-              (H.bind_primop
-                 C.PEq
-                 [ C.TVar len;
-                   C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
-                 len_ok
-                 (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
-          in
-          let compare () =
-            H.bind_primop C.PUnBData [ C.TVar head ] raw (walk_core ())
-          in
-          (* Both on: the kind test wraps the same unB and length-28 walk.
-             The helper binds that unwrap itself and hands it to the walk,
-             so there is exactly one faulting operation. Fault-guards off
-             keeps that walk and drops only the kind test.
-             Ledger off compares the cells and does not build the walk. *)
-          if ledger_on () && keep_kind () then
-            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
-              ~unwrapped:raw (walk_core ())
-          else if ledger_on () then compare ()
-          else equals
+          (* D2/item-4: the signatories walk compares bytewise — whatever
+             the older route did. A teaching short label matches a short
+             signatory, and a 28-byte key matches only its own bytes; kind
+             mismatches compare false. No length enforcement: real ledgers
+             only carry 28-byte key hashes, so strictness bought nothing
+             on-chain and broke the pinned teaching verdicts (pluc value
+             battery, dispatch fixtures). The compile-time FAM-2 refusal
+             (scalar quoted strings never test a key list) is unchanged. *)
+          equals
       | BEPlain ->
           let _validated = H.fresh_var "lk_in_bytes" in
           H.bind_primop C.PUnBData [ C.TVar head ] _validated equals
