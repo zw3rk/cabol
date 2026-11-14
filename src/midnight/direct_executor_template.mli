@@ -4,7 +4,6 @@ type circuit = { source_name : string; compact_name : string; classification : s
 val identity : Yojson.Safe.t
 val validate : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
 val validate_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
-val validate_field_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
 (** Test-only structural-shape qualification for the enrolled C1 audit
     spelling [Map<Bytes<32>, Uint<64>>]: map descriptor key/value refs, ABI
     map boundaries with exact key/value widths/kinds/policies and mapOf
@@ -12,6 +11,19 @@ val validate_field_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circu
     refuse map state), and query-map-read / query-map-insert steps with
     cell/descriptor identity, key/value wire typing, definite-assignment
     reads/binds, plain-insert write semantics and mandatory
+    [disclosure=true]. This checks shape only, not exact code-owned C1
+    circuit/artifact enrollment (Rust owner), and never promotes maps.
+    Explicit opt-in only — there is no environment-flag bypass, and
+    [validate] stays scalar-only for Product_service. *)
+
+val validate_field_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
+(** Test-only structural-shape qualification for the enrolled C1 audit
+    spelling [Map<Bytes<32>, Field>] ([c1-map-bytes32-field-v1]): map
+    descriptor key/value refs, ABI map boundaries with exact
+    key/value widths/kinds/policies (Bytes<32> key, Field value with
+    raw-data payload) and mapOf declarations, empty-map constructor
+    cell initials, and standalone disclosed-insert steps with
+    cell/descriptor identity, key/value wire typing and mandatory
     [disclosure=true]. This checks shape only, not exact code-owned C1
     circuit/artifact enrollment (Rust owner), and never promotes maps.
     Explicit opt-in only — there is no environment-flag bypass, and

@@ -213,12 +213,12 @@ let of_field_map ~target (ir : M.t) (map : M.declaration) =
         match find_decl_by_id aid with Some d -> d.value_type | None -> raise Not_found) arguments in
       let has_bytes = List.mem Bytes32 arg_types and has_field = List.mem Field arg_types in
       if not (has_bytes && has_field) then raise Not_found;
-      let body_inserts = match c.body with
-        | [M.MapInsert _ as insert] -> [insert]
-        | [M.MapInsert _ as insert; M.ExitCircuit _] -> [insert]
+      let insert, exit_opt = match c.body with
+        | [M.MapInsert _ as insert] -> (insert, None)
+        | [M.MapInsert _ as insert; M.ExitCircuit exit_loc] -> (insert, Some exit_loc)
         | _ -> raise Not_found in
-      let effects = match body_inserts with
-        | [M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }] ->
+      let effects = match insert with
+        | M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc } ->
             if map_name <> map.compact_name then raise Not_found;
             let key_raw = String.trim key.compact and value_raw = String.trim value.compact in
             let key_decl = match by_compact ir.declarations key_raw with
@@ -232,9 +232,12 @@ let of_field_map ~target (ir : M.t) (map : M.declaration) =
             let sorted_args = List.sort compare arguments
             and sorted_expected = List.sort compare [key_id; value_id] in
             if sorted_args <> sorted_expected then raise Not_found;
-            [Insert_disclosed { map = map_id;
+            let insert_effect = Insert_disclosed { map = map_id;
               key = Reference (key_id, span loc); value = Reference (value_id, span loc);
-              span = span loc }]
+              span = span loc } in
+            (match exit_opt with
+            | None -> [insert_effect]
+            | Some exit_loc -> [insert_effect; Exit_circuit { span = span exit_loc }])
         | _ -> raise Not_found in
       { id = id (List.length decls + index); name = c.source_name; arguments;
         effects; result_type = Unit; span = span c.loc }) ir.circuits in
@@ -394,28 +397,63 @@ let of_ir ~target (ir : M.t) =
         | _ -> raise Not_found
       in
         let entries = List.mapi (fun index (c : M.circuit) ->
-          if c.return_type <> "Uint<64>" then raise Not_found;
-          let arguments = List.map id_for c.public_args in
-          let effects = match c.body with
-          | M.If { then_body = [M.Reject _]; _ } :: _ -> transfer_effects c arguments
-          | _ -> List.map (function
-            | M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }
-              when map_name = map.compact_name ->
-                Insert_disclosed { map = map_id; key = expression loc key;
-                  value = expression loc value; span = span loc }
-            | M.MapInsert { map_name; key; value;
-                operation = ((M.Map_add | M.Map_subtract) as operation);
-                disclosure = true; loc }
-              when map_name = map.compact_name ->
-                Adjust_disclosed { map = map_id; key = expression loc key;
-                  amount = adjustment_amount loc map_name key operation value;
-                  operation = (match operation with M.Map_add -> Credit | _ -> Debit);
-                  span = span loc }
-            | M.Return { value; value_type = "Uint<64>"; loc } ->
-                Return_uint64 { value = parse_map_read loc value; span = span loc }
-            | _ -> raise Not_found) c.body in
-          { id = id (List.length decls + index); name = c.source_name; arguments;
-            effects; result_type = Uint64; span = span c.loc }) ir.circuits in
+          if c.return_type = "[]" then begin
+            let arguments = List.map id_for c.public_args in
+            if List.length arguments <> 2 then raise Not_found;
+            let find_decl aid =
+              match List.find_opt (fun (d : declaration) -> d.id = aid) decls with
+              | Some d -> d | None -> raise Not_found in
+            let arg_types = List.map (fun aid -> (find_decl aid).value_type) arguments in
+            if not (List.mem Bytes32 arg_types && List.mem Uint64 arg_types) then raise Not_found;
+            let insert, exit_opt = match c.body with
+              | [M.MapInsert _ as insert] -> (insert, None)
+              | [M.MapInsert _ as insert; M.ExitCircuit exit_loc] -> (insert, Some exit_loc)
+              | _ -> raise Not_found in
+            let effects = match insert with
+              | M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }
+                when map_name = map.compact_name ->
+                  let key_expr = expression loc key and value_expr = expression loc value in
+                  (match key_expr, value_expr with
+                  | Reference (key_id, _), Reference (value_id, _)
+                    when key_id <> value_id ->
+                      (match (find_decl key_id).value_type, (find_decl value_id).value_type with
+                      | Bytes32, Uint64 -> ()
+                      | _ -> raise Not_found);
+                      let sorted_args = List.sort compare arguments
+                      and sorted_expected = List.sort compare [key_id; value_id] in
+                      if sorted_args <> sorted_expected then raise Not_found;
+                      let insert_effect = Insert_disclosed { map = map_id;
+                        key = key_expr; value = value_expr; span = span loc } in
+                      (match exit_opt with
+                      | None -> [insert_effect]
+                      | Some exit_loc -> [insert_effect; Exit_circuit { span = span exit_loc }])
+                  | _ -> raise Not_found)
+              | _ -> raise Not_found in
+            { id = id (List.length decls + index); name = c.source_name; arguments;
+              effects; result_type = Unit; span = span c.loc }
+          end else if c.return_type = "Uint<64>" then begin
+            let arguments = List.map id_for c.public_args in
+            let effects = match c.body with
+            | M.If { then_body = [M.Reject _]; _ } :: _ -> transfer_effects c arguments
+            | _ -> List.map (function
+              | M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }
+                when map_name = map.compact_name ->
+                  Insert_disclosed { map = map_id; key = expression loc key;
+                    value = expression loc value; span = span loc }
+              | M.MapInsert { map_name; key; value;
+                  operation = ((M.Map_add | M.Map_subtract) as operation);
+                  disclosure = true; loc }
+                when map_name = map.compact_name ->
+                  Adjust_disclosed { map = map_id; key = expression loc key;
+                    amount = adjustment_amount loc map_name key operation value;
+                    operation = (match operation with M.Map_add -> Credit | _ -> Debit);
+                    span = span loc }
+              | M.Return { value; value_type = "Uint<64>"; loc } ->
+                  Return_uint64 { value = parse_map_read loc value; span = span loc }
+              | _ -> raise Not_found) c.body in
+            { id = id (List.length decls + index); name = c.source_name; arguments;
+              effects; result_type = Uint64; span = span c.loc }
+          end else raise Not_found) ir.circuits in
         let contract = { frontend; name = ir.contract_name; target; map = map_id; additional_maps = [];
           declarations = decls; entries; span = span (List.hd ir.circuits).loc } in
         (match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics))

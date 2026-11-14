@@ -329,7 +329,7 @@ let test_field_data_insert_roundtrip () =
   let rec strip_aux = function
     | `Assoc fields ->
         `Assoc (List.filter_map (fun (k, v) ->
-          if k = "frontendProvenance" || k = "sourceMapSpans" then None
+          if k = "frontendProvenance" then None
           else Some (k, strip_aux v)) fields)
     | `List xs -> `List (List.map strip_aux xs)
     | x -> x in
@@ -352,9 +352,9 @@ let test_field_data_insert_roundtrip () =
     | Ok prepared -> prepared
     | Error diagnostics -> fail ("Field legacy preparation failed: " ^
         String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
-  (* The typed route synthesizes ExitCircuit from the entry span, while the
-     legacy route retains the original EXIT-CIRCUIT statement span; sourceMapSpans
-     is therefore excluded from this parity check alongside frontendProvenance. *)
+  (* The typed route preserves the original EXIT-CIRCUIT statement span via
+     Exit_circuit, so sourceMapSpans must match exactly; only
+     frontendProvenance is excluded from this parity check. *)
   let abi_stripped = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared_default)) in
   let abi_leg = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text legacy_prepared)) in
   check (abi_stripped = abi_leg)
@@ -458,11 +458,120 @@ let test_field_adapter_malformed_outside_subset () =
         { d with M.value_type = { d.M.value_type with M.compact_type = "Uint<64>"; M.usage = None } }
       else d) base.M.declarations in
   as_outside "Uint64 value argument" { base with M.declarations = uint64_value };
-  let ret = M.Return
-    { value = { M.source = ""; compact = ""; compact_checked = "" };
-      value_type = "[]"; loc = circuit.M.loc } in
-  let with_read = { circuit with M.body = circuit.M.body @ [ret] } in
-  as_outside "read in body" { base with M.circuits = [with_read] }
+  let lookup_ret = M.Return
+    { value = M.expression "REGISTRY(ACCOUNT-KEY)" "registry.lookup(account_key)";
+      value_type = "Field"; loc = circuit.M.loc } in
+  let with_read = { circuit with M.body = circuit.M.body @ [lookup_ret] } in
+  as_outside "read in body" { base with M.circuits = [with_read] };
+  let with_extra_exit =
+    { circuit with M.body = circuit.M.body @ [M.ExitCircuit circuit.M.loc] } in
+  as_outside "extra exit statement in body" { base with M.circuits = [with_extra_exit] }
+
+let test_uint64_standalone_insert_roundtrip () =
+  let module I = Cabol_midnight.Map_input in
+  let module M = Cabol_midnight.Midnight_ir in
+  let filename = "test/golden/midnight/map_insert_abi/map_insert_abi.cabol" in
+  let source = read_file filename in
+  let program = match Cabol_parser.Parse.parse_string ~filename source with
+    | Error error -> fail (Cabol_parser.Parse.format_error error)
+    | Ok program -> program in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  (match ir.M.circuits with
+   | [ circuit ] ->
+       check (circuit.M.return_type = "[]") "Uint64 standalone insert circuit must return Unit []"
+   | _ -> fail "MAP-INSERT-ABI must lower to a single circuit");
+  let input = checked ir in
+  let contract = I.contract input in
+  check (List.length contract.entries = 1) "Uint64 standalone insert must have a single entry";
+  let entry = List.hd contract.entries in
+  check (entry.I.result_type = I.Unit) "Map<Bytes32, Uint64> standalone insert entry must return Unit";
+  (match entry.I.effects with
+   | [I.Insert_disclosed _; I.Exit_circuit _] -> ()
+   | [I.Insert_disclosed _] -> ()
+   | _ -> fail "Uint64 standalone insert did not lower to disclosed insert plus exit");
+  let prepared_default = match Cabol_midnight.Product_service.prepare_map input with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("Uint64 standalone default preparation failed: " ^
+        String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  check (Cabol_midnight.Product_service.ir prepared_default = ir)
+    "typed CABOL Uint64 standalone lowering changed the native IR";
+  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_insert_abi/contract.midnight-exec.json.golden" in
+  check (Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared_default) = expected_exec)
+    "typed CABOL Uint64 standalone route changed the established execution shape";
+  let native_of ~ir_major ir =
+    Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 ~ir_major ir in
+  check (native_of ~ir_major:2 (Cabol_midnight.Product_service.ir prepared_default) = native_of ~ir_major:2 ir)
+    "typed CABOL Uint64 standalone lowering changed the official native IR candidate";
+  check (native_of ~ir_major:3 (Cabol_midnight.Product_service.ir prepared_default) = native_of ~ir_major:3 ir)
+    "typed CABOL Uint64 standalone lowering changed the official native IR candidate for ir_major 3";
+  let legacy_prepared = match Cabol_midnight.Product_service.prepare_legacy ir with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("Uint64 standalone legacy preparation failed: " ^
+        String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  let rec strip_provenance = function
+    | `Assoc fields ->
+        `Assoc (List.filter_map (fun (k, v) ->
+          if k = "frontendProvenance" then None
+          else Some (k, strip_provenance v)) fields)
+    | `List xs -> `List (List.map strip_provenance xs)
+    | x -> x in
+  let abi_stripped = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared_default)) in
+  let abi_leg = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text legacy_prepared)) in
+  check (abi_stripped = abi_leg)
+    "typed Uint64 standalone lowering changed source-derived ABI metadata beyond added provenance";
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major input with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Uint64 standalone preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> check (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("Uint64 standalone capability mismatch for ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Uint64 standalone route omitted its c1-map-bytes32-uint64-v1 capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    check (List.length cs = 1) "Uint64 standalone exec must have a single circuit";
+    let circuit = List.hd cs in
+    (match member "returnType" circuit with
+     | Some (`String "[]") -> ()
+     | _ -> fail ("Uint64 standalone exec returnType must be [] for ir_major=" ^ string_of_int ir_major));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    check (rows <> []) ("Uint64 standalone zkir circuits missing for ir_major=" ^ string_of_int ir_major);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    check (candidates <> []) ("Uint64 standalone zkir candidates missing for ir_major=" ^ string_of_int ir_major);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           check (List.assoc_opt "major" fields = Some (`Int ir_major))
+             ("Uint64 standalone zkir major mismatch for ir_major=" ^ string_of_int ir_major)
+       | _ -> fail "Uint64 standalone zkir version envelope missing");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            check (List.exists (fun instruction -> member "op" instruction = Some (`String "impact")) instructions)
+              ("Uint64 standalone zkir missing impact for ir_major=" ^ string_of_int ir_major)
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    check (files <> []) ("Uint64 standalone zkir candidate files missing for ir_major=" ^ string_of_int ir_major);
+    (if ir_major = 2 then
+      match List.find_opt (fun (name, _, _) -> name = "update_balance") files with
+      | None -> fail "Uint64 standalone zkir candidate for update_balance missing"
+      | Some (_, _, content) ->
+          let golden = read_file "test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden" in
+          check (content = golden)
+            "typed CABOL Uint64 standalone lowering changed the official zkir candidate");
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          check (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            ("Uint64 standalone bzkir header mismatch for ir_major=" ^ string_of_int ir_major)
+      | Error error -> fail ("Uint64 standalone bzkir serialize failed: " ^ error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+      files)
+    [2; 3]
 
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
@@ -477,4 +586,5 @@ let () =
   test_adjustment_rejects_unbound_or_wrong_key_amount ();
   test_field_data_insert_roundtrip ();
   test_field_rejects_adjust_and_uint64 ();
-  test_field_adapter_malformed_outside_subset ()
+  test_field_adapter_malformed_outside_subset ();
+  test_uint64_standalone_insert_roundtrip ()

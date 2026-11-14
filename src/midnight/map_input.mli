@@ -28,6 +28,7 @@ type statement =
       identifies one entry in each cell; both checked results precede writes. *)
   | Cross_cell_transfer_disclosed of { source_map : declaration_id; target_map : declaration_id; key : expression; amount : expression; span : span }
   | Return_uint64 of { value : expression; span : span }
+  | Exit_circuit of { span : span }
 type entry = { id : declaration_id; name : string; arguments : declaration_id list; effects : statement list; result_type : value_type; span : span }
 type contract = { frontend : string; name : string; target : target; map : declaration_id; additional_maps : declaration_id list; declarations : declaration list; entries : entry list; span : span }
 type diagnostic = { code : string; message : string; span : span }

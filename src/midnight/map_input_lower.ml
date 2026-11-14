@@ -74,7 +74,7 @@ let lower checked =
     M.Assign { target; source; disclosure = false; loc = loc span }
   in
   let circuits = List.map (fun (entry : entry) ->
-    let is_field_entry = entry.result_type = Unit in
+    let is_unit_entry = entry.result_type = Unit in
     let body = List.concat_map (function
       | Insert_disclosed { map; key; value; span } ->
           [M.MapInsert { map_name = native_name map; key = render key; value = render value;
@@ -158,13 +158,18 @@ let lower checked =
             M.MapInsert { map_name = target_map_name; key; value = target_new;
               operation = M.Map_add; disclosure = true; loc = loc span } ]
       | Return_uint64 { value; span } ->
-          [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]) entry.effects in
+          [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]
+      | Exit_circuit { span } ->
+          [M.ExitCircuit (loc span)]) entry.effects in
+    let ends_with_exit = match List.rev entry.effects with
+      | Exit_circuit _ :: _ -> true
+      | _ -> false in
     let body =
-      if is_field_entry then body @ [M.ExitCircuit (loc entry.span)]
+      if is_unit_entry && not ends_with_exit then body @ [M.ExitCircuit (loc entry.span)]
       else body in
     { M.source_name = entry.name; compact_name = compact_name entry.name;
       public_args = List.map (fun id -> mdecl (decl id)) entry.arguments;
-      return_type = (if is_field_entry then "[]" else "Uint<64>"); body; loc = loc entry.span }) c.entries in
+      return_type = (if is_unit_entry then "[]" else "Uint<64>"); body; loc = loc entry.span }) c.entries in
   { M.contract_name = c.name; compact_name = compact_name c.name;
     declarations = List.map mdecl c.declarations @ !generated; synthetic_values = []; conditions = [];
     circuits; diagnostics = [] }

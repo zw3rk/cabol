@@ -520,7 +520,7 @@ let check (program : S.program) =
                                         let value = M.Reference (value_arg, convert_span spans.value_span) in
                                         [M.Insert_disclosed { map = map_id; key; value;
                                           span = action_span }])
-                               | (Store | Adjust _), Some value_arg ->
+                               | Store, Some value_arg ->
                                    (match resolved_lambda.action_spans with
                                     | None ->
                                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
@@ -531,14 +531,27 @@ let check (program : S.program) =
                                         let tail_span = convert_span resolved_lambda.tail_span in
                                         let key = M.Reference (key_id, convert_span spans.key_span) in
                                         let value = M.Reference (value_arg, convert_span spans.value_span) in
-                                        let action = match resolved_lambda.kind with
-                                          | Store -> [M.Insert_disclosed { map = map_id; key; value;
-                                              span = action_span }]
-                                          | Adjust operation -> [M.Adjust_disclosed { map = map_id; key;
-                                              amount = value; operation; span = action_span }]
-                                          | _ -> [] in
-                                        action @
-                                          [M.Return_uint64 { value = M.Map_read { map = map_id;
+                                        [M.Insert_disclosed { map = map_id; key; value;
+                                          span = action_span };
+                                         M.Return_uint64 { value = M.Map_read { map = map_id;
+                                            key = M.Reference
+                                              (key_id, convert_span resolved_lambda.tail_read_key_span);
+                                            span = tail_span };
+                                            span = tail_span }])
+                               | Adjust operation, Some value_arg ->
+                                   (match resolved_lambda.action_spans with
+                                    | None ->
+                                        fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                                          "Entry inputs do not match the lambda shape";
+                                        []
+                                    | Some spans ->
+                                        let action_span = convert_span spans.action_span in
+                                        let tail_span = convert_span resolved_lambda.tail_span in
+                                        let key = M.Reference (key_id, convert_span spans.key_span) in
+                                        let value = M.Reference (value_arg, convert_span spans.value_span) in
+                                        [M.Adjust_disclosed { map = map_id; key;
+                                          amount = value; operation; span = action_span };
+                                         M.Return_uint64 { value = M.Map_read { map = map_id;
                                             key = M.Reference
                                               (key_id, convert_span resolved_lambda.tail_read_key_span);
                                             span = tail_span };

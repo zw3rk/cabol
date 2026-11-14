@@ -107,7 +107,7 @@ let map_initial = function
   | `Assoc [ ("kind", `String "map-initial") ] -> ()
   | _ -> fail "Map cells require the empty-map constructor initial"
 
-let[@warning "-16"] validate_inner ~map_audit ~map_rmw ?(field_map_audit=false) ~abi ~exec = try
+let validate_inner ~map_audit ~map_rmw ~field_map_audit ~abi ~exec = try
   let active_map_compact = if field_map_audit then enrolled_field_map_compact else enrolled_map_compact in
   let active_map_key = if field_map_audit then enrolled_field_map_key else enrolled_map_key in
   let active_map_value = if field_map_audit then enrolled_field_map_value else enrolled_map_value in

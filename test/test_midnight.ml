@@ -30090,10 +30090,52 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
       {|"op": "constrain_bits"|};
     ]
     official_text;
-  assert_ordered_contains_all
-    "wide guarded uint decrement range abort follows subtract add"
-    [{|"op": "add"|}; {|"op": "constrain_bits"|}; {|"bits": 64|}]
-    official_text;
+  (* Review Note 1: pin adjacency — the 64-bit abort must be the
+     constrain_bits instruction immediately following the subtract add,
+     not a later "bits": 64 elsewhere in the candidate map. *)
+  (let json = Yojson.Safe.from_string official_text in
+   let rec instructions_lists = function
+     | `Assoc fields ->
+         let here =
+           List.filter_map
+             (fun (key, value) ->
+               if key = "instructions" then
+                 match value with
+                 | `List items -> Some items
+                 | _ -> None
+               else None)
+             fields
+         in
+         here @ List.concat_map (fun (_, value) -> instructions_lists value) fields
+     | `List items -> List.concat_map instructions_lists items
+     | _ -> []
+   in
+   let is_add = function
+     | `Assoc fields -> List.assoc_opt "op" fields = Some (`String "add")
+     | _ -> false
+   in
+   let is_constrain_bits_64 = function
+     | `Assoc fields ->
+         List.assoc_opt "op" fields = Some (`String "constrain_bits")
+         && List.assoc_opt "bits" fields = Some (`Int 64)
+     | _ -> false
+   in
+   let has_adjacent_add_constrain64 instructions =
+     let cells = Array.of_list instructions in
+     let count = Array.length cells in
+     let rec scan index =
+       if index + 1 >= count then false
+       else if is_add cells.(index) && is_constrain_bits_64 cells.(index + 1) then true
+       else scan (index + 1)
+     in
+     scan 0
+   in
+   let lists = instructions_lists json in
+   assert_bool "wide guarded uint decrement has instructions to check"
+     (lists <> []);
+   assert_bool
+     "wide guarded uint decrement range abort directly follows subtract add (constrain_bits 64)"
+     (List.exists has_adjacent_add_constrain64 lists));
   assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
     {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
     official_text;
