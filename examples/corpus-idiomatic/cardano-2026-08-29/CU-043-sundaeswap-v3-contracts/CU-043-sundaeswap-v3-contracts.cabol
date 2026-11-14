@@ -519,7 +519,7 @@
       *    pool_nft_name (shared.ak:222-224): the CIP-68 (222)
       *    prefix on the MintLP redeemer identifier.
       *
-           MOVE FUNCTION APPEND-BYTES(WS-NFT-PREFIX, WS-LP-IDENT)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-LP-IDENT)
               TO WS-NFT-NAME.
       *
        BUILD-BURN-NFT-NAME.
@@ -527,7 +527,7 @@
       *    The same name construction for the BurnPool redeemer
       *    identifier.
       *
-           MOVE FUNCTION APPEND-BYTES(WS-NFT-PREFIX, WS-BURN-IDENT)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-BURN-IDENT)
               TO WS-NFT-NAME.
       *
        VALIDATE-MINT-LP.
@@ -677,10 +677,10 @@
               USING WS-FIRST-IDX WS-EMPTY RETURNING WS-IDX-BYTE
            CALL "cons-bytestring"
               USING 35 WS-EMPTY RETURNING WS-HASH-BYTE
-           MOVE FUNCTION APPEND-BYTES(WS-FIRST-TXID,
-                 FUNCTION APPEND-BYTES(WS-HASH-BYTE, WS-IDX-BYTE))
+           MOVE FUNCTION APPEND-BYTESTRING(WS-FIRST-TXID,
+                 FUNCTION APPEND-BYTESTRING(WS-HASH-BYTE, WS-IDX-BYTE))
               TO WS-PREIMAGE
-           CALL "blake2b" USING WS-PREIMAGE RETURNING WS-BLAKE-32
+           CALL "blake2b_256" USING WS-PREIMAGE RETURNING WS-BLAKE-32
            MOVE FUNCTION SLICE-BYTES(4, 28, WS-BLAKE-32)
               TO WS-NEW-POOL-ID
       *
@@ -688,11 +688,11 @@
       *    (100)/(222)/(333) prefixes on the identifier
       *    (pool.ak:397-398).
       *
-           MOVE FUNCTION APPEND-BYTES(WS-REF-PREFIX, WS-NEW-POOL-ID)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-REF-PREFIX, WS-NEW-POOL-ID)
               TO WS-REF-NAME
-           MOVE FUNCTION APPEND-BYTES(WS-NFT-PREFIX, WS-NEW-POOL-ID)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-NEW-POOL-ID)
               TO WS-NFT-NAME
-           MOVE FUNCTION APPEND-BYTES(WS-LP-PREFIX, WS-NEW-POOL-ID)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-LP-PREFIX, WS-NEW-POOL-ID)
               TO WS-LP-NAME.
       *
        DECODE-CREATE-DATUM.
@@ -819,7 +819,7 @@
       *    ada has a null policy id; LENGTH-BYTES == 0 is the
       *    exact empty-bytes test.
       *
-           COMPUTE WS-A-POL-LEN = FUNCTION LENGTH-BYTES(WS-A-POL)
+           COMPUTE WS-A-POL-LEN = FUNCTION LENGTH-BYTESTRING(WS-A-POL)
            IF WS-A-POL-LEN IS EQUAL TO 0
               COMPUTE WS-A-SANS = WS-A-AMT - WS-INIT-FEES
            ELSE

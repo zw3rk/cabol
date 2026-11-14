@@ -401,9 +401,9 @@
            COMPUTE WS-RD-OUT0 = WS-RD-NUM0 / LP-SUPPLY OF POOL-DATUM
            COMPUTE WS-RD-NUM1 = RD-LP * R1 OF POOL-DATUM
            COMPUTE WS-RD-OUT1 = WS-RD-NUM1 / LP-SUPPLY OF POOL-DATUM
-      *
-      *    3. Expected continuation datum (170-175).
-      *
+      *>
+      *>    3. Expected continuation datum (170-175).
+      *>
            COMPUTE WS-EXP-R0 = R0 OF POOL-DATUM - WS-RD-OUT0
            COMPUTE WS-EXP-R1 = R1 OF POOL-DATUM - WS-RD-OUT1
            COMPUTE WS-EXP-LP = LP-SUPPLY OF POOL-DATUM - RD-LP
