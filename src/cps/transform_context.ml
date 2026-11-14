@@ -658,6 +658,12 @@ type context = {
       need more than one boolean flag, so a loop exit with exactly
       one boolean record still declines selection when this is set.
       Saved and restored by each loop/paragraph sink push/pop. *)
+  lane86_outer_esc : string option ref;
+  (** Lane 86 r3 (nested value export): the enclosing loop's
+      exit-capture variable. Set from the loop's own [esc_opt]
+      before its body is lowered (so a nested exit knows whether
+      its tuple will be captured); saved and restored by each
+      loop/paragraph sink push/pop. *)
 }
 
 (** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
@@ -674,6 +680,7 @@ and lane86_arm_record = {
   arm_ovf_end : (lane76_repr_key * lane76_value_repr) list;
   arm_fit_end : (lane76_repr_key * lane76_value_repr) list;
   arm_stmt : statement node;
+  arm_exports : string list;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split.
@@ -989,6 +996,7 @@ let empty_context =
     lane86_arm_sinks = ref [];
     lane86_para_arms = ref [];
     lane86_arm_complex = ref false;
+    lane86_outer_esc = ref None;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

@@ -2612,10 +2612,44 @@ let lane86_notonly_ovf_state ctx entry dest =
     [transform_stmts] dependency): the shape arms call it with their
     pieces. *)
 let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_ovf
-    s_not ~ovf_store =
+    s_not ~ovf_store ~entry =
   let s_fit = s_not @ Transform_context.lane76_snapshot_repr ctx in
   if lane86_states_agree [ s_ovf; s_fit ] then ()
   else
+    (* Lane 86 r3: the pending end states feed the take assembler,
+       which lowers the rest under them verbatim. A name the taken
+       arm does not write (e.g. a data-holding cell the arithmetic
+       leaves alone) is [Unknown] here when a loop invalidated it,
+       and the rest lowering then optimistically wraps it as native
+       — faulting when it actually holds Data. Refine such
+       [Unknown] entries with the pre-statement entry (history is
+       preserved through invalidation, so the newest non-[Unknown]
+       fact is the pre-arm value), exactly as the loop-exit
+       selections do. Names the arm writes stay precise. *)
+    (* Lane 86 r3 (review r2 F6, para stale facts): a paragraph
+       lowers in stage 1, before any caller runs, so filling
+       [Unknown] ends from its entry bakes definition-site stale
+       facts (preamble integers for cells the caller will hold as
+       Data) into the paragraph table, where the use-site
+       loop-entry refinement cannot override precise entries. Leave
+       paragraph takes unfilled ([Unknown] survives for the use-site
+       loop entry to fill); inline takes keep the fill (their entry
+       is caller-fresh). *)
+    let in_para =
+      match !(ctx.lane86_arm_sinks) with
+      | ParaSink _ :: _ -> true
+      | _ -> false
+    in
+    let refine =
+      if in_para then Fun.id
+      else Transform_perform.lane86_refine_ends_with_entry entry
+    in
+    let s_ovf, s_fit =
+      if s_ovf == s_fit then
+        let e = refine s_ovf in
+        (e, e)
+      else (refine s_ovf, refine s_fit)
+    in
     ctx.lane86_pending_checked :=
       Some
         {
@@ -2675,7 +2709,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
       let lowered =
         List.map
           (fun st ->
-            ctx.lane76_value_repr := st;
+            ignore (Transform_perform.lane86_install_ends_aliased ctx st);
             ctx.string_digits_use := saved_digits;
             go_stmts ctx rest)
           distinct
@@ -2728,7 +2762,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
   let lowered =
     List.map
       (fun st ->
-        ctx.lane76_value_repr := st;
+        ignore (Transform_perform.lane86_install_ends_aliased ctx st);
         ctx.string_digits_use := saved_digits;
         let t = go_stmts ctx rest in
         (* Lane 86 r3 (review r2 F6): the representation end state
@@ -2806,6 +2840,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_ovf_end = end_of p.pending_ovf;
               arm_fit_end = end_of p.pending_fit;
               arm_stmt = p.pending_stmt;
+              arm_exports = [];
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
@@ -2829,6 +2864,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_ovf_end = end_of p.pending_ovf;
               arm_fit_end = end_of p.pending_fit;
               arm_stmt = p.pending_stmt;
+              arm_exports = [];
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
@@ -3750,7 +3786,7 @@ and transform_stmt_body ctx stmt =
                         Transform_context.lane76_record_repr ctx id
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
-                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
                        without ON the receiver is not preserved). *)
@@ -3790,7 +3826,7 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store;
+                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                     outer
                       (size_branch ctx bound sum ~ovf_store on_body
                          fit_prefix))
@@ -3808,7 +3844,7 @@ and transform_stmt_body ctx stmt =
                 | None ->
                     Utils.CpsPatterns.binary_op_assign PAdd current src_val
                       id "add"
-                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
                     let k = fresh_cont "add" in
                     let sum = fresh_var "add_result" in
@@ -3846,7 +3882,7 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store;
+                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                     outer
                       (size_branch ctx bound sum ~ovf_store on_body
                          fit_prefix))
@@ -3890,7 +3926,7 @@ and transform_stmt_body ctx stmt =
                        | None ->
                            TLetCont (k_add, [sum], store_hist sum,
                              TPrimApp (PAdd, [current_val; src_val], k_add))
-                       | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                       | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                            (* Lane 86 r3 (review r2 F2): a NOT-only
                               statement stores the truncated value on
                               overflow (COBOL: without ON the receiver
@@ -3933,7 +3969,7 @@ and transform_stmt_body ctx stmt =
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound sum on_body
-                               fit_prefix outer s_ovf s_not ~ovf_store;
+                               fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                            outer
                              (size_branch ctx bound sum ~ovf_store
                                 on_body fit_prefix)))
@@ -4040,7 +4076,7 @@ and transform_stmt_body ctx stmt =
                         Transform_context.lane76_record_repr ctx id
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
-                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
                        without ON the receiver is not preserved). *)
@@ -4079,7 +4115,7 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store;
+                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                     outer
                       (size_branch ctx bound diff ~ovf_store on_body
                          fit_prefix))
@@ -4097,7 +4133,7 @@ and transform_stmt_body ctx stmt =
                 | None ->
                     Utils.CpsPatterns.binary_op_assign PSub current src_val
                       id "sub"
-                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the difference, check it, store only on fit. *)
                     let k = fresh_cont "sub" in
                     let diff = fresh_var "sub_result" in
@@ -4135,7 +4171,7 @@ and transform_stmt_body ctx stmt =
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store;
+                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                     outer
                       (size_branch ctx bound diff ~ovf_store on_body
                          fit_prefix))
@@ -4179,7 +4215,7 @@ and transform_stmt_body ctx stmt =
                        | None ->
                            TLetCont (k_sub, [diff], store_hist diff,
                              TPrimApp (PSub, [current_val; src_val], k_sub))
-                       | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                       | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                            (* Lane 86 r3 (review r2 F2): a NOT-only
                               statement stores the truncated value on
                               overflow (COBOL: without ON the receiver
@@ -4222,7 +4258,7 @@ and transform_stmt_body ctx stmt =
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound diff on_body
-                               fit_prefix outer s_ovf s_not ~ovf_store;
+                               fit_prefix outer s_ovf s_not ~ovf_store ~entry;
                            outer
                              (size_branch ctx bound diff ~ovf_store
                                 on_body fit_prefix)))
@@ -10877,7 +10913,18 @@ let transform_procedure ctx proc_div =
         let bases =
           List.map (fun (_, (base, _)) -> base) ctx.redefines
         in
-        List.sort_uniq String.compare (writes @ binders @ bases)
+        (* Lane 86 r3 (review r2 F6, para stale facts): the paragraph
+           entry guard must also cover names no paragraph writes. A
+           stale preamble precise fact (an integer VALUE scalar the
+           caller will hold as Data) otherwise survives in the take
+           ends, where the use-site loop-entry refinement cannot
+           override it. Invalidate every currently recorded key too,
+           so take ends carry [Unknown] (fillable at the use site).
+           The guard restores afterwards, so entry lowering is
+           unaffected; names the paragraph writes re-establish
+           precise facts during its own lowering. *)
+        let stale_keys = List.map fst !(ctx.lane76_value_repr) in
+        List.sort_uniq String.compare (writes @ binders @ bases @ stale_keys)
       in
       let lane76_guard_para lower =
         let saved = Transform_context.lane76_snapshot_repr ctx in

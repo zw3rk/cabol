@@ -295,12 +295,25 @@ type context = {
       (** Lane 86 r3 (review r2 F6): a divisor take or per-receiver
           tree fired inside the current sink (its arms need more
           than a boolean flag). See the [.ml] comment. *)
+  lane86_outer_esc : string option ref;
+      (** Lane 86 r3 (nested value export): the enclosing loop's
+          exit-capture variable ([Some esc] when the directly
+          enclosing loop body is a single nested TEST AFTER loop or
+          paragraph PERFORM whose value it binds, [None] otherwise).
+          A nested TEST AFTER exit tuple-exports its shadows only
+          when the enclosing loop captures them; otherwise the
+          historical exit is kept byte-identical. See the [.ml]
+          comment. *)
 }
 
 (** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
     split — the arm flag variable plus the representation end states
     after that statement's intra-body tail, for the loop-exit
-    per-arm rest selection. See the [.ml] comment. *)
+    per-arm rest selection. [arm_exports] names the loop-carried
+    accumulator shadows that escape with a nested-loop exit
+    (r3 value-export fix): empty for a same-scope record, whose
+    shadows are already in scope at the selection point. See the
+    [.ml] comment. *)
 and lane86_arm_record = {
   arm_flag : string;
   arm_ovf_end :
@@ -309,6 +322,7 @@ and lane86_arm_record = {
     (lane76_repr_key * lane76_value_repr) list;
   arm_stmt :
     Cabol_common.Ast.statement Cabol_common.Ast.node;
+  arm_exports : string list;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split —
