@@ -15,6 +15,8 @@
      including the duplicate-signer reject.
    - Shape S: sum over a bound join key (the shared fold fix; sum keeps
      its value dedup, including miss-chaining to a later clause).
+   - Shape r4: F6 (a test after a single-clause helper skips the row)
+     and F5 (clause-locals shared across body goals) regression cells.
 
    Every shape runs at default and at -O1 with the pinned evaluator.
    Contexts: 0/1/2/3 enrolled keys, duplicates, foreign keys, and one
@@ -754,6 +756,161 @@ let r3_compare_big =
       q(1).\nq(2).\nbig(X) :- q(X), X >= 2.\n\
       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(big(_), N), N >= 1, N <= 1.\n")
 
+(* {2 Lane 94 r4 blocker cells} *)
+
+(* F6: a failing test after a single-clause helper (every library
+   relation, e.g. tx_output) must skip the current derivation, not
+   erase every derivation counted so far. The cc:1 row fails the
+   A >= 5 test last, in the middle, or first. *)
+let kCC = "cccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+let output_row key amt =
+  "Constr 0 [Constr 0 [Constr 0 [B #" ^ key
+  ^ "], Constr 1 []], Map [(B #, Map [(B #, I " ^ string_of_int amt
+  ^ ")])], Constr 0 [], Constr 1 []]"
+
+let ctx_outputs outs =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List ["
+  ^ String.concat ", " outs
+  ^ "], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_big_fail_last =
+  ctx_outputs [ output_row f1 5; output_row f2 6; output_row kCC 1 ]
+
+let ctx_big_fail_middle =
+  ctx_outputs [ output_row f1 5; output_row kCC 1; output_row f2 6 ]
+
+let ctx_big_fail_first =
+  ctx_outputs [ output_row kCC 1; output_row f1 5; output_row f2 6 ]
+
+let r4_big_prelude =
+  ":- predicate(big/1).\n\
+   :- argument(big/1, 1, payment_key_hash, out).\n\
+   :- determinism(big/1, nondet).\n\
+   big(P) :- tx_output(P, A), A >= 5.\n"
+
+let r4_big test =
+  probe_module "r4_big"
+    (r4_big_prelude
+    ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(big(_), N), "
+    ^ test ^ ".\n")
+
+let r4_big2_prelude =
+  ":- predicate(big2/2).\n\
+   :- argument(big2/2, 1, payment_key_hash, out).\n\
+   :- argument(big2/2, 2, integer, out).\n\
+   :- determinism(big2/2, nondet).\n\
+   big2(P, A) :- tx_output(P, A), A >= 5.\n"
+
+let r4_big2 test =
+  probe_module "r4_big2"
+    (r4_big2_prelude
+    ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(big2(_, A), A, N), "
+    ^ test ^ ".\n")
+
+let r4_not_big =
+  probe_module "r4_not_big"
+    (r4_big_prelude
+   ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(big(_)).\n")
+
+(* The no-failing-row context pays two distinct payees, so big has two rows. *)
+let r4_big_ge2_matrix =
+  [ ("fail-last", ctx_big_fail_last, Accept);
+    ("fail-middle", ctx_big_fail_middle, Accept);
+    ("fail-first", ctx_big_fail_first, Accept);
+    ("none-fail", ctx_two_payees, Accept) ]
+
+let r4_big_le1_matrix =
+  [ ("fail-last", ctx_big_fail_last, Reject);
+    ("fail-middle", ctx_big_fail_middle, Reject);
+    ("fail-first", ctx_big_fail_first, Reject);
+    ("none-fail", ctx_two_payees, Reject) ]
+
+(* F6 fact-only twin: t(W) and r(W, 1) are single-clause helpers; the
+   int_add twin forces the runtime fold. With only r(3, 1) the failing
+   rows come first, with only r(2, 1) a failing row comes after a
+   passing one: both count 3. *)
+let ints_qrtp =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(r/2).\n\
+   :- argument(r/2, 1, integer, out).\n\
+   :- argument(r/2, 2, integer, out).\n\
+   :- determinism(r/2, nondet).\n\
+   :- predicate(t/1).\n\
+   :- argument(t/1, 1, integer, out).\n\
+   :- determinism(t/1, nondet).\n\
+   :- predicate(p/2).\n\
+   :- argument(p/2, 1, integer, out).\n\
+   :- argument(p/2, 2, integer, out).\n\
+   :- determinism(p/2, nondet).\n"
+
+let r4_fact name rfact test =
+  probe_module name
+    (ints_qrtp ^ "q(1).\nq(2).\nq(3).\n" ^ rfact ^ "\n\nt(Z) :- q(Z).\n\
+     p(Y, W) :- t(W), r(W, 1), q(Y), int_add(Y, 0, C), C >= Y.\n"
+    ^ go_count_p2_tail test)
+
+let r4_fact_r21_exact = r4_fact "r4_fact_r21" "r(2, 1)." "N >= 3, N <= 3"
+let r4_fact_r21_reject = r4_fact "r4_fact_r21" "r(2, 1)." "N >= 4"
+let r4_fact_r31_exact = r4_fact "r4_fact_r31" "r(3, 1)." "N >= 3, N <= 3"
+let r4_fact_r31_reject = r4_fact "r4_fact_r31" "r(3, 1)." "N >= 4"
+
+(* F5: clause-locals shared across body goals stay shared in the static
+   evaluator: r(W, Y), q(Y) constrains the second goal, so t is empty.
+   The int_add twin forces the runtime fold: both paths agree. *)
+let ints_qrt =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(r/2).\n\
+   :- argument(r/2, 1, integer, out).\n\
+   :- argument(r/2, 2, integer, out).\n\
+   :- determinism(r/2, nondet).\n\
+   :- predicate(t/1).\n\
+   :- argument(t/1, 1, integer, out).\n\
+   :- determinism(t/1, nondet).\n"
+
+let r4_local_facts = "q(3).\nq(1).\nr(1, 2).\n"
+
+let go_count_t_tail test =
+  "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(t(_), N), "
+  ^ test ^ ".\n"
+
+let r4_local_static test =
+  probe_module "r4_local_static"
+    (ints_qrt ^ r4_local_facts ^ "t(X) :- r(W, Y), q(Y), q(X).\n"
+    ^ go_count_t_tail test)
+
+let r4_local_rt test =
+  probe_module "r4_local_rt"
+    (ints_qrt ^ r4_local_facts
+   ^ "t(X) :- r(W, Y), q(Y), q(X), int_add(X, 0, C), C >= X.\n"
+    ^ go_count_t_tail test)
+
+let r4_local_rep_body = "t(X) :- r(W, W), q(X).\n"
+
+let r4_local_rep test =
+  probe_module "r4_local_rep"
+    (ints_qrt ^ r4_local_facts ^ r4_local_rep_body ^ go_count_t_tail test)
+
+let r4_local_rep_rt test =
+  probe_module "r4_local_rep_rt"
+    (ints_qrt ^ r4_local_facts
+   ^ "t(X) :- r(W, W), q(X), int_add(X, 0, C), C >= X.\n"
+    ^ go_count_t_tail test)
+
+let r4_local_not =
+  probe_module "r4_local_not"
+    (ints_qrt ^ r4_local_facts ^ "t(X) :- r(W, Y), q(Y), q(X).\n"
+   ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(t(_)).\n")
+
+let r4_local_sum =
+  probe_module "r4_local_sum"
+    (ints_qrt ^ r4_local_facts ^ "t(X) :- r(W, Y), q(Y), q(X).\n"
+   ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(t(V), V, N), N >= 0, N <= 0.\n")
+
 let check_matrix label uplc matrix =
   List.iter
     (fun (name, sigs, expected) ->
@@ -909,4 +1066,68 @@ let () =
              ("r3/unbound-single/reject-3") >:: (fun _ ->
                run_cell_raw "r3-unbound-single-reject-3" (r3_unbound_single "N >= 3") (context_of_sigs []) Reject);
              ("r3/compare-big/exact-1") >:: (fun _ ->
-               run_cell_raw "r3-compare-big-exact-1" r3_compare_big (context_of_sigs []) Accept) ]))
+               run_cell_raw "r3-compare-big-exact-1" r3_compare_big (context_of_sigs []) Accept);
+             ("r4/big/ge-2-matrix") >:: (fun _ ->
+               run_matrix_raw "r4-big-ge-2" (r4_big "N >= 2") r4_big_ge2_matrix);
+             ("r4/big/le-1-matrix") >:: (fun _ ->
+               run_matrix_raw "r4-big-le-1" (r4_big "N <= 1") r4_big_le1_matrix);
+             ("r4/big2/sum-11-matrix") >:: (fun _ ->
+               run_matrix_raw "r4-big2-sum-11" (r4_big2 "N >= 11")
+                 [ ("fail-last", ctx_big_fail_last, Accept);
+                   ("fail-middle", ctx_big_fail_middle, Accept);
+                   ("fail-first", ctx_big_fail_first, Accept);
+                   ("none-fail", ctx_two_5_6, Accept) ]);
+             ("r4/big2/sum-10-matrix") >:: (fun _ ->
+               run_matrix_raw "r4-big2-sum-10" (r4_big2 "N <= 10")
+                 [ ("fail-last", ctx_big_fail_last, Reject);
+                   ("fail-middle", ctx_big_fail_middle, Reject);
+                   ("fail-first", ctx_big_fail_first, Reject);
+                   ("none-fail", ctx_two_5_6, Reject) ]);
+             ("r4/not-big/matrix") >:: (fun _ ->
+               run_matrix_raw "r4-not-big" r4_not_big
+                 [ ("fail-last", ctx_big_fail_last, Reject);
+                   ("fail-middle", ctx_big_fail_middle, Reject);
+                   ("fail-first", ctx_big_fail_first, Reject);
+                   ("none-fail", ctx_two_5_6, Reject) ]);
+             ("r4/fact-r21/exact-3") >:: (fun _ ->
+               run_cell_raw "r4-fact-r21-exact-3" r4_fact_r21_exact
+                 (context_of_sigs []) Accept);
+             ("r4/fact-r21/reject-4") >:: (fun _ ->
+               run_cell_raw "r4-fact-r21-reject-4" r4_fact_r21_reject
+                 (context_of_sigs []) Reject);
+             ("r4/fact-r31/exact-3") >:: (fun _ ->
+               run_cell_raw "r4-fact-r31-exact-3" r4_fact_r31_exact
+                 (context_of_sigs []) Accept);
+             ("r4/fact-r31/reject-4") >:: (fun _ ->
+               run_cell_raw "r4-fact-r31-reject-4" r4_fact_r31_reject
+                 (context_of_sigs []) Reject);
+             ("r4/local-static/exact-0") >:: (fun _ ->
+               run_cell_raw "r4-local-static-exact-0"
+                 (r4_local_static "N >= 0, N <= 0") (context_of_sigs []) Accept);
+             ("r4/local-static/reject-1") >:: (fun _ ->
+               run_cell_raw "r4-local-static-reject-1" (r4_local_static "N >= 1")
+                 (context_of_sigs []) Reject);
+             ("r4/local-runtime/exact-0") >:: (fun _ ->
+               run_cell_raw "r4-local-runtime-exact-0"
+                 (r4_local_rt "N >= 0, N <= 0") (context_of_sigs []) Accept);
+             ("r4/local-runtime/reject-1") >:: (fun _ ->
+               run_cell_raw "r4-local-runtime-reject-1" (r4_local_rt "N >= 1")
+                 (context_of_sigs []) Reject);
+             ("r4/local-rep/exact-0") >:: (fun _ ->
+               run_cell_raw "r4-local-rep-exact-0"
+                 (r4_local_rep "N >= 0, N <= 0") (context_of_sigs []) Accept);
+             ("r4/local-rep/reject-1") >:: (fun _ ->
+               run_cell_raw "r4-local-rep-reject-1" (r4_local_rep "N >= 1")
+                 (context_of_sigs []) Reject);
+             ("r4/local-rep-runtime/exact-0") >:: (fun _ ->
+               run_cell_raw "r4-local-rep-runtime-exact-0"
+                 (r4_local_rep_rt "N >= 0, N <= 0") (context_of_sigs []) Accept);
+             ("r4/local-rep-runtime/reject-1") >:: (fun _ ->
+               run_cell_raw "r4-local-rep-runtime-reject-1" (r4_local_rep_rt "N >= 1")
+                 (context_of_sigs []) Reject);
+             ("r4/local-not/accepts") >:: (fun _ ->
+               run_cell_raw "r4-local-not-accepts" r4_local_not (context_of_sigs [])
+                 Accept);
+             ("r4/local-sum/exact-0") >:: (fun _ ->
+               run_cell_raw "r4-local-sum-exact-0" r4_local_sum (context_of_sigs [])
+                 Accept) ]))
