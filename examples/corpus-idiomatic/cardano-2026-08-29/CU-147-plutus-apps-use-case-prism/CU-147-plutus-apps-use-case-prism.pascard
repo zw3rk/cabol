@@ -48,24 +48,38 @@
    other (state, input) pair (_ -> Nothing, StateMachine.hs:77) is this
    surface's implicit behavior for a failed require or an undeclared
    constructor — no default branch is spelled, as none is evidenced.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program PlutusAppsUseCasePrism;
-params Context
-type UserCredential record
-  address: PaymentKeyHash;
-  authority: PaymentKeyHash;
-end;
-type IDAction = (PresentCredential, RevokeCredential);
-begin
-  case Context.Redeemer of
-  PresentCredential: begin
-    require Context.Tx.SignedBy(Datum.address);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  UserCredential = record
+    address: PaymentKeyHash;
+    authority: PaymentKeyHash;
   end;
-  RevokeCredential: begin
-    require Context.Tx.SignedBy(Datum.authority);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: UserCredential;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as UserCredential;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.address));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.authority));
+      accept;
+  end;
 end.

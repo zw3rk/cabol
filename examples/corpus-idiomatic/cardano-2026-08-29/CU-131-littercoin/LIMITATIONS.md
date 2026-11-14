@@ -36,6 +36,7 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 - Net acceptance relation (PAS-19): strictly weaker than the source on every branch; no constraint is added anywhere, so no branch is stronger. Review sets the posture.
 
 Lane uncertainties for the reviewer: Program/type names (Littercoin, LittercoinDatum, LittercoinAction) derived from the unit slug per PAS-14 (CU-210 slug-derived precedent); a reviewer may prefer a different PascalCase derivation. The datum record is kept although no branch dereferences it — chosen to preserve the source datum wire ABI; CU-035 dropped its record only because its source never read the datum, so a reviewer could prefer dropping it here too. AddAda's bare accept sits at the PAS-19(b)-vs-(c) boundary: the source leg is not no-op-ish, so it is recorded as a fail-open deviation, not rung-(c) posture; review sets the posture. Parse gate NOT run — the ask forbids running parsers/compilers; the controller verifies.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 3-arm constr dispatch. Verdict battery pairs-3.json CU-131 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 
 ## adabasic
 

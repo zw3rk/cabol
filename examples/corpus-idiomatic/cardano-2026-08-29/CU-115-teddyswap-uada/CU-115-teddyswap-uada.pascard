@@ -101,22 +101,29 @@
    malformed datum. Assert message strings are dropped (no reject
    channel, PAS-07). The source has no signers, deadlines, or
    validity-interval logic; none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program TeddySwapUada;
-params Context
-purpose spending
-type UAdaRedeemer = (WithdrawUAdaStakingPosition, ContractInteractionRedeemer, Nothing);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  WithdrawUAdaStakingPosition: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
   end;
-  ContractInteractionRedeemer: begin
-    accept
-  end;
-  Nothing: begin
-    accept
-  end
-  end
 end.

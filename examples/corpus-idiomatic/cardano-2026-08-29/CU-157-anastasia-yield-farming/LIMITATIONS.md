@@ -41,6 +41,7 @@ Lane uncertainties for the reviewer: Parser conformance NOT run: the ask forbids
 - Parse gate not run by this lane (ask forbids running parsers/builds); artifact uses route-register shell 2 (PAS-17(2), CU-103/CU-106/CU-145 arrangement) and is expected to parse — controller verifies.
 
 Lane uncertainties for the reviewer: Harvest posture is a judgment call: I kept rung PAS-19(a) (expressible owner-signature leg plus recorded residual fail-open) per the CU-145 Cancel precedent, rather than full fail-closed; a reviewer could prefer (b) since harvest-without-continuation admits owner-signed drains — though that class coincides with the class the source's own Terminate branch admits for the same signer (terminate's only demand is the signature, :129-134). The lpCS/lpTN drop rests on my grep-verified finding that the validator never dereferences them (field-bound at :146, never read); no CurrencySymbol/TokenName field type is declarable anyway (PAS-15(10)). Parse gate not run — forbidden to this lane; shell 2 is route-register so the artifact is expected to parse; controller verifies.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), SignedBy(nobody); 3-arm constr dispatch. Verdict battery pairs-3.json CU-157 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## adabasic
 

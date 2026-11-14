@@ -42,6 +42,7 @@ Lane uncertainties for the reviewer: License recorded as GPL-3.0 exactly as the 
 - Parse gate not run (forbidden by ask): controller owns parser verification
 
 Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the ask gives it and corroborated against the pinned checkout (LICENSE opens "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"); CU-128 is a W7 user-ruling promotion row, disclosed here per the ask, with license reconciliation owned by the controller. Posture: I took fail-closed PAS-19(b) (branches authorize reserve movement and LP mint/burn), the review-endorsed accepted line (w4-r1 CU-103-pascard review class 3; W7 CU-114/CU-062 siblings) over same-wave CU-115/CU-110/CU-130 bare accepts — senior review adjudicates. Parse gate NOT run (ask forbids parsers/builds; controller verifies) — pure route-register shell-2 artifact, expected to parse. Program name MuesliswapPoolContracts is slug-derived per PAS-14 (CU-116 spelling).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-3.json CU-128 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 

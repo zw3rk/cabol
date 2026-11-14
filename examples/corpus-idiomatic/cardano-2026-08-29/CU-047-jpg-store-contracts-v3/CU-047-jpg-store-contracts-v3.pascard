@@ -75,22 +75,36 @@
    is fabricated (no marketplace_pct/min_payout use appears in this
    validator). The twelve Aiken test blocks in utils.ak and the e2e
    harness are off-surface (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program JpgStoreContractsV3;
-params Context
-type AskDatum record
-  owner: PaymentKeyHash;
-end;
-type AskAction = (Buy, WithdrawOrUpdate);
-begin
-  case Context.Redeemer of
-  Buy: begin
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AskDatum = record
+    owner: PaymentKeyHash;
   end;
-  WithdrawOrUpdate: begin
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AskDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AskDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
 end.

@@ -47,25 +47,38 @@
    spend of an identity-shaped datum is accepted, and owner-signed
    transfers lacking the countersignature/token/return checks and any
    revoke spend are additionally accepted.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program CardanoFoundationTemplateDecentralize;
-params Context
-type IdentityDatum record
-  owner: PaymentKeyHash;
-end;
-type SpendAction = (TransferOwnership, RevokeDelegate, RevokeAttribute);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  IdentityDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: IdentityDatum;
+
 begin
-  case Context.Redeemer of
-  TransferOwnership: begin
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as IdentityDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
   end;
-  RevokeDelegate: begin
-    accept
-  end;
-  RevokeAttribute: begin
-    accept
-  end
-  end
 end.

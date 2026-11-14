@@ -176,23 +176,34 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     fee while ApplyPool's untamperedDatum (:380) checks it explicitly; both
     legs are inexpressible here and the asymmetry is recorded. (c)
     Imported-but-unused helpers are plumbing, not policy: fromJust (:15),
-    calSqrt (:53) and hasSwapperLicense (:56) are never called in this file. *)
-
-
+    calSqrt (:53) and hasSwapperLicense (:56) are never called in this file.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program MuesliswapPoolContracts;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type PoolRedeemer = (ApplyPool, DirectSwap);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  ApplyPool: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  DirectSwap: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

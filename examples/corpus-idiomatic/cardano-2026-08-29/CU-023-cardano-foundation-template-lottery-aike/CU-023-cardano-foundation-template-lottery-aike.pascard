@@ -35,41 +35,52 @@
    capability gaps on every leg. The datum record types the four
    expressible source datum fields (source positions 0,1,6,7); the
    ByteArray fields commit1/commit2/n1/n2 have no type on this surface.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program CardanoFoundationTemplateLottery;
-params Context
-type LotteryDatum record
-  player1: PaymentKeyHash;
-  player2: PaymentKeyHash;
-  end_reveal: Integer;
-  delta: Integer;
-end;
-type LotteryAction = (Reveal1, Reveal2, Timeout1, Timeout2, Settle);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  LotteryDatum = record
+    player1: PaymentKeyHash;
+    player2: PaymentKeyHash;
+    end_reveal: Integer;
+    delta: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LotteryDatum;
+
 begin
-  case Context.Redeemer of
-  Reveal1: begin
-    require Context.Tx.SignedBy(Datum.player1);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LotteryDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.player1));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.player2));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
+      require(SignedBy(ctx.TxInfo, D.player2));
+      accept;
+    constr 3:
+      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
+      require(SignedBy(ctx.TxInfo, D.player1));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, D.player1));
+      require(SignedBy(ctx.TxInfo, D.player2));
+      accept;
   end;
-  Reveal2: begin
-    require Context.Tx.SignedBy(Datum.player2);
-    accept
-  end;
-  Timeout1: begin
-    require Context.Validity.StartsAfter(Datum.end_reveal);
-    require Context.Tx.SignedBy(Datum.player2);
-    accept
-  end;
-  Timeout2: begin
-    require Context.Validity.StartsAfter(Datum.end_reveal);
-    require Context.Tx.SignedBy(Datum.player1);
-    accept
-  end;
-  Settle: begin
-    require Context.Tx.SignedBy(Datum.player1);
-    require Context.Tx.SignedBy(Datum.player2);
-    accept
-  end
-  end
 end.

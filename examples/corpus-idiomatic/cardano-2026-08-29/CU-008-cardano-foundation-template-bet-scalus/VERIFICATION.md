@@ -40,6 +40,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateBetScalus | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-008: BASE-vs-HEAD agree (pinned pluc, default and -O1, 18 contexts).
 
 ## R4-P2 R4P2C provenance
 

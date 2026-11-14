@@ -42,6 +42,7 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 - Parse gate not run per the ask (no parser/builds); route-register shell 2 is expected to parse but the controller owns verification
 
 Lane uncertainties for the reviewer: Whether Vote should keep SignedBy(Datum.peer) beside the fail-close placeholder: the source applies that demand only to AwaitingVote boxes, so its unconditional placement documents the Reserved leg rather than enforcing a state distinction; with nobody present it cannot change acceptance. Second, Tally's deadlineVoting lower fence reads inclusive (deadlineVoting <= fromTime, :498-505, the StartsAtOrAfter family per PAS-16) and could be datum-relocated, but I refused: it is cross-UTxO treasury state, not a validator parameter, and a copied field nothing binds would be client-trusted - a reviewer may prefer relocation with disclosure. Third, the flattened peer field's content for Open-phase boxes (whose source datum carries no peer) is undefined by the flattening; a reviewer could prefer a narrower record. Parse gate not run: the ask forbids running the parser; the controller owns it.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(peer), SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-225 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
 
 ## adabasic
 

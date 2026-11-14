@@ -66,21 +66,41 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: w1-cu-042-pascard
-    reviewer: queued *)
-
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program CardanoFoundationTemplateVestingScalus;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type VestingConfig record
-  beneficiary: PaymentKeyHash;
-  startTimestamp: Integer;
-  duration: Integer;
-  initialAmount: Integer;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingConfig = record
+    beneficiary: PaymentKeyHash;
+    startTimestamp: Integer;
+    duration: Integer;
+    initialAmount: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingConfig;
+
 begin
-  require Context.Tx.SignedBy(Datum.beneficiary);
-  require Context.Validity.StartsAfter(Datum.startTimestamp);
-  require Context.Tx.SignedBy(nobody);
-  accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingConfig;
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
+  require(SignedBy(ctx.TxInfo, nobody));
+  accept;
 end.

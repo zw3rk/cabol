@@ -35,6 +35,7 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 - Parse gate not run: ask forbids running parsers/compilers (controller verifies); artifact is PAS-17 shell 2, the route-register shape expected to parse
 
 Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as the W7 row gives it; this is a user-ruling W7 makeup row and I did not independently verify the upstream license beyond the row value (the ask's license caveat applies — disclosed here). PoolRedeemer/PoolDatum/PoolAuthorizationMethod shapes and constructor orders are cited from sibling files of the pinned snapshot (lib/amm_dex_v2/types.ak:20-75,300-343; utils.ak:518-547; pool_validation.ak:19-39) because the pinned source-path is only validators/pool_validator.ak — the accepted CU-055 ABI-facts-only device. shasum -a 256 run before reading: exact match (f6a2d12f…382b4). Parse gate NOT run — the ask forbids running parsers/compilers; the controller owns verification. Reviewer queued; never self-accept.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-044 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 
 ## adabasic
 

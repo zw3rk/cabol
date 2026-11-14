@@ -35,6 +35,7 @@ Lane uncertainties for the reviewer: Qualified references (R0 OF POOL-DATUM) ins
 - Parse gate 'dune exec pascard -- parse' NOT run by this lane (ask forbids parsers/compilers here); controller verifies.
 
 Lane uncertainties for the reviewer: Render-leg choice: the spending leg over the minting leg, grounded in the source's own line 45; a reviewer could prefer the minting leg (it would render as a purpose-minting bare accept, the CU-104 shape). Sibling-language artifacts (.abas/.clog/.karda) already exist in the unit directory; I did not read them - cross-language consistency is the controller's reconciliation. Parse gate not run: the ask forbids this lane from running parsers/compilers, so today's-route parseability is asserted from form-match with accepted CU-005/CU-006 shell-1 artifacts, not executed. Purpose field uses the compound 'spending/minting' (CU-020/CU-037/CU-061 precedent); CU-006 used bare 'spending' for the same dual-purpose source shape - minor precedent divergence.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-010 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 

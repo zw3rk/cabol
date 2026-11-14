@@ -39,6 +39,7 @@ Lane uncertainties for the reviewer: RESOLVED by the w4-r1 review — the round-
 
 Lane uncertainties for the reviewer: the parse gate was run by the controller, not this fix lane (lane law: no parsers/builds/compilers; the controller re-gates after this revision). `AddLiquidity` is the controller's suggested spelling; a reviewer could prefer a different non-reserved spelling — any choice is spelling-only and leaves both the wire ABI and the strictly-weaker net relation untouched, since enum order, not spelling, carries the wire position (PAS-18). Shell is PAS-17(2) params-before-purpose, matching accepted CU-010/CU-006 shapes; the artifact is a route-register artifact expected to parse once the reserved word is fixed, but that is the controller's gate to confirm.
 
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-153 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

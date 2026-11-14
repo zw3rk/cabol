@@ -128,28 +128,33 @@
    datums, data/redeemers) are off-surface; sibling files of the pinned
    snapshot are cited for ABI facts only (redeemers.ak:4-48,
    datums.ak:12-76, utils.ak:60-77,126-150).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program CardanoOptions;
-params Context
-purpose spending
-type OptionsRedeemer = (CloseOrUpdateProposal, PurchaseContract, ExecuteContract, CloseExpiredContract, UpdatePaymentAddress);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  CloseOrUpdateProposal: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+    constr 3:
+      accept;
+    constr 4:
+      accept;
   end;
-  PurchaseContract: begin
-    accept
-  end;
-  ExecuteContract: begin
-    accept
-  end;
-  CloseExpiredContract: begin
-    accept
-  end;
-  UpdatePaymentAddress: begin
-    accept
-  end
-  end
 end.

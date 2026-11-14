@@ -39,6 +39,7 @@ Lane uncertainties for the reviewer: Parser/build not run (the ask prohibits run
 - Aiken trace message strings (trace_if_false diagnostics) dropped - no reject channel (PAS-07).
 
 Lane uncertainties for the reviewer: Subject selection: the pinned file holds two validators; I rendered the spending swap_script (the row's DeFi subject; CU-050 precedent) and dropped the beacon_script's three legs - a reviewer could prefer the minting beacon leg (the W3-token-shaped half); the dual-validator split is disclosed in the header for controller reconciliation. Form choice: an all-accept exhaustive case (mirrors the source's total when, pins the 4-constructor ABI) vs a redeemer-unconstrained bare accept (CU-113 shape) are semantically identical; I chose the dispatch. Datum: a coerced `expiration: Integer` field could document part of the ABI but would invent a None-sentinel; I kept nothing (PAS-21(3)). Parse gate NOT run by this lane (lane law: controller verifies); the sha256 check ran and matched.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 4-arm constr dispatch. Verdict battery pairs-3.json CU-056 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 
