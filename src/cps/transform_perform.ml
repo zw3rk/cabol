@@ -7170,7 +7170,33 @@ let cbl84_collect_body_occs ~kname ~results body =
        stripped node once so tag reads and matching agree. *)
     let s = strip_located_term node in
     (* The body's own SEARCH anchors, evaluated with the incoming
-       scope exactly like the walk evaluates them. *)
+       scope exactly like the walk evaluates them (lane 69 r13 B1:
+       the innermost case-insensitive match decides; a shadowed or
+       overwritten outer exact never binds). *)
+    let rec denoting_ci sc x =
+      match sc with
+      | [] -> None
+      | ((n, i, real) as e) :: rest ->
+          if not (Transform_expr.same_ident n x) then denoting_ci rest x
+          else
+            let dead =
+              match i with
+              | Some q -> Utils.cbl84_binder_is_dead q
+              | None -> false
+            in
+            if dead then
+              (match denoting_ci rest x with
+              | None -> Some e
+              | some -> some)
+            else if real then Some e
+            else
+              (match i with
+              | Some _ -> Some e
+              | None -> (
+                  match denoting_ci rest x with
+                  | None -> Some e
+                  | some -> some))
+    in
     List.iter
       (fun q ->
         if Utils.cbl84_is_call_owned_search q then ()
@@ -7180,7 +7206,9 @@ let cbl84_collect_body_occs ~kname ~results body =
           | None -> ()
           | Some (v, _, _, _, _) ->
               let bound =
-                List.exists (fun (n, _, _) -> n = v) scope
+                match denoting_ci scope v with
+                | Some (b, _, _) when b = v -> true
+                | _ -> false
               in
               searches := (q, bound) :: !searches)
       (Utils.cbl84_search_anchor_tagged s);

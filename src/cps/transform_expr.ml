@@ -2646,7 +2646,17 @@ let check_cbl84_flow_scope ctx body =
                   if Utils.cbl84_is_plumbing_seq seq then
                     gap "plumbing" op
                       (Printf.sprintf "%s search anchor" v)
-                  else if List.exists (fun (n, _, _) -> n = v) scope then
+                  else if
+                    (match innermost_denoting scope v with
+                    | Some (b, _, _) when b = v -> true
+                    | _ -> false)
+                  then
+                    (* The innermost case-insensitive match is exact:
+                       bound. A shadowed or overwritten outer exact
+                       never settles (lane 69 r13 B1: never a write
+                       that is overwritten on every path; an inner
+                       case-differing binder shadows it) — the
+                       fall-through below refuses against it. *)
                     ()
                   else
                     match resolve_bare_decl ctx v with

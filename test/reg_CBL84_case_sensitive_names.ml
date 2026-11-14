@@ -2815,9 +2815,18 @@ let r11_key_mw_read_exact =
     source: the reference needle (the case-only use) and the binder
     needle (the genuine installation the diagnostic must name —
     [decl_last] selects the last occurrence for the two-COMPUTE
-    classes, where the live installation is the second write). *)
+    classes, where the live installation is the second write; the
+    MW-WRITE shared cells instead pin the lane 69 r13 B1 rule: the
+    previous call's MOVE reaches the next call's first COMPUTE, so
+    the first write in lowering order is reported against the
+    textually last reaching installation (reference first COMPUTE,
+    binder MOVE). The pasted cells keep the single-instance verdict
+    (reference MOVE, binder second COMPUTE). *)
 let r11_refusal ~tag ~key ~ref_needle ~ref_offset ~decl_needle ~decl_last
-    ~decl_offset =
+    ~decl_offset ?(shared_ref_needle = "") ?(shared_ref_offset = 0)
+    ?(shared_decl_needle = "") ?(shared_decl_last = false)
+    ?(shared_decl_offset = 0) ?(shared_ref_tok = "") ?(shared_decl_tok = "")
+    () =
   let goback = "           GOBACK RETURNING L.\n" in
   List.map
     (fun (suffix, which, budget) ->
@@ -2833,20 +2842,35 @@ let r11_refusal ~tag ~key ~ref_needle ~ref_offset ~decl_needle ~decl_last
           let text =
             refusal_text_isolated ~label ~source ~budget
           in
-          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let shared = which = `Shared && shared_ref_needle <> "" in
+          let rn, ro =
+            if shared then (shared_ref_needle, shared_ref_offset)
+            else (ref_needle, ref_offset)
+          in
+          let dn, dl, doff =
+            if shared then
+              (shared_decl_needle, shared_decl_last, shared_decl_offset)
+            else (decl_needle, decl_last, decl_offset)
+          in
+          let rtok, dtok =
+            if shared && shared_ref_tok <> "" then
+              (shared_ref_tok, shared_decl_tok)
+            else ("qq", "QQ")
+          in
+          let ref_idx = index_of ~label source rn + ro in
           let rline, rcol0 = line_col_of_index source ref_idx in
           let didx =
-            (if decl_last then index_of_last ~label source decl_needle
-             else index_of ~label source decl_needle)
-            + decl_offset
+            (if dl then index_of_last ~label source dn
+             else index_of ~label source dn)
+            + doff
           in
           let dline, dcol0 = line_col_of_index source didx in
           let expected =
             Printf.sprintf
-              "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
-               you mean QQ (declared at %d:%d)? Names are \
+              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+               you mean %s (declared at %d:%d)? Names are \
                case-sensitive."
-              label rline (rcol0 + 1) dline (dcol0 + 1)
+              label rline (rcol0 + 1) rtok dtok dline (dcol0 + 1)
           in
           assert_equal expected text
             ~msg:(Printf.sprintf "%s: refusal text and location" label)))
@@ -2862,19 +2886,23 @@ let r11_refusal_cells =
     [
       r11_refusal ~tag:"R11-SET-DEST" ~key:r11_key_set_dest
         ~ref_needle:"SET qq TO" ~ref_offset:4 ~decl_needle:"VARYING QQ"
-        ~decl_last:false ~decl_offset:8;
+        ~decl_last:false ~decl_offset:8 ();
       r11_refusal ~tag:"R11-SET-READ" ~key:r11_key_set_read
         ~ref_needle:"COMPUTE L = qq" ~ref_offset:12
-        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4;
+        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4 ();
       r11_refusal ~tag:"R11-SET-WRITE" ~key:r11_key_set_write
         ~ref_needle:"MOVE 1 TO qq" ~ref_offset:10
-        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4;
+        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4 ();
       r11_refusal ~tag:"R11-MW-READ" ~key:r11_key_mw_read
         ~ref_needle:"COMPUTE L = qq" ~ref_offset:12
-        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8;
+        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8 ();
       r11_refusal ~tag:"R11-MW-WRITE" ~key:r11_key_mw_write
         ~ref_needle:"MOVE 1 TO qq" ~ref_offset:10
-        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8;
+        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8
+        ~shared_ref_needle:"COMPUTE QQ" ~shared_ref_offset:8
+        ~shared_decl_needle:"MOVE 1 TO qq" ~shared_decl_last:false
+        ~shared_decl_offset:10 ~shared_ref_tok:"QQ" ~shared_decl_tok:"qq"
+        ();
     ]
 
 (** Exact twins compile and evaluate: the SET loop reads back 99, the
@@ -3416,10 +3444,11 @@ let r12_nested_search_exact_cells =
     [ "qq"; "QQ"; "Z" ]
 
 let r12_nested_search_bad_cells =
-  (* Route split, verified against r11 HEAD and BASE: at the default
-     budget the pasted scope still sees MAIN's exact qq binder, so
-     outer=qq compiles on both compilers (control); every other cell
-     refuses against P's installation — never MAIN's. *)
+  (* Lane 69 r13 B1: MAIN's exact binder never settles the SEARCH
+     anchor when P's loop overwrites it on every path — the reaching
+     installation is P's counter, so every bad cell (including the
+     default outer=qq control) refuses against P's installation,
+     never MAIN's. *)
   List.concat_map
     (fun (outer, def_expect) ->
       List.concat_map
@@ -3471,7 +3500,7 @@ let r12_nested_search_bad_cells =
                 assert_equal expected text
                   ~msg:(Printf.sprintf "%s: P-scope binding, not MAIN" label))) ])
         [ ("", None, def_expect); ("-b0", Some 0, "REFUSE") ])
-    [ ("qq", "COMPILED"); ("QQ", "REFUSE"); ("Z", "REFUSE") ]
+    [ ("qq", "REFUSE"); ("QQ", "REFUSE"); ("Z", "REFUSE") ]
 
 
 
