@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172
 - Net acceptance relation (PAS-19): neither weaker nor stronger in general — weaker on time/state/amount legs, stronger on the swap-tx payment shape, incommensurable on authorization
 
 Lane uncertainties for the reviewer: Parse gate not run — the ask forbids parsers/builds; controller verifies. Artifact follows PAS-17 shell 2 whose route-register parse posture is evidenced by accepted shell-2 precedents (CU-019/CU-029/CU-041/CU-112). Twin-row fact: row CC-0182 pins the identical file as CC-0172 (verified via my ask's provenance and the CU-172 artifact header, which pins the same path+sha256); disclosed in the header — controller reconciles per unit. Wave-sibling headers cited as precedent (CU-170/CU-172) are themselves reviewer-queued; a senior review may still amend W6 Marlowe conventions. Marlowe semantics citations re-verified in-session at the pinned repo's real paths (marlowe/src/...), which differ from the sibling headers' 'src/...' shorthand.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(adaProvider), SignedBy(otherProvider); 2-arm constr dispatch. Verdict battery pairs-6.json CU-182 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 
 ## adabasic
 

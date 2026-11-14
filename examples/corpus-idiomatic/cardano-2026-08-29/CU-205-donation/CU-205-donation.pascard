@@ -66,30 +66,47 @@
    wrong or no merchant/donor/refund exact amounts are accepted here,
    and the source's fail-closed missing-output behavior survives only
    as the failed AtLeast lower bound.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
 *)
-
 program Donation;
-params Context
-purpose spending
-const donor: PaymentKeyHash = "b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f";
-const refund: PaymentKeyHash = "a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9";
-const admin: PaymentKeyHash = "b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682";
-const minAda: Integer = 1000000;
-type DonationDatum record
-  orderAmount: Integer;
-end;
-type DonationAction = (Spend, Refund);
-begin
-  case Context.Redeemer of
-  Spend: begin
-    require Context.Tx.SignedBy(admin);
-    require Context.Tx.ValuePaidToAtLeast(donor, minAda);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  DonationDatum = record
+    orderAmount: Integer;
   end;
-  Refund: begin
-    require Context.Tx.SignedBy(admin);
-    require Context.Tx.ValuePaidToAtLeast(refund, Datum.orderAmount);
-    accept
-  end
-  end
+
+const
+  donor: PaymentKeyHash =
+    PaymentKeyHash('b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f');
+  refund: PaymentKeyHash =
+    PaymentKeyHash('a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9');
+  admin: PaymentKeyHash =
+    PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: DonationDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as DonationDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, admin));
+      require(ValuePaidToAtLeast(ctx.TxInfo, donor, 1000000));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, admin));
+      require(ValuePaidToAtLeast(ctx.TxInfo, refund, D.orderAmount));
+      accept;
+  end;
 end.

@@ -41,6 +41,8 @@
 - mechanical state: parsed-clean
 - diagnostic: name: Donation | params: [Context] | body: [case]
 
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-6.json CU-205: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts with 6 documented partial-twin flips (see pairs file allow_flip)).
 
 ## R4-P3 R4P3 provenance
 

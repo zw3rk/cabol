@@ -176,29 +176,40 @@
    party key's signature is rejected here and accepted there; a
    signed tx without the token is accepted here and rejected
    there.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleFinancialSwap;
-params Context
-purpose spending
-const adaAmount: Integer = 30000000;
-const otherAmount: Integer = 25000000;
-type FinancialSwapDatum record
-  adaProvider: PaymentKeyHash;
-  otherProvider: PaymentKeyHash;
-end;
-type FinancialSwapInput = (AdaProviderDeposit, OtherProviderDeposit);
-begin
-  case Context.Redeemer of
-  AdaProviderDeposit: begin
-    require Context.Tx.SignedBy(Datum.adaProvider);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  FinancialSwapDatum = record
+    adaProvider: PaymentKeyHash;
+    otherProvider: PaymentKeyHash;
   end;
-  OtherProviderDeposit: begin
-    require Context.Tx.SignedBy(Datum.otherProvider);
-    require Context.Tx.ValuePaidToAtLeast(Datum.otherProvider, adaAmount);
-    require Context.Tx.ValuePaidToAtLeast(Datum.adaProvider, otherAmount);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: FinancialSwapDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as FinancialSwapDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.adaProvider));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.otherProvider));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.otherProvider, 30000000));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.adaProvider, 25000000));
+      accept;
+  end;
 end.

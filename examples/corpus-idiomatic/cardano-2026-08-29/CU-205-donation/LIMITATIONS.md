@@ -78,6 +78,7 @@ Lane uncertainties for the reviewer: Helios .head on an empty outputs_sent_to li
 Lane uncertainties for the reviewer: Parse not run: the work order forbids running parsers/compilers; the controller verifies. The artifact is route-register shell 2, which the style-guide parse-gate note expects to parse. Unknown whether the route's implicit Datum binding accepts the source's 3-field datum against this 1-field record (decode behavior recorded as unknown, CU-207 precedent); if it rejects, source-accepted transactions fail here and the net relation changes from strictly-weaker to incompatible. ValuePaidToAtLeast is assumed to bound total payments per recipient; under a single-output reading the donor/refund lower bounds still hold for every source-accepted transaction (donation == donationAmt >= minAda; refund == orderAmount).
 
 
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(admin); 2-arm constr dispatch. Verdict battery pairs-6.json CU-205 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 
