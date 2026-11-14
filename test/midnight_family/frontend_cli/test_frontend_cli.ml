@@ -254,6 +254,117 @@ let test_bounded_vector_rejection_never_falls_back () =
     check (not !boolean_called)
       "invalid bounded-vector source fell back to Boolean admission")
 
+let version_env_vars = [
+  "CABOL_MIDNIGHT_IR_MAJOR";
+  "CABOL_MIDNIGHT_IR_MAJOR_VERSION";
+  "CABOL_MIDNIGHT_IR_MINOR";
+  "CABOL_MIDNIGHT_ZKIR_VERSION";
+  "CABOL_MIDNIGHT_ZKIR_VERSION_OVERRIDE";
+  "CABOL_MIDNIGHT_LEDGER_VERSION";
+  "CABOL_MIDNIGHT_LEDGER_VERSION_OVERRIDE";
+]
+
+let with_cleared_version_env action =
+  let previous = List.map (fun key -> key, Sys.getenv_opt key) version_env_vars in
+  List.iter (fun key -> Unix.putenv key "") version_env_vars;
+  Fun.protect ~finally:(fun () ->
+    List.iter (fun (key, value) ->
+      match value with
+      | Some v -> Unix.putenv key v
+      | None -> Unix.putenv key "") previous)
+    action
+
+let run_capturing ~check_source args =
+  let output_path = Filename.temp_file "midnight-frontend-v3-run" ".json" in
+  let output_channel = open_out_bin output_path in
+  flush stdout;
+  let saved_stdout = Unix.dup Unix.stdout in
+  let status = Fun.protect ~finally:(fun () ->
+    flush stdout;
+    Unix.dup2 saved_stdout Unix.stdout;
+    Unix.close saved_stdout;
+    close_out_noerr output_channel)
+    (fun () ->
+      Unix.dup2 (Unix.descr_of_out_channel output_channel) Unix.stdout;
+      let status = Cabol_midnight_frontend.Frontend_cli.run ~check_source args in
+      flush stdout;
+      status) in
+  let channel = open_in_bin output_path in
+  let contents = Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel)) in
+  (try Sys.remove output_path with _ -> ());
+  status, contents
+
+let contains_substring needle haystack =
+  try ignore (Str.search_forward (Str.regexp_string needle) haystack 0); true
+  with Not_found -> false
+
+let test_parse_v3_flags () =
+  (match Cabol_midnight_frontend.Frontend_cli.parse
+           ["check"; "source.cbl"; "--ir-major"; "3";
+            "--zkir-version"; "3.1.0"; "--ledger-version"; "9.1.0.1"] with
+   | Cabol_midnight_frontend.Frontend_cli.Parsed options ->
+       check (options.common.ir_major = Some 3) "check lost --ir-major 3";
+       check (options.common.zkir_version = Some "3.1.0") "check lost --zkir-version 3.1.0";
+       check (options.common.ledger_version = Some "9.1.0.1") "check lost --ledger-version 9.1.0.1"
+   | Cabol_midnight_frontend.Frontend_cli.Error error ->
+       fail ("valid v3 check rejected: " ^ error.message)
+   | Cabol_midnight_frontend.Frontend_cli.Help _ -> fail "valid v3 check returned help");
+  (match Cabol_midnight_frontend.Frontend_cli.parse
+           ["compile"; "source.cbl"; "-o"; "bundle"; "--ir-major"; "3";
+            "--zkir-version"; "3.1.0"; "--ledger-version"; "9.1.0.1"] with
+   | Cabol_midnight_frontend.Frontend_cli.Parsed options ->
+       check (options.common.ir_major = Some 3) "compile lost --ir-major 3";
+       check (options.common.zkir_version = Some "3.1.0") "compile lost --zkir-version 3.1.0";
+       check (options.common.ledger_version = Some "9.1.0.1") "compile lost --ledger-version 9.1.0.1"
+   | Cabol_midnight_frontend.Frontend_cli.Error error ->
+       fail ("valid v3 compile rejected: " ^ error.message)
+   | Cabol_midnight_frontend.Frontend_cli.Help _ -> fail "valid v3 compile returned help");
+  (match Cabol_midnight_frontend.Frontend_cli.parse
+           ["check"; "source.cbl"; "--ir-major"; "4"] with
+   | Cabol_midnight_frontend.Frontend_cli.Error _ -> ()
+   | _ -> fail "invalid --ir-major 4 was accepted")
+
+let test_run_v3_check_succeeds () =
+  with_cleared_version_env (fun () ->
+    let path = Filename.temp_file "cabol-midnight-v3-check" ".cbl" in
+    Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
+      let channel = open_out_bin path in
+      output_string channel "source";
+      close_out channel;
+      let called = ref false in
+      let status, output = run_capturing
+          ~check_source:(fun ~filename:_ ~source:_ ->
+            called := true;
+            Ok (valid_checked ()))
+          ["check"; path; "--ir-major"; "3"; "--zkir-version"; "3.1.0";
+           "--ledger-version"; "9.1.0.1"; "--json"] in
+      check (status = 0) "v3 check did not succeed";
+      check !called "v3 check did not prepare the contract";
+      check (contains_substring "sourceChecked" output)
+        "v3 check omitted the source check report"))
+
+let test_run_v3_era_conflict_fail_closed () =
+  with_cleared_version_env (fun () ->
+    let path = Filename.temp_file "cabol-midnight-v3-conflict" ".cbl" in
+    Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
+      let channel = open_out_bin path in
+      output_string channel "source";
+      close_out channel;
+      let conflict args =
+        let called = ref false in
+        let status, output = run_capturing
+            ~check_source:(fun ~filename:_ ~source:_ ->
+              called := true;
+              Ok (valid_checked ()))
+            args in
+        check (status = 4) "era conflict did not fail closed with status 4";
+        check (contains_substring "MIDNIGHT-PRODUCT-ENVIRONMENT" output)
+          "era conflict omitted MIDNIGHT-PRODUCT-ENVIRONMENT";
+        check (not !called) "era conflict reached source admission" in
+      conflict ["check"; path; "--ir-major"; "3"; "--zkir-version"; "2.1.0"; "--json"];
+      conflict ["check"; path; "--ir-major"; "2"; "--ledger-version"; "9.1.0.1"; "--json"]))
+
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
@@ -265,4 +376,7 @@ let () =
   test_source_digest_uses_callback_snapshot ();
   test_privacy_rejection_never_falls_back ();
   test_bounded_vector_rejection_never_falls_back ();
+  test_parse_v3_flags ();
+  test_run_v3_check_succeeds ();
+  test_run_v3_era_conflict_fail_closed ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"

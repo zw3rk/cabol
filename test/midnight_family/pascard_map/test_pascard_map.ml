@@ -669,6 +669,68 @@ end.
   assert_true (claims (base_source ^ " \"unterminated"))
     "lex-broken map source lost map dispatch"
 
+let assert_v3_prepared label prepared =
+  let report = Cabol_midnight.Product_service.source_check_json prepared in
+  assert_true (member "sourceChecked" report = Some (`Bool true))
+    (label ^ ": sourceChecked");
+  let report_circuits = member "circuits" report |> Option.fold ~none:[] ~some:list in
+  assert_true (report_circuits <> []) (label ^ ": source check circuits");
+  let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major:3
+      (Cabol_midnight.Product_service.ir prepared) in
+  let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+  assert_true (rows <> []) (label ^ ": v3 circuits");
+  let candidates = List.filter_map (fun row ->
+    member "officialIrSourceJsonCandidate" row) rows in
+  assert_true (candidates <> []) (label ^ ": v3 candidates");
+  List.iter (fun candidate ->
+    match member "version" candidate with
+    | Some (`Assoc fields) ->
+        assert_true (List.assoc_opt "major" fields = Some (`Int 3))
+          (label ^ ": v3 major");
+        assert_true (List.assoc_opt "minor" fields = Some (`Int 0))
+          (label ^ ": v3 minor")
+    | _ -> fail (label ^ ": v3 version envelope")) candidates;
+  let has_impact = List.exists (fun candidate ->
+    match member "instructions" candidate with
+    | Some (`List instructions) ->
+        List.exists (fun instruction ->
+          member "op" instruction = Some (`String "impact")) instructions
+    | _ -> false) candidates in
+  assert_true has_impact (label ^ ": v3 impact");
+  let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+      ~ir_major:3 (Cabol_midnight.Product_service.ir prepared) in
+  assert_true (files <> []) (label ^ ": v3 candidate files");
+  List.iter (fun (name, path, content) ->
+    let suffix = ".ir-source-v3.zkir" in
+    let n = String.length path and m = String.length suffix in
+    assert_true (n >= m && String.sub path (n - m) m = suffix)
+      (label ^ ": v3 path " ^ path);
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+    | Ok bytes ->
+        let header = "midnight:ir-source[v3-generic]:" in
+        assert_true (String.length bytes >= String.length header &&
+          String.sub bytes 0 (String.length header) = header)
+          (label ^ ": bzkir header " ^ name)
+    | Error error ->
+        fail (label ^ ": bzkir serialize " ^ name ^ ": " ^
+          error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+    files
+
+let test_zkir_v3_map_and_composition () =
+  let map_prepared = match Cabol_midnight.Product_service.prepare_map
+      ~ir_major:3 (check_source base_source) with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("v3 map preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  assert_v3_prepared "map" map_prepared;
+  let composition_prepared =
+    match Cabol_midnight.Product_service.prepare_map_privacy
+        ~ir_major:3 (check_composition private_accounting_source) with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("v3 composition preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  assert_v3_prepared "composition" composition_prepared
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_reference_and_spans ();
@@ -688,4 +750,5 @@ let () =
   test_disclosed_transfer_shapes ();
   test_guarded_transfer_composition ();
   test_private_map_rejects_cross_half_shadowing ();
+  test_zkir_v3_map_and_composition ();
   print_endline "PasCard Midnight map: typed Map<Bytes32,Uint64> admission and rejection controls passed"

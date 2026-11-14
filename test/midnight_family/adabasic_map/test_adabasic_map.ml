@@ -821,6 +821,76 @@ let test_guarded_transfer_composition _ =
   assert_bool "C8 ownership guard must bind the shared transfer key"
     (check_composition_error wrong_owner <> [])
 
+let assert_v3_prepared label prepared =
+  let report = PS.source_check_json prepared in
+  assert_equal (Some (`Bool true)) (member "sourceChecked" report)
+    ~msg:(label ^ ": sourceChecked");
+  let report_circuits = member "circuits" report |> Option.fold ~none:[] ~some:list in
+  assert_bool (label ^ ": source check circuits") (report_circuits <> []);
+  let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major:3 (PS.ir prepared) in
+  let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+  assert_bool (label ^ ": v3 circuits") (rows <> []);
+  let candidates = List.filter_map (fun row ->
+    member "officialIrSourceJsonCandidate" row) rows in
+  assert_bool (label ^ ": v3 candidates") (candidates <> []);
+  List.iter (fun candidate ->
+    match member "version" candidate with
+    | Some (`Assoc fields) ->
+        assert_equal ~msg:(label ^ ": v3 major") (Some (`Int 3))
+          (List.assoc_opt "major" fields);
+        assert_equal ~msg:(label ^ ": v3 minor") (Some (`Int 0))
+          (List.assoc_opt "minor" fields)
+    | _ -> assert_failure (label ^ ": v3 version envelope"))
+    candidates;
+  let has_impact = List.exists (fun candidate ->
+    match member "instructions" candidate with
+    | Some (`List instructions) ->
+        List.exists (fun instruction ->
+          member "op" instruction = Some (`String "impact")) instructions
+    | _ -> false) candidates in
+  assert_bool (label ^ ": v3 impact") has_impact;
+  let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+      ~ir_major:3 (PS.ir prepared) in
+  assert_bool (label ^ ": v3 candidate files") (files <> []);
+  List.iter (fun (name, path, content) ->
+    let suffix = ".ir-source-v3.zkir" in
+    let n = String.length path and m = String.length suffix in
+    assert_bool (label ^ ": v3 path " ^ path)
+      (n >= m && String.sub path (n - m) m = suffix);
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+    | Ok bytes ->
+        let header = "midnight:ir-source[v3-generic]:" in
+        assert_bool (label ^ ": bzkir header " ^ name)
+          (String.length bytes >= String.length header &&
+           String.sub bytes 0 (String.length header) = header)
+    | Error error ->
+        assert_failure (label ^ ": bzkir serialize " ^ name ^ ": " ^
+          error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+    files
+
+let test_zkir_v3_map_and_composition _ =
+  let map_checked = check_ok (Lazy.force fixture) in
+  let map_prepared = match PS.prepare_map ~ir_major:3 map_checked with
+    | Ok prepared -> prepared
+    | Error diagnostics ->
+        assert_failure ("v3 map preparation failed: " ^ String.concat "; "
+          (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+  assert_v3_prepared "map" map_prepared;
+  let composition_source = Lazy.force composition_fixture in
+  let composition_checked =
+    match MC.check_composition_source ~filename:composition_path ~source:composition_source with
+    | Ok checked -> checked
+    | Error diagnostics ->
+        assert_failure ("v3 composition admission failed: " ^ String.concat "; "
+          (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+  let composition_prepared =
+    match PS.prepare_map_privacy ~ir_major:3 composition_checked with
+    | Ok prepared -> prepared
+    | Error diagnostics ->
+        assert_failure ("v3 composition preparation failed: " ^ String.concat "; "
+          (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+  assert_v3_prepared "composition" composition_prepared
+
 let suite = "adabasic-map" >::: [
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
@@ -828,6 +898,7 @@ let suite = "adabasic-map" >::: [
   "readonly-single-entry" >:: test_readonly_single_entry;
   "repeated-supported-shapes" >:: test_repeated_shapes;
   "prepare-map-native-eligibility" >:: test_prepare_map_native_eligibility;
+  "zkir-v3-map-and-composition" >:: test_zkir_v3_map_and_composition;
   "public-cli-check" >:: test_public_cli_check;
   "frontend-cli-routes-c1-through-c5" >:: test_frontend_cli_route_c1_through_c5;
   "target" >:: test_target;

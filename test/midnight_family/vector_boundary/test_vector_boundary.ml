@@ -393,8 +393,103 @@ let test_pascard_bounded_vector_source () =
    | Error _ -> ()
    | Ok _ -> fail "PasCard admitted tokens after EndProgram")
 
+let assert_v3_ir label ir =
+  let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major:3 ir in
+  let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+  check (rows <> []) (label ^ ": v3 circuits");
+  let candidates = List.filter_map (fun row ->
+    member "officialIrSourceJsonCandidate" row) rows in
+  check (candidates <> []) (label ^ ": v3 candidates");
+  List.iter (fun candidate ->
+    (match member "version" candidate with
+     | Some (`Assoc fields) ->
+         check (List.assoc_opt "major" fields = Some (`Int 3)) (label ^ ": v3 major");
+         check (List.assoc_opt "minor" fields = Some (`Int 0)) (label ^ ": v3 minor")
+     | _ -> fail (label ^ ": v3 version envelope"))) candidates;
+  let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+      ~ir_major:3 ir in
+  check (files <> []) (label ^ ": v3 candidate files");
+  List.iter (fun (name, path, content) ->
+    let suffix = ".ir-source-v3.zkir" in
+    let n = String.length path and m = String.length suffix in
+    check (n >= m && String.sub path (n - m) m = suffix)
+      (label ^ ": v3 path " ^ path);
+    let candidate_json = try Yojson.Safe.from_string content with _ ->
+      fail (label ^ ": v3 candidate is not JSON: " ^ name) in
+    (match member "version" candidate_json with
+     | Some (`Assoc fields) ->
+         check (List.assoc_opt "major" fields = Some (`Int 3))
+           (label ^ ": v3 candidate major " ^ name);
+         check (List.assoc_opt "minor" fields = Some (`Int 0))
+           (label ^ ": v3 candidate minor " ^ name)
+     | _ -> fail (label ^ ": v3 candidate version " ^ name));
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+    | Ok bytes ->
+        let header = "midnight:ir-source[v3-generic]:" in
+        check (String.length bytes >= String.length header &&
+          String.sub bytes 0 (String.length header) = header)
+          (label ^ ": bzkir header " ^ name)
+    | Error error ->
+        fail (label ^ ": bzkir serialize " ^ name ^ ": " ^
+          error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+    files
+
+let prepare_bounded_v3 label checked =
+  match Cabol_midnight.Product_service.prepare_bounded_vector ~ir_major:3 checked with
+  | Ok prepared ->
+      let report = Cabol_midnight.Product_service.source_check_json prepared in
+      check (member "sourceChecked" report = Some (`Bool true))
+        (label ^ ": sourceChecked");
+      assert_v3_ir label (Cabol_midnight.Product_service.ir prepared)
+  | Error diagnostics ->
+      fail (label ^ ": v3 bounded-vector preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics))
+
+let test_zkir_v3_bounded_vector_all_languages () =
+  (* CABOL: the reference contract has no Bounded_vector checker; its real
+     pipeline is parse/lower, so v3 is asserted on the lowered IR directly. *)
+  let cabol_path = "test/midnight_family/vector_boundary/bounded_vector_working_return.cabol" in
+  let cabol_source = read_file cabol_path in
+  let cabol_program = match Cabol_parser.Parse.parse_string ~filename:cabol_path cabol_source with
+    | Ok program -> program
+    | Error error -> fail (Cabol_parser.Parse.format_error error) in
+  assert_v3_ir "cabol" (Cabol_midnight.Midnight_ir.lower_program cabol_program);
+  let abas_path = "test/midnight_family/vector_boundary/bounded_vector_working_return.abas" in
+  let abas_checked =
+    match Cabol_adabasic.Midnight_bounded_vector.check_source
+        ~filename:abas_path ~source:(read_file abas_path) with
+    | Ok checked -> checked
+    | Error diagnostics -> fail ("abas v3 admission failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  prepare_bounded_v3 "abas" abas_checked;
+  let pas_path = "test/midnight_family/vector_boundary/bounded_vector_working_return.pas" in
+  let pas_checked =
+    match Cabol_pascard.Midnight_bounded_vector.check_source
+        ~filename:pas_path ~source:(read_file pas_path) with
+    | Ok checked -> checked
+    | Error diagnostics -> fail ("pas v3 admission failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.message) diagnostics)) in
+  prepare_bounded_v3 "pas" pas_checked;
+  let karda_path = "test/midnight_family/vector_boundary/bounded_vector_working_return.karda" in
+  let karda_checked =
+    match Cabol_karda.Midnight_vector_check.check_source
+        ~filename:karda_path ~source:(read_file karda_path) with
+    | Ok checked -> checked
+    | Error diagnostics -> fail ("karda v3 admission failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+  prepare_bounded_v3 "karda" karda_checked;
+  let clog_path = "test/midnight_family/vector_boundary/bounded_vector_working_return.clog" in
+  let clog_checked =
+    match Cabol_cardalog.Midnight_vector_check.check_source
+        ~filename:clog_path ~source:(read_file clog_path) with
+    | Ok checked -> checked
+    | Error diagnostics -> fail ("clog v3 admission failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+  prepare_bounded_v3 "clog" clog_checked
+
 let () =
   test_fixed_vector_input_to_scalar_ledger ();
   test_shared_frontend_vector_lowering ();
   test_adabasic_bounded_vector_source ();
-  test_pascard_bounded_vector_source ()
+  test_pascard_bounded_vector_source ();
+  test_zkir_v3_bounded_vector_all_languages ()
