@@ -72,10 +72,10 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
-(* PARITY GAP (lane 89 r2): the FAM-1 retirement is gated off until
-   forward parity (see [Residual_sc_surface.retirement_enabled]); the
-   contract route parses only CONTRACT sources as on main, so no
-   narrowing guard is installed here. Re-arm with the retirement. *)
+(* FAM-1 (lane 96): the retirement is armed (see
+   [Residual_sc_surface.retirement_enabled]); the contract route parses
+   only CONTRACT sources as on main, so no narrowing guard is installed
+   here. *)
 
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
@@ -844,7 +844,7 @@ type prepared_request =
     binds from the script context). The frozen [FamilyVaultClaim]
     single-Claim envelope keeps the factory route. *)
 let single_nonfrozen_claim filename source =
-  match Canonical.check_source ~filename source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename source with
   | Error _ -> false
   | Ok contract -> (
       match contract.Core.validators with
@@ -869,7 +869,7 @@ let vesting_redirect_message ~filename =
     (Filename.quote "Vesting.uplc")
 
 let resolve_pending_catalog request (validator_name, missing_flag) source =
-  match Canonical.check_source ~filename:request.contract_source source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
   | Ok contract -> (
       match selected_validator validator_name contract with
@@ -888,7 +888,7 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
             (missing_flag ^ " is required"))
 
 let prepare_source_validator ?requested_optimization request named source =
-  match Canonical.check_source ~filename:request.contract_source source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
   | Ok contract -> (
       match selected_validator named.validator_name contract with

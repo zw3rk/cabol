@@ -106,9 +106,9 @@ let test_cardano_policy _ =
       ("redeemer", [ Basic_ir.Ada_redeemer_message "Hello"; Basic_ir.Ada_has_signer "ben" ]);
       ("signer", [ Basic_ir.Ada_has_signer "ben" ]) ]
 
-(* No request: the old value and its sibling agree, and the narrowing source
-   keeps its default level (O1, as before the flag existed).
-   PARITY GAP (lane 89 r2): restored — the narrowing source compiles. *)
+(* No request: the old value and its sibling agree — including on a
+   retired narrowing source, where both facades return the same
+   ABAS-SURFACE-RETIRED outcome (FAM-1, lane 96). *)
 let test_default_unchanged _ =
   assert_equal ~msg:"parse_and_compile = parse_and_compile_with (narrowing)"
     (Surface.parse_and_compile narrowing_source)

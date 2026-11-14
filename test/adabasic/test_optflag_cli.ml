@@ -218,9 +218,9 @@ let test_flag_positions _ =
       assert_equal ~msg:"-O after the output" o3
         (run [ source; "-o"; out; "-O"; "3" ]))
 
-(* F4: the narrowing surface honours the level on every compile entry point
-   (it used to compile at O1 and warn "was not applied").
-   PARITY GAP (lane 89 r2): restored — the route compiles as on main. *)
+(* F4: every compile entry point retires a narrowing source with the
+   located ABAS-SURFACE-RETIRED diagnostic (FAM-1, lane 96). Level
+   behaviour on the forward surface is pinned by the CONTRACT cells. *)
 let narrowing_source_text =
   "PLUTUS V3\n\
    TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
@@ -257,18 +257,16 @@ let test_narrowing_entry_points _ =
           let run lvl =
             let status, _, stderr = run_cli (args lvl) in
             assert_equal ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
-              ~printer:string_of_int 0 status;
-            assert_bool (label ^ ": no \"was not applied\" warning: " ^ stderr)
-              (not (contains stderr "was not applied"));
-            read out
+              ~printer:string_of_int 1 status;
+            assert_bool (label ^ ": ABAS-SURFACE-RETIRED: " ^ stderr)
+              (contains stderr "ABAS-SURFACE-RETIRED");
+            assert_bool (label ^ ": located at 1:1: " ^ stderr)
+              (contains stderr ":1:1")
           in
-          let o0 = run [ "-O"; "0" ] and o1 = run [ "-O"; "1" ]
-          and o2 = run [ "-O"; "2" ] and o3 = run [ "-O"; "3" ] in
-          assert_equal ~msg:(label ^ ": default = -O 3") o3 (run []);
-          assert_equal ~msg:(label ^ ": --no-optimize = -O 0") o0
-            (run [ "--no-optimize" ]);
-          assert_bool (label ^ ": -O 3 differs from -O 1") (o3 <> o1);
-          assert_bool (label ^ ": -O 2 differs from -O 1") (o2 <> o1))
+          List.iter
+            (fun lvl -> run lvl)
+            [ []; [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ];
+              [ "--no-optimize" ] ])
         entries)
 
 let () =

@@ -1152,10 +1152,46 @@ let test_policy_copy_and_identity _ =
   assert_bool "source bound changes artifact"
     (before <> (F.artifact_evidence changed_bound).fingerprint)
 
+(* Lane 96 item 3 (R3-N3 option (a)): the bare two-validator Claim/Cancel
+   contract is refused with the compile code at the construct span. Claim
+   alone checks clean, but the two-validator contract has no supported
+   lowering without CONTEXT (chain outcome exactly E2401); bare check refuses
+   with ABAS-E2401 at 7:1 (first body statement after the parameter block)
+   and the bare Surface compile refuses with the identical code, text and
+   span (check == compile). *)
+let test_bare_check_refuses_unlowered_contract _ =
+  (match
+     A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source
+   with
+  | Ok _ -> assert_failure "expected bare check to refuse with ABAS-E2401"
+  | Error error ->
+      let s = A.Syntax.error_to_string error in
+      assert_bool "bare check names ABAS-E2401" (contains s "[ABAS-E2401]");
+      assert_bool "bare check refusal at the construct span"
+        (contains s "recovery_vault_fc05.abas:7:1"));
+  let out = A.Surface.parse_and_compile source in
+  assert_bool "bare compile must not produce artifacts"
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+  | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-E2401" code;
+      assert_equal ~msg:"bare compile refusal at the construct span"
+        ~printer:string_of_int 7 loc.Cabol_backend.Diagnostic.line_start
+  | _ -> assert_failure "bare compile carried no diagnostic")
+
+(* Lane 96 item 3: the bare Claim/Cancel source is a factory-owned
+   parameterized no-CONTEXT body — bare check (like bare compile) refuses it
+   with ABAS-E2401 (see test_bare_check_refuses_unlowered_contract above).
+   The reference model is therefore built through the enrolled route: the
+   factory's own Basic_check call with ~skip_single_validator_rule:true
+   (basic_fc05_residual.ml), never the bare public check. *)
 let test_reference_and_compiled_agree _ =
   let compiled = compile_claim () in
   let checked =
-    match A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source with
+    match
+      A.Basic_check.check_source ~skip_single_validator_rule:true
+        ~filename:"recovery_vault_fc05.abas" source
+    with
     | Ok contract -> contract
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
@@ -1524,6 +1560,8 @@ let suite = "a4g-fc05-residual" >::: [
   "source map references" >:: test_source_map_references;
   "source map exact joins" >:: test_source_map_exact_join_regressions;
   "policy copy and identity" >:: test_policy_copy_and_identity;
+  "bare check refuses unlowered contract with E2401"
+  >:: test_bare_check_refuses_unlowered_contract;
   "reference and compiled agreement" >:: test_reference_and_compiled_agree;
   "malformed rows and failure precedence" >:: test_malformed_rows_and_failure_precedence;
   "source bound admission" >:: test_source_bound_admission;

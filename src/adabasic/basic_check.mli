@@ -51,6 +51,7 @@ val max_static_collection_bound : Z.t
 val error_to_string : error -> string
 
 val check :
+  ?skip_single_validator_rule:bool ->
   Syntax_ast.program -> (Basic_core.contract, error) result
 
 (* EP-ADABASIC M3: like [check], but USES sibling lookup resolves against
@@ -58,12 +59,16 @@ val check :
    (embedded, then mined). *)
 val check_with_filename :
   ?filename:string ->
+  ?skip_single_validator_rule:bool ->
   Syntax_ast.program ->
   (Basic_core.contract, error) result
 
 val check_program :
+  ?skip_single_validator_rule:bool ->
   Syntax_ast.program -> (Basic_core.contract, error) result
 
 val check_source :
-  filename:string -> string ->
+  filename:string ->
+  ?skip_single_validator_rule:bool ->
+  string ->
   (Basic_core.contract, error) result

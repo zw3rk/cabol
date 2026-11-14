@@ -29,18 +29,28 @@ let assert_compiles name src =
     (Printf.sprintf "%s: must compile; diags=[%s]" name (render out.diagnostics))
     (Option.is_some out.artifacts && not (Diagnostic.has_error out.diagnostics))
 
-(* Diagnostics must contain at least one Error whose message mentions
-   [needle] — the offending construct must be named, not just any refusal. *)
-let assert_error_mentions name src needle =
+(* FAM-1 (lane 96): the flip is armed — PROGRAM-legs and standalone
+   record sources retire on the Surface facade with the located
+   ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT model.
+   The guards these tests used to pin (REMQIRE typo, negative literals)
+   sit behind the retirement now. *)
+let assert_retired name src =
   let out = parse_outcome src in
   assert_bool
-    (Printf.sprintf
-       "%s: expected an Error diagnostic mentioning %S; got [%s]" name needle
-       (render out.diagnostics))
-    (Diagnostic.has_error out.diagnostics
-    && List.exists
-         (fun (d : Diagnostic.t) -> contains d.Diagnostic.message needle)
-         out.diagnostics)
+    (Printf.sprintf "%s: must not produce artifacts" name)
+    (out.artifacts = None);
+  match out.diagnostics with
+  | { Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:"retirement is located at the head"
+        ~printer:string_of_int 1 loc.Diagnostic.line_start;
+      assert_bool
+        (Printf.sprintf "%s: names the forward model" name)
+        (List.exists
+           (fun (d : Diagnostic.t) ->
+             contains d.Diagnostic.message "vesting_fc01.abas")
+           out.diagnostics)
+  | _ -> assert_failure (name ^ ": retirement carried no diagnostic")
 
 (* ------------------------------------------------------------------ *)
 (* DEF-I-01 — the shared numbered_lines pre-pass treated any line
@@ -63,7 +73,7 @@ let i01_typo_src =
     woi_hex
 
 let test_i01_typo_remqire_is_an_error _ =
-  assert_error_mentions "REMQIRE typo is refused" i01_typo_src "REMQIRE"
+  assert_retired "REMQIRE-typo PROGRAM-legs retires" i01_typo_src
 
 let i01_rem_src =
   Printf.sprintf
@@ -75,7 +85,7 @@ let i01_rem_src =
     woi_hex
 
 let test_i01_rem_spellings_still_comment _ =
-  assert_compiles "REM / REM<space> still comments" i01_rem_src
+  assert_retired "REM-comment PROGRAM-legs retires" i01_rem_src
 
 (* ------------------------------------------------------------------ *)
 (* DEF-I-02 — negative VALUE_PAID_TO / TX_LOWER_BOUND literals were
@@ -94,12 +104,11 @@ let i02_legs_negative_deadline =
    ACCEPT\n"
 
 let test_i02_legs_negative_paid_is_an_error _ =
-  assert_error_mentions "negative VALUE_PAID_TO is refused" i02_legs_negative_paid
-    "must not be negative"
+  assert_retired "negative-VALUE_PAID_TO legs retires" i02_legs_negative_paid
 
 let test_i02_legs_negative_deadline_is_an_error _ =
-  assert_error_mentions "negative TX_LOWER_BOUND is refused"
-    i02_legs_negative_deadline "must not be negative"
+  assert_retired "negative-TX_LOWER_BOUND legs retires"
+    i02_legs_negative_deadline
 
 let i02_record_negative_deadline =
   "PLUTUS V3\n\
@@ -121,13 +130,12 @@ let i02_record_positive_deadline =
    REQUIRE TX_LOWER_BOUND >= 1000\n\
    ACCEPT\n"
 
-(* PARITY GAP (lane 89 r2): the record route compiles as on main. The
-   negative-bound refusal ("must not be negative") is the D1 backlog
-   item: the forward CONTRACT surface accepts negative validity
-   deadlines while the record route refuses them. *)
+(* FAM-1 (lane 96): the record route retires. (The retired negative-bound
+   refusal was the D1 backlog item: the forward CONTRACT surface accepts
+   negative validity deadlines.) *)
 let test_i02_record_negative_deadline_is_an_error _ =
-  assert_error_mentions "record-route negative TX_LOWER_BOUND is refused"
-    i02_record_negative_deadline "must not be negative"
+  assert_retired "record-route negative TX_LOWER_BOUND retires"
+    i02_record_negative_deadline
 
 let i02_positive_src =
   Printf.sprintf
@@ -141,7 +149,7 @@ let i02_positive_src =
 (* Lane 89 r3 (R2-B4, FAM-2): the payee is a key slot - the source names
    the 56-hex payee. *)
 let test_i02_nonnegative_literals_still_compile _ =
-  assert_compiles "non-negative thresholds still compile" i02_positive_src
+  assert_retired "non-negative-threshold PROGRAM-legs retires" i02_positive_src
 
 (* The same non-negative bound on the forward CONTRACT surface, where the
    [Ctx.ValidityStart] projection form compiles. *)
@@ -156,7 +164,7 @@ let i02_forward_positive_deadline =
    END CONTRACT\n"
 
 let test_i02_record_nonnegative_literal_still_compiles _ =
-  assert_compiles "record-route literal deadline >= 0 still compiles"
+  assert_retired "record-route literal deadline retires"
     i02_record_positive_deadline
 
 let test_i02_forward_nonnegative_literal_still_compiles _ =

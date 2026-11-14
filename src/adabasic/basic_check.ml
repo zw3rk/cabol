@@ -2546,11 +2546,11 @@ let reject_recursive_functions definitions =
    (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
    shape, its record synthesized from the mined Family_datums set — see
    basic_datum_module. Programs without the form pass through unchanged. *)
-let rec check_with_filename ?(filename : string option) program =
+let rec check_with_filename ?(filename : string option) ?(skip_single_validator_rule = false) program =
   match Basic_datum_module.expand ?filename program with
   | Error error -> Error error
-  | Ok program -> check_expanded program
-and check_expanded program =
+  | Ok program -> check_expanded ~skip_single_validator_rule program
+and check_expanded ?(skip_single_validator_rule = false) program =
   match Basic_type_check.resolve_declarations program.type_declarations with
   | Error error -> Error error
   | Ok resolver ->
@@ -2642,17 +2642,19 @@ and check_expanded program =
                   | validator :: rest -> (
                       match
                         Basic_purpose_read.refuse_unlowered
+                          ~skip_single_validator_rule
                           ~contract_name:contract.Basic_core.name
                           ~contract ~validator
                           ~functions_bodies:contract.Basic_core.functions
+                          ()
                       with
                       | Some error -> Error error
                       | None -> refuse_unlowered rest)
                 in
                 refuse_unlowered contract.Basic_core.validators)))))
-let check program = check_with_filename program
+let check ?(skip_single_validator_rule = false) program = check_with_filename ~skip_single_validator_rule program
 let check_program = check
-let check_source ~filename source =
+let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> check_with_filename ~filename program
+  | Ok program -> check_with_filename ~skip_single_validator_rule ~filename program

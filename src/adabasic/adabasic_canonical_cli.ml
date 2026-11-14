@@ -443,51 +443,16 @@ let backend_config ~version ~residual_mode =
     residual_mode = Some residual_mode;
   }
 
-let rec keyhash_literal (expression : Core.expr) =
-  match expression.Core.node with
-  | Core.Keyhash bytes -> Some bytes
-  | Core.Parenthesized inner -> keyhash_literal inner
-  | _ -> None
+(* Lane 96: shared-home alias; see Basic_purpose_read. *)
+let keyhash_literal = Basic_purpose_read.keyhash_literal
 
-let rec time_literal (expression : Core.expr) =
-  match expression.Core.node with
-  | Core.Time value -> Some (value, expression.span)
-  | Core.Parenthesized inner -> time_literal inner
-  | _ -> None
+let time_literal = Basic_purpose_read.time_literal
 
-let terminal_accept (validator : Core.validator) =
-  match List.rev validator.body with
-  | { Core.node = Core.Accept; span; _ } :: _ -> Ok span
-  | _ -> Error "validator must terminate with ACCEPT"
+let terminal_accept = Basic_purpose_read.terminal_accept
 
-let require_intrinsic (statement : Core.statement) =
-  match statement.Core.node with
-  | Core.Require expression -> (
-      match expression.Core.node with
-      | Core.Transaction_signed_by { signer } -> Ok (`Signer_key signer)
-      (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
-         of the same ctx-membership check: the grammar admits a quoted
-         PaymentKeyHash only here, so the teaching route accepts this form
-         (and F1 lowers it identically). The checked list MAX owns the
-         live signatory walk bound. *)
-      | Core.Signer_present { signers; signer } ->
-          Ok (`Signer_present (signers, signer))
-      | Core.Transaction_validity_starts_at_or_after { deadline } ->
-          Ok (`Validity deadline)
-      (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
-         literals type only in this two-argument spelling. *)
-      | Core.Validity_starts_at_or_after { deadline; _ } ->
-          Ok (`Validity deadline)
-      | _ -> Error "unsupported REQUIRE for teaching residual compile")
-  | _ -> Error "expected REQUIRE before ACCEPT"
+let require_intrinsic = Basic_purpose_read.require_intrinsic
 
-(** Checked [LIST OF PaymentKeyHash MAX N] bound for teaching SIGNER_PRESENT. *)
-let checked_signer_list_max (expression : Core.expr) =
-  match expression.Core.typ with
-  | Core.List (_, Core.PaymentKeyHash, max_size)
-    when Z.fits_int max_size && Z.sign max_size >= 0 ->
-      Some (Z.to_int max_size)
-  | _ -> None
+let checked_signer_list_max = Basic_purpose_read.checked_signer_list_max
 
 let lowering_error_outcome ~span ~inner ~message =
   {
@@ -669,6 +634,37 @@ let parameterized_factory_outcome ~filename ~span ~contract_name name =
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
 
+(* Lane 96 (R3-N3 option (a)): check newly refuses the single-validator
+   parameterized no-CONTEXT SPENDING bodies the lowering chain used to
+   refuse (DEBT-ABAS-LD-A2-RESIDUAL row 5; pre-flip check passed them and
+   the chain wrapped the refusal in ABAS-LOWER, substituting the factory
+   hint with its command notes where the overlay admits). A bare echo of
+   the check error would drop the wrapper (and the notes), changing plain
+   compile's contract (test_a1a_contract_tools pins the exact bytes), so
+   the echo branch reproduces the chain envelope for exactly this class:
+   the LOWER wrap always, the full factory-hint substitution (command
+   notes included) where check emitted the hint text. Every other check
+   error keeps the exact echo. *)
+let item3_lowering_validator (program : Syntax_ast.program) =
+  match program.Syntax_ast.validators with
+  | [ validator ]
+    when validator.Syntax_ast.parameters <> []
+         && validator.Syntax_ast.context = None
+         && validator.Syntax_ast.purpose = Some Syntax_ast.Spending ->
+      Some (Syntax_ast.identifier_name validator.Syntax_ast.name)
+  | _ -> None
+
+let chain_equivalent_outcome ~filename ~contract_name validator_name
+    (error : Syntax.error) =
+  if
+    String.equal error.Syntax.message
+      (Basic_purpose_read.factory_hint_message ~validator_name)
+  then
+    parameterized_factory_outcome ~filename ~span:error.Syntax.span
+      ~contract_name validator_name
+  else lowering_error_outcome ~span:error.Syntax.span ~inner:error.Syntax.code
+    ~message:error.Syntax.message
+
 let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source ~version
     ~residual_mode ~program_name ~purpose fragment =
   let span =
@@ -748,146 +744,18 @@ let compile_parameterized_fragment ?requested_optimization ~output_file ~filenam
        (backend_config ~version ~residual_mode:Artifacts.Residual)
        input)
 
-let same_binding (left : Core.binding) (right : Core.binding) =
-  left.kind = right.kind && left.typ = right.typ
-  && String.equal left.declared_name right.declared_name
-  && left.span = right.span
+(* Lane 96 (R3-N3 option (a)): the plan matchers live in
+   [Basic_purpose_read] (the single shared home check and compile both
+   use); aliased here so the call sites below read unchanged. *)
+let same_binding = Basic_purpose_read.same_binding
 
-let rec names_binding (expression : Core.expr) (binding : Core.binding) =
-  match expression.node with
-  | Core.Name actual -> same_binding actual binding
-  | Core.Parenthesized inner -> names_binding inner binding
-  | _ -> false
-
-let is_parameter typ (binding : Core.binding) =
-  binding.kind = Core.Parameter && binding.typ = typ
-
-let is_lovelace_projection (expression : Core.expr)
-    (output : Core.binding) =
-  match expression.node with
-  | Core.Field_projection (receiver, field) ->
-      String.equal (String.lowercase_ascii field.field_name) "lovelace"
-      && field.typ = Core.Lovelace && names_binding receiver output
-  | _ -> false
-
-type parameterized_structural_plan =
-  | Parameterized_claim of {
-      beneficiary_var : string;
-      deadline_var : string;
-      minimum_var : string;
-      max_outputs : Z.t option;
-      loop_span : Syntax.span;
-      projection_span : Syntax.span;
-      filter_span : Syntax.span;
-      sum_span : Syntax.span;
-      threshold_span : Syntax.span;
-      overflow_span : Syntax.span;
-      signer_span : Syntax.span;
-      validity_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-  | Parameterized_cancel of {
-      custodian_var : string;
-      signer_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-  | Parameterized_refund of {
-      seller_var : string;
-      deadline_var : string;
-      validity_span : Syntax.span;
-      signer_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-
-let parameter_var index = Printf.sprintf "adabasic_parameter_%d" index
+let parameter_var = Basic_purpose_read.parameter_var
 
 (** Recognize source semantics from checked bindings and statement structure.
     Contract names, validator names, paths, and source bytes are deliberately
     absent from this decision. *)
-let parameterized_structural_plan (validator : Core.validator) =
-  match validator.parameters, validator.body with
-  | [ beneficiary; deadline; minimum ],
-    [ { Core.node = Core.Declare paid; _ };
-      { Core.node = Core.Reduce_transaction_outputs reduction; _ };
-      { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Require validity; _ };
-      { Core.node = Core.Require threshold; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash beneficiary
-         && is_parameter Core.PosixTime deadline
-         && is_parameter Core.Lovelace minimum
-         && paid.kind = Core.Dim && paid.typ = Core.Lovelace
-         && same_binding paid reduction.accumulator
-         && is_lovelace_projection reduction.contribution reduction.output
-         && (match reduction.max_outputs with
-             | None -> true
-             | Some bound -> Z.sign bound >= 0) -> (
-      match
-        reduction.predicate.node, signer.node, validity.node, threshold.node
-      with
-      | Core.Output_paid_to { output; beneficiary = paid_beneficiary },
-        Core.Transaction_signed_by { signer = actual_signer },
-        Core.Transaction_validity_starts_at_or_after
-          { deadline = actual_deadline },
-        Core.Binary (Core.Greater_equal, actual_paid, actual_minimum)
-        when names_binding output reduction.output
-             && names_binding paid_beneficiary beneficiary
-             && names_binding actual_signer beneficiary
-             && names_binding actual_deadline deadline
-             && names_binding actual_paid paid
-             && names_binding actual_minimum minimum ->
-          Some
-            (Parameterized_claim
-               {
-                 beneficiary_var = parameter_var 0;
-                 deadline_var = parameter_var 1;
-                 minimum_var = parameter_var 2;
-                 max_outputs = reduction.max_outputs;
-                 loop_span = reduction.loop_span;
-                 projection_span = reduction.contribution.span;
-                 filter_span = paid_beneficiary.span;
-                 sum_span = reduction.sum_span;
-                 threshold_span = actual_minimum.span;
-                 overflow_span = reduction.bound_span;
-                 signer_span = actual_signer.span;
-                 validity_span = actual_deadline.span;
-                 accept_span;
-               })
-      | _ -> None)
-  | [ custodian ],
-    [ { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash custodian -> (
-      match signer.node with
-      | Core.Transaction_signed_by { signer = actual }
-        when names_binding actual custodian ->
-          Some
-            (Parameterized_cancel
-               { custodian_var = parameter_var 0; signer_span = actual.span; accept_span })
-      | _ -> None)
-  | [ seller; deadline ],
-    [ { Core.node = Core.Require validity; _ };
-      { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash seller
-         && is_parameter Core.PosixTime deadline -> (
-      match validity.node, signer.node with
-      | Core.Transaction_validity_starts_at_or_after
-          { deadline = actual_deadline },
-        Core.Transaction_signed_by { signer = actual_signer }
-        when names_binding actual_deadline deadline
-             && names_binding actual_signer seller ->
-          Some
-            (Parameterized_refund
-               {
-                 seller_var = parameter_var 0;
-                 deadline_var = parameter_var 1;
-                 validity_span = actual_deadline.span;
-                 signer_span = actual_signer.span;
-                 accept_span;
-               })
-      | _ -> None)
-  | _ -> None
+let parameterized_structural_plan =
+  Basic_purpose_read.parameterized_structural_plan
 
 let compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) plan =
@@ -899,7 +767,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
   in
   let result =
     match plan with
-    | Parameterized_cancel { custodian_var; signer_span; accept_span } ->
+    | Basic_purpose_read.Parameterized_cancel { custodian_var; signer_span; accept_span } ->
         let* scope =
           fragment_result_string validator.span
             (Fragment.make_scope "adabasic-parameterized-cancel")
@@ -933,7 +801,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
           ~program_name:(contract.name ^ "-parameterized-cancel")
           ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
-    | Parameterized_refund
+    | Basic_purpose_read.Parameterized_refund
         { seller_var; deadline_var; validity_span; signer_span; accept_span } ->
         let* scope =
           fragment_result_string validator.span
@@ -977,7 +845,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
           ~program_name:(contract.name ^ "-parameterized-refund")
           ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
-    | Parameterized_claim
+    | Basic_purpose_read.Parameterized_claim
         { beneficiary_var; deadline_var; minimum_var; max_outputs; loop_span;
           projection_span; filter_span; sum_span; threshold_span;
           overflow_span; signer_span; validity_span; accept_span } ->
@@ -1082,59 +950,11 @@ let rec strip_parens (expression : Core.expr) =
   | Core.Parenthesized inner -> strip_parens inner
   | _ -> expression
 
-let rec is_arith_expression (expression : Core.expr) =
-  match (strip_parens expression).node with
-  | Core.Int _ | Core.Name _ -> true
-  | Core.Unary ((Core.Negate | Core.Positive), inner) ->
-      is_arith_expression inner
-  | Core.Binary
-      ((Multiply | Divide | Mod | Add | Subtract), left, right) ->
-      is_arith_expression left && is_arith_expression right
-  | _ -> false
+(* Lane 96: shared-home alias; see Basic_purpose_read. *)
+let is_arith_comparison = Basic_purpose_read.is_arith_comparison
 
-let is_arith_comparison operator =
-  match operator with
-  | Core.Less | Core.Less_equal | Core.Greater | Core.Greater_equal
-  | Core.Equal | Core.Not_equal ->
-      true
-  | Multiply | Divide | Mod | Add | Subtract | And | Or ->
-      false
-
-(* Recognize the lane-M-A parameterized arithmetic shape: parameters all
-   Integer (at least one), body = AT LEAST ONE COMPUTE bind plus comparison
-   REQUIRE legs in any order, terminal ACCEPT, no CONTEXT. Anything else is
-   [None] and falls through to the existing routes unchanged. The >=1-bind
-   requirement is the additive-only guard: a zero-bind walk would also
-   capture pre-existing programs that use no new form — an accept-only body
-   would lose the legacy route's purpose guard, and a comparison-only body
-   would stop being the ABAS-E2401 it always was. Round-2 review N1: the
-   bind kind required here is [Compute] — set only by the COMPUTE
-   elaboration arm — NOT the generic [Let], which a legacy [LET x = expr]
-   statement also elaborates to (a pure-LET arithmetic body must keep its
-   ABAS-E2401, pinned by the P3 test). *)
-let parameterized_arithmetic_plan (validator : Core.validator) :
-    Core.binding list option =
-  match validator.parameters with
-  | [] -> None
-  | parameters when List.for_all (is_parameter Core.Integer) parameters -> (
-      let rec walk saw_compute = function
-        | [] -> false
-        | [ { Core.node = Core.Accept; _ } ] -> saw_compute
-        | { Core.node = Core.Bind (binding, value); _ } :: rest
-          when binding.Core.kind = Core.Compute
-               && binding.Core.typ = Core.Integer
-               && is_arith_expression value ->
-            walk true rest
-        | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); _ }; _ }
-          :: rest
-          when is_arith_comparison op
-               && is_arith_expression l
-               && is_arith_expression r ->
-            walk saw_compute rest
-        | _ -> false
-      in
-      if walk false validator.body then Some parameters else None)
-  | _ -> None
+let parameterized_arithmetic_plan =
+  Basic_purpose_read.parameterized_arithmetic_plan
 
 (* Lower one checked arithmetic expression to CPS. [k] receives a VALUE term
    (a literal or a variable); non-leaf nodes bind their result with a fresh
@@ -1522,10 +1342,12 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
 
 module RSS = Residual_sc_surface
 
-let check_source ~filename source =
+let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Basic_check.check_with_filename ~filename program
+  | Ok program ->
+      Basic_check.check_with_filename ~skip_single_validator_rule ~filename
+        program
 
 let format_source ~filename source =
   match Syntax_parser.parse ~filename source with
@@ -1981,9 +1803,9 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
-      (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on
-         main; the retirement inside [Residual_sc_surface] (reached via
-         [RSS.try_compile_with]) is gated off until forward parity. *)
+      (* FAM-1 (lane 96): the narrowing surface is retired; the
+         retirement inside [Residual_sc_surface] (reached via
+         [RSS.try_compile_with]) is armed. *)
       if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
       else if script_params_path <> None then
         sidecar_scope_error_outcome
@@ -2004,8 +1826,20 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
           exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
           match Basic_check.check_with_filename ~filename program with
-          | Error error ->
-              exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
+          | Error error -> (
+              match
+                (item3_lowering_validator program, error.Syntax.code)
+              with
+              | Some validator_name, "ABAS-E2401" ->
+                  let contract_name =
+                    Syntax_ast.identifier_name
+                      program.Syntax_ast.envelope.Syntax_ast.name
+                  in
+                  chain_equivalent_outcome ~filename ~contract_name
+                    validator_name error
+              | _ ->
+                  exact_error_outcome
+                    ~origin:Cabol_backend.Diagnostic.Typing error)
           | Ok contract ->
               compile_checked_contract ?requested_optimization ~check_policy:policy
                 ~output_file ~filename ~script_params_path source contract))

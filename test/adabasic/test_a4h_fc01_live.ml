@@ -249,7 +249,7 @@ let test_checked_intrinsic_format_round_trip _ =
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
   assert_equal formatted (A.Syntax_format.format reparsed);
-  match A.Basic_check.check reparsed with
+  match A.Basic_check.check ~skip_single_validator_rule:true reparsed with
   | Ok _ -> ()
   | Error error -> assert_failure (A.Syntax.error_to_string error)
 
@@ -270,7 +270,7 @@ let test_checked_intrinsic_diagnostics _ =
     replace "VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)"
       "vAlIdItY_sTaRtS_aT_oR_aFtEr(TxValidityLower, Deadline)"
   in
-  (match A.Basic_check.check_source ~filename mixed_case with
+  (match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename mixed_case with
    | Ok _ -> ()
    | Error error -> assert_failure (A.Syntax.error_to_string error));
   expect ~code:A.Basic_check.validity_starts_at_or_after_arity ~line:10

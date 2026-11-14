@@ -696,6 +696,287 @@ let overlay_envelope_admits ~contract_name validator_name
       Result.is_ok (fc01_exact_envelope contract)
   | _ -> false
 
+(* Lane 89 r2 B3 (moved up in lane 96): strip source parentheses the way
+   the structural route's [time_literal] does, so the check finds the same
+   literal compile does. *)
+let rec strip_parens (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Parenthesized inner -> strip_parens inner
+  | _ -> expression
+
+(* Lane 96 (R3-N3 option (a)): the single shared home of the lane-50
+   factory-plan matchers. [Adabasic_canonical_cli] aliases the plan
+   matchers below, so check and the compile chain decide plan ownership
+   with the same functions. Moved, not duplicated. *)
+let same_binding (left : Core.binding) (right : Core.binding) =
+  left.kind = right.kind && left.typ = right.typ
+  && String.equal left.declared_name right.declared_name
+  && left.span = right.span
+
+let rec names_binding (expression : Core.expr) (binding : Core.binding) =
+  match expression.node with
+  | Core.Name actual -> same_binding actual binding
+  | Core.Parenthesized inner -> names_binding inner binding
+  | _ -> false
+
+let is_parameter typ (binding : Core.binding) =
+  binding.kind = Core.Parameter && binding.typ = typ
+
+let is_lovelace_projection (expression : Core.expr)
+    (output : Core.binding) =
+  match expression.node with
+  | Core.Field_projection (receiver, field) ->
+      String.equal (String.lowercase_ascii field.field_name) "lovelace"
+      && field.typ = Core.Lovelace && names_binding receiver output
+  | _ -> false
+
+type parameterized_structural_plan =
+  | Parameterized_claim of {
+      beneficiary_var : string;
+      deadline_var : string;
+      minimum_var : string;
+      max_outputs : Z.t option;
+      loop_span : Syntax.span;
+      projection_span : Syntax.span;
+      filter_span : Syntax.span;
+      sum_span : Syntax.span;
+      threshold_span : Syntax.span;
+      overflow_span : Syntax.span;
+      signer_span : Syntax.span;
+      validity_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+  | Parameterized_cancel of {
+      custodian_var : string;
+      signer_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+  | Parameterized_refund of {
+      seller_var : string;
+      deadline_var : string;
+      validity_span : Syntax.span;
+      signer_span : Syntax.span;
+      accept_span : Syntax.span;
+    }
+
+let parameter_var index = Printf.sprintf "adabasic_parameter_%d" index
+
+let parameterized_structural_plan (validator : Core.validator) =
+  match validator.parameters, validator.body with
+  | [ beneficiary; deadline; minimum ],
+    [ { Core.node = Core.Declare paid; _ };
+      { Core.node = Core.Reduce_transaction_outputs reduction; _ };
+      { Core.node = Core.Require signer; _ };
+      { Core.node = Core.Require validity; _ };
+      { Core.node = Core.Require threshold; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash beneficiary
+         && is_parameter Core.PosixTime deadline
+         && is_parameter Core.Lovelace minimum
+         && paid.kind = Core.Dim && paid.typ = Core.Lovelace
+         && same_binding paid reduction.accumulator
+         && is_lovelace_projection reduction.contribution reduction.output
+         && (match reduction.max_outputs with
+             | None -> true
+             | Some bound -> Z.sign bound >= 0) -> (
+      match
+        reduction.predicate.node, signer.node, validity.node, threshold.node
+      with
+      | Core.Output_paid_to { output; beneficiary = paid_beneficiary },
+        Core.Transaction_signed_by { signer = actual_signer },
+        Core.Transaction_validity_starts_at_or_after
+          { deadline = actual_deadline },
+        Core.Binary (Core.Greater_equal, actual_paid, actual_minimum)
+        when names_binding output reduction.output
+             && names_binding paid_beneficiary beneficiary
+             && names_binding actual_signer beneficiary
+             && names_binding actual_deadline deadline
+             && names_binding actual_paid paid
+             && names_binding actual_minimum minimum ->
+          Some
+            (Parameterized_claim
+               {
+                 beneficiary_var = parameter_var 0;
+                 deadline_var = parameter_var 1;
+                 minimum_var = parameter_var 2;
+                 max_outputs = reduction.max_outputs;
+                 loop_span = reduction.loop_span;
+                 projection_span = reduction.contribution.span;
+                 filter_span = paid_beneficiary.span;
+                 sum_span = reduction.sum_span;
+                 threshold_span = actual_minimum.span;
+                 overflow_span = reduction.bound_span;
+                 signer_span = actual_signer.span;
+                 validity_span = actual_deadline.span;
+                 accept_span;
+               })
+      | _ -> None)
+  | [ custodian ],
+    [ { Core.node = Core.Require signer; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash custodian -> (
+      match signer.node with
+      | Core.Transaction_signed_by { signer = actual }
+        when names_binding actual custodian ->
+          Some
+            (Parameterized_cancel
+               { custodian_var = parameter_var 0; signer_span = actual.span; accept_span })
+      | _ -> None)
+  | [ seller; deadline ],
+    [ { Core.node = Core.Require validity; _ };
+      { Core.node = Core.Require signer; _ };
+      { Core.node = Core.Accept; span = accept_span; _ } ]
+    when is_parameter Core.PaymentKeyHash seller
+         && is_parameter Core.PosixTime deadline -> (
+      match validity.node, signer.node with
+      | Core.Transaction_validity_starts_at_or_after
+          { deadline = actual_deadline },
+        Core.Transaction_signed_by { signer = actual_signer }
+        when names_binding actual_deadline deadline
+             && names_binding actual_signer seller ->
+          Some
+            (Parameterized_refund
+               {
+                 seller_var = parameter_var 0;
+                 deadline_var = parameter_var 1;
+                 validity_span = actual_deadline.span;
+                 signer_span = actual_signer.span;
+                 accept_span;
+               })
+      | _ -> None)
+  | _ -> None
+
+let rec keyhash_literal (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Keyhash bytes -> Some bytes
+  | Core.Parenthesized inner -> keyhash_literal inner
+  | _ -> None
+
+let rec time_literal (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Time value -> Some (value, expression.span)
+  | Core.Parenthesized inner -> time_literal inner
+  | _ -> None
+
+let terminal_accept (validator : Core.validator) =
+  match List.rev validator.body with
+  | { Core.node = Core.Accept; span; _ } :: _ -> Ok span
+  | _ -> Error "validator must terminate with ACCEPT"
+
+let require_intrinsic (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require expression -> (
+      match expression.Core.node with
+      | Core.Transaction_signed_by { signer } -> Ok (`Signer_key signer)
+      (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
+         of the same ctx-membership check: the grammar admits a quoted
+         PaymentKeyHash only here, so the teaching route accepts this form
+         (and F1 lowers it identically). The checked list MAX owns the
+         live signatory walk bound. *)
+      | Core.Signer_present { signers; signer } ->
+          Ok (`Signer_present (signers, signer))
+      | Core.Transaction_validity_starts_at_or_after { deadline } ->
+          Ok (`Validity deadline)
+      (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
+         literals type only in this two-argument spelling. *)
+      | Core.Validity_starts_at_or_after { deadline; _ } ->
+          Ok (`Validity deadline)
+      | _ -> Error "unsupported REQUIRE for teaching residual compile")
+  | _ -> Error "expected REQUIRE before ACCEPT"
+
+(** Checked [LIST OF PaymentKeyHash MAX N] bound for teaching SIGNER_PRESENT. *)
+let checked_signer_list_max (expression : Core.expr) =
+  match expression.Core.typ with
+  | Core.List (_, Core.PaymentKeyHash, max_size)
+    when Z.fits_int max_size && Z.sign max_size >= 0 ->
+      Some (Z.to_int max_size)
+  | _ -> None
+
+let rec is_arith_expression (expression : Core.expr) =
+  match (strip_parens expression).node with
+  | Core.Int _ | Core.Name _ -> true
+  | Core.Unary ((Core.Negate | Core.Positive), inner) ->
+      is_arith_expression inner
+  | Core.Binary
+      ((Multiply | Divide | Mod | Add | Subtract), left, right) ->
+      is_arith_expression left && is_arith_expression right
+  | _ -> false
+
+let is_arith_comparison operator =
+  match operator with
+  | Core.Less | Core.Less_equal | Core.Greater | Core.Greater_equal
+  | Core.Equal | Core.Not_equal ->
+      true
+  | Multiply | Divide | Mod | Add | Subtract | And | Or ->
+      false
+
+(* Recognize the lane-M-A parameterized arithmetic shape: parameters all
+   Integer (at least one), body = AT LEAST ONE COMPUTE bind plus comparison
+   REQUIRE legs in any order, terminal ACCEPT, no CONTEXT. Anything else is
+   [None] and falls through to the existing routes unchanged. The >=1-bind
+   requirement is the additive-only guard: a zero-bind walk would also
+   capture pre-existing programs that use no new form — an accept-only body
+   would lose the legacy route's purpose guard, and a comparison-only body
+   would stop being the ABAS-E2401 it always was. Round-2 review N1: the
+   bind kind required here is [Compute] — set only by the COMPUTE
+   elaboration arm — NOT the generic [Let], which a legacy [LET x = expr]
+   statement also elaborates to (a pure-LET arithmetic body must keep its
+   ABAS-E2401, pinned by the P3 test). *)
+let parameterized_arithmetic_plan (validator : Core.validator) :
+    Core.binding list option =
+  match validator.parameters with
+  | [] -> None
+  | parameters when List.for_all (is_parameter Core.Integer) parameters -> (
+      let rec walk saw_compute = function
+        | [] -> false
+        | [ { Core.node = Core.Accept; _ } ] -> saw_compute
+        | { Core.node = Core.Bind (binding, value); _ } :: rest
+          when binding.Core.kind = Core.Compute
+               && binding.Core.typ = Core.Integer
+               && is_arith_expression value ->
+            walk true rest
+        | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); _ }; _ }
+          :: rest
+          when is_arith_comparison op
+               && is_arith_expression l
+               && is_arith_expression r ->
+            walk saw_compute rest
+        | _ -> false
+      in
+      if walk false validator.body then Some parameters else None)
+  | _ -> None
+
+(* Lane 96: the factory-hint text the check emits where compile substitutes
+   the hint (option (a)): the compile diagnostic's inner words verbatim,
+   at the validator span. The contract command stays a compile-side note:
+   check errors carry no notes. *)
+(* DEBT-ABAS-LD-A2-RESIDUAL row 5 shape matchers: the only
+   unowned single-validator parameterized no-CONTEXT SPENDING bodies
+   check newly refuses (besides the factory hint above). Row 5a is a lone
+   REJECT terminal; row 5b is a TRANSACTION_SIGNED_BY REQUIRE followed by
+   an integer-literal equality guard and ACCEPT. Spans are the checked
+   statement spans, which survive normalization and inlining exactly
+   where the lowering chain would point. *)
+let is_signed_by_requirement (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require { Core.node = Core.Transaction_signed_by _; _ } -> true
+  | _ -> false
+
+let is_literal_int_equality_guard (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require
+      { Core.node = Core.Binary (Core.Equal, left, right); _ } -> (
+      match (left.Core.node, right.Core.node) with
+      | Core.Int _, Core.Int _ -> true
+      | _ -> false)
+  | _ -> false
+
+let factory_hint_message ~validator_name =
+  Printf.sprintf
+    "plain `compile` binds no validator policy; validator `%s` carries \
+     PARAMETER bindings for the contract route"
+    validator_name
+
 (* Lane 89 r2 B3: the check mirrors two more compile-chain codes. The
    message strings repeat [Adabasic_canonical_cli]'s [e2401_body_message],
    [e2402_outcome] and [e2403_outcome] texts verbatim so a check refusal
@@ -708,13 +989,6 @@ let unlowered_body_message =
 let unlowered_purpose_message =
   "checked validator purpose has no supported AdaBasic lowering"
 let unlowered_literal_message = "integer literal outside the finite backend range"
-
-(* Lane 89 r2 B3: strip source parentheses the way the structural route's
-   [time_literal] does, so the check finds the same literal compile does. *)
-let rec strip_parens (expression : Core.expr) =
-  match expression.Core.node with
-  | Core.Parenthesized inner -> strip_parens inner
-  | _ -> expression
 
 (* Lane 89 r2 B3: the structural route's out-of-range literal law. Only
    the single-REQUIRE-before-ACCEPT shape reaches the literal-range site:
@@ -741,9 +1015,10 @@ let e2403_exact_shape (body : Core.statement list) =
       oor_validity_literal_span require
   | _ -> None
 
-let refuse_unlowered ~(contract_name : string) ~(contract : Core.contract)
+let refuse_unlowered ?(skip_single_validator_rule = false)
+    ~(contract_name : string) ~(contract : Core.contract)
     ~(validator : Core.validator)
-    ~(functions_bodies : Core.function_definition list) : error option =
+    ~(functions_bodies : Core.function_definition list) () : error option =
   let purpose = validator.Core.purpose in
   let has_context = Option.is_some validator.Core.context in
   let has_parameters = validator.Core.parameters <> [] in
@@ -1049,9 +1324,40 @@ let refuse_unlowered ~(contract_name : string) ~(contract : Core.contract)
                     && not boolean_ok && not if_ok ->
                  fail_as unlowered_code require_span unlowered_body_message
              | _ ->
-                 if has_parameters then ()
-                   (* The Claim/Cancel/Refund/arithmetic plans and the
-                      factory hint own every other parameterized shape. *)
+                 if has_parameters then
+                   if skip_single_validator_rule then
+                     (* Factories and the contract route bind the policy
+                        through flags or decide downstream: the envelope
+                        check — not this routing refusal — decides those
+                        files. *)
+                     ()
+                   else if List.length contract.Core.validators = 1 then
+                     (* Lane 96 (R3-N3 option (a) + DEBT row 5): check
+                        refuses exactly the shapes compile refuses for
+                        every validator name — the factory-hint shape
+                        (catalog name, envelope admits) with the hint at
+                        the validator span, and the two row-5 bodies with
+                        the compile code at the construct's span. Every
+                        other parameterized shape keeps pre-flip check
+                        behavior: plans and literal structural shapes still
+                        route, and pinned check-and-evaluate shapes (A3/A4
+                        LET/IF/IN, arithmetic) still check. Multi-validator
+                        files keep today's check. *)
+                     if factory_hint then
+                       fail validator.Core.span
+                         (factory_hint_message
+                            ~validator_name:validator.Core.name)
+                     else
+                       match inlined.Core.body with
+                       | [ ({ Core.node = Core.Reject _; _ } as reject) ] ->
+                           fail reject.Core.span unlowered_body_message
+                       | [ require;
+                           guard;
+                           { Core.node = Core.Accept; _ } ]
+                         when is_signed_by_requirement require
+                              && is_literal_int_equality_guard guard ->
+                           fail require.Core.span unlowered_body_message
+                       | _ -> ()
                  else if
                    (not (structural_ok body))
                    && not enrolled_ok && not boolean_ok && not if_ok
