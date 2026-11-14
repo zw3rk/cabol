@@ -495,41 +495,18 @@ let e2403_outcome ~span =
     check), and a single non-catalog validator with parameters is a
     check/eval-only shape. The hinted [-o] names [<Validator>.uplc] in the
     working directory, never a repo-relative artifact path. *)
-let catalog_policy_flags = function
-  | "claim" -> " --beneficiary-hex <56-hex> --deadline <n> --minimum <n>"
-  | "cancel" -> " --custodian-hex <56-hex>"
-  | "authorize" ->
-      " --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex <56-hex>"
-  | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
-  | _ -> ""
-
-(* Lane 89 r3 (R2-B3): the factory catalog predicate and the overlay
-   envelope check live in [Basic_purpose_read] — the single shared home
-   the LD-A2 check exemption and this file's hint substitution both use.
-   Aliased here so the call sites below read unchanged. *)
+(* Lane 89 r3 (R2-B3) + lane 96: the factory catalog predicate, the overlay
+   envelope check, and the contract-route command builders live in
+   [Basic_purpose_read] — the single shared home the LD-A2 check exemption,
+   the check-side multi-hint message, and this file's hint substitution all
+   use. Aliased here so the call sites below read unchanged. *)
 let is_catalog_validator = Basic_purpose_read.is_catalog_validator
 
 let overlay_envelope_admits = Basic_purpose_read.overlay_envelope_admits
 
 let contract_command ~filename ~contract_name ~single validator_name =
-  let key = String.lowercase_ascii validator_name in
-  let single_claim_vesting =
-    single && String.equal key "claim"
-    && not
-         (String.equal (String.lowercase_ascii contract_name)
-            "familyvaultclaim")
-  in
-  let selector, flags =
-    if single_claim_vesting then ("Vesting", catalog_policy_flags "vesting")
-    else (validator_name, catalog_policy_flags key)
-  in
-  if String.equal flags "" && not single_claim_vesting then None
-  else
-    Some
-      (Printf.sprintf "adabasic contract compile --validator %s %s -o %s%s"
-         selector (Filename.quote filename)
-         (Filename.quote (selector ^ ".uplc"))
-         flags)
+  Basic_purpose_read.contract_command ~filename ~contract_name ~single
+    validator_name
 
 let contract_route_outcome ~span ~message ~notes =
   {
@@ -544,68 +521,26 @@ let contract_route_outcome ~span ~message ~notes =
       ];
   }
 
-(** Lane 50 (r4 N1): the multi-validator hint gate. It mirrors what
+(** Lane 50 (r4 N1) + lane 96: the multi-validator hint gate. It mirrors what
     [contract compile --validator <name>] would do on this file: Claim
     and Cancel route through the FC05 overlay (the contract route
     checks ABAS-A4G-FC05-ENVELOPE there, as the mixed Claim/Open
     fixture demonstrates), so a Claim outside the FC05 Claim-then-
     Cancel envelope gets no command. Authorize/Vesting keep their
-    single-validator overlays (never admitted in a multi file). *)
-let multi_envelope_admits contract name =
-  match String.lowercase_ascii name with
-  | "claim" | "cancel" ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "authorize" ->
-      Result.is_ok (Basic_fc03_residual.exact_validator contract)
-  | "vesting" ->
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | _ -> false
-
-let multi_validator_outcome ~filename ~span ~contract_name contract names =
-  let commands =
-    List.map
-      (fun name ->
-        let command =
-          if multi_envelope_admits contract name then
-            contract_command ~filename ~contract_name ~single:false name
-          else None
-        in
-        (name, command))
-      names
-  in
-  let notes = List.filter_map snd commands in
-  let routed, unrouted =
-    List.partition (fun (_, command) -> command <> None) commands
-  in
-  let routed = List.map fst routed in
-  let unrouted = List.map fst unrouted in
-  let message =
-    match routed, unrouted with
-    | _, [] ->
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): compile one with the contract route"
-          contract_name (List.length names) (String.concat ", " names)
-    | [], _ ->
-        (* Lane 50 (r2 R2): the contract route re-enters this shape check,
-           so naming it for non-catalog validators points at a route that
-           does not exist for this file. Say so honestly. This outcome is
-           reached from both the plain route and [contract compile
-           --validator <name>], so both stay honest. *)
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): there is no contract route for these \
-           validators"
-          contract_name (List.length names) (String.concat ", " names)
-    | _, _ ->
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): compile %s with the contract route; there \
-           is no contract route for %s"
-          contract_name (List.length names) (String.concat ", " names)
-          (String.concat ", " routed) (String.concat ", " unrouted)
-  in
-  contract_route_outcome ~span ~message ~notes
+    single-validator overlays (never admitted in a multi file).
+    Lane 96: the message and notes live in [Basic_purpose_read] — the
+    single shared home the bare-check multi refusal uses — so check and
+    the lowering chain emit byte-identical text and notes by construction.
+    (The r2 R2 honesty rule survives there: naming the contract route for
+    non-catalog validators points at a route that does not exist for the
+    file, so the no-route variant says so. This outcome is reached from
+    both the plain route and [contract compile --validator <name>], so
+    both stay honest.) *)
+let multi_validator_outcome ~filename ~span ~contract_name contract =
+  contract_route_outcome ~span
+    ~message:(Basic_purpose_read.multi_hint_message ~contract_name contract)
+    ~notes:
+      (Basic_purpose_read.multi_hint_notes ~filename ~contract_name contract)
 
 let parameterized_factory_outcome ~filename ~span ~contract_name name =
   match contract_command ~filename ~contract_name ~single:true name with
@@ -1443,8 +1378,6 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
         in
         multi_validator_outcome ~filename ~span:primary
           ~contract_name:contract.name contract
-          (List.map (fun (validator : Core.validator) -> validator.Core.name)
-             validators)
     | [ validator ] when validator.Core.parameters <> []
                        && validator.Core.context <> None ->
         (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
@@ -1825,21 +1758,34 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       | Error error ->
           exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
-          match Basic_check.check_with_filename ~filename program with
-          | Error error -> (
+          match
+            Basic_check.check_with_filename_detailed ~filename program
+          with
+          | Error detailed -> (
               match
-                (item3_lowering_validator program, error.Syntax.code)
+                ( item3_lowering_validator program,
+                  detailed.error.Syntax.code,
+                  detailed.multi_notes )
               with
-              | Some validator_name, "ABAS-E2401" ->
+              | Some validator_name, "ABAS-E2401", _ ->
                   let contract_name =
                     Syntax_ast.identifier_name
                       program.Syntax_ast.envelope.Syntax_ast.name
                   in
                   chain_equivalent_outcome ~filename ~contract_name
-                    validator_name error
+                    validator_name detailed.error
+              | None, "ABAS-E2401", Some notes ->
+                  (* Lane 96 (R3-N3 option (a)): the check-side multi-hint
+                     refusal carries its command notes; reproduce the
+                     lowering outcome byte-identically (ABAS-LOWER wrap +
+                     message + notes) so check == compile holds for multi
+                     files exactly as for the single-hint class. *)
+                  contract_route_outcome
+                    ~span:detailed.error.Syntax.span
+                    ~message:detailed.error.Syntax.message ~notes
               | _ ->
                   exact_error_outcome
-                    ~origin:Cabol_backend.Diagnostic.Typing error)
+                    ~origin:Cabol_backend.Diagnostic.Typing detailed.error)
           | Ok contract ->
               compile_checked_contract ?requested_optimization ~check_policy:policy
                 ~output_file ~filename ~script_params_path source contract))

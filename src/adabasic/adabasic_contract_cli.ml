@@ -1109,7 +1109,13 @@ let run_explain ?requested_optimization args =
                 prerr_endline (Syntax_parser.error_to_string error);
                 1
             | Ok program ->
-                (match Basic_check.check program with
+                (* Lane 96: the contract route elaborates factory-owned
+                   bodies through the enrolled route — like the factories
+                   and [prepare_request], explain checks with the
+                   single-validator refusal skipped and lets the envelope
+                   decide. A bare check here would refuse every
+                   parameterized no-CONTEXT body the contract route owns. *)
+                (match Basic_check.check ~skip_single_validator_rule:true program with
                  | Error error ->
                      prerr_endline (Syntax.error_to_string error);
                      1

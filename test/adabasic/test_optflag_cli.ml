@@ -256,12 +256,34 @@ let test_narrowing_entry_points _ =
         (fun (label, args) ->
           let run lvl =
             let status, _, stderr = run_cli (args lvl) in
-            assert_equal ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
-              ~printer:string_of_int 1 status;
-            assert_bool (label ^ ": ABAS-SURFACE-RETIRED: " ^ stderr)
-              (contains stderr "ABAS-SURFACE-RETIRED");
-            assert_bool (label ^ ": located at 1:1: " ^ stderr)
-              (contains stderr ":1:1")
+            if String.equal label "public --source" then
+              (* Lane 96: the family-diagnostic route reports the retirement
+                 as a structured JSON diagnostic and exits 2: same code,
+                 same located span, different envelope. *)
+              let () =
+                assert_equal
+                  ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
+                  ~printer:string_of_int 2 status
+              in
+              let () =
+                assert_bool
+                  (label ^ ": ABAS-SURFACE-RETIRED JSON: " ^ stderr)
+                  (contains stderr "\"code\":\"ABAS-SURFACE-RETIRED\"")
+              in
+              assert_bool (label ^ ": located at 1:1: " ^ stderr)
+                (contains stderr "\"line_start\":1")
+            else
+              let () =
+                assert_equal
+                  ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
+                  ~printer:string_of_int 1 status
+              in
+              let () =
+                assert_bool (label ^ ": ABAS-SURFACE-RETIRED: " ^ stderr)
+                  (contains stderr "ABAS-SURFACE-RETIRED")
+              in
+              assert_bool (label ^ ": located at 1:1: " ^ stderr)
+                (contains stderr ":1:1")
           in
           List.iter
             (fun lvl -> run lvl)

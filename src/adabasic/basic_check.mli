@@ -63,6 +63,19 @@ val check_with_filename :
   Syntax_ast.program ->
   (Basic_core.contract, error) result
 
+(* Lane 96 (R3-N3 option (a)): a multi-validator check refusal additionally
+   carries the contract-route command notes, so the plain-compile echo can
+   reproduce the lowering outcome (ABAS-LOWER wrap + notes) byte-identically.
+   [multi_notes] is [Some] exactly for the multi-hint refusal and [None]
+   for every other outcome. *)
+type detailed_error = { error : error; multi_notes : string list option }
+
+val check_with_filename_detailed :
+  ?filename:string ->
+  ?skip_single_validator_rule:bool ->
+  Syntax_ast.program ->
+  (Basic_core.contract, detailed_error) result
+
 val check_program :
   ?skip_single_validator_rule:bool ->
   Syntax_ast.program -> (Basic_core.contract, error) result

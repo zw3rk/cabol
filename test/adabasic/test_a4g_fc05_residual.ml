@@ -1154,11 +1154,18 @@ let test_policy_copy_and_identity _ =
 
 (* Lane 96 item 3 (R3-N3 option (a)): the bare two-validator Claim/Cancel
    contract is refused with the compile code at the construct span. Claim
-   alone checks clean, but the two-validator contract has no supported
-   lowering without CONTEXT (chain outcome exactly E2401); bare check refuses
-   with ABAS-E2401 at 7:1 (first body statement after the parameter block)
-   and the bare Surface compile refuses with the identical code, text and
-   span (check == compile). *)
+   alone checks clean, but the two-validator contract never compiles via
+   plain compile (the lowering answers every multi file with the
+   multi-validator outcome); bare check refuses with that same ABAS-E2401
+   message at the same first-validator span (3:1), and the bare Surface
+   compile refuses with the identical code, text and span (check ==
+   compile). The CLI additionally wraps the outcome in ABAS-LOWER with the
+   contract-route command notes (pinned byte-exactly by
+   test_a1a_contract_tools' recovery case). *)
+let multi_hint_message =
+  "plain `compile` compiles one validator; contract `RecoveryVault` declares \
+   2 validators (Claim, Cancel): compile one with the contract route"
+
 let test_bare_check_refuses_unlowered_contract _ =
   (match
      A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source
@@ -1167,16 +1174,26 @@ let test_bare_check_refuses_unlowered_contract _ =
   | Error error ->
       let s = A.Syntax.error_to_string error in
       assert_bool "bare check names ABAS-E2401" (contains s "[ABAS-E2401]");
-      assert_bool "bare check refusal at the construct span"
-        (contains s "recovery_vault_fc05.abas:7:1"));
+      assert_bool "bare check carries the multi-validator message"
+        (contains s multi_hint_message);
+      assert_bool "bare check refusal at the first validator span"
+        (contains s "recovery_vault_fc05.abas:3:1"));
+  (* The facade echoes the chain envelope: ABAS-LOWER wraps the ABAS-E2401
+     multi-hint (the a1a-established shape for the single-hint class). *)
   let out = A.Surface.parse_and_compile source in
   assert_bool "bare compile must not produce artifacts"
     (Option.is_none out.Cabol_backend.Compile.artifacts);
   (match out.Cabol_backend.Compile.diagnostics with
-  | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
-      assert_equal ~printer:(fun code -> code) "ABAS-E2401" code;
-      assert_equal ~msg:"bare compile refusal at the construct span"
-        ~printer:string_of_int 7 loc.Cabol_backend.Diagnostic.line_start
+  | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
+      assert_bool "bare compile names ABAS-E2401"
+        (contains (Cabol_backend.Diagnostic.to_string diag) "[ABAS-E2401]");
+      assert_bool "bare compile carries the multi-validator message"
+        (contains
+           (Cabol_backend.Diagnostic.to_string diag)
+           multi_hint_message);
+      assert_equal ~msg:"bare compile refusal at the first validator span"
+        ~printer:string_of_int 3 loc.Cabol_backend.Diagnostic.line_start
   | _ -> assert_failure "bare compile carried no diagnostic")
 
 (* Lane 96 item 3: the bare Claim/Cancel source is a factory-owned

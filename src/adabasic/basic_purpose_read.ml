@@ -696,6 +696,100 @@ let overlay_envelope_admits ~contract_name validator_name
       Result.is_ok (fc01_exact_envelope contract)
   | _ -> false
 
+(* Lane 96 (R3-N3 option (a)): the contract-route command builders, moved
+   down from [Adabasic_canonical_cli] so bare check can emit the same
+   multi-validator message the lowering chain emits. [Adabasic_canonical_cli]
+   aliases them; the text below is the single source of truth — change it
+   here once and both routes follow. *)
+let catalog_policy_flags = function
+  | "claim" -> " --beneficiary-hex <56-hex> --deadline <n> --minimum <n>"
+  | "cancel" -> " --custodian-hex <56-hex>"
+  | "authorize" ->
+      " --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex <56-hex>"
+  | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
+  | _ -> ""
+
+let contract_command ~filename ~contract_name ~single validator_name =
+  let key = String.lowercase_ascii validator_name in
+  let single_claim_vesting =
+    single && String.equal key "claim"
+    && not
+         (String.equal (String.lowercase_ascii contract_name)
+            "familyvaultclaim")
+  in
+  let selector, flags =
+    if single_claim_vesting then ("Vesting", catalog_policy_flags "vesting")
+    else (validator_name, catalog_policy_flags key)
+  in
+  if String.equal flags "" && not single_claim_vesting then None
+  else
+    Some
+      (Printf.sprintf "adabasic contract compile --validator %s %s -o %s%s"
+         selector (Filename.quote filename)
+         (Filename.quote (selector ^ ".uplc"))
+         flags)
+
+(* Lane 96: the multi-validator admission predicate. A name is routed only
+   when its overlay envelope admits the whole contract AND a command exists
+   for it (catalog names carry flag sets; [contract_command] with
+   [~single:false] never selects Vesting). *)
+let multi_envelope_admits (contract : Core.contract) name =
+  match String.lowercase_ascii name with
+  | "claim" | "cancel" ->
+      Result.is_ok (fc05_check_canonical_envelope contract)
+  | "authorize" -> Result.is_ok (fc03_exact_validator contract)
+  | "vesting" -> Result.is_ok (fc01_exact_envelope contract)
+  | _ -> false
+
+let multi_validator_names (contract : Core.contract) =
+  List.map
+    (fun (validator : Core.validator) -> validator.Core.name)
+    contract.Core.validators
+
+(* Lane 96: the multi-validator hint message, shared home. The lowering
+   chain answers every multi-validator file with this outcome, so bare
+   check refuses multi parameterized files with this same message at the
+   same span; [Adabasic_canonical_cli.multi_validator_outcome] delegates
+   here so both routes emit byte-identical text by construction. *)
+let multi_hint_message ~contract_name (contract : Core.contract) =
+  let names = multi_validator_names contract in
+  let routed, unrouted =
+    List.partition
+      (fun name ->
+        multi_envelope_admits contract name && is_catalog_validator name)
+      names
+  in
+  match routed, unrouted with
+  | _, [] ->
+      Printf.sprintf
+        "plain `compile` compiles one validator; contract `%s` declares %d \
+         validators (%s): compile one with the contract route"
+        contract_name (List.length names) (String.concat ", " names)
+  | [], _ ->
+      Printf.sprintf
+        "plain `compile` compiles one validator; contract `%s` declares %d \
+         validators (%s): there is no contract route for these validators"
+        contract_name (List.length names) (String.concat ", " names)
+  | _, _ ->
+      Printf.sprintf
+        "plain `compile` compiles one validator; contract `%s` declares %d \
+         validators (%s): compile %s with the contract route; there is no \
+         contract route for %s"
+        contract_name (List.length names) (String.concat ", " names)
+        (String.concat ", " routed)
+        (String.concat ", " unrouted)
+
+(* Lane 96: the multi-validator command notes, shared home. The filename is
+   the checked file's (taken from the primary span at the call site); the
+   hinted [-o] names [<Validator>.uplc] in the working directory. *)
+let multi_hint_notes ~filename ~contract_name (contract : Core.contract) =
+  List.filter_map
+    (fun name ->
+      if multi_envelope_admits contract name then
+        contract_command ~filename ~contract_name ~single:false name
+      else None)
+    (multi_validator_names contract)
+
 (* Lane 89 r2 B3 (moved up in lane 96): strip source parentheses the way
    the structural route's [time_literal] does, so the check finds the same
    literal compile does. *)
@@ -1015,10 +1109,16 @@ let e2403_exact_shape (body : Core.statement list) =
       oor_validity_literal_span require
   | _ -> None
 
+(* Lane 96 (R3-N3 option (a)): the multi-validator refusal carries the
+   contract-route command notes alongside the error. The notes ride a
+   separate channel — the second tuple element, [Some] only for the
+   multi-hint refusal — so the shared [Syntax.error] type, and every other
+   check caller, is untouched. *)
 let refuse_unlowered ?(skip_single_validator_rule = false)
     ~(contract_name : string) ~(contract : Core.contract)
     ~(validator : Core.validator)
-    ~(functions_bodies : Core.function_definition list) () : error option =
+    ~(functions_bodies : Core.function_definition list) ()
+    : (error * string list option) option =
   let purpose = validator.Core.purpose in
   let has_context = Option.is_some validator.Core.context in
   let has_parameters = validator.Core.parameters <> [] in
@@ -1055,11 +1155,17 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
     let failure = ref None in
     let fail span message =
       if Option.is_none !failure then
-        failure := Some { Syntax.code = unlowered_code; span; message }
+        failure :=
+          Some ({ Syntax.code = unlowered_code; span; message }, None)
     in
     let fail_as code span message =
       if Option.is_none !failure then
-        failure := Some { Syntax.code = code; span; message }
+        failure := Some ({ Syntax.code = code; span; message }, None)
+    in
+    let fail_multi span message notes =
+      if Option.is_none !failure then
+        failure :=
+          Some ({ Syntax.code = unlowered_code; span; message }, Some notes)
     in
     let r1_sha2 span =
       fail span
@@ -1324,7 +1430,24 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                     && not boolean_ok && not if_ok ->
                  fail_as unlowered_code require_span unlowered_body_message
              | _ ->
-                 if has_parameters then
+                 (* Lane 96: the restored lane-89 LD-A2 arm (dropped by the
+                    lane-96 narrowing, which regressed parameter-free
+                    bodies to lowering-time refusals): a parameter-free
+                    no-CONTEXT SPENDING body no route owns is refused here
+                    at the construct's span with ABAS-E2401. The
+                    single-hint and row-5 arms below cover parameterized
+                    shapes only; structural, enrolled, boolean and IF
+                    combinations still route, so compiling programs observe
+                    no change. *)
+                 if
+                   (not has_parameters)
+                   && (not (structural_ok body))
+                   && not enrolled_ok && not boolean_ok && not if_ok
+                 then
+                   (match body with
+                    | first :: _ -> spn_body first.Core.span
+                    | [] -> ())
+                 else if has_parameters then
                    if skip_single_validator_rule then
                      (* Factories and the contract route bind the policy
                         through flags or decide downstream: the envelope
@@ -1362,13 +1485,26 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                    (not (structural_ok body))
                    && not enrolled_ok && not boolean_ok && not if_ok
                  then
-                   (* The refusal lands on the first surviving statement:
-                      spans survive normalization and inlining, so this
-                      is exactly where the lowering chain would point
-                      too. *)
-                   (match body with
-                    | first :: _ -> spn_body first.Core.span
-                    | [] -> ())))
+                   (* Lane 96 (R3-N3 option (a)): a plain [compile] never
+                      compiles a multi-validator contract — the lowering
+                      chain answers every multi file with the
+                      multi-validator outcome (same span, same message, same
+                      notes). Bare check refuses with that same message at
+                      that same span — the first validator's, which is the
+                      lowering's primary — and the compile echo reproduces
+                      the outcome from the attached command notes, so
+                      check == compile holds for multi files exactly as for
+                      the single-hint class. *)
+                   (let primary =
+                      match contract.Core.validators with
+                      | first :: _ -> first.Core.span
+                      | [] -> validator.Core.span
+                    in
+                    fail_multi primary
+                      (multi_hint_message ~contract_name contract)
+                      (multi_hint_notes
+                         ~filename:primary.Syntax.start.filename
+                         ~contract_name contract))))
      | Some
          ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
          | Core.Proposing )
@@ -1458,7 +1594,7 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                 definition.Core.signature.Core.name;
           }
     in
-    Option.map attribute !failure
+    Option.map (fun (failure, notes) -> (attribute failure, notes)) !failure
   end
 
 (* Enforce the table at every FUNCTION call in a checked validator body.

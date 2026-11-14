@@ -1,11 +1,18 @@
-(** T1 — language-path parameterized Claim/Cancel/Refund enroll S=8.
+(** T1 — parameterized Claim/Cancel/Refund enroll S=8.
 
-    [Adabasic_canonical_cli.compile_source] of the parameterized structural
-    shapes must overflow-reject nine well-formed signatories that still
-    contain the authorized key (early or last). Eight signatories with the
-    authorized key present still accept. These cases were red on the
-    unbounded [Fragment.signer_present_bound_in_context] pre-fix tree.
-    This drives the public language compile, not [Basic_fc05_residual]. *)
+    Lane 96: the bare public language compile no longer lowers
+    parameterized catalog-named bodies — [Adabasic_canonical_cli.compile_source]
+    of the Claim/Cancel shapes refuses with the ABAS-E2401 contract-route
+    hint (check == compile). The Claim/Cancel verdict assertions below drive
+    the enrolled route instead ([Basic_fc05_residual], the exact command the
+    hint names), which binds the same policy and preserves every verdict,
+    including nine-accepts (the record is not a walk cap). The Refund shape
+    is not a catalog name, so it stays on the public language compile, not
+    [Basic_fc05_residual]. Nine well-formed signatories that still contain
+    the authorized key (early or last) overflow-reject on the enrolled route;
+    eight signatories with the authorized key present still accept. These
+    cases were red on the unbounded [Fragment.signer_present_bound_in_context]
+    pre-fix tree. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -18,6 +25,13 @@ let fillers n = List.init n (fun i -> Printf.sprintf "pad-%d" i)
 let eight_with authorized = fillers 7 @ [ authorized ]
 let nine_late authorized = fillers 8 @ [ authorized ]
 let nine_early authorized = authorized :: fillers 8
+
+let contains text needle =
+  let found = ref false in
+  for i = 0 to String.length text - String.length needle do
+    if String.sub text i (String.length needle) = needle then found := true
+  done;
+  !found
 
 let unit_success label outcome =
   assert_bool
@@ -37,9 +51,43 @@ let compile_language ~filename source =
   | None -> assert_failure (filename ^ " language compile produced no artifact")
   | Some artifacts -> artifacts
 
+(* Lane 96: the bare public compile of a parameterized catalog-named body
+   refuses with the contract-route hint (check == compile). The refusal is
+   the LOWER-wrapped ABAS-E2401 hint at the validator span, with the exact
+   [contract compile --validator ...] command the enrolled route runs. *)
+let compile_language_refuses ~filename ~validator_hint source =
+  let outcome = Adabasic_canonical_cli.compile_source ~filename source in
+  assert_bool
+    (filename ^ " language compile produced an artifact")
+    (Option.is_none outcome.artifacts);
+  (match outcome.diagnostics with
+  | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
+      let text = Cabol_backend.Diagnostic.to_string diag in
+      assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
+      assert_bool
+        (filename ^ " refusal names ABAS-E2401")
+        (contains text "[ABAS-E2401]");
+      assert_bool
+        (filename ^ " refusal carries the contract-route hint")
+        (contains text "carries PARAMETER bindings for the contract route");
+      assert_bool
+        (filename ^ " refusal names the contract command")
+        (contains text ("contract compile --validator " ^ validator_hint));
+      assert_equal ~msg:(filename ^ " refusal at the validator span")
+        ~printer:string_of_int 3 loc.Cabol_backend.Diagnostic.line_start
+  | _ -> assert_failure (filename ^ " language compile carried no diagnostic"))
+
 let eval_applied artifacts parameters ctx =
   E.run_applied artifacts.Cabol_backend.Backend_artifacts.uplc_program
     (parameters @ [ U.Data ctx ])
+
+(* Lane 96: the enrolled route binds the parameters at compile time, so the
+   artifact applies to the script context alone. *)
+let eval_enrolled compiled ctx =
+  match Basic_fc05_residual.evaluate_data compiled ctx with
+  | Ok outcome -> outcome
+  | Error error ->
+      assert_failure (Basic_fc05_residual.error_to_string error)
 
 let spending ?(signatories = []) ?(validity_lower = 0) ?(output_addrs = []) ()
     =
@@ -83,43 +131,49 @@ let beneficiary = Bytes.of_string "beneficiary"
 let claim_deadline = Z.of_int 100
 let claim_minimum = Z.of_int 10
 
-let claim_parameters =
-  [ U.ByteString beneficiary;
-    U.Integer claim_deadline;
-    U.Integer claim_minimum ]
-
 let claim_ctx signatories =
   spending ~signatories ~validity_lower:100
     ~output_addrs:[ ("beneficiary", 10) ] ()
 
+(* Lane 96: the bare public compile of the Claim shape refuses (see
+   test_claim_language_refuses below); the verdict assertions drive the
+   enrolled Claim overlay — the exact [contract compile --validator Claim]
+   route the hint names — with the same parameters bound. *)
 let compile_claim () =
-  compile_language ~filename:"parameterized-claim.abas" claim_source
+  match
+    Basic_fc05_residual.compile_claim_source
+      ~filename:"parameterized-claim.abas" ~source:claim_source
+      ~beneficiary ~deadline:claim_deadline ~minimum:claim_minimum
+  with
+  | Ok compiled -> compiled
+  | Error error ->
+      assert_failure (Basic_fc05_residual.error_to_string error)
+
+let test_claim_language_refuses _ =
+  compile_language_refuses ~filename:"parameterized-claim.abas"
+    ~validator_hint:"Claim" claim_source
 
 let test_enrolled_max_is_eight _ =
   (* The historical record is still readable. Constructors do not apply it.
      Limit removal, 2026-10-14. The nine-signer cases below are the law. *)
   assert_equal ~printer:string_of_int 8 Enrolled.bounds.max_signatories;
-  let artifacts = compile_claim () in
+  let compiled = compile_claim () in
   unit_success "record is not a walk cap: nine signers accept"
-    (eval_applied artifacts claim_parameters
-       (claim_ctx (nine_late "beneficiary")))
+    (eval_enrolled compiled (claim_ctx (nine_late "beneficiary")))
 
 let test_claim_eight_accepts _ =
-  let artifacts = compile_claim () in
+  let compiled = compile_claim () in
   unit_success "parameterized Claim eight last"
-    (eval_applied artifacts claim_parameters
-       (claim_ctx (eight_with "beneficiary")))
+    (eval_enrolled compiled (claim_ctx (eight_with "beneficiary")))
 
 let test_claim_nine_accepts _ =
-  let artifacts = compile_claim () in
+  let compiled = compile_claim () in
   unit_success "parameterized Claim nine late"
-    (eval_applied artifacts claim_parameters
-       (claim_ctx (nine_late "beneficiary")));
+    (eval_enrolled compiled (claim_ctx (nine_late "beneficiary")));
   unit_success "parameterized Claim nine early"
-    (eval_applied artifacts claim_parameters
-       (claim_ctx (nine_early "beneficiary")))
+    (eval_enrolled compiled (claim_ctx (nine_early "beneficiary")))
 
-(* —— parameterized Cancel (language path) —— *)
+(* —— parameterized Cancel (enrolled route; bare public compile refuses) —— *)
 
 let cancel_source =
   {|CONTRACT FamilyVaultCancel
@@ -134,27 +188,39 @@ END CONTRACT
 
 let custodian = Bytes.of_string "custodian"
 
+(* Lane 96: the bare public compile of the Cancel shape refuses (see
+   test_cancel_language_refuses below); the verdict assertions drive the
+   enrolled Cancel overlay — the exact [contract compile --validator Cancel]
+   route the hint names — with the same custodian bound. *)
 let compile_cancel () =
-  compile_language ~filename:"parameterized-cancel.abas" cancel_source
+  match
+    Basic_fc05_residual.compile_cancel_source
+      ~filename:"parameterized-cancel.abas" ~source:cancel_source
+      ~custodian
+  with
+  | Ok compiled -> compiled
+  | Error error ->
+      assert_failure (Basic_fc05_residual.error_to_string error)
+
+let test_cancel_language_refuses _ =
+  compile_language_refuses ~filename:"parameterized-cancel.abas"
+    ~validator_hint:"Cancel" cancel_source
 
 let cancel_ctx signatories = spending ~signatories ()
 
 let test_cancel_eight_accepts _ =
-  let artifacts = compile_cancel () in
+  let compiled = compile_cancel () in
   unit_success "parameterized Cancel eight last"
-    (eval_applied artifacts [ U.ByteString custodian ]
-       (cancel_ctx (eight_with "custodian")))
+    (eval_enrolled compiled (cancel_ctx (eight_with "custodian")))
 
 let test_cancel_nine_accepts _ =
-  let artifacts = compile_cancel () in
+  let compiled = compile_cancel () in
   unit_success "parameterized Cancel nine late"
-    (eval_applied artifacts [ U.ByteString custodian ]
-       (cancel_ctx (nine_late "custodian")));
+    (eval_enrolled compiled (cancel_ctx (nine_late "custodian")));
   unit_success "parameterized Cancel nine early"
-    (eval_applied artifacts [ U.ByteString custodian ]
-       (cancel_ctx (nine_early "custodian")))
+    (eval_enrolled compiled (cancel_ctx (nine_early "custodian")))
 
-(* —— parameterized Refund (language path) —— *)
+(* —— parameterized Refund (language path: non-catalog name, still compiles) —— *)
 
 let refund_source =
   {|CONTRACT FamilyHashlockRefund
@@ -199,9 +265,13 @@ let suite =
          "parameterized Claim eight accepts" >:: test_claim_eight_accepts;
          "parameterized Claim nine overflow rejects"
          >:: test_claim_nine_accepts;
+         "parameterized Claim bare compile refuses with E2401"
+         >:: test_claim_language_refuses;
          "parameterized Cancel eight accepts" >:: test_cancel_eight_accepts;
          "parameterized Cancel nine overflow rejects"
          >:: test_cancel_nine_accepts;
+         "parameterized Cancel bare compile refuses with E2401"
+         >:: test_cancel_language_refuses;
          "parameterized Refund eight accepts" >:: test_refund_eight_accepts;
          "parameterized Refund nine overflow rejects"
          >:: test_refund_nine_accepts ]
