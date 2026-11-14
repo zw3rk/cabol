@@ -12,6 +12,22 @@
    lane: w2-cu-012-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
+   r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+   spelling of the same checks — case dispatch on
+   Create/Donate/Withdraw/Reclaim in source constructor order (constr
+   0/1/2/3), the Withdraw leg (validity lower strictly after the datum
+   deadline AND totalSum >= goal over Integer datum fields AND the
+   recipient signature) and the Reclaim deadline fence, all over the
+   SpendingScript-cast CampaignDatum; Create/Donate accept. The
+   bare two-datum-field comparison (PASC-P5-E010 on the older route)
+   becomes the bound-var comparison (capability 7, verified
+   compiling); verdicts preserved against the source semantics (the
+   older artifact never compiled, so the twin is the partial
+   StartsAfter+SignedBy older program on goal-satisfied fixtures —
+   see test_ep_int_datum). Constructor tags follow declaration order
+   (Create 0, Donate 1, Withdraw 2, Reclaim 3); unmatched redeemers
+   reject at dispatch.
+
    Goal-based crowdfund (Cardano Foundation template, Scalus) under the
    locked PasCard surface, spending purpose, shell 2 of style-guide
    PAS-17 (CU-011 sibling shape; CU-008 Scalus shape). The source is
@@ -99,34 +115,38 @@
 *)
 
 program CardanoFoundationTemplateCrowdfundScal;
-params Context
-purpose spending
-type CampaignDatum record
-  totalSum: Integer;
-  goal: Integer;
-  recipient: PaymentKeyHash;
-  deadline: Integer;
-  withdrawn: Integer;
-  donationPolicyId: PaymentKeyHash;
-end;
-type CrowdfundAction = (Create, Donate, Withdraw, Reclaim);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  CampaignDatum = record
+    totalSum: Integer;
+    goal: Integer;
+    recipient: PaymentKeyHash;
+    deadline: Integer;
+    withdrawn: Integer;
+    donationPolicyId: PaymentKeyHash;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: CampaignDatum;
 begin
-  case Context.Redeemer of
-  Create: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as CampaignDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
+      require(R.totalSum >= R.goal);
+      require(SignedBy(ctx.TxInfo, R.recipient));
+      accept;
+    constr 3:
+      require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
+      accept;
   end;
-  Donate: begin
-    accept
-  end;
-  Withdraw: begin
-    require Context.Validity.StartsAfter(Datum.deadline);
-    require Datum.totalSum >= Datum.goal;
-    require Context.Tx.SignedBy(Datum.recipient);
-    accept
-  end;
-  Reclaim: begin
-    require Context.Validity.StartsAfter(Datum.deadline);
-    accept
-  end
-  end
 end.

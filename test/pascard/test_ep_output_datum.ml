@@ -21,11 +21,11 @@
    output record as an operand, in-branch casts, and non-literal
    output indices stay errors.
 
-   No tracked program enrolls here yet: CU-012 needs the bare-compare
-   shape plus output reads (bare compare is still refused), and FC06's
-   Claim preimage rides redeemer field 0 (no per-arm field reads yet);
-   the battery is synthetic with older-route twins (cap-5 precedent).
-   CU-012 stays in the FAIL set for both reasons.
+   No tracked program enrolls here yet: FC06's Claim preimage rides
+   redeemer field 0 (no per-arm field reads yet); the battery is
+   synthetic with older-route twins (cap-5 precedent). CU-012 enrolled
+   through the bare-compare shape (item 4; its port needs no output
+   reads — the source's continuation checks stay dropped legs).
 
    Tests (cells, all through the pinned pluc under direnv):
    + cont_agrees[_o1] — the continuation gate (SignedBy owner,

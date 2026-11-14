@@ -20,9 +20,15 @@
    one-directional loosening with no accepted program changing
    verdict; flat value legs with datum minimums are refused too
    (PASC-P5-E022, teaching walk), so the value-minimum twin is
-   case-shaped. CU-012 stays in the FAIL set: its Withdraw arm
-   needs the bare-comparison shape plus output-datum continuation
-   reads (capability 8).
+   case-shaped. CU-012 (cardano-foundation crowdfund-scalus) is the
+   second exemplar: its Withdraw arm is StartsAfter(deadline) +
+   totalSum >= goal + SignedBy(recipient) over the SpendingScript-cast
+   CampaignDatum; Create/Donate accept; Reclaim is the deadline fence
+   only. The verbatim original never compiled (PASC-P5-E010), so the
+   twin is the partial older program (no goal leg) agreeing on
+   goal-satisfied fixtures; the goal-short row pins the gap closure
+   (locked implements the source's gate and rejects where the
+   goal-blind twin accepts).
    Tests (cells, all through the pinned pluc under direnv):
    + cmp_battery[_o1] — all six integer operators on datum Integer
      fields accept/reject per the truth table (default, -O1).
@@ -33,6 +39,9 @@
    + exemplar — the enrolled CU-021 rewrite agrees with the verbatim
      original on Guess/Withdraw redeemers across the closed/open
      battery (default, -O1).
+   + cu012_exemplar — the enrolled CU-012 rewrite follows the source
+     Withdraw conjunction (time, goal, signature) and agrees with the
+     partial older twin on goal-satisfied fixtures (default, -O1).
    − refusals — mixed int/bytes and unknown datum fields stay
      E008 on locked.
 *)
@@ -628,6 +637,224 @@ let test_exemplar _ =
         Reject );
     ]
 
+(* R enrolled CU-012 rewrite agrees with the source semantics; the
+   partial older twin agrees on goal-satisfied fixtures.
+
+   CU-012's Withdraw arm is StartsAfter(deadline) + totalSum >= goal +
+   SignedBy(recipient) over the SpendingScript-cast CampaignDatum;
+   Create/Donate accept; Reclaim is the deadline fence only. The
+   verbatim original never compiled (the bare Datum.totalSum >=
+   Datum.goal is PASC-P5-E010 on the older route, pinned by
+   test_cmp_loosening), so the twin is the partial older program below
+   (same four arms, Withdraw = StartsAfter + SignedBy with no goal
+   leg). Every goal-satisfied row agrees; the single goal-short row is
+   the documented gap closure — the locked check implements the
+   source's own gate, which the older surface could not express — so
+   the locked artifact rejects where the goal-blind twin accepts. *)
+let cu012_path =
+  repo_path
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard"
+
+let twin_cu012_src =
+  {|program CardanoFoundationTemplateCrowdfundScalPartial;
+params Context
+purpose spending
+type CampaignDatum record
+  totalSum: Integer;
+  goal: Integer;
+  recipient: PaymentKeyHash;
+  deadline: Integer;
+  withdrawn: Integer;
+  donationPolicyId: PaymentKeyHash;
+end;
+type CrowdfundAction = (Create, Donate, Withdraw, Reclaim);
+begin
+  case Context.Redeemer of
+  Create: begin
+    accept
+  end;
+  Donate: begin
+    accept
+  end;
+  Withdraw: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    require Context.Tx.SignedBy(Datum.recipient);
+    accept
+  end;
+  Reclaim: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    accept
+  end
+  end
+end.
+|}
+
+let recip28 = String.make 28 'r'
+let other28 = String.make 28 'x'
+let policy28 = String.make 28 'p'
+
+let cu012_datum ~total ~goal =
+  U.Constr
+    ( Z.zero,
+      [
+        U.I (Z.of_int total);
+        U.I (Z.of_int goal);
+        U.B (Bytes.of_string recip28);
+        U.I (Z.of_int 2000);
+        U.I Z.zero;
+        U.B (Bytes.of_string policy28);
+      ] )
+
+let crowdfund_ctx ~range ~signatories ~redeemer ~datum =
+  let base =
+    Fx.to_script_context_data ~signatories
+      (Fx.Spending
+         {
+           Fx.tx_id = "cap7-cu012";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 100;
+           lovelace_need = 0;
+           datum_beneficiary = "ben";
+         })
+  in
+  match set_datum datum (set_valid_range range base) with
+  | U.Constr (sc_tag, [ txinfo; _; si ]) ->
+      U.Constr (sc_tag, [ txinfo; redeemer; si ])
+  | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+
+let test_cu012_exemplar _ =
+  let locked_src = read_file cu012_path in
+  let locked = compile_cli ~label:"enrolled CU-012" ~opt:"" locked_src in
+  let twin = compile_cli ~label:"CU-012 partial twin" ~opt:"" twin_cu012_src in
+  let locked1 = compile_cli ~label:"enrolled CU-012 -O1" ~opt:"1" locked_src in
+  let twin1 = compile_cli ~label:"CU-012 partial twin -O1" ~opt:"1" twin_cu012_src in
+  let create = U.Constr (Z.zero, []) in
+  let donate = U.Constr (Z.one, []) in
+  let withdraw = U.Constr (Z.of_int 2, []) in
+  let reclaim = U.Constr (Z.of_int 3, []) in
+  let run (name, range, signatories, redeemer, datum, want_locked, want_twin)
+      =
+    let arg =
+      arg_of_data (crowdfund_ctx ~range ~signatories ~redeemer ~datum)
+    in
+    assert_verdict ("locked-cu012/" ^ name) want_locked
+      (evaluate ("locked-cu012/" ^ name) locked arg);
+    assert_verdict ("twin-cu012/" ^ name) want_twin
+      (evaluate ("twin-cu012/" ^ name) twin arg);
+    assert_verdict ("locked-cu012-O1/" ^ name) want_locked
+      (evaluate ("locked-cu012-O1/" ^ name) locked1 arg);
+    assert_verdict ("twin-cu012-O1/" ^ name) want_twin
+      (evaluate ("twin-cu012-O1/" ^ name) twin1 arg)
+  in
+  let goal_met = cu012_datum ~total:60 ~goal:50 in
+  let goal_equal = cu012_datum ~total:50 ~goal:50 in
+  let goal_short = cu012_datum ~total:40 ~goal:50 in
+  List.iter run
+    [
+      (* Withdraw: all three conjuncts hold — both accept. *)
+      ( "withdraw-accepts",
+        test_interval ~lower:2001 ~closed:true,
+        [ recip28 ],
+        withdraw,
+        goal_met,
+        Accept,
+        Accept );
+      (* Goal equality satisfies >= on both. *)
+      ( "withdraw-goal-equal",
+        test_interval ~lower:2001 ~closed:true,
+        [ recip28 ],
+        withdraw,
+        goal_equal,
+        Accept,
+        Accept );
+      (* Goal short: the gap closure — locked implements the source's
+         gate and rejects; the goal-blind partial twin accepts. *)
+      ( "withdraw-goal-short",
+        test_interval ~lower:2001 ~closed:true,
+        [ recip28 ],
+        withdraw,
+        goal_short,
+        Reject,
+        Accept );
+      (* Deadline fence binds both. *)
+      ( "withdraw-at-boundary",
+        test_interval ~lower:2000 ~closed:true,
+        [ recip28 ],
+        withdraw,
+        goal_met,
+        Reject,
+        Reject );
+      ( "withdraw-early",
+        test_interval ~lower:1999 ~closed:true,
+        [ recip28 ],
+        withdraw,
+        goal_met,
+        Reject,
+        Reject );
+      (* Recipient signature binds both. *)
+      ( "withdraw-unsigned",
+        test_interval ~lower:2001 ~closed:true,
+        [],
+        withdraw,
+        goal_met,
+        Reject,
+        Reject );
+      ( "withdraw-wrong-signer",
+        test_interval ~lower:2001 ~closed:true,
+        [ other28 ],
+        withdraw,
+        goal_met,
+        Reject,
+        Reject );
+      (* Reclaim: the deadline fence only — no signer on either. *)
+      ( "reclaim-accepts",
+        test_interval ~lower:2001 ~closed:true,
+        [],
+        reclaim,
+        goal_short,
+        Accept,
+        Accept );
+      ( "reclaim-boundary",
+        test_interval ~lower:2000 ~closed:true,
+        [],
+        reclaim,
+        goal_met,
+        Reject,
+        Reject );
+      (* Create/Donate accept on both. *)
+      ( "create-accepts",
+        test_interval ~lower:0 ~closed:true,
+        [],
+        create,
+        goal_short,
+        Accept,
+        Accept );
+      ( "donate-accepts",
+        test_interval ~lower:0 ~closed:true,
+        [],
+        donate,
+        goal_short,
+        Accept,
+        Accept );
+      (* Dispatch rejects unknown and non-Constr redeemers on both. *)
+      ( "unknown-action",
+        test_interval ~lower:2001 ~closed:true,
+        [ recip28 ],
+        U.Constr (Z.of_int 7, []),
+        goal_met,
+        Reject,
+        Reject );
+      ( "bare-bytes",
+        test_interval ~lower:2001 ~closed:true,
+        [ recip28 ],
+        U.B (Bytes.of_string "not-a-constr"),
+        goal_met,
+        Reject,
+        Reject );
+    ]
+
 (* − located checker refusals, no artifact: mixed int/bytes, unknown
    datum fields, and Data-typed datum fields (the remaining unreadable
    kind) stay E008. *)
@@ -687,6 +914,8 @@ let suite =
          >:: test_valmin_agrees;
          "enrolled CU-021 rewrite agrees with the verbatim original"
          >:: test_exemplar;
+         "enrolled CU-012 rewrite agrees with the source semantics"
+         >:: test_cu012_exemplar;
          "checker refusals (E008 locked)" >:: test_refusals;
        ]
 
