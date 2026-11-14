@@ -176,6 +176,8 @@ val cbl84_record_loop_counter_intro : string -> string -> int -> unit
 
 val cbl84_loop_counter_intro_of : string -> string -> int option
 
+val cbl84_is_loop_counter_intro : int -> bool
+
 (** Lane 69 r13 (review r12 B1): binder installations proven
     literal-dead (a literal-decidable IF's untaken arm). A use the
     dead binder dominates still evaluates — in the untaken arm's own

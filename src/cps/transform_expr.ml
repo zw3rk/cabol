@@ -2428,8 +2428,14 @@ let check_cbl84_flow_scope ctx body =
                           ignore (consider q name op scope)
                       | None -> (
                           match find_callarg q with
-                          | Some (name, body_op, _, _, pname, body_seq, _)
-                            ->
+                          | Some
+                              ( name,
+                                body_op,
+                                body_stmt,
+                                _,
+                                pname,
+                                body_seq,
+                                _ ) ->
                               (* Lane 69 r10 (R9-B2): a call-site
                                  argument copy carries the body
                                  occurrence's identity and is never
@@ -2439,9 +2445,15 @@ let check_cbl84_flow_scope ctx body =
                                  here. [pname] is the planter
                                  paragraph whose call planted this
                                  copy (its transitive body holds the
-                                 occurrence). *)
+                                 occurrence); [body_stmt] is the body
+                                 statement the occurrence belongs to. *)
                               deferred :=
-                                (name, body_seq, body_op, scope, pname)
+                                ( name,
+                                  body_seq,
+                                  body_op,
+                                  body_stmt,
+                                  scope,
+                                  pname )
                                 :: !deferred
                           | None ->
                               gap "occurrence"
@@ -2680,17 +2692,39 @@ let check_cbl84_flow_scope ctx body =
          in one pass. *)
       let exact_seqs =
         List.fold_left
-          (fun acc (n, bs, _, cs, _) ->
+          (fun acc (n, bs, _, _, cs, _) ->
             if List.exists (fun (x, _, _) -> x = n) cs then bs :: acc
             else acc)
           [] !deferred
       in
       List.iter
-        (fun (name, body_seq, body_op, caller_scope, pname) ->
+        (fun (name, body_seq, body_op, body_stmt, caller_scope, pname) ->
           (* Lane 69 r11 (review r10 ruling 5): a plumbing body
              occurrence never decides a verdict. *)
           if plumbed_occ body_seq name body_op then ()
           else
+            (* Lane 69 r13 (review r12 B2): the loop statement's own
+               occurrence is evaluated outside its introduction on
+               the shared route — report the planter's counter
+               introduction (its own statement's installation),
+               never the caller scope's outward binder. Fires only
+               when the occurrence belongs to the introduction's own
+               loop statement (statement identity, never spelling or
+               containment), so body reads keep today's resolution. *)
+            let loop_stmt_hit =
+              match Utils.cbl84_loop_counter_intro_of pname name with
+              | None -> None
+              | Some q -> (
+                  match find_install q with
+                  | Some (iname, def, stmt, _) when stmt = body_stmt ->
+                      Some (q, iname, def)
+                  | _ -> None)
+            in
+            match loop_stmt_hit with
+            | Some (q, iname, def) ->
+                if Utils.cbl84_is_plumbing_seq q then ()
+                else add_cand (body_seq, q, name, body_op, iname, def)
+            | None ->
             let bscope_opt =
               match Hashtbl.find_opt occ_scopes body_seq with
               | None -> None

@@ -653,6 +653,9 @@ let cbl84_loop_counter_intro_of para name =
   | None -> None
   | Some (_, q) -> Some q
 
+let cbl84_is_loop_counter_intro q =
+  List.exists (fun (_, qq) -> qq = q) !cbl84_loop_counter_intro
+
 let cbl84_dead_binder_installs : int list ref = ref []
 
 let cbl84_record_dead_binder q =

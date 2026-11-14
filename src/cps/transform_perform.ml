@@ -7229,10 +7229,25 @@ let cbl84_collect_body_occs ~kname ~results body =
         match find_use q with
         | Some (n, _, _, _) ->
             if not (List.mem q !uses) then uses := q :: !uses;
+            (* Lane 69 r13 (review r12 B2): a loop counter's
+               introduction does not self-bind the loop statement's
+               own occurrence for the outer copy: the shared route
+               evaluates it outside its introduction (the b0
+               SHARED-CONDITION-OUTWARD asymmetry), so the planter
+               call still plants its diagnostic copy. Any other
+               exact installation (a real binder, a nested result
+               rebinder) keeps today's self-bound resolution. *)
+            let is_counter_intro inst =
+              match inst with
+              | None -> false
+              | Some iq -> Utils.cbl84_is_loop_counter_intro iq
+            in
             if
               List.exists
                 (fun (n', inst, real) ->
-                  n' = n && (real || inst <> None))
+                  n' = n
+                  && (real
+                     || (inst <> None && not (is_counter_intro inst))))
                 scope
             then
               if not (List.mem q !uses_self_bound) then
