@@ -4093,20 +4093,21 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     r
   in
   (* Lane 86 r3 (review r2 F6): per-arm rest selection for a
-     single-PERFORM body from the paragraph table (the pasted
-     paragraph's flag value is bound to [esc] above). *)
+     single-PERFORM body from the paragraph table. The take binds
+     its recorded flag around the rest of the paragraph
+     ([TLet (flag, lit, tail)], one literal per arm), and the
+     until-exit is spliced at the pasted body's completion points —
+     inside that scope — so the recorded flag (not [esc], which
+     binds the paragraph's value) is read here. *)
   (match custom_shape with
    | Some (CustomPerform pname)
      when test_after && rest_stmts <> [] && cps_rest = None
           && own_exits = [] && own_cycles = [] -> (
-       match
-         ( esc_opt,
-           List.assoc_opt pname !(ctx.lane86_para_arms) )
-       with
-       | Some esc, Some pr ->
+       match List.assoc_opt pname !(ctx.lane86_para_arms) with
+       | Some pr ->
            until_exit_ref :=
-             lane86_select_rest esc pr.arm_ovf_end pr.arm_fit_end
-               lower_rest_in
+             lane86_select_rest pr.arm_flag pr.arm_ovf_end
+               pr.arm_fit_end lower_rest_in
        | _ -> ())
    | _ -> ());
   (* Lane 86 r3 (review r2 F6): per-arm rest selection (or re-export
@@ -4475,20 +4476,21 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         | Some exit_term -> until_exit_ref := exit_term)
    | _ -> ());
   (* Lane 86 r3 (review r2 F6): per-arm rest selection for a
-     single-PERFORM body from the paragraph table (the pasted
-     paragraph's flag value is bound to [esc] above). *)
+     single-PERFORM body from the paragraph table. The take binds
+     its recorded flag around the rest of the paragraph
+     ([TLet (flag, lit, tail)], one literal per arm), and the
+     until-exit is spliced at the pasted body's completion points —
+     inside that scope — so the recorded flag (not [esc], which
+     binds the paragraph's value) is read here. *)
   (match custom_shape with
    | Some (CustomPerform pname)
      when test_after && rest_stmts <> [] && cps_rest = None
           && own_exits = [] && own_cycles = [] -> (
-       match
-         ( esc_opt,
-           List.assoc_opt pname !(ctx.lane86_para_arms) )
-       with
-       | Some esc, Some pr ->
+       match List.assoc_opt pname !(ctx.lane86_para_arms) with
+       | Some pr ->
            until_exit_ref :=
-             lane86_select_rest esc pr.arm_ovf_end pr.arm_fit_end
-               lower_rest_in
+             lane86_select_rest pr.arm_flag pr.arm_ovf_end
+               pr.arm_fit_end lower_rest_in
        | _ -> ())
    | _ -> ());
   (* Lane 86 r3 (review r2 F6): per-arm rest selection (or

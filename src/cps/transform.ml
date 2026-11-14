@@ -2813,6 +2813,16 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
           p.pending_combine seq rest_div0 (scope true rest_ovf)
             (scope false rest_fit)
       | Some flag, ParaSink (_nm, cell) :: _ ->
+          (* Lane 86 r3 (F6): a paragraph take assembles exactly like a
+             loop take — [TLet (flag, lit, tail)] around the rest of
+             the paragraph, one literal per arm. Rebinding the value
+             to the bool flag orphaned the branch's stores under dead
+             scopes (the loop recurse splices under the branch's
+             shadows and could no longer see them), hanging
+             TEST-BEFORE loops with trailing writes. The flag stays
+             bound around the rest, so the custom single-PERFORM
+             selection reads the recorded flag in scope; no
+             value-level flag escape is needed here. *)
           cell :=
             {
               arm_flag = flag;
@@ -2822,15 +2832,9 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
-          let retflag lit tail =
-            let ign = fresh_var "armret" in
-            TLet
-              ( flag,
-                mk_value (VBool lit),
-                TLet (ign, tail, mk_var flag) )
-          in
-          p.pending_combine seq rest_div0 (retflag true rest_ovf)
-            (retflag false rest_fit)
+          let scope lit tail = TLet (flag, mk_value (VBool lit), tail) in
+          p.pending_combine seq rest_div0 (scope true rest_ovf)
+            (scope false rest_fit)
       | _ -> p.pending_combine seq rest_div0 rest_ovf rest_fit))))
 
 (** Lane 86: divisor subexpressions of every [Divide] node in an
