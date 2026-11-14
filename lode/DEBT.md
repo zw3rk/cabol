@@ -3482,3 +3482,51 @@ locked route follows B3 and the typed reference route is not the
 adjudicator for different-datum output sums (lane 94 r3 F3 uses the
 host Reference_executor for derived-relation Set checks, which do not
 involve the datum).
+
+### DEBT-CARDALOG-LOCKED-COUNT-SHAPES: locked-route Count/Sum accepted-shape changes and static-bail blow-up (open)
+
+Lane 94 r4 records the shape boundary without changing it. The typed
+route refuses two BASE-compiled head shapes with a located
+`CLOG-E3103` that names the freshened join variable and its source
+span (e.g. `p(_T, X) :- q(X). p(3, _U).` over `count(p(_, _), N)`,
+refused at the `p(_, _)` call site naming `_llwild_85`; `p3(Y) :-
+p(Y, X), q(X)` over the same mixed-bound/unbound join, refused the
+same way): a parameter bound on one alternative and unbound on
+another stays refused, matching the r2 order's N1 scope, while the
+never-bound `rest = []` case compiles to the Set value. Accepted
+changes pinned as kept tests: `count(big(_))` with `big(X) :- q(X),
+X >= 2` (BASE `CLOG-E3103`, HEAD value 1; `r3/compare-big`) and the
+`has_signer` constant-head Set pin (`test_locked_m4.ml`
+`test_count_signers` counts 1, like `flag(1)`). Separately, the static
+evaluator bails to the runtime fold when a repeated head formal meets
+two unbound caller variables (`p(Y, Y)` aliasing, `unify_prev`
+`None, None`): the 7-clause fact program in the lane-94 r4 scratch
+(`blowup.clog`: `s(Z, Z) :- r(2, Z), r(Z, 3).` with `p(Y, Y) :- s(2,
+W), q(Y), q(Y).` over 4 `q` and 3 `r` facts, ~1.08 million derivation
+paths, 4 distinct tuples) compiles to a 53KB artifact and exceeds the
+1GB evaluator arena on chain, while BASE folds it to a (bag-wrong)
+constant. Close by a controller ruling or a follow-up: alias the two
+unbound sides in the static substitution instead of bailing, or keep
+the refusal. No BASE-correct verdict changes on this program.
+
+### DEBT-CARDALOG-COUNT-COST-RESIDUE: counter-fold lambda-parameter residue and direct-dedup minima (open)
+
+Lane 94 r4 removes every HEAD-only rowkey-construction builtin from
+the counter/marker folds (no-rowkey flag on the Count mode), but a
+residue stays above BASE on BASE-correct programs (pinned-pluc fees,
+accept paths; per-builtin delta is HEAD minus BASE at default, -O1 in
+parens): `not_output`/`not_output_absent` +5.1% (+2.2%) with an empty
+builtin delta — pure walk lambda-parameter/application threading;
+`input_count1` +3.3% (+1.2%) with +1 `unBData` (row validation, must
+stay) plus the same threading; `static_outer_bound` +2.5% (+0.4%)
+with +1 `addInteger` (the counter leaf, inherent). Reaching BASE
+needs the dead rowkey lambda parameter (and its per-walk/per-join
+application arguments) removed from the walk loops — walks generic
+over a state list, ~100 lines — a genuine follow-up recorded here,
+not in this round. Direct-dedup rows keep the honest Set minimum and
+are not targeted: `output_count1`/`outputs_count` +16.8%/+18.4%
+(+11.2%/+12.4%) = walk rows + `listData` + the `equalsData`
+membership loop + the length loop; `sum_accept5` +12.6% (+7.5%) =
+walk rows + the sum key + the sum loop. A per-relation key shrink
+(e.g. a bound map key adds no identity) needs a key-dependency
+analysis: follow-up, not this round.
