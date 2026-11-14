@@ -200,9 +200,17 @@ type not_goal = Locked_parse.not_goal = {
   span : Syntax.span;
 }
 
+(* G6 (lane 91): the equality goal. *)
+type equal_goal = Locked_parse.equal_goal = {
+  left : Syntax.term Syntax.located;
+  operator : Syntax.span;
+  right : Syntax.term Syntax.located;
+}
+
 type goal = Locked_parse.goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
+  | G_equal of equal_goal
   | G_aggregate of aggregate_goal
   | G_not of not_goal
 
@@ -1145,6 +1153,156 @@ let check_comparison (env : var_env) ({ left; operator; op; right } : comparison
          span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
        })
 
+(* G6 (lane 91): `Left = Right` tests (or binds) one nominal type —
+   bytes, integers — or Data-carried bytes against a bytes side (the
+   Data side unwraps, faulting fail-closed on non-bytes, as in G1).
+   One side may be an unbound variable, which the goal binds (Out
+   discipline); two unbound sides are E3009. Cross-nominal bytes
+   (string against a key) are E3010: keys test keys, and a quoted
+   string is not a key literal (FAM-2); nominal casts are program-level
+   primitives (G7). Two opaque Data sides are E3010: structural Data
+   equality has no older-route twin. Atoms defer to the lowerer
+   (E3103, as in G5). *)
+let check_equal st (env : var_env) ({ left; right; operator = _ } : equal_goal) :
+    (Locked_typed.goal, locked_error) result =
+  let open Syntax in
+  let to_arg term =
+    match term.node with
+    | Variable name -> Ok (Locked_typed.A_var name)
+    | Integer_literal value -> Ok (Locked_typed.A_int value)
+    | String_literal value -> Ok (Locked_typed.A_string value)
+    | Atom value -> Ok (Locked_typed.A_atom value)
+    | _ ->
+        Error
+          (err "CLOG-E3015" term.span
+             "equality operands are variables or string/integer literals (G6)")
+  in
+  let is_atom term =
+    match term.node with Atom _ -> true | _ -> false
+  in
+  let is_wild term =
+    match term.node with Variable "_" -> true | _ -> false
+  in
+  if is_wild left || is_wild right then
+    Error
+      (err "CLOG-E3009"
+         (if is_wild left then left.span else right.span)
+         "anonymous `_` cannot be an equality operand (G6: name the value or test it in place)")
+  else if is_atom left || is_atom right then
+    let* left_arg = to_arg left in
+    let* right_arg = to_arg right in
+    Ok
+      (Locked_typed.G_equal
+         {
+           left = left_arg;
+           right = right_arg;
+           span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
+         })
+  else
+    let side_type term =
+      match term.node with
+      | Integer_literal _ -> Ok (Some LInteger)
+      | String_literal _ -> Ok (Some LString)
+      | Variable name -> Ok (Hashtbl.find_opt env.var_types name)
+      | _ -> assert false
+    in
+    let* left_type = side_type left in
+    let* right_type = side_type right in
+    let bound_name term =
+      match term.node with
+      | Variable name when StringSet.mem name env.bound -> Some name
+      | _ -> None
+    in
+    let free_name term =
+      match term.node with
+      | Variable name when not (StringSet.mem name env.bound) -> Some name
+      | _ -> None
+    in
+    let one_type span left_typ right_typ =
+      Error
+        (err "CLOG-E3010" span
+           (Printf.sprintf
+              "equality needs one type: left is %s, right is %s (G6: bytes test bytes, integers test \
+               integers, Data-carried bytes test a bytes literal; a quoted string is not a key \
+               literal — compare keys with keys, or wire a nominal cast as a program-level primitive \
+               (G7))"
+              (string_of_ltyp left_typ) (string_of_ltyp right_typ)))
+    in
+    let rep typ =
+      match typ with
+      | LInteger -> `Int
+      | LString -> `Bytes
+      | LNamed name -> (
+          match Locked_schema.find_scalar st.schema_env name with
+          | Some (Locked_schema.Scalar_bytes | Locked_schema.Scalar_bytes_width _) -> `Bytes
+          | Some Locked_schema.Scalar_integer -> `Int
+          | None -> `Data)
+      | LList _ | LMap _ -> `Data
+    in
+    let pin name typ span =
+      let* () = pin_variable st.schema env name typ span in
+      env.bound <- StringSet.add name env.bound;
+      Ok ()
+    in
+    let needs_typed span =
+      Error
+        (err "CLOG-E3010" span
+           "equality needs a typed side: bind one side to a literal or a typed value first (G6)")
+    in
+    let* () =
+      match (free_name left, left_type, free_name right, right_type) with
+      (* A free side takes the other side's type (Out discipline,
+         including the mixed Data/bytes pairing). *)
+      | Some name, _, _, Some typ -> pin name typ left.span
+      | _, Some typ, Some name, _ -> pin name typ right.span
+      (* A free side with nothing to take a type from. *)
+      | Some name, _, _, _ ->
+          Error
+            (err "CLOG-E3009" left.span
+               (Printf.sprintf
+                  "equality operand `%s` is not bound before this goal (G6: bind one side to a \
+                   literal or a typed value first)"
+                  name))
+      | _, _, Some name, _ ->
+          Error
+            (err "CLOG-E3009" right.span
+               (Printf.sprintf
+                  "equality operand `%s` is not bound before this goal (G6: bind one side to a \
+                   literal or a typed value first)"
+                  name))
+      (* Both sides bound: the nominal/rep matrix, pinning an
+         untyped (undeclared-relation) side to the typed one. *)
+      | None, Some left_typ, None, Some right_typ -> (
+          match (rep left_typ, rep right_typ) with
+          | `Bytes, `Bytes when ltyp_equal left_typ right_typ -> Ok ()
+          | `Int, `Int -> Ok ()
+          | (`Data, `Bytes) | (`Bytes, `Data) -> Ok ()
+          | `Data, `Data ->
+              Error
+                (err "CLOG-E3010" right.span
+                   "equality on two opaque Data values is not supported; test Data-carried bytes \
+                    against a bytes literal (G6)")
+          | _ -> (one_type right.span left_typ right_typ))
+      | None, Some typ, None, None -> (
+          match bound_name right with
+          | Some name -> pin name typ right.span
+          | None -> needs_typed right.span)
+      | None, None, None, Some typ -> (
+          match bound_name left with
+          | Some name -> pin name typ left.span
+          | None -> needs_typed left.span)
+      | None, None, None, None -> needs_typed left.span
+    in
+    let* left_arg = to_arg left in
+    let* right_arg = to_arg right in
+    Ok
+      (Locked_typed.G_equal
+         {
+           left = left_arg;
+           right = right_arg;
+           span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
+         })
+
 (* {2 Clause walks} *)
 
 let check_clause_body (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
@@ -1160,6 +1318,7 @@ let check_clause_body (st : check_state) (env : var_env) (head_out_vars : String
           match goal with
           | G_call atom -> check_call st env atom purpose calls
           | G_compare comparison -> check_comparison env comparison
+          | G_equal equal -> check_equal st env equal
           | G_aggregate aggregate ->
               aggregates := aggregate :: !aggregates;
               check_aggregate st env head_out_vars aggregate purpose calls
@@ -1792,7 +1951,7 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
             (fun goal ->
               match goal with
               | G_call atom -> Hashtbl.replace used atom.node.predicate.node true
-              | G_compare _ -> ()
+              | G_compare _ | G_equal _ -> ()
               (* L2a: a counted goal walks its relation — the bound is used. *)
               | G_aggregate aggregate ->
                   Hashtbl.replace used aggregate.inner.node.predicate.node true
@@ -1903,7 +2062,7 @@ let check_no_recursion ?(is_local : (check_state -> string -> int -> bool) optio
                     let carity = List.length atom.node.arguments in
                     if is_local st cname carity then Some ((cname, carity), atom.span)
                     else None
-                | G_compare _ -> None
+                | G_compare _ | G_equal _ -> None
                 (* L2a: a counted goal is a call edge in the dependency
                    graph — an aggregate over a (transitively) recursive
                    relation stays outside the locked surface. *)

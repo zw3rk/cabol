@@ -141,6 +141,7 @@ let token_description (tok : Syntax.token) =
   | Question -> "`?`"
   | Greater_equal_token -> "`>=`"
   | Less_equal_token -> "`<=`"
+  | Equals_token -> "`=`"
   | Eof -> "end of input"
 
 let is_lower_name s =

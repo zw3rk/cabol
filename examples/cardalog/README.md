@@ -68,6 +68,20 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   enrolled FC04 port as the older-route twin with identical verdicts,
   E3009/E3010/E3017 check refusals, E3011 bad-hex, E3103 atom).
 
+- `Left = Right` — G6: equality goals over one nominal type (bytes,
+  integers) plus Data-carried bytes tested against a bytes side. One
+  side may be an unbound variable, which the goal binds; two unbound
+  sides are E3009. The Data side unwraps with unBData first and faults
+  fail-closed on non-bytes Data (the same fault the older route
+  raises). Cross-nominal bytes are E3010 (a quoted string is not a key
+  literal — nominal casts are program-level primitives, G7); two
+  opaque Data sides are E3010. Cells:
+  `test/cardalog/test_locked_equal.ml` (34/34: locked bytes/bind/
+  mixed/int tests at default and `-O1` through pinned pluc, shipped
+  FC02 port as the bytes/mixed twin, enrolled FC06 dispatch as the
+  integer twin, all with identical verdicts, E3009/E3010/E3103 plus
+  parse refusals). No library change, so the fingerprint stands.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

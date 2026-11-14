@@ -535,6 +535,19 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; G6 (lane 91): locked `Left = Right` equality goals (bytes, integer,
+; Data-carried bytes) at default and -O1 through pinned pluc, with the
+; shipped FC02 port and the dispatch's verbatim tag leg as older-route
+; twins and refusal cells. The FC02 port path resolves from the project
+; root, as in test_locked_redeemer.
+(test
+ (name test_locked_equal)
+ (modules test_locked_equal)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)

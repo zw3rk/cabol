@@ -572,6 +572,8 @@ and lower_goal scope (goal : T.goal) bound k =
   match goal with
   | T.G_compare { left; op; right; span } ->
       lower_compare scope (loc_of_span span) span bound left op right k
+  | T.G_equal { left; right; span } ->
+      lower_equal scope (loc_of_span span) span bound left right k
   | T.G_not { inner; span } ->
       Locked_fold.lower_negation scope ~mode:Bool (loc_of_span span) span bound
         ~inner k
@@ -890,13 +892,13 @@ let backend_purpose (program : T.program) =
      [not(G)] succeeds exactly when [G] has no solutions, so a decode
      under negation turns a malformed TxInfo into success.
    - DISQUALIFY (checked on EVERY clause on the decode path, entry and
-     callee alike): any [G_not], [G_aggregate] (count/sum/findall), or
-     [G_compare] goal mentioning the tracked variable anywhere inside
-     it (entry or any callee clause, transitively). Under negation or
-     aggregation the variable is consumed in Count/Fold mode, and a
-     comparison constrains without proving the envelope; a Count-mode
-     fault before the Bool decode would also move an -O0/-O1 named
-     check to an evaluator fault (D2).
+     callee alike): any [G_not], [G_aggregate] (count/sum/findall),
+     [G_compare], or [G_equal] goal mentioning the tracked variable
+     anywhere inside it (entry or any callee clause, transitively).
+     Under negation or aggregation the variable is consumed in
+     Count/Fold mode, and a comparison or equality constrains without
+     proving the envelope; a Count-mode fault before the Bool decode
+     would also move an -O0/-O1 named check to an evaluator fault (D2).
    - SIBLING CALLS (lane 71r3, review r2 B3): EVERY top-level [G_call]
      goal of the clause that passes the tracked variable at ANY argument
      position must decode that position recursively (every callee clause
@@ -907,16 +909,16 @@ let backend_purpose (program : T.program) =
      Bool decode runs, and the same actual passed twice binds two
      callee formals to one value, so each position is tracked under its
      own callee name. Matching is by variable name at each clause
-     boundary (the call-site actual to the callee head variable). There
-     is no unification or equality goal in the typed AST (comparisons
-     are [>=]/[>]/[<=] only, aggregates bind a numeric result), so a
-     second name for the same value cannot arise inside one clause body
-     and exact-name matching covers every intra-body channel, including
-     aggregate value/result binders and negation interiors at any depth;
-     across the call boundary aliasing IS expressible (one actual at two
-     positions), and the per-position rule above covers it. A callee
-     with no clauses fails the decode check: the walk stays whenever
-     unsure.
+     boundary (the call-site actual to the callee head variable).
+     Comparisons are [>=]/[>]/[<=] only and aggregates bind a numeric
+     result; the one equality goal ([G_equal]) disqualifies on any
+     mention, so an equality-introduced second name for the tracked
+     value keeps the walk and exact-name matching still covers every
+     intra-body channel, including aggregate value/result binders and
+     negation interiors at any depth; across the call boundary aliasing
+     IS expressible (one actual at two positions), and the per-position
+     rule above covers it. A callee with no clauses fails the decode
+     check: the walk stays whenever unsure.
    - Every other goal form keeps the walk. The matches below are
      exhaustive over [T.goal], so a future goal constructor fails to
      compile here until its author places it on one side.
@@ -955,6 +957,8 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
         acc args
   | T.G_compare { left; right; _ } ->
       txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
+  | T.G_equal { left; right; _ } ->
+      txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
   | T.G_aggregate { inner; value; result; _ } ->
       let acc = txinfo_skip_goal_vars inner acc in
       let acc =
@@ -974,7 +978,7 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
 let txinfo_skip_goal_disqualifies var (goal : T.goal) =
   match goal with
   | T.G_call _ -> false
-  | T.G_not _ | T.G_aggregate _ | T.G_compare _ ->
+  | T.G_not _ | T.G_aggregate _ | T.G_compare _ | T.G_equal _ ->
       List.mem var (txinfo_skip_goal_vars goal [])
 
 (* The argument positions at which one clause-body goal passes the
@@ -991,7 +995,7 @@ let txinfo_skip_call_tracked_positions var (goal : T.goal) =
               Some ((name, arity), index)
           | _ -> None)
         (List.mapi (fun index arg -> (index, arg)) args)
-  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> []
+  | T.G_not _ | T.G_compare _ | T.G_equal _ | T.G_aggregate _ -> []
 
 let txinfo_skip_callee_clauses (program : T.program) name arity =
   let from groups =
@@ -1020,7 +1024,7 @@ let rec txinfo_skip_goal_decodes memo (program : T.program) var
   (* Negated goals never count as decodes: [not(G)] succeeds exactly
      when [G] has no solutions, so a decode under negation accepts a
      malformed TxInfo instead of rejecting it. *)
-  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> false
+  | T.G_not _ | T.G_compare _ | T.G_equal _ | T.G_aggregate _ -> false
 
 and txinfo_skip_calls_decode memo (program : T.program) var
     (body : T.goal list) seen =

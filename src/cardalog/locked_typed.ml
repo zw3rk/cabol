@@ -71,6 +71,13 @@ type goal =
       right : call_arg;
       span : Syntax.span;
     }
+  (* G6 (lane 91): `Left = Right` over one nominal type (bytes,
+     integers), or Data-carried bytes tested against a bytes side. *)
+  | G_equal of {
+      left : call_arg;
+      right : call_arg;
+      span : Syntax.span;
+    }
   | G_aggregate of {
       aggregate : string;
       inner : goal;

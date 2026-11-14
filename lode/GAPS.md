@@ -1,3 +1,23 @@
+## 2026-11-14 CardaLog FAM-1 G6 equality-goal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G6):** the locked surface gains
+  `Left = Right` equality goals (new `=` token; `G_equal` through
+  parse/check/lower/fold). One nominal type tests or binds (bytes,
+  integers); Data-carried bytes test against a bytes side, unwrapping
+  with unBData first and faulting fail-closed on non-bytes Data — the
+  same fault the older route raises (straight builtin, no kind probe).
+  Cross-nominal bytes are E3010 (FAM-2: a quoted string is not a key
+  literal; nominal casts are program-level primitives, G7); two opaque
+  Data sides are E3010 (no older-route twin, no rewrite consumer);
+  two unbound sides are E3009; atoms defer to the lowerer (E3103).
+  Cells in `test/cardalog/test_locked_equal.ml` (34/34: locked
+  bytes/bind/mixed/int tests and UPLC embeds at default and -O1
+  through pinned pluc, shipped FC02 port as the bytes/mixed twin,
+  enrolled FC06 dispatch as the integer twin with identical verdicts,
+  E3009/E3010/E3103 + parse refusals). No library change, so the
+  fingerprint stands. The skip-analysis treats `G_equal` like
+  `G_compare` (mentioning the tracked variable disqualifies).
+
 ## 2026-11-14 CardaLog FAM-1 G4 input-authority equality gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G4):** the locked schema gains

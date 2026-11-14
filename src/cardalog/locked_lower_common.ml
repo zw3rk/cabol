@@ -1841,6 +1841,70 @@ let term_of_literal _scope (span : Builder.span) (loc : Syntax.span)
   | T.A_var _ | T.A_atom _ ->
       lower_error loc "cannot lower: not a ground literal"
 
+(* G6 (lane 91): the `Left = Right` equality goal. One side may be an
+   unbound variable, which the goal binds (Out discipline, via
+   [out_unify]); both sides bound test through the rep primop ([if_eq]
+   picks PEq/PEqualsByteString). A Data side against a bytes side
+   unwraps with unBData first — a non-bytes Data faults in the builtin
+   fail-closed, the same fault the older route raises (G1: straight
+   unBData, no kind probe). Atoms and impossible shapes were refused at
+   check time (E3009/E3010) or defer here (E3103, as in G5). *)
+let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
+    (left : T.call_arg) (right : T.call_arg) k =
+  let atom arg =
+    match arg with
+    | T.A_atom value -> Some value
+    | _ -> None
+  in
+  match (atom left, atom right) with
+  | Some value, _ | _, Some value ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
+  | None, None -> (
+      let ground arg =
+        match arg with
+        | T.A_var name -> (
+            match resolve_binding bound name with
+            | Some resolved -> Ok resolved
+            | None ->
+                lower_error loc
+                  (Printf.sprintf "cannot lower: `%s` is not bound before this goal" name))
+        | T.A_int _ | T.A_string _ -> term_of_literal scope span loc arg
+        | T.A_atom _ | T.A_pkh _ -> assert false
+      in
+      let is_free arg =
+        match arg with
+        | T.A_var name -> (
+            match resolve_binding bound name with None -> true | Some _ -> false)
+        | _ -> false
+      in
+      match (is_free left, is_free right) with
+      | true, _ -> (
+          let* rep, term = ground right in
+          out_unify scope ~mode span loc bound left rep term k)
+      | _, true -> (
+          let* rep, term = ground left in
+          out_unify scope ~mode span loc bound right rep term k)
+      | false, false -> (
+          let* left_rep, left_term = ground left in
+          let* right_rep, right_term = ground right in
+          let test rep lterm rterm =
+            let* then_ = k bound in
+            if_eq scope span rep lterm rterm ~then_
+              ~else_:(fail_term mode span)
+          in
+          match (left_rep, right_rep) with
+          | (RBytes, RBytes) | (RInt, RInt) -> test left_rep left_term right_term
+          | RData, RBytes ->
+              with_prim scope span C.PUnBData [ left_term ] (fun raw ->
+                  test RBytes raw right_term)
+          | RBytes, RData ->
+              with_prim scope span C.PUnBData [ right_term ] (fun raw ->
+                  test RBytes left_term raw)
+          | _ ->
+              lower_error loc
+                "cannot lower: equality needs one rep (the checker refuses cross-rep pairs)"))
+
 (* All variable names read or written by these goals. *)
 let vars_in_goals (goals : T.goal list) : string list =
   let seen = Hashtbl.create 16 in
@@ -1851,6 +1915,9 @@ let vars_in_goals (goals : T.goal list) : string list =
   let rec add_goal = function
     | T.G_call { args; _ } -> List.iter add_arg args
     | T.G_compare { left; right; _ } ->
+        add_arg left;
+        add_arg right
+    | T.G_equal { left; right; _ } ->
         add_arg left;
         add_arg right
     | T.G_aggregate { inner; value; result; _ } ->
@@ -1915,6 +1982,12 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
         { comparison with
           left = rewrite_arg rename comparison.left;
           right = rewrite_arg rename comparison.right;
+        }
+  | T.G_equal equal ->
+      T.G_equal
+        { equal with
+          left = rewrite_arg rename equal.left;
+          right = rewrite_arg rename equal.right;
         }
   | T.G_aggregate aggregate -> (
       let inner = rewrite_goal rename aggregate.inner in

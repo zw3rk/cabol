@@ -264,6 +264,9 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
   | T.G_compare { left; op; right; span } ->
       lower_compare scope ~mode (loc_of_span span) span bound left op right
         (fun bound' -> fk mode bound')
+  | T.G_equal { left; right; span } ->
+      lower_equal scope ~mode (loc_of_span span) span bound left right
+        (fun bound' -> fk mode bound')
   | T.G_not { inner; span } ->
       lower_negation scope ~mode (loc_of_span span) span bound ~inner
         (fun bound' -> fk mode bound')
