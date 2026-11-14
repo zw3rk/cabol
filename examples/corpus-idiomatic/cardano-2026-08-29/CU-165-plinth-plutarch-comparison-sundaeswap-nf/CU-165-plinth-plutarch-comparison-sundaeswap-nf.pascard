@@ -99,14 +99,25 @@ Family CU-165 SundaeSwap NFT - the Plinth-Plutarch comparison's Settings
     host machinery, not policy (A7). No datum is declared: the mint entry
     consumes no datum and reads none; its redeemer argument is unconstrained
     on this surface. The source states no concrete signer, deadline,
-    amount, or hash literal; none is added (A7). *)
-
-
+    amount, or hash literal; none is added (A7).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
 program PlinthPlutarchComparisonSundaeswapNf;
-params Context
-purpose minting
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
 begin
-  require Context.Tx.MintsExactlyOne();
-  require Context.Tx.AuthoritySpent("0000000000000000000000000000000000000000000000000000000000000000", 0);
-  accept
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  accept;
 end.

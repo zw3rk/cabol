@@ -36,6 +36,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/bui
 - No parse/check run by this lane (forbidden by the ask): artifact is accepted-pending-controller-verification, A6 treatment applies.
 
 Lane uncertainties for the reviewer: Parse/check NOT run (lane law; controller verifies). Expectation is route-clean: the body is a strict statement-subset of FC04 (params / purpose minting / MintsExactlyOne / accept), and I verified by reading — never executing — that Mint_one lowers under Minting with no datum legs (v2_teaching_core.ml:707-712; residual_sc_fragment.ml:1793-1797). The purpose choice is a judgment call grounded in the file's docstrings and the spending leg's nil expressibility; a reviewer could instead prefer a CU-019-style spending artifact with a 56-zero placeholder creator — rejected here as fabricating the creator identity. Program name is slug-exact PascalCase (AuctionScal/LotteryScal convention); CU-042 restored 'Scalus', so CardanoFoundationTemplateFactoryScalus is a defensible rename for the controller. Header 'minting/spending' follows CU-008's rendered/dropped order.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-020 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
 
 ## adabasic
 

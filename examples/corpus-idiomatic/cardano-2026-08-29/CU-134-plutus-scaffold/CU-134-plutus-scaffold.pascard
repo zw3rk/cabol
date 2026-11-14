@@ -70,13 +70,24 @@ Family CU-134 plutus scaffold: mlabs-haskell/the-plutus-scaffold's
     is undeclarable — sha3_256 is a non-evidenced hash family (PAS-13) and
     both the parameter hash and the redeemer-carried plaintext password
     have no surface form. The source has no signers, deadlines, outputs,
-    or datum; none is added. *)
-
-
+    or datum; none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
 program PlutusScaffold;
-params Context
-purpose minting
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
 begin
-  require Context.Tx.MintsExactlyOne();
-  accept
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept;
 end.

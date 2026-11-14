@@ -23,6 +23,8 @@
   before `purpose minting` — the v3+mint-forms composition is not a grammar combination;
   the body now matches the accepted CU-020/CU-137 minting shell verbatim. Lane require lines unchanged;
   re-parsed clean. Recorded here and in the coverage row; senior reviewers re-review the final bytes.
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-5.json CU-108: BASE-vs-HEAD agree (pinned pluc, default and -O1, 10 contexts).
 
 ## adabasic
 

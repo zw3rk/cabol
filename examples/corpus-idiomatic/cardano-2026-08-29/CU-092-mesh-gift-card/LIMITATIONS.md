@@ -27,6 +27,7 @@ Lane uncertainties for the reviewer: Three items flagged for the controller/revi
 - net acceptance relation (stated in header per PAS-19): Mint strictly stronger (fail-closed via the nobody signature — the PasCard fail-closed idiom — where the source accepts correctly-named mints); Burn strictly stronger (fail-closed vs exact -1 named burn); redeem unmapped
 
 Lane uncertainties for the reviewer: Parse gate not run: the ask forbids running parsers/builds; surface conformance rests on byte-level form copying from recorded precedents (CU-052 shell-2 minting case dispatch, CU-201 AuthoritySpent/MintsExactlyOne under minting, PAS-17(2)/PAS-06 punctuation) — the controller's parse gate is the actual check. MintsExactlyOne semantics are grounded in residual_sc_fragment.mli:131-160 and CU-201's accepted mapping, not by executing the route. The 64-zero placeholder tx id should satisfy the route's 64-hex authority decoder (CU-201's header records that decoder requirement) but decoding was not exercised. The mint-over-spend subject choice is disclosed per PAS-20 for controller reconciliation; no sibling-language CU-092 artifact exists yet.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-5.json CU-092 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## adabasic
 
