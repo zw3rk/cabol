@@ -130,8 +130,14 @@ let rec takes_nonreader_maybe_path = function
   | Cps_ast.THalt term -> takes_nonreader_maybe_path term
   | _ -> false
 
+(* Lane 95 r2 N2: the list-case-first dispatch compares the tag in
+   each arm (two PEq nodes in both trees) and proves the Just tail
+   with one null test, so the ignorer tree carries the same two null
+   tests as the reader's explicit arity walk (fields-empty plus
+   tail-empty vs the walk's two position tests): no PNullList delta
+   to add back for readers. *)
 let maybe_dispatch_extra = function
-  | Cps_ast.PEq | Cps_ast.PNullList -> 1
+  | Cps_ast.PEq -> 1
   | _ -> 0
 
 let count_user_primop primop body =
@@ -5711,14 +5717,15 @@ let test_v3_preamble_primop_baseline _ =
      (2 steps + the end-of-list test), so no short or long list
      reaches a TailList fault. Lane 95 adds the datum-ignoring
      Maybe dispatch to the measured (non-reader FILLER) baseline: one
-     more tag compare (Nothing vs Just, +1 PEq) and the Nothing
-     arity-0 proof (+1 PNullList end-of-list test); the Just arity-1
-     walk is unchanged. *)
+     more tag compare (Nothing vs Just, +1 PEq). Lane 95 r2 N2
+     reshapes the dispatch list-case-first: fields-empty plus
+     tail-empty (2 PNullList, same as the reader's explicit arity
+     walk), one fewer null test than the tag-first shape's 3. *)
   assert_equal ~printer:string_of_int
     ~msg:"V3 preamble equality checks" 13
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble null checks" 30
+    ~msg:"V3 preamble null checks" 29
     (v3_preamble_primop_count Cps_ast.PNullList);
   let bounded_shape =
     Str.global_replace
@@ -5736,11 +5743,11 @@ let test_v3_preamble_primop_baseline _ =
   with
   | Ok prog ->
       let body = (Transform.transform_program prog).body in
-      (* Same +3 as the baseline pin above (and the lane-95 +1, also
-         shape-independent): the preamble validates the outer
-         ScriptContext rather than the declared fields. *)
+      (* Same count as the baseline pin above (and the lane-95
+         dispatch, also shape-independent): the preamble validates
+         the outer ScriptContext rather than the declared fields. *)
       assert_equal ~printer:string_of_int
-        ~msg:"V3 preamble is independent of the declared context shape" 30
+        ~msg:"V3 preamble is independent of the declared context shape" 29
         (count_primop Cps_ast.PNullList body)
   | Error err ->
       assert_failure

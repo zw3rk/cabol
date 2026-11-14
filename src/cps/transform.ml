@@ -10288,11 +10288,17 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     || !(ctx.datum_presence_probed)
   in
   (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING
-     program. Just keeps the arity-1 proof (binding nothing: the body
-     cannot name the payload) and Nothing takes the arity-0 proof; any
-     other Data kind, tag, or arity rejects exactly as the reader's
-     Just check — same [`User] D2/policy gating (kind probe, tag
-     compare, arity walks) and the same error texts. The body is bound
+     program. List-case-first (lane 95 r2 N2): the fields list
+     decides the arm, the tag is compared inside each arm, and the
+     Just tail is proven empty with one null test instead of a second
+     full arity walk — one fields projection instead of two, one fewer
+     null test than the tag-first shape. Any other Data kind, tag, or
+     arity rejects exactly as the reader's Just check — same [`User]
+     D2/policy gating (kind probe, tag compares) and the same error
+     texts: empty fields with a non-Nothing tag is the tag error; a
+     singleton with a non-Just tag names the Nothing-arity rule (the
+     value is neither a valid Just nor a valid Nothing, as before);
+     a longer tail names the Just-arity rule. The body is bound
      once under a unit-parameter join continuation entered from both
      accept branches, so the CPS tree (and every structural count over
      it) holds the body once: the CardaLog purpose-gate join
@@ -10309,25 +10315,30 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     let join_k = fresh_var "shared_k_l95_maybe_join" in
     let join_u = fresh_var "v3_maybe_join_unit" in
     let enter_join = TContApp (join_k, [ mk_value VUnit ]) in
-    let is_just = fresh_var "v3_shape_maybe_tag_equal" in
-    let is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
+    let fields_empty = fresh_var "v3_maybe_fields_empty" in
+    let tail_var = fresh_var "v3_maybe_fields_tail" in
+    let tail_empty = fresh_var "v3_maybe_tail_empty" in
+    let tag_is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
+    let tag_is_just = fresh_var "v3_shape_maybe_tag_equal" in
     let dispatch =
-      bind_primop PEq [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
-        is_just
-        (TIf (TVar is_just,
-          bind_primop PSndPair [TVar pair_var] fields_var
-            (bind_fields ~ledger:false ~family:`Payload
-               ~from_var:fields_var ~expected:1 ~fields:[]
-               ~reject:"S-02A: invalid Spending Just arity" enter_join),
-          bind_primop PEq
-            [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)] is_nothing
-            (TIf (TVar is_nothing,
-              bind_primop PSndPair [TVar pair_var] fields_var
-                (bind_fields ~ledger:false ~family:`Payload
-                   ~from_var:fields_var ~expected:0 ~fields:[]
-                   ~reject:"S-02A: invalid Spending Nothing arity"
-                   enter_join),
-              TError tag_error))))
+      bind_primop PSndPair [TVar pair_var] fields_var
+        (bind_primop PNullList [TVar fields_var] fields_empty
+           (TIf (TVar fields_empty,
+              bind_primop PEq
+                [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)]
+                tag_is_nothing
+                (TIf (TVar tag_is_nothing, enter_join,
+                   TError tag_error)),
+              bind_primop PTailList [TVar fields_var] tail_var
+                (bind_primop PNullList [TVar tail_var] tail_empty
+                   (TIf (TVar tail_empty,
+                      bind_primop PEq
+                        [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
+                        tag_is_just
+                        (TIf (TVar tag_is_just, enter_join,
+                           TError
+                             "S-02A: invalid Spending Nothing arity")),
+                      TError "S-02A: invalid Spending Just arity"))))))
     in
     let opened =
       if check_kind then
