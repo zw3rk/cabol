@@ -72,7 +72,7 @@ let repoint mode acc fail =
   match mode with
   | Bool -> Bool
   | Fold fold -> Fold { fold with acc; fail }
-  | Count _ -> Count { acc; fail }
+  | Count count -> Count { count with acc; fail }
 
 let mk_nil_data scope (span : Builder.span) =
   with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
@@ -633,15 +633,19 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
               (fun bound1 ->
                 let row_fail = recurse_with seen_in rowkey_in in
                 let mode_row = repoint mode seen_in row_fail in
-                encode_seen_key scope span elem_rep element (fun row_data ->
-                    with_prim scope span C.PMkCons
-                      [ row_data; rowkey_in ]
-                      (fun rowkey' ->
-                        let row_leaf bound' seen' rowkey' =
-                          let* seen'' = clause_leaf bound' seen' rowkey' in
-                          Ok (recurse_with seen'' rowkey_in)
-                        in
-                        rest bound1 mode_row seen_in rowkey' row_leaf)))))
+                let row_leaf bound' seen' rowkey' =
+                  let* seen'' = clause_leaf bound' seen' rowkey' in
+                  Ok (recurse_with seen'' rowkey_in)
+                in
+                match mode with
+                | Count { no_rowkey = true; _ } ->
+                    rest bound1 mode_row seen_in rowkey_in row_leaf
+                | _ ->
+                    encode_seen_key scope span elem_rep element (fun row_data ->
+                        with_prim scope span C.PMkCons
+                          [ row_data; rowkey_in ]
+                          (fun rowkey' ->
+                            rest bound1 mode_row seen_in rowkey' row_leaf)))))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -679,27 +683,32 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
                       let* seen'' = clause_leaf bound' seen' rowkey' in
                       Ok (recurse_with seen'' rowkey_in)
                     in
-                    encode_seen_key scope span key_rep key_term (fun key_data ->
-                        encode_seen_key scope span val_rep val_term
-                          (fun val_data ->
-                            with_prim scope span C.PMkNilData
-                              [ Builder.unit span ] (fun nil ->
-                                with_prim scope span C.PMkCons
-                                  [ val_data; nil ] (fun tail ->
+                    match mode with
+                    | Count { no_rowkey = true; _ } ->
+                        rest bound2 mode_row seen_in rowkey_in row_leaf
+                    | _ ->
+                        encode_seen_key scope span key_rep key_term
+                          (fun key_data ->
+                            encode_seen_key scope span val_rep val_term
+                              (fun val_data ->
+                                with_prim scope span C.PMkNilData
+                                  [ Builder.unit span ] (fun nil ->
                                     with_prim scope span C.PMkCons
-                                      [ key_data; tail ]
-                                      (fun fields ->
-                                        with_prim scope span C.PConstrData
-                                          [
-                                            Builder.integer span Z.zero;
-                                            fields;
-                                          ]
-                                          (fun row_data ->
-                                            with_prim scope span C.PMkCons
-                                              [ row_data; rowkey_in ]
-                                              (fun rowkey' ->
-                                                rest bound2 mode_row seen_in
-                                                  rowkey' row_leaf)))))))))))
+                                      [ val_data; nil ] (fun tail ->
+                                        with_prim scope span C.PMkCons
+                                          [ key_data; tail ]
+                                          (fun fields ->
+                                            with_prim scope span C.PConstrData
+                                              [
+                                                Builder.integer span Z.zero;
+                                                fields;
+                                              ]
+                                              (fun row_data ->
+                                                with_prim scope span C.PMkCons
+                                                  [ row_data; rowkey_in ]
+                                                  (fun rowkey' ->
+                                                    rest bound2 mode_row
+                                                      seen_in rowkey' row_leaf)))))))))))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -1317,8 +1326,16 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
             | Key_marker -> Ok (Builder.integer span Z.zero)
             | Key_derived | Key_direct -> mk_nil_data scope span
           in
-          let* rowkey0 = mk_nil_data scope span in
-          let mode0 = Count { acc = seen0; fail = seen0 } in
+          (* Marker folds never read the rowkey: thread a unit through
+             instead of building row identities no leaf consumes. *)
+          let no_rowkey =
+            match key with Key_marker -> true | _ -> false
+          in
+          let* rowkey0 =
+            if no_rowkey then Ok (Builder.unit span)
+            else mk_nil_data scope span
+          in
+          let mode0 = Count { acc = seen0; fail = seen0; no_rowkey } in
           let leaf bound1 seen rowkey =
             count_leaf scope span loc bound key args bound1 seen rowkey
           in
@@ -1416,7 +1433,7 @@ and lower_negation scope ~mode (span : Builder.span)
         | Some count -> Ok (Builder.integer span count)
         | None ->
             let zero = Builder.integer span Z.zero in
-            let mode0 = Count { acc = zero; fail = zero } in
+            let mode0 = Count { acc = zero; fail = zero; no_rowkey = true } in
             let leaf _bound1 seen _rowkey =
               with_prim scope span C.PAdd
                 [ seen; Builder.integer span Z.one ]
@@ -1425,7 +1442,8 @@ and lower_negation scope ~mode (span : Builder.span)
             let inner_goal =
               T.G_call { name; arity; args; kind; span = inner_span }
             in
-            let* rowkey0 = mk_nil_data scope span in
+            (* The emptiness counter never reads the rowkey. *)
+            let rowkey0 = Builder.unit span in
             enum_goals scope [ inner_goal ] bound mode0 zero rowkey0 leaf
       in
       let n = fresh_src scope "neg" in

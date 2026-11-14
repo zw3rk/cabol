@@ -193,7 +193,12 @@ let true_term (span : Builder.span) = Builder.bool span true
    keeps that equality, so an ordinary later miss still returns every
    row already counted. [with_fail] is the only override: the validity
    endpoint fold points a well-formed miss at the next clause. A
-   malformed closure is an error term and does not take that miss. *)
+   malformed closure is an error term and does not take that miss.
+   A count fold whose leaf never reads the rowkey (the integer counter
+   and the emptiness counter: no identity, no membership test) sets
+   [no_rowkey]: the walks thread the rowkey through untouched instead
+   of consing row identities onto it, and the fold entry needs no
+   rowkey value. *)
 type mode =
   | Bool
   | Fold of {
@@ -204,6 +209,7 @@ type mode =
   | Count of {
       acc : C.term;
       fail : C.term;
+      no_rowkey : bool;
     }
 
 let fail_term mode (span : Builder.span) =
@@ -222,7 +228,7 @@ let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
   | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
-  | Count _ -> Ok (Count { acc; fail = acc })
+  | Count count -> Ok (Count { count with acc; fail = acc })
 
 let with_fail mode fail =
   match mode with
