@@ -1033,6 +1033,91 @@ history: the negative importability pins in
 `test_adabasic_installed_api.ml` (the boundary that proves they stay
 gone) and historical review docs. No code change.
 
+### DEBT-ABAS-FUSED-SIGNER-WALK: fusing signer validation into the membership walk (possible future cost item, 2026-11-13)
+
+Idea (lane 83 item 5, commit `a5b4b9e3d`, reverted by controller ruling
+on review r1 `lode/critical-review/adabasic-sweep/REVIEW.md`, REVISE):
+`with_signers` bound the decoded signatories without the standalone
+per-element validation walk; `lower_signer_present` validated each
+element (Data kind probe under the same fault-guard/D2 gates, unBData,
+28-byte keyhash length with the same explicit rejects) and threaded a
+matched flag through the same pass — one list walk instead of two.
+Measured saving on the 12-case survey: locked-fc01 vesting_claim
+-1,328.97 lovelace at default / -219.76 at -O1; 11/12 artifacts
+byte-identical at both levels.
+
+Review counterexamples any revival must fix (B1/B2/B3):
+
+1. B1 — skipped validation: the fused walk runs only when a membership
+   call executes, so a membership in an untaken branch (`branch.abas`,
+   `or.abas`, `any-branch.abas`: `IF Ctx.ValidityStart >= D.Deadline`
+   takes ACCEPT while `REQUIRE D.Beneficiary IN Ctx.Signers` sits in the
+   dead branch) skips element validation entirely — malformed
+   signatories (bad bytes lengths 0/27/29, all four non-bytes Data kinds
+   before/after/between matches) accept where BASE rejects. A revival
+   must keep eager validation of every element whenever BASE validates,
+   on every accepting path. Also flips rejection kind on combined
+   faults (29-byte signer after a match + bad validity range: BASE's
+   explicit key-hash rejection becomes an evaluator fault at default).
+2. B2 — strengthened `--unchecked`: the fused membership always
+   length-checks and walks the full suffix, ignoring the
+   ledger-context/txinfo-arity suppression that previously bypassed
+   validation — BASE successes under `--unchecked=ledger-context` /
+   `txinfo-arity` become rejections. A revival must keep each
+   `--unchecked` policy's accept set exactly.
+3. B3 — higher fees on accepting rows: +49.1 (locked, 14 signers, match
+   first, default), +58.7 (O1), +673.5 (two membership checks, 1
+   signer, default), +1,323.7 (ledger-context off), +1,957.2/+4,096.7
+   (32 signers, first match, default/O1). Repeated membership calls
+   repeat validation BASE did once, and the tail keeps walking after a
+   match.
+
+Revival gate: eager validation on every BASE-validated path, exact
+`--unchecked` accept sets, no fee rise on any accepting row, and the
+reviewer's full differential matrix green.
+
+### DEBT-ABAS-LD-A2-RESIDUAL: pre-existing check-0 / compile-refuse gaps (2026-11-14)
+
+Recorded for lane 89 r3 (review r2 Q2; unchanged by the lane — byte- and
+verdict-identical on BASE and HEAD). The LD-A2 post-pass
+(`Basic_purpose_read.refuse_unlowered`) deliberately does not close
+these: each needs its route's own lowering or a new check rule, and the
+name work (R2-B3) must not change what compiles. None is name-dependent
+(the r3 name matrix agrees on every name here).
+
+1. `PARAMETER` + `SPENDING CONTEXT Ctx` + `ACCEPT`: check 0, compile
+   refuses `ABAS-LOWER` + `ABAS-CTX-CORE` (the parameter-aware CONTEXT
+   route binds sidecar values; a bare `ACCEPT` with declared-but-unvalued
+   parameters has no lowering).
+2. `MINTING CONTEXT Ctx` + `REQUIRE TRANSACTION_SIGNED_BY(k)`: check 0,
+   compile refuses `ABAS-LOWER` + `ABAS-E2402` (the shape the lowering
+   phase pins as its own diagnostic; a signer leg never enrolls under
+   MINTING).
+3. The five SPC `ABAS-CTX-CORE` gaps (SPENDING with CONTEXT; the general
+   route declines, the context route has no reader): the check passes
+   and compile refuses with the construct's position —
+   `TRANSACTION_SIGNED_BY(PaymentKeyHash(...))`,
+   `VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(...), n)`, a FUNCTION
+   returning a key, and the `validity_after` / `validity_at_or_after` /
+   `bool_combo` matrix shapes.
+4. `REQUIRE Ctx.Redeemer IN Ctx.Signers` together with
+   `REQUIRE Ctx.ValidityStart >= Ctx.Redeemer`: each view is well-typed
+   in its own position, so the combination compiles — but it always
+   faults at runtime (raw `unBData` and `unIData` on the same value). A
+   check-time refusal naming the clash would be friendlier; until then
+   the fault is fail-closed, never a wrong verdict.
+5. Parameterized no-CONTEXT SPENDING bodies owned by no plan (review r3
+   Q1; pre-existing on BASE and r2/r3 HEAD, every name including `V`):
+   `PARAMETER X AS Integer` + `REJECT "no"`, and
+   `PARAMETER K AS PaymentKeyHash` +
+   `REQUIRE TRANSACTION_SIGNED_BY(K)` + `REQUIRE 1 = 1` + `ACCEPT`, are
+   check 0 while compile refuses `ABAS-LOWER` + `ABAS-E2401` at the
+   first statement (`basic_purpose_read.ml` assumes the Claim/Cancel/
+   Refund/arithmetic plans and the factory hint own every other
+   parameterized shape). Preferred later fix: check emits the factory
+   hint there, so `adabasic check` never passes a program `compile`
+   refuses for any name.
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions
@@ -1522,6 +1607,18 @@ in ANSI bold without the quotes and the text does not match. With
 `OCAML_COLOR=never` in the test's child environment, or strip ANSI
 sequences before matching. The assertion itself stays.
 
+**RESOLVED 2026-11-13 (lane 83, item 2).** Both halves of the fix direction
+were already in the harness (commits `070c99b32`, `4c835880f`) and are now
+verified, not just present: every child compiler command carries
+`OCAML_COLOR=never` in its own command string (never `putenv`, which would
+trip OUnit's environment check) and every captured stream passes through
+`strip_ansi`; all exact-match pins are unchanged. Proof: the full
+`adabasic-installed-api` suite (34 tests) passes with `OCAML_COLOR=always`
+and `TERM=xterm-256color` in the parent environment, and raw
+`OCAML_COLOR=always` output was shown to exhibit exactly the reported
+failure mode (bold without quotes: `Error: Unbound module Cabol_adabasic…`
+does not match the pinned `Error: Unbound module "Cabol_adabasic…"`).
+
 ## Default-O3 lane: follow-ups (2026-10-17)
 
 ### DEBT-O3-COMPILE-LATENCY: O3 compiler latency is ~8x O1 on the example corpus
@@ -1610,14 +1707,21 @@ location/code prefix twice. Pre-existing; out of the batch charter.
 Fix direction: keep the structured fields and make the message the bare
 message, then re-pin the AdaBasic diagnostic tests.
 
-### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
 `Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
-with `position = { line; column }` — no filename — and
+with `position = { line; column }` — no filename — and the bare
 `string_of_parse_error` renders `karda syntax <span>: <message>`, so a
 syntax diagnostic never names its file. Pre-existing; out of the batch
-charter. Fix direction: thread the filename through `parse`/`error`
-into the span and printer, then re-pin the Karda diagnostic tests.
+charter. Lane 84 item 4 briefly prefixed the compiling file onto the
+public legacy `Invalid_argument` texts, but gate r88 pinned the exact
+installed-API text as a contract (`test_fl_w2_installed_client`
+"api compat client"): the prefix is reverted, and the legacy strings
+keep their historical unprefixed rendering on every public route.
+Filenames remain available in the structured `compile_located`
+diagnostics and the pre-existing `Typed.Refuse` G2 rendering.
+Fix direction: thread the filename through `parse`/`error` into the
+span and printer, then re-pin the Karda diagnostic tests.
 
 ### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
 
@@ -3218,6 +3322,23 @@ cycle guard, mirroring the lane-71 `txinfo_skip_*` analysis
 behavior): roughly 100 lines in the verdict-critical path plus its own
 verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
 that rule; until then the head check stays.
+
+Follow-up (lane 85, 2026-11-13): re-verified at HEAD, no code change.
+The narrow probe (`head SI variable + body spending_outref narrow`) still
+measures exactly 327 flat bytes at default / 984 at -O1 with both walks
+present. Fresh re-runs of the lane-77 probe sets against this HEAD give
+58/58 verdict-identical cells vs review-r4 PRE and 90/90 vs the
+review-r5 adversarial PRE contract (the only deltas vs the recorded
+r4/r5 HEAD snapshots are the intended post-snapshot fixes: the r6 B1
+same-value repair on gate-datum and the r5 whole-helper repair, both
+pinned in `test_locked_purpose.ml`). Per-site D2 equivalence holds, but
+verdict identity still needs first-goal dominance plus the recursive
+every-path narrow proof (a pre-narrow failing goal changes the reject
+kind; a narrow under `not`/`count`/`sum` accepts-or-filters a malformed
+SI instead of rejecting — the B1 episode showed this flip class with 36
+accept-regressions). ~100 lines in the verdict-critical lowering plus
+proof matrix for +5B/+44B on a rare shape is not cheap, so the head
+check stays per the order's fallback.
 
 ### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
 

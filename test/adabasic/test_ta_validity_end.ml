@@ -460,7 +460,8 @@ let test_mixed_signer_and_fence _ =
 let test_signer_keyhash_literal _ =
   let src =
     source
-      [ "TRANSACTION_SIGNED_BY(\"" ^ owner_hex ^ "\")"; fence_line "<=" ]
+      [ "TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ owner_hex ^ "\"))";
+        fence_line "<=" ]
   in
   let arts = compile_artifacts ~label:"ve-signer-lit" src in
   assert_accept ~label:"literal owner signs" arts
@@ -578,13 +579,15 @@ let test_wrapped_signer_only_keeps_base_route _ =
     (mk_ctx [ other_party ])
 
 let test_wrapped_keyhash_signer_only_rejects_as_base _ =
-  (* A keyhash-literal signer in a signer-only body was refused at base by
-     the CONTEXT residual's lower_require (non-Name signer); the lane must
-     not adopt it (round-2 F1). *)
+  (* A keyhash-constructor signer in a signer-only body is refused at
+     base by the CONTEXT residual's lower_require (non-Name signer); the
+     lane must not adopt it (round-2 F1). A plain string literal never
+     reaches lowering: check refuses it as ABAS-E2316. *)
   assert_refused_with
     ~needle:"TRANSACTION_SIGNED_BY must name a visible binding"
     ~label:"wrapped keyhash signer-only"
-    (source [ "TRANSACTION_SIGNED_BY(\"" ^ owner_hex ^ "\")" ])
+    (source
+       [ "TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ owner_hex ^ "\"))" ])
 
 let test_fence_only_ignores_signatories _ =
   (* A fence-only policy reads no signatories: an empty list accepts a

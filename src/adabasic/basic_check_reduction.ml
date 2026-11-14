@@ -124,10 +124,13 @@ let check ~check_expr ~(functions : function_environment)
                     let body_assigned =
                       String_set.add (key name.spelling) assigned
                     in
+                    (* LD-A4 (lane 89): ELSE is optional. An omitted ELSE is
+                       the same skip the explicit ELSE REQUIRE TRUE filler
+                       used to spell; both check to the same reduction. *)
                     (match then_block.items, else_block.items with
             | [ Statement sum_statement ],
-                       [ Statement
-                           { node = Require { node = Boolean true; _ }; _ } ] ->
+                       ([] | [ Statement
+                           { node = Require { node = Boolean true; _ }; _ } ]) ->
                          (match
                             check_sum ~check_expr ~environment:body_environment
                               ~assigned:body_assigned ~output_binding if_span
@@ -199,7 +202,7 @@ let check ~check_expr ~(functions : function_environment)
                                           "live filter must be OUTPUT_PAID_TO(Output, parameter)")))
                      | _ ->
                          unsupported if_span
-                           "live output loop body must be IF ... THEN SUM ... ELSE REQUIRE TRUE")
+                           "live output loop body must be IF ... THEN SUM ... END IF")
                 | _ ->
                     unsupported source.span
                       "live output loop body shape changed during checking")

@@ -231,6 +231,19 @@ val compile_mint_route_with :
 val normalize_source_keyhash :
   line:int -> string -> (string, string * int) result
 
+(** {2 Strict source-literal keyhash (FAM-2)}
+
+    The FAM-2 key-hash discipline for AdaBasic key slots: only a
+    56-hex-character literal is a key (decoded to its 28 bytes). A bare
+    label, a quoted short string, or any other non-56-hex spelling is a
+    located refusal naming [what] (the leg that wants the key) — it is
+    never kept as raw bytes. A 56-character non-hex literal is refused as
+    a mangled keyhash. Unlike [normalize_source_keyhash], which the other
+    family languages keep using for their teaching-name passthrough, this
+    entry point is opt-in per call site. *)
+val normalize_source_keyhash_strict :
+  line:int -> what:string -> string -> (string, string * int) result
+
 (** {2 Source-literal TxId parity}
 
     A 64-hex-character source literal is a real transaction id: hex-decode

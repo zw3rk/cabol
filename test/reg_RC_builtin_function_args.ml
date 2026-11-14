@@ -2,7 +2,7 @@
     at the semantic check, and every subcommand running the CPS
     transform must report the same located diagnostic.
 
-    a. FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE) (wrong order) compiled;
+    a. FUNCTION INTEGER-TO-BYTESTRING(WS-N, 8, TRUE) (wrong order) compiled;
        the order is (big-endian flag, width, value). Arity and argument
        kinds are checked table-driven (TYPE007).
     b. FUNCTION INTEGER-TO-STRING parsed and died late with
@@ -16,7 +16,7 @@
        syntax-only.
 
     Pre-fix behavior (base 1d2a7b4ca):
-    - compile of the wrong-order INTEGER-TO-BYTES exits 0 (artifact);
+    - compile of the wrong-order INTEGER-TO-BYTESTRING exits 0 (artifact);
     - compile of INTEGER-TO-STRING exits 1 with the BE-CODEGEN line;
     - cps of the unknown CALL exits 2 with
       "Fatal error: exception Cabol_cps.Transform_error.Error(_)".
@@ -30,7 +30,7 @@
     BLS positions use native G1/G2/MlResult kinds; both AND/OR sides
     and every nested call are checked; every diagnostic points at the
     offending call via program.function_call_spans. The wrong-order
-    INTEGER-TO-BYTES(WS-N, 8, TRUE) is still refused — now at argument
+    INTEGER-TO-BYTESTRING(WS-N, 8, TRUE) is still refused — now at argument
     3 (Boolean literal where an integer is expected); arguments 1-2
     pass because WS-N is UNKNOWN and 8 is an integer. *)
 
@@ -85,12 +85,12 @@ END CONTRACT reg-rc-builtin.
     target body
 
 let wrong_order =
-  program "MOVE FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE) TO WS-X."
+  program "MOVE FUNCTION INTEGER-TO-BYTESTRING(WS-N, 8, TRUE) TO WS-X."
 
 let right_order =
-  program "MOVE FUNCTION INTEGER-TO-BYTES(TRUE, 8, WS-N) TO WS-X."
+  program "MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8, WS-N) TO WS-X."
 
-let bad_arity = program "MOVE FUNCTION INTEGER-TO-BYTES(TRUE, 8) TO WS-X."
+let bad_arity = program "MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 8) TO WS-X."
 
 let unmapped = program "MOVE FUNCTION INTEGER-TO-STRING(WS-N) TO WS-X."
 
@@ -107,7 +107,7 @@ let test_wrong_order_refused _ =
   assert_equal ~msg:"exactly one TYPE007 diagnostic" 1 (List.length issues);
   let issue = List.hd issues in
   assert_equal ~msg:"exact diagnostic text"
-    "FUNCTION INTEGER-TO-BYTES: argument 3 must be an integer, but found \
+    "FUNCTION INTEGER-TO-BYTESTRING: argument 3 must be an integer, but found \
      a Boolean literal"
     issue.Type_checker.w_message;
   assert_bool "diagnostic is located" (issue.Type_checker.w_loc.line_start >= 12)
@@ -231,7 +231,7 @@ let test_cli_compile_wrong_order _ =
   let status, _, err = run_cli [ "compile"; "-O"; "1" ] wrong_order in
   assert_bool ("compile must refuse the wrong order: " ^ err) (status <> 0);
   assert_bool ("compile names the function: " ^ err)
-    (contains err "INTEGER-TO-BYTES")
+    (contains err "INTEGER-TO-BYTESTRING")
 
 let test_cli_compile_unmapped _ =
   let status, _, err = run_cli [ "compile"; "-O"; "1" ] unmapped in
@@ -328,18 +328,18 @@ let assert_first_type ~code ~line ~col ~message source =
    is an 88 condition name. All UNKNOWN, all pass. *)
 let r2_bool_variable =
   review_program
-    "MOVE TRUE TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTES(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
+    "MOVE TRUE TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTESTRING(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
 
 let r2_bool_result_variable =
   review_program
-    "MOVE FUNCTION EQ-INTEGER(1, 1) TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTES(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
+    "MOVE FUNCTION EQ-INTEGER(1, 1) TO WS-B.\n        MOVE FUNCTION INTEGER-TO-BYTESTRING(WS-B, 1, WS-N) TO WS-X.\n        GOBACK RETURNING WS-X."
 
 let r2_bool_value =
-  review_program "GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(TRUE, 1, WS-N)."
+  review_program "GOBACK RETURNING FUNCTION INTEGER-TO-BYTESTRING(TRUE, 1, WS-N)."
 
 let r2_bool_88 =
   review_program_88
-    "SET WS-YES TO TRUE.\n        GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(WS-YES, 1, 42)."
+    "SET WS-YES TO TRUE.\n        GOBACK RETURNING FUNCTION INTEGER-TO-BYTESTRING(WS-YES, 1, 42)."
 
 let test_r2_bool_variable _ =
   assert_no_type_issues ~explain:"bool-variable" r2_bool_variable
@@ -423,7 +423,7 @@ let r2_int_literal_nested =
 
 let r2_bool_nested_wrong =
   review_program
-    "GOBACK RETURNING FUNCTION INTEGER-TO-BYTES(FUNCTION ADD-INTEGER(1, 1), 1, 42)."
+    "GOBACK RETURNING FUNCTION INTEGER-TO-BYTESTRING(FUNCTION ADD-INTEGER(1, 1), 1, 42)."
 
 let test_r2_nested_kind _ =
   assert_first_type ~code:"TYPE007" ~line:18 ~col:25
@@ -442,7 +442,7 @@ let test_r2_int_literal_nested _ =
 let test_r2_bool_nested_wrong _ =
   assert_first_type ~code:"TYPE007" ~line:18 ~col:25
     ~message:
-      "FUNCTION INTEGER-TO-BYTES: argument 1 must be a Boolean, but \
+      "FUNCTION INTEGER-TO-BYTESTRING: argument 1 must be a Boolean, but \
        found the integer result of FUNCTION ADD-INTEGER"
     r2_bool_nested_wrong
 
@@ -450,12 +450,12 @@ let test_r2_bool_nested_wrong _ =
    also across lines: the inner call sits at line 19, column 4. *)
 let r2_location_nested =
   review_program
-    "GOBACK RETURNING FUNCTION SHA-256(\n    FUNCTION INTEGER-TO-BYTES(42, 8, TRUE))."
+    "GOBACK RETURNING FUNCTION SHA-256(\n    FUNCTION INTEGER-TO-BYTESTRING(42, 8, TRUE))."
 
 let test_r2_location_nested _ =
   assert_first_type ~code:"TYPE007" ~line:19 ~col:4
     ~message:
-      "FUNCTION INTEGER-TO-BYTES: argument 1 must be a Boolean, but \
+      "FUNCTION INTEGER-TO-BYTESTRING: argument 1 must be a Boolean, but \
        found an integer literal"
     r2_location_nested
 
@@ -526,11 +526,11 @@ let test_r4_value_asset_arity _ =
    identity, not structural equality). *)
 let r3_duplicate_args =
   review_program
-    "GOBACK RETURNING FUNCTION APPEND-BYTES(\n    FUNCTION SHA-256(42),\n    FUNCTION SHA-256(42))."
+    "GOBACK RETURNING FUNCTION APPEND-BYTESTRING(\n    FUNCTION SHA-256(42),\n    FUNCTION SHA-256(42))."
 
 let r3_duplicate_args_line =
   review_program
-    "GOBACK RETURNING FUNCTION APPEND-BYTES(FUNCTION SHA-256(42), FUNCTION SHA-256(42))."
+    "GOBACK RETURNING FUNCTION APPEND-BYTESTRING(FUNCTION SHA-256(42), FUNCTION SHA-256(42))."
 
 let r3_duplicate_stmts =
   review_program
@@ -566,7 +566,7 @@ let test_r3_duplicate_args _ =
     ~message:sha_int_message r3_duplicate_args
 
 let test_r3_duplicate_args_line _ =
-  assert_two_types ~code:"TYPE007" ~line1:18 ~col1:47 ~line2:18 ~col2:69
+  assert_two_types ~code:"TYPE007" ~line1:18 ~col1:52 ~line2:18 ~col2:74
     ~message:sha_int_message r3_duplicate_args_line
 
 let test_r3_duplicate_stmts _ =

@@ -419,14 +419,19 @@ diagnostics.
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
-  rows; breaking.
-  PasCard status 2026-11-13 (lane l88): rule adopted and enforced — the
-  product route compiles only the locked surface; canonical_v2, the
-  Menhir script-record route and the legacy route refuse with a located
-  retirement diagnostic naming the locked form. Legacy parsers ship for
-  regression tests only. 59/163 tracked older-route programs rewritten to
-  the locked surface with verdict-pair agreement; the remaining ~102 wait
-  on controller per-program picks (lane l88 report, DECISIONS NEEDED).
+  rows; breaking. AdaBasic lane l89: retirement implemented but GATED OFF
+  pending forward parity (FAM-1 parity rule, user decision 2026-11-13):
+  `Residual_sc_surface.retirement_enabled = ref false`
+  (src/adabasic/residual_sc_surface.ml:35), so the older routes compile
+  exactly as on main and no `ABAS-SURFACE-RETIRED` fires on any route;
+  re-arming is the controller's one-line parity flip. Rewrites, test
+  conversions and verdict-parity evidence done (LD-A3 below). Other
+  languages pending, so the row stays open.
+  PasCard status 2026-11-13 (lane l88): rule adopted — the locked surface
+  is the one forward form; all tracked older-route programs rewritten or
+  listed (below). 59/163 tracked older-route programs rewritten to the
+  locked surface with verdict-pair agreement in r1; the remaining ~102
+  wait on controller per-program picks (lane l88 report, DECISIONS NEEDED).
   Row stays OPEN for the other languages and the PasCard rollout.
   PasCard status 2026-11-14 (lane l88 r2, item 4 complete): the
   remaining ~102 tracked older-route programs are rewritten on the
@@ -435,27 +440,53 @@ diagnostics.
   pairs-6 7/7 (with documented partial-twin allow_flip rows: value legs
   the older teaching route refuses with PASC-P5-E022, and the non-64hex
   authority txid the older route refuses with PASC-P5-E010 — the locked
-  rewrite enforces the full check), pairs-7 4/4. Five programs are
+  rewrite enforces the full check), pairs-7 4/4. Six programs are
   listed, not rewritten (no narrowing): CU-019 (mint observation under
   a spending purpose — older E2330, locked fail-closed), CU-022/024/141/
   142 (datum-held 32-byte sha digests — cap-5 fail-closed datum rule),
-  canonical_recovery_vault (integer-tag redeemer dispatch — needs a new
-  EP capability, cap-12 candidate). Row stays OPEN for the other
-  languages and the PasCard retirement (item 5: re-enable the
-  product-route retirement at parity).
+  canonical_recovery_vault (integer-tag redeemer dispatch — frozen FC05
+  lit-vault path on the older route, locked `case` is constr-only).
+  PasCard status 2026-11-14 (lane l88 r3): retirement stays OFF on the
+  branch per Addendum 4 + UPDATE (no twin-less retirement; cost cap with
+  checks off) — older routes compile as on main; the 6 listed programs
+  are STOP rows under DECISIONS NEEDED in the lane r3 report.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
-- **LD-C1** — column cliff: statement-anchored level/comment recognition +
-  loud diagnostic on fixed-form reading failure. Rationale: behavioral
-  lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
-  needs a designed proposal and sign-off.
+  AdaBasic lane l89 done (`aa5126ca9`, `e7704342a`, `215ff25bb`: key slots
+  take `PaymentKeyHash("56-hex")` or a declared key constant; plain
+  string/name refused ABAS-E2315/E2316; 4 tracked `.abas` + 23 test files
+  rewritten; verdicts+fees agree BASE-vs-HEAD). Other languages pending,
+  so the row stays open.
+- **LD-C1** — IMPLEMENTED (user decision 2026-11-13, lane 92): a `*`
+  comment line inside an unfinished statement is a located PARSE-044
+  refusal (`'*' starts a comment inside an unfinished statement; use *>`
+  ...). Unfinished = the controller ruling's two parser states: (i) the
+  previous significant token is an operator or `=`/`(` that needs an
+  operand, or (ii) the line could continue an arithmetic/relational
+  expression (COMPUTE right-hand side; IF/ELSIF/WHEN incl. EVALUATE and
+  SEARCH, PERFORM UNTIL, ASSERT conditions); it fires whatever the line's
+  text is. `*>` is the escape hatch; well-formed programs byte-identical
+  (USAGE.md "A `*` comment inside an unfinished statement"). Regression:
+  test/reg_LDC1_star_comment.ml. Rationale: behavioral lexer change.
 - **LD-C2** — retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as
   the sole 88-level writer. Rationale: breaking grammar change.
 - **LD-C3** — bind LINKAGE roles by recognized names with position fallback
   that must diagnose. Rationale: behavioral binding-contract change.
-- **LD-C4** — one canonical spelling per builtin; refuse alias spellings.
-  Rationale: behavioral (breaks sources using aliases).
+- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92; r2
+  revision): one canonical spelling per builtin FUNCTION/CALL name
+  (84 canonical FUNCTION keys, 39-entry alias map; 108 canonical CALL
+  names); alias spellings are refused with a located TYPE009 naming
+  the canonical (checker + lowering; builtin names case-sensitive;
+  Midnight intrinsics exempt). A dynamic CALL target with a
+  statically-known VALUE literal that is never written is checked like
+  a literal CALL; genuinely runtime-valued targets dispatch through
+  retired-alias rows mapped to the canonical builtin (no fault).
+  Tracked sources rewritten to canonical with byte-identical UPLC,
+  except CU-020 and CU-043 which are alpha-equivalent only at `-O1`
+  (binder renaming only; same evaluated values).
+  Regression: test/reg_LDC4_canonical_spellings.ml. Rationale: behavioral
+  (breaks sources using aliases).
 - **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.
   Rationale: turns a documented no-op into a refusal — behavioral.
 - **LD-C7** — `cabol preprocess` COPYBOOK resolution against the contract's
@@ -499,10 +530,29 @@ diagnostics.
   6f5b85740, 67e89cbe2).
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
+  DONE (AdaBasic lane l89, `6fa7cf3b9`): `Basic_purpose_read.refuse_unlowered`
+  refuses unlowerable bodies at check time with the construct's span
+  (ABAS-E2401); ABAS-CTX-CORE refusals keep compile time with real positions.
+  Gap matrix 104 cells / 5 intended SPC CTX-CORE gaps; full
+  `test/adabasic` green (94 suites).
 - **LD-A3** — port narrowing's ideas into canonical; retire the third
   surface. Rationale: breaking (FAM-1 dependent).
+  AdaBasic lane l89 (retirement + rewrites `52b85623`–`775d6dbb3`):
+  narrowing/record `PLUTUS V3` surfaces carry the located
+  `ABAS-SURFACE-RETIRED` diagnostic on every route, but retirement is
+  GATED OFF pending forward parity (FAM-1 parity rule): the gate
+  (`Residual_sc_surface.retirement_enabled`, off) means no retirement
+  diagnostic fires and older routes compile as on main. 6 tracked `.abas`
+  rewritten to the forward CONTRACT surface with verdict parity
+  (stricter-by-datum-shape rows listed per ADDENDUM 2); 10 test files
+  converted (retirement-diagnostic pins become forward-route pins at
+  re-arm). Full DONE only when the controller flips the gate at parity.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
+  DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
+  stays mandatory; omitted ELSE is the empty arm). FC05 `ELSE REQUIRE TRUE`
+  fillers removed with byte-identical UPLC (default and -O1), equal costs,
+  and agreeing live verdicts.
 - **LD-D1** — brand CardaLog honestly as bounded typed policy Horn;
   narrowing promotion as the roadmap endpoint (contingent on RT-D1).
   Rationale: product-branding + roadmap decision.

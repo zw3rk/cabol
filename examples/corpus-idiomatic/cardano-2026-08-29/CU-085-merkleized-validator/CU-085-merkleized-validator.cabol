@@ -231,16 +231,16 @@
            END-IF
            COMPUTE WS-DELEGATED-INDEX =
                WITHDRAW-REDEEMER-INDEX OF REDEEMER + 1
-      *
-      *    3. The entry at that index must be a withdrawal for the
-      *       pinned staking validator (the row's expect
-      *       Withdraw(Script(staking_validator)) == pair.1st,
-      *       utils.ak 24): purpose tag 2 = Withdraw, credential
-      *       tag 1 = Script (the Credential is the purpose's
-      *       direct field), then the script-hash bytes against
-      *       the deployment placeholder. Out-of-range indices
-      *       fault the subscript at run time, as the source's
-      *       expect does on None.
+      *>
+      *>    3. The entry at that index must be a withdrawal for the
+      *>       pinned staking validator (the row's expect
+      *>       Withdraw(Script(staking_validator)) == pair.1st,
+      *>       utils.ak 24): purpose tag 2 = Withdraw, credential
+      *>       tag 1 = Script (the Credential is the purpose's
+      *>       direct field), then the script-hash bytes against
+      *>       the deployment placeholder. Out-of-range indices
+      *>       fault the subscript at run time, as the source's
+      *>       expect does on None.
            CALL "data-constr-tag"
               USING PAIR-PURPOSE (WS-DELEGATED-INDEX)
                  RETURNING WS-PURPOSE-TAG

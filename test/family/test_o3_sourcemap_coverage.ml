@@ -221,7 +221,27 @@ let suite =
          Method: O3 maps from main 2a1de9037 exes vs this branch
          decoded to (source span, name) pairs: 7 vanished pairs,
          4 gained pairs, zero dead spans. *)
-      ~map_args:karda_map ~min_names:40;
+      (* Singleton-count fusion, 2026-11-13 (lane 84 item 3): 40 -> 37.
+         Vanished: lk_len_self_86, lk_len_lst_88, lk_len_acc_89 — the
+         fixpoint length-walk binders the fused count==1 singleton test
+         no longer emits. Every occurrence of the 3 names sat at the
+         inlined library-guard spans (library lines stamped under the
+         user file; the fixture has 16 lines), so the floor counted
+         fake coverage. The surviving reads renumber (gained
+         lk_shape_int_210, lk_prim_126, lk_iv_158, lk_in_self_105,
+         lk_in_lst_107, lk_in_acc_108, lk_in_head_111); the vanished
+         real-position spans (line 4) still map under the renumbered
+         names and every other vanished span re-maps to the combinator
+         position (line 10): zero dead spans. Method: O3 maps from
+         669fbce92 exes vs this branch decoded to (source span, name)
+         pairs: 58 vanished pairs, 35 gained pairs. Attribution:
+         8b871285c exes (item 2 only) still decode 40 names with zero
+         names lost vs 669fbce92, so item 2 relocated spans only and
+         the 40 -> 37 drop is item 3 alone; normalized item-2-vs-branch
+         diff: 12 vanished pairs, 8 gained pairs, zero dead spans.
+         Verdicts unchanged per the item-3 boundary regression
+         (r2-singleton-count-boundary). *)
+      ~map_args:karda_map ~min_names:37;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"

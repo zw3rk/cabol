@@ -296,7 +296,7 @@ let src_r5_compute_function =
     ~ws:"       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n"
     ~stmts:
       ("           COMPUTE WS-X = FUNCTION I-DATA(7).\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, 7)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -308,7 +308,7 @@ let src_r5_compute_multi =
       "       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n       01 WS-Y USAGE DATA.\n"
     ~stmts:
       ("           COMPUTE WS-Y WS-X = FUNCTION I-DATA(7).\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, 7)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -319,7 +319,7 @@ let src_r5_set_linkage =
     ~ws:"       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n"
     ~stmts:
       ("           SET WS-X TO REDEEMER.\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, REDEEMER)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, REDEEMER)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -330,7 +330,7 @@ let src_r5_set_linkage_raw =
     ~ws:"       01 WS-X PIC S9(18) USAGE DATA.\n"
     ~stmts:
       ("           SET WS-X TO POLICY-SYMBOL.\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, CURRENT-POLICY-ID)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, CURRENT-POLICY-ID)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -341,7 +341,7 @@ let src_r5_call_choose_unit =
     ~ws:"       01 WS-X PIC 9 USAGE DATA.\n"
     ~stmts:
       ("           CALL \"choose-unit\" USING FUNCTION I-DATA(7) RETURNING WS-X.\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, 7)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -353,7 +353,7 @@ let src_r5_call_choose_data =
     ~stmts:
       ("           CALL \"choose-data\" USING MINTING-INFO FUNCTION I-DATA(7) FUNCTION I-DATA(7) "
       ^ "FUNCTION I-DATA(7) FUNCTION I-DATA(7) FUNCTION I-DATA(7) FUNCTION I-DATA(7) RETURNING WS-X.\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, 7)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -367,7 +367,7 @@ let src_r5_varying_from_data =
       ^ "             BY 1 UNTIL 1 IS EQUAL TO 1\n"
       ^ "               CONTINUE\n"
       ^ "           END-PERFORM.\n"
-      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "           IF FUNCTION EQ-DATA(WS-X, 7)\n"
       ^ "               ACCEPT\n"
       ^ "           ELSE\n"
       ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
@@ -421,7 +421,7 @@ let src_r6_ref_shadow =
   prog_ref_feed ~id:"WSR6-REF-SHADOW"
     ~ws:"       01 FEED PIC 9 USAGE DATA VALUE 7.\n"
     ~stmts:
-      "           IF FUNCTION EQUALS-DATA(FEED, 7)\n               ACCEPT\n           \
+      "           IF FUNCTION EQ-DATA(FEED, 7)\n               ACCEPT\n           \
        ELSE\n              REJECT BECAUSE \"WRONG-VALUE\"\n           END-IF.\n"
 
 (* Lane 80 r2 (review r1 B1): a write through one spelling and a

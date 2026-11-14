@@ -456,9 +456,12 @@ let test_multi_validator_without_catalog_names_has_no_contract_route _ =
       let output = Filename.concat directory "gate.uplc" in
       let multi_other = Filename.concat directory "multi_other.abas" in
       write multi_other
+        (* LD-A2 (lane 89): both validators stay check-clean (ACCEPT lowers
+           on the structural route) so the test keeps pinning the
+           multi-validator routing refusal instead of a check refusal. *)
         ("CONTRACT TwoWays\nTARGET Cardano.PlutusV3\n"
         ^ "VALIDATOR Open SPENDING\nACCEPT\nEND VALIDATOR\n"
-        ^ "VALIDATOR Shut SPENDING\nREJECT \"no\"\nEND VALIDATOR\nEND CONTRACT\n");
+        ^ "VALIDATOR Shut SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
       let expected =
         Printf.sprintf
           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \

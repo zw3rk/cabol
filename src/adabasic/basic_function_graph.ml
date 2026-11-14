@@ -25,7 +25,14 @@ let rec function_calls (expression : Basic_core.expr) =
   | Basic_core.Context_validity_end
   | Basic_core.Context_signers
   | Basic_core.Context_validity_start
-  | Basic_core.Redeemer_constr_tag -> []
+  | Basic_core.Redeemer_constr_tag
+  (* Lane 89 r2: the redeemer/script-field value views are leaves. *)
+  | Basic_core.Redeemer_int
+  | Basic_core.Redeemer_time
+  | Basic_core.Redeemer_key
+  | Basic_core.Script_ref
+  | Basic_core.Script_ref_id
+  | Basic_core.Script_policy -> []
   | Basic_core.Output_paid_to { output; beneficiary } ->
       function_calls output @ function_calls beneficiary
   | Basic_core.Transaction_signed_by { signer } -> function_calls signer

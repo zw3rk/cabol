@@ -219,7 +219,8 @@ let test_flag_positions _ =
         (run [ source; "-o"; out; "-O"; "3" ]))
 
 (* F4: the narrowing surface honours the level on every compile entry point
-   (it used to compile at O1 and warn "was not applied"). *)
+   (it used to compile at O1 and warn "was not applied").
+   PARITY GAP (lane 89 r2): restored — the route compiles as on main. *)
 let narrowing_source_text =
   "PLUTUS V3\n\
    TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\

@@ -224,7 +224,7 @@ let single_use_source =
   "CONTRACT SingleUseSigner\n"
   ^ "TARGET Cardano.PlutusV3\n"
   ^ "VALIDATOR Main SPENDING\n"
-  ^ Printf.sprintf "CONST Only AS PaymentKeyHash = \"%s\"\n" a1_hex
+  ^ Printf.sprintf "CONST Only AS PaymentKeyHash = PaymentKeyHash(\"%s\")\n" a1_hex
   ^ "REQUIRE TRANSACTION_SIGNED_BY(Only)\n"
   ^ "ACCEPT\n"
   ^ "END VALIDATOR\n"

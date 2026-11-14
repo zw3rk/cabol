@@ -8,7 +8,8 @@
 
    {ul
    {- {b +} valid AdaBasic still classifies as AdaBasic (canonical,
-      narrowing and legacy PROGRAM shapes route as before);}
+      narrowing and legacy PROGRAM shapes classify as before; canonical
+      still compiles, narrowing is retired with ABAS-SURFACE-RETIRED);}
    {- {b −} garbage gets the not-AdaBasic verdict — never the legacy
       narrative — on compile, check, eval and cost;}
    {- {b R} [reg_RT_A1_garbage_gets_not_adabasic_verdict] carries the
@@ -70,11 +71,17 @@ let narrowing_source =
    WITH C.SCRIPT AS SPENDING\n\032 WITH DATUM AS D\n\
    \032   REQUIRE x >= 0\n\032   ACCEPT\n\032 END WITH\nEND WITH\n"
 
+let compiling_narrowing_source =
+  "PLUTUS V3\nCONTEXT CTX AS SCRIPTCONTEXT\n\
+   WITH CTX.SCRIPT AS SPENDING\n\032 ACCEPT\nEND WITH\n"
+
 let legacy_source =
   "PROGRAM Hello\nDIM amount AS INT = 5\nREQUIRE amount > 0\nACCEPT\n"
 
 (** +: valid AdaBasic classifies as AdaBasic — every shape, and the
-    canonical shape still compiles end to end without any refusal. *)
+    canonical shape still compiles end to end without any refusal.
+    PARITY GAP (lane 89 r2): narrowing still classifies as Narrowing
+    (so the reader can route it) and compiles as on main. *)
 let test_valid_adabasic_classifies_as_adabasic _ =
   assert_equal ~msg:"canonical classifies as Canonical"
     Adabasic_canonical_cli.Canonical
@@ -93,7 +100,19 @@ let test_valid_adabasic_classifies_as_adabasic _ =
       assert_equal ~msg:"canonical compile exit" 0 code;
       assert_bool "canonical compile: no refusal narrative"
         (not (contains stderr "ABAS-CLI-NOT-ADABASIC")
-        && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")))
+        && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")));
+  (* PARITY GAP (lane 89 r2): a compiling narrowing shape goes end to
+     end as on main — no retirement narrative on any command. *)
+  with_source "adabasic-rt-a1" compiling_narrowing_source (fun path ->
+      List.iter
+        (fun command ->
+          let code, _, stderr = run_cli [ command; path ] in
+          assert_equal ~msg:(command ^ ": exit") 0 code;
+          assert_bool
+            (Printf.sprintf "%s: no retirement narrative, got: %s"
+               command stderr)
+            (not (contains stderr "ABAS-SURFACE-RETIRED")))
+        [ "compile"; "check" ])
 
 (** −: garbage gets the not-AdaBasic verdict, never the legacy narrative,
     on every command that reads a source. *)

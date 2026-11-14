@@ -107,7 +107,7 @@
                        ACCOUNT-BALANCE OF ACCOUNT-DATUM,
                        CHEQUE-AMOUNT OF ACCOUNT-REDEEMER))
                 IS TRUE
-             AND FUNCTION EQ-BYTES(
+             AND FUNCTION EQUALS-BYTES(
                     FUNCTION BLAKE2B-224(
                        CHEQUE-KEY OF ACCOUNT-REDEEMER),
                     OWNER-PKH OF ACCOUNT-DATUM)
