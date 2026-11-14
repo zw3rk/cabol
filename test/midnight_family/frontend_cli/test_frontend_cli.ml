@@ -274,7 +274,7 @@ let with_cleared_version_env action =
       | None -> Unix.putenv key "") previous)
     action
 
-let run_capturing ~check_source args =
+let run_capturing ?map_source ~check_source args =
   let output_path = Filename.temp_file "midnight-frontend-v3-run" ".json" in
   let output_channel = open_out_bin output_path in
   flush stdout;
@@ -286,7 +286,12 @@ let run_capturing ~check_source args =
     close_out_noerr output_channel)
     (fun () ->
       Unix.dup2 (Unix.descr_of_out_channel output_channel) Unix.stdout;
-      let status = Cabol_midnight_frontend.Frontend_cli.run ~check_source args in
+      let status = match map_source with
+        | None -> Cabol_midnight_frontend.Frontend_cli.run ~check_source args
+        | Some map_source ->
+            Cabol_midnight_frontend.Frontend_cli.run ~map_source
+              ~check_source args
+      in
       flush stdout;
       status) in
   let channel = open_in_bin output_path in
@@ -365,6 +370,218 @@ let test_run_v3_era_conflict_fail_closed () =
       conflict ["check"; path; "--ir-major"; "3"; "--zkir-version"; "2.1.0"; "--json"];
       conflict ["check"; path; "--ir-major"; "2"; "--ledger-version"; "9.1.0.1"; "--json"]))
 
+(* N3: end-to-end `--ir-major 3` bundle test through the real CLI route
+   (prepare_map ~ir_major:3 + lifecycle with a mock 3.x tool). This exercises
+   the same v3 seam the four map suites and the vector suite pin at the
+   library level (prepare_map/prepare_map_privacy/prepare_bounded_vector
+   ~ir_major:3), but through Frontend_cli.run ["compile"; ...; "--ir-major";
+   "3"; ...] down to files on disk: the bundle report plus the emitted v3
+   serializer outputs. The checked shape mirrors the AdaBasic map_balance
+   fixture (single disclosed insert + readback, Bytes32/Uint64) and goes
+   through the shared Map_input / Product_service seam, so it covers the
+   Slice 2 family path without linking a language parser in this exe. The
+   mock satisfies Toolchain cleanly: --version prints exactly
+   "midnight-zkir 3.1.0" (see validate_tool) and
+   `compile <bzkir> <prover> <verifier>` exits 0 after writing nonempty
+   prover/verifier files (see publish_prepared/record). The generic
+   Checked_input boolean path is intentionally not used here: Boolean is
+   not a v3 IrType (only Scalar<BLS12-381>/Bytes<32>/... are), so a boolean
+   bundle fails v3 serialization with unknown-ir-type. *)
+let repo_path rel =
+  if Sys.file_exists rel then rel
+  else Filename.concat (Sys.getcwd ()) rel
+
+let rec remove_rec path =
+  (try
+     let stat = Unix.lstat path in
+     (match stat.Unix.st_kind with
+      | Unix.S_DIR ->
+          Array.iter
+            (fun name ->
+              if name <> "." && name <> ".." then
+                remove_rec (Filename.concat path name))
+            (Sys.readdir path);
+          Unix.rmdir path
+      | _ -> Sys.remove path)
+   with _ -> ())
+
+let read_all path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+let valid_map_checked () =
+  let module I = Cabol_midnight.Map_input in
+  let span = {
+    I.filename = "input.abas"; line_start = 1; col_start = 0;
+    line_end = 1; col_end = 24;
+  } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = {
+    I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
+    storage = I.Public_ledger; initial_value = I.Empty_map;
+    source_metadata = None; span;
+  } in
+  let key = {
+    I.id = id 1; name = "ACCOUNT_KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value;
+    source_metadata = None; span;
+  } in
+  let amount = {
+    I.id = id 2; name = "NEW_BALANCE"; value_type = I.Uint64;
+    storage = I.Public_argument; initial_value = I.No_initial_value;
+    source_metadata = None; span;
+  } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let read = I.Map_read { map = map.I.id; key = ref_ key; span } in
+  let entry = {
+    I.id = id 3; name = "UPDATE_BALANCE";
+    arguments = [key.I.id; amount.I.id];
+    effects = [
+      I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ amount; span };
+      I.Return_uint64 { value = read; span };
+    ];
+    result_type = I.Uint64; span;
+  } in
+  let contract = {
+    I.frontend = "test"; name = "MAP-BALANCE"; target = I.Midnight_zkir_v1;
+    map = map.I.id; additional_maps = [];
+    declarations = [map; key; amount]; entries = [entry]; span;
+  } in
+  match I.check contract with
+  | Ok checked -> checked
+  | Error diagnostics ->
+      let messages = List.map (fun (d : I.diagnostic) ->
+        d.I.code ^ ": " ^ d.message) diagnostics in
+      fail ("test map contract was rejected: " ^ String.concat "; " messages)
+
+let test_compile_ir_major_3_end_to_end_bundle () =
+  with_cleared_version_env (fun () ->
+    let tmp_dir = Filename.temp_file "midnight-frontend-ir3-bundle" "" in
+    Sys.remove tmp_dir;
+    Unix.mkdir tmp_dir 0o700;
+    Fun.protect ~finally:(fun () -> remove_rec tmp_dir) (fun () ->
+      (* Map promotion is opt-in; the family suites set
+         CABOL_MIDNIGHT_MAP_READS=1 (AdaBasic/CardaLog globally, Karda via
+         with_map_flag). Enable it for this bundle run. *)
+      let previous_map = Sys.getenv_opt "CABOL_MIDNIGHT_MAP_READS" in
+      Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+      Fun.protect ~finally:(fun () ->
+        (match previous_map with
+         | Some v -> Unix.putenv "CABOL_MIDNIGHT_MAP_READS" v
+         | None -> Unix.putenv "CABOL_MIDNIGHT_MAP_READS" ""))
+        (fun () ->
+      (* Fake zkir 3.x tool. *)
+      let fake_zkir = Filename.concat tmp_dir "fake_zkir.sh" in
+      let script =
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--version\" ]; then printf 'midnight-zkir 3.1.0\\n'; exit 0; fi\n\
+         if [ \"$1\" != \"compile\" ]; then exit 7; fi\n\
+         printf 'midnight:prover-key[v7](ir-source[v3-generic]):mock' > \"$3\"\n\
+         printf 'midnight:verifier-key[v4]:mock' > \"$4\"\n\
+         exit 0\n"
+      in
+      let channel = open_out_bin fake_zkir in
+      output_string channel script;
+      close_out channel;
+      Unix.chmod fake_zkir 0o755;
+      let digest =
+        Digestif.SHA256.(to_hex (digest_string (read_all fake_zkir)))
+      in
+      (* Toolchain profile: v9/v3 fixture with the mock tool pinned. *)
+      let fixture = repo_path "test/midnight_product/fixtures/profile-v9-zkir-v3.json" in
+      check (Sys.file_exists fixture) "v9 profile fixture is missing";
+      let profile_json = Yojson.Safe.from_string (read_all fixture) in
+      let fields = match profile_json with
+        | `Assoc fields -> fields
+        | _ -> fail "v9 profile fixture is not an object"
+      in
+      let zkir_obj = match List.assoc_opt "zkir" fields with
+        | Some (`Assoc entries) -> entries
+        | _ -> fail "v9 profile fixture has no zkir object"
+      in
+      let zkir' = `Assoc (
+        ("path", `String fake_zkir)
+        :: ("sha256", `String digest)
+        :: List.filter (fun (key, _) -> key <> "path" && key <> "sha256") zkir_obj)
+      in
+      let profile' = `Assoc (
+        ("zkir", zkir')
+        :: List.filter (fun (key, _) -> key <> "zkir") fields)
+      in
+      let profile_path = Filename.concat tmp_dir "profile-v3.json" in
+      let out = open_out_bin profile_path in
+      output_string out (Yojson.Safe.to_string profile');
+      close_out out;
+      (* Source input: AdaBasic-shaped map source; the map_source callback
+         admits it to the shared Map_input seam (the exe cannot link the
+         AdaBasic parser, so the typed check is built from the same
+         Bytes32/Uint64 insert shape as map_balance.abas). *)
+      let source_path = Filename.concat tmp_dir "input.abas" in
+      let source_channel = open_out_bin source_path in
+      output_string source_channel "source";
+      close_out source_channel;
+      let bundle_dir = Filename.concat tmp_dir "bundle" in
+      let map_source : Cabol_midnight_frontend.Frontend_cli.map_source = {
+        Cabol_midnight_frontend.Frontend_cli.claims_source =
+          (fun ~filename:_ ~source:_ -> true);
+        check_source = (fun ~filename:_ ~source:_ -> Ok (valid_map_checked ()));
+      } in
+      let status, output = run_capturing ~map_source
+          ~check_source:(fun ~filename:_ ~source:_ -> Ok (valid_checked ()))
+          ["compile"; source_path; "-o"; bundle_dir;
+           "--profile"; profile_path;
+           "--ir-major"; "3"; "--zkir-version"; "3.1.0";
+           "--ledger-version"; "9.1.0.1"; "--json"]
+      in
+      check (status = 0) ("v3 compile bundle exited non-zero: " ^ output);
+      let report = (try Yojson.Safe.from_string output
+        with _ -> fail ("v3 bundle output is not JSON: " ^ output)) in
+      let member name = match report with
+        | `Assoc fields -> List.assoc_opt name fields
+        | _ -> None
+      in
+      check (member "compileSucceeded" = Some (`Bool true))
+        "v3 bundle omitted compileSucceeded true";
+      check (member "artifactReady" = Some (`Bool true))
+        "v3 bundle omitted artifactReady true";
+      (* irMajor rides the bundle manifest on the v3 path (the CLI report
+         itself carries compileSucceeded/artifactReady); assert it on disk
+         so the --ir-major 3 selection is pinned end to end. The .zkir JSON
+         version (major 3, minor 0) rides the manifest serializer
+         (ir-source-v3, major 3, minor 0); the binary .bzkir header pins the
+         v3-generic envelope plus the minor-0 version byte. *)
+      check (contains_substring "\"compileSucceeded\"" output)
+        "v3 bundle report omitted compileSucceeded";
+      check (contains_substring "\"artifactReady\"" output)
+        "v3 bundle report omitted artifactReady";
+      let manifest_path = Filename.concat bundle_dir "manifest.json" in
+      check (Sys.file_exists manifest_path) "v3 bundle manifest is missing";
+      let manifest = read_all manifest_path in
+      check (contains_substring "\"irMajor\"" manifest
+             && contains_substring "3" manifest)
+        "v3 bundle manifest omitted irMajor 3";
+      check (contains_substring "9.1.0.1" manifest)
+        "v3 bundle manifest omitted ledger 9.1.0.1";
+      check (contains_substring "ir-source-v3" manifest)
+        "v3 bundle manifest omitted ir-source-v3 serializer format";
+      let zkir_dir = Filename.concat bundle_dir "zkir" in
+      check (Sys.file_exists zkir_dir && Sys.is_directory zkir_dir)
+        "v3 bundle zkir directory is missing";
+      let bzkirs = Sys.readdir zkir_dir |> Array.to_list
+        |> List.filter (fun name -> Filename.check_suffix name ".bzkir")
+      in
+      check (bzkirs <> []) "v3 bundle emitted no .bzkir files";
+      List.iter (fun name ->
+        let bytes = read_all (Filename.concat zkir_dir name) in
+        let header = "midnight:ir-source[v3-generic]:" in
+        check (String.length bytes > String.length header
+               && String.sub bytes 0 (String.length header) = header)
+          ("v3 bundle bzkir lacks v3-generic header: " ^ name);
+        check (bytes.[String.length header] = '\x00')
+          ("v3 bundle bzkir lacks minor-0 version byte: " ^ name))
+        bzkirs)))
+
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
@@ -379,4 +596,5 @@ let () =
   test_parse_v3_flags ();
   test_run_v3_check_succeeds ();
   test_run_v3_era_conflict_fail_closed ();
+  test_compile_ir_major_3_end_to_end_bundle ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"

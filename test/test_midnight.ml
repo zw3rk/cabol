@@ -416,6 +416,22 @@ let assert_not_contains label needle haystack =
        false
      with Not_found -> true)
 
+(* N4: ordered-sequence check — each needle must occur strictly after the
+   previous match's end index. This pins the causal lowering order instead
+   of unordered substring presence (range guards also emit less_than/not/
+   assert/constrain_bits, so only an ordered check proves the subtract
+   lowered). *)
+let assert_ordered_contains_all label needles haystack =
+  let pos = ref 0 in
+  List.iter
+    (fun needle ->
+      try
+        let next = Str.search_forward (Str.regexp_string needle) haystack !pos in
+        pos := next + String.length needle
+      with Not_found ->
+        assert_failure (label ^ ": missing in order: " ^ needle))
+    needles
+
 (* Lane S: transcript write blocks repeat per selected target; count literal
    occurrences to pin multiplicities. *)
 let count_occurrences needle haystack =
@@ -29992,12 +30008,12 @@ let test_midnight_official_irsource_lowers_guarded_uint_subtract_delta _ =
       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     ~expected_hex:"0000000000000000"
 
-(* R7 GUARD-RANGE (checked subtract from fa077ac6e2): the wide range defeats
+(* R7 GUARD-RANGE (checked subtract from d86d295c6e): the wide range defeats
    the bounded case-split, but checked-Uint<64> subtract needs no case split —
    the subtract lowers exact-or-abort with an underflow check
    (less_than/not/assert) plus field negation (neg), field addition (add),
    and a 64-bit range abort (constrain_bits). *)
-let test_midnight_official_irsource_blocks_wide_guarded_uint_decrement _ =
+let test_midnight_official_irsource_lowers_wide_guarded_uint_decrement _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -30054,18 +30070,23 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
     official_text;
   assert_not_contains "wide guarded uint decrement avoids unsupported subtract"
     "official-irsource-binary-op-unsupported:subtract" official_text;
-  assert_contains "wide guarded uint decrement emits underflow check"
-    {|"op": "less_than"|} official_text;
-  assert_contains "wide guarded uint decrement emits underflow guard"
-    {|"op": "not"|} official_text;
-  assert_contains "wide guarded uint decrement emits underflow abort"
-    {|"op": "assert"|} official_text;
-  assert_contains "wide guarded uint decrement emits field negation"
-    {|"op": "neg"|} official_text;
-  assert_contains "wide guarded uint decrement emits field difference"
-    {|"op": "add"|} official_text;
-  assert_contains "wide guarded uint decrement emits range abort"
-    {|"op": "constrain_bits"|} official_text;
+  (* N4: ordered causal lowering — the range guard also emits
+     less_than/not/assert and input checks emit constrain_bits, so only an
+     ordered less_than -> not -> assert -> neg -> add -> constrain_bits
+     check proves the subtract lowered. The 64-bit abort and the upper
+     guard operatorKind above pin the expected bits/guard fields. *)
+  assert_ordered_contains_all "wide guarded uint decrement lowers in order"
+    [
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
+      {|"op": "neg"|};
+      {|"op": "add"|};
+      {|"op": "constrain_bits"|};
+    ]
+    official_text;
+  assert_contains "wide guarded uint decrement range abort is 64-bit"
+    {|"bits": 64|} official_text;
   assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
     {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
     official_text;
@@ -46488,6 +46509,63 @@ END CONTRACT MAP-DATA-INSERT-RETURN.
     {|"officialIrSourceJsonCandidateReady": false|} both_official;
   assert_contains "insert-and-return keeps the DATA boundary blocker"
     "official-irsource-data-boundary-semantics-not-lowered" both_official
+
+(* N1: OCaml-side golden-sync for the standalone disclosed map inserts.
+   Regenerates the committed .zkir goldens through the real
+   parse -> lower -> official_ir_source_candidate_files (~ir_minor:0,
+   ~ir_major:2) route and pins the bzkir bytes via serialize_json_text,
+   so compiler drift goes red here instead of failing closed at runtime. *)
+let test_midnight_standalone_map_insert_goldens_sync _ =
+  let find_candidate_text files circuit =
+    match
+      List.find_opt
+        (fun (name, _, _) -> String.equal name circuit)
+        files
+    with
+    | Some (_, path, content) ->
+        assert_contains
+          (circuit ^ " candidate path names circuit")
+          circuit path;
+        content
+    | None ->
+        assert_failure
+          (circuit ^ ": missing ir source candidate (expected "
+         ^ circuit ^ ")")
+  in
+  let check_sync ~family ~circuit ~zkir_golden ~bzkir_golden =
+    let program = parse_midnight_golden family (family ^ ".cabol") in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal ~msg:(family ^ " lowers without diagnostics") []
+      ir.Cabol_midnight.Midnight_ir.diagnostics;
+    let files =
+      Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+        ~ir_minor:0 ~ir_major:2 ir
+    in
+    let emitted = find_candidate_text files circuit in
+    let dir = midnight_golden_dir family in
+    assert_equal
+      ~msg:(family ^ "/" ^ circuit ^ ": zkir golden sync")
+      (read_file (project_file (Filename.concat dir zkir_golden)))
+      emitted;
+    let bytes =
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text emitted with
+      | Ok bytes -> bytes
+      | Error err ->
+          assert_failure
+            (family ^ "/" ^ circuit ^ ": serializer failed: "
+            ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+    in
+    assert_equal
+      ~msg:(family ^ "/" ^ circuit ^ ": bzkir golden sync")
+      (read_file (project_file (Filename.concat dir bzkir_golden)))
+      bytes
+  in
+  check_sync ~family:"map_insert_abi" ~circuit:"update_balance"
+    ~zkir_golden:"zkir.update_balance.zkir.golden"
+    ~bzkir_golden:"zkir.update_balance.bzkir.golden";
+  check_sync ~family:"map_data_insert" ~circuit:"update_registry"
+    ~zkir_golden:"zkir.update_registry.zkir.golden"
+    ~bzkir_golden:"zkir.update_registry.bzkir.golden"
 
 (* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
    M2a executor. The executor sources are materialized from the PINNED
@@ -71833,11 +71911,11 @@ ENTRY-POINT RUN USING LEFT-VALUE RIGHT-VALUE.
 END CONTRACT GUARD-RANGE-DYNAMIC-SUBTRACT.
 |}
 
-(* R7 GUARD-RANGE (checked subtract from fa077ac6e2): a genuinely dynamic
+(* R7 GUARD-RANGE (checked subtract from d86d295c6e): a genuinely dynamic
    Uint<64> subtract lowers exact-or-abort — underflow-checked
    less_than/not/assert plus field negation (neg), field addition (add),
    and a 64-bit range abort (constrain_bits) — never silently wrapping. *)
-let test_guard_range_subtract_refused _ =
+let test_guard_range_subtract_checked_lowering _ =
   let program =
     parse_source ~filename:"guard_range_dynamic_subtract.cabol"
       guard_range_dynamic_subtract_source
@@ -71855,18 +71933,23 @@ let test_guard_range_subtract_refused _ =
     {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
   assert_contains "subtract records subtract operator"
     {|"operatorKind": "subtract"|} official_text;
-  assert_contains "subtract checks underflow with unsigned comparison"
-    {|"op": "less_than"|} official_text;
-  assert_contains "subtract guards underflow"
-    {|"op": "not"|} official_text;
-  assert_contains "subtract rejects underflow"
-    {|"op": "assert"|} official_text;
-  assert_contains "subtract computes field negation"
-    {|"op": "neg"|} official_text;
-  assert_contains "subtract computes field difference"
-    {|"op": "add"|} official_text;
-  assert_contains "subtract rejects results outside Uint64"
-    {|"op": "constrain_bits"|} official_text;
+  (* N4: ordered causal lowering — only an ordered
+     less_than -> not -> assert -> neg -> add -> constrain_bits sequence
+     proves the dynamic subtract lowered (input checks alone also emit
+     constrain_bits). The 64-bit abort and the subtract operatorKind above
+     pin the expected bits/guard fields. *)
+  assert_ordered_contains_all "subtract lowers in order"
+    [
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
+      {|"op": "neg"|};
+      {|"op": "add"|};
+      {|"op": "constrain_bits"|};
+    ]
+    official_text;
+  assert_contains "subtract range abort is 64-bit" {|"bits": 64|}
+    official_text;
   assert_contains "subtract emits public output"
     {|"op": "output"|} official_text;
   assert_not_contains "subtract avoids subtract range policy"
@@ -71909,7 +71992,7 @@ let midnight_guard_range_tests =
     "GR varying structure" >:: test_guard_range_varying;
     "GR until structure" >:: test_guard_range_until;
     "GR if-defer structure" >:: test_guard_range_if_defer;
-    "GR subtract refused" >:: test_guard_range_subtract_refused;
+    "GR subtract checked lowering" >:: test_guard_range_subtract_checked_lowering;
     "GR width mismatch refused" >:: test_guard_range_width_mismatch_refused;
   ]
 
@@ -76282,9 +76365,9 @@ let suite =
          "official irsource lowers guarded uint subtract delta"
          >::
          test_midnight_official_irsource_lowers_guarded_uint_subtract_delta;
-         "official irsource blocks wide guarded uint decrement"
+         "official irsource lowers wide guarded uint decrement"
          >::
-         test_midnight_official_irsource_blocks_wide_guarded_uint_decrement;
+         test_midnight_official_irsource_lowers_wide_guarded_uint_decrement;
          "official irsource blocks constant uint arithmetic bounds"
          >::
          test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;
@@ -76628,6 +76711,8 @@ let suite =
          >:: test_midnight_map_insert_unrolled_perform_key_policy;
          "map data insert Field widening (Lane M2b)"
          >:: test_midnight_map_data_insert_field_widening;
+         "standalone map insert goldens sync (N1)"
+         >:: test_midnight_standalone_map_insert_goldens_sync;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"

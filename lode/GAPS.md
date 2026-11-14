@@ -36,15 +36,25 @@
   emitter boundary; pure circuits stay `ir_source_ready=false` via
   `official-irsource-pure-circuit-platform-unprovable`. Rejection layers: a
   CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
-  the lowering/plan stage with `unsupported-binary-numeric-operand-type`,
-  and cross-type returns/assigns fail at frontend type checking with
-  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`; the emitter codes
-  `official-irsource-data-boundary-semantics-not-lowered` and
-  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`;
+  cross-type assignments and `IDENTITY` operations between `USAGE DATA`
+  (`Field`) and `PIC 9(...) COMP-5` (`Uint<N>`) fail at the frontend with
+  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while cross-type
+  `GOBACK RETURNING` (returning a `USAGE DATA` item from a `Uint<N>` entry
+  or vice versa) fails at the frontend with `MIDNIGHT-GOBACK-001`
+  (`check_program` validates `GOBACK RETURNING` against `program_returns`);
+  the emitter codes `official-irsource-data-boundary-semantics-not-lowered`
+  and `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
   inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call` /
   `WHEN CONSTR` / `data_constr_*`) stays fail-closed with
   `official-irsource-data-constr-semantics-not-lowered`; Uint arithmetic
-  outside the pinned exact-or-abort range policy stays refused.
+  outside the pinned exact-or-abort range policy stays refused. Standalone
+  disclosed `Field` map insert (`Map<Bytes<32>, Field>`, capability
+  `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`) is supported through the
+  shared `Map_input` / `Map_input_lower` / `Cabol_map_adapter` /
+  `Midnight_map_policy` / `Product_service` seam and across all five languages
+  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for both ZKIR v2
+  (`--ir-major 2`) and ZKIR v3 (`--ir-major 3`).
 - **Paths that do not exist at HEAD:** `src/midnight/main.ml`
   (`cabol_midnight` / `src/midnight/main.exe`), `src/midnight/loop_unroll.ml`,
   and `tools/midnight-zkir-v3-probe/`. The CLI surface is `cabol`

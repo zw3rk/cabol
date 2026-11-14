@@ -1871,7 +1871,7 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   `insert5`, `[]` under `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT`
   (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), with
   deterministic pending-certificate placeholders on ungenerated
-  controller key/text slots so uncertified runtime bundles fail closed.
+  controller prover-key/verifier-key slots so uncertified runtime bundles fail closed.
   `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
   `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
   and
@@ -1885,7 +1885,13 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
   documented for the helper).
   Map promotion stays opt-in with `CABOL_MIDNIGHT_MAP_READS=1`
-  (`src/midnight/midnight_map_policy.ml`).
+  (`src/midnight/midnight_map_policy.ml`). Standalone disclosed `Field`
+  map insert (`Map<Bytes<32>, Field>`, capability
+  `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`) is supported through the
+  shared `Map_input` / `Map_input_lower` / `Cabol_map_adapter` /
+  `Midnight_map_policy` / `Product_service` seam and across all five
+  languages (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for both
+  ZKIR v2 (`--ir-major 2`) and ZKIR v3 (`--ir-major 3`).
 - Scalar `Field` (`ZK-FIELD-ELEMENT` and scalar `USAGE DATA`): both
   native `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA`
   (`Field`) public input, `identity<Field>`, `GOBACK RETURNING` (when
@@ -1904,9 +1910,13 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   (`official-irsource-pure-circuit-platform-unprovable`). Rejection layers:
   a CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails
   at the lowering/plan stage with
-  `unsupported-binary-numeric-operand-type`, and cross-type
-  returns/assigns fail at frontend type checking with `MIDNIGHT-TYPE-001`
-  / `MIDNIGHT-TYPE-002`; the emitter codes
+  `unsupported-binary-numeric-operand-type`; cross-type assignments and
+  `IDENTITY` operations between `USAGE DATA` (`Field`) and `PIC 9(...)
+  COMP-5` (`Uint<N>`) fail at the frontend with `MIDNIGHT-TYPE-001` /
+  `MIDNIGHT-TYPE-002`, while cross-type `GOBACK RETURNING` (returning a
+  `USAGE DATA` item from a `Uint<N>` entry or vice versa) fails at the
+  frontend with `MIDNIGHT-GOBACK-001` (`check_program` validates
+  `GOBACK RETURNING` against `program_returns`); the emitter codes
   `official-irsource-data-boundary-semantics-not-lowered` and
   `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
   inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call`,

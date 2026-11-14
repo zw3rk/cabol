@@ -137,14 +137,24 @@
   `data_constr_*` extraction stays fail-closed with
   `official-irsource-data-constr-semantics-not-lowered`. Rejection layers: a
   CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
-  the lowering/plan stage with `unsupported-binary-numeric-operand-type`,
-  and cross-type returns/assigns fail at frontend type checking with
-  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`; the emitter codes
-  `official-irsource-data-boundary-semantics-not-lowered` and
-  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
-  inputs. The 4 sibling frontends (`AdaBasic`, `PasCard`, `Karda`,
-  `CardaLog`) and `Frontend_cli` now have ZKIR v3 (`--ir-major 3` /
-  `~ir_major:3`) test coverage under `test/midnight_family/`.
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`;
+  cross-type assignments and `IDENTITY` operations between `USAGE DATA`
+  (`Field`) and `PIC 9(...) COMP-5` (`Uint<N>`) fail at the frontend with
+  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while cross-type
+  `GOBACK RETURNING` (returning a `USAGE DATA` item from a `Uint<N>` entry
+  or vice versa) fails at the frontend with `MIDNIGHT-GOBACK-001`
+  (`check_program` validates `GOBACK RETURNING` against `program_returns`);
+  the emitter codes `official-irsource-data-boundary-semantics-not-lowered`
+  and `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. Standalone disclosed `Field` map insert (`Map<Bytes<32>, Field>`,
+  capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`) is supported
+  through the shared `Map_input` / `Map_input_lower` / `Cabol_map_adapter` /
+  `Midnight_map_policy` / `Product_service` seam and across all five languages
+  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for both ZKIR v2
+  (`--ir-major 2`) and ZKIR v3 (`--ir-major 3`). The 4 sibling frontends
+  (`AdaBasic`, `PasCard`, `Karda`, `CardaLog`) and `Frontend_cli` now have
+  ZKIR v3 (`--ir-major 3` / `~ir_major:3`) test coverage under
+  `test/midnight_family/`.
 
 ## Midnight product integration and qualification record
 
