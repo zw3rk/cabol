@@ -26234,7 +26234,7 @@ let test_midnight_official_irsource_lowers_field_identity_function_call _ =
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
 
-let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
+let test_midnight_official_irsource_lowers_raw_data_identity_function_call_row
     _ =
   let encoder_input =
     identity_function_call_encoder_input
@@ -26256,23 +26256,52 @@ let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
     {|"functionName": "identity<Field>"|} emitter;
   assert_contains "raw data identity row records data usage"
     {|"usage": "DATA"|} emitter;
-  let ir_source_validation =
-    ir_source_validation_for_encoder_input encoder_input
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
   in
-  assert_contains "raw data identity row blocks irsource"
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "raw data identity irsource is not ready (pure)"
     {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "raw data identity row names data identity blocker"
-    "official-irsource-data-identity-semantics-not-lowered"
-    ir_source_validation;
-  assert_contains "raw data identity row names data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered"
-    ir_source_validation;
+  assert_contains "raw data identity records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
+  assert_contains "raw data identity irsource records one proof input"
+    {|"numInputs": 1|} ir_source_validation;
+  assert_contains "raw data identity irsource emits one input"
+    {|"num_inputs": 1|} ir_source_result.ir_source_text;
+  assert_contains "raw data identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} ir_source_result.ir_source_text;
+  assert_contains "raw data identity irsource emits public output"
+    {|"op": "output"|} ir_source_result.ir_source_text;
+  let ir_source_map_content =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected raw data identity irsource map"
+  in
+  assert_contains "raw data identity map records public field input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "raw data identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "raw data identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "raw data identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content;
   assert_not_contains "raw data identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" ir_source_validation;
   assert_not_contains "raw data identity avoids unbound-wire fallback"
     "official-irsource-wire-memory-unbound" ir_source_validation;
   assert_not_contains "raw data identity avoids generic function blocker"
-    "official-irsource-function-call-unsupported" ir_source_validation
+    "official-irsource-function-call-unsupported" ir_source_validation;
+  assert_not_contains "raw data identity avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered"
+    ir_source_validation;
+  assert_not_contains "raw data identity avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation
 
 let test_midnight_official_irsource_lowers_source_field_return _ =
   let assert_source_field_return ~label ~filename ~source
@@ -26720,7 +26749,7 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-REJECT-RETURN.
     "source field reject/return no longer requires two return arms"
     "official-irsource-branch-return-arms-required" official_text
 
-let test_midnight_official_irsource_blocks_source_data_identity_function_call
+let test_midnight_official_irsource_lowers_source_data_identity_function_call
     _ =
   let source =
     {|
@@ -26755,20 +26784,40 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "source data identity preserves function name"
     {|"functionName": "identity<Field>"|} official_text;
-  assert_contains "source data identity blocks irsource candidate"
+  assert_contains "source data identity official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source data identity records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "source data identity irsource candidate is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source data identity records data identity blocker"
-    "official-irsource-data-identity-semantics-not-lowered" official_text;
-  assert_contains "source data identity records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data identity records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "source data identity records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "source data identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source data identity avoids unbound-wire fallback"
     "official-irsource-wire-memory-unbound" official_text;
   assert_not_contains "source data identity does not use generic function blocker"
-    "official-irsource-function-call-unsupported" official_text
+    "official-irsource-function-call-unsupported" official_text;
+  assert_not_contains "source data identity avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered" official_text;
+  assert_not_contains "source data identity avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data identity irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "source data identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} official_text;
+  assert_contains "source data identity irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "source data identity map records public field input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "source data identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_contains "source data identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
 
-let test_midnight_official_irsource_blocks_source_data_return_boundary _ =
+let test_midnight_official_irsource_lowers_source_data_return _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -26796,14 +26845,294 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source data return blocks irsource candidate"
+  assert_contains "source data return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source data return records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source data return irsource candidate is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source data return records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data return records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "source data return records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "source data return avoids unsupported scalarizer"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source data return avoids unbound-wire fallback"
-    "official-irsource-wire-memory-unbound" official_text
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains "source data return avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data return irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "source data return irsource declares public input"
+    {|"op": "declare_pub_input"|} official_text;
+  assert_contains "source data return irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "source data return map records public field input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "source data return map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source data return map records return output"
+    {|"outputKind": "return-value"|} official_text
+
+let test_midnight_official_irsource_lowers_source_data_identity_return_field _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY-RETURN-FIELD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-DATA USAGE DATA.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PAYLOAD USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PAYLOAD.
+    MOVE FUNCTION IDENTITY(PAYLOAD) TO OUT-DATA.
+    GOBACK RETURNING OUT-DATA.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY-RETURN-FIELD.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_identity_return_field.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data identity return official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data identity return preserves function name"
+    {|"functionName": "identity<Field>"|} official_text;
+  assert_contains "data identity return records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "data identity return irsource not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data identity return records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data identity return records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "data identity return avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered" official_text;
+  assert_not_contains "data identity return avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data identity return avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data identity return irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "data identity return irsource copies scalar input"
+    {|"op": "copy", "var": 0|} official_text;
+  assert_contains "data identity return irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data identity return map records public input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "data identity return map records identity binding"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_contains "data identity return map records native width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "data identity return map records return output"
+    {|"outputKind": "return-value"|} official_text;
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "data identity return v3 uses generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "data identity return v3 types scalars"
+    "Scalar<BLS12-381>" official_v3
+
+let test_midnight_official_irsource_lowers_source_data_equality_conditional_selection
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-EQUALITY-CONDITIONAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-DATA USAGE DATA.
+   05 RIGHT-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-DATA RIGHT-DATA.
+    IF LEFT-DATA IS EQUAL TO RIGHT-DATA
+        GOBACK RETURNING LEFT-DATA
+    ELSE
+        GOBACK RETURNING RIGHT-DATA
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-EQUALITY-CONDITIONAL.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_equality_conditional.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data equality conditional official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data equality conditional records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  assert_contains "data equality conditional records equal operator"
+    {|"operatorKind": "equal"|} official_text;
+  assert_contains "data equality conditional irsource not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data equality conditional records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data equality conditional records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_not_contains "data equality conditional avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data equality conditional avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data equality conditional emits equality test"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "data equality conditional emits branch select"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "data equality conditional emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data equality conditional records native width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+let test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-DATA USAGE DATA VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PAYLOAD USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-DATA USING PAYLOAD.
+    MOVE PAYLOAD TO CURRENT-DATA WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-LEDGER-WRITE.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_ledger_write.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data ledger write candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "data ledger write has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "data ledger write records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "data ledger write avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data ledger write avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data ledger write records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "data ledger write declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} official_text;
+  assert_contains "data ledger write declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} official_text;
+  assert_contains "data ledger write declares field byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} official_text;
+  assert_contains "data ledger write declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} official_text;
+  let candidate =
+    match Yojson.Safe.from_string official_text with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match circuit with
+            | `Assoc circuit_fields -> (
+                match
+                  List.assoc_opt "officialIrSourceJsonCandidate"
+                    circuit_fields
+                with
+                | Some candidate -> candidate
+                | None ->
+                    assert_failure "data ledger write: candidate missing")
+            | _ -> assert_failure "data ledger write: circuit not an object")
+        | _ -> assert_failure "data ledger write: circuits not a list")
+    | _ -> assert_failure "data ledger write: official text not an object"
+  in
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("data ledger write candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "data ledger write v3 candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_v3;
+  assert_contains "data ledger write v3 has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_v3;
+  assert_contains "data ledger write v3 uses generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "data ledger write v3 types scalars"
+    "Scalar<BLS12-381>" official_v3
+
+let test_midnight_official_irsource_blocks_source_data_cross_type_return _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-RAW-DATA-CROSS-TYPE-RETURN"
+      ~circuit:"identity_raw_data_cross_type_return"
+      ~source_name:"IDENTITY-RAW-DATA-CROSS-TYPE-RETURN"
+      ~return_type:"Uint<64>"
+      ~public_wires:[ ("wire-data", "Field") ]
+      ~public_wire_usages:[ ("wire-data", "DATA") ]
+      ~instruction_input_wire_ids:[ "wire-data" ]
+      ~output_wire_type:"Field" ~expression_type:"Field" ()
+  in
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "cross-type data return blocks candidate"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "cross-type data return keeps data boundary closed"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation;
+  assert_contains "cross-type data return avoids unbound fallback confusion"
+    {|"typedModelValid": true|}
+    (Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+       encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json)
 
 let test_midnight_official_irsource_stages_data_constr_call _ =
   let source =
@@ -29755,41 +30084,137 @@ let test_midnight_official_irsource_lowers_field_scalar_equality _ =
         "official-irsource-wire-memory-unbound" ir_source_validation)
     cases
 
-let test_midnight_official_irsource_blocks_raw_data_field_scalar_equality _ =
-  let encoder_input =
-    binary_op_encoder_input ~contract:"BINARY-RAW-DATA-FIELD-EQUALITY"
-      ~circuit:"binary_raw_data_field_equality"
-      ~source_name:"BINARY-RAW-DATA-FIELD-EQUALITY"
-      ~return_type:"Boolean" ~operator:"==" ~operator_kind:"=="
-      ~left_type:"Field" ~right_type:"Field" ~expression_type:"Boolean"
-      ~output_wire_type:"Boolean"
-      ~public_wire_usages:
-        [ ("wire-left", "DATA"); ("wire-right", "COMPUTATIONAL-X") ]
-      ()
+let test_midnight_official_irsource_lowers_raw_data_field_scalar_equality _ =
+  let cases =
+    [
+      ("equal", "==", "==", false);
+      ("not_equal", "!=", "!=", true);
+    ]
   in
-  let emitter =
-    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
-    |> Cabol_midnight.Midnight_ir.pp_json
+  List.iter
+    (fun (case_id, operator, operator_kind, expect_not) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-RAW-DATA-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_raw_data_field_equality_" ^ case_id)
+          ~source_name:
+          ("BINARY-RAW-DATA-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Boolean" ~operator ~operator_kind ~left_type:"Field"
+          ~right_type:"Field" ~expression_type:"Boolean"
+          ~output_wire_type:"Boolean"
+          ~public_wire_usages:
+            [ ("wire-left", "DATA"); ("wire-right", "DATA") ]
+          ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality irsource is not ready (pure)")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality records purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality records two proof inputs")
+        {|"numInputs": 2|} ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality declares public inputs")
+        {|"op": "declare_pub_input"|} ir_source_result.ir_source_text;
+      assert_contains
+        (case_id ^ " raw DATA field equality compares scalar fields")
+        {|"op": "test_eq"|} ir_source_result.ir_source_text;
+      if expect_not then
+        assert_contains
+          (case_id ^ " raw DATA field inequality negates equality")
+          {|"op": "not"|} ir_source_result.ir_source_text;
+      assert_contains
+        (case_id ^ " raw DATA field equality emits public output")
+        {|"op": "output"|} ir_source_result.ir_source_text;
+      let ir_source_map_content =
+        match ir_source_result.ir_source_map with
+        | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+        | None -> assert_failure "expected raw DATA equality irsource map"
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality map records public inputs")
+        {|"bindingKind": "public-input"|} ir_source_map_content;
+      assert_contains
+        (case_id ^ " raw DATA field equality map records native width")
+        {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+      assert_contains
+        (case_id ^ " raw DATA field equality map records binary output")
+        {|"bindingKind": "binary-op-output"|} ir_source_map_content;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids data boundary blocker")
+        "official-irsource-data-boundary-semantics-not-lowered"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids type unsupported")
+        "official-irsource-binary-op-scalar-equality-type-unsupported"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids Field fallback")
+        "official-irsource-type-unsupported" ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids unbound wires")
+        "official-irsource-wire-memory-unbound" ir_source_validation)
+    cases
+
+let test_midnight_official_irsource_blocks_source_data_arithmetic_ordering _ =
+  let cases =
+    [
+      ("greater_than", ">", "greater-than");
+      ("add", "+", "add");
+    ]
   in
-  assert_contains "raw DATA field equality row keeps typed model valid"
-    {|"typedModelValid": true|} emitter;
-  let circuit, ir_source_result =
-    ir_source_candidate_for_encoder_input encoder_input
-  in
-  let ir_source_validation =
-    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
-      ~circuit ir_source_result
-    |> Cabol_midnight.Midnight_ir.pp_json
-  in
-  assert_contains "raw DATA field equality blocks official irsource"
-    {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "raw DATA field equality records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered"
-    ir_source_validation;
-  assert_not_contains "raw DATA field equality does not emit native equality"
-    {|"op": "test_eq"|} ir_source_result.ir_source_text;
-  assert_not_contains "raw DATA field equality avoids scalar equality promotion"
-    {|"bindingKind": "binary-op-output"|} ir_source_validation
+  List.iter
+    (fun (case_id, operator, operator_kind) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-RAW-DATA-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_raw_data_arithmetic_" ^ case_id)
+          ~source_name:
+          ("BINARY-RAW-DATA-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Boolean" ~operator ~operator_kind ~left_type:"Field"
+          ~right_type:"Field" ~expression_type:"Boolean"
+          ~output_wire_type:"Boolean"
+          ~public_wire_usages:
+            [ ("wire-left", "DATA"); ("wire-right", "DATA") ]
+          ()
+      in
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " data arithmetic/ordering blocks candidate")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " data arithmetic/ordering keeps data boundary closed")
+        "official-irsource-data-boundary-semantics-not-lowered"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " data arithmetic/ordering emits no native equality")
+        {|"op": "test_eq"|} ir_source_result.ir_source_text)
+    cases
 
 let test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row
     _ =
@@ -75424,9 +75849,9 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource lowers field identity function call"
          >:: test_midnight_official_irsource_lowers_field_identity_function_call;
-         "official irsource blocks raw data identity function call row"
+         "official irsource lowers raw data identity function call row"
          >::
-         test_midnight_official_irsource_blocks_raw_data_identity_function_call_row;
+         test_midnight_official_irsource_lowers_raw_data_identity_function_call_row;
          "official irsource lowers source field return"
          >:: test_midnight_official_irsource_lowers_source_field_return;
          "official irsource lowers source field identity function call"
@@ -75439,10 +75864,25 @@ let suite =
          "official irsource lowers source field reject return branch"
          >::
          test_midnight_official_irsource_lowers_source_field_reject_return_branch;
-         "official irsource blocks source data identity function call"
-         >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
-         "official irsource blocks source data return boundary"
-         >:: test_midnight_official_irsource_blocks_source_data_return_boundary;
+         "official irsource lowers source data identity function call"
+         >:: test_midnight_official_irsource_lowers_source_data_identity_function_call;
+         "official irsource lowers source data return"
+         >:: test_midnight_official_irsource_lowers_source_data_return;
+         "official irsource lowers source data identity return field"
+         >::
+         test_midnight_official_irsource_lowers_source_data_identity_return_field;
+         "official irsource lowers source data equality conditional selection"
+         >::
+         test_midnight_official_irsource_lowers_source_data_equality_conditional_selection;
+         "official irsource lowers disclosed source data ledger write"
+         >::
+         test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write;
+         "official irsource blocks source data cross-type return"
+         >::
+         test_midnight_official_irsource_blocks_source_data_cross_type_return;
+         "official irsource blocks source data arithmetic ordering"
+         >::
+         test_midnight_official_irsource_blocks_source_data_arithmetic_ordering;
          "official irsource stages data-constr call"
          >:: test_midnight_official_irsource_stages_data_constr_call;
          "official irsource blocks malformed data-constr call row"
@@ -75584,9 +76024,9 @@ let suite =
          "official irsource lowers field scalar equality"
          >::
          test_midnight_official_irsource_lowers_field_scalar_equality;
-         "official irsource blocks raw data field scalar equality"
+         "official irsource lowers raw data field scalar equality"
          >::
-         test_midnight_official_irsource_blocks_raw_data_field_scalar_equality;
+         test_midnight_official_irsource_lowers_raw_data_field_scalar_equality;
          "official irsource blocks malformed field scalar equality row"
          >::
          test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row;

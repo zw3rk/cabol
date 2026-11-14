@@ -3003,8 +3003,10 @@ let field_byte_widths_for_type typ =
           | Some "Boolean" -> Ok [ 1 ]
           | _ -> Error "official-irsource-type-unsupported"))
 
-(* Field identity is intentionally scoped to the native checked-copy
-   candidate path; it is not general Field/Data scalarization. *)
+(* Field identity covers the native checked-copy path for both
+   COMPUTATIONAL-X and general scalar USAGE DATA (Field) wires.
+   Constructor extraction, arithmetic/ordering on DATA, and cross-type
+   boundaries stay fail-closed via the native-receiver gates below. *)
 let native_field_identity_byte_widths = [ 32 ]
 
 let data_identity_semantics_blocker =
@@ -3302,6 +3304,16 @@ let branch_return_source_wire = function
   | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
       json_string_value "returnExpressionInputWireId" payload
   | _ -> None
+
+(* General scalar DATA (Field) lowering: a direct return only counts as a
+   native Field receiver when the declared return type is itself Field.
+   Cross-type returns (Field wire returned as Uint/Bool) stay fail-closed:
+   the wire is not native, so proof-input allocation blocks and the
+   DATA boundary blocker is preserved. *)
+let wire_return_declared_field_type instruction =
+  match instruction.encoder_payload with
+  | Some payload -> json_string_value "returnType" payload = Some "Field"
+  | None -> false
 
 let identity_type_argument name =
   let prefix = "identity<" in
@@ -3668,6 +3680,13 @@ let raw_data_wire_id circuit wire_id =
   | Some wire -> raw_data_wire wire
   | None -> false
 
+let field_scalar_identity_source_wire circuit wire_id =
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
+  | Some wire ->
+      wire.typ = Some "Field"
+      && (wire.usage = Some "COMPUTATIONAL-X" || wire.usage = Some "DATA")
+  | None -> false
+
 let native_field_identity_source_wire circuit wire_id =
   match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire ->
@@ -3797,7 +3816,7 @@ let field_branch_return_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id) ->
+         && wire_return_declared_field_type instruction ->
       circuit.instructions
       |> List.exists (fun (branch_instruction : instruction) ->
              match
@@ -3822,8 +3841,6 @@ let field_branch_return_receiver circuit instruction wire_id =
                      | Some then_wire_id, Some else_wire_id ->
                          field_typed_wire circuit then_wire_id
                          && field_typed_wire circuit else_wire_id
-                         && not (raw_data_wire_id circuit then_wire_id)
-                         && not (raw_data_wire_id circuit else_wire_id)
                      | _ -> false)
                  | _ -> false)
              | _ -> false)
@@ -3834,7 +3851,7 @@ let field_branch_return_reject_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id) ->
+         && wire_return_declared_field_type instruction ->
       circuit.instructions
       |> List.exists (fun (branch_instruction : instruction) ->
              match
@@ -3890,7 +3907,7 @@ let field_return_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id)
+         && wire_return_declared_field_type instruction
          && not (instruction_is_branch_arm circuit instruction) ->
       true
   | _ -> false
@@ -3901,8 +3918,6 @@ let field_ledger_write_receiver circuit instruction wire_id =
     when String.equal source_wire_id wire_id
          && field_typed_wire circuit source_wire_id
          && field_typed_wire circuit output_wire_id
-         && not (raw_data_wire_id circuit source_wire_id)
-         && not (raw_data_wire_id circuit output_wire_id)
          && List.mem output_wire_id circuit.ledger_write_wire_ids
          && Option.value
               (Option.bind instruction.encoder_payload
@@ -3914,7 +3929,9 @@ let field_ledger_write_receiver circuit instruction wire_id =
 
 let native_scalar_field_wire_id circuit wire_id =
   match wire_by_id_tables (dependency_tables circuit) wire_id with
-  | Some wire -> wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
+  | Some wire ->
+      wire.typ = Some "Field"
+      && (wire.usage = Some "COMPUTATIONAL-X" || wire.usage = Some "DATA")
   | None -> false
 
 let selected_branch_ledger_write_target_supported circuit output_wire_id =
@@ -3998,7 +4015,6 @@ let field_selected_branch_ledger_write_receiver circuit instruction wire_id =
   | Some (source_wire_id, output_wire_id)
     when String.equal source_wire_id wire_id
          && field_typed_wire circuit source_wire_id
-         && not (raw_data_wire_id circuit source_wire_id)
          && native_scalar_field_wire_id circuit output_wire_id
          && selected_branch_ledger_write_target_supported circuit output_wire_id
          && Option.value
@@ -4033,8 +4049,6 @@ let field_scalar_equality_receiver circuit instruction wire_id =
           && instruction.output_wire_ids = [ output_wire_id ]
           && field_typed_wire circuit left_wire_id
           && field_typed_wire circuit right_wire_id
-          && not (raw_data_wire_id circuit left_wire_id)
-          && not (raw_data_wire_id circuit right_wire_id)
           && boolean_typed_wire circuit output_wire_id
       | _ -> false)
   | _ -> false
@@ -4279,7 +4293,8 @@ and field_assignment_native_only_with_seen circuit seen instruction wire_id =
   | _ -> false
 
 let field_public_input_native_only circuit wire_id =
-  native_field_identity_source_wire circuit wire_id
+  (native_field_identity_source_wire circuit wire_id
+  || field_scalar_identity_source_wire circuit wire_id)
   && field_wire_native_receiver_with_seen circuit [] wire_id
 
 (* Lane M2b DATA-value insert: value-dependency bookkeeping on a map
@@ -9874,6 +9889,21 @@ let lower_assign_instruction ctx circuit instruction =
           json_string_value "targetValueOutputWireId" payload )
       with
       | Some source_wire_id, Some output_wire_id -> (
+          let source_typ = wire_type circuit source_wire_id in
+          let target_typ = wire_type circuit output_wire_id in
+          (match (source_typ, target_typ) with
+          | Some source_typ, Some target_typ
+            when not (String.equal source_typ target_typ) ->
+              if
+                raw_data_wire_id circuit source_wire_id
+                || raw_data_wire_id circuit output_wire_id
+                || wire_depends_on_raw_data_wire circuit [] source_wire_id
+                || wire_depends_on_raw_data_wire circuit [] output_wire_id
+              then add_ir_source_blocker ctx data_boundary_semantics_blocker
+              else
+                add_ir_source_blocker ctx
+                  "official-irsource-assign-type-mismatch"
+          | _ -> ());
           match
             ( wire_memory ctx source_wire_id,
               wire_widths ctx circuit source_wire_id )
@@ -9918,6 +9948,19 @@ let lower_return_instruction ctx circuit instruction =
       match json_string_value "returnExpressionInputWireId" payload with
       | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
       | Some source_wire_id -> (
+          let source_typ = wire_type circuit source_wire_id in
+          let return_typ = json_string_value "returnType" payload in
+          (match (source_typ, return_typ) with
+          | Some source_typ, Some return_typ
+            when not (String.equal source_typ return_typ) ->
+              if
+                raw_data_wire_id circuit source_wire_id
+                || wire_depends_on_raw_data_wire circuit [] source_wire_id
+              then add_ir_source_blocker ctx data_boundary_semantics_blocker
+              else
+                add_ir_source_blocker ctx
+                  "official-irsource-return-type-mismatch"
+          | _ -> ());
           match wire_memory ctx source_wire_id with
           | Error reason ->
               (match vector_public_input_return_blocker circuit source_wire_id with
