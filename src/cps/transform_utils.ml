@@ -628,6 +628,10 @@ let cbl84_loop_exit_var_of var =
     (fun (n, ps) -> if n = var then ps else [])
     !cbl84_loop_exit_installs_by_var
 
+let cbl84_all_loop_exit_installs () =
+  let from pairs = List.map snd (List.concat_map snd pairs) in
+  from !cbl84_loop_exit_installs @ from !cbl84_loop_exit_installs_by_var
+
 (** Lane 69 r13 (review r12 B2): VARYING counter introductions.
     Per loop build, the (enclosing paragraph, counter spelling —
     both case-sensitive exact) → introduction installation sequence.

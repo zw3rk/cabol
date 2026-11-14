@@ -2224,10 +2224,21 @@ let check_cbl84_flow_scope ctx body =
                         r)
                     scope))
         | _ -> ());
-        if List.exists (fun (n, _, _) -> n = name) scope then true
-        else if plumbed_occ occ_seq name op then true
-        else
-          match resolve_bare_decl ctx name with
+        (* Lane 69 r13: the innermost case-insensitive match wins
+           (COBOL binding is case-insensitive — a nearer
+           same-spelled-differing binder shadows an outer exact
+           one). Settle silently only when the innermost match is
+           exact; a nearer differing binder falls through to the
+           refusal below (the mixed-case rule), instead of an outer
+           stale exact silently shadowing it. *)
+        let innermost_ci =
+          List.find_opt (fun (n, _, _) -> same_ident n name) scope
+        in
+        (match innermost_ci with
+        | Some (n, _, _) when n = name -> true
+        | _ -> false)
+        || plumbed_occ occ_seq name op
+        || (match resolve_bare_decl ctx name with
           | R_unknown -> (
               match innermost_denoting scope name with
               | None -> false
@@ -2248,7 +2259,7 @@ let check_cbl84_flow_scope ctx body =
                         | Some (_, def, _, _) ->
                             add_cand (occ_seq, iseq, name, op, b, def);
                             true)))
-          | _ -> true
+          | _ -> true)
       in
       (* Lane 69 r11 (review r10 ruling 4) FIX-1/FIX-4: scopes at
          every tagged leaf, keyed by occurrence identity. A shared
@@ -2295,16 +2306,33 @@ let check_cbl84_flow_scope ctx body =
          node and by the loop-exit (then-arm) node. The
          straight-line scope past the loop no longer sees the
          body's binders, so the walk pushes the recorded pairs for
-         the code that runs after the loop (innermost: the
-         textually last reaching write shadows outer bindings —
-         the deterministic reaching-installation rule).
-         Diagnostic-only: never codegen. *)
+         the code that runs after the loop (the deterministic
+         reaching-installation rule).
+         A pushed installation is fallback only: it is appended
+         outermost so an in-scope true binder (for code nested past
+         the loop, including a nested loop that re-establishes the
+         name) always wins positionally. Before appending, stale
+         pushes for the same names are dropped — recognized by
+         their recorded loop-exit installation (a true binder that
+         happens to carry one names the same-or-newer install, so
+         dropping it is verdict-preserving). Diagnostic-only: never
+         codegen. *)
       let push_loop_exits scope pairs =
-        List.fold_left
-          (fun sc (n, q) ->
-            (n, Some q, true)
-            :: List.filter (fun (n', _, _) -> not (same_ident n n')) sc)
-          scope pairs
+        let exits = Utils.cbl84_all_loop_exit_installs () in
+        let pushed_names = List.map fst pairs in
+        let is_stale (_, inst, _) =
+          match inst with
+          | Some q -> List.mem q exits
+          | None -> false
+        in
+        let sc =
+          List.filter
+            (fun (n, _, _ as e) ->
+              not (List.exists (fun pn -> same_ident pn n) pushed_names)
+              || not (is_stale e))
+            scope
+        in
+        sc @ List.map (fun (n, q) -> (n, Some q, true)) pairs
       in
       (* Tail-spine post-state: the loop exits dominating the code
          after [node]. A [TLet] whose rest invokes its own bound
@@ -2711,19 +2739,23 @@ let check_cbl84_flow_scope ctx body =
                when the occurrence belongs to the introduction's own
                loop statement (statement identity, never spelling or
                containment), so body reads keep today's resolution. *)
+            (* A generated loop's introduction is plumbing, never a
+               verdict: fall through to the existing path below
+               instead of going silent. *)
             let loop_stmt_hit =
               match Utils.cbl84_loop_counter_intro_of pname name with
               | None -> None
-              | Some q -> (
+              | Some q
+                when not (Utils.cbl84_is_plumbing_seq q) -> (
                   match find_install q with
                   | Some (iname, def, stmt, _) when stmt = body_stmt ->
                       Some (q, iname, def)
                   | _ -> None)
+              | _ -> None
             in
             match loop_stmt_hit with
             | Some (q, iname, def) ->
-                if Utils.cbl84_is_plumbing_seq q then ()
-                else add_cand (body_seq, q, name, body_op, iname, def)
+                add_cand (body_seq, q, name, body_op, iname, def)
             | None ->
             let bscope_opt =
               match Hashtbl.find_opt occ_scopes body_seq with
@@ -2745,22 +2777,21 @@ let check_cbl84_flow_scope ctx body =
                body binder at all still falls through to the caller
                scope below; R9-B2's plant refusal is unaffected (it
                carries no deferred entry).
-               Lane 69 r13 (review r12 B2): an exact TAGGED conduit
-               settles too — the tag names the body's own
-               installation (a loop counter's introduction, a nested
-               result rebinder), which the occurrence reads; only an
-               untagged conduit still smuggles the caller's value and
-               stays transparent. A loop condition's reference binds
-               to the loop's own counter introduction, never outward
-               to the caller. *)
+               Lane 69 r13 (review r12 B2): conduits never settle,
+               tagged or not — a sharing conduit smuggles one call
+               path's value while another path binds the same spelling
+               differently (a copybook read bound by P's lowercase
+               counter on one path and R's uppercase counter on the
+               other); settling at the shared body would silence the
+               differing path's refusal. Only real binders settle. A
+               loop condition's reference binds to the loop's own
+               counter introduction through the pre-settle
+               loop-statement rule above, never outward to the caller. *)
             let body_settled =
               match bscope_opt with
               | None -> false
               | Some bscope ->
-                  List.exists
-                    (fun (n, inst, real) ->
-                      n = name && (real || inst <> None))
-                    bscope
+                  List.exists (fun (n, _, real) -> n = name && real) bscope
             in
             (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEFERRED" with
             | Some "1" ->
@@ -2807,17 +2838,22 @@ let check_cbl84_flow_scope ctx body =
                     else if not (List.mem body_seq exact_seqs) then None
                     else Utils.cbl84_loop_counter_intro_of pname name
                   in
-                  match counter_intro with
-                  | Some q ->
-                      if Utils.cbl84_is_plumbing_seq q then ()
-                      else (
+                  (* A generated loop's introduction is plumbing, and a
+                     missing installation is a gap in the redirect
+                     itself: fall through to the existing path below
+                     instead of going silent. *)
+                  let redirect =
+                    match counter_intro with
+                    | Some q
+                      when not (Utils.cbl84_is_plumbing_seq q) -> (
                         match find_install q with
-                        | None ->
-                            gap "install" body_op
-                              (Printf.sprintf "%s install %d" name q)
-                        | Some (iname, def, _, _) ->
-                            add_cand
-                              (body_seq, q, name, body_op, iname, def))
+                        | Some (iname, def, _, _) -> Some (q, iname, def)
+                        | None -> None)
+                    | _ -> None
+                  in
+                  match redirect with
+                  | Some (q, iname, def) ->
+                      add_cand (body_seq, q, name, body_op, iname, def)
                   | None ->
                       let () =
                         match bscope_opt with

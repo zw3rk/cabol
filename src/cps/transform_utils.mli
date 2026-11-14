@@ -167,6 +167,8 @@ val cbl84_record_loop_exit_var : string -> (string * int) list -> unit
 
 val cbl84_loop_exit_var_of : string -> (string * int) list
 
+val cbl84_all_loop_exit_installs : unit -> int list
+
 (** Lane 69 r13 (review r12 B2): VARYING counter introductions,
     keyed by (enclosing paragraph, counter spelling — both
     case-sensitive exact). The most recently recorded introduction
