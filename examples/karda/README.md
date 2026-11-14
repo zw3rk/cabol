@@ -93,10 +93,14 @@ backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 | `shared_paid_to.karda` | locked | paid-to fold |
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 
-Retired sources keep shipping so the refusal is pinned; their locked
-rewrites are tracked as STOPPED items awaiting a controller ruling (see
-the lane report). `karda compile` on them exits non-zero with
-`KARD-SURFACE-RETIRED` and writes no artifact.
+Retired sources keep shipping so the refusal is pinned: programs
+never rewritten to the locked surface (for example the
+corpus-idiomatic karda files) stay on their retired routes and refuse
+with `KARD-SURFACE-RETIRED`. The FC00–FC07 family ports, the shared
+teaching fragments, the legacy vector translations, and the
+always-accept fixtures are locked rewrites (lane 90 r2 item 4,
+verdict-preserved). `karda compile` on a retired source exits
+non-zero with `KARD-SURFACE-RETIRED` and writes no artifact.
 
 ## Legacy archive
 
