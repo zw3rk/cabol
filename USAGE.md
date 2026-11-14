@@ -1216,16 +1216,24 @@ fails with, for example
 prog.cabol:13:1: error: [PARSE-044] '*' starts a comment inside an unfinished statement; use *> for a comment or put the operand on the previous line
 ```
 
-instead. A statement is unfinished exactly when the previous significant
-token ends a value (an identifier, an integer or string literal, `)`,
-`TRUE`/`FALSE`, `ZERO`/`ZEROS`/`ZEROES`, `SPACES`, or a level number)
-and the `*` line is exactly an optional `-`, an integer literal, and the
-sentence period (`* 7.`, `* -7.`). Anything else stays a comment: prose
-and numbered lists, identifier content such as `* datum.`, bare `*`
-lines, comments after a period or at file start — and `*>` anywhere,
-which is the documented escape hatch for a real comment in these
-positions. Well-formed programs are unchanged: no tracked source changes
-its verdict or its compiled UPLC.
+instead. A statement is unfinished exactly in the controller ruling's
+two states: (i) the previous significant token is an operator or
+`=`/`(` that requires an operand, or (ii) the `*` line could continue an
+arithmetic or relational expression — the previous token ends an
+operand in a `COMPUTE` right-hand side or in an `IF`/`ELSIF`/`WHEN`
+(`EVALUATE` and `SEARCH`), `UNTIL` (`PERFORM`), or `ASSERT` condition.
+A `*` line in either state is refused whatever its text is (number,
+variable, signed, prose). Anything else stays a comment: prose and
+numbered lists, identifier content such as `* datum.`, bare `*` lines,
+comments after a complete statement (`MOVE 3 TO N`, a completed verb),
+after a period, at file start, or at paragraph/division boundaries —
+and `*>` anywhere, which is the documented escape hatch for a real
+comment in these positions. Note: `IF (I + 1)` followed by a `* 2 > 0`
+line is a comment on both revisions (the `(` after `IF` opens a
+condition paren, not an arithmetic operand), and the program then fails
+with the same generic syntax error on both revisions — only the
+diagnostic differs from `PARSE-044`. Well-formed programs are
+unchanged: no tracked source changes its verdict or its compiled UPLC.
 Register entry: LD-C1 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
