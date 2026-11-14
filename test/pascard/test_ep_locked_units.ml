@@ -175,6 +175,7 @@ let lane_l88_locked_corpus =
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard";
@@ -440,12 +441,11 @@ begin
 end.
 |}
 
-(* P-1: StartsAfter is not on the locked surface (the closed-lower-bound
-   primitive made it mean StartsAtOrAfter); calling it is a located error
-   at the call. *)
-let test_check_starts_after_refused _test_ctxt =
-  assert_check_error_at ~label:"StartsAfter refused" ~code:"PASC-EP-E008"
-    ~line:6 ~col:11
+(* P-1 (closed by r2 capability 6): StartsAfter is on the locked
+   surface (the strict interval linkage compares strictly); calling it
+   checks clean. *)
+let test_check_starts_after_admitted _test_ctxt =
+  let src =
     {|program T;
 uses PlutusV3;
 plutus v3;
@@ -455,6 +455,10 @@ begin
   accept
 end.
 |}
+  in
+  assert_bool "StartsAfter routes to the locked compiler"
+    (Ep_compile.is_locked_surface src);
+  assert_equal ~msg:"StartsAfter checks clean" [] (check_errors src)
 
 (* The retired one-line record spelling stays on the locked compiler,
    which refuses it at the [type] keyword (E002, line 5 col 1). *)
@@ -699,7 +703,7 @@ let () =
            "check: plutus v2 refused" >:: test_check_plutus_v2_refused;
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
-          "check: StartsAfter refused (P-1)" >:: test_check_starts_after_refused;
+          "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
           "dispatch: older surface with uses keeps its route (same UPLC)"
           >:: test_dispatch_uses_older_surface_same_uplc;
           "dispatch: retired record spelling refused"

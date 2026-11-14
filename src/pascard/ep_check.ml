@@ -54,6 +54,7 @@ type bool_expr =
       range_field : int;
       range_name : string;
       interval : Ep_schema.interval;
+      strict : bool;
       at : span;
     }
   | E_paid of {
@@ -508,6 +509,7 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                          range_field = leg.range_field;
                                          range_name = leg.range_field_name;
                                          interval = leg.interval;
+                                         strict = leg.strict;
                                          at;
                                        })
                                 else

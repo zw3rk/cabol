@@ -10,6 +10,7 @@
 type prim =
   | Signatories_member
   | Interval_lower
+  | Interval_lower_strict
   | Value_paid_to_at_least
   | Mints_exactly_one
   | Authority_spent
@@ -19,6 +20,7 @@ let of_name name =
   match String.lowercase_ascii name with
   | "signatories_member" -> Some Signatories_member
   | "interval_lower" -> Some Interval_lower
+  | "interval_lower_strict" -> Some Interval_lower_strict
   | "value_paid_to_at_least" -> Some Value_paid_to_at_least
   | "mints_exactly_one" -> Some Mints_exactly_one
   | "authority_spent" -> Some Authority_spent
@@ -28,6 +30,7 @@ let of_name name =
 let name = function
   | Signatories_member -> "signatories_member"
   | Interval_lower -> "interval_lower"
+  | Interval_lower_strict -> "interval_lower_strict"
   | Value_paid_to_at_least -> "value_paid_to_at_least"
   | Mints_exactly_one -> "mints_exactly_one"
   | Authority_spent -> "authority_spent"
@@ -37,6 +40,7 @@ let known_names =
   [
     "signatories_member";
     "interval_lower";
+    "interval_lower_strict";
     "value_paid_to_at_least";
     "mints_exactly_one";
     "authority_spent";
@@ -53,23 +57,28 @@ let known_names =
    inputs list; [sha256()] names no field — the walk projects only
    the redeemer out of the context (the slot is fixed by schema
    resolution, not by linkage), so there is no TxInfo slot to
-   validate. *)
+   validate. Both interval linkages name the range field and the
+   closure case that is the closed bound; the strict one compares
+   strictly. *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
+  | Interval_lower_strict -> 2
   | Value_paid_to_at_least -> 1
   | Mints_exactly_one -> 1
   | Authority_spent -> 1
   | Sha256_preimage -> 0
 
 (* Call operands: the context-side value first, the key or bound
-   second; the value leg takes the beneficiary and the minimum; the
+   second; the strict interval leg takes the same operands as the
+   closed one; the value leg takes the beneficiary and the minimum; the
    mint legs take just the transaction (exactly-one) or the
    transaction plus the authority TxId and index; the sha256 leg takes
    the transaction and the expected digest. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
+  | Interval_lower_strict -> 2
   | Value_paid_to_at_least -> 3
   | Mints_exactly_one -> 1
   | Authority_spent -> 3

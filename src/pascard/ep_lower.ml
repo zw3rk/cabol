@@ -486,13 +486,13 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                               28-byte hashes)")
                         ~reject_absent:fail_absent ok)))
       | Chk.E_starts_after
-          { deadline; range_field; range_name; interval; at } ->
+          { deadline; range_field; range_name; interval; strict; at } ->
           let fail_early =
             if top then
               rej at
-                (Printf.sprintf
-                   "pascard locked: %s starts before the datum deadline"
-                   range_name)
+                (Printf.sprintf "pascard locked: %s starts %s the datum deadline"
+                   range_name
+                   (if strict then "not strictly after" else "before"))
             else fail
           in
           D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
@@ -513,8 +513,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                          "pascard locked: malformed vesting datum (want \
                           Constr 0 [28-byte beneficiary; int deadline])")
                     (fun ddl ->
-                      compare_vars b ~op:Chk.Cmp_le ~left:ddl ~right:eff
-                        ~reject:fail_early ok)))
+                      (* Capability 6: the strict leg compares the
+                         deadline strictly below the effective lower
+                         endpoint (the older route's PLt vs PLte). *)
+                      compare_vars b
+                        ~op:(if strict then Chk.Cmp_lt else Chk.Cmp_le)
+                        ~left:ddl ~right:eff ~reject:fail_early ok)))
       | Chk.E_and { left; right; at = _ } ->
           with_bool ~cond:left
             ~ok:(with_bool ~cond:right ~ok ~fail ~top:false)

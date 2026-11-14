@@ -43,6 +43,7 @@ type leg =
       range_field : int;
       range_field_name : string;
       interval : interval;
+      strict : bool;
     }
   | Value_paid of { outputs_field : int; outputs_field_name : string }
   | Mints_one of { mint_field : int; mint_field_name : string }
@@ -469,7 +470,16 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
          of the context (the slot is fixed by schema resolution), so
          the empty linkage validates by arity alone. *)
       Ok Sha256_preimage
-  | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
+  | (Ep_prim.Interval_lower | Ep_prim.Interval_lower_strict),
+    [ (field, _); (closed, _) ] -> (
+      (* Capability 6: the strict linkage resolves the same range and
+         closed-bound case; only the comparison differs (strict), like
+         the backend's own [~strict] flag on one validity walk. *)
+      let strict =
+        match prim with
+        | Ep_prim.Interval_lower_strict -> true
+        | _ -> false
+      in
       match tx_field_index field with
       | None ->
           unit_error (field_at field)
@@ -526,6 +536,7 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                                            finite_tag = finite.case_tag;
                                            closed_tag = closed_case.case_tag;
                                          };
+                                       strict;
                                      }))
                       | _ ->
                           unit_error routine.at
