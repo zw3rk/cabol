@@ -229,7 +229,7 @@
               WHEN CONSTR 0 (WS-ELEMENT, WS-PROOF)
                  MOVE FUNCTION BLAKE2B-256(WS-ELEMENT)
                      TO WS-NODE
-                 MOVE FUNCTION LENGTH-BYTES(WS-PROOF)
+                 MOVE FUNCTION LENGTH-BYTESTRING(WS-PROOF)
                      TO WS-PROOF-LEN
                  COMPUTE WS-PROOF-MOD =
                      FUNCTION MOD-INTEGER(WS-PROOF-LEN, 33)
@@ -267,10 +267,10 @@
               MOVE FUNCTION SLICE-BYTES(WS-OFF-1, 32, WS-PROOF)
                   TO WS-SIBLING
               IF WS-DIRECTION IS EQUAL TO 0
-                  MOVE FUNCTION APPEND-BYTES(WS-NODE, WS-SIBLING)
+                  MOVE FUNCTION APPEND-BYTESTRING(WS-NODE, WS-SIBLING)
                       TO WS-COMBINED
               ELSE
-                  MOVE FUNCTION APPEND-BYTES(WS-SIBLING, WS-NODE)
+                  MOVE FUNCTION APPEND-BYTESTRING(WS-SIBLING, WS-NODE)
                       TO WS-COMBINED
               END-IF
               MOVE FUNCTION BLAKE2B-256(WS-COMBINED)

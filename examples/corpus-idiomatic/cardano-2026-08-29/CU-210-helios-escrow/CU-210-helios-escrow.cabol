@@ -227,19 +227,19 @@
       *    "1": cancelWindowEnd > now.
            IF CANCEL-WINDOW-END OF ESCROW-DATUM IS GREATER THAN
                    WS-NOW
-      *        Window membership: TimeRange::new is
-      *        inclusive-inclusive in the Helios IR, so
-      *        contains(now) is start <= now <= end; given the
-      *        "1" fence it reduces here to now >= start.
+      *>        Window membership: TimeRange::new is
+      *>        inclusive-inclusive in the Helios IR, so
+      *>        contains(now) is start <= now <= end; given the
+      *>        "1" fence it reduces here to now >= start.
                IF WS-NOW IS GREATER THAN OR EQUAL TO
                        CANCEL-WINDOW-START OF ESCROW-DATUM
-      *            In the window the source dispatches on the
-      *            signer: benefactor-signed refunds the full
-      *            input value and pays the cancel fee ("2" and
-      *            "3"/"4"); beneficiary-signed refunds it to the
-      *            benefactor ("5"); neither signature rejects.
-      *            The refund/fee value legs are gaps: fail
-      *            closed under the matching signature test.
+      *>            In the window the source dispatches on the
+      *>            signer: benefactor-signed refunds the full
+      *>            input value and pays the cancel fee ("2" and
+      *>            "3"/"4"); beneficiary-signed refunds it to the
+      *>            benefactor ("5"); neither signature rejects.
+      *>            The refund/fee value legs are gaps: fail
+      *>            closed under the matching signature test.
                    IF SIGNATORY CONTAINS
                            BENEFACTOR-PKH OF ESCROW-DATUM
                        REJECT BECAUSE
@@ -277,9 +277,9 @@
       *
       *    "8": now > releaseDate.
            IF WS-NOW IS GREATER THAN RELEASE-DATE OF ESCROW-DATUM
-      *        "9"/"10": the summed referenced inputs must reach
-      *        the beneficiary and the treasury must receive the
-      *        exact service fee — value legs; fail closed.
+      *>        "9"/"10": the summed referenced inputs must reach
+      *>        the beneficiary and the treasury must receive the
+      *>        exact service fee — value legs; fail closed.
                REJECT BECAUSE
                    "PAYOUT/SERVICE-FEE LEGS NOT EXPRESSIBLE"
            ELSE

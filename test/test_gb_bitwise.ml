@@ -276,8 +276,12 @@ let test_gb_and_or_value_level_full_pipeline _ =
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
-(* Underscore alias spellings dispatch to the same fail-closed
-   handlers (catalogue convention: hyphen and underscore coexist). *)
+(* LD-C4 (user decision 2026-11-13) retirement tombstone: underscore
+   alias spellings no longer dispatch — they are refused with a located
+   diagnostic naming the canonical spelling. The "hyphen and underscore
+   coexist" catalogue convention is superseded; the canonical
+   BYTESTRING-XOR keeps the exact raw lowering pinned by
+   test_gb_legacy_spellings_lowering_unchanged. *)
 let test_gb_underscore_aliases _ =
   let code =
     gb_contract ~contract_id:"gb-underscore-aliases"
@@ -286,15 +290,10 @@ let test_gb_underscore_aliases _ =
         {|        MOVE FUNCTION BYTESTRING_XOR(FALSE, x"00ff", x"0ff0") TO WS-W.
 |}
   in
-  let uplc = gb_compile ~label:"test_gb_underscore_aliases" code in
-  assert_contains ~what:"underscore alias" uplc "xorByteString";
-  match Parse.parse_string ~filename:"test_gb_underscore_aliases.cabol" code with
-  | Ok prog ->
-      let cps = Transform.transform_program prog in
-      assert_equal ~printer:string_of_int 1
-        (count_user_primop Cps_ast.PXorByteString cps.body)
-  | Error err ->
-      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+  gb_expect_located_error
+    "error: [TYPE009] FUNCTION BYTESTRING_XOR is not the canonical spelling; \
+     use FUNCTION BYTESTRING-XOR"
+    29 13 code
 
 (* ------------------------------------------------------------------ *)
 (* (b) Located diagnostics                                             *)

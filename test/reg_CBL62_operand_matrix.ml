@@ -3186,7 +3186,7 @@ let is_lane34_select_utxo_cmp tid sname =
 
 let lane34_select_data_message tid =
   let hint =
-    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQ-DATA"
   in
   match tid with
   | "if-cond" | "search-when" | "eval-subject" ->
@@ -3891,7 +3891,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = true;
     };
@@ -3904,7 +3904,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = true;
     };
@@ -3922,7 +3922,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(AA) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3941,7 +3941,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3962,7 +3962,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3983,7 +3983,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -4004,7 +4004,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -4295,7 +4295,7 @@ let twin_whole_body wid =
       [ "MOVE FUNCTION LIST-DATA(X OF G) TO D. DISPLAY D. ACCEPT." ]
   | _ ->
       [ "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
-        "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+        "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF." ]
 
 let test_whole w _ =
   require_pluc ();
@@ -5484,7 +5484,7 @@ let test_r5_fw_whole _ =
       ~body:
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ]
   in
   let base_rc, base_out = cli_compile_o1 base_exe ser in
@@ -6448,7 +6448,7 @@ let test_r4_whole_dynamic_batch =
   let cases =
     [ ("serialise-ok", true, [ "01 B PIC X." ],
        [ "MOVE FUNCTION SERIALISE-DATA(DY) TO B.";
-         "IF FUNCTION LENGTH-BYTES(B) IS GREATER THAN 0 ACCEPT ELSE \
+         "IF FUNCTION LENGTH-BYTESTRING(B) IS GREATER THAN 0 ACCEPT ELSE \
           REJECT END-IF." ]);
       ("list-ok", true, [ "01 V USAGE DATA." ],
        [ "MOVE FUNCTION LIST-DATA(DY) TO V."; "DISPLAY V."; "ACCEPT." ]);
@@ -7994,7 +7994,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -8234,7 +8234,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -8409,7 +8409,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -8633,7 +8633,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -8820,7 +8820,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is ambiguous";
@@ -9092,7 +9092,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -9287,7 +9287,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -9527,7 +9527,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -9705,7 +9705,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -9937,7 +9937,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -10109,7 +10109,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10333,7 +10333,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10520,7 +10520,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10792,7 +10792,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10992,7 +10992,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -11248,7 +11248,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -11459,7 +11459,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
@@ -11763,7 +11763,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
@@ -11974,7 +11974,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -12230,7 +12230,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -12424,7 +12424,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (F9)|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -12647,7 +12647,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (FX)|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -12845,7 +12845,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (G9)|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -13072,7 +13072,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (GX)|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -13275,7 +13275,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -13539,7 +13539,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -13741,7 +13741,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -14005,7 +14005,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -14201,7 +14201,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14457,7 +14457,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14650,7 +14650,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14906,7 +14906,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -15105,7 +15105,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15397,7 +15397,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15612,7 +15612,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15899,7 +15899,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16091,7 +16091,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
@@ -16316,7 +16316,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
@@ -16485,7 +16485,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16710,7 +16710,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16912,7 +16912,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9 OF LKF) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
@@ -17179,7 +17179,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -17343,7 +17343,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -17567,7 +17567,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -17688,7 +17688,7 @@ let inv_cells_r12 = [
       ibody = [
         {|IF S9T(2) = 7 CONTINUE ELSE REJECT END-IF.|};
         {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is ambiguous";
@@ -17720,7 +17720,7 @@ let inv_cells_r12 = [
       ibody = [
         {|IF FUNCTION EQUALS-BYTES(S9B(2), "AB") CONTINUE ELSE REJECT END-IF.|};
         {|MOVE FUNCTION SERIALISE-DATA(FX) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -17821,7 +17821,7 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = true;
     };
-    (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
+    (* r12-r8-dup-byte-special: R8 LENGTH-BYTESTRING variant over an exempt array *)
     {
       iname = "r12-r8-dup-byte-special";
       iws = [
@@ -17846,7 +17846,7 @@ let inv_cells_r12 = [
       icopy = None;
       iparas = None;
       ibody = [
-        {|IF FUNCTION LENGTH-BYTES(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -17882,7 +17882,7 @@ let inv_cells_r12 = [
       iparas = None;
       ibody = [
         {|MOVE FUNCTION SERIALISE-DATA(A) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -17917,7 +17917,7 @@ let inv_cells_r12 = [
       iparas = None;
       ibody = [
         {|MOVE FUNCTION CONS-BYTES(A(1), "AB") TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) = 3 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) = 3 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -18057,7 +18057,7 @@ let inv_cells_r12 = [
         ("MAIN-LOGIC", [
           {|PERFORM HELPER.|};
           {|PERFORM HELPER.|};
-          {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+          {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
         ]);
         ("HELPER", [
           {|MOVE FUNCTION SERIALISE-DATA(X) TO B.|}

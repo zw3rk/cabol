@@ -179,9 +179,9 @@
                  WS-ASSET-NAME
                  RETURNING WS-TARGET-SPENT
            IF WS-TARGET-SPENT IS GREATER THAN 0
-      *
-      *    2. Asset present: only the configured receiver may
-      *       spend (key_signed, 67).
+      *>
+      *>    2. Asset present: only the configured receiver may
+      *>       spend (key_signed, 67).
                VALIDATE SIGNATURE OF WS-RECEIVER
                    USING TX-INFO OF SCRIPT-CONTEXT
       *

@@ -435,16 +435,35 @@ diagnostics.
   string/name refused ABAS-E2315/E2316; 4 tracked `.abas` + 23 test files
   rewritten; verdicts+fees agree BASE-vs-HEAD). Other languages pending,
   so the row stays open.
-- **LD-C1** — column cliff: statement-anchored level/comment recognition +
-  loud diagnostic on fixed-form reading failure. Rationale: behavioral
-  lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
-  needs a designed proposal and sign-off.
+- **LD-C1** — IMPLEMENTED (user decision 2026-11-13, lane 92): a `*`
+  comment line inside an unfinished statement is a located PARSE-044
+  refusal (`'*' starts a comment inside an unfinished statement; use *>`
+  ...). Unfinished = the controller ruling's two parser states: (i) the
+  previous significant token is an operator or `=`/`(` that needs an
+  operand, or (ii) the line could continue an arithmetic/relational
+  expression (COMPUTE right-hand side; IF/ELSIF/WHEN incl. EVALUATE and
+  SEARCH, PERFORM UNTIL, ASSERT conditions); it fires whatever the line's
+  text is. `*>` is the escape hatch; well-formed programs byte-identical
+  (USAGE.md "A `*` comment inside an unfinished statement"). Regression:
+  test/reg_LDC1_star_comment.ml. Rationale: behavioral lexer change.
 - **LD-C2** — retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as
   the sole 88-level writer. Rationale: breaking grammar change.
 - **LD-C3** — bind LINKAGE roles by recognized names with position fallback
   that must diagnose. Rationale: behavioral binding-contract change.
-- **LD-C4** — one canonical spelling per builtin; refuse alias spellings.
-  Rationale: behavioral (breaks sources using aliases).
+- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92; r2
+  revision): one canonical spelling per builtin FUNCTION/CALL name
+  (84 canonical FUNCTION keys, 39-entry alias map; 108 canonical CALL
+  names); alias spellings are refused with a located TYPE009 naming
+  the canonical (checker + lowering; builtin names case-sensitive;
+  Midnight intrinsics exempt). A dynamic CALL target with a
+  statically-known VALUE literal that is never written is checked like
+  a literal CALL; genuinely runtime-valued targets dispatch through
+  retired-alias rows mapped to the canonical builtin (no fault).
+  Tracked sources rewritten to canonical with byte-identical UPLC,
+  except CU-020 and CU-043 which are alpha-equivalent only at `-O1`
+  (binder renaming only; same evaluated values).
+  Regression: test/reg_LDC4_canonical_spellings.ml. Rationale: behavioral
+  (breaks sources using aliases).
 - **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.
   Rationale: turns a documented no-op into a refusal — behavioral.
 - **LD-C7** — `cabol preprocess` COPYBOOK resolution against the contract's

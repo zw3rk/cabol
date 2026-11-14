@@ -641,7 +641,7 @@
       *    (727-728). The election leg is the chain's core
       *    security property, so the arm fails closed.
       *
-           MOVE FUNCTION LENGTH-BYTES(
+           MOVE FUNCTION LENGTH-BYTESTRING(
               FUNCTION SERIALISE-DATA(WS-AUX)) TO WS-AUX-LEN
            IF WS-AUX-LEN IS GREATER THAN OR EQUAL TO 100
                REJECT BECAUSE "ATTACHED TOO LONG AUX DATA"
@@ -663,14 +663,14 @@
            END-IF
            MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 0, WS-ELECTED)
               TO WS-ELECTED-BYTES
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-ELECTED-BYTES,
               FUNCTION SERIALISE-DATA(WS-PREV-CHAIN)) TO WS-PREIMAGE
            CALL "data-constr-field-data"
               USING WS-PREV-PROD 0 RETURNING WS-PREV-PROD-SIG-D
            MOVE FUNCTION UN-B-DATA(WS-PREV-PROD-SIG-D)
               TO WS-PREV-PROD-SIG
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-PREIMAGE, WS-PREV-PROD-SIG) TO WS-PREIMAGE
            MOVE FUNCTION SHA-256(WS-PREIMAGE) TO WS-BLOCK-DIGEST
            CALL "data-constr-field-bytes"

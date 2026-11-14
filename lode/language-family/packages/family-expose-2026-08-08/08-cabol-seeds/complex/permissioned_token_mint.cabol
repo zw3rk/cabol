@@ -68,9 +68,9 @@
                                            WS-TOKEN-NAME).
       *
            IF WS-MINT-AMOUNT > 0
-      *       Issuance: control UTxO must be spent so the control
-      *       validator runs and enforces the per-action rules
-      *       (signer, pause, quota).
+      *>       Issuance: control UTxO must be spent so the control
+      *>       validator runs and enforces the per-action rules
+      *>       (signer, pause, quota).
               CALL "count-tx-inputs-at-script"
                  USING CONTROL-SCRIPT
                  RETURNING WS-CONTROL-INPUTS
