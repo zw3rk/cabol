@@ -196,6 +196,20 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-14 — AdaBasic FAM-1 parity flip (lane l96)
+
+Retirement armed at parity: `Residual_sc_surface.retirement_enabled`
+is an immutable constant `true`, so `ABAS-SURFACE-RETIRED` fires,
+located, on every older route (CLI, both installed facades, legs).
+Item-1 parity audit (`T/l96-adabasic/parity-table.md`): 25 of 221
+tracked files reach an older route, each with a forward twin and
+agreeing verdicts/fees (paid-only legs with a constant key have no
+twin — language decision pending). R3-N3 option (a): `adabasic check`
+never passes a program `compile` refuses (factory-hint code/text/span
+parity; DEBT-ABAS-LD-A2-RESIDUAL row 5 closed). Full `test/adabasic`
+(95 runners) and `test/family` green; q4 sweep 268 byte-identical, 0
+BASE-ok -> HEAD-fail outside the twinned factory-owned stems.
+
 ### 2026-08-21/22 — adversarial-review fix wave (branch `fix/adv0821`)
 
 Six-agent adversarial review (`lode/critical-review/adversarial-deep-review-2026-08-21.md`,

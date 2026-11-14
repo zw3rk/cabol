@@ -16,6 +16,28 @@ holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
 CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 **check-only/historical** and excluded from `make examples-adabasic`.
 
+## Retired routes (lane l96: FAM-1 flip armed)
+
+The older routes refuse on every entry point (`ABAS-SURFACE-RETIRED`,
+located at the route construct): `PLUTUS V3` / `CONTEXT ... AS
+SCRIPTCONTEXT` narrowing, `WITH` record, legs, and bare `PROGRAM`
+sources. Factory-owned parameterized bodies (FC01 `Claim`, FC03
+`Authorize`, FC05 `Claim`/`Cancel`) refuse bare `check`/`compile` with
+the contract-route hint (`ABAS-E2401` at the validator span naming the
+exact `adabasic contract compile --validator ...` command); compile
+them through the enrolled route instead:
+
+```bash
+dune exec -- adabasic contract compile \
+  examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas \
+  --validator Claim -o /tmp/Claim.uplc \
+  --beneficiary-hex <56-hex> --deadline 1000 --minimum 40
+```
+
+Bare `check` never passes a program `compile` refuses: single-validator
+refusals carry the compile code, text and span (compile wraps them in
+`ABAS-LOWER` with command notes).
+
 ## CLI
 
 ```bash

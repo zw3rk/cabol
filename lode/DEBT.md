@@ -1117,6 +1117,16 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    parameterized shape). Preferred later fix: check emits the factory
    hint there, so `adabasic check` never passes a program `compile`
    refuses for any name.
+   **CLOSED (AdaBasic lane l96, 2026-11-14, R3-N3 option (a)):** bare
+   `check` refuses both shapes with the compile code at the construct's
+   span (row 5a lone `REJECT` at its span; row 5b `signed_by` REQUIRE at
+   the REQUIRE span), for every validator name; bare `Surface` compile
+   echoes the identical code/text/span wrapped in `ABAS-LOWER` with the
+   contract-route command notes. Evidence: `T/l96-adabasic/matrices/`
+   `q2c-authorize.log` row-5 closeout cells (12/12 E2401 refusal parity)
+   and `test_ld_a2_check_parity.ml` (44 tests, green in the lane's full
+   `test/adabasic` run). Rows 1-4 above remain open (CONTEXT shapes need
+   their route's own lowering).
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 

@@ -329,6 +329,18 @@ name the route; all refusals are located `file:line:col` diagnostics):
   Pure, core, value, datum, validity-end, rewarding,
   minting, governance, context, structural, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+- AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
+  (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
+  and bare `PROGRAM` sources refuse on every route with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`). Factory-owned
+  parameterized bodies (FC01 `Claim`, FC03 `Authorize`, FC05
+  `Claim`/`Cancel`) refuse bare `check`/`compile` with `[ABAS-E2401]`
+  at the validator span naming the exact `adabasic contract compile
+  --validator ...` command; compile them through the enrolled route
+  (see `examples/adabasic/README.md`). Bare `check` never passes a
+  program `compile` refuses (same code, text and span; compile wraps
+  refusals in `[ABAS-LOWER]` with command notes).
 
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
