@@ -499,6 +499,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G2 (lane 91): head-spelled redeemer literal accept/reject at default and
+; -O1 through pinned pluc, with the shipped FC02 port as the older-route
+; twin and E3007 refusal cells.
+(test
+ (name test_locked_head_redeemer)
+ (modules test_locked_head_redeemer)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)

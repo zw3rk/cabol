@@ -40,6 +40,13 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   and test the bytes with a literal Out unification. Cells:
   `test/cardalog/test_locked_redeemer.ml`.
 
+- Head-spelled redeemer literal — G2: a locked `script_context` head
+  takes a string literal in the redeemer position
+  (`go(script_context(Tx, "Hello, World!", spending_script(_, _)))`),
+  lowered through the generic literal-pattern path (bytes tag, width,
+  equality). Every other opaque head position keeps the E3007 refusal.
+  Cells: `test/cardalog/test_locked_head_redeemer.ml`.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

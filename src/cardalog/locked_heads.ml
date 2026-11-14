@@ -221,7 +221,13 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
   in
   (* A field of a declared shape whose type is opaque here (scalars,
      integers, undeclared names): a variable position, bound at the
-     declared type. *)
+     declared type. G2 (lane 91): the redeemer position additionally
+     takes a string literal, the head-spelled FC02 hello message; every
+     other opaque position keeps the E3007 variable-only refusal. *)
+  let is_redeemer_position = function
+    | Locked_schema.SNamed name -> String.equal name "redeemer"
+    | _ -> false
+  in
   let opaque_field_walk shape_name field_no expected field =
     match field.node with
     | Variable "_" -> Ok Locked_typed.P_ignore
@@ -229,6 +235,13 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
         let typ = Locked_schema.ltyp_of_styp expected in
         let* () = bind_position name typ field.span in
         Ok (Locked_typed.P_var { name; typ = Some typ; span = field.span })
+    | String_literal value when is_redeemer_position expected -> (
+        match hex_literal_problem "redeemer" value with
+        | Some problem -> Error (err "CLOG-E3011" field.span problem)
+        | None ->
+            Ok
+              (Locked_typed.P_string
+                 { value = literal_payload "redeemer" value; span = field.span }))
     | _ ->
         Error
           (err "CLOG-E3007" field.span

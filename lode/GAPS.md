@@ -1,3 +1,15 @@
+## 2026-11-14 CardaLog FAM-1 G2 head redeemer literal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G2):** locked heads take a
+  string literal in the `script_context` redeemer position (checker-only
+  change in `locked_heads.ml`; lowering reuses the generic literal-pattern
+  path). Every other opaque head position keeps the E3007 refusal.
+  Cells in `test/cardalog/test_locked_head_redeemer.ml` (13/13: locked
+  accept/reject at default and -O1 through pinned pluc, Constr redeemer
+  hits the named bytes-tag check at both levels, shipped FC02 port as the
+  older-route twin with identical verdicts, E3007 refusals elsewhere).
+  No library change, so the fingerprint stands.
+
 ## 2026-11-14 CardaLog FAM-1 G1 locked redeemer-bytes gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G1):** the locked schema gains
