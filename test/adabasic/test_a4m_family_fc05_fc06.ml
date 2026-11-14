@@ -385,16 +385,16 @@ module Cli = struct
     result
 end
 
-(* Lane 96: the bare public check/compile of the factory-owned Claim/Cancel
-   support stems refuses with the ABAS-E2401 contract-route hint (exit 1);
-   the combined ports (directly checkable) and the non-catalog Refund stem
-   still check and compile (exit 0). *)
+(* Lane 96 r3 (Fable review r1 B1): the parameterized Claim/Cancel support
+   stems compile on the public route through their structural plans, so the
+   bare check/compile pins stay at the BASE accept exit (exit 0), as do the
+   combined ports and the non-catalog Refund stem. *)
 let test_cli_family_ports _ =
   let cust_hex = hex_of_bytes (key "cust") in
   let ben_hex = hex_of_bytes (key "ben") in
   let cases =
-    [ ("check claim stem", [ "check"; fc05_claim_path ], 1);
-      ("check cancel stem", [ "check"; fc05_cancel_path ], 1);
+    [ ("check claim stem", [ "check"; fc05_claim_path ], 0);
+      ("check cancel stem", [ "check"; fc05_cancel_path ], 0);
       ("check fc05 port", [ "check"; fc05_port_path ], 0);
       ("check fc06 port", [ "check"; fc06_port_path ], 0);
       ("check refund stem", [ "check"; fc06_refund_path ], 0);
@@ -403,9 +403,9 @@ let test_cli_family_ports _ =
       ("compile fc06 port",
        [ "compile"; fc06_port_path; "-o"; "/tmp/a4m-fc06.uplc" ], 0);
       ("compile claim support",
-       [ "compile"; fc05_claim_path; "-o"; "/tmp/a4m-fc05c.uplc" ], 1);
+       [ "compile"; fc05_claim_path; "-o"; "/tmp/a4m-fc05c.uplc" ], 0);
       ("compile cancel support",
-       [ "compile"; fc05_cancel_path; "-o"; "/tmp/a4m-fc05x.uplc" ], 1);
+       [ "compile"; fc05_cancel_path; "-o"; "/tmp/a4m-fc05x.uplc" ], 0);
       ("compile refund support",
        [ "compile"; fc06_refund_path; "-o"; "/tmp/a4m-fc06r.uplc" ], 0);
       (* Generic eval has no parameter flags.  It must fail closed rather than

@@ -11,18 +11,7 @@
    Physical source lines are 1-based in the parser; Source Map v3
    [original_line] is 0-based, so an expected physical line N is asserted as
    N-1. Columns are the parser's 1-based [col_start], asserted as-is. Every
-   assertion states its physical source line in a comment.
-
-   Lane 96: the bare public compile no longer lowers parameterized
-   catalog-named bodies (claim.abas, cancel.abas, and the single-Claim
-   control shape refuse with the ABAS-E2401 contract-route hint,
-   check == compile). Their public-route coordinate and UPLC-identity pins
-   below become refusal pins; coordinate truth for the enrolled route is
-   pinned by the factory source-map suites
-   (test_a4g_fc05_residual "source map references"/"exact joins", and the
-   FC03/FC06/FC01 equivalents), and byte-identity of the enrolled artifacts
-   by the factory evidence suites. Refund is not a catalog name, so it stays
-   on the public compile with its coordinates and identity intact. *)
+   assertion states its physical source line in a comment. *)
 
 open OUnit2
 
@@ -31,6 +20,7 @@ module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
 module Source_map = Cabol_backend.Source_map_v3
+module Opt = Cabol_common.Optimization_level
 
 let resolve ?(extra = []) name fallback =
   match Sys.getenv_opt name with
@@ -86,9 +76,10 @@ let compile_public_with ?requested_optimization ~filename source =
 let compile_public ~filename source =
   compile_public_with ~filename source
 
-(* Lane 96: Ruling 25's O1 coordinate pins lived on the claim/control
-   shapes, which now refuse the bare public compile; the surviving
-   coordinate pins (refund) stay on the O3 default. *)
+(* Ruling 25: coordinate fidelity pins the O1 lowering; UPLC identity
+   pins stay on the O3 default. *)
+let compile_public_o1 ~filename source =
+  compile_public_with ~requested_optimization:Opt.O1 ~filename source
 
 let decode_of (artifacts : Arts.t) =
   match artifacts.Arts.source_map_v3 with
@@ -126,44 +117,6 @@ let assert_coordinates label name expected decoded =
   assert_equal ~msg:(label ^ ": " ^ name ^ " coordinates") ~printer:list_printer
     expected (coordinates_of name decoded)
 
-let contains text needle =
-  let found = ref false in
-  for i = 0 to String.length text - String.length needle do
-    if String.sub text i (String.length needle) = needle then found := true
-  done;
-  !found
-
-(* Lane 96: the bare public compile of a parameterized catalog-named body
-   refuses with the contract-route hint (check == compile). The refusal is
-   the LOWER-wrapped ABAS-E2401 hint at the VALIDATOR construct span, with
-   the exact [contract compile --validator ...] command the enrolled route
-   runs. [validator_line] is the physical VALIDATOR line (1-based). *)
-let assert_public_refuses label ~filename ~validator_hint ~validator_line
-    source =
-  let outcome =
-    Canonical.compile_source_for_output_with ~output_file:"/tmp/b05-source.uplc"
-      ~filename source
-  in
-  let text =
-    String.concat "; "
-      (List.map Diagnostic.to_string outcome.Compile.diagnostics)
-  in
-  assert_bool
-    (label ^ " public compile produced an artifact: " ^ text)
-    (Option.is_none outcome.Compile.artifacts);
-  assert_bool
-    (label ^ " refusal names ABAS-E2401: " ^ text)
-    (contains text "[ABAS-E2401]");
-  assert_bool
-    (label ^ " refusal carries the contract-route hint: " ^ text)
-    (contains text "carries PARAMETER bindings for the contract route");
-  assert_bool
-    (label ^ " refusal names the contract command: " ^ text)
-    (contains text ("contract compile --validator " ^ validator_hint));
-  assert_bool
-    (label ^ " refusal at the validator span: " ^ text)
-    (contains text (Printf.sprintf ":%d:1:" validator_line))
-
 let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
   assert_equal ~msg:(label ^ " pretty UPLC identity") ~printer:(fun v -> v)
     pretty_sha
@@ -182,34 +135,123 @@ let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
    13 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)            [col 31]
    14 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline) [col 49]
    15 REQUIRE Paid >= MinimumPaid                           [col 17] *)
-(* Lane 96: the bare public compile of the FC05 Claim stem refuses with the
-   contract-route hint (check == compile) instead of lowering. Coordinate
-   truth for this shape on the enrolled route is pinned by the factory
-   source-map suites; UPLC byte-identity of the enrolled artifact by the
-   factory evidence suites. *)
-let test_claim_bare_compile_refuses _ =
+let test_claim_parameter_truth _ =
   let filename = claim_path in
-  assert_public_refuses "claim" ~filename ~validator_hint:"Claim"
-    ~validator_line:3 (read_file filename)
+  let artifacts = compile_public_o1 ~filename (read_file filename) in
+  let decoded = decode_of artifacts in
+  (* Beneficiary: binder at its declaration, then the paid-to predicate use,
+     then the signer REQUIRE use — one parameter, two distinct source
+     sites. Cost-exp run 4 (one-compare), 2026-10-25: the validity join is
+     gone, so the downstream continuation (and its use-site spans) is
+     emitted once; one (8, 29) mapping instead of two. *)
+  assert_coordinates "claim" "adabasic_parameter_0"
+    [ (3, 1); (8, 29); (12, 31) ]
+    decoded;
+  (* Deadline: binder plus the single generated use of the validity
+     REQUIRE. Cost-exp run 4 (one-compare), 2026-10-25: one deadline
+     compare, so one (15, 49) mapping instead of two. *)
+  assert_coordinates "claim" "adabasic_parameter_1"
+    [ (4, 1); (13, 49) ]
+    decoded;
+  (* MinimumPaid: binder plus two generated uses of the threshold REQUIRE
+     (nonnegative guard and threshold compare). Cost-exp run 4
+     (one-compare), 2026-10-25: the halved downstream continuation keeps
+     two (16, 17) mappings instead of four. *)
+  assert_coordinates "claim" "adabasic_parameter_2"
+    [ (5, 1); (14, 17); (14, 17) ]
+    decoded;
+  (* Beneficiary is genuinely used at two distinct source sites. *)
+  assert_equal ~msg:"claim Beneficiary distinct use sites" ~printer:list_printer
+    [ (8, 29); (12, 31) ]
+    (List.sort_uniq compare
+       (List.filter (fun (line, _) -> line <> 3)
+          (coordinates_of "adabasic_parameter_0" decoded)));
+  (* The synthetic context binder stays at the VALIDATOR declaration
+     (physical line 3) and must not be disturbed by the repair.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope in the shared spending
+     purpose gate): the gate binds ctx once more, so O1 claim emits four
+     (2, 1) mappings instead of three. All uses stay at the validator
+     span; only the multiplicity grows. *)
+  assert_coordinates "claim" "ctx"
+    [ (2, 1); (2, 1); (2, 1); (2, 1) ]
+    decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  assert_exact_filename "adabasic_parameter_1" filename decoded;
+  assert_exact_filename "adabasic_parameter_2" filename decoded;
+  assert_exact_filename "ctx" filename decoded
 
-(* Lane 96: the bare check of the FC05 Claim stem refuses with the same
-   ABAS-E2401 hint code, text and validator span the bare compile emits
-   (R3-N3 option (a)). *)
-let test_claim_bare_check_refuses _ =
+let test_claim_uplc_identity _ =
   let filename = claim_path in
-  (match Canonical.check_source ~filename (read_file filename) with
-  | Ok _ -> assert_failure "claim bare check must refuse with ABAS-E2401"
-  | Error error ->
-      let text = Cabol_adabasic.Syntax.error_to_string error in
-      assert_bool
-        ("claim bare check names ABAS-E2401: " ^ text)
-        (contains text "[ABAS-E2401]");
-      assert_bool
-        ("claim bare check carries the contract-route hint: " ^ text)
-        (contains text "carries PARAMETER bindings for the contract route");
-      assert_bool
-        ("claim bare check at the validator span: " ^ text)
-        (contains text ":3:1:"))
+  let artifacts = compile_public ~filename (read_file filename) in
+  (* Limit removal, 2026-10-14: pretty identity
+     80aebd2e3f9caed1cbe19e8dab6e09b2 -> bc9441bf827b148e1742c4274333b030.
+     Compact 69cb7ab775909f23d90a6821f1a6bbc8 ->
+     d9b5695b4ef110531b9e2ca2aa755cc2.
+     Ruling 23, 2026-10-14: omitted UP TO. Pretty
+     bc9441bf827b148e1742c4274333b030 -> 9425726e6234b94686dc334c20ec5bc3.
+     Compact d9b5695b4ef110531b9e2ca2aa755cc2 ->
+     d8f0179638cb60579d6686e23cc6323e.
+     Default O3, 2026-10-15: pretty 9425726e6234b94686dc334c20ec5bc3 ->
+     e578bfcd97b3a37312f9e520d7ca4471. Compact
+     d8f0179638cb60579d6686e23cc6323e ->
+     40a213500e44061680d5725b9c99487c.
+     PV11 case+dropList, 2026-10-19: pretty e578bfcd97b3a37312f9e520d7ca4471
+     -> 0cbce05adac8d5a5491167ab0d84f89f. Compact
+     40a213500e44061680d5725b9c99487c ->
+     36f6da5259de34b0a5c87fe229d22495.
+     PV11b pair-case, 2026-10-19: pretty 0cbce05adac8d5a5491167ab0d84f89f
+     -> eecae773b0901e65a3951fb2be80f3b4. Compact
+     36f6da5259de34b0a5c87fe229d22495 ->
+     948d0e71e3e22ce202ca0ce3243add20.
+     PV11b-r2 destructuring, 2026-10-20: pretty
+     eecae773b0901e65a3951fb2be80f3b4 ->
+     b66ae44dc94ff5cdb568f0d9203610e7. Compact 948d0e71e3e22ce202ca0ce3243add20 ->
+     e1a2c53a875100a021418607782d8aa1.
+     O3 code factoring, 2026-10-20: pretty
+     b66ae44dc94ff5cdb568f0d9203610e7 ->
+     bfa829fda28d1d2bdb506bf24fb27e8c. Compact e1a2c53a875100a021418607782d8aa1
+     -> a6dc0e1b74dadcf8481a930f5b0c151b. Verdicts, fees and maps proven
+     unchanged against baseline-r6 first.
+     O3 bool-case delay elision, 2026-10-25: pretty
+     bfa829fda28d1d2bdb506bf24fb27e8c ->
+     e7ef5876c0a9a64c4526e6eb4e8c5fff. Compact a6dc0e1b74dadcf8481a930f5b0c151b
+     -> d7c8b260c8254b38aafc5a7099716b6a. Verdicts, fees and maps proven unchanged per
+     measure+guard equality.
+     Cost-exp run 4 (one-compare + const-bind), 2026-10-25: pretty
+     e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     cd674463c8e228aedaa574830b1ba8bd. Compact d7c8b260c8254b38aafc5a7099716b6a
+     -> 891f76010efe50bc016519bcc8868268. Validity compares 2 -> 1
+     (bound chosen by the closure flag); signer leaves unchanged; verdicts
+     unchanged per guard (8,963 rows, no flips) and independent review.
+     O3 choosedata kind-test, 2026-10-25: pretty
+     e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     a69b400a96d782492ddca72f709fde91. Compact d7c8b260c8254b38aafc5a7099716b6a
+     -> abf3d9ea9aff15f0baefef334cb273cd. Verdicts and maps proven unchanged per
+     measure+guard equality.
+     Merge, 2026-10-25: pretty e7ef5876c0a9a64c4526e6eb4e8c5fff ->
+     d6195309fe6db773858cc74e9e2528f3 (one-compare + choosedata combined).
+     Compact d7c8b260c8254b38aafc5a7099716b6a ->
+     927dc2ea3dced894f81206147df8e657. Coordinates unchanged (O1, this
+     lane's single-mapping shape holds); verdicts unchanged.
+     O3 beta2 single-shot cleanup, 2026-10-26: pretty
+     d6195309fe6db773858cc74e9e2528f3 ->
+     128916465e83fa2114229659bc49de17. Compact
+     927dc2ea3dced894f81206147df8e657 ->
+     f2945368783691af52e036e3c45ad9d8 (beta2 inlines the
+     post-pv11 redexes; parameter coordinates unchanged;
+     CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes). *)
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     128916465e83fa2114229659bc49de17 -> 52ec585a7199d8c9343d6a31e46555eb,
+     compact f2945368783691af52e036e3c45ad9d8 ->
+     da37f4709a05ac324690dcab521277a2. Coordinates unchanged.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+     the shared spending purpose gate): pretty
+     52ec585a7199d8c9343d6a31e46555eb -> 7cc762335bd80d95262e87157d2f8f96,
+     compact da37f4709a05ac324690dcab521277a2 ->
+     70422bde084fb43a121a94dd61202e9d. Verdicts unchanged (matrix still
+     accepts own-ok). *)
+  assert_uplc_identity "claim" artifacts "7cc762335bd80d95262e87157d2f8f96"
+    "70422bde084fb43a121a94dd61202e9d"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -244,24 +286,86 @@ let control_source =
       "END VALIDATOR";
       "END CONTRACT" ]
 
-(* Lane 96: the single-Claim control shape is a catalog-named parameterized
-   no-CONTEXT body, so the bare public compile refuses with the
-   contract-route hint (VALIDATOR at physical line 5: two REM lines shift
-   the layout) instead of lowering with moved coordinates. *)
-let test_control_bare_compile_refuses _ =
-  assert_public_refuses "control" ~filename:"claim-control.abas"
-    ~validator_hint:"Claim" ~validator_line:5 control_source
+let test_control_moves_coordinates _ =
+  let filename = "claim-control.abas" in
+  let control_artifacts = compile_public_o1 ~filename control_source in
+  let decoded = decode_of control_artifacts in
+  (* Cost-exp run 4 (one-compare), 2026-10-25: same single use-site
+     accounting as claim; one (10, 30) mapping instead of two. *)
+  assert_coordinates "control" "adabasic_parameter_0"
+    [ (5, 1); (10, 30); (16, 31) ]
+    decoded;
+  assert_coordinates "control" "adabasic_parameter_1"
+    [ (6, 1); (17, 49) ]
+    decoded;
+  assert_coordinates "control" "adabasic_parameter_2"
+    [ (7, 1); (18, 17); (18, 17) ]
+    decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  (* Moving coordinates must not move semantics: identical UPLC text. *)
+  let base_artifacts = compile_public_o1 ~filename:claim_path (read_file claim_path) in
+  assert_equal ~msg:"control pretty UPLC unchanged"
+    base_artifacts.Arts.uplc_text control_artifacts.Arts.uplc_text;
+  assert_equal ~msg:"control compact UPLC unchanged"
+    base_artifacts.Arts.uplc_compact_text
+    control_artifacts.Arts.uplc_compact_text
 
 (* Cancel (cancel.abas): Custodian declared physical line 4, used by the
    signer REQUIRE on physical line 5 at column 31. *)
-(* Lane 96: the bare public compile of the FC05 Cancel stem refuses with the
-   contract-route hint (check == compile) instead of lowering. Coordinate
-   truth for this shape on the enrolled route is pinned by the factory
-   source-map suites. *)
-let test_cancel_bare_compile_refuses _ =
+let test_cancel_parameter_truth _ =
   let filename = cancel_path in
-  assert_public_refuses "cancel" ~filename ~validator_hint:"Cancel"
-    ~validator_line:3 (read_file filename)
+  let artifacts = compile_public ~filename (read_file filename) in
+  let decoded = decode_of artifacts in
+  assert_coordinates "cancel" "adabasic_parameter_0" [ (3, 1); (4, 31) ]
+    decoded;
+  (* Lane 48r3: cancel is a SPENDING ACCEPT validator through the general
+     (non-enrolled) spending purpose gate — the source-map histogram names
+     the parameterized-cancel_purpose_{context_fields,txinfo,signatories,
+     shape_*} gate bindings. The gate binds ctx once per check (N1 kind
+     guards + B2 TxInfo envelope + B3 payload), so O3 emits six (2, 1)
+     mappings instead of three. All uses stay at the validator span. *)
+  assert_coordinates "cancel" "ctx"
+    [ (2, 1); (2, 1); (2, 1); (2, 1); (2, 1); (2, 1) ]
+    decoded;
+  assert_exact_filename "adabasic_parameter_0" filename decoded;
+  (* Limit removal, 2026-10-14: pretty identity
+     64a7fd32f979e1042948ba6ddad40826 -> 66d58f1ae00d06d3d7cdbb84aa9b9422.
+     Compact 0b3b3936abdf635ad0b63aa420a7d844 ->
+     250a846abed2a2817d16415b663209f3.
+     Default O3, 2026-10-15: pretty 66d58f1ae00d06d3d7cdbb84aa9b9422 ->
+     0e495091e72cf5a1c163523885dd9e4f. Compact
+     250a846abed2a2817d16415b663209f3 ->
+     44ca764b6787a670be96422af52dfaf0.
+     PV11 case+dropList, 2026-10-19: pretty 0e495091e72cf5a1c163523885dd9e4f
+     -> 6975698ecb23aaab5efd94b4ac6537c8. Compact
+     44ca764b6787a670be96422af52dfaf0 ->
+     0bfe05c0e90e2abd4bd5298fe3fed31b.
+     PV11b pair-case, 2026-10-19: pretty 6975698ecb23aaab5efd94b4ac6537c8
+     -> faa9b928240f6a78779c0e423cd09e94. Compact
+     0bfe05c0e90e2abd4bd5298fe3fed31b ->
+     439e26d6ba85d5e264675cc10add6374.
+     O3 bool-case delay elision, 2026-10-25: pretty
+     a4a605d925cb3a7ef9ff9edabf9dc8ef ->
+     6abf9e4ea9f9b8758596a3a37b23895e. Compact 7310ffd5e8dee9f6170af10d9f49944e
+     -> 3a6b8085ed82fae7f56253bd5c7e5a8c.
+     O3 beta2 single-shot cleanup, 2026-10-26: pretty
+     6abf9e4ea9f9b8758596a3a37b23895e ->
+     eed7e76b4f8b4fd24ded8bb5fd22350c. Compact
+     3a6b8085ed82fae7f56253bd5c7e5a8c ->
+     15cec3c71bb125db283599017b3e8ee9 (same beta2 cause;
+     coordinates unchanged). *)
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     eed7e76b4f8b4fd24ded8bb5fd22350c -> 963626cf4c2d0eaf13e66487a7a7bc69,
+     compact 15cec3c71bb125db283599017b3e8ee9 ->
+     5a176a7b60dffee62843f360540abdb9. Coordinates unchanged.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+     the shared spending purpose gate): pretty
+     963626cf4c2d0eaf13e66487a7a7bc69 -> 9b641de67e18f0bc1261264ffb018949,
+     compact 5a176a7b60dffee62843f360540abdb9 ->
+     05b4d477e56bb80d65e0b47454ebb7fc. Verdicts unchanged per matrix
+     (own-ok accepts, malformed ScriptInfo/TxInfo reject). *)
+  assert_uplc_identity "cancel" artifacts "9b641de67e18f0bc1261264ffb018949"
+    "05b4d477e56bb80d65e0b47454ebb7fc"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -344,14 +448,14 @@ let test_refund_parameter_truth _ =
 
 let suite =
   "b05-source-coordinates"
-  >::: [ "claim bare compile refuses with the contract-route hint"
-         >:: test_claim_bare_compile_refuses;
-         "claim bare check refuses with the contract-route hint"
-         >:: test_claim_bare_check_refuses;
-         "control bare compile refuses with the contract-route hint"
-         >:: test_control_bare_compile_refuses;
-         "cancel bare compile refuses with the contract-route hint"
-         >:: test_cancel_bare_compile_refuses;
+  >::: [ "claim maps parameters to declarations and real uses"
+         >:: test_claim_parameter_truth;
+         "claim UPLC text is byte-identical"
+         >:: test_claim_uplc_identity;
+         "moved source moves the mappings"
+         >:: test_control_moves_coordinates;
+         "cancel keeps truthful parameter coordinates"
+         >:: test_cancel_parameter_truth;
          "refund keeps truthful parameter coordinates"
          >:: test_refund_parameter_truth ]
 

@@ -204,11 +204,17 @@ located, on every older route (CLI, both installed facades, legs).
 Item-1 parity audit (`T/l96-adabasic/parity-table.md`): 25 of 221
 tracked files reach an older route, each with a forward twin and
 agreeing verdicts/fees (paid-only legs with a constant key have no
-twin — language decision pending). R3-N3 option (a): `adabasic check`
-never passes a program `compile` refuses (factory-hint code/text/span
-parity; DEBT-ABAS-LD-A2-RESIDUAL row 5 closed). Full `test/adabasic`
-(95 runners) and `test/family` green; q4 sweep 268 byte-identical, 0
-BASE-ok -> HEAD-fail outside the twinned factory-owned stems.
+twin — language decision pending). R3-N3 option (a), r3 ownership
+rule (Fable review r1 B1): the factory-hint and row-5 check refusals
+fire only where no plan or route owns the body, so `adabasic check`
+never passes a program `compile` refuses for those shapes
+(factory-hint code/text/span parity; DEBT-ABAS-LD-A2-RESIDUAL row 5
+closed); the FC05 `Claim`/`Cancel` stems check and compile bare,
+byte-identically to BASE. The residual check-pass/compile-refuse
+splits outside the hint/row-5 shapes are listed in
+DEBT-ABAS-LD-A2-RESIDUAL. Full `test/adabasic` (95 runners) and
+`test/family` green; q4 sweep 268 byte-identical, 0 BASE-ok ->
+HEAD-fail.
 
 ### 2026-08-21/22 — adversarial-review fix wave (branch `fix/adv0821`)
 

@@ -21,11 +21,19 @@ CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 The older routes refuse on every entry point (`ABAS-SURFACE-RETIRED`,
 located at the route construct): `PLUTUS V3` / `CONTEXT ... AS
 SCRIPTCONTEXT` narrowing, `WITH` record, legs, and bare `PROGRAM`
-sources. Factory-owned parameterized bodies (FC01 `Claim`, FC03
-`Authorize`, FC05 `Claim`/`Cancel`) refuse bare `check`/`compile` with
-the contract-route hint (`ABAS-E2401` at the validator span naming the
-exact `adabasic contract compile --validator ...` command); compile
-them through the enrolled route instead:
+sources. A parameterized no-`CONTEXT` `SPENDING` body no lowering
+route owns refuses bare `check`/`compile` identically: a catalog-named
+body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
+`Claim`/`Cancel`, vesting names) gets the contract-route hint
+(`ABAS-E2401` at the validator span naming the exact
+`adabasic contract compile --validator ...` command); any other
+unowned single-validator body gets `ABAS-E2401` at the first
+construct. Refusal is selected by body ownership, never by validator
+name: bodies a route owns — the FC05 `Claim`/`Cancel` structural
+plans, the FC01 `WITH` port, literal single-leg shapes,
+enrolled/boolean/`IF` bodies — check and compile on the bare route
+for every validator name. Bind policy at compile time through the
+enrolled route instead (the route the hint names):
 
 ```bash
 dune exec -- adabasic contract compile \
@@ -34,9 +42,11 @@ dune exec -- adabasic contract compile \
   --beneficiary-hex <56-hex> --deadline 1000 --minimum 40
 ```
 
-Bare `check` never passes a program `compile` refuses: single-validator
-refusals carry the compile code, text and span (compile wraps them in
-`ABAS-LOWER` with command notes).
+Bare `check` never passes a program `compile` refuses for the
+factory-hint and row-5 shapes: refusals carry the compile code, text
+and span (compile wraps them in `ABAS-LOWER` with command notes). The
+residual check-pass/compile-refuse splits outside those shapes are
+listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 ## CLI
 
