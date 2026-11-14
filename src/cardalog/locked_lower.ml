@@ -568,15 +568,12 @@ and lower_goal scope (goal : T.goal) bound k =
       lower_compare scope (loc_of_span span) span bound left op right k
   | T.G_not { inner; span } ->
       Locked_fold.lower_negation scope
-        (lower_goal scope)
         ~mode:Bool (loc_of_span span) span bound ~inner k
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
       Locked_fold.lower_sum scope
-        (lower_goal scope)
         (loc_of_span span) span bound ~inner ~value ~result k
   | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
       Locked_fold.lower_count scope
-        (lower_goal scope)
         (loc_of_span span) span bound ~inner ~result k
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
