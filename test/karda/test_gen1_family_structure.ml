@@ -261,24 +261,18 @@ let test_existing_fc01_fc05_examples_compile _ =
               ^ String.concat "; "
                   (List.map Diagnostic.to_string outcome.diagnostics)))
   in
-  (* The FC05 claim/port, the shared paid-to example and the public FC01/FC05
-     sources drive retired routes: they now refuse with
-     KARD-SURFACE-RETIRED. *)
-  let retire_file ~label ~shape rel =
-    let path = port_path rel in
-    assert_bool (label ^ " exists at " ^ path) (Sys.file_exists path);
-    assert_retired ~label ~path ~shape (read_file path)
-  in
   compile_file ~label:"FC01 port"
     "examples/family/contracts/FC01-vesting/karda/port.karda";
   compile_file ~label:"FC01 claim"
     "examples/family/contracts/FC01-vesting/karda/claim.karda";
-  retire_file ~label:"FC05 claim" ~shape:"retired canonical array route"
+  (* FAM-1 item 5: FC05 claim/port + shared_paid_to are locked rewrites
+     (item 4), so they compile like the FC01 fixtures above. The genuinely
+     retired shapes are pinned by the public-source cases below. *)
+  compile_file ~label:"FC05 claim"
     "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda";
-  retire_file ~label:"FC05 port" ~shape:"retired constr-case surface"
+  compile_file ~label:"FC05 port"
     "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda";
-  retire_file ~label:"shared paid-to" ~shape:"retired canonical array route"
-    "examples/karda/shared_paid_to.karda";
+  compile_file ~label:"shared paid-to" "examples/karda/shared_paid_to.karda";
   assert_retired ~label:"public FC01" ~path:"test/karda/gen1-public-fc01.karda"
     ~shape:"retired canonical array route"
     ~fc01_specialization:public_fc01_specialization public_fc01_source;
