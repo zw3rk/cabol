@@ -729,15 +729,17 @@ let ints_qp2 =
    :- argument(p/2, 2, integer, out).\n\
    :- determinism(p/2, nondet).\n"
 
-let r3_unbound_multi =
-  probe_module "r3_unbound_multi"
-    (ints_qp2 ^ "q(1).\nq(2).\np(_T, X) :- q(X).\np(_T, 3).\n"
-    ^ go_count_p2_tail "N >= 3, N <= 3")
+let r3_unbound_multi_body =
+  ints_qp2 ^ "q(1).\nq(2).\np(_T, X) :- q(X).\np(_T, 3).\n"
 
-let r3_unbound_single =
-  probe_module "r3_unbound_single"
-    (ints_qp2 ^ "q(1).\nq(1).\np(_T, X) :- q(X).\n"
-    ^ go_count_p2_tail "N >= 2")
+let r3_unbound_multi test =
+  probe_module "r3_unbound_multi" (r3_unbound_multi_body ^ go_count_p2_tail test)
+
+let r3_unbound_single_body =
+  ints_qp2 ^ "q(1).\nq(1).\np(_T, X) :- q(X).\n"
+
+let r3_unbound_single test =
+  probe_module "r3_unbound_single" (r3_unbound_single_body ^ go_count_p2_tail test)
 
 (* Accepted-shape change (BASE refused CLOG-E3103): a compare-filtered
    helper counts at compile time (1). *)
@@ -899,8 +901,12 @@ let () =
              ("r3/derived-sum/sum-5-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-sum-5" (r3_derived_sum "N >= 5, N <= 5") r3_derived_sum5_matrix);
              ("r3/unbound-multi/exact-3") >:: (fun _ ->
-               run_cell_raw "r3-unbound-multi-exact-3" r3_unbound_multi (context_of_sigs []) Accept);
+               run_cell_raw "r3-unbound-multi-exact-3" (r3_unbound_multi "N >= 3, N <= 3") (context_of_sigs []) Accept);
+             ("r3/unbound-multi/reject-4") >:: (fun _ ->
+               run_cell_raw "r3-unbound-multi-reject-4" (r3_unbound_multi "N >= 4") (context_of_sigs []) Reject);
              ("r3/unbound-single/counts-2") >:: (fun _ ->
-               run_cell_raw "r3-unbound-single-counts-2" r3_unbound_single (context_of_sigs []) Accept);
+               run_cell_raw "r3-unbound-single-counts-2" (r3_unbound_single "N >= 2") (context_of_sigs []) Accept);
+             ("r3/unbound-single/reject-3") >:: (fun _ ->
+               run_cell_raw "r3-unbound-single-reject-3" (r3_unbound_single "N >= 3") (context_of_sigs []) Reject);
              ("r3/compare-big/exact-1") >:: (fun _ ->
                run_cell_raw "r3-compare-big-exact-1" r3_compare_big (context_of_sigs []) Accept) ]))
