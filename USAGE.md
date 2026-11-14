@@ -68,6 +68,11 @@ byte-identity comparisons use it, never shipped builds.
 the certifying/proposing `unIData`/`iData`/`equalsData`/error arms in the
 CABOL preamble, recovering the pre-P4 bytes; same scope (byte-identity
 comparisons only, never shipped builds).
+`CABOL_DEBUG_DATUMNONE_DISABLE=1` forces the V3 spending preamble onto
+the require-Just datum path even when the body never reads its datum,
+restoring the pre-lane-95 bytes; same scope (byte-identity comparisons
+only, never shipped builds). The switch is environment-only: no
+installed API exposes or toggles it.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]

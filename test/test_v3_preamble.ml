@@ -1221,6 +1221,98 @@ let test_v3_preamble_spending_redefines_alias_differs _ =
                "redefines alias refusal must be located, got: %s"
                (Cabol_cps.Transform_error.to_string err))))
 
+(** Lane 95 r3 (review r2 N1): reads through the whole-context root
+    ([EVALUATE MATCHING SCRIPT-CONTEXT]) resolve through the context
+    record root, not the datum variable, so they take the ignorer
+    path. That is fail-closed, not fail-open: on Nothing the dispatch
+    accepts and the body itself observes the Maybe — only an explicit
+    user arm on the Nothing shape accepts; a program without one
+    rejects with its own REJECT (a no-match EVALUATE rejects; there
+    is no fall-through to ACCEPT). *)
+let spending_context_root_source accept_nothing =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-CONTEXT-ROOT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-T USAGE DATA.
+77 WS-R USAGE DATA.
+77 WS-S USAGE DATA.
+77 WS-REF USAGE DATA.
+77 WS-MD USAGE DATA.
+77 WS-X USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    EVALUATE MATCHING SCRIPT-CONTEXT
+       WHEN CONSTR 0 (WS-T, WS-R, WS-S)
+          EVALUATE MATCHING WS-S
+             WHEN CONSTR 1 (WS-REF, WS-MD)
+                EVALUATE MATCHING WS-MD
+                   WHEN CONSTR %s
+                      ACCEPT
+                   WHEN OTHER
+                      REJECT BECAUSE "MD"
+                END-EVALUATE
+             WHEN OTHER
+                REJECT BECAUSE "SI"
+          END-EVALUATE
+       WHEN OTHER
+          REJECT BECAUSE "CTX"
+    END-EVALUATE.
+
+END CONTRACT S02A-SPENDING-CONTEXT-ROOT.
+|}
+    accept_nothing
+
+let test_v3_preamble_spending_context_root _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  let nothing =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.nothing_tag [] ]
+  in
+  let just =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]
+  in
+  List.iter
+    (fun optimization ->
+      let explicit, _, _ =
+        compile ~optimization
+          ~source:(spending_context_root_source "1 ()")
+          spending
+      in
+      assert_accept spending explicit nothing;
+      assert_reject spending explicit "context-root explicit Just" just;
+      let fallclosed, _, _ =
+        compile ~optimization
+          ~source:(spending_context_root_source "0 (WS-X)")
+          spending
+      in
+      assert_reject spending fallclosed "context-root no-Nothing-arm" nothing;
+      assert_accept spending fallclosed just)
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -1247,6 +1339,8 @@ let suite =
     "spending datum REDEFINES alias with identical layout reads" >::
       test_v3_preamble_spending_redefines_alias;
     "spending datum REDEFINES alias with different layout refused" >::
-      test_v3_preamble_spending_redefines_alias_differs ]
+      test_v3_preamble_spending_redefines_alias_differs;
+    "spending whole-context match handles Nothing itself" >::
+      test_v3_preamble_spending_context_root ]
 
 let () = run_test_tt_main suite
