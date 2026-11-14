@@ -1127,6 +1127,27 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    and `test_ld_a2_check_parity.ml` (44 tests, green in the lane's full
    `test/adabasic` run). Rows 1-4 above remain open (CONTEXT shapes need
    their route's own lowering).
+6. Residual parameterized no-CONTEXT SPENDING check-pass /
+   compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
+   BASE, verdict-identical on BASE and r3 HEAD — the B1 ownership gate
+   deliberately does not close them, so the check-and-evaluate pins
+   below keep working): `PARAMETER X AS Integer` + `REQUIRE X > 1` +
+   `ACCEPT`; + `LET Y = X` + `REQUIRE Y > 1`; + `REQUIRE X = 1` +
+   `REJECT`; `PARAMETER K AS PaymentKeyHash` + two
+   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1 `probe/head/v-*.abas`,
+   all BASE-identical); `lode/critical-review/.../adabasic_demoA.abas`
+   (`IF`/`ELSE` over an enum parameter); the `test_a2_properties`
+   parser fixture `test/adabasic/fixtures/structured_property_gate.abas`
+   (check-accept pinned); the membership `structured_let_if` family
+   (`LET`/`IF` `IN`; check-accept and `Basic_eval` verdicts pinned by
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`). Each is check 0 while bare
+   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement.
+   A catch-all check refusal was tried and reverted: it flips those pins
+   (membership 3 failures) and removes evaluation coverage of live
+   `LET`/`IF` semantics. USAGE.md, `examples/adabasic/README.md` and
+   `lode/STATE.md` therefore scope the check==compile guarantee to the
+   factory-hint and row-5 shapes.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
