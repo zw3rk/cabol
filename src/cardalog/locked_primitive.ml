@@ -80,3 +80,21 @@ let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
     Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256;
     Redeemer_as_bytes; Input_authority_spent ]
+
+(* G7 (lane 91): the fixed arity each builtin lowers at (mirrors the
+   `when arity = N` guards in the lowerers). Program-level
+   `:- primitive` wirings must match, or the wiring is E3017. *)
+let arity = function
+  | List_member -> 2
+  | Map_member -> 3
+  | Map_lookup -> 3
+  | Data_constr_tag -> 2
+  | Data_constr_field -> 3
+  | Int_add -> 3
+  | Int_sub -> 3
+  | Current_context -> 1
+  | Bytes_identity -> 2
+  | Bytes_is_empty -> 1
+  | Sha256 -> 2
+  | Redeemer_as_bytes -> 2
+  | Input_authority_spent -> 3

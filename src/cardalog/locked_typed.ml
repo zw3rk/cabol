@@ -107,6 +107,10 @@ type program = {
   (* EP-F1 M3: checked library clauses (one group per relation), inlined
      at imported-relation call sites. User helpers never merge here. *)
   libraries : ((string * int) * clause list) list;
+  (* G7 (lane 91): program-level `:- primitive` wirings ((name, arity),
+     builtin name), sorted for determinism. The lowerer resolves them
+     through Locked_primitive and lowers wired calls via the builtin. *)
+  user_primitives : ((string * int) * string) list;
   bounds : (string * int) list;
   imports : string list;
   missing_imports : (string * Syntax.span) list;

@@ -157,6 +157,14 @@ type directive =
       span : Syntax.span;
     }
   | D_determinism of { relation : indicator; det : ldet; span : Syntax.span }
+  (* G7 (lane 91): [:- primitive(name/arity, builtin).] wires a locally
+     declared relation to a UPLC builtin, so user programs can name
+     their own nominal casts and readers (e.g. bytes_identity) instead
+     of waiting on the library. The relation needs complete
+     predicate/argument/determinism declarations, no clauses, and an
+     arity matching the builtin; unknown builtins are E3015, arity
+     mismatches E3017. *)
+  | D_primitive of { relation : indicator; builtin : string; span : Syntax.span }
   (* [:- unchecked(ledger_context).] (also fault_guards, purpose) turns
      that run-time check class off on the locked route. The directive
      may repeat; the first one is the warning location. --checked turns
@@ -363,6 +371,24 @@ let parse_directive st ~name ~name_span ~start_span =
       ignore (advance st);
       let close = expect_kind st Right_paren "`)` closing the determinism directive" in
       D_determinism { relation; det; span = whole close }
+  | "primitive" ->
+      (* G7 (lane 91): wire a locally declared relation to a builtin. *)
+      ignore (expect_kind st Left_paren "`(` after `primitive`");
+      let relation = parse_indicator st in
+      ignore (expect_kind st Comma "`,` between the relation and its builtin");
+      let builtin_tok = peek st in
+      let builtin =
+        match builtin_tok.kind with
+        | Ident value when is_lower_name value -> value
+        | _ ->
+            raise
+              (failure st builtin_tok.span
+                 "expected a lower_snake_case builtin name after the relation in `:- \
+                  primitive(name/arity, builtin).`")
+      in
+      ignore (advance st);
+      let close = expect_kind st Right_paren "`)` closing the primitive directive" in
+      D_primitive { relation; builtin; span = whole close }
   | "param" ->
       (* R4-P1 (CLG-28): the declared deployment fact. One indicator;
          the arity must be exactly 1 — one parameter carries ONE Plutus
@@ -402,7 +428,7 @@ let parse_directive st ~name ~name_span ~start_span =
       raise
         (failure st name_span
            (Printf.sprintf
-              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, param/1, and unchecked/1"
+              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, primitive/2, param/1, and unchecked/1"
               other))
 
 let parse_item st =
@@ -619,6 +645,10 @@ type check_state = {
   (* R4-P1 (CLG-28): declared deployment facts (:- param(name/1).), keyed
      like [defined]/[declarations]; value = the directive span. *)
   params : (string * int, Syntax.span) Hashtbl.t;
+  (* G7 (lane 91): program-level `:- primitive` wirings, keyed like
+     [defined]/[declarations]; value = the builtin name and the
+     directive span (arities match the table in Locked_primitive). *)
+  user_primitives : (string * int, string * Syntax.span) Hashtbl.t;
   (* EP-F1 M3: raw library clauses by relation, for the aggregate-boundary
      check. The library's own checking state carries the same table in
      [defined]. *)
@@ -817,6 +847,13 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                   (err "CLOG-E3017" atom.span
                      (Printf.sprintf "relation `%s` expects arity %d, found %d" name
                         (List.length declared) arity))
+              else if Hashtbl.mem st.user_primitives (name, arity) then
+                (* G7 (lane 91): a program-level `:- primitive` wiring
+                   lowers through the builtin, so the call checks like
+                   an import (the user's declared signature) and lowers
+                   via lower_imported. *)
+                let* args = check_arguments declared in
+                Ok (args, Locked_typed.K_imported (signature_of_declaration declaration))
               else
                 let* args = check_arguments declared in
                 Ok (args, Locked_typed.K_declared (signature_of_declaration declaration))
@@ -1764,6 +1801,75 @@ let check_directives (st : check_state) (program : module_program) :
             | None ->
                 declaration.d_det <- Some (det, span);
                 Ok ()))
+    | Some (D_primitive { relation; builtin; span }) -> (
+        (* G7 (lane 91): wire a locally declared relation to a builtin.
+           The wiring needs complete predicate/argument/determinism
+           declarations (a half-declared wiring would silently miswire
+           modes), no source clauses (a relation has clauses or a
+           primitive, never both — the library schema invariant), a
+           known builtin (E3015), and a matching arity (E3017, against
+           the table in Locked_primitive). Library names cannot collide
+           by construction: predicate declarations refuse imported
+           names (CLG-06, deferred). *)
+        let key = (relation.iname, relation.iarity) in
+        match IndicatorMap.find_opt key st.declarations with
+        | None ->
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "primitive directive for undeclared relation `%s`: declare it with `:- \
+                     predicate(%s/%d).` first (G7)"
+                    relation.iname relation.iname relation.iarity))
+        | Some declaration -> (
+            let complete =
+              declaration.d_det <> None
+              && Array.length declaration.d_args = relation.iarity
+              && Array.for_all
+                   (fun slot -> slot <> None)
+                   declaration.d_args
+            in
+            if not complete then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf
+                      "primitive-wired relation `%s` needs complete predicate/argument/determinism \
+                       declarations (G7: every position typed, determinism declared)"
+                      (indicator_string relation)))
+            else if Hashtbl.mem st.user_primitives key then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf "duplicate primitive wiring for `%s` (G7)"
+                      (indicator_string relation)))
+            else if Hashtbl.mem st.defined key then
+              Error
+                (err "CLOG-E3015" span
+                   (Printf.sprintf
+                      "relation `%s` has source clauses and a `:- primitive` wiring: a relation has \
+                       clauses or a primitive, never both (G7)"
+                      (indicator_string relation)))
+            else
+              match Locked_primitive.of_string builtin with
+              | None ->
+                  Error
+                    (err "CLOG-E3015" span
+                       (Printf.sprintf
+                          "unknown builtin `%s` in `:- primitive(%s, %s).` (G7: the wired builtins \
+                           are %s)"
+                          builtin (indicator_string relation) builtin
+                          (String.concat ", "
+                             (List.map Locked_primitive.to_string Locked_primitive.all))))
+              | Some primitive ->
+                  if Locked_primitive.arity primitive <> relation.iarity then
+                    Error
+                      (err "CLOG-E3017" span
+                         (Printf.sprintf
+                            "primitive wiring `:- primitive(%s, %s).` mismatches the builtin arity: \
+                             `%s` lowers %d arguments (G7)"
+                            (indicator_string relation) builtin builtin
+                            (Locked_primitive.arity primitive)))
+                  else (
+                    Hashtbl.replace st.user_primitives key (builtin, span);
+                    Ok ())))
     | Some (D_param { relation; span }) -> (
         (* R4-P1 (CLG-28): the declared deployment fact. Same
            reservation/re-declaration law as predicate declarations
@@ -1821,11 +1927,21 @@ let check_directives (st : check_state) (program : module_program) :
             let key =
               (head_name, List.length clause.head.node.arguments)
             in
-            let existing =
-              match Hashtbl.find_opt st.defined key with Some clauses -> clauses | None -> []
-            in
-            Hashtbl.replace st.defined key (existing @ [ clause ]);
-            Ok ()
+            if Hashtbl.mem st.user_primitives key then
+              Error
+                (err "CLOG-E3015" clause.head.node.predicate.span
+                   (Printf.sprintf
+                      "relation `%s/%d` has a `:- primitive` wiring and a source clause: a relation \
+                       has clauses or a primitive, never both (G7)"
+                      head_name (List.length clause.head.node.arguments)))
+            else
+              let existing =
+                match Hashtbl.find_opt st.defined key with
+                | Some clauses -> clauses
+                | None -> []
+              in
+              Hashtbl.replace st.defined key (existing @ [ clause ]);
+              Ok ()
         | None -> Ok ())
   in
   let* () =
@@ -2218,6 +2334,7 @@ let check_library_clauses ~filename (schema_env : Locked_schema.env) =
       predicate_order = [];
       defined = grouped;
       params = Hashtbl.create 4;
+      user_primitives = Hashtbl.create 4;
       library_defined = grouped;
       schema = { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 };
       schema_env;
@@ -2298,6 +2415,7 @@ let check ~filename (source : string) :
             predicate_order = [];
             defined = Hashtbl.create 16;
             params = Hashtbl.create 4;
+            user_primitives = Hashtbl.create 4;
             library_defined = Hashtbl.create 16;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
@@ -2477,6 +2595,12 @@ let check ~filename (source : string) :
               List.sort
                 (fun (left, _) (right, _) -> compare left right)
                 typed_libraries;
+            (* G7 (lane 91): user wirings, sorted like helpers/libraries. *)
+            user_primitives =
+              Hashtbl.fold
+                (fun key (builtin, _span) acc -> (key, builtin) :: acc)
+                st.user_primitives []
+              |> List.sort (fun (left, _) (right, _) -> compare left right);
             bounds =
               Hashtbl.fold
                 (fun key _bound acc -> key :: acc)

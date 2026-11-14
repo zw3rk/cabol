@@ -91,6 +91,11 @@ type scope = {
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
+  (* G7 (lane 91): program-level `:- primitive` wirings ((name, arity),
+     builtin name), resolved through Locked_primitive at the call site.
+     User-wired calls lower through these before the library
+     primitive table. *)
+  user_primitives : ((string * int) * string) list;
   filename : string;
   (* Constructor fields of a variable already decoded on this success
      path, keyed by variable, tag, and arity. The entry exists only

@@ -82,6 +82,22 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   integer twin, all with identical verdicts, E3009/E3010/E3103 plus
   parse refusals). No library change, so the fingerprint stands.
 
+- `:- primitive(name/arity, builtin).` — G7: program-level wirings of
+  a locally declared relation to a UPLC builtin, so user programs can
+  name their own nominal casts and readers (e.g. `bytes_identity`)
+  instead of waiting on the library. The wiring needs complete
+  predicate/argument/determinism declarations, no source clauses (a
+  relation has clauses or a primitive, never both — the library schema
+  invariant), a known builtin (E3015) and a matching arity (E3017).
+  Wired calls check like imports against the user signature and lower
+  through the same builtin path as library primitives. Cells:
+  `test/cardalog/test_locked_user_primitive.ml` (15/15: a user
+  `copy_bytes/2` wired to `bytes_identity` threads redeemer bytes
+  through the cast into a `=` test, accept/reject at default and
+  `-O1` through pinned pluc, shipped FC02 port as the twin with
+  identical verdicts, E3006/E3010/E3015/E3017 refusals). No library
+  change, so the fingerprint stands.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

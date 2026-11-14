@@ -324,14 +324,26 @@ and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
       fold_or_clauses scope ~owned_reader:true span loc bound mode clauses args fk
   | Some clauses -> fold_clauses scope span loc bound mode clauses args fk
   | None -> (
-      match Locked_schema.find_primitive scope.env name with
-      | Some builtin ->
-          fold_primitive scope span loc bound mode builtin name arity args
-            signature fk
-      | None ->
-          lower_error loc
-            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
-               name arity))
+      (* G7 (lane 91): program-level `:- primitive` wirings lower
+         through their builtin, as in lower_imported. *)
+      match List.assoc_opt (name, arity) scope.user_primitives with
+      | Some builtin -> (
+          match Locked_primitive.of_string builtin with
+          | Some primitive ->
+              fold_primitive scope span loc bound mode primitive name arity args
+                signature fk
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: unknown user builtin `%s`" builtin))
+      | None -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some builtin ->
+              fold_primitive scope span loc bound mode builtin name arity args
+                signature fk
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+                   name arity)))
 
 and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
     mode (builtin : Locked_primitive.builtin) name arity args

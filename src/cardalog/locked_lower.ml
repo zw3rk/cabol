@@ -603,12 +603,25 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
         ~owned_reader:(owned_endpoint_reader name)
         span loc bound clauses args k
   | None -> (
-      match Locked_schema.find_primitive scope.env name with
-      | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
-      | None ->
-          lower_error loc
-            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
-               name arity))
+      (* G7 (lane 91): program-level `:- primitive` wirings lower
+         through their builtin. The check phase validated the builtin
+         name and arity, so a missing builtin here is unreachable;
+         refuse loudly anyway. *)
+      match List.assoc_opt (name, arity) scope.user_primitives with
+      | Some builtin -> (
+          match Locked_primitive.of_string builtin with
+          | Some primitive ->
+              lower_primitive scope span loc bound primitive name arity args signature k
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: unknown user builtin `%s`" builtin))
+      | None -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+                   name arity)))
 
 (* Inline a helper call: freshen the clause, unify the head with the
    actuals, lower the body, and disjoin over the helper's clauses.
@@ -1166,6 +1179,7 @@ let compile_program ~policy ~filename (program : T.program) =
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
+          user_primitives = program.T.user_primitives;
           filename;
           decoded = Hashtbl.create 16;
           si_proven = Hashtbl.create 8;

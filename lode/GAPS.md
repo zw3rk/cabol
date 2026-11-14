@@ -1,3 +1,25 @@
+## 2026-11-14 CardaLog FAM-1 G7 user-primitive gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G7):** user programs can wire
+  a locally declared relation to a UPLC builtin with
+  `:- primitive(name/arity, builtin).` (new skeleton directive,
+  `D_primitive` through parse/check). The wiring needs complete
+  predicate/argument/determinism declarations (E3006 otherwise), no
+  source clauses in either order (E3015 — a relation has clauses or a
+  primitive, never both), a known builtin (E3015) and a matching arity
+  against the table in `Locked_primitive` (E3017). Library names cannot
+  collide by construction (predicate declarations refuse imported
+  names, CLG-06 deferred). Wired calls check as imports against the
+  user signature (so a mistyped wired call is E3010) and lower through
+  the same builtin path as library primitives (`lower_imported` /
+  `fold_imported` consult the program's wiring table first). Cells in
+  `test/cardalog/test_locked_user_primitive.ml` (15/15: a user
+  `copy_bytes/2` wired to `bytes_identity` threads redeemer bytes
+  through the cast into a `=` test, accept/reject at default and -O1
+  through pinned pluc, shipped FC02 port as the twin with identical
+  verdicts, E3006/E3010/E3015/E3017 refusals). No library change, so
+  the fingerprint stands.
+
 ## 2026-11-14 CardaLog FAM-1 G6 equality-goal gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G6):** the locked surface gains
