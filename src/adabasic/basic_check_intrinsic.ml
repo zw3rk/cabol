@@ -22,6 +22,7 @@ let validity_starts_at_or_after_function_collision = "ABAS-E2240"
 let output_paid_to_arity = "ABAS-A4G-E-INTRINSIC-ARITY"
 let output_paid_to_output_type = "ABAS-A4G-E-OUTPUT-TYPE"
 let output_paid_to_beneficiary_type = "ABAS-A4G-E-BENEFICIARY-TYPE"
+let output_paid_to_minimum_range = "ABAS-A4G-E-MINIMUM-RANGE"
 let transaction_signed_by_arity = "ABAS-A4G-E-SIGNER-ARITY"
 let transaction_signed_by_type = "ABAS-A4G-E-SIGNER-TYPE"
 let transaction_validity_arity = "ABAS-A4G-E-VALIDITY-ARITY"
@@ -1619,12 +1620,35 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
              then
                error_at minimum_source.span output_paid_to_arity
                  "VALUE_PAID_TO_AT_LEAST minimum must be Lovelace or Integer"
-             else
-               Ok
-                 ({ Core.node =
-                      Core.Value_paid_to_at_least
-                        { beneficiary; minimum };
-                    typ = Core.Boolean; span = source.span } : Core.expr))
+             else (
+               let literal =
+                 match minimum.Core.node with
+                 | Core.Int value -> Some value
+                 | Core.Unary
+                     (Core.Negate, { Core.node = Core.Int value; _ }) ->
+                     Some (Z.neg value)
+                 | Core.Unary
+                     (Core.Positive, { Core.node = Core.Int value; _ }) ->
+                     Some value
+                 | _ -> None
+               in
+               match literal with
+               | Some value
+                 when Z.sign value < 0 || not (Z.fits_int value) ->
+                   (* A negative literal minimum is trivially true and a
+                      literal outside the host integer range cannot lower:
+                      refuse both here so check never passes a program
+                      compile refuses (R3-N3). Non-literal minimums keep
+                      the runtime non-negative guard. *)
+                   error_at minimum_source.span output_paid_to_minimum_range
+                     "VALUE_PAID_TO_AT_LEAST minimum literal must be \
+                      non-negative and fit the host integer range"
+               | _ ->
+                   Ok
+                     ({ Core.node =
+                          Core.Value_paid_to_at_least
+                            { beneficiary; minimum };
+                        typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span output_paid_to_arity
           "VALUE_PAID_TO_AT_LEAST expects exactly 2 arguments"

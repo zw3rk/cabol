@@ -154,9 +154,24 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
   match expression.Core.node with
   | Core.Transaction_signed_by { signer } -> (
       match name_binding signer with
-      | None ->
-          error_at span malformed_core
-            "TRANSACTION_SIGNED_BY must name a visible binding"
+      | None -> (
+          (* Flat-legs forward twin (FAM-2): a PaymentKeyHash constant
+             lowers to the constant-credential fragment. The shared
+             lower_require_step below stays binding-only. *)
+          match Basic_core_residual.keyhash_literal signer with
+          | Some pkh when Bytes.length pkh = 28 ->
+              fragment_result span
+                (Enrolled.signer_present ~bounds:Enrolled.bounds
+                   ~overflow_site:
+                     (fragment_site (leg_prefix ^ "-signer-overflow") span)
+                   ~overflow_reject:
+                     "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
+                   ~scope ~context_var:"ctx" ~pkh
+                   ~site:(fragment_site (leg_prefix ^ "-signer") span)
+                   ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success)
+          | _ ->
+              error_at span malformed_core
+                "TRANSACTION_SIGNED_BY must name a visible binding")
       | Some binding -> (
           match resolve_var binders binding with
           | None ->
@@ -174,9 +189,28 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
                    ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success)))
   | Core.Transaction_validity_starts_at_or_after { deadline } -> (
       match name_binding deadline with
-      | None ->
-          error_at span malformed_core
-            "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER must name a visible binding"
+      | None -> (
+          (* Flat-legs forward twin: an integer-literal deadline lowers to
+             the constant-deadline fragment (E2403 law for literals outside
+             the host integer range, as on the structural route). *)
+          let literal =
+            match (Basic_core_residual.strip deadline).Core.node with
+            | Core.Time value | Core.Int value -> Some (value, deadline.span)
+            | _ -> None
+          in
+          match literal with
+          | Some (value, _) when Z.fits_int value ->
+              fragment_result span
+                (Fragment.validity_starts_at_or_after ~scope
+                   ~context_var:"ctx" ~deadline:(Z.to_int value)
+                   ~site:(fragment_site (leg_prefix ^ "-validity") span)
+                   ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)
+          | Some (_, literal_span) ->
+              error_at literal_span "ABAS-E2403"
+                "PosixTime literal is outside the host integer range"
+          | None ->
+              error_at span malformed_core
+                "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER must name a visible binding")
       | Some binding -> (
           match resolve_var binders binding with
           | None ->
@@ -232,9 +266,36 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
           | _ ->
               error_at span malformed_core
                 "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings")
-      | _ ->
-          error_at span malformed_core
-            "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings")
+      | _ -> (
+          (* Flat-legs forward twin (FAM-2): a constant PaymentKeyHash key
+             and integer-literal minimum lower to the constant-credential
+             fragment. Check refuses negative and out-of-range literal
+             minimums first (R3-N3), so only representable minimums arrive;
+             the credential length is likewise check-pinned. *)
+          match
+            Basic_core_residual.keyhash_literal beneficiary,
+            Basic_core_residual.paid_minimum minimum
+          with
+          | Some credential, Some need
+            when Bytes.length credential = 28 ->
+              fragment_result span
+                (Enrolled.bounded_value_paid_to_at_least
+                   ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                   ~beneficiary_credential:credential ~minimum:need
+                   ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
+                   ~projection_site:
+                     (fragment_site (leg_prefix ^ "-paid-project") span)
+                   ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
+                   ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
+                   ~threshold_site:
+                     (fragment_site (leg_prefix ^ "-paid-threshold") span)
+                   ~overflow_site:
+                     (fragment_site (leg_prefix ^ "-paid-overflow") span)
+                   ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+                   ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+          | _ ->
+              error_at span malformed_core
+                "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings"))
   | Core.Sha2_256_equals { preimage; digest } -> (
       match name_binding preimage, name_binding digest with
       | Some preimage_binding, Some digest_binding -> (
@@ -1017,19 +1078,67 @@ let wrap_parameter_decodes decodes inner =
         (Builder.prim sp d.param_op [ Builder.var sp d.param_binder ] d.param_cont))
     decodes inner
 
-let lower_validator operands (contract : Core.contract) (validator : Core.validator) =
-  if validator.context = None then
-    error_at validator.span malformed_core
-      "Basic_context_residual requires a CONTEXT validator"
-  else if validator.purpose <> Some Core.Spending then
-    error_at validator.span malformed_core
-      "Basic_context_residual currently supports SPENDING CONTEXT validators"
-  else
-    let* nest =
-      parse_nest
-        ~allow_direct_datum:(validator.parameters <> [])
-        contract validator.body
-    in
+(* Flat REQUIRE legs (decision l96-r2 (1)): a SPENDING CONTEXT validator
+   whose body is exactly REQUIRE legs and a terminal ACCEPT — no WITH nest,
+   no MATCH dispatch — lowers leg-by-leg through [lower_requires] with no
+   datum binders. Constant keys, deadlines and minimums lower through the
+   constant-literal arms above; binding legs resolve through parameters.
+   Anything else (hashlock legs, non-REQUIRE statements, a missing ACCEPT)
+   is not flat and keeps the nest refusal below. *)
+let flat_leg_supported (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Transaction_signed_by _ -> true
+  | Core.Transaction_validity_starts_at_or_after _ -> true
+  | Core.Value_paid_to_at_least _ -> true
+  | _ -> false
+
+let flat_legs_body (body : Core.statement list) =
+  match List.rev body with
+  | { Core.node = Core.Accept; span = accept_span; _ } :: reversed -> (
+      let legs = List.rev reversed in
+      if
+        legs <> []
+        && List.for_all
+             (function
+               | { Core.node = Core.Require expression; _ } ->
+                   flat_leg_supported expression
+               | _ -> false)
+             legs
+      then Some (legs, accept_span)
+      else None)
+  | _ -> None
+
+let lower_flat_validator operands (_contract : Core.contract)
+    (validator : Core.validator) legs accept_span =
+  let* scope =
+    fragment_result validator.span
+      (Fragment.make_scope
+         (Printf.sprintf "adabasic-context-%s"
+            (String.lowercase_ascii validator.name)))
+  in
+  let* success =
+    fragment_result accept_span
+      (Fragment.unit_success ~scope
+         ~site:(fragment_site "flat-accept" accept_span))
+  in
+  let* inner =
+    lower_requires operands scope [] ~leg_prefix:"flat" success legs
+  in
+  let* fragment =
+    fragment_result validator.span
+      (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
+         ~scope ~context_var:"ctx"
+         ~site:(fragment_site "purpose" validator.span)
+         ~reject:"AdaBasic CONTEXT purpose mismatch" ~success:inner)
+  in
+  (* Flat legs mirror the structural single-leg route: no spent-reference
+     pin (the old legs route and the structural twins do not pin it
+     either; datum/parameter/factory routes keep it). The triple carries
+     that choice to [compile_contract]. *)
+  Ok (fragment, [], true)
+
+let lower_nested_validator operands (_contract : Core.contract)
+    (validator : Core.validator) nest =
     let purpose = guard_purpose validator.purpose in
     let* scope =
       fragment_result validator.span
@@ -1149,7 +1258,28 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT"))
     in
-    Ok (fragment, parameter_decodes)
+    Ok (fragment, parameter_decodes, false)
+
+let lower_validator operands (contract : Core.contract) (validator : Core.validator) =
+  if validator.context = None then
+    error_at validator.span malformed_core
+      "Basic_context_residual requires a CONTEXT validator"
+  else if validator.purpose <> Some Core.Spending then
+    error_at validator.span malformed_core
+      "Basic_context_residual currently supports SPENDING CONTEXT validators"
+  else if validator.parameters <> [] then
+    let* nest =
+      parse_nest ~allow_direct_datum:true contract validator.body
+    in
+    lower_nested_validator operands contract validator nest
+  else
+    match flat_legs_body validator.body with
+    | Some (legs, accept_span) ->
+        lower_flat_validator operands contract validator legs accept_span
+    | None ->
+        let* nest = parse_nest ~allow_direct_datum:false contract validator.body in
+        lower_nested_validator operands contract validator nest
+
 
 let backend_input ~filename ~source ~(parameterized : bool) program locs =
   { Input.program;
@@ -1205,15 +1335,17 @@ let compile_contract ?requested_optimization ~output_file ~filename ~source
           parameters
       in
       let operands = ref [] in
-      let* fragment, parameter_decodes =
+      let* fragment, parameter_decodes, skip_spent_ref =
         lower_validator operands contract validator
+      in
+      let term = Fragment.term fragment in
+      let body =
+        if skip_spent_ref then term else spent_ref_guard validator term
       in
       let program =
         Builder.program ~name:(contract.name ^ "-context")
           ~params:(parameter_names @ [ "ctx" ])
-          ~body:
-            (wrap_parameter_decodes parameter_decodes
-               (spent_ref_guard validator (Fragment.term fragment)))
+          ~body:(wrap_parameter_decodes parameter_decodes body)
           ()
       in
       let* explicit =
