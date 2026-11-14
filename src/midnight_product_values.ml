@@ -92,11 +92,12 @@ let matches name row = Cabol_midnight.Input_adapter.adapter_circuit_matches_name
 let has_field_map abi =
   try
     let storage = rows (get "storage" (get "declarationAbi" abi)) in
-    List.exists
-      (fun row ->
-        get "storage" row = `String "ledger"
-        && get "compactType" row = `String "Map<Bytes<32>, Field>")
-      storage
+    let ledger_rows =
+      List.filter (fun row -> get "storage" row = `String "ledger") storage
+    in
+    match ledger_rows with
+    | [ row ] -> get "compactType" row = `String "Map<Bytes<32>, Field>"
+    | _ -> false
   with Invalid -> false
 let is_raw_field_linkage row =
   get "compactType" row = `String "Field"

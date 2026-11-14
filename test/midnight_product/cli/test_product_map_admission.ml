@@ -503,7 +503,30 @@ let tests =
                 assert_equal 1 (List.length rows);
                 assert_equal (`String "insert-unit")
                   (member "queryShape" (List.hd rows))
-            | _ -> assert_failure "insert-unit capability missing")));
+            | _ -> assert_failure "insert-unit capability missing");
+            let map_rmw_and_insert_unit = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-RMW-AND-INSERT-UNIT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  DELTA-AMOUNT PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT CREDIT-AND-READ USING ACCOUNT-KEY DELTA-AMOUNT.
+    ADD DELTA-AMOUNT TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY DELTA-AMOUNT.
+    MOVE DELTA-AMOUNT TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT MAP-RMW-AND-INSERT-UNIT.
+|} in
+            assert_refused map_rmw_and_insert_unit));
     "raw-data field map admits with flag 1 and double-insert refuses" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_raw_data))
