@@ -1,6 +1,12 @@
 type declaration_id = { frontend : string; ordinal : int }
 type span = { filename : string; line_start : int; col_start : int; line_end : int; col_end : int }
-type value_type = Bytes32 | Uint64 | Map_bytes32_uint64 | Unit
+type value_type =
+  | Bytes32
+  | Uint64
+  | Field
+  | Map_bytes32_uint64
+  | Map_bytes32_field
+  | Unit
 type target = Midnight_zkir_v1 | Unsupported_target of string
 type storage = Public_ledger | Public_argument
 type initial_value = Empty_map | No_initial_value
@@ -61,33 +67,62 @@ let check c =
     fail c.span "MIDNIGHT-DECLARATION-ID" "Declaration and entry IDs must be unique";
   let map_ids = c.map :: c.additional_maps in
   let ledger_decls = List.filter (fun (d : declaration) -> d.storage = Public_ledger) c.declarations in
-  (match ledger_decls with
-  | [d] when map_ids = [d.id] && d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map -> ()
-  | [first; second] when map_ids = [first.id; second.id]
-      && List.for_all (fun (d : declaration) -> d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map) [first; second] -> ()
-  | _ -> fail c.span "MIDNIGHT-MAP" "One map cell is required, or exactly two ordered empty public Map<Bytes<32>, Uint<64>> cells for cross-cell transfer");
+  let primary_type =
+    match List.find_opt (fun (d : declaration) -> d.id = c.map) c.declarations with
+    | Some d -> Some d.value_type
+    | None -> None
+  in
+  let is_field_ledger = primary_type = Some Map_bytes32_field in
+  if is_field_ledger then begin
+    if c.additional_maps <> [] then
+      fail c.span "MAP-INPUT-LEDGER-COUNT" "A Map<Bytes<32>, Field> contract admits exactly one ledger cell and no additional maps"
+    else begin
+      match ledger_decls with
+      | [d] when map_ids = [d.id] && d.value_type = Map_bytes32_field && d.initial_value = Empty_map -> ()
+      | _ -> fail c.span "MAP-INPUT-LEDGER-TYPE" "The ledger cell is Map<Bytes<32>, Field> starting from the empty map"
+    end
+  end else begin
+    match ledger_decls with
+    | [d] when map_ids = [d.id] && d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map -> ()
+    | [first; second] when map_ids = [first.id; second.id]
+        && List.for_all (fun (d : declaration) -> d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map) [first; second] -> ()
+    | _ -> fail c.span "MIDNIGHT-MAP" "One map cell is required, or exactly two ordered empty public Map<Bytes<32>, Uint<64>> cells for cross-cell transfer"
+  end;
   let source_metadata_valid value_type = function
     | None -> true
     | Some metadata ->
       metadata.group_path = [] &&
       (match value_type, metadata.picture, metadata.usage with
       | Map_bytes32_uint64, None, None -> true
+      | Map_bytes32_field, None, None -> true
       | Bytes32, Some "X(32)", Some "OCTET-VECTOR" -> true
       | Uint64, Some picture, None ->
           String.length picture > 0 && String.length picture <= 20
           && String.for_all (fun ch -> ch = '9') picture
+      | Field, _, Some "DATA" -> true
+      | Field, Some "DATA", _ -> true
       | _ -> false)
   in
   List.iter (fun (d : declaration) ->
     check_span d.span;
-    match d.storage, d.initial_value, List.mem d.id map_ids, d.value_type with
-    | Public_ledger, Empty_map, true, Map_bytes32_uint64
-      when source_metadata_valid d.value_type d.source_metadata -> ()
-    | Public_argument, No_initial_value, false, Bytes32
-      when source_metadata_valid d.value_type d.source_metadata -> ()
-    | Public_argument, No_initial_value, false, Uint64
-      when source_metadata_valid d.value_type d.source_metadata -> ()
-    | _ -> fail d.span "MIDNIGHT-DECLARATION" "Only the empty public map and Bytes<32>/Uint<64> public arguments with compatible source metadata are admitted") c.declarations;
+    if is_field_ledger then
+      (match d.storage, d.initial_value, List.mem d.id map_ids, d.value_type with
+      | Public_ledger, Empty_map, true, Map_bytes32_field
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | Public_argument, No_initial_value, false, Bytes32
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | Public_argument, No_initial_value, false, Field
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | _ -> fail d.span "MIDNIGHT-DECLARATION" "Only the empty public Map<Bytes<32>, Field> and Bytes<32>/Field public arguments with compatible source metadata are admitted")
+    else
+      (match d.storage, d.initial_value, List.mem d.id map_ids, d.value_type with
+      | Public_ledger, Empty_map, true, Map_bytes32_uint64
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | Public_argument, No_initial_value, false, Bytes32
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | Public_argument, No_initial_value, false, Uint64
+        when source_metadata_valid d.value_type d.source_metadata -> ()
+      | _ -> fail d.span "MIDNIGHT-DECLARATION" "Only the empty public map and Bytes<32>/Uint<64> public arguments with compatible source metadata are admitted")) c.declarations;
   (* Public arguments are entry scoped. Reusing a source spelling in a second
      entry is safe because lowering gives each declaration an ID-based name. *)
   let declaration_names = List.filter_map (fun (d : declaration) ->
@@ -126,7 +161,12 @@ let check c =
         check_id s map;
         if not (List.mem map map_ids) then fail s "MIDNIGHT-MAP-READ" "Read must use a declared map cell";
         check_expr Bytes32 key;
-        if expected <> Uint64 then fail s "MIDNIGHT-TYPE" "Map reads return Uint<64>"
+        if is_field_ledger then (
+          match find map with
+          | Some d when d.value_type = Map_bytes32_field && expected = Field -> ()
+          | Some d when d.value_type = Map_bytes32_uint64 && expected = Uint64 -> ()
+          | _ -> fail s "MIDNIGHT-TYPE" "Map reads return the ledger value type")
+        else if expected <> Uint64 then fail s "MIDNIGHT-TYPE" "Map reads return Uint<64>"
   in
   let key_ref = function Reference (i, _) -> Some i | _ -> None in
   let rec argument_names_unique = function
@@ -143,6 +183,35 @@ let check c =
              && argument_names_unique rest)
   in
   if c.entries = [] then fail c.span "MIDNIGHT-ENTRY" "At least one map entry is required";
+  if is_field_ledger then
+    List.iter (fun (e : entry) ->
+      check_span e.span;
+      List.iter (fun i -> check_id e.span i;
+        match find i with Some d when d.storage = Public_argument -> ()
+        | _ -> fail e.span "MIDNIGHT-ARGUMENT" "Entry arguments must be public inputs") e.arguments;
+      if not (argument_names_unique e.arguments) then
+        fail e.span "MIDNIGHT-ARGUMENT-NAME" "Entry arguments must have distinct normalized source names";
+      if e.result_type <> Unit then fail e.span "MAP-INPUT-RESULT-TYPE" "Map<Bytes<32>, Field> entries return Unit";
+      match e.effects with
+      | [Insert_disclosed { map; key; value; span = insert_span }] ->
+          check_span insert_span;
+          check_id insert_span map;
+          if map <> c.map then
+            fail insert_span "MAP-INPUT-LEDGER-TYPE" "Standalone disclosed insert must target the declared Map<Bytes<32>, Field> cell";
+          check_expr Bytes32 key;
+          check_expr Field value;
+          (match key_ref key, key_ref value with
+          | Some key_id, Some value_id when key_id <> value_id ->
+              (match find key_id, find value_id with
+              | Some kd, Some vd when kd.value_type = Bytes32 && vd.value_type = Field -> ()
+              | _ -> fail insert_span "MIDNIGHT-REFERENCE" "Insert key must be Bytes<32> and value must be Field");
+              let sorted_args = List.sort compare e.arguments in
+              let sorted_expected = List.sort compare [key_id; value_id] in
+              if sorted_args <> sorted_expected || List.length e.arguments <> 2 then
+                fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order"
+          | _ -> fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order")
+      | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a standalone disclosed Field insert is admitted on Map<Bytes<32>, Field>") c.entries
+  else
   List.iter (fun (e : entry) ->
     check_span e.span;
     List.iter (fun i -> check_id e.span i;
@@ -252,7 +321,7 @@ let check c =
         | _ -> fail transfer_span "MIDNIGHT-CROSS-CELL-ARGUMENTS"
             "Cross-cell transfer requires one shared public key and a public Uint<64> amount or canonical literal")
     | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a single map read, disclosed insert/read, or checked adjustment/read is admitted") c.entries;
-  (if List.length map_ids = 2 then (
+  (if not is_field_ledger && List.length map_ids = 2 then (
     let transfers = List.filter (fun (e : entry) ->
       List.exists (function Cross_cell_transfer_disclosed _ -> true | _ -> false) e.effects) c.entries in
     if List.length transfers <> 1 then
@@ -291,7 +360,10 @@ let provenance (Checked c) =
     "columnStart", `Int s.col_start; "lineEnd", `Int s.line_end; "columnEnd", `Int s.col_end] in
   let typ = function
     | Bytes32 -> `String "Bytes<32>" | Uint64 -> `String "Uint<64>"
-    | Map_bytes32_uint64 -> `String "Map<Bytes<32>, Uint<64>>" | Unit -> `String "Unit" in
+    | Field -> `String "Field"
+    | Map_bytes32_uint64 -> `String "Map<Bytes<32>, Uint<64>>"
+    | Map_bytes32_field -> `String "Map<Bytes<32>, Field>"
+    | Unit -> `String "Unit" in
   let rec expr = function
     | Reference (decl, s) -> `Assoc ["kind", `String "reference"; "declaration", id decl; "span", span s]
     | Uint64_literal (_, s) -> `Assoc ["kind", `String "uint64-literal"; "span", span s]

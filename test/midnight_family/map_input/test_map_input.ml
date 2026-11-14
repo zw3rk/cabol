@@ -308,6 +308,105 @@ let test_adjustment_rejects_unbound_or_wrong_key_amount () =
         String.concat "; " (List.map (fun (d : I.diagnostic) -> d.code) diagnostics)))
     ["0"; "18446744073709551615"]
 
+
+let test_field_data_insert_roundtrip () =
+  let module I = Cabol_midnight.Map_input in
+  let filename = "test/golden/midnight/map_data_insert/map_data_insert.cabol" in
+  let source = read_file filename in
+  let program = match Cabol_parser.Parse.parse_string ~filename source with
+    | Error error -> fail (Cabol_parser.Parse.format_error error)
+    | Ok program -> program in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  (match ir.Cabol_midnight.Midnight_ir.circuits with
+   | [ circuit ] ->
+       check (circuit.return_type = "[]") "Field insert circuit must return Unit []"
+   | _ -> fail "MAP-DATA-INSERT must lower to a single circuit");
+  let input = checked ir in
+  let contract = I.contract input in
+  check (List.length contract.entries = 1) "Field insert must have a single entry";
+  let entry = List.hd contract.entries in
+  check (entry.result_type = I.Unit) "Map<Bytes32, Field> entry must return Unit";
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major input with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Field insert preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> check (member "id" cap = Some (`String "c1-map-bytes32-field-v1"))
+         ("Field capability mismatch for ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Field route omitted its c1-map-bytes32-field-v1 capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    check (List.length cs = 1) "Field exec must have a single circuit";
+    let circuit = List.hd cs in
+    (match member "returnType" circuit with
+     | Some (`String "[]") -> ()
+     | _ -> fail ("Field exec returnType must be [] for ir_major=" ^ string_of_int ir_major));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    check (rows <> []) ("Field zkir circuits missing for ir_major=" ^ string_of_int ir_major);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    check (candidates <> []) ("Field zkir candidates missing for ir_major=" ^ string_of_int ir_major);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           check (List.assoc_opt "major" fields = Some (`Int ir_major))
+             ("Field zkir major mismatch for ir_major=" ^ string_of_int ir_major)
+       | _ -> fail "Field zkir version envelope missing");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            check (List.exists (fun instruction -> member "op" instruction = Some (`String "impact")) instructions)
+              ("Field zkir missing impact for ir_major=" ^ string_of_int ir_major)
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    check (files <> []) ("Field zkir candidate files missing for ir_major=" ^ string_of_int ir_major);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          check (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            ("Field bzkir header mismatch for ir_major=" ^ string_of_int ir_major)
+      | Error error -> fail ("Field bzkir serialize failed: " ^ error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+      files)
+    [2; 3]
+
+let test_field_rejects_adjust_and_uint64 () =
+  let module I = Cabol_midnight.Map_input in
+  let span = { I.filename = "field-negative.cabol"; line_start = 1; col_start = 0; line_end = 1; col_end = 10 } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = { I.id = id 0; name = "REGISTRY"; value_type = I.Map_bytes32_field;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let key = { I.id = id 1; name = "KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let value = { I.id = id 2; name = "VALUE"; value_type = I.Field;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let amount = { I.id = id 3; name = "AMOUNT"; value_type = I.Uint64;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let insert = I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ value; span } in
+  let valid = { I.frontend = "test"; name = "FIELD-VALID"; target = I.Midnight_zkir_v1;
+    map = map.I.id; additional_maps = []; declarations = [map; key; value];
+    entries = [{ I.id = id 4; name = "STORE"; arguments = [key.I.id; value.I.id];
+      effects = [insert]; result_type = I.Unit; span }]; span } in
+  (match I.check valid with
+   | Ok _ -> ()
+   | Error diagnostics -> fail ("valid Field insert rejected: " ^ String.concat "; " (List.map (fun d -> d.I.code) diagnostics)));
+  let adjust = I.Adjust_disclosed { map = map.I.id; key = ref_ key; amount = ref_ value;
+    operation = I.Credit; span } in
+  let with_adjust = { valid with entries = [{ (List.hd valid.entries) with effects = [adjust] }] } in
+  (match I.check with_adjust with
+   | Error _ -> ()
+   | Ok _ -> fail "Field Adjust_disclosed was admitted");
+  let uint64_insert = I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ amount; span } in
+  let with_uint64 = { valid with declarations = [map; key; amount];
+    entries = [{ (List.hd valid.entries) with arguments = [key.I.id; amount.I.id]; effects = [uint64_insert] }] } in
+  (match I.check with_uint64 with
+   | Error _ -> ()
+   | Ok _ -> fail "Field insert with Uint64 value was admitted")
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_authentic_cabol_roundtrip ();
@@ -318,4 +417,6 @@ let () =
   test_entry_scoped_source_names_get_distinct_native_names ();
   test_default_metadata_keeps_full_uint64_native_eligibility ();
   test_accounting_source_checked_roundtrip ();
-  test_adjustment_rejects_unbound_or_wrong_key_amount ()
+  test_adjustment_rejects_unbound_or_wrong_key_amount ();
+  test_field_data_insert_roundtrip ();
+  test_field_rejects_adjust_and_uint64 ()

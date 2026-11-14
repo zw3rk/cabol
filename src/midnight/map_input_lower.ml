@@ -17,7 +17,9 @@ let lower checked =
   let native_type = function
     | Bytes32 -> { M.picture = Some "X(32)"; usage = Some Cabol_common.Ast.OctetVector; compact_type = "Bytes<32>" }
     | Uint64 -> { M.picture = None; usage = None; compact_type = "Uint<64>" }
+    | Field -> { M.picture = None; usage = Some Cabol_common.Ast.Data; compact_type = "Field" }
     | Map_bytes32_uint64 -> { M.picture = None; usage = None; compact_type = "Map<Bytes<32>, Uint<64>>" }
+    | Map_bytes32_field -> { M.picture = None; usage = None; compact_type = "Map<Bytes<32>, Field>" }
     | Unit -> { M.picture = None; usage = None; compact_type = "[]" }
   in
   let mdecl (d : declaration) = {
@@ -29,9 +31,16 @@ let lower checked =
       | None -> native_type d.value_type
       | Some metadata -> { (native_type d.value_type) with
           M.picture = metadata.picture;
-          usage = (match metadata.usage with Some "OCTET-VECTOR" -> Some Cabol_common.Ast.OctetVector | _ -> None) });
+          usage = (match metadata.usage with
+            | Some "OCTET-VECTOR" -> Some Cabol_common.Ast.OctetVector
+            | Some "DATA" -> Some Cabol_common.Ast.Data
+            | _ -> None) });
     map_of = (if d.storage = Public_ledger then
-      Some { Cabol_common.Ast.key_type = MapBytestring; value_type = MapInteger } else None);
+      match d.value_type with
+      | Map_bytes32_field ->
+          Some { Cabol_common.Ast.key_type = MapBytestring; value_type = MapData }
+      | _ ->
+          Some { Cabol_common.Ast.key_type = MapBytestring; value_type = MapInteger } else None);
     occurs = None;
     value = None;
     loc = loc d.span;
@@ -65,6 +74,7 @@ let lower checked =
     M.Assign { target; source; disclosure = false; loc = loc span }
   in
   let circuits = List.map (fun (entry : entry) ->
+    let is_field_entry = entry.result_type = Unit in
     let body = List.concat_map (function
       | Insert_disclosed { map; key; value; span } ->
           [M.MapInsert { map_name = native_name map; key = render key; value = render value;
@@ -149,9 +159,12 @@ let lower checked =
               operation = M.Map_add; disclosure = true; loc = loc span } ]
       | Return_uint64 { value; span } ->
           [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]) entry.effects in
+    let body =
+      if is_field_entry then body @ [M.ExitCircuit (loc entry.span)]
+      else body in
     { M.source_name = entry.name; compact_name = compact_name entry.name;
       public_args = List.map (fun id -> mdecl (decl id)) entry.arguments;
-      return_type = "Uint<64>"; body; loc = loc entry.span }) c.entries in
+      return_type = (if is_field_entry then "[]" else "Uint<64>"); body; loc = loc entry.span }) c.entries in
   { M.contract_name = c.name; compact_name = compact_name c.name;
     declarations = List.map mdecl c.declarations @ !generated; synthetic_values = []; conditions = [];
     circuits; diagnostics = [] }

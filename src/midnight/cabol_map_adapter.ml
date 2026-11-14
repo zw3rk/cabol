@@ -16,8 +16,11 @@ let type_of_decl (d : M.declaration) =
   match d.map_of, d.value_type.compact_type, d.value_type.usage with
   | Some { key_type = Cabol_common.Ast.MapBytestring; value_type = Cabol_common.Ast.MapInteger }, _, _ ->
       Some Map_bytes32_uint64
+  | Some { key_type = Cabol_common.Ast.MapBytestring; value_type = Cabol_common.Ast.MapData }, _, _ ->
+      Some Map_bytes32_field
   | None, "Bytes<32>", Some Cabol_common.Ast.OctetVector -> Some Bytes32
   | None, "Uint<64>", None -> Some Uint64
+  | None, "Field", Some Cabol_common.Ast.Data -> Some Field
   | _ -> None
 
 let ir_errors (ir : M.t) =
@@ -150,6 +153,95 @@ let of_two_maps ~target (ir : M.t) (source_map : M.declaration) (target_map : M.
       additional_maps = [target_id]; declarations; entries; span = span (List.hd ir.circuits).loc } in
     match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics
 
+let of_field_map ~target (ir : M.t) (map : M.declaration) =
+  let outside () = Outside_subset in
+  if map.value_type.compact_type <> "Map<Bytes<32>, Field>"
+     || map.value <> None || map.occurs <> None || map.group_path <> [] then outside ()
+  else
+  let map_id =
+    let rec find i = function
+      | [] -> None
+      | (d : M.declaration) :: rest -> if d.compact_name = map.compact_name then Some (id i) else find (i + 1) rest
+    in find 0 ir.declarations
+  in
+  (match map_id with None -> outside () | Some map_id ->
+    let indexed_decls = List.mapi (fun i (d : M.declaration) -> i, d) ir.declarations in
+    let id_for (d : M.declaration) =
+      let same_declaration (candidate : M.declaration) =
+        candidate.compact_name = d.compact_name
+        && candidate.source_name = d.source_name
+        && candidate.storage = d.storage
+        && candidate.value_type = d.value_type
+        && candidate.map_of = d.map_of
+        && candidate.value = d.value
+        && candidate.occurs = d.occurs
+        && candidate.group_path = d.group_path
+        && candidate.loc = d.loc
+      in
+      match List.find_opt (fun (_, candidate) -> same_declaration candidate) indexed_decls with
+      | Some (ordinal, _) -> id ordinal
+      | None -> raise Not_found
+    in
+    let decls = List.map (fun (d : M.declaration) ->
+      match type_of_decl d, d.storage, d.map_of, d.value, d.occurs, d.group_path with
+      | Some Map_bytes32_field, M.Ledger, Some _, None, None, []
+        when d.value_type.picture = None && d.value_type.usage = None ->
+          { id = id_for d; name = d.source_name; value_type = Map_bytes32_field;
+            storage = Public_ledger; initial_value = Empty_map;
+            source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture; usage = None };
+            span = span d.loc }
+      | Some Bytes32, M.Linkage, None, None, None, [] ->
+          { id = id_for d; name = d.source_name; value_type = Bytes32;
+            storage = Public_argument; initial_value = No_initial_value;
+            source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture;
+              usage = (match d.value_type.usage with Some Cabol_common.Ast.OctetVector -> Some "OCTET-VECTOR" | None -> None | _ -> raise Not_found) };
+            span = span d.loc }
+      | Some Field, M.Linkage, None, None, None, [] ->
+          { id = id_for d; name = d.source_name; value_type = Field;
+            storage = Public_argument; initial_value = No_initial_value;
+            source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture;
+              usage = (match d.value_type.usage with Some Cabol_common.Ast.Data -> Some "DATA" | None -> None | _ -> raise Not_found) };
+            span = span d.loc }
+      | _ -> raise Not_found) ir.declarations in
+    let find_decl_by_id wanted =
+      List.find_opt (fun (d : declaration) -> d.id = wanted) decls in
+    let entries = List.mapi (fun index (c : M.circuit) ->
+      if c.return_type <> "[]" then raise Not_found;
+      let arguments = List.map id_for c.public_args in
+      if List.length arguments <> 2 then raise Not_found;
+      let arg_types = List.map (fun aid ->
+        match find_decl_by_id aid with Some d -> d.value_type | None -> raise Not_found) arguments in
+      let has_bytes = List.mem Bytes32 arg_types and has_field = List.mem Field arg_types in
+      if not (has_bytes && has_field) then raise Not_found;
+      let body_inserts = match c.body with
+        | [M.MapInsert _ as insert] -> [insert]
+        | [M.MapInsert _ as insert; M.ExitCircuit _] -> [insert]
+        | _ -> raise Not_found in
+      let effects = match body_inserts with
+        | [M.MapInsert { map_name; key; value; operation = M.Map_insert; disclosure = true; loc }] ->
+            if map_name <> map.compact_name then raise Not_found;
+            let key_raw = String.trim key.compact and value_raw = String.trim value.compact in
+            let key_decl = match by_compact ir.declarations key_raw with
+              | Some d when d.map_of = None && d.storage = M.Linkage -> d | _ -> raise Not_found in
+            let value_decl = match by_compact ir.declarations value_raw with
+              | Some d when d.map_of = None && d.storage = M.Linkage -> d | _ -> raise Not_found in
+            let key_id = id_for key_decl and value_id = id_for value_decl in
+            (match find_decl_by_id key_id, find_decl_by_id value_id with
+            | Some kd, Some vd when kd.value_type = Bytes32 && vd.value_type = Field -> ()
+            | _ -> raise Not_found);
+            let sorted_args = List.sort compare arguments
+            and sorted_expected = List.sort compare [key_id; value_id] in
+            if sorted_args <> sorted_expected then raise Not_found;
+            [Insert_disclosed { map = map_id;
+              key = Reference (key_id, span loc); value = Reference (value_id, span loc);
+              span = span loc }]
+        | _ -> raise Not_found in
+      { id = id (List.length decls + index); name = c.source_name; arguments;
+        effects; result_type = Unit; span = span c.loc }) ir.circuits in
+    let contract = { frontend; name = ir.contract_name; target; map = map_id; additional_maps = [];
+      declarations = decls; entries; span = span (List.hd ir.circuits).loc } in
+    (match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics))
+
 let of_ir ~target (ir : M.t) =
   try
   let errors = ir_errors ir in
@@ -159,6 +251,8 @@ let of_ir ~target (ir : M.t) =
   let maps = List.filter (fun (d : M.declaration) -> d.storage = M.Ledger && d.map_of <> None) ir.declarations in
   match maps with
   | [source_map; target_map] -> of_two_maps ~target ir source_map target_map
+  | [map] when map.value_type.compact_type = "Map<Bytes<32>, Field>" ->
+      of_field_map ~target ir map
   | [map] ->
     if map.value_type.compact_type <> "Map<Bytes<32>, Uint<64>>"
        || map.value <> None || map.occurs <> None || map.group_path <> [] then outside ()

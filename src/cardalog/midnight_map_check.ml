@@ -239,6 +239,7 @@ let check_source ~filename ~source =
         List.iter (fun (ledger : S.directive) -> expect_arity ledger.span "new_ledger/3" ledger.arguments 3) ledgers;
         let validate_ledger (ledger : S.directive) =
         let ledger_name = lower_atom (List.nth ledger.arguments 0) in
+        let value_is_field = ref false in
         (match node (List.nth ledger.arguments 1) with
         | T.Call ((map_name : string S.located), [ key_type; value_type ])
           when String.equal map_name.node "map" -> (
@@ -249,17 +250,21 @@ let check_source ~filename ~source =
                   "The map key type is bytes32");
             match node value_type with
             | T.Atom "uint64" -> ()
+            | T.Atom "field" -> value_is_field := true
             | _ ->
                 refuse value_type.span "CARDALOG-MIDNIGHT-MAP-TYPE"
-                  "The map value type is uint64")
+                  "The map value type is uint64 or field")
         | _ ->
             refuse (List.nth ledger.arguments 1).span
               "CARDALOG-MIDNIGHT-MAP-TYPE"
-              "The ledger type is map(bytes32, uint64)");
+              "The ledger type is map(bytes32, uint64) or map(bytes32, field)");
         expect_atom (List.nth ledger.arguments 2) "empty_map"
           "new_ledger/3 initial";
-        ledger_name in
-        let ledger_names = List.map validate_ledger ledgers in
+        (ledger_name, !value_is_field) in
+        let ledger_names_and_fields = List.map validate_ledger ledgers in
+        let ledger_names = List.map fst ledger_names_and_fields in
+        let is_field_ledger = match ledger_names_and_fields with
+          | (_, true) :: _ -> true | _ -> false in
         if List.length (List.sort_uniq String.compare ledger_names) <> List.length ledger_names then
           refuse (List.hd ledgers).span "CARDALOG-MIDNIGHT-MAP-CELL"
             "Map cell names are unique";
@@ -367,7 +372,9 @@ let check_source ~filename ~source =
                   ^ String.concat " and "
                       (List.map string_of_int expected_positions));
               let expected_type =
-                if position_number = 1 || (entry.arity = 3 && position_number = 2)
+                if is_field_ledger && entry.arity = 2 then
+                  (if position_number = 1 then "bytes32" else "field")
+                else if position_number = 1 || (entry.arity = 3 && position_number = 2)
                 then "bytes32" else "uint64"
               in
               expect_type (List.nth directive.arguments 2) expected_type
@@ -417,7 +424,9 @@ let check_source ~filename ~source =
                   ("Entry " ^ entry.name ^ " binds public inputs at its own \
                     argument positions");
               let expected_type =
-                if position_number = 1 || (entry.arity = 3 && position_number = 2)
+                if is_field_ledger && entry.arity = 2 then
+                  (if position_number = 1 then "bytes32" else "field")
+                else if position_number = 1 || (entry.arity = 3 && position_number = 2)
                 then "bytes32" else "uint64"
               in
               expect_type (List.nth directive.arguments 3) expected_type
@@ -477,8 +486,12 @@ let check_source ~filename ~source =
           let entry_directive = exactly_once "entry" "entry/2" in
           expect_arity entry_directive.span "entry/2"
             entry_directive.arguments 2;
-          expect_atom (List.nth entry_directive.arguments 1) "uint64"
-            "entry/2 result";
+          if is_field_ledger && entry.arity = 2 then
+            expect_atom (List.nth entry_directive.arguments 1) "unit"
+              "entry/2 result"
+          else
+            expect_atom (List.nth entry_directive.arguments 1) "uint64"
+              "entry/2 result";
         let check_write (directive : S.directive) =
             expect_arity directive.span "write_after_success/5"
               directive.arguments 5;
@@ -626,7 +639,7 @@ let check_source ~filename ~source =
                   | None -> refuse entry.span "CARDALOG-MIDNIGHT-MAP-TRANSFER-SHAPE" "Missing target credit" in
               List.iter (fun (read : S.directive) -> check_read read ~cell:ledger_name ~key_position:2) reads;
               let read = List.hd reads in
-                (Some (Same_cell_transfer (guard, source, target, read)), None, read))
+                (Some (Same_cell_transfer (guard, source, target, read)), None, Some read))
               else (
                 if List.length ledger_names <> 2 || List.length writes <> 2 || reads = []
                    || guard_directives <> [] then
@@ -641,8 +654,37 @@ let check_source ~filename ~source =
                 ignore (adjustment target target_cell "add" Z.one (Z.of_int 2));
                 List.iter (fun (read : S.directive) -> check_read read ~cell:target_cell ~key_position:1) reads;
                 let read = List.hd reads in
-                (Some (Cross_cell_transfer (source, target, read)), None, read))
-            ) else (
+                (Some (Cross_cell_transfer (source, target, read)), None, Some read))
+            ) else if is_field_ledger && entry.arity = 2 then (
+              (match find "require_after_success" with
+               | guard :: _ -> refuse guard.span "CARDALOG-MIDNIGHT-MAP-GUARD"
+                   "A successful map guard is admitted only as the typed C4 key-inequality transfer guard"
+               | [] -> ());
+              List.iter (fun directive -> ignore (check_write directive)) writes;
+              let write = match writes with
+                | [] -> refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                    ("Entry " ^ entry.name ^ " stages one disclosed Field insert")
+                | [ single ] ->
+                    let op = check_write single in
+                    (match op with
+                     | None -> Some (single, None)
+                     | Some _ -> refuse single.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                         "Field stores use insert(argument(1), argument(2))")
+                | first :: _ ->
+                    let identity = write_identity first in
+                    if List.exists (fun directive ->
+                        not (same_write_identity (write_identity directive) identity)) writes then
+                      refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                        "An entry's repeated writes must name the same cell and exact key, value, and operation";
+                    let op = check_write first in
+                    (match op with
+                     | None -> Some (first, None)
+                     | Some _ -> refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                         "Field stores use insert(argument(1), argument(2))") in
+              if reads <> [] then refuse (List.hd reads).span "CARDALOG-MIDNIGHT-MAP-READ"
+                ("Entry " ^ entry.name ^ " is a standalone Field insert with no read");
+              (None, write, None))
+            else (
               (match find "require_after_success" with
                | guard :: _ -> refuse guard.span "CARDALOG-MIDNIGHT-MAP-GUARD"
                    "A successful map guard is admitted only as the typed C4 key-inequality transfer guard"
@@ -676,10 +718,10 @@ let check_source ~filename ~source =
                    refuse write.span "CARDALOG-MIDNIGHT-MAP-CELL"
                      "A same-cell map write and result read use one declared map"
                | _ -> ());
-              (None, write, read))
+              (None, write, Some read))
           in
-          (match transfer, write with
-           | None, Some (insert, _) when not (position_before insert.span read.span) ->
+          (match transfer, write, read with
+           | None, Some (insert, _), Some read when not (position_before insert.span read.span) ->
                refuse insert.span "CARDALOG-MIDNIGHT-MAP-ORDER"
                  ("Entry " ^ entry.name ^ " stages its disclosed write before its same-key read")
            | _ -> ());
@@ -780,7 +822,9 @@ let check_source ~filename ~source =
         let ledger_declarations : Map.declaration list = List.mapi
           (fun index (ledger : S.directive) ->
             let name = List.nth ledger_names index and map_id = List.nth map_ids index in
-            { Map.id = map_id; name; value_type = Map.Map_bytes32_uint64;
+            let (_, is_field) = List.nth ledger_names_and_fields index in
+            { Map.id = map_id; name;
+              value_type = (if is_field then Map.Map_bytes32_field else Map.Map_bytes32_uint64);
               storage = Map.Public_ledger; initial_value = Map.Empty_map;
               source_metadata = None; span = to_map_span ledger.span })
           ledgers in
@@ -790,15 +834,19 @@ let check_source ~filename ~source =
             (fun
                 ( (entry : entry_shape),
                 (write : (S.directive * Map.adjustment option) option),
-                (read : S.directive),
+                (read : S.directive option),
                 (entry_directive : S.directive),
                 alias_at,
                 (transfer : transfer_spec option) )
               ->
+              let entry_is_field = is_field_ledger && entry.arity = 2 in
               let argument_ids = List.init entry.arity (fun zero_index ->
                 let position = zero_index + 1 in
                 let name, argument_span = alias_at position in
-                let value_type = if position = 1 || (entry.arity = 3 && position = 2)
+                let value_type =
+                  if entry_is_field then
+                    (if position = 1 then Map.Bytes32 else Map.Field)
+                  else if position = 1 || (entry.arity = 3 && position = 2)
                   then Map.Bytes32 else Map.Uint64 in
                 let argument_id = fresh () in
                 declarations := { Map.id = argument_id; name; value_type;
@@ -807,6 +855,38 @@ let check_source ~filename ~source =
                 argument_id) in
               let argument_id position = List.nth argument_ids (position - 1) in
               let entry_id = fresh () in
+              if entry_is_field then (
+                let effect_span = to_map_span entry_directive.span in
+                let reference position term =
+                  let span = match node term with T.Call (_, [position]) -> position.span | _ -> term.span in
+                  Map.Reference (argument_id position, to_map_span span) in
+                let effects, result_type = match transfer, write with
+                  | None, Some (write, None) ->
+                      let source = List.nth write.arguments 2 in
+                      let key_term, value_term = match node source with T.Call (_, [k;v]) -> k,v | _ -> source,source in
+                      let key_position, _ = argument_reference key_term in
+                      let value_position, _ = argument_reference value_term in
+                      let key = reference (Z.to_int key_position) key_term
+                      and value = reference (Z.to_int value_position) value_term in
+                      let cell_id = map_id_for (lower_atom (List.nth write.arguments 1)) in
+                      ([Map.Insert_disclosed { map = cell_id; key; value; span = to_map_span write.span }], Map.Unit)
+                  | None, Some (write, Some _) ->
+                      refuse write.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                        "Field stores use insert(argument(1), argument(2))"
+                  | _ ->
+                      refuse entry_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                        "Field store stages one disclosed insert" in
+                let _ = effect_span in
+                {
+                  Map.id = entry_id;
+                  name = entry.name;
+                  arguments = argument_ids;
+                  effects;
+                  result_type;
+                  span = to_map_span entry_directive.span;
+                })
+              else (
+              let read = match read with Some r -> r | None -> assert false in
               let read_key_span =
                 let read_key = List.nth read.arguments 2 in
                 match node read_key with
@@ -872,7 +952,7 @@ let check_source ~filename ~source =
                 effects;
                 result_type = Map.Uint64;
                 span = to_map_span entry_directive.span;
-              })
+              }))
             resolved
         in
         let contract : Map.contract =

@@ -30,7 +30,7 @@ let expr_span = function
   | S.Int (_, span) | S.Backtick (_, span) | S.Name (_, span)
   | S.Apply { span; _ } -> span
 
-type lambda_kind = Store | Adjust of M.adjustment | Read
+type lambda_kind = Store | StoreUnit | Adjust of M.adjustment | Read
 
 (* The real action/key/value spans: the parser retains each expression
    span, so provenance points at the used cell and key, not the whole
@@ -89,15 +89,17 @@ let check (program : S.program) =
     in
     (* Exactly one initially empty public ledger map. *)
     let ledger_decls = List.filter (fun (decl : S.top_declaration) ->
-      decl.S.combinator = "ledgerMap") program.S.declarations in
+      decl.S.combinator = "ledgerMap" || decl.S.combinator = "ledgerFieldMap") program.S.declarations in
     let ledger_symbol = ref None in
     let ledger_span = ref program.S.span in
+    let is_field_ledger = ref false in
     (match ledger_decls with
      | [decl] ->
          ledger_span := decl.S.span;
          if decl.S.module_name <> "MidnightV1" then
            fail decl.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
              "The ledger map must use MidnightV1.ledgerMap";
+         if decl.S.combinator = "ledgerFieldMap" then is_field_ledger := true;
          (match decl.S.args with
           | [S.Backtick (cell, _); S.Apply { module_name; combinator; args; span = _ }]
             when module_name = "MidnightV1" && combinator = "emptyMap" && args = [] ->
@@ -121,7 +123,8 @@ let check (program : S.program) =
     (* Every other top-level combinator is classified here; only
        mapEntry survives to entry resolution. *)
     List.iter (fun (decl : S.top_declaration) ->
-      if decl.S.combinator <> "ledgerMap" && decl.S.combinator <> "mapEntry" then begin
+      if decl.S.combinator <> "ledgerMap" && decl.S.combinator <> "ledgerFieldMap"
+         && decl.S.combinator <> "mapEntry" then begin
         if decl.S.module_name <> "MidnightV1" then
           fail decl.S.span "KARDA-MIDNIGHT-MAP-COMBINATOR"
             ("Declaration " ^ decl.S.name ^ " must use a MidnightV1 combinator")
@@ -287,6 +290,61 @@ let check (program : S.program) =
                     "mapRead needs exactly the cell and the key";
                   None
             end
+        | S.Apply { module_name; combinator; args; span = tail_span }
+          when module_name = "MidnightV1" && combinator = "disclosedInsert" ->
+            if List.length params <> 2 then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                ("Lambda " ^ lambda.S.name ^ " must take exactly a key and a value parameter");
+              None
+            end else if lambda.S.statements <> [] then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXTRA"
+                ("Lambda " ^ lambda.S.name ^
+                 " is a standalone Field insert with no action bindings");
+              None
+            end else begin
+              let key_name = fst (List.nth params 0) in
+              let value_name = fst (List.nth params 1) in
+              match args with
+              | [S.Backtick (target, target_span); key; value] ->
+                  check_cell target target_span;
+                  let bad = ref false in
+                  if reject_non_reference "The action key" key then bad := true;
+                  if reject_non_reference "The action value" value then bad := true;
+                  let key_ok = match key with
+                    | S.Name (name, span) ->
+                        if name <> key_name then begin
+                          fail span "KARDA-MIDNIGHT-MAP-KEY"
+                            "The action key must be the lambda key parameter";
+                          false
+                        end else true
+                    | _ -> false in
+                  let value_ok = match value with
+                    | S.Name (name, span) ->
+                        if name <> value_name then begin
+                          fail span "KARDA-MIDNIGHT-MAP-VALUE"
+                            "The action value must be the lambda value parameter";
+                          false
+                        end else true
+                    | _ -> false in
+                  if !bad || not key_ok || not value_ok then None
+                  else
+                    Some { lambda; kind = StoreUnit; key_param = key_name;
+                           value_param = Some value_name; action = None;
+                           action_spans = Some { action_span = tail_span;
+                             key_span = expr_span key;
+                             value_span = expr_span value };
+                           tail_read_key_span = expr_span key;
+                           tail_span }
+              | _ ->
+                  fail tail_span "KARDA-MIDNIGHT-MAP-ARITY"
+                    "disclosedInsert needs exactly the cell, the key, and the value";
+                  None
+            end
+        | S.Apply { module_name; combinator; span = tail_span; _ }
+          when module_name = "MidnightV1" && combinator = "insert" ->
+            fail tail_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
+              "Standalone Field inserts use disclosedInsert";
+            None
         | S.Apply { module_name; combinator; span = tail_span; _ } ->
             if module_name <> "MidnightV1" then
               fail tail_span "KARDA-MIDNIGHT-MAP-COMBINATOR"
@@ -334,6 +392,8 @@ let check (program : S.program) =
                     binders := (name, M.Bytes32, name_span) :: !binders
                   else if combinator = "publicUint64" then
                     binders := (name, M.Uint64, name_span) :: !binders
+                  else if combinator = "publicField" then
+                    binders := (name, M.Field, name_span) :: !binders
                   else if (String.length combinator > 11
                            && String.sub combinator 0 11 = "publicBytes")
                           || (String.length combinator > 10
@@ -405,14 +465,17 @@ let check (program : S.program) =
                  (match resolve_binders decl.S.span params_expr with
                   | None -> ()
                   | Some binders ->
-                      let want = match resolved_lambda.kind with
-                        | Store | Adjust _ -> [M.Bytes32; M.Uint64]
-                        | Read -> [M.Bytes32] in
                       let got = List.map (fun (_, typ, _) -> typ) binders in
-                      if got <> want then
+                      let arity_ok = match resolved_lambda.kind with
+                        | Store | Adjust _ -> got = [M.Bytes32; M.Uint64]
+                        | StoreUnit ->
+                            got = [M.Bytes32; M.Field] || got = [M.Field; M.Bytes32]
+                        | Read -> got = [M.Bytes32] in
+                      if not arity_ok then
                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                           (match resolved_lambda.kind with
                            | Store -> "A store entry takes exactly a Bytes32 key and a Uint64 value"
+                           | StoreUnit -> "A Field store entry takes exactly a Bytes32 key and a Field value"
                            | Adjust _ -> "An adjustment entry takes exactly a Bytes32 key and a Uint64 amount"
                            | Read -> "A read entry takes exactly a Bytes32 key")
                       else begin
@@ -445,6 +508,18 @@ let check (program : S.program) =
                                 never by spelling; every span below is the
                                 real source span the parser retained. *)
                              let effects = match resolved_lambda.kind, value_id with
+                               | StoreUnit, Some value_arg ->
+                                   (match resolved_lambda.action_spans with
+                                    | None ->
+                                        fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                                          "Entry inputs do not match the lambda shape";
+                                        []
+                                    | Some spans ->
+                                        let action_span = convert_span spans.action_span in
+                                        let key = M.Reference (key_id, convert_span spans.key_span) in
+                                        let value = M.Reference (value_arg, convert_span spans.value_span) in
+                                        [M.Insert_disclosed { map = map_id; key; value;
+                                          span = action_span }])
                                | (Store | Adjust _), Some value_arg ->
                                    (match resolved_lambda.action_spans with
                                     | None ->
@@ -458,6 +533,8 @@ let check (program : S.program) =
                                         let value = M.Reference (value_arg, convert_span spans.value_span) in
                                         let action = match resolved_lambda.kind with
                                           | Store -> [M.Insert_disclosed { map = map_id; key; value;
+                                              span = action_span }]
+                                          | StoreUnit -> [M.Insert_disclosed { map = map_id; key; value;
                                               span = action_span }]
                                           | Adjust operation -> [M.Adjust_disclosed { map = map_id; key;
                                               amount = value; operation; span = action_span }]
@@ -484,7 +561,7 @@ let check (program : S.program) =
                               | _ ->
                                   let entry = { M.id = entry_id; name = symbol;
                                     arguments = entry_arguments; effects;
-                                    result_type = M.Uint64;
+                                    result_type = (if resolved_lambda.kind = StoreUnit then M.Unit else M.Uint64);
                                     span = convert_span decl.S.span } in
                                   Hashtbl.add exported decl.S.name
                                     (decl, symbol, entry))
@@ -539,7 +616,8 @@ let check (program : S.program) =
                       span = convert_span program.S.span }]
          else begin
            let map_declaration = { M.id = map_id; name = cell;
-             value_type = M.Map_bytes32_uint64; storage = M.Public_ledger;
+             value_type = (if !is_field_ledger then M.Map_bytes32_field else M.Map_bytes32_uint64);
+             storage = M.Public_ledger;
              initial_value = M.Empty_map; source_metadata = None;
              span = convert_span !ledger_span } in
            let stem =

@@ -1,7 +1,13 @@
 (** Frontend-neutral checked input for public Bytes32/Uint64 map entries. *)
 type declaration_id = { frontend : string; ordinal : int }
 type span = { filename : string; line_start : int; col_start : int; line_end : int; col_end : int }
-type value_type = Bytes32 | Uint64 | Map_bytes32_uint64 | Unit
+type value_type =
+  | Bytes32
+  | Uint64
+  | Field
+  | Map_bytes32_uint64
+  | Map_bytes32_field
+  | Unit
 type target = Midnight_zkir_v1 | Unsupported_target of string
 type storage = Public_ledger | Public_argument
 type initial_value = Empty_map | No_initial_value

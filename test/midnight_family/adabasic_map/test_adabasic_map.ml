@@ -891,7 +891,87 @@ let test_zkir_v3_map_and_composition _ =
           (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
   assert_v3_prepared "composition" composition_prepared
 
+
+let field_store_source = {|CONTRACT FieldStore
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+VALIDATOR Store
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_field_store _ =
+  let checked = check_ok ~filename:"field_store.abas" field_store_source in
+  let contract = M.contract checked in
+  assert_equal M.Map_bytes32_field
+    (List.find (fun (d : M.declaration) -> d.M.storage = M.Public_ledger) contract.M.declarations).M.value_type;
+  let entry = find_entry checked "Store" in
+  assert_equal M.Unit entry.M.result_type;
+  (match entry.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> assert_failure "Field store did not lower to standalone disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match PS.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics ->
+          assert_failure ("Field store preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+            String.concat "; " (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+    (match PS.map_capability prepared with
+     | Some cap -> assert_equal ~msg:("Field capability ir_major=" ^ string_of_int ir_major)
+         (Some (`String "c1-map-bytes32-field-v1")) (member "id" cap)
+     | None -> assert_failure "Field route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (PS.ir prepared) in
+    let cs = circuits exec in
+    assert_bool "Field exec single circuit" (List.length cs = 1);
+    assert_equal ~msg:"Field returnType" (Some (`String "[]"))
+      (member "returnType" (List.hd cs));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (PS.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_bool "Field zkir circuits" (rows <> []);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_bool "Field zkir candidates" (candidates <> []);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_equal ~msg:"Field zkir major" (Some (`Int ir_major)) (List.assoc_opt "major" fields)
+       | _ -> assert_failure "Field zkir version envelope");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_bool "Field zkir impact"
+              (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major (PS.ir prepared) in
+    assert_bool "Field candidate files" (files <> []);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_bool ("Field bzkir header ir_major=" ^ string_of_int ir_major)
+            (String.length bytes >= String.length header &&
+             String.sub bytes 0 (String.length header) = header)
+      | Error error -> assert_failure ("Field bzkir serialize: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let test_field_store_negative _ =
+  let undisclosed = replace_once field_store_source
+    "WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE"
+    "WRITE Registry(AccountKey) := NewCommitment" in
+  assert_bool "Field undisclosed insert refused"
+    (has_code "ABAS-MAP-DISCLOSURE" (check_error ~filename:"field_store.abas" undisclosed));
+  let wrong_value = replace_once field_store_source
+    "ARGUMENT NewCommitment AS FIELD"
+    "ARGUMENT NewCommitment AS UINT64" in
+  assert_bool "Field wrong value refused"
+    (has_code "ABAS-MAP-TYPE" (check_error ~filename:"field_store.abas" wrong_value))
+
 let suite = "adabasic-map" >::: [
+  "field-store" >:: test_field_store;
+  "field-store-negative" >:: test_field_store_negative;
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
   "renamed-general-shape" >:: test_renamed_general;

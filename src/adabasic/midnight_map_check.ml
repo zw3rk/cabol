@@ -43,14 +43,15 @@ let common_diagnostic (diagnostic : M.diagnostic) : CI.diagnostic = {
 let normalized s = String.uppercase_ascii s
 let compact s = Cabol_midnight.Midnight_ir.compact_name_of_identifier s
 
-(* Frontend-resolved map types. Only the exact C1/C2 pair is admitted;
-   widths and other shapes refuse at argument and ledger positions. *)
-type resolved_type = TBytes32 | TUint64
+(* Frontend-resolved map types. Uint64 slice admits BYTES32/UINT64;
+   Field slice admits BYTES32/FIELD. Widths refuse at ledger/argument spots. *)
+type resolved_type = TBytes32 | TUint64 | TField
 
 let resolve_type filename (typ : MS.type_name) : resolved_type =
   match normalized typ.MS.spelling with
   | "BYTES32" -> TBytes32
   | "UINT64" -> TUint64
+  | "FIELD" -> TField
   | _ -> fail filename typ.MS.span "ABAS-MAP-TYPE"
       ("Unsupported AdaBasic map type " ^ typ.MS.spelling
        ^ ": map arguments are BYTES32 or UINT64")
@@ -97,13 +98,18 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         fail filename program.MS.target.MS.span "ABAS-MAP-TARGET"
           ("Unsupported Midnight target " ^ program.MS.target.MS.spelling);
       let source_ledgers = program.MS.ledger :: program.MS.additional_ledgers in
+      let primary_is_field =
+        match program.MS.ledger.MS.ledger_type with
+        | MS.Map_type { value_type; _ } when normalized value_type.MS.spelling = "FIELD" -> true
+        | _ -> false in
       List.iter (fun (ledger : MS.ledger_decl) ->
         match ledger.MS.ledger_type with
          | MS.Map_type { key_type; value_type; _ } ->
              if normalized key_type.MS.spelling <> "BYTES32" then
                fail filename key_type.MS.span "ABAS-MAP-TYPE"
                  ("Map keys are BYTES32: " ^ key_type.MS.spelling);
-             if normalized value_type.MS.spelling <> "UINT64" then
+             if normalized value_type.MS.spelling <> "UINT64"
+                && normalized value_type.MS.spelling <> "FIELD" then
                fail filename value_type.MS.span "ABAS-MAP-TYPE"
                  ("Map values are UINT64: " ^ value_type.MS.spelling)
          | MS.Other_type typ ->
@@ -128,8 +134,12 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
          [None] metadata rather than narrowing to a host picture. *)
       let map_rows = List.map (fun (ledger : MS.ledger_decl) ->
         let id = fresh_id () in
+        let value_type = match ledger.MS.ledger_type with
+          | MS.Map_type { value_type; _ } when normalized value_type.MS.spelling = "FIELD" ->
+              M.Map_bytes32_field
+          | _ -> M.Map_bytes32_uint64 in
         let declaration : M.declaration = {
-          id; name = ledger.MS.name.MS.spelling; value_type = M.Map_bytes32_uint64;
+          id; name = ledger.MS.name.MS.spelling; value_type;
           storage = M.Public_ledger; initial_value = M.Empty_map;
           source_metadata = None; span = map_span filename ledger.MS.span;
         } in
@@ -145,10 +155,19 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       let declarations : M.declaration list ref = ref (List.rev map_declarations) in
       let declare_argument (argument : MS.argument_decl) : M.declaration =
         let resolved = resolve_type filename argument.MS.value_type in
+        (if not primary_is_field && resolved = TField then
+          fail filename argument.MS.value_type.MS.span "ABAS-MAP-TYPE"
+            ("Unsupported AdaBasic map type " ^ argument.MS.value_type.MS.spelling
+             ^ ": map arguments are BYTES32 or UINT64"));
+        (if primary_is_field && resolved = TUint64 then
+          fail filename argument.MS.value_type.MS.span "ABAS-MAP-TYPE"
+            ("Unsupported AdaBasic map type " ^ argument.MS.value_type.MS.spelling
+             ^ ": MAP<BYTES32, FIELD> arguments are BYTES32 or FIELD"));
         let id = fresh_id () in
         let value_type = match resolved with
           | TBytes32 -> M.Bytes32
           | TUint64 -> M.Uint64
+          | TField -> M.Field
         in
         let declaration : M.declaration = {
           id; name = argument.MS.name.MS.spelling; value_type;
@@ -201,7 +220,10 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                       (M.Reference (entry.id, map_span filename expr.span), entry.id)
                   | TUint64 -> fail filename name_span "ABAS-MAP-KEY"
                       ("Map keys name the entry's BYTES32 argument: "
-                       ^ spelling ^ " is its UINT64 value")))
+                       ^ spelling ^ " is its UINT64 value")
+                  | TField -> fail filename name_span "ABAS-MAP-KEY"
+                      ("Map keys name the entry's BYTES32 argument: "
+                       ^ spelling ^ " is its FIELD value")))
         | _ -> fail filename expr.span "ABAS-MAP-KEY"
             "Map keys are public BYTES32 arguments, never constants or computed values"
       in
@@ -211,17 +233,38 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         | A.Identifier { spelling; span = name_span } ->
             (match lookup_argument scope spelling with
              | None -> fail filename name_span "ABAS-MAP-UNRESOLVED"
-                 ("Unresolved map value " ^ spelling
-                  ^ ": values name the entry's UINT64 argument")
+                 (if primary_is_field then
+                    ("Unresolved map value " ^ spelling
+                     ^ ": values name the entry's FIELD argument")
+                  else
+                    ("Unresolved map value " ^ spelling
+                     ^ ": values name the entry's UINT64 argument"))
              | Some entry ->
-                 (match entry.resolved with
-                  | TUint64 ->
-                      (M.Reference (entry.id, map_span filename expr.span), entry.id)
-                  | TBytes32 -> fail filename name_span "ABAS-MAP-VALUE"
-                      ("Inserted values name the entry's UINT64 argument: "
-                       ^ spelling ^ " is its BYTES32 key")))
+                 if primary_is_field then
+                   (match entry.resolved with
+                    | TField ->
+                        (M.Reference (entry.id, map_span filename expr.span), entry.id)
+                    | TBytes32 -> fail filename name_span "ABAS-MAP-VALUE"
+                        ("Inserted values name the entry's FIELD argument: "
+                         ^ spelling ^ " is its BYTES32 key")
+                    | TUint64 -> fail filename name_span "ABAS-MAP-VALUE"
+                        ("Inserted values name the entry's FIELD argument: "
+                         ^ spelling ^ " is its UINT64 value"))
+                 else
+                   (match entry.resolved with
+                    | TUint64 ->
+                        (M.Reference (entry.id, map_span filename expr.span), entry.id)
+                    | TBytes32 -> fail filename name_span "ABAS-MAP-VALUE"
+                        ("Inserted values name the entry's UINT64 argument: "
+                         ^ spelling ^ " is its BYTES32 key")
+                    | TField -> fail filename name_span "ABAS-MAP-VALUE"
+                        ("Inserted values name the entry's UINT64 argument: "
+                         ^ spelling ^ " is its FIELD value")))
         | _ -> fail filename expr.span "ABAS-MAP-VALUE"
-            "Inserted values are public UINT64 arguments, never constants, calls or computed values"
+            (if primary_is_field then
+               "Inserted values are public FIELD arguments, never constants, calls or computed values"
+             else
+               "Inserted values are public UINT64 arguments, never constants, calls or computed values")
       in
       let elaborate_statement scope (stmt : MS.statement) : elaborated =
         let span = map_span filename stmt.MS.span in
@@ -319,6 +362,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           let resolved = match declaration.M.value_type with
             | M.Bytes32 -> TBytes32
             | M.Uint64 -> TUint64
+            | M.Field -> TField
             | _ -> fail filename argument.MS.span "ABAS-MAP-TYPE"
                 "Map arguments are BYTES32 or UINT64"
           in
@@ -345,6 +389,40 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         let arguments = List.map (fun ((d : M.declaration), _, _) -> d.M.id) arg_decls in
         let entry_span = map_span filename validator.MS.span in
         let entry_arguments span =
+          if primary_is_field then
+            (match arg_decls with
+            | [(key_decl, TBytes32, _); (value_decl, TField, _)]
+            | [(value_decl, TField, _); (key_decl, TBytes32, _)] ->
+                (match elaborated with
+                | [E_insert { key; value; statement = insert_statement; stmt_span; _ }] ->
+                    let insert_map = match insert_statement with
+                      | M.Insert_disclosed { map; _ } -> map | _ -> assert false in
+                    if key <> key_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-KEY"
+                        "Field insert uses the entry's BYTES32 key argument";
+                    if value <> value_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-VALUE"
+                        "Field insert stores the entry's FIELD value argument";
+                    if insert_map <> map_id then
+                      fail filename stmt_span "ABAS-MAP-CELL"
+                        "Field insert must use the declared map cell";
+                    [insert_statement]
+                | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field insert entry needs WRITE cell(key) := value WITH DISCLOSURE without a trailing read"
+                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field insert entry needs WRITE cell(key) := value WITH DISCLOSURE without a trailing read"
+                | _ -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Only a standalone disclosed Field insert is admitted on MAP<BYTES32, FIELD>")
+            | [(_, TBytes32, _)] ->
+                fail filename span "ABAS-MAP-OPERATIONS"
+                  "Field insert entry takes exactly a BYTES32 key and FIELD value"
+            | ((decl, _, at) :: _) ->
+                fail filename at "ABAS-MAP-ARGUMENT"
+                  ("MAP<BYTES32, FIELD> entries take a BYTES32 key and FIELD value pair: " ^ decl.M.name)
+            | [] ->
+                fail filename validator.MS.name.MS.span "ABAS-MAP-ARGUMENT"
+                  "MAP<BYTES32, FIELD> entries take a BYTES32 key and FIELD value pair")
+          else
           match arg_decls with
           | [(key_decl, TBytes32, _)] ->
               (match elaborated with
@@ -497,7 +575,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         in
         let effects = entry_arguments validator.MS.span in
         ({ M.id = entry_id; name = validator.MS.name.MS.spelling;
-           arguments; effects; result_type = M.Uint64;
+           arguments; effects; result_type = (if primary_is_field then M.Unit else M.Uint64);
            span = entry_span } : M.entry)) program.MS.validators
       in
       let contract_span = map_span filename program.MS.span in

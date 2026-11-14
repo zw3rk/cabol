@@ -1033,8 +1033,92 @@ let test_zkir_v3_map_and_composition () =
         (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
   assert_v3_prepared "composition" composition_prepared
 
+
+let field_store_source = {|:- module(field_store, [store/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+
+:- predicate(store/2).
+:- argument(store/2, 1, bytes32, in).
+:- argument(store/2, 2, field, in).
+:- determinism(store/2, det).
+:- public_input(store/2, 1, key, bytes32).
+:- public_input(store/2, 2, commitment, field).
+:- write_after_success(store/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- entry(store/2, unit).
+
+store(Key, Value).
+|}
+
+let test_field_store () =
+  let checked_result = checked field_store_source in
+  let contract = M.contract checked_result in
+  let ledger = List.find (fun (d : M.declaration) -> d.storage = M.Public_ledger) contract.declarations in
+  assert_true (ledger.value_type = M.Map_bytes32_field) "Field ledger type lost";
+  let entry = List.find (fun (e : M.entry) -> e.name = "store") contract.entries in
+  assert_true (entry.result_type = M.Unit) "Field entry must return Unit";
+  (match entry.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "Field store did not lower to standalone disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked_result with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Field store preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-field-v1"))
+         ("Field capability ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Field route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    assert_true (List.length cs = 1) "Field exec single circuit";
+    assert_true (member "returnType" (List.hd cs) = Some (`String "[]"))
+      ("Field returnType ir_major=" ^ string_of_int ir_major);
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) "Field zkir circuits";
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) "Field zkir candidates";
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major)) "Field zkir major"
+       | _ -> fail "Field zkir version");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              "Field zkir impact"
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) "Field candidate files";
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header) "Field bzkir header"
+      | Error error -> fail ("Field bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let test_field_store_negative () =
+  let undisclosed = replace_once field_store_source
+    ":- write_after_success(store/2, registry, insert(argument(1), argument(2)), once, disclosed)."
+    ":- write_after_success(store/2, registry, insert(argument(1), argument(2)), once, revealed)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE" undisclosed "Field undisclosed insert refused";
+  let wrong_value = replace_once field_store_source
+    ":- argument(store/2, 2, field, in)."
+    ":- argument(store/2, 2, uint64, in)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-TYPE" wrong_value "Field wrong value refused"
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_field_store ();
+  test_field_store_negative ();
   test_claims ();
   test_no_fallback ();
   test_admission ();

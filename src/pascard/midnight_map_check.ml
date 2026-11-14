@@ -52,7 +52,7 @@ let is_canonical_uint64 text =
   && String.for_all (fun ch -> ch >= '0' && ch <= '9') text
   && (len < 20 || (len = 20 && String.compare text uint64_max <= 0))
 
-type resolved_type = RBytes32 | RUint64
+type resolved_type = RBytes32 | RUint64 | RField
 
 let resolve_type_name fail (t : S.pascal_type) =
   match t with
@@ -60,6 +60,8 @@ let resolve_type_name fail (t : S.pascal_type) =
       Some (RBytes32, to_map_span span)
   | S.Named (name, span) when lower name = "uint64" ->
       Some (RUint64, to_map_span span)
+  | S.Named (name, span) when lower name = "field" ->
+      Some (RField, to_map_span span)
   | S.Named (name, span) ->
       fail (to_map_span span) "PASCARD-MAP-TYPE"
         ("Map parameters are Bytes32 or Uint64; " ^ name
@@ -110,10 +112,14 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       (* Public map cells are declared in source order; C5 transfers retain
          cell 0 as the primary map and cell 1 as the sole additional map. *)
       let ledgers = program.S.ledger :: program.S.additional_ledgers in
+      let primary_is_field = match program.S.ledger.S.ledger_type with
+        | S.Applied (name, [ S.Named (key, _); S.Named (value, _) ], _)
+          when lower name = "map" && lower key = "bytes32" && lower value = "field" -> true
+        | _ -> false in
       List.iter (fun (ledger : S.ledger_decl) ->
         (match ledger.S.ledger_type with
          | S.Applied (name, [ S.Named (key, _); S.Named (value, _) ], _)
-           when lower name = "map" && lower key = "bytes32" && lower value = "uint64" -> ()
+           when lower name = "map" && lower key = "bytes32" && (lower value = "uint64" || lower value = "field") -> ()
          | S.Applied (name, _, span) -> fail (to_map_span span) "PASCARD-MAP-TYPE"
              ("The public map cell is Map<Bytes32, Uint64>; " ^ name ^ " keeps its existing route")
          | S.Named (name, span) -> fail (to_map_span span) "PASCARD-MAP-TYPE"
@@ -130,8 +136,13 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
       in
       let map_rows = List.map (fun (ledger : S.ledger_decl) ->
         let id = fresh_id () in
+        let value_type = match ledger.S.ledger_type with
+          | S.Applied (name, [ S.Named (key, _); S.Named (value, _) ], _)
+            when lower name = "map" && lower key = "bytes32" && lower value = "field" ->
+              M.Map_bytes32_field
+          | _ -> M.Map_bytes32_uint64 in
         let declaration : M.declaration = { M.id = id; name = ledger.S.ledger_name;
-          value_type = M.Map_bytes32_uint64; storage = M.Public_ledger;
+          value_type; storage = M.Public_ledger;
           initial_value = M.Empty_map; source_metadata = None;
           span = to_map_span ledger.S.span } in
         ledger, id, declaration) ledgers in
@@ -160,6 +171,12 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           match resolve_type_name fail p.S.param_type with
           | None -> ()
           | Some (resolved, _) -> (
+              (if not primary_is_field && resolved = RField then
+                fail (to_map_span p.S.span) "PASCARD-MAP-TYPE"
+                  ("Map parameters are Bytes32 or Uint64; Field keeps its existing route"));
+              (if primary_is_field && resolved = RUint64 then
+                fail (to_map_span p.S.span) "PASCARD-MAP-TYPE"
+                  ("Map parameters are Bytes32 or Field; Uint64 keeps its existing route"));
               match p.S.param_init with
               | Some (S.Init (_, span)) ->
                   fail (to_map_span span) "PASCARD-MAP-ARGUMENT-INITIALIZER"
@@ -171,6 +188,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                     match resolved with
                     | RBytes32 -> M.Bytes32
                     | RUint64 -> M.Uint64
+                    | RField -> M.Field
                   in
                   if
                     List.exists
@@ -253,30 +271,50 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           match expr with
           | S.Ref (name, span) -> (
               let span = to_map_span span in
-              match lookup name span with
-              | Some (id, M.Uint64) -> Some (M.Reference (id, span))
-              | Some _ ->
-                  fail span "PASCARD-MAP-TYPE"
-                    "Map values are Uint64 public parameters";
-                  None
-              | None -> None)
+              if primary_is_field then
+                (match lookup name span with
+                | Some (id, M.Field) -> Some (M.Reference (id, span))
+                | Some _ ->
+                    fail span "PASCARD-MAP-TYPE"
+                      "Map values are Field public parameters";
+                    None
+                | None -> None)
+              else
+                (match lookup name span with
+                | Some (id, M.Uint64) -> Some (M.Reference (id, span))
+                | Some _ ->
+                    fail span "PASCARD-MAP-TYPE"
+                      "Map values are Uint64 public parameters";
+                    None
+                | None -> None))
           | S.Int_lit (digits, span) ->
               let span = to_map_span span in
-              if is_canonical_uint64 digits then
+              if primary_is_field then (
                 fail span "PASCARD-MAP-VALUE"
-                  "Inserted values are Uint64 public parameters, not literals"
-              else
+                  "Inserted values are Field public parameters, not literals";
+                None)
+              else if is_canonical_uint64 digits then (
+                fail span "PASCARD-MAP-VALUE"
+                  "Inserted values are Uint64 public parameters, not literals";
+                None)
+              else (
                 fail span "PASCARD-MAP-WIDTH"
                   ("Map value literal is outside the full unsigned64 range 0.."
                  ^ uint64_max);
-              None
+                None)
           | S.Call { span; _ } ->
               fail (to_map_span span) "PASCARD-MAP-VALUE"
-                "Inserted values are Uint64 public parameters, not computed values";
+                (if primary_is_field then
+                   "Inserted values are Field public parameters, not computed values"
+                 else
+                   "Inserted values are Uint64 public parameters, not computed values");
               None
           | S.Equal (_, _, span) | S.Not_equal (_, _, span) ->
               fail (to_map_span span) "PASCARD-MAP-VALUE"
-                "Inserted values are Uint64 public parameters, not comparisons";
+                (if primary_is_field then
+                   "Inserted values are Field public parameters, not comparisons"
+                 else
+                   "Inserted values are Uint64 public parameters, not comparisons");
               None
         in
         let resolve_map_ref (expr : S.expression) =
@@ -397,6 +435,69 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                    None)
         in
         let entry_effects =
+          if primary_is_field then
+            (match circuit.S.body with
+            | [ S.Call insert ] when lower insert.S.func_name = "insert" -> (
+                match check_insert_stmt insert with
+                | Some (Some insert_map, _insert_key, _value_id, key_expr, value_expr, insert_span) ->
+                    if insert_map <> map_id then (
+                      fail insert_span "PASCARD-MAP-TARGET"
+                        ("Insert entry " ^ circuit.S.circuit_name ^ " must target the declared map cell");
+                      None)
+                    else if List.length circuit.S.params <> 2 then (
+                      fail insert_span "PASCARD-MAP-ARGUMENT"
+                        ("Insert entry " ^ circuit.S.circuit_name
+                         ^ " accepts exactly its public key and Field value arguments");
+                      None)
+                    else (
+                      let arg_types = List.map (fun (_, (id, vt)) ->
+                        let _ = id in vt) !scope in
+                      let has_bytes = List.mem M.Bytes32 arg_types
+                      and has_field = List.mem M.Field arg_types in
+                      if not (has_bytes && has_field) then (
+                        fail insert_span "PASCARD-MAP-ARGUMENT"
+                          ("Insert entry " ^ circuit.S.circuit_name
+                           ^ " accepts exactly its public key and Field value arguments");
+                        None)
+                      else
+                        Some (List.rev !param_order,
+                          [M.Insert_disclosed { map = insert_map; key = key_expr;
+                            value = value_expr; span = insert_span }]))
+                | _ -> None)
+            | [ S.Call insert; S.Return (S.Ref (unit_name, unit_span), _) ]
+              when lower unit_name = "unit" && lower insert.S.func_name = "insert" ->
+                (match check_insert_stmt insert with
+                | Some (Some insert_map, _, _, key_expr, value_expr, insert_span) ->
+                    if insert_map <> map_id then (
+                      fail insert_span "PASCARD-MAP-TARGET"
+                        ("Insert entry " ^ circuit.S.circuit_name ^ " must target the declared map cell");
+                      None)
+                    else if List.length circuit.S.params <> 2 then (
+                      fail (to_map_span unit_span) "PASCARD-MAP-ARGUMENT"
+                        ("Insert entry " ^ circuit.S.circuit_name
+                         ^ " accepts exactly its public key and Field value arguments");
+                      None)
+                    else
+                      Some (List.rev !param_order,
+                        [M.Insert_disclosed { map = insert_map; key = key_expr;
+                          value = value_expr; span = insert_span }])
+                | _ -> None)
+            | [ S.Call stmt ] when lower stmt.S.func_name = "read" ->
+                fail (to_map_span stmt.S.span) "PASCARD-MAP-OPERATIONS"
+                  "Map reads must be returned by their entry";
+                None
+            | [ S.Call stmt ] -> (
+                match check_insert_stmt stmt with
+                | Some _ ->
+                    fail entry_span "PASCARD-MAP-OPERATIONS"
+                      "A disclosed Field insert without disclosure or with wrong value type is refused";
+                    None
+                | None -> None)
+            | _ ->
+                fail entry_span "PASCARD-MAP-OPERATIONS"
+                  "Only a standalone disclosed Field insert is admitted on MAP<BYTES32, FIELD>";
+                None)
+          else
           match circuit.S.body with
           | [ S.Return (value, span) ] -> (
               let return_span = to_map_span span in
@@ -577,7 +678,7 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 name = circuit.S.circuit_name;
                 arguments;
                 effects;
-                result_type = M.Uint64;
+                result_type = (if primary_is_field then M.Unit else M.Uint64);
                 span = entry_span;
               }
       in
