@@ -77,7 +77,16 @@ let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+(* FAM-2/LD-P3: the enrolled vault is locked surface, so its PaymentKeyHash
+   datum fields and signatories must be ledger-shaped 28-byte keys; the
+   short teaching labels the older route tolerated reject as malformed.
+   The frozen Constr 0 [beneficiary, custodian, deadline, minimum] ABI the
+   test pins is unchanged — only the key bytes are ledger-shaped. *)
+let ben28 = String.make 28 'b'
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'o'
+
+let vault_datum ?(ben = ben28) ?(cust = cust28) ?(deadline = 1000)
     ?(minimum = 40) () =
   data_constr 0
     [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
@@ -127,13 +136,18 @@ let vault_ctx ~redeemer ~datum ~signatories ~validity_lower ~outputs =
 let claim_redeemer = data_constr 0 []
 let cancel_redeemer = data_constr 1 []
 
-let claim outputs signers lower =
-  vault_ctx ~redeemer:claim_redeemer ~datum:(vault_datum ())
+let claim ?(datum = vault_datum ()) outputs signers lower =
+  vault_ctx ~redeemer:claim_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
 
-let cancel outputs signers lower =
-  vault_ctx ~redeemer:cancel_redeemer ~datum:(vault_datum ())
+let cancel ?(datum = vault_datum ()) outputs signers lower =
+  vault_ctx ~redeemer:cancel_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
+
+(* Test 0 exercises the inline older-route source, which tolerates the
+   short teaching labels — so it pins its own short datum to match its
+   short signers/outputs. Tests 1-2 use the 28-byte defaults. *)
+let short_datum = vault_datum ~ben:"ben" ~cust:"cust" ()
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -183,11 +197,11 @@ let test_claim_signed_by_custodian_reads_index_1 _ =
   let src = fc05_dispatch ~claim_signer:"custodian" ~paid_beneficiary:"beneficiary" in
   let compiled = compile_ok "claim SignedBy(Datum.custodian)" src in
   accept compiled "claim custodian signer, paid to beneficiary"
-    (claim [ ("ben", 40) ] [ "cust" ] 1000);
+    (claim ~datum:short_datum [ ("ben", 40) ] [ "cust" ] 1000);
   reject compiled "claim must not treat beneficiary as the Claim signer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
+    (claim ~datum:short_datum [ ("ben", 40) ] [ "ben" ] 1000);
   reject compiled "claim unsigned"
-    (claim [ ("ben", 40) ] [] 1000)
+    (claim ~datum:short_datum [ ("ben", 40) ] [] 1000)
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
@@ -202,13 +216,13 @@ let test_vault_pascard_still_binds_frozen_abi _ =
   assert_equal ~msg:"vault residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
   accept compiled "vault claim beneficiary signer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
+    (claim [ (ben28, 40) ] [ ben28 ] 1000);
   reject compiled "vault claim custodian is not the Claim signer"
-    (claim [ ("ben", 40) ] [ "cust" ] 1000);
+    (claim [ (ben28, 40) ] [ cust28 ] 1000);
   accept compiled "vault cancel custodian signer"
-    (cancel [ ("other", 0) ] [ "cust" ] 0);
+    (cancel [ (other28, 0) ] [ cust28 ] 0);
   reject compiled "vault cancel beneficiary is not the Cancel signer"
-    (cancel [ ("other", 0) ] [ "ben" ] 0)
+    (cancel [ (other28, 0) ] [ ben28 ] 0)
 
 let test_fc06_port_still_compiles _ =
   let src = read_file (Filename.concat fc06_cell "port.pascard") in

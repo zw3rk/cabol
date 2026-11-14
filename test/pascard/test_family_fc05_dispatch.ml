@@ -70,7 +70,27 @@ let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+(* FAM-2 (user decision 2026-11-03, extended r2 item 4): the FC05 stems and
+   the enrolled vault declare [ben]/[cust] as the family's frozen
+   credentials. Stem vectors carry the decoded 28-byte keys; the vault
+   path now does too — the vault is locked surface since the r2 rewrite,
+   so its PaymentKeyHash datum fields and signatories must be
+   ledger-shaped (the short UTF-8 datum strings the older route tolerated
+   reject as malformed). The frozen Constr 0 [beneficiary, custodian,
+   deadline, minimum] ABI is unchanged. *)
+let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let ben_key = decode_frozen_hex ben_hex
+let cust_key = decode_frozen_hex cust_hex
+let other_key = String.make 28 'o'
+
+let vault_datum ?(ben = ben_key) ?(cust = cust_key) ?(deadline = 1000)
     ?(minimum = 40) () =
   data_constr 0
     [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
@@ -163,24 +183,24 @@ let test_public_compile_artifact _ =
 
 let test_claim_arm _ =
   let compiled = vault_artifact () in
-  accept compiled "claim" (claim [ ("ben", 40) ] [ "ben" ] 1000);
+  accept compiled "claim" (claim [ (ben_key, 40) ] [ ben_key ] 1000);
   accept compiled "claim at extra payment"
-    (claim [ ("ben", 50); ("other", 1) ] [ "ben" ] 1000);
-  reject compiled "claim wrong signer" (claim [ ("ben", 40) ] [ "cust" ] 1000);
-  reject compiled "claim missing signer" (claim [ ("ben", 40) ] [] 1000);
-  reject compiled "claim early" (claim [ ("ben", 40) ] [ "ben" ] 999);
-  reject compiled "claim underpayment" (claim [ ("ben", 39) ] [ "ben" ] 1000);
+    (claim [ (ben_key, 50); (other_key, 1) ] [ ben_key ] 1000);
+  reject compiled "claim wrong signer" (claim [ (ben_key, 40) ] [ cust_key ] 1000);
+  reject compiled "claim missing signer" (claim [ (ben_key, 40) ] [] 1000);
+  reject compiled "claim early" (claim [ (ben_key, 40) ] [ ben_key ] 999);
+  reject compiled "claim underpayment" (claim [ (ben_key, 39) ] [ ben_key ] 1000);
   reject compiled "claim paid to wrong address"
-    (claim [ ("cust", 40) ] [ "ben" ] 1000)
+    (claim [ (cust_key, 40) ] [ ben_key ] 1000)
 
 let test_cancel_arm _ =
   let compiled = vault_artifact () in
-  accept compiled "cancel" (cancel [ ("other", 0) ] [ "cust" ] 0);
+  accept compiled "cancel" (cancel [ (other_key, 0) ] [ cust_key ] 0);
   (* Cancel does not read time or payment, exactly like the cancel stem. *)
   accept compiled "cancel ignores payment and time"
-    (cancel [ ("ben", 40) ] [ "cust" ] 5000);
-  reject compiled "cancel wrong signer" (cancel [ ("other", 0) ] [ "ben" ] 0);
-  reject compiled "cancel unsigned" (cancel [ ("other", 0) ] [] 0)
+    (cancel [ (ben_key, 40) ] [ cust_key ] 5000);
+  reject compiled "cancel wrong signer" (cancel [ (other_key, 0) ] [ ben_key ] 0);
+  reject compiled "cancel unsigned" (cancel [ (other_key, 0) ] [] 0)
 
 (* The frozen policy: an action outside the declared Claim/Cancel tags is a
    runtime rejection, not a fallthrough to either arm. Both arms' evidence is
@@ -189,16 +209,16 @@ let test_unknown_action _ =
   let compiled = vault_artifact () in
   let unknown = data_constr 9 [] in
   reject compiled "unknown action 9 (claim evidence)"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer unknown);
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000 |> alter_redeemer unknown);
   reject compiled "unknown action 9 (cancel evidence)"
-    (cancel [ ("other", 0) ] [ "cust" ] 0 |> alter_redeemer unknown);
+    (cancel [ (other_key, 0) ] [ cust_key ] 0 |> alter_redeemer unknown);
   reject compiled "unknown action 2"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer (data_constr 2 []));
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000 |> alter_redeemer (data_constr 2 []));
   reject compiled "unknown action via int redeemer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000
      |> alter_redeemer (U.I (Z.of_int 0)));
   reject compiled "unknown action large tag"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000
      |> alter_redeemer (data_constr 123456789 []))
 
 (* Constr redeemer ABI: Claim is Constr 0 []; Cancel is Constr 1 []. Wrong
@@ -207,45 +227,31 @@ let test_malformed_redeemer _ =
   let compiled = vault_artifact () in
   reject compiled "wrong-arity Constr redeemer C(0, I 1)"
     (alter_redeemer (U.Constr (Z.zero, [ U.I Z.one ]))
-       (claim [ ("ben", 40) ] [ "ben" ] 1000));
+       (claim [ (ben_key, 40) ] [ ben_key ] 1000));
   reject compiled "wrong-arity Cancel Constr C(1, I 0)"
     (alter_redeemer (U.Constr (Z.one, [ U.I Z.zero ]))
-       (cancel [ ("other", 0) ] [ "cust" ] 0));
-  reject compiled "bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+       (cancel [ (other_key, 0) ] [ cust_key ] 0));
+  reject compiled "bytes redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.B (Bytes.of_string "not-an-action")));
-  reject compiled "map redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "map redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer
          (U.Map ((U.B (Bytes.of_string "k"), U.I Z.zero) :: [])));
-  reject compiled "list redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "list redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.DataList [ U.I Z.zero ]));
-  reject compiled "empty bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "empty bytes redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.B Bytes.empty))
 
 let test_purpose_gate _ =
   let compiled = vault_artifact () in
   reject compiled "Rewarding ScriptInfo refused"
-    (rewarding_purpose (claim [ ("ben", 40) ] [ "ben" ] 1000));
+    (rewarding_purpose (claim [ (ben_key, 40) ] [ ben_key ] 1000));
   reject compiled "Rewarding ScriptInfo refused on cancel"
-    (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
+    (rewarding_purpose (cancel [ (other_key, 0) ] [ cust_key ] 0))
 
 (* Stems declare their credentials (FAM-2); vault is Constr+Just-datum.
    Both keep their own acceptance, without requiring a shared
    ScriptContext shape. *)
-(** FAM-2 (user decision 2026-11-03): the FC05 stems declare [ben]/[cust]
-    as the family's frozen credentials (the re-spelled claim/cancel
-    ports). Stem vectors carry the decoded 28-byte keys; the vault path
-    above keeps its UTF-8 datum strings (datum values are not
-    identifiers). *)
-let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
-
-let decode_frozen_hex hex =
-  match Cabol_backend.Residual_line_dsl.decode_hex hex with
-  | Some bytes -> Bytes.to_string bytes
-  | None -> assert_failure ("bad frozen hex " ^ hex)
-
-let ben_key = decode_frozen_hex ben_hex
-let cust_key = decode_frozen_hex cust_hex
+(* Stem vectors (below) reuse the frozen 28-byte keys declared above. *)
 
 let test_stems_agree_with_dispatch _ =
   let compiled = vault_artifact () in
@@ -278,9 +284,9 @@ let test_stems_agree_with_dispatch _ =
   reject claim_stem "claim stem rejects cancel evidence" stem_cancel;
   reject cancel_stem "cancel stem rejects claim evidence" stem_claim;
   accept compiled "dispatch claim Constr+Just-datum"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000);
   accept compiled "dispatch cancel Constr+Just-datum"
-    (cancel [ ("other", 0) ] [ "cust" ] 0)
+    (cancel [ (other_key, 0) ] [ cust_key ] 0)
 
 type cli_process_status =
   | Cli_process_exited of int

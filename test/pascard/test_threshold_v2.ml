@@ -1119,11 +1119,11 @@ let test_v2_cli_matrix _ =
           let cli_uplc = strip_one_terminal_newline (read_text output) in
           let cli_map = strip_one_terminal_newline (read_text map) in
           let source = read_text input in
-          (* fc03 is locked surface since b1: the public entry routes it
-             to the locked compiler; fc01 stays old-syntax on V2. *)
+          (* fc03 is locked surface since b1 and fc01 since the r2 item-4
+             rewrite: the public entry routes both to the locked compiler.
+             (Before item 4, fc01 stayed old-syntax on V2.) *)
           let api = artifact (label ^ " API artifact")
-              (if String.equal label "fc03" then Pc.compile_source source
-               else V2.compile_source ~filename:input ~output_file:output source)
+              (Pc.compile_source source)
           in
           assert_equal ~msg:(label ^ " CLI/API UPLC") api.uplc_text cli_uplc;
           (match api.source_map_v3 with

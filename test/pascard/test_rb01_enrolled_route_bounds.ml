@@ -388,6 +388,14 @@ let filler_signers count prefix =
    locked datum casts and the signatory walk accept it. *)
 let ben28 = String.make 28 'b'
 
+(* Ledger-shaped FC05 vault keys (r2 item 4): the enrolled vault is locked
+   surface, so its PaymentKeyHash datum fields and signatories must be
+   28 bytes; the short "ben"/"cust"/"other" labels the older route
+   tolerated reject as malformed. The frozen Constr 0
+   [beneficiary, custodian, deadline, minimum] ABI is unchanged. *)
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'o'
+
 (* Ledger-shaped FC06 keys: the locked FC06 port reads seller/buyer as
    PaymentKeyHash datum fields and signatories through the 28-byte
    signatory walk (FAM-2/LD-P3), so the short teaching labels the older
@@ -479,7 +487,7 @@ let test_s8_signer_boundaries _ =
 
 let fc05_vault_datum () =
   data_constr 0
-    [ U.B (Bytes.of_string "ben"); U.B (Bytes.of_string "cust");
+    [ U.B (Bytes.of_string ben28); U.B (Bytes.of_string cust28);
       data_i 1000; data_i 40 ]
 
 let fc05_claim_data ~signatories ~outputs =
@@ -491,30 +499,30 @@ let test_o8_output_boundaries _ =
   with_retained ~label:"FC05-O" arts (fun arts ->
       let unrelated = distinct_outputs 7 "fc05-o" in
       accept ~label:"FC05 claim: required payment last at 8" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(unrelated @ [ ("ben", 40) ]));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:(unrelated @ [ (ben28, 40) ]));
       accept ~label:"FC05 claim: required payment last at 9" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(distinct_outputs 8 "fc05-o" @ [ ("ben", 40) ]));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:(distinct_outputs 8 "fc05-o" @ [ (ben28, 40) ]));
       accept
         ~label:"FC05 claim: sufficient payment first + ninth output accepts"
         arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(("ben", 40) :: distinct_outputs 8 "fc05-o"));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:((ben28, 40) :: distinct_outputs 8 "fc05-o"));
       reject
         ~label:"FC05 claim: nine outputs without the payment rejects"
         arts
-        (fc05_claim_data ~signatories:[ "ben" ]
+        (fc05_claim_data ~signatories:[ ben28 ]
            ~outputs:(distinct_outputs 9 "fc05-o"));
       accept ~label:"FC05 claim: eight outputs with payment first" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(("ben", 40) :: distinct_outputs 7 "fc05-o"));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:((ben28, 40) :: distinct_outputs 7 "fc05-o"));
       (* Cancel does not inspect outputs: nine outputs still accept. *)
       accept
         ~label:"FC05 cancel: nine outputs accept (no output walk)"
         arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
-           ~redeemer:(data_constr 1 []) ~signatories:[ "cust" ]
+           ~redeemer:(data_constr 1 []) ~signatories:[ cust28 ]
            ~outputs:(distinct_outputs 9 "fc05-cancel-o") ~validity_lower:0 ()))
 
 (* —— I=64 authority-input boundary matrix (FC04) —— *)
@@ -655,40 +663,40 @@ let test_fc05_fc07_s8_signer_boundaries _ =
   with_retained ~label:"FC05-S" fc05 (fun arts ->
       accept ~label:"FC05 claim: beneficiary last at 8" arts
         (fc05_claim_data
-           ~signatories:(filler_signers 7 "fc05-f" @ [ "ben" ])
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(filler_signers 7 "fc05-f" @ [ ben28 ])
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 claim: beneficiary last at 9" arts
         (fc05_claim_data
-           ~signatories:(filler_signers 8 "fc05-f" @ [ "ben" ])
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(filler_signers 8 "fc05-f" @ [ ben28 ])
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 claim: beneficiary first + ninth accepts" arts
         (fc05_claim_data
-           ~signatories:("ben" :: filler_signers 8 "fc05-f")
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(ben28 :: filler_signers 8 "fc05-f")
+           ~outputs:[ (ben28, 40) ]);
       reject ~label:"FC05 claim: beneficiary absent rejects" arts
         (fc05_claim_data
            ~signatories:(filler_signers 9 "fc05-f")
-           ~outputs:[ ("ben", 40) ]);
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 cancel: custodian last at 8" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:(filler_signers 7 "fc05-cf" @ [ "cust" ])
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(filler_signers 7 "fc05-cf" @ [ cust28 ])
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       accept ~label:"FC05 cancel: custodian last at 9" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:(filler_signers 8 "fc05-cf" @ [ "cust" ])
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(filler_signers 8 "fc05-cf" @ [ cust28 ])
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       accept ~label:"FC05 cancel: custodian with ninth signer accepts" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:("cust" :: filler_signers 8 "fc05-cf")
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(cust28 :: filler_signers 8 "fc05-cf")
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       reject ~label:"FC05 cancel: custodian absent rejects" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
            ~signatories:(filler_signers 9 "fc05-cf")
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ()));
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ()));
   let fc07 = compile_route ~label:"FC07" (abs rel_fc07) in
   with_retained ~label:"FC07-S" fc07 (fun arts ->
       let data signers =
