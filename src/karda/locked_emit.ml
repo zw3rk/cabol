@@ -2516,8 +2516,30 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
   (* Lane 57: txinfo-arity off drops the TxInfo cell check the same
      way ledger-context off does; later views re-extract their fields. *)
   if ledger_on () && txinfo_arity_on () then
-    expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed (fun _ ->
-        continue ())
+    let check =
+      expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed (fun _ ->
+          continue ())
+    in
+    (* F2 order/kind (D1(A) same rejection kinds): the TxInfo gate
+       rejects a non-Constr TxInfo with the named script error, not
+       the guarded-unwrap fault, so a doubly-invalid context (bad
+       datum tag plus non-Constr TxInfo) reports check-kind exactly
+       like the retired envelope. Tag and arity below are already
+       named (expect_constr/project_exact); only the kind unwrap
+       faulted at default, so the gate is added only where it would
+       otherwise fault (-O1 keeps its own named kind probe and its
+       bytes unchanged). *)
+    if keep_kind () then check
+    else
+      let got = H.fresh_var "lk_tx_kind" in
+      let ok = H.fresh_var "lk_tx_kind_ok" in
+      H.bind_primop C.PChooseData
+        [ C.TVar txinfo;
+          C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+          C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+        got
+        (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt 0) ] ok
+           (C.TIf (C.TVar ok, check, C.TError reject)))
   else continue ()
 
 (** Source-map validity (DEBT-RC-SOURCE-MAPS-LOCKED): the line inventory of
