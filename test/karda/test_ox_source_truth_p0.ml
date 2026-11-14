@@ -510,11 +510,12 @@ let read_file path =
 
 let remove path = try Sys.remove path with _ -> ()
 
-let test_shared_signer_named_binding _ =
+let test_shared_signer_key_literal _ =
   (* Portfolio fc03_a1 is decode_hex_exact → 28 bytes. Authorizing the
      56-character ASCII spelling of the hex is a false-positive exact-key
-     gate: the readable source keeps quoted hex on [ben], but lowering must
-     embed the PaymentKeyHash bytes. *)
+     gate. The locked source keeps the readable 0x hex key literal
+     (FAM-2: never a bare string key) and binds the Spending narrow;
+     lowering must embed the PaymentKeyHash bytes. *)
   let path =
     match Sys.getenv_opt "KARDA_SHARED_SIGNER" with
     | Some path -> path
@@ -530,28 +531,14 @@ let test_shared_signer_named_binding _ =
     | None -> assert_failure "shared key hex is invalid"
   in
   assert_equal ~printer:string_of_int 28 (String.length shared_key_bytes);
-  assert_bool "shared key has readable ben binding"
-    (includes source ("ben: \"" ^ shared_key_hex ^ "\""));
-  assert_bool "authorized list uses ben binding"
-    (includes source "authorized: [ben]");
+  assert_bool "shared key has readable hex key literal"
+    (includes source ("0x" ^ shared_key_hex));
+  assert_bool "shared key is never a bare string key"
+    (not (includes source ("\"" ^ shared_key_hex ^ "\"")));
   assert_bool "old raw ben literal is retired"
     (not (includes source "authorized: [\"ben\"]"));
-  (match Syntax.parse source with
-   | Ok
-       ({ Syntax.node = Syntax.Binding ben_binding; _ }
-        :: { Syntax.node = Syntax.Binding authorized_binding; _ } :: _) ->
-       assert_equal ~printer:Fun.id "ben" ben_binding.Syntax.name.node;
-       (match ben_binding.Syntax.value.node with
-        | Syntax.String_literal value ->
-            assert_equal ~printer:Fun.id shared_key_hex value
-        | _ -> assert_failure "ben must bind the shared key string literal");
-       (match authorized_binding.Syntax.value.node with
-        | Syntax.Array_literal
-            [ { Syntax.node = Syntax.Name name; _ } ] ->
-            assert_equal ~printer:Fun.id "ben" name
-        | _ -> assert_failure "authorized must contain the ben name")
-   | Ok _ -> assert_failure "shared signer must start with ben and authorized"
-   | Error error -> assert_failure (Syntax.string_of_parse_error error));
+  assert_bool "locked source binds the Spending purpose narrow"
+    (includes source "Spending $ ctx`scriptInfo");
   let artifact =
     artifact_of "shared signer named binding"
       (Surface.compile_auto ~path source)
@@ -847,8 +834,8 @@ let suite =
          >:: test_checked_source_operand_mutation;
          "owned errors final across compile_auto/located/CLI"
          >:: test_owned_errors_final_across_routes;
-         "shared signer uses a readable exact-key binding"
-         >:: test_shared_signer_named_binding;
+         "shared signer uses a readable exact-key literal"
+         >:: test_shared_signer_key_literal;
          "wrong-purpose Minting runtime negatives"
          >:: test_wrong_purpose_runtime_negatives;
          "publication rollback map-as-directory"

@@ -1013,19 +1013,40 @@ let test_purpose_coherence _ =
           if
             String.equal route "FC05/vault-claim-cancel"
             || String.equal route "FC06/htlc-hashlock"
-            || String.equal route "FC07/gift-simple"
           then
             assert_equal ~msg:(route ^ " declares Spending exactly once") 1
               (occurrence_count ~needle:"s: Spending $ ctx`script"
+                 state.source_text)
+          else if
+            String.equal route "FC07/gift-simple"
+            || String.equal route "FC01/refund"
+          then
+            (* Purpose-combinator form: the applied validator names
+               Spending exactly once. *)
+            assert_equal
+              ~msg:(route ^ " applies the Spending validator exactly once")
+              1
+              (occurrence_count ~needle:"spendingValidator["
                  state.source_text)
           else
             assert_bool
               (route ^ " headerless Spending route states no purpose header")
               (declaration_count ~keyword:"purpose" state.source_text = 0)
       | K.Minting ->
-          assert_bool (route ^ " owns the minting projection")
-            (occurrence_count ~needle:"script_info`current_policy"
-               state.source_text >= 1)
+          (* The array route reads script_info`current_policy; the locked
+             route binds the Minting narrow and reads its currencySymbol.
+             Either spelling owns the minting projection. *)
+          let text = state.source_text in
+          let array_spelling =
+            occurrence_count ~needle:"script_info`current_policy" text >= 1
+          in
+          let locked_spelling =
+            occurrence_count ~needle:"Minting $ ctx`script" text >= 1
+            && occurrence_count ~needle:"currencySymbol" text >= 1
+          in
+          assert_bool
+            (route ^ " owns the minting projection (array or locked spelling)")
+            (array_spelling || locked_spelling)
       | _ -> assert_failure (route ^ ": unexpected enrolled purpose"))
     !route_states
 
@@ -1033,14 +1054,12 @@ let test_purpose_coherence _ =
 (* 8. Source-purpose mutants. *)
 
 let mutant_of route source_text =
-  if
-    String.equal route "FC05/vault-claim-cancel"
-    || String.equal route "FC06/htlc-hashlock"
-    || String.equal route "FC07/gift-simple"
-  then
-    (* Structured: replace only the declared Spending constructor. *)
-    let needle = "s: Spending $ ctx`script" in
-    let replacement = "s: Minting $ ctx`script" in
+  (* Locked module sources declare their purpose with a narrow (or a
+     purpose combinator), never a header: the incompatible-purpose mutant
+     swaps the declared constructor, exactly one occurrence. Bodies with
+     no purpose-dependent operation compile and flip the frozen verdict;
+     datum/currency projections refuse under the swapped gate. *)
+  let swap ~needle ~replacement =
     assert_equal ~msg:(route ^ " mutant target occurs once") 1
       (occurrence_count ~needle source_text);
     assert_equal ~msg:(route ^ " mutant replacement is absent") 0
@@ -1051,6 +1070,17 @@ let mutant_of route source_text =
     assert_equal ~msg:(route ^ " mutant inserts the replacement once") 1
       (occurrence_count ~needle:replacement mutated);
     (needle, replacement, mutated)
+  in
+  if occurrence_count ~needle:"s: Spending $ ctx`script" source_text = 1 then
+    swap ~needle:"s: Spending $ ctx`script"
+      ~replacement:"s: Minting $ ctx`script"
+  else if
+    occurrence_count ~needle:"m: Minting $ ctx`script" source_text = 1
+  then
+    swap ~needle:"m: Minting $ ctx`script"
+      ~replacement:"m: Spending $ ctx`script"
+  else if occurrence_count ~needle:"spendingValidator" source_text = 1 then
+    swap ~needle:"spendingValidator" ~replacement:"mintingValidator"
   else
     (* Headerless routes: the smallest incompatible explicit-purpose header
        Karda's existing grammar accepts. FC04 is Minting, so its incompatible
@@ -1108,19 +1138,24 @@ let test_source_purpose_mutants _ =
                   (List.map fst fields |> List.sort String.compare);
                 assert_equal (Some (`String "cabol.family.diagnostic/v1"))
                   (List.assoc_opt "schema" fields);
-                (* E2512 rejects an ignored redeemer specifically because
-                   it cannot carry the newly declared Minting gate. The
-                   structured cases reject the now-invalid datum projection;
-                   FC04 rejects its authority operation under Spending. *)
+                (* E2826 refuses a purpose-dependent projection under the
+                   swapped gate: the datum key is unknown to the declared
+                   Minting record, the currency key unknown to the Spending
+                   gate. Mutants whose bodies have no such projection
+                   compile and flip the frozen verdict instead (no table
+                   entry: FC00, FC02, FC03, FC01/refund, FC07). E2512
+                   remains the array header-mutant code. *)
                 let code, line, first, last, operation = match route with
                   | "FC04/nft-mint-one-shot" ->
-                      ("KARD-E2304", 21, 17, 48, "")
+                      ("KARD-E2826", 17, 43, 58, "`currencySymbol")
                   | "FC05/vault-claim-cancel" ->
-                      ("KARD-E2610", 11, 17, 24, "s`datum")
+                      ("KARD-E2826", 19, 14, 20, "`datum")
                   | "FC06/htlc-hashlock" ->
-                      ("KARD-E2610", 11, 16, 23, "s`datum")
-                  | "FC07/gift-simple" ->
-                      ("KARD-E2610", 7, 16, 23, "s`datum")
+                      ("KARD-E2826", 19, 14, 20, "`datum")
+                  | "FC01/claim" ->
+                      ("KARD-E2826", 26, 14, 20, "`datum")
+                  | "FC01/port" ->
+                      ("KARD-E2826", 21, 14, 20, "`datum")
                   | _ -> ("KARD-E2512", 3, 11, 12, "_")
                 in
                 assert_equal ~msg:(route ^ " purpose diagnostic code")
