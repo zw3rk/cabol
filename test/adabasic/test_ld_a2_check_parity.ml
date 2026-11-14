@@ -626,29 +626,64 @@ let test_name_spn_oor_refused _ =
     ~header:"VALIDATOR %s SPENDING" ~extra_heads:[] ~body:[ oor_require; "ACCEPT" ]
 
 let test_name_spn_param_oor_refused _ =
-  (* Authorize is the one documented exemption: a lone parameterized
-     SPENDING Authorize with no CONTEXT satisfies the FC03 envelope, so
-     the shared factory-hint predicate holds and check yields to the
-     compile side (which refuses ABAS-E2403 at lowering, as on r2 HEAD).
-     Every other name takes the generic E2403 arm. *)
-  let make name =
-    source
-      [ "VALIDATOR " ^ name ^ " SPENDING"; "PARAMETER K AS PaymentKeyHash" ]
-      [ oor_require; "ACCEPT" ]
+  (* Lane 89 r4 (R3-B1): the out-of-range validity literal refuses
+     ABAS-E2403 at the literal span under every name. The factory-hint
+     predicate never exempts this arm: the compile-side hint only
+     replaces the E2401 body refusal, never E2403. Covers the Integer
+     parameter shape (the exact R3-B1 program), the PaymentKeyHash
+     parameter shape, the FC03 triple-parameter shape, and the
+     FC01-admitted Claim + TYPE Signers shape. *)
+  let all_names =
+    [ "V"; "Claim"; "Cancel"; "Authorize"; "Vesting"; "claim"; "authorize" ]
   in
-  (* The exempt shape: check passes, compile refuses at lowering. *)
-  let _ = check_ok ~filename:"ld-a2.abas" (make "Authorize") in
-  let text = compile_none ~filename:"ld-a2.abas" (make "Authorize") in
-  assert_bool "B3 name SPN param oor Authorize: compile surfaces ABAS-E2403"
-    (contains ~needle:"ABAS-E2403" text);
-  (* Every other name takes the generic E2403 arm. *)
+  let check_shape ~label ~extra_heads ~line param =
+    List.iter
+      (fun name ->
+        expect_refusal_at
+          ~label:(label ^ " " ^ name)
+          ~code:"ABAS-E2403" ~line ~column:49
+          ~needle:"outside the finite backend range"
+          (source
+             (extra_heads
+             @ [ "VALIDATOR " ^ name ^ " SPENDING"; param ])
+             [ oor_require; "ACCEPT" ]))
+      all_names
+  in
+  check_shape ~label:"B3 name SPN param oor int" ~extra_heads:[] ~line:5
+    "PARAMETER X AS Integer";
+  check_shape ~label:"B3 name SPN param oor key" ~extra_heads:[] ~line:5
+    "PARAMETER K AS PaymentKeyHash";
   List.iter
     (fun name ->
-      expect_refusal
-        ~label:("B3 name SPN param oor " ^ name)
-        ~code:"ABAS-E2403" ~line:5 ~needle:"outside the finite backend range"
-        (make name))
-    [ "V"; "Claim"; "Cancel"; "Vesting"; "claim" ]
+      expect_refusal_at
+        ~label:("B3 name SPN param oor fc03 " ^ name)
+        ~code:"ABAS-E2403" ~line:7 ~column:49
+        ~needle:"outside the finite backend range"
+        (source
+           [
+             "VALIDATOR " ^ name ^ " SPENDING";
+             "PARAMETER SignerA AS PaymentKeyHash";
+             "PARAMETER SignerB AS PaymentKeyHash";
+             "PARAMETER SignerC AS PaymentKeyHash";
+           ]
+           [ oor_require; "ACCEPT" ]))
+    all_names;
+  (* The FC01 envelope admits Claim once the contract carries the Signers
+     TYPE: the REQUIRE line shifts to 6 but the refusal is the same. *)
+  List.iter
+    (fun name ->
+      expect_refusal_at
+        ~label:("B3 name SPN param oor signers " ^ name)
+        ~code:"ABAS-E2403" ~line:6 ~column:49
+        ~needle:"outside the finite backend range"
+        (source
+           [
+             "TYPE Signers AS LIST OF PaymentKeyHash MAX 3";
+             "VALIDATOR " ^ name ^ " SPENDING";
+             "PARAMETER X AS Integer";
+           ]
+           [ oor_require; "ACCEPT" ]))
+    all_names
 
 let test_name_any_ctx_param_sign_refused _ =
   expect_name_independent ~label:"B3 name ANY ctx param sign" ~code:"ABAS-E2401"

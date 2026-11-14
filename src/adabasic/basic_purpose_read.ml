@@ -1023,12 +1023,14 @@ let refuse_unlowered ~(contract_name : string) ~(contract : Core.contract)
          if ((not has_context) || has_parameters) && not factory_hint then
            fail validator.span unlowered_body_message
      | Some Core.Spending when not has_context -> (
-         (* Lane 89 r2 B3: the out-of-range literal law fires on the
+         (* Lane 89 r4 (R3-B1): the out-of-range literal law fires on the
             exact structural shape with or without parameters (the
-            structural match never looks at parameters). Only the
-            factory-hint shape is exempt. *)
+            structural match never looks at parameters) and without
+            yielding to the factory-hint predicate: the compile-side hint
+            only replaces the E2401 body refusal, never E2403, so check
+            must emit E2403 at the literal span like every other name. *)
          match e2403_exact_shape body with
-         | Some literal_span when not factory_hint ->
+         | Some literal_span ->
              fail_as unlowered_literal_code literal_span
                unlowered_literal_message
          | _ -> (
