@@ -1698,8 +1698,8 @@
   [
    "source-039",
    "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
-   63,
-   "32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f",
+   221,
+   "23584253b0c6df00b0befc693bd1e2c7118521fcea4bea11a64275ee20b9dc1c",
    "frontend",
    "FC00",
    [
@@ -1897,8 +1897,8 @@
   [
    "source-050",
    "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
-   255,
-   "56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc",
+   478,
+   "cffbbd98952b24a051ed553f4eb35a4c003f4bf97a66c2774a247bc01c2f802a",
    "frontend",
    "FC01",
    [
@@ -1915,8 +1915,8 @@
   [
    "source-051",
    "examples/family/contracts/FC01-vesting/pascard/port.pascard",
-   251,
-   "7843ba6d9171f7098153fc39a303020bdd37fa485e6d1a80e3e417b449070254",
+   473,
+   "39da1d10f0e74b79b5a2dab45c72e47203b0c7cfb2e23453bfcb2a386aebaa39",
    "frontend",
    "FC01",
    [
@@ -1933,8 +1933,8 @@
   [
    "source-052",
    "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
-   190,
-   "6969b2753e51e0ec9da89ee5f4f04fc06b3fffced3ec7568170ea3ac3cd2bfaf",
+   373,
+   "dff1ed8cd184680d9fdc5b6e51a94ca64f5e4714b89cdfce48eb67bc2c6e8744",
    "frontend",
    "FC01",
    [
@@ -2023,8 +2023,8 @@
   [
    "source-057",
    "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
-   242,
-   "5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd",
+   411,
+   "4c4e10b9119792aa4bc940348381ca502a0a0b1b480de84d2aaaa8252e71042c",
    "frontend",
    "FC02",
    [
@@ -2113,8 +2113,8 @@
   [
    "source-062",
    "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
-   405,
-   "dc8bc39350c84f35fde0e942ece6c2f0b49e1fc67ef8c9907b871d5fcde4b584",
+   742,
+   "62e01f0d1479ccb6cb0b3d5ea2794732f4400fa5c96613df48018ebd302fde47",
    "frontend",
    "FC03",
    [
@@ -2203,8 +2203,8 @@
   [
    "source-067",
    "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
-   226,
-   "2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208",
+   560,
+   "d38d23f1004078a8cddd0960cbdda1a9674f67db579eb54561eb0466f0351881",
    "frontend",
    "FC04",
    [
@@ -2401,8 +2401,8 @@
   [
    "source-078",
    "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
-   434,
-   "6be7b3b8493b75fffbd0aeb86a647b2f4f65e5b76394bd1abcac5d1952203c9a",
+   617,
+   "88043a2abfc33f06fc5fcc77007e94b753eb5d65832e61e9541e685eb9dd9c79",
    "frontend",
    "FC05",
    [
@@ -2419,8 +2419,8 @@
   [
    "source-079",
    "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
-   532,
-   "fdfc936ee74672dc094da41489bf190fd99c915725279c7dce9dcfc6f635b372",
+   607,
+   "817c31718603428d27345c984528188e80a3c649c55dcb74968e2a5b5559bdf7",
    "frontend",
    "FC05",
    [
@@ -2437,8 +2437,8 @@
   [
    "source-080",
    "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
-   749,
-   "3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d",
+   1249,
+   "2ae471b79e3df09840a0e3c9233f1b5b8eef63c92e86579eed87d5cc43b33b19",
    "showcase",
    "FC05",
    [
@@ -2618,8 +2618,8 @@
   [
    "source-090",
    "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
-   776,
-   "81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06",
+   1480,
+   "bb48bdf057f6ac2b6a413c7544a7607b3069d123e9ecf5e12acb01149c94475a",
    "frontend",
    "FC06",
    [
@@ -2708,8 +2708,8 @@
   [
    "source-095",
    "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
-   230,
-   "e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70",
+   394,
+   "7c988db1d5748682b4d4f0aacd1ea236ec05baa2d27dc7333fd2526778a2e9a0",
    "frontend",
    "FC07",
    [
@@ -2870,8 +2870,8 @@
   [
    "source-105",
    "examples/pascard/canonical_claim_v2.pascard",
-   455,
-   "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1",
+   746,
+   "6dbef66c03df0669497342736ab433ff257cc55a440f0c1df7aa98aa7187d55e",
    "showcase",
    null,
    [],
@@ -2902,8 +2902,8 @@
   [
    "source-107",
    "examples/pascard/canonical_threshold_v2.pascard",
-   729,
-   "336e7be258c433397e8e7bf17f8516b158bb39ba8cc3ae45627f065535b0af36",
+   973,
+   "e30781e6a73de504f2dfd25db510a166e19526b903b58a1ba9b667eeaa9a64af",
    "showcase",
    null,
    [],
@@ -3574,8 +3574,8 @@
   [
    "source-149",
    "examples/pascard/shared_paid_to.pascard",
-   405,
-   "308890b174b30651642157e316cd853d673b13b028151278d3ebe6237e7e47f4",
+   688,
+   "141762e044d5d6cb994cf14ec9f43b3da0d5d9ddc3834a7d0fe89692f16babfd",
    "frontend",
    null,
    [],
@@ -3590,8 +3590,8 @@
   [
    "source-150",
    "examples/pascard/shared_signer.pascard",
-   240,
-   "795e446114db5998636bb066bbb79621b1f1891568a3c43f2b3d9f8271ab83d4",
+   423,
+   "0226a9124f008269554c38fbe71fd5155b5dacd7cfe108b4f508556921dd1650",
    "frontend",
    null,
    [],
@@ -3606,8 +3606,8 @@
   [
    "source-151",
    "examples/pascard/shared_signer_count.pascard",
-   765,
-   "6c002428e9a82c447b398b0f4c94b19477c489abfec5709273d3b54df2a7a316",
+   1009,
+   "10cad3f9e7eeee43388fb3f042d12df1406374cb44fa35c239c33f02475c6bbe",
    "frontend",
    null,
    [],
@@ -3622,8 +3622,8 @@
   [
    "source-152",
    "examples/pascard/shared_valid_from.pascard",
-   173,
-   "dbeba4c8e9b1b619d3d8c2f6d9e01a07e586f3af98f4d4893e040f9123f8a685",
+   336,
+   "22d1fd48d1327c84160a3a651cab3e513dbc0969a24cece5c759d7e76bc736d9",
    "frontend",
    null,
    [],
