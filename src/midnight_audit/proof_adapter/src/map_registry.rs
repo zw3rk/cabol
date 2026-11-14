@@ -20,21 +20,24 @@
 //! golden bytes (`test/golden/midnight/map_insert_abi/` and
 //! `test/golden/midnight/map_data_insert/`; the `.golden`-suffixed files are
 //! the artifacts), `ledger_layout_sha256` is the canonical layout freeze the
-//! adapter itself verifies, and `bzkir_sha256` for `update_balance` is the
-//! SHA-256 of the repository serializer golden
-//! (`zkir.update_balance.bzkir.golden`, the minor-0 proof-server line the
+//! adapter itself verifies, and both `bzkir_sha256` and `zkir_text_sha256`
+//! are the SHA-256 of the repository serializer goldens
+//! (`zkir.update_balance.bzkir.golden` / `zkir.update_balance.zkir.golden`
+//! and `zkir.update_registry.bzkir.golden` /
+//! `zkir.update_registry.zkir.golden`, the minor-0 proof-server line the
 //! adapter pins; the minor-1 audit-line variant
-//! `zkir.update_balance.minor1.bzkir.golden` is NOT enrolled). No
-//! repository artifact exists for the remaining digests (no committed zkir
-//! text, no prover/verifier keys, and no `update_registry` bzkir golden at
-//! all); those slots carry deterministic pending-certificate placeholders,
-//! each the SHA-256 of a fixed
+//! `zkir.update_balance.minor1.bzkir.golden` is NOT enrolled). Only the
+//! prover/verifier key slots carry deterministic pending-certificate
+//! placeholders, each the SHA-256 of a fixed
 //! `cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
-//! label. Placeholders fail closed at runtime (they match no real bundle)
-//! and MUST be replaced with the controller-certificate digests at root's
-//! real run before any genuine proof claim, exactly as the read row's native
-//! proof stayed pending until its SDK evidence landed. They are reproducible
-//! by recomputing the label hash, never random hex.
+//! label. The full slot vocabulary is `bzkir`, `zkir-text`, `prover-key`,
+//! and `verifier-key`; the remaining pending slots are exactly `prover-key`
+//! and `verifier-key` on both insert rows. Placeholders fail closed at
+//! runtime (they match no real bundle) and MUST be replaced with the
+//! controller-certificate digests at root's real run before any genuine
+//! proof claim, exactly as the read row's native proof stayed pending until
+//! its SDK evidence landed. They are reproducible by recomputing the label
+//! hash, never random hex.
 //!
 //! Per the approved contract each enrollment row carries MORE than the four key
 //! binary hashes: the code-owned source/ABI/exec/layout identity digests join
@@ -197,12 +200,14 @@ pub const READ_BALANCE_ENROLLMENT: MapEnrollment = MapEnrollment {
 /// SHA-256 of the exact repository golden bytes
 /// (`test/golden/midnight/map_insert_abi/`), `ledger_layout_sha256` is the
 /// canonical `0:balances:d2;` freeze (shared with the `MAP-READ-JS` rows),
-/// and `bzkir_sha256` is the SHA-256 of the repository serializer golden
-/// `zkir.update_balance.bzkir.golden` (minor-0 proof-server line). The
-/// `zkir_text` and prover/verifier slots are deterministic
-/// pending-certificate placeholders (see the module docs): no repository
-/// artifact exists for them, so this row fails closed at runtime until root's
-/// real run replaces them with the controller-certificate digests.
+/// and `bzkir_sha256` / `zkir_text_sha256` are the SHA-256 of the repository
+/// serializer goldens `zkir.update_balance.bzkir.golden` and
+/// `zkir.update_balance.zkir.golden` (minor-0 proof-server line: the
+/// `ir_major=2, ir_minor=0` JSON text reserializes byte-identical to the
+/// enrolled binary). Only the prover/verifier slots are deterministic
+/// pending-certificate placeholders (`prover-key`, `verifier-key`; see the
+/// module docs), so this row fails closed at runtime until root's real run
+/// replaces them with the controller-certificate digests.
 /// `key_location` follows the established circuit-name convention.
 pub const UPDATE_BALANCE_ENROLLMENT: MapEnrollment = MapEnrollment {
     profile: "c1-bytes32-uint64-v1",
@@ -217,7 +222,7 @@ pub const UPDATE_BALANCE_ENROLLMENT: MapEnrollment = MapEnrollment {
     bzkir_sha256: "3bae38a3a8a04c23751d8d49f71ab3b3c61d9e27da1e813af35a4491cdb23608",
     prover_key_sha256: "7b92ad95f88af95e0f1a77cfb4aedcf2509c13dcf2135df8dfe26f3b7aad1237",
     verifier_key_sha256: "77e76df057bc5baa81093dbbc80f14164d6e200cabdb014c3b5e8d784eed670d",
-    zkir_text_sha256: "cbb9b8448e14bd24ca7623933c48a5d4af2f3838f5f9a9e6f62106970f7619f6",
+    zkir_text_sha256: "662e1828b94f5857a34cdbc9b4b5b814d72d0d15d36bde028d6b629f69faefc7",
     enrolled_ops: "insert5",
     return_type: "[]",
     key_width_bytes: MAP_KEY_WIDTH_BYTES,
@@ -228,14 +233,17 @@ pub const UPDATE_BALANCE_ENROLLMENT: MapEnrollment = MapEnrollment {
 /// under profile `c1-bytes32-field-v1`. Standalone disclosed `DATA` (Field)
 /// insert: op shape `insert5`, return `[]`, widths 32/32, full ledger cell 0
 /// `registry` `d2`. `source`/`abi`/`exec` are the SHA-256 of the exact
-/// repository golden bytes (`test/golden/midnight/map_data_insert/`) and
-/// `ledger_layout_sha256` is the canonical `0:registry:d2;` freeze. The
-/// `bzkir`, `zkir_text` and prover/verifier slots are deterministic
-/// pending-certificate placeholders (see the module docs): no repository
-/// artifact exists for them (there is no `update_registry` bzkir golden at
-/// all), so this row fails closed at runtime until root's real run replaces
-/// them with the controller-certificate digests. `key_location` follows the
-/// established circuit-name convention.
+/// repository golden bytes (`test/golden/midnight/map_data_insert/`),
+/// `ledger_layout_sha256` is the canonical `0:registry:d2;` freeze, and
+/// `bzkir_sha256` / `zkir_text_sha256` are the SHA-256 of the repository
+/// serializer goldens `zkir.update_registry.bzkir.golden` and
+/// `zkir.update_registry.zkir.golden` (minor-0 proof-server line: the
+/// `ir_major=2, ir_minor=0` JSON text reserializes byte-identical to the
+/// enrolled binary). Only the prover/verifier slots are deterministic
+/// pending-certificate placeholders (`prover-key`, `verifier-key`; see the
+/// module docs), so this row fails closed at runtime until root's real run
+/// replaces them with the controller-certificate digests. `key_location`
+/// follows the established circuit-name convention.
 pub const UPDATE_REGISTRY_ENROLLMENT: MapEnrollment = MapEnrollment {
     profile: "c1-bytes32-field-v1",
     contract: "MAP-DATA-INSERT",
@@ -246,10 +254,10 @@ pub const UPDATE_REGISTRY_ENROLLMENT: MapEnrollment = MapEnrollment {
     abi_sha256: "a3cd911d9f0e4237b46a9dc58d56f1794dd9a4abd2f42ea0f97ca887247fb228",
     exec_sha256: "1745357c94cc1c424b342973ca045d1fbefc6f75d80facf9cba9f62804391f4a",
     ledger_layout_sha256: "795a3ab6c0521b2bd2320da61e9663ee585f1997d1f5b0798158bf06f14f439a",
-    bzkir_sha256: "4d9bfc8c2370087d2076c4739165475e1115cca7a879583413faa29e5e9e5f71",
+    bzkir_sha256: "ead8408f3b85195d49c9663ef35b6ffb4d3e94600d691839c2228b809c0ad483",
     prover_key_sha256: "69fa02edb29694c5b2e131c077499a813645c0e6ef865064b9b22f8cf60ccbf7",
     verifier_key_sha256: "e69aeeb477ca8d37551963907c4e40dbfda25b1a5f1c303ed0fee5b48c0d56ac",
-    zkir_text_sha256: "3ce9f4feee9661545eeb3bddfb7cc346987b94107852a5a5ec348d5db26749ff",
+    zkir_text_sha256: "03683bf769a5b4f53e9e916d913ef3c54860ac0eb1c2a2254c930b57ca5bde31",
     enrolled_ops: "insert5",
     return_type: "[]",
     key_width_bytes: MAP_KEY_WIDTH_BYTES,
@@ -628,5 +636,127 @@ mod tests {
         let error =
             assert_enrollment_row_complete(&row).expect_err("cell-less row must refuse");
         assert_eq!(error.code, "map-enrollment-incomplete");
+    }
+
+    fn pending_label_hex(contract: &str, circuit: &str, slot: &str) -> String {
+        use sha2::{Digest as _, Sha256};
+        let label = format!(
+            "cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:{contract}:{circuit}:{slot}"
+        );
+        hex::encode(Sha256::digest(label.as_bytes()))
+    }
+
+    #[test]
+    fn pending_key_slots_recompute_from_label_hash() {
+        // R1: the full pending-certificate slot vocabulary is `bzkir`,
+        // `zkir-text`, `prover-key`, and `verifier-key`. Only `prover-key`
+        // and `verifier-key` remain pending on the insert rows; the
+        // serializer slots are golden-enrolled, never label hashes.
+        for row in [UPDATE_BALANCE_ENROLLMENT, UPDATE_REGISTRY_ENROLLMENT] {
+            assert_eq!(
+                row.prover_key_sha256,
+                pending_label_hex(row.contract, row.circuit, "prover-key"),
+                "prover-key slot is the pending label hash"
+            );
+            assert_eq!(
+                row.verifier_key_sha256,
+                pending_label_hex(row.contract, row.circuit, "verifier-key"),
+                "verifier-key slot is the pending label hash"
+            );
+            assert_ne!(
+                row.bzkir_sha256,
+                pending_label_hex(row.contract, row.circuit, "bzkir"),
+                "bzkir slot is golden-enrolled, not pending"
+            );
+            assert_ne!(
+                row.zkir_text_sha256,
+                pending_label_hex(row.contract, row.circuit, "zkir-text"),
+                "zkir-text slot is golden-enrolled, not pending"
+            );
+        }
+    }
+
+    fn golden_file_sha256(relative: &str) -> String {
+        use sha2::{Digest as _, Sha256};
+        let path = format!(
+            "{}/../../../test/golden/midnight/{relative}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let bytes = std::fs::read(&path).expect("golden file must exist");
+        hex::encode(Sha256::digest(&bytes))
+    }
+
+    fn layout_freeze_sha256(compact_name: &str) -> String {
+        use sha2::{Digest as _, Sha256};
+        hex::encode(Sha256::digest(format!("0:{compact_name}:d2;").as_bytes()))
+    }
+
+    #[test]
+    fn golden_digests_match_enrolled_rows() {
+        // R2: every golden-derived digest is the SHA-256 of the committed
+        // repository bytes (sources keep their contract filenames; the
+        // `.golden` suffix marks the checked-in artifacts).
+        let balance = UPDATE_BALANCE_ENROLLMENT;
+        assert_eq!(
+            balance.source_sha256,
+            golden_file_sha256("map_insert_abi/map_insert_abi.cabol"),
+            "update_balance source digest matches the golden"
+        );
+        assert_eq!(
+            balance.abi_sha256,
+            golden_file_sha256("map_insert_abi/contract.midnight-abi.json.golden"),
+            "update_balance ABI digest matches the golden"
+        );
+        assert_eq!(
+            balance.exec_sha256,
+            golden_file_sha256("map_insert_abi/contract.midnight-exec.json.golden"),
+            "update_balance exec digest matches the golden"
+        );
+        assert_eq!(
+            balance.bzkir_sha256,
+            golden_file_sha256("map_insert_abi/zkir.update_balance.bzkir.golden"),
+            "update_balance bzkir digest matches the golden"
+        );
+        assert_eq!(
+            balance.zkir_text_sha256,
+            golden_file_sha256("map_insert_abi/zkir.update_balance.zkir.golden"),
+            "update_balance zkir-text digest matches the golden"
+        );
+        assert_eq!(
+            balance.ledger_layout_sha256,
+            layout_freeze_sha256("balances"),
+            "update_balance layout digest matches the canonical freeze"
+        );
+        let registry = UPDATE_REGISTRY_ENROLLMENT;
+        assert_eq!(
+            registry.source_sha256,
+            golden_file_sha256("map_data_insert/map_data_insert.cabol"),
+            "update_registry source digest matches the golden"
+        );
+        assert_eq!(
+            registry.abi_sha256,
+            golden_file_sha256("map_data_insert/contract.midnight-abi.json.golden"),
+            "update_registry ABI digest matches the golden"
+        );
+        assert_eq!(
+            registry.exec_sha256,
+            golden_file_sha256("map_data_insert/contract.midnight-exec.json.golden"),
+            "update_registry exec digest matches the golden"
+        );
+        assert_eq!(
+            registry.bzkir_sha256,
+            golden_file_sha256("map_data_insert/zkir.update_registry.bzkir.golden"),
+            "update_registry bzkir digest matches the golden"
+        );
+        assert_eq!(
+            registry.zkir_text_sha256,
+            golden_file_sha256("map_data_insert/zkir.update_registry.zkir.golden"),
+            "update_registry zkir-text digest matches the golden"
+        );
+        assert_eq!(
+            registry.ledger_layout_sha256,
+            layout_freeze_sha256("registry"),
+            "update_registry layout digest matches the canonical freeze"
+        );
     }
 }

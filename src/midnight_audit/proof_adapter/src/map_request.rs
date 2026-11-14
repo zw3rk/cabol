@@ -510,10 +510,14 @@ struct CallArguments {
     claimed_value: Option<u64>,
 }
 
-/// Retain the required call arguments per circuit:
+/// Retain the required call arguments per circuit. Known keys (`accountKey`,
+/// `claimedValue`, `newBalance`, `insertValue`, `payload`) are validated
+/// whenever present, even on circuits that do not consume them: a
+/// present-but-malformed value refuses with `map-callargs-malformed` on every
+/// circuit, while unknown extra keys remain ignored.
 /// - `read_balance` (and any unenrolled circuit, which refuses downstream):
 ///   `accountKey` + `claimedValue`, no `newBalance` — exactly the legacy
-///   shape; unknown extras stay ignored as before.
+///   shape.
 /// - `insert_and_read`: `accountKey` + `newBalance` + `claimedValue` with the
 ///   write equal to the claim — exactly the legacy shape.
 /// - `update_balance`: `accountKey` + exactly one of `newBalance` (canonical,
