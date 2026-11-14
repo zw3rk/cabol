@@ -10,27 +10,41 @@
   `update_registry` (`c1-bytes32-field-v1`, `insert5`, `[]`, 32-byte
   `Field` value), with request validation and verify-mode transcript replay
   in `map_request.rs` and `map_adapter.rs` (`lookup_enrollment` fails any
-  other triple with `map-enrollment-missing`). On the two standalone
-  insert rows, repository source/ABI/exec/layout (and `update_balance`
-  minor-0 `.bzkir`) digests are pinned from the repository goldens while
-  ungenerated controller key/text (and `update_registry` `.bzkir`) slots
-  carry deterministic pending-certificate placeholders that fail closed
-  at runtime until controller-certificate digests are captured.
+  other triple with `map-enrollment-missing`).
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  are committed repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper) that fail closed at runtime until
+  controller-certificate digests are captured.
 - **Scalar `Field` and `USAGE DATA` (direct-ZKIR lowering):** both native
   `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA` (`Field`:
   public input, `identity<Field>`, `GOBACK RETURNING` for `Field` exports,
   `=` / `<>`, conditional selection, working `MOVE`, disclosed scalar
-  ledger writes with `fieldByteWidths: [32]`, and disclosed map value
-  inserts) lower on the direct-ZKIR path
-  (`src/midnight/direct_zkir_emit.ml`); pure circuits stay
-  `ir_source_ready=false` via
-  `official-irsource-pure-circuit-platform-unprovable`. Plutus `Constr`
-  tag/field extraction (`Expr_data_constr_call` / `WHEN CONSTR` /
-  `data_constr_*`), arithmetic/ordering on `USAGE DATA`, and cross-type
-  non-`Field` returns/assigns stay fail-closed
-  (`official-irsource-data-constr-semantics-not-lowered`,
-  `official-irsource-data-boundary-semantics-not-lowered`); Uint
-  arithmetic outside the pinned exact-or-abort range policy stays refused.
+  ledger writes with `fieldByteWidths: [32]`, disclosed map value inserts,
+  `includes` needles on `Vector<Field>`, branch-selected disclosed `Field`
+  ledger writes, and branch-return-reject on `Field`) lower on the
+  direct-ZKIR path (`src/midnight/direct_zkir_emit.ml`), with
+  `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guarding all wires at the IR
+  emitter boundary; pure circuits stay `ir_source_ready=false` via
+  `official-irsource-pure-circuit-platform-unprovable`. Rejection layers: a
+  CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`,
+  and cross-type returns/assigns fail at frontend type checking with
+  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`; the emitter codes
+  `official-irsource-data-boundary-semantics-not-lowered` and
+  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call` /
+  `WHEN CONSTR` / `data_constr_*`) stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`; Uint arithmetic
+  outside the pinned exact-or-abort range policy stays refused.
 - **Paths that do not exist at HEAD:** `src/midnight/main.ml`
   (`cabol_midnight` / `src/midnight/main.exe`), `src/midnight/loop_unroll.ml`,
   and `tools/midnight-zkir-v3-probe/`. The CLI surface is `cabol`

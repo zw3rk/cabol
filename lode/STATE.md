@@ -112,19 +112,39 @@
   (`insert_and_read`, `read_balance` under `c1-bytes32-uint64-v1`),
   `MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
   `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT` (`update_registry`,
-  `insert5`, `[]` under `c1-bytes32-field-v1`), with deterministic
-  pending-certificate placeholders on ungenerated controller key/text
-  slots for the two standalone insert rows so uncertified runtime bundles
-  fail closed (other triples fail `map-enrollment-missing`). Both native
-  `Field` (`ZK-FIELD-ELEMENT`) and scalar `USAGE DATA` (`Field`: public
-  input, `identity<Field>`, `GOBACK RETURNING` for `Field` exports,
-  `=` / `<>`, conditional selection, `MOVE`, disclosed scalar ledger
-  writes, and disclosed map value inserts) lower on the direct-ZKIR path;
-  `Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*` extraction,
-  arithmetic/ordering on `USAGE DATA`, and cross-type non-`Field`
-  returns/assigns stay fail-closed
-  (`official-irsource-data-constr-semantics-not-lowered`,
-  `official-irsource-data-boundary-semantics-not-lowered`).
+  `insert5`, `[]` under `c1-bytes32-field-v1`), with
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  committed as repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper) for the two standalone insert rows so
+  uncertified runtime bundles fail closed (other triples fail
+  `map-enrollment-missing`). Both native `Field` (`ZK-FIELD-ELEMENT`) and
+  scalar `USAGE DATA` (`Field`: public input, `identity<Field>`,
+  `GOBACK RETURNING` for `Field` exports, `=` / `<>`, conditional
+  selection, `MOVE`, disclosed scalar ledger writes, disclosed map value
+  inserts, `includes` needles on `Vector<Field>`, branch-selected disclosed
+  `Field` ledger writes, and branch-return-reject on `Field`) lower on the
+  direct-ZKIR path, with `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guarding all wires at the IR
+  emitter boundary; `Expr_data_constr_call` / `WHEN CONSTR` /
+  `data_constr_*` extraction stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`. Rejection layers: a
+  CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`,
+  and cross-type returns/assigns fail at frontend type checking with
+  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`; the emitter codes
+  `official-irsource-data-boundary-semantics-not-lowered` and
+  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. The 4 sibling frontends (`AdaBasic`, `PasCard`, `Karda`,
+  `CardaLog`) and `Frontend_cli` now have ZKIR v3 (`--ir-major 3` /
+  `~ir_major:3`) test coverage under `test/midnight_family/`.
 
 ## Midnight product integration and qualification record
 

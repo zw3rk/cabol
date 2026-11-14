@@ -1779,9 +1779,13 @@ family frontends (`src/midnight_product_cli.ml`,
 `src/midnight_frontend/frontend_cli.ml`). There is no separate
 `cabol_midnight` / `src/midnight/main.exe` executable; Midnight sources
 compile through `cabol compile` / `cabol check` with
-`COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`. The single authority is
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`. The authority for `--ir-major`,
+`--zkir-version`, and `--ledger-version` is
 `src/midnight/official_external_contract.ml` (`resolve_version_selection`
 / `version_selection_of_env_exn`); conflicting selections fail closed.
+`CABOL_MIDNIGHT_IR_MINOR` is read separately in
+`src/midnight/direct_zkir_emit.ml` (`ir_minor_version_env_var`) and
+`src/cabol.ml`.
 
 | Setting | Flag | Env (blank = unset) | Default | v3 line |
 | --- | --- | --- | --- | --- |
@@ -1868,6 +1872,18 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), with
   deterministic pending-certificate placeholders on ungenerated
   controller key/text slots so uncertified runtime bundles fail closed.
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and
+  `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  are committed repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper).
   Map promotion stays opt-in with `CABOL_MIDNIGHT_MAP_READS=1`
   (`src/midnight/midnight_map_policy.ml`).
 - Scalar `Field` (`ZK-FIELD-ELEMENT` and scalar `USAGE DATA`): both
@@ -1875,18 +1891,28 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   (`Field`) public input, `identity<Field>`, `GOBACK RETURNING` (when
   declared `returnType` is `Field`), `=` / `<>`, conditional selection,
   working-storage `MOVE`, disclosed scalar ledger writes (32-byte
-  `Field` widths, `fieldByteWidths: [32]`), and disclosed map value
-  inserts lower on the direct-ZKIR path to `copy` / `test_eq` / `output`
+  `Field` widths, `fieldByteWidths: [32]`), disclosed map value
+  inserts, `includes` needles on `Vector<Field>`, branch-selected
+  disclosed `Field` ledger writes, and branch-return-reject on `Field`
+  lower on the direct-ZKIR path to `copy` / `test_eq` / `output`
   official text (`src/midnight/direct_zkir_emit.ml`; e.g.
   [field_public_return.cabol](test/golden/midnight/field_public_return/field_public_return.cabol)).
-  Pure circuits stay `ir_source_ready=false` through the pure-circuit
-  gate (`official-irsource-pure-circuit-platform-unprovable`). Plutus
-  `Constr` tag/field extraction (`Expr_data_constr_call`, `WHEN CONSTR`,
-  `data_constr_*`), arithmetic/ordering on `USAGE DATA`, and cross-type
-  non-`Field` returns/assigns stay fail-closed
-  (`official-irsource-data-constr-semantics-not-lowered`,
-  `official-irsource-data-boundary-semantics-not-lowered`); Uint
-  arithmetic outside the pinned exact-or-abort range policy is refused.
+  `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guard all wires at the IR
+  emitter boundary. Pure circuits stay `ir_source_ready=false` through
+  the pure-circuit gate
+  (`official-irsource-pure-circuit-platform-unprovable`). Rejection layers:
+  a CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails
+  at the lowering/plan stage with
+  `unsupported-binary-numeric-operand-type`, and cross-type
+  returns/assigns fail at frontend type checking with `MIDNIGHT-TYPE-001`
+  / `MIDNIGHT-TYPE-002`; the emitter codes
+  `official-irsource-data-boundary-semantics-not-lowered` and
+  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call`,
+  `WHEN CONSTR`, `data_constr_*`) stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`; Uint arithmetic
+  outside the pinned exact-or-abort range policy is refused.
 
 The supported command grammar is:
 

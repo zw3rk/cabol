@@ -172,13 +172,23 @@ the `0x11` push, locked in `test_midnight_exec_zkir_crosscheck` and
 `test_midnight_map_data_insert_field_widening`), and general scalar
 `USAGE DATA` (`Field`) lowering (public input, `identity<Field>`,
 `GOBACK RETURNING` for `Field` exports, `=` / `<>` equality, conditional
-selection, working assignment, and disclosed scalar `Field` ledger writes)
+selection, working assignment, disclosed scalar `Field` ledger writes,
+`includes` needles on `Vector<Field>`, branch-selected disclosed `Field`
+ledger writes, and branch-return-reject on `Field`)
 also lowers on the direct-ZKIR path (`src/midnight/direct_zkir_emit.ml`,
-`fieldByteWidths: [32]`), while Plutus `Constr` tag/field extraction
-(`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`), arithmetic and
-ordering on `USAGE DATA`, and cross-type non-`Field` returns/assigns stay
-fail-closed (`official-irsource-data-constr-semantics-not-lowered`,
-`official-irsource-data-boundary-semantics-not-lowered`).
+`fieldByteWidths: [32]`), with `official-irsource-assign-type-mismatch`
+and `official-irsource-return-type-mismatch` guarding all wires at the IR
+emitter boundary, while Plutus `Constr` tag/field extraction
+(`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`) stays
+fail-closed (`official-irsource-data-constr-semantics-not-lowered`).
+Rejection layers: a CABOL source author hitting arithmetic/ordering on
+`USAGE DATA` fails at the lowering/plan stage with
+`unsupported-binary-numeric-operand-type`, and cross-type returns/assigns
+fail at frontend type checking with `MIDNIGHT-TYPE-001` /
+`MIDNIGHT-TYPE-002`; the emitter codes
+`official-irsource-data-boundary-semantics-not-lowered` and
+`official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+inputs.
 Still open in §1: in the Rust proof adapter under
 `src/midnight_audit/proof_adapter/src/`, `enrolled_map_boundaries()`
 (`map_registry.rs`) enrolls four boundaries — `MAP-READ-JS`
@@ -186,10 +196,19 @@ Still open in §1: in the Rust proof adapter under
 `MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
 `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT` (`update_registry`,
 `insert5`, `[]` under `c1-bytes32-field-v1`) — with request/replay support in
-`map_request.rs` and `map_adapter.rs`, but the ungenerated controller
-key/text (and `update_registry` `.bzkir`) slots on the two standalone insert
-rows carry deterministic pending-certificate placeholders that fail closed
-at runtime until controller-certificate digests are captured; arbitrary
+`map_request.rs` and `map_adapter.rs`.
+`test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+`test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+are committed repository goldens whose SHA-256 digests are pinned in
+`UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+`src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+`prover-key` and `verifier-key` slots on deterministic
+pending-certificate placeholders
+(`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+documented for the helper) that fail closed at runtime until
+controller-certificate digests are captured; arbitrary
 un-enrolled user map contracts and asymmetric-key (`secret_key` ->
 `public_key`) capture remain open. Map support is not fully qualified; do not
 describe the removed phantom fields as an upstream blocker or infer M4/M5

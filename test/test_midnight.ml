@@ -27009,6 +27009,219 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-EQUALITY-CONDITIONAL.
   assert_contains "data equality conditional records native width"
     {|"fieldByteWidths": [ 32 ]|} official_text
 
+(* O2: scalar USAGE DATA (Field) admitted as an `includes` needle on
+   Vector<Field> — the DATA needle gets native [32] slots like a
+   COMPUTATIONAL-X needle, lowering to test_eq/cond_select/output. *)
+let test_midnight_official_irsource_lowers_source_data_includes_needle _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-INCLUDES-NEEDLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 NEEDLE USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES NEEDLE.
+    IF FIELD-VALUES CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-INCLUDES-NEEDLE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_includes_needle.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data includes needle official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data includes needle records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "data includes needle records receiver type"
+    {|"receiverType": "Vector<Field>"|} official_text;
+  assert_contains "data includes needle records element type"
+    {|"receiverVectorElementType": "Field"|} official_text;
+  assert_contains "data includes needle irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data includes needle records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data includes needle scalarizes vector plus needle"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "data includes needle avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data includes needle avoids receiver type blocker"
+    "official-irsource-includes-call-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "data includes needle avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    official_text;
+  assert_not_contains "data includes needle avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data includes needle irsource emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "data includes needle irsource emits boolean selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "data includes needle irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data includes needle map records includes output"
+    {|"bindingKind": "includes-call-output"|} official_text;
+  assert_contains "data includes needle map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+(* O2: scalar USAGE DATA (Field) admitted in branch-selected disclosed
+   ledger writes — both branches write the same DATA target with
+   disclosure, lowering to a ready candidate with a
+   branch-selected-ledger-write-output binding. *)
+let test_midnight_official_irsource_lowers_source_data_selected_branch_ledger_write
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-SELECTED-BRANCH-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-DATA USAGE DATA VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR  PIC 9.
+   05 THEN-DATUM USAGE DATA.
+   05 ELSE-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR THEN-DATUM ELSE-DATUM.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-DATUM TO CURRENT-DATA WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-DATUM TO CURRENT-DATA WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-SELECTED-BRANCH-LEDGER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_selected_branch_ledger.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data selected branch ledger official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data selected branch ledger candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "data selected branch ledger has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "data selected branch ledger records three proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_not_contains "data selected branch ledger avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data selected branch ledger avoids assign mismatch"
+    "official-irsource-assign-type-mismatch" official_text;
+  assert_not_contains "data selected branch ledger avoids return mismatch"
+    "official-irsource-return-type-mismatch" official_text;
+  assert_not_contains "data selected branch ledger avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data selected branch ledger records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "data selected branch ledger records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|} official_text;
+  assert_contains "data selected branch ledger records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+(* O2: scalar USAGE DATA (Field) admitted in branch-return-reject —
+   returning the DATA input on one arm and rejecting on the other lowers
+   with native [32] slots, an assertion, and a public output. *)
+let test_midnight_official_irsource_lowers_source_data_return_reject_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG        PIC BOOLEAN.
+   05 SOURCE-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG SOURCE-DATA.
+    IF FLAG
+        GOBACK RETURNING SOURCE-DATA
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "DATA NOT AUTHORIZED"
+            CODE "DATA-001"
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN-REJECT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_return_reject.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data return/reject official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data return/reject records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "data return/reject records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "data return/reject records reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "data return/reject irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data return/reject records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data return/reject records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "data return/reject records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_not_contains "data return/reject avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data return/reject avoids assign mismatch"
+    "official-irsource-assign-type-mismatch" official_text;
+  assert_not_contains "data return/reject avoids return mismatch"
+    "official-irsource-return-type-mismatch" official_text;
+  assert_not_contains "data return/reject avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains "data return/reject needs no two-return-arms blocker"
+    "official-irsource-branch-return-arms-required" official_text;
+  assert_contains "data return/reject emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "data return/reject emits public output"
+    {|"op": "output"|} official_text
+
 let test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write
     _ =
   let source =
@@ -29779,6 +29992,11 @@ let test_midnight_official_irsource_lowers_guarded_uint_subtract_delta _ =
       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     ~expected_hex:"0000000000000000"
 
+(* R7 GUARD-RANGE (checked subtract from fa077ac6e2): the wide range defeats
+   the bounded case-split, but checked-Uint<64> subtract needs no case split —
+   the subtract lowers exact-or-abort with an underflow check
+   (less_than/not/assert) plus field negation (neg), field addition (add),
+   and a 64-bit range abort (constrain_bits). *)
 let test_midnight_official_irsource_blocks_wide_guarded_uint_decrement _ =
   let source =
     {|
@@ -29821,15 +30039,33 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "wide guarded uint decrement official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "wide guarded uint decrement irsource remains blocked"
+  assert_contains "wide guarded uint decrement irsource is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint decrement records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "wide guarded uint decrement records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "wide guarded uint decrement records upper guard"
     {|"operatorKind": "greater-than"|} official_text;
-  assert_contains "wide guarded uint decrement keeps subtract policy blocker"
+  assert_contains "wide guarded uint decrement records subtract operator"
+    {|"operatorKind": "subtract"|} official_text;
+  assert_not_contains "wide guarded uint decrement avoids subtract range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     official_text;
+  assert_not_contains "wide guarded uint decrement avoids unsupported subtract"
+    "official-irsource-binary-op-unsupported:subtract" official_text;
+  assert_contains "wide guarded uint decrement emits underflow check"
+    {|"op": "less_than"|} official_text;
+  assert_contains "wide guarded uint decrement emits underflow guard"
+    {|"op": "not"|} official_text;
+  assert_contains "wide guarded uint decrement emits underflow abort"
+    {|"op": "assert"|} official_text;
+  assert_contains "wide guarded uint decrement emits field negation"
+    {|"op": "neg"|} official_text;
+  assert_contains "wide guarded uint decrement emits field difference"
+    {|"op": "add"|} official_text;
+  assert_contains "wide guarded uint decrement emits range abort"
+    {|"op": "constrain_bits"|} official_text;
   assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
     {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
     official_text;
@@ -71597,9 +71833,10 @@ ENTRY-POINT RUN USING LEFT-VALUE RIGHT-VALUE.
 END CONTRACT GUARD-RANGE-DYNAMIC-SUBTRACT.
 |}
 
-(* Fail-closed: subtract is NOT covered by the M3 pin (add and mul
-   only) — a genuinely dynamic subtract still refuses with the honest
-   range-policy reason, never silently emits field arithmetic. *)
+(* R7 GUARD-RANGE (checked subtract from fa077ac6e2): a genuinely dynamic
+   Uint<64> subtract lowers exact-or-abort — underflow-checked
+   less_than/not/assert plus field negation (neg), field addition (add),
+   and a 64-bit range abort (constrain_bits) — never silently wrapping. *)
 let test_guard_range_subtract_refused _ =
   let program =
     parse_source ~filename:"guard_range_dynamic_subtract.cabol"
@@ -71608,13 +71845,39 @@ let test_guard_range_subtract_refused _ =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal ~msg:"subtract lowers without diagnostics" [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "subtract irsource refused"
+  assert_contains "subtract official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "subtract irsource is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "subtract refusal names range policy"
+  assert_contains "subtract records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "subtract records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "subtract records subtract operator"
+    {|"operatorKind": "subtract"|} official_text;
+  assert_contains "subtract checks underflow with unsigned comparison"
+    {|"op": "less_than"|} official_text;
+  assert_contains "subtract guards underflow"
+    {|"op": "not"|} official_text;
+  assert_contains "subtract rejects underflow"
+    {|"op": "assert"|} official_text;
+  assert_contains "subtract computes field negation"
+    {|"op": "neg"|} official_text;
+  assert_contains "subtract computes field difference"
+    {|"op": "add"|} official_text;
+  assert_contains "subtract rejects results outside Uint64"
+    {|"op": "constrain_bits"|} official_text;
+  assert_contains "subtract emits public output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "subtract avoids subtract range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     official_text;
-  assert_not_contains "subtract emits no field arithmetic" {|"op": "add"|}
-    official_text
+  assert_not_contains "subtract avoids unsupported subtract"
+    "official-irsource-binary-op-unsupported:subtract" official_text;
+  assert_not_contains "subtract does not emit bounded decrement"
+    {|"bindingKind": "binary-op-bounded-uint-decrement-output"|} official_text;
+  assert_not_contains "subtract avoids unbound fallback"
+    "official-irsource-wire-memory-unbound" official_text
 
 (* Fail-closed: mixed-width Uint add (Uint<64> + Uint<32>) refuses with
    the honest width-mismatch reason — the exact pin covers uniform
@@ -75874,6 +76137,15 @@ let suite =
          "official irsource lowers source data equality conditional selection"
          >::
          test_midnight_official_irsource_lowers_source_data_equality_conditional_selection;
+         "official irsource lowers source data includes needle"
+         >::
+         test_midnight_official_irsource_lowers_source_data_includes_needle;
+         "official irsource lowers source data selected branch ledger write"
+         >::
+         test_midnight_official_irsource_lowers_source_data_selected_branch_ledger_write;
+         "official irsource lowers source data return reject branch"
+         >::
+         test_midnight_official_irsource_lowers_source_data_return_reject_branch;
          "official irsource lowers disclosed source data ledger write"
          >::
          test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write;
