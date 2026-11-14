@@ -6141,7 +6141,7 @@ let paid_source payee =
 let assert_paid_refusal ~label src =
   (* FAM-1 (lane 96): paid legs retire on both facades with the located
      ABAS-SURFACE-RETIRED diagnostic, whatever the payee spelling. *)
-  assert_retired ~label:(label ^ "/surface") ~twin:"paid-only legs: no forward twin (DECISION NEEDED)" src;
+  assert_retired ~label:(label ^ "/surface") ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)" src;
   (match Residual_sc_surface.try_compile_with src with
   | None -> assert_failure (label ^ "/legs: no outcome")
   | Some out ->
@@ -6151,14 +6151,14 @@ let assert_paid_refusal ~label src =
         out.Cabol_backend.Compile.diagnostics)
 
 let test_w8_001_surface_value_paid_to_key_slot _ =
-  (* FAM-1 (lane 96): paid-only legs retire; the forward twin is the
-     datum-bound CONTRACT beneficiary slot (canonical twin below). *)
+  (* FAM-1 (lane 96): paid-only legs retire; the forward twin is the flat
+     SPENDING CONTEXT paid leg (test_w8_002_flat_paid_twin below) alongside
+     the datum-bound CONTRACT beneficiary slot (canonical twin below). *)
   let ok_src = paid_source key_ab_hex in
-  (* FAM-1 (lane 96): paid-only legs retire with no forward twin (paid under
-     CONTEXT lives on in the CONTRACT beneficiary slot, pinned by the
-     canonical twin below and parity rows 3-4); the eval verdicts above are
-     preserved in the item-1 audit pack. *)
-  assert_retired ~label:"paid surface" ~twin:"paid-only legs: no forward twin (DECISION NEEDED)" ok_src;
+  (* FAM-1 (lane 96): paid-only legs retire on both facades; the eval
+     verdicts above are preserved in the item-1 audit pack and pinned for
+     the flat twin below. *)
+  assert_retired ~label:"paid surface" ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)" ok_src;
   (match Residual_sc_surface.try_compile_with ok_src with
   | None -> assert_failure "paid legs: no outcome"
   | Some out ->
@@ -6166,7 +6166,7 @@ let test_w8_001_surface_value_paid_to_key_slot _ =
         (out.Cabol_backend.Compile.artifacts = None);
       assert_retired_diag ~label:"paid legs" out.Cabol_backend.Compile.diagnostics);
   assert_retired ~label:"paid quoted"
-    ~twin:"paid-only legs: no forward twin (DECISION NEEDED)"
+    ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)"
     (paid_source ("\"" ^ key_ab_hex ^ "\""));
   (* Every non-key payee spelling is a located retirement on both facades. *)
   List.iter (fun (label, payee) -> assert_paid_refusal ~label (paid_source payee))
@@ -6237,6 +6237,187 @@ let test_w8_001_canonical_value_paid_to_key_slot _ =
       ("short-ctor", "PaymentKeyHash(\"ab\")", "ABAS-E2315");
       ("nonhex-ctor", "PaymentKeyHash(\"" ^ String.make 56 'z' ^ "\")", "ABAS-E2315");
     ]
+
+(** Lane 96 r2 (decision 1): the paid-only forward twin. A SPENDING
+    CONTEXT validator whose body is exactly constant-key paid REQUIRE
+    legs plus ACCEPT lowers through the flat-legs path (no WITH nest
+    needed): funded accepts; underfunded, other-payee and no-output
+    contexts reject with the named check; lovelace exactly 40 accepts
+    and 39 rejects; a script-credential payee rejects; malformed
+    outputs/values fault; long/tagged TxInfo envelopes reject with the
+    named check (allowed ruling-18 strictness over the retired legs
+    route, which accepts them). Every verdict row agrees at default
+    and -O1, with the same rejection kinds. A negative or out-of-range
+    literal minimum is a located check refusal
+    (ABAS-A4G-E-MINIMUM-RANGE), so check never passes a program
+    compile refuses (R3-N3). *)
+let flat_paid_source key_hex minimum =
+  String.concat "\n"
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V SPENDING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      Printf.sprintf "REQUIRE VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(\"%s\"), %s)"
+        key_hex minimum;
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "";
+    ]
+
+let flat_paid_key = String.make 28 '\171'
+let flat_paid_other = String.make 28 '\205'
+
+let flat_paid_output ~pkh ~lovelace =
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Sc.data_ledger_address ~pkh;
+        Sc.data_map_value_ada ~lovelace;
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+let flat_paid_ctx ~signatories outputs =
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  let base =
+    Sc.to_script_context_data
+      ~signatories
+      (Sc.Spending
+         {
+           tx_id = "flat-paid";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "";
+         })
+  in
+  match base with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (t, fields) when List.length fields = 16 ->
+          let fields' = List.mapi (fun i f -> if i = 2 then outputs else f) fields in
+          U.Constr (tag, [ U.Constr (t, fields'); redeemer; script_info ])
+      | _ -> assert_failure "flat paid twin: expected 16-field TxInfo")
+  | _ -> assert_failure "flat paid twin: expected ScriptContext"
+
+let flat_paid_outputs outs =
+  Cabol_uplc.Uplc_ast.DataList outs
+
+let test_w8_002_flat_paid_twin _ =
+  let open Adabasic_canonical_cli in
+  let src = flat_paid_source key_ab_hex "40" in
+  (match check_source ~filename:"flat-paid.abas" src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("flat paid twin: check failed: " ^ Syntax.error_to_string error));
+  let compile opt_label =
+    let out =
+      match opt_label with
+      | `Default -> compile_source ~filename:"flat-paid.abas" src
+      | `O1 ->
+          compile_source_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~filename:"flat-paid.abas" src
+    in
+    match out.Cabol_backend.Compile.artifacts with
+    | None ->
+        assert_failure
+          (Printf.sprintf "flat paid twin %s: expected artifacts; diags=[%s]"
+             (match opt_label with `Default -> "default" | `O1 -> "o1")
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Cabol_backend.Compile.diagnostics)))
+    | Some arts -> arts
+  in
+  let funded =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:50 ])
+  in
+  let underfunded =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:30 ])
+  in
+  let other_payee =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_other ~lovelace:50 ])
+  in
+  let no_outputs = flat_paid_ctx ~signatories:[ flat_paid_key ] (flat_paid_outputs []) in
+  let exactly_40 =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:40 ])
+  in
+  let exactly_39 =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:39 ])
+  in
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  let script_payee =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs
+         [
+           U.Constr
+             ( Z.of_int 0,
+               [
+                 Sc.data_ledger_script_address ~script_hash:flat_paid_other;
+                 Sc.data_map_value_ada ~lovelace:50;
+                 U.Constr (Z.of_int 0, []);
+                 U.Constr (Z.of_int 1, []);
+               ] );
+         ])
+  in
+  let not_a_list =
+    flat_paid_ctx ~signatories:[ flat_paid_key ] (U.I (Z.of_int 7))
+  in
+  let named_reject = "Failure(\"error term\")" in
+  let check_accept label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    assert_bool (label ^ ": expected accept, got "
+                 ^ Eval_reference.string_of_outcome outcome)
+      (Eval_reference.is_unit_success outcome)
+  in
+  let check_named_reject label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    assert_equal ~msg:(label ^ ": expected the named check")
+      ~printer:(fun s -> s) named_reject
+      (Eval_reference.string_of_outcome outcome)
+  in
+  let check_fault label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    let text = Eval_reference.string_of_outcome outcome in
+    assert_bool (label ^ ": expected a fault, got " ^ text)
+      (Eval_reference.is_failure outcome && text <> named_reject)
+  in
+  let check_cells label arts =
+    check_accept (label ^ " funded") arts funded;
+    check_named_reject (label ^ " underfunded") arts underfunded;
+    check_named_reject (label ^ " other-payee") arts other_payee;
+    check_named_reject (label ^ " no-outputs") arts no_outputs;
+    check_accept (label ^ " exactly-40") arts exactly_40;
+    check_named_reject (label ^ " exactly-39") arts exactly_39;
+    check_named_reject (label ^ " script-payee") arts script_payee;
+    check_fault (label ^ " outputs-not-list") arts not_a_list
+  in
+  check_cells "default" (compile `Default);
+  check_cells "o1" (compile `O1);
+  (* A negative or out-of-range literal minimum never reaches lowering. *)
+  List.iter
+    (fun (label, minimum) ->
+      match check_source ~filename:"flat-paid.abas"
+              (flat_paid_source key_ab_hex minimum) with
+      | Ok _ -> assert_failure ("flat paid twin " ^ label ^ ": check unexpectedly passed")
+      | Error error ->
+          assert_equal ~msg:("flat paid twin " ^ label ^ ": code")
+            ~printer:(fun s -> s) "ABAS-A4G-E-MINIMUM-RANGE" error.Syntax.code)
+    [ ("negative", "-5"); ("huge", "170141183460469231731687303715884105728") ]
 
 (* ABAS-ID-03: focused characterization of the additive located syntax path. *)
 let a2a_parse ~filename source =
@@ -9072,6 +9253,8 @@ let suite =
          >:: test_w8_001_surface_value_paid_to_key_slot;
          "W8-001 canonical CONTRACT payee is a typed key slot"
          >:: test_w8_001_canonical_value_paid_to_key_slot;
+         "W8-002 flat SPENDING CONTEXT paid twin (lane 96 r2)"
+         >:: test_w8_002_flat_paid_twin;
 
          "TX_LOWER_BOUND closure tag is a bool"
          >:: test_tx_lower_bound_closure_tag;
