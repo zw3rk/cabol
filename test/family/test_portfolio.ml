@@ -1664,12 +1664,17 @@ let test_cells_accepted_by_the_language_grammar _ =
     | "cardalog" ->
         (* Grammar census only — not semantic qualification.
            Surface.parse accepts the line-oriented teaching surface;
-           typed Syntax.parse accepts Horn. Do not use validate_program
+           typed Syntax.parse accepts Horn. FAM-1 (lane 91): the forward
+           route is locked modules, recognised here by the locked reader
+           (parse-shape + register check, short of lowering) — the locked
+           grammar recogniser, matching this census's AdaBasic arm which
+           already accepts route-level checks. Do not use validate_program
            (threshold-teaching semantic validator). Do not treat
            Residual_sc_surface.try_compile as grammar acceptance: that is
            the public scanner/compile route, not a grammar recogniser. *)
         Result.is_ok (Cabol_cardalog.Surface.parse src)
         || Result.is_ok (Cabol_cardalog.Syntax.parse src)
+        || Result.is_ok (LS.check_program ~filename:path src)
     | _ -> false
   in
   let accepted = ref [] in
@@ -1683,8 +1688,9 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    (* Grammar census pin (32/32): CardaLog owns both FC01-vesting and
-       FC07-gift-simple through Surface.parse or typed Syntax.parse, and
+    (* Grammar census pin (32/32): CardaLog owns its cells through
+       Surface.parse, typed Syntax.parse, or (FAM-1 rewritten cells) the
+       locked reader, and
        the other three languages own their registered ports (PasCard
        Menhir / Canonical_v2; AdaBasic route; Karda Syntax.parse OR
        Narrowing.split with Constr_case or a declared-record datum
