@@ -126,6 +126,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context; only a datum-backed digest joins the holder
              scan. *)
           (ti, scan_operand datum digest)
+      | Chk.E_sha256_of { preimage; digest; _ } ->
+          (* The explicit-preimage sha256 walk takes both the hashed
+             value and the digest as operands; each datum-backed side
+             joins the holder scan. *)
+          (ti, scan_operand (scan_operand datum preimage) digest)
       | Chk.E_reward_cred_is _ ->
           (* The reward-credential walk projects the ScriptInfo
              credential itself from the context; the expected
@@ -450,73 +455,89 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             ~reject:reject_mismatch (fun payload ->
               D.equals_bytes_term b ~left:payload ~right_term:(D.v b cvar)
                 (fun eq -> C.TIf (D.v b eq, ok, reject_mismatch))))
-    and with_sha256 ~digest ~at ~ok : C.term =
+    (* Capability 11b: the bounded sha256 fragment body is shared by
+       the whole-redeemer leg and the explicit-preimage leg. The
+       digest binds the same way in both (a literal, a const, or a
+       datum or param decode through the bytes-operand walk); only
+       the preimage binding and the mismatch message differ. *)
+    and bind_sha256_digest ~digest ~at (k : string -> C.term) : C.term =
+      match digest with
+      | Chk.O_bytes_lit s | Chk.O_const_bytes s -> (
+          match Chk.decode_sha256_digest s with
+          | Error _ ->
+              failwith "ep_lower: sha256 digest refused by the checker"
+          | Ok bytes ->
+              let v = D.fresh b "dgst" in
+              C.TLet (v, D.byts b bytes, k v))
+      | _ ->
+          (* Capability 11a: datum and param digests decode
+             through the bytes-operand walk — 28-byte-nominal
+             fields gate at 28, raw Bytes fields pass through
+             at any length — so the malformed message names
+             no length. *)
+          with_bytes_operand ~operand:digest ~at
+            ~reject_malformed:
+              (rej at
+                 "pascard locked: malformed sha256 digest (want \
+                  digest bytes)")
+            k
+
+    and sha256_fragment ~at ~pvar ~dvar ~mismatch ~ok : C.term =
       let fail_fragment code message =
         failwith
           (Printf.sprintf "ep_lower: sha256 fragment %s: %s" code message)
       in
+      let loc = Ep_syntax.to_ast_loc at in
+      let site name : Frag.site = { Frag.stable_name = name; loc } in
+      let scope_name =
+        Printf.sprintf "ep-sha256-%d-%d" at.start_p.line at.start_p.col
+      in
+      let scope =
+        match Frag.scope scope_name with
+        | Ok scope -> scope
+        | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let leaf =
+        match
+          Frag.leaf_term ~scope ~context_var:c.ctx_var
+            ~site:(site "sha256-accept") ~term:ok
+        with
+        | Ok leaf -> leaf
+        | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let frag =
+        match
+          Frag.sha2_256_bound_equals ~scope ~context_var:c.ctx_var
+            ~preimage_var:pvar ~digest_var:dvar ~site:(site "sha256")
+            ~reject:mismatch ~success:leaf
+        with
+        | Ok frag -> frag
+        | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      Frag.term frag
+
+    and with_sha256 ~digest ~at ~ok : C.term =
       with_bytes_operand ~operand:Chk.O_redeemer ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed redeemer (want bytes)")
         (fun pvar ->
-          let bind_digest (k : string -> C.term) : C.term =
-            match digest with
-            | Chk.O_bytes_lit s | Chk.O_const_bytes s -> (
-                match Chk.decode_sha256_digest s with
-                | Error _ ->
-                    failwith "ep_lower: sha256 digest refused by the checker"
-                | Ok bytes ->
-                    let v = D.fresh b "dgst" in
-                    C.TLet (v, D.byts b bytes, k v))
-            | _ ->
-                (* Capability 11a: datum and param digests decode
-                   through the bytes-operand walk — 28-byte-nominal
-                   fields gate at 28, raw Bytes fields pass through
-                   at any length — so the malformed message names
-                   no length. *)
-                with_bytes_operand ~operand:digest ~at
-                  ~reject_malformed:
-                    (rej at
-                       "pascard locked: malformed sha256 digest (want \
-                        digest bytes)")
-                  k
-          in
-          bind_digest (fun dvar ->
-              let loc = Ep_syntax.to_ast_loc at in
-              let site name : Frag.site =
-                { Frag.stable_name = name; loc }
-              in
-              let scope_name =
-                Printf.sprintf "ep-sha256-%d-%d" at.start_p.line
-                  at.start_p.col
-              in
-              let scope =
-                match Frag.scope scope_name with
-                | Ok scope -> scope
-                | Error e ->
-                    fail_fragment (Frag.error_code e) (Frag.error_message e)
-              in
-              let leaf =
-                match
-                  Frag.leaf_term ~scope ~context_var:c.ctx_var
-                    ~site:(site "sha256-accept") ~term:ok
-                with
-                | Ok leaf -> leaf
-                | Error e ->
-                    fail_fragment (Frag.error_code e) (Frag.error_message e)
-              in
-              let frag =
-                match
-                  Frag.sha2_256_bound_equals ~scope ~context_var:c.ctx_var
-                    ~preimage_var:pvar ~digest_var:dvar ~site:(site "sha256")
-                    ~reject:"pascard locked: redeemer sha256 mismatch"
-                    ~success:leaf
-                with
-                | Ok frag -> frag
-                | Error e ->
-                    fail_fragment (Frag.error_code e) (Frag.error_message e)
-              in
-              Frag.term frag))
+          bind_sha256_digest ~digest ~at (fun dvar ->
+              sha256_fragment ~at ~pvar ~dvar
+                ~mismatch:"pascard locked: redeemer sha256 mismatch" ~ok))
+
+    (* Capability 11b: the explicit-preimage leg binds any bytes
+       operand as the hashed value — a literal, a const, a Bytes datum
+       or redeemer field (the FC06 secret), a whole-redeemer read, or
+       a key-hash script parameter — then reuses the shared bounded
+       sha256 fragment. *)
+    and with_sha256of ~preimage ~digest ~at ~ok : C.term =
+      with_bytes_operand ~operand:preimage ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed sha256 preimage (want bytes)")
+        (fun pvar ->
+          bind_sha256_digest ~digest ~at (fun dvar ->
+              sha256_fragment ~at ~pvar ~dvar
+                ~mismatch:"pascard locked: sha256 preimage mismatch" ~ok))
     (* Capability 3: the value leg reuses the shared backend's bounded
        value walk through its leaf seam ([Residual_sc_fragment]:
        frontend-lowered terms compose as a leg's success). The fragment
@@ -683,6 +704,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              no boolean connectives over legs, so reward-credential
              legs under connectives stay fail-closed. *)
           with_reward_cred_is ~cred ~at ~ok
+      | Chk.E_sha256_of { preimage; digest; at } ->
+          (* Terminal leg like the sha256 leg: the explicit preimage
+             binds through the bytes-operand walk, then the shared
+             bounded sha256 fragment compares against the digest. *)
+          with_sha256of ~preimage ~digest ~at ~ok
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"

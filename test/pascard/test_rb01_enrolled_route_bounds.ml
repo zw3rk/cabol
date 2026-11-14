@@ -388,6 +388,13 @@ let filler_signers count prefix =
    locked datum casts and the signatory walk accept it. *)
 let ben28 = String.make 28 'b'
 
+(* Ledger-shaped FC06 keys: the locked FC06 port reads seller/buyer as
+   PaymentKeyHash datum fields and signatories through the 28-byte
+   signatory walk (FAM-2/LD-P3), so the short teaching labels the older
+   route tolerated reject as malformed. Outputs stay short: unwalked. *)
+let seller28 = String.make 28 's'
+let buyer28 = String.make 28 'b'
+
 let distinct_outputs count prefix =
   List.init count (fun index -> (prefix, index + 1))
 
@@ -608,7 +615,7 @@ let fc06_hashlock =
 
 let fc06_htlc_datum () =
   data_constr 0
-    [ U.B (Bytes.of_string "seller"); U.B (Bytes.of_string "buyer");
+    [ U.B (Bytes.of_string seller28); U.B (Bytes.of_string buyer28);
       U.B (Bytes.of_string fc06_hashlock); data_i 1000 ]
 
 let test_fc06_s8_signer_boundaries _ =
@@ -620,11 +627,11 @@ let test_fc06_s8_signer_boundaries _ =
           ~signatories:signers ~outputs:[ ("buyer", 1) ] ~validity_lower:1000 ()
       in
       accept ~label:"FC06 claim: buyer last at 8" arts
-        (claim (filler_signers 7 "fc06-f" @ [ "buyer" ]));
+        (claim (filler_signers 7 "fc06-f" @ [ buyer28 ]));
       accept ~label:"FC06 claim: buyer last at 9" arts
-        (claim (filler_signers 8 "fc06-f" @ [ "buyer" ]));
+        (claim (filler_signers 8 "fc06-f" @ [ buyer28 ]));
       accept ~label:"FC06 claim: buyer first + ninth accepts" arts
-        (claim ("buyer" :: filler_signers 8 "fc06-f"));
+        (claim (buyer28 :: filler_signers 8 "fc06-f"));
       reject ~label:"FC06 claim: buyer absent rejects" arts
         (claim (filler_signers 9 "fc06-f"));
       let refund signers =
@@ -633,11 +640,11 @@ let test_fc06_s8_signer_boundaries _ =
           ~outputs:[ ("seller", 1) ] ~validity_lower:1001 ()
       in
       accept ~label:"FC06 refund: seller last at 8" arts
-        (refund (filler_signers 7 "fc06-rf" @ [ "seller" ]));
+        (refund (filler_signers 7 "fc06-rf" @ [ seller28 ]));
       accept ~label:"FC06 refund: seller last at 9" arts
-        (refund (filler_signers 8 "fc06-rf" @ [ "seller" ]));
+        (refund (filler_signers 8 "fc06-rf" @ [ seller28 ]));
       accept ~label:"FC06 refund: seller first + ninth accepts" arts
-        (refund ("seller" :: filler_signers 8 "fc06-rf"));
+        (refund (seller28 :: filler_signers 8 "fc06-rf"));
       reject ~label:"FC06 refund: seller absent rejects" arts
         (refund (filler_signers 9 "fc06-rf")))
 

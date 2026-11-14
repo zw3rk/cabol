@@ -16,7 +16,18 @@
      fields). No second envelope walk runs on any path.
 
    Every verdict is pluc executing compiled UPLC bytes (the guard-flags
-   pattern: pluc on PATH, bounded, temp files removed). *)
+   pattern: pluc on PATH, bounded, temp files removed).
+
+   Lane-88 item-4 rewrite note: the port file is now the LOCKED port, so
+   the two properties split by subject. F2 (behavioral: the dual-invalid
+   input rejects by explicit check) runs on the enrolled port through
+   PASCARD_FC06_DECODE_PORT — the verdict is route-agnostic. F1 (the
+   older fragment's shared-prefix token pin: exactly one Nothing test
+   on the shared tag before dispatch, no second envelope walk) keeps
+   pinning the frozen verbatim older source below: the older route
+   still compiles it, and the pin stays valid until the older routes
+   retire (lane-88 item 5). The locked port's envelope behavior is
+   covered by the sha256of suite's missing-datum rows on both routes. *)
 
 open OUnit2
 
@@ -59,6 +70,56 @@ let port_uplc label =
   | _ ->
       assert_failure
         (label ^ ": FC06 port failed to compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+(* Verbatim pre-rewrite FC06 port (older route): the frozen F1 subject.
+   Must stay byte-identical to the pre-rewrite port file; F1 pins the
+   older fragment's shared envelope, which the older route still
+   compiles. *)
+let older_port_source =
+  {|(** Family FC06 HTLC: one artifact, Constr Claim(preimage)/Refund redeemer
+    dispatch, operands from Spending Just-datum
+    [Constr 0 [seller, buyer, hashlock, deadline]]. Refund requires
+    validity lower strictly after the datum deadline. *)
+
+program FamilyHashlockPort;
+params Context
+type HashlockDatum record
+  seller: PaymentKeyHash;
+  buyer: PaymentKeyHash;
+  hashlock: PaymentKeyHash;
+  deadline: Integer;
+end;
+type HashlockAction = (Claim, Refund);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Redeemer.Sha256(Datum.hashlock);
+    require Context.Tx.SignedBy(Datum.buyer);
+    accept
+  end;
+  Refund: begin
+    require Context.Validity.StartsAfter(Datum.deadline);
+    require Context.Tx.SignedBy(Datum.seller);
+    accept
+  end
+  end
+end.
+|}
+
+let src_uplc label src =
+  let outcome = Cabol_pascard.Pascard.compile_source src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics) ->
+      arts.Cabol_backend.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (label ^ ": FC06 older source failed to compile: "
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                outcome.Cabol_backend.Compile.diagnostics))
@@ -219,7 +280,7 @@ let bare_var_equals uplc int =
    predicates; the dispatch's own tag tests compare redeemer tag binders,
    never the shared Maybe tag. *)
 let test_shared_nothing_prefix _ =
-  let uplc = port_uplc "f1/predicate" in
+  let uplc = src_uplc "f1/predicate" older_port_source in
   let shared_tag =
     "_" ^ encode_token "fc06.datum.constr" ^ "_"
     ^ encode_token "datum_scope_maybe_tag"

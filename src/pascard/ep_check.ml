@@ -90,6 +90,7 @@ type bool_expr =
     }
   | E_sha of { digest : operand; at : span }
   | E_reward_cred_is of { cred : operand; at : span }
+  | E_sha256_of of { preimage : operand; digest : operand; at : span }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -559,6 +560,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "sha256 leg takes 2 operands"
                       | Ep_schema.Reward_cred_is ->
                           failwith "reward-credential leg takes 2 operands"
+                      | Ep_schema.Sha256_of ->
+                          failwith "sha256_of leg takes 3 operands"
                     in
                     match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
@@ -609,7 +612,9 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "sha256 leg takes 2 operands"
                             | Ep_schema.Reward_cred_is ->
                                 failwith
-                                  "reward-credential leg takes 2 operands")))
+                                  "reward-credential leg takes 2 operands"
+                            | Ep_schema.Sha256_of ->
+                                failwith "sha256_of leg takes 3 operands")))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -847,6 +852,72 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                   (Printf.sprintf
                                      "'%s' needs a payment-key-hash credential%s"
                                      name.text (operand_why operand)))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Sha256_of -> (
+            (* Capability 11b: the explicit-preimage sha256 leg reads
+               the transaction, the preimage, and the expected digest.
+               The preimage is any bytes operand — a quoted literal, a
+               declared const, a Bytes datum or redeemer field (the
+               FC06 secret), a whole-redeemer read (parity with the
+               Sha256 leg) or a PaymentKeyHash script parameter. The
+               digest decodes by the older route's digest rule (the
+               same admission as the Sha256 leg's second operand). *)
+            match args with
+            | [ a0; a1; a2 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok preimage ->
+                            if not (operand_is_bytes preimage) then
+                              err "PASC-EP-E008" (expr_at a1)
+                                (Printf.sprintf
+                                   "'%s' needs a byte-string preimage%s"
+                                   name.text (operand_why preimage))
+                            else
+                              (match check_value_operand scope a2 with
+                              | Error _ as e -> e
+                              | Ok digest -> (
+                                  match digest with
+                                  | O_bytes_lit s | O_const_bytes s -> (
+                                      match decode_sha256_digest s with
+                                      | Error detail ->
+                                          err "PASC-EP-E008" (expr_at a2)
+                                            (Printf.sprintf "'%s' %s"
+                                               name.text detail)
+                                      | Ok _ ->
+                                          Ok
+                                            (E_sha256_of
+                                               { preimage; digest; at }))
+                                  | O_datum { spec = F_bytes; _ }
+                                  | O_datum { spec = F_rawbytes; _ }
+                                  | O_param { pty = P_pkh; _ } ->
+                                      Ok
+                                        (E_sha256_of { preimage; digest; at })
+                                  | O_redeemer ->
+                                      err "PASC-EP-E008" (expr_at a2)
+                                        (Printf.sprintf
+                                           "'%s' needs a byte-string digest \
+                                            naming the expected hash bytes \
+                                            — a redeemer read is a \
+                                            preimage, not a digest"
+                                           name.text)
+                                  | _ ->
+                                      err "PASC-EP-E008" (expr_at a2)
+                                        (Printf.sprintf
+                                           "'%s' needs a byte-string \
+                                            digest%s"
+                                           name.text (operand_why digest))))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

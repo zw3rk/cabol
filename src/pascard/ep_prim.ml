@@ -1,7 +1,8 @@
 (* EP-PASCARD — the M4 primitive table.
 
    The PlutusV3 unit routines ([SignedBy], [StartsAtOrAfter],
-   [ValuePaidToAtLeast], [Sha256], [RewardCredIs]) bottom out here: each routine's
+   [ValuePaidToAtLeast], [Sha256], [RewardCredIs], [Sha256Of]) bottom out
+   here: each routine's
    [primitive name(args)] linkage names one entry, and the checker
    resolves the linkage arguments against the unit's types
    ([Ep_schema]). The legs themselves ([Ep_lower]) are the prim
@@ -16,6 +17,7 @@ type prim =
   | Authority_spent
   | Sha256_preimage
   | Reward_cred_is
+  | Sha256_of
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -27,6 +29,7 @@ let of_name name =
   | "authority_spent" -> Some Authority_spent
   | "sha256" -> Some Sha256_preimage
   | "reward_cred_is" -> Some Reward_cred_is
+  | "sha256_of" -> Some Sha256_of
   | _ -> None
 
 let name = function
@@ -38,6 +41,7 @@ let name = function
   | Authority_spent -> "authority_spent"
   | Sha256_preimage -> "sha256"
   | Reward_cred_is -> "reward_cred_is"
+  | Sha256_of -> "sha256_of"
 
 let known_names =
   [
@@ -49,6 +53,7 @@ let known_names =
     "authority_spent";
     "sha256";
     "reward_cred_is";
+    "sha256_of";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -75,6 +80,7 @@ let linkage_arity = function
   | Authority_spent -> 1
   | Sha256_preimage -> 0
   | Reward_cred_is -> 0
+  | Sha256_of -> 0
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -82,7 +88,9 @@ let linkage_arity = function
    mint legs take just the transaction (exactly-one) or the
    transaction plus the authority TxId and index; the sha256 leg takes
    the transaction and the expected digest; the reward-credential leg
-   takes the script info and the expected credential. *)
+   takes the script info and the expected credential; the sha256_of
+   leg takes the transaction, the explicit preimage, and the expected
+   digest. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -92,3 +100,4 @@ let call_arity = function
   | Authority_spent -> 3
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
+  | Sha256_of -> 3

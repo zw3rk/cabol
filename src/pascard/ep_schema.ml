@@ -50,6 +50,7 @@ type leg =
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
+  | Sha256_of
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -477,6 +478,12 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
          by schema resolution), so the empty linkage validates by
          arity alone. *)
       Ok Reward_cred_is
+  | Ep_prim.Sha256_of, [] ->
+      (* Capability 11b: the explicit-preimage sha256 walk takes the
+         preimage and digest as call-site operands (bound through the
+         bytes-operand walk, like the whole-redeemer digest), so the
+         empty linkage validates by arity alone. *)
+      Ok Sha256_of
   | (Ep_prim.Interval_lower | Ep_prim.Interval_lower_strict),
     [ (field, _); (closed, _) ] -> (
       (* Capability 6: the strict linkage resolves the same range and
