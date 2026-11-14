@@ -1455,18 +1455,29 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                         files. *)
                      ()
                    else if List.length contract.Core.validators = 1 then
-                     (* Lane 96 (R3-N3 option (a) + DEBT row 5): check
-                        refuses exactly the shapes compile refuses for
-                        every validator name — the factory-hint shape
-                        (catalog name, envelope admits) with the hint at
-                        the validator span, and the two row-5 bodies with
-                        the compile code at the construct's span. Every
-                        other parameterized shape keeps pre-flip check
-                        behavior: plans and literal structural shapes still
-                        route, and pinned check-and-evaluate shapes (A3/A4
-                        LET/IF/IN, arithmetic) still check. Multi-validator
+                     (* Lane 96 r3 (Fable review r1 B1): the hint and row-5
+                        refusals fire ONLY where no plan or route owns the
+                        body — exactly where the compile chain has already
+                        refused with the E2401 body message (the chain's
+                        factory-hint substitution in
+                        [Adabasic_canonical_cli] only fires on that exact
+                        refusal). Never select lowering or refusal by
+                        validator NAME: a body owned by
+                        [parameterized_structural_plan],
+                        [parameterized_arithmetic_plan], [structural_ok],
+                        [enrolled_ok], [boolean_ok] or [if_ok] compiles
+                        through that route on every name, so check passes
+                        it on every name. Every other parameterized shape
+                        keeps pre-flip check behavior; multi-validator
                         files keep today's check. *)
-                     if factory_hint then
+                     let owned =
+                       Option.is_some (parameterized_structural_plan inlined)
+                       || Option.is_some (parameterized_arithmetic_plan inlined)
+                       || structural_ok body || enrolled_ok || boolean_ok
+                       || if_ok
+                     in
+                     if owned then ()
+                     else if factory_hint then
                        fail validator.Core.span
                          (factory_hint_message
                             ~validator_name:validator.Core.name)
