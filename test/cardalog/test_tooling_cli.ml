@@ -401,8 +401,11 @@ let test_representative_evidence _ =
        generated name and retire two previously retained-unemitted
        ones: 111/110 -> 113/108.
        Limit removal, 2026-10-14: the paid walk no longer emits the
-       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106. *)
-    assert_source_map_counts json ~mapped:110 ~retained:106;
+       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106.
+       Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list/dup-walk
+       sites are gone from the O1 lowering (BASE reproduces 110/106).
+       Mapped 110 -> 99. Retained 106 -> 99. *)
+    assert_source_map_counts json ~mapped:99 ~retained:99;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -456,8 +459,12 @@ let test_representative_evidence _ =
        plus claim and cancel signer-bound walks) add 21 mapped + 12
        retained-unemitted: 131/128 -> 152/140.
        Limit removal, 2026-10-14: those cap counters are not emitted.
-       Mapped 152 -> 131. Retained 140 -> 128. *)
-    assert_source_map_counts json ~mapped:131 ~retained:128;
+       Mapped 152 -> 131. Retained 140 -> 128.
+       Lane 97 (paid-sum dedup fix, 2026-11-14): the flagship fc05 plan
+       elaborates the same paid-walk sites, so it loses the same
+       seen/dup sites (BASE reproduces 131/128). Mapped 131 -> 120.
+       Retained 128 -> 121. *)
+    assert_source_map_counts json ~mapped:120 ~retained:121;
     assert_unavailable_reason json
   in
   (* Ruling 25: evidence-count fidelity pins the O1 lowering. *)

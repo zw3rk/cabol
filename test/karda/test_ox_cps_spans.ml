@@ -536,25 +536,29 @@ let uplc_origins name term =
   in
   walk None term
 
+(* Lane 97 (paid-sum dedup fix, 2026-11-14): no stable "matches" binder
+   remains. The old binder was never the filter output: label_source_loop
+   had renamed the dup walk's list parameter (lambda-bound at the filter
+   span with three uses) to the language row name. The dedup walk is
+   removed, so no lambda binder at the matches row qualifies for the
+   rename. The filter output itself remains bound (paid_filter_matches
+   continuation parameter at the matches site) and remains mapped under
+   its generated name — pinned by the FC01 live generated-site names
+   and the tooling mapped-site counts. Pin the absence so a reappearing
+   "matches" binder trips. *)
 let test_repeated_use_order_o0_o1_o2_o3 _ =
-  let plan, compiled = compile_fc01_live () in
+  let _plan, compiled = compile_fc01_live () in
   let input = Fc01_live.input compiled in
-  let expected = fc01_matches_loc plan in
-  assert_equal ~msg:"matches has one stable recursive binder" 1
+  assert_equal ~msg:"no stable matches binder remains" 0
     (lambda_binder_count "matches" input.program.body);
   List.iter (fun level ->
     let arts = artifacts_of "FC01 origin composition" (compile_input level input) in
     let uses = uplc_origins "matches" arts.uplc_program.term in
-    assert_equal ~msg:("three retained generated matches uses at " ^ string_of_level level)
-      ~printer:string_of_int 3 (List.length uses);
-    assert_equal ~msg:"each generated filter use owns the checked matches operation"
-      ~printer:(fun locs -> String.concat "; " (List.map string_of_loc locs))
-      [expected; expected; expected] uses;
+    assert_equal ~msg:("no retained matches uses at " ^ string_of_level level)
+      ~printer:string_of_int 0 (List.length uses);
     let decoded = decode_map "FC01 origins" (Option.get arts.source_map_v3) in
-    assert_equal ~msg:"declaration followed by exact UPLC node origins"
-      (v3_coords expected :: List.map v3_coords uses)
+    assert_equal ~msg:"no matches node origins remain" []
       (mapping_coords decoded.named_mappings "matches");
-    List.iter (fun loc -> assert_equal fc01_path loc.Cabol_common.Ast.filename) uses;
     assert_no_fusion_filename "FC01 live" (Option.get arts.source_map_v3)) opt_levels
 
 let test_removed_early_use_keeps_late_origin _ =
@@ -760,7 +764,11 @@ let test_missing_derived_and_explicit_precedence_differential _ =
     assert_bool "uses keep node coordinates, not the declaration fallback"
       (List.for_all (fun loc -> not (loc_equal declaration loc)) uses);
     let decoded = decode_map "explicit declaration" (Option.get arts.source_map_v3) in
-    assert_equal (v3_coords declaration :: List.map v3_coords uses)
+    (* Lane 97: no "matches" node origins exist anymore (see the
+       repeated-use test): the uses check above is vacuous, and the map
+       must carry no "matches" entries at all — no stale renamed-dedup
+       mappings may linger, explicit or otherwise. *)
+    assert_equal ~msg:"no matches node origins remain, explicit or otherwise" []
       (mapping_coords decoded.named_mappings "matches")) opt_levels
 
 let test_no_new_wrapped_cps_helper_unit _ =
