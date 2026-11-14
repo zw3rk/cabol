@@ -174,9 +174,11 @@ type warning = {
 type check_context = {
   warnings : warning list ref;
   ws_static_values : (string, string) Hashtbl.t;
-      (** Uppercase WS/linkage item name -> VALUE string literal, for
-          names whose every declaration agrees on one [OpLiteral]
-          value (LD-C4 B2: statically-known dynamic CALL targets). *)
+      (** Uppercase WORKING-STORAGE item name -> VALUE string literal,
+          for names whose every WS declaration agrees on one
+          [OpLiteral] value (LD-C4 B2: statically-known dynamic CALL
+          targets; LD-C4 B1: linkage/ledger/witness items are bound at
+          run time, so only WS items qualify). *)
   ws_written : (string, unit) Hashtbl.t;
       (** Uppercase names ever written anywhere in PROCEDURE DIVISION
           (LD-C4 B2: a statically-known VALUE is only static when the
@@ -189,10 +191,14 @@ let add_warning (ctx : check_context) loc code message =
 
 (* ── LD-C4 B2: statically-known dynamic CALL targets ────────────────── *)
 
-(** Collect uppercase item name -> VALUE string literal for data items
-    whose every declaration carries the same [OpLiteral] VALUE. Names
-    with no VALUE, a non-literal VALUE, or conflicting literal VALUEs
-    across declarations are excluded (treated as genuinely dynamic). *)
+(** Collect uppercase item name -> VALUE string literal for
+    WORKING-STORAGE items whose every declaration carries the same
+    [OpLiteral] VALUE. Names with no VALUE, a non-literal VALUE, or
+    conflicting literal VALUEs across declarations are excluded
+    (treated as genuinely dynamic). LD-C4 B1: only WORKING-STORAGE is
+    walked — LINKAGE items are bound from the script context and
+    LEDGER/WITNESS-STORAGE items from the ledger, so their VALUE text
+    is never the dispatch value. *)
 let collect_static_values (program : program) : (string, string) Hashtbl.t =
   let tbl : (string, string) Hashtbl.t = Hashtbl.create 16 in
   let excluded : (string, unit) Hashtbl.t = Hashtbl.create 4 in
@@ -222,14 +228,60 @@ let collect_static_values (program : program) : (string, string) Hashtbl.t =
         | ConditionName _ -> ())
       es
   in
-  let data = program.data.node in
-  entries data.working_storage;
-  entries data.ledger_storage;
-  entries data.witness_storage;
-  List.iter
-    (fun (_name, _loc, es) -> entries es)
-    data.linkage_records;
+  entries program.data.node.working_storage;
   tbl
+
+(** LD-C4 B1: storage-sharing relations over uppercase data names.
+    Returns the 88-level condition-name -> parent item map together
+    with the undirected sharing adjacency (REDEFINES partners and
+    group parent/child edges). A write to any member of a connected
+    component writes every member: [SET condition-name TO TRUE/FALSE]
+    writes the parent item, a group MOVE writes every subordinate, and
+    a write through a REDEFINES alias writes the base item (and back).
+    Relations are gathered over every storage section: a SET of an 88
+    writes its parent wherever the parent lives. *)
+let collect_name_relations (program : program) :
+    (string, string) Hashtbl.t * (string, string list) Hashtbl.t =
+  let parents : (string, string) Hashtbl.t = Hashtbl.create 16 in
+  let edges : (string, string list) Hashtbl.t = Hashtbl.create 32 in
+  let link a b =
+    let add x y =
+      match Hashtbl.find_opt edges x with
+      | None -> Hashtbl.add edges x [ y ]
+      | Some ys ->
+          if List.mem y ys then () else Hashtbl.replace edges x (y :: ys)
+    in
+    add a b;
+    add b a
+  in
+  let rec walk owner (es : data_entry node list) =
+    List.iter
+      (fun e ->
+        match e.node with
+        | DataDescription desc ->
+            let key = String.uppercase_ascii desc.name in
+            (match desc.redefines with
+            | Some r -> link key (String.uppercase_ascii r)
+            | None -> ());
+            (match owner with
+            | Some o -> link key o
+            | None -> ());
+            walk (Some key) desc.subordinates
+        | ConditionName cn ->
+            let ck = String.uppercase_ascii cn.cn_name in
+            (match owner with
+            | Some o ->
+                Hashtbl.replace parents ck o;
+                link ck o
+            | None -> ()))
+      es
+  in
+  let data = program.data.node in
+  walk None data.working_storage;
+  walk None data.ledger_storage;
+  walk None data.witness_storage;
+  List.iter (fun (_name, _loc, es) -> walk None es) data.linkage_records;
+  (parents, edges)
 
 (** Base names a write-position operand binds: plain and qualified
     fields and array heads (both ends of a qualification are treated as
@@ -287,6 +339,9 @@ let rec collect_written_stmt (acc : (string, unit) Hashtbl.t)
    | InspectStmt { tallying; _ } -> add tallying
    | InspectReplacingStmt { target; _ } -> add target
    | SetStmt (SetIndex (id, _)) -> add id
+   (* LD-C4 B1: SET of an 88-level writes its parent item; the parent
+      is marked by the [collect_name_relations] post-pass in
+      [collect_written_program], for TO TRUE and TO FALSE alike. *)
    | SetStmt (SetCondition (id, _)) -> add id
    | StringStmt { target; string_pointer; _ } ->
        add target;
@@ -333,7 +388,12 @@ let rec collect_written_stmt (acc : (string, unit) Hashtbl.t)
 
 (** Uppercase names ever written anywhere in PROCEDURE DIVISION. One
     global set for the whole program (not per-paragraph flow): a write
-    on any path disqualifies the static claim. *)
+    on any path disqualifies the static claim. LD-C4 B1: after the
+    direct pass, an 88-level condition name in the set marks its parent
+    item written ([SET ... TO TRUE] and [SET ... TO FALSE] alike), and
+    the set is closed under storage sharing (REDEFINES partners and
+    group parent/child edges both ways), so a write through any alias
+    or container disqualifies every name sharing its storage. *)
 let collect_written_program (program : program) : (string, unit) Hashtbl.t =
   let acc : (string, unit) Hashtbl.t = Hashtbl.create 32 in
   let sentences ss = List.iter (collect_written_stmt acc) ss in
@@ -343,11 +403,37 @@ let collect_written_program (program : program) : (string, unit) Hashtbl.t =
   List.iter
     (fun entry -> List.iter sentences entry.node.entry_sentences)
     program.procedure.node.entry_points;
+  let (cond_parents, sharing) = collect_name_relations program in
+  let members () = Hashtbl.fold (fun k () ks -> k :: ks) acc [] in
+  List.iter
+    (fun k ->
+      match Hashtbl.find_opt cond_parents k with
+      | Some p -> Hashtbl.replace acc p ()
+      | None -> ())
+    (members ());
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter
+      (fun k ->
+        match Hashtbl.find_opt sharing k with
+        | None -> ()
+        | Some ys ->
+            List.iter
+              (fun y ->
+                if not (Hashtbl.mem acc y) then begin
+                  Hashtbl.replace acc y ();
+                  changed := true
+                end)
+              ys)
+      (members ())
+  done;
   acc
 
 (** The statically-known value of a dynamic CALL target, if any: the
-    WS/linkage item's agreed VALUE literal, provided the item is never
-    written. *)
+    WORKING-STORAGE item's agreed VALUE literal, provided the item is
+    never written (directly, through an 88-level SET, or through
+    storage sharing). *)
 let static_call_target_value (ctx : check_context) (id : string) :
     string option =
   let key = String.uppercase_ascii id in
@@ -928,8 +1014,8 @@ let canonical_call_names : string list =
     spelling that still names a known builtin, [None] for canonical
     and unknown spellings. Dynamic CALL targets are resolved through
     this table only when their value is statically known (see
-    [static_call_target_value]): a WS/linkage item with an agreed VALUE
-    literal that is never written is checked like a literal CALL.
+    [static_call_target_value]): a WORKING-STORAGE item with an agreed
+    VALUE literal that is never written is checked like a literal CALL.
     Genuinely runtime-valued targets keep the dynamic dispatch, whose
     retired-alias rows map to the canonical builtin. *)
 let call_alias_table : (string * string) list = [ ("blake2b", "blake2b_256") ]
@@ -1410,8 +1496,9 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
          (named canonical). Unknown names keep today's behaviour
          (Midnight intrinsics, datum-schema family, and truly unknown
          names are diagnosed — or not — downstream). A dynamic target
-         whose value is statically known (a WS/linkage item with an
-         agreed VALUE literal that is never written) is checked like a
+         whose value is statically known (a WORKING-STORAGE item with
+         an agreed VALUE literal that is never written, directly or
+         through an 88-level SET or shared storage) is checked like a
          literal CALL; a genuinely runtime-valued target keeps the
          dynamic dispatch (whose retired-alias rows map to the canonical
          builtin, so no artifact faults). *)
