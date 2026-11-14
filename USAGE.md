@@ -346,6 +346,11 @@ decoding-strictness decision, not a dropped check. Corpus units whose
 translations read a subset of a wider declared record record this in
 their `LIMITATIONS.md`.
   and fails identically with and without the flag.
+- AdaBasic `Ctx` value views: the supported view positions (ordering
+  comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
+  `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
+  views and their positions"); every other position is a located
+  check-time refusal on `check` and `compile` alike.
 - Karda locked route: honours (same D2 note). Canonical, constr,
   narrowing, script-argument: refuse (`KARD-E2840 route ...`).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`

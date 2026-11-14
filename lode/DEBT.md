@@ -1106,6 +1106,17 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    faults at runtime (raw `unBData` and `unIData` on the same value). A
    check-time refusal naming the clash would be friendlier; until then
    the fault is fail-closed, never a wrong verdict.
+5. Parameterized no-CONTEXT SPENDING bodies owned by no plan (review r3
+   Q1; pre-existing on BASE and r2/r3 HEAD, every name including `V`):
+   `PARAMETER X AS Integer` + `REJECT "no"`, and
+   `PARAMETER K AS PaymentKeyHash` +
+   `REQUIRE TRANSACTION_SIGNED_BY(K)` + `REQUIRE 1 = 1` + `ACCEPT`, are
+   check 0 while compile refuses `ABAS-LOWER` + `ABAS-E2401` at the
+   first statement (`basic_purpose_read.ml` assumes the Claim/Cancel/
+   Refund/arithmetic plans and the factory hint own every other
+   parameterized shape). Preferred later fix: check emits the factory
+   hint there, so `adabasic check` never passes a program `compile`
+   refuses for any name.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
