@@ -120,7 +120,7 @@ let shape_e threshold =
    :- predicate(owner/1).\n\
    :- argument(owner/1, 1, payment_key_hash, out).\n\
    :- determinism(owner/1, nondet).\n\
-   owner(pkh('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).\n\
+   owner(pkh('" ^ f1 ^ "')).\n\
    owner(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')).\n\
    owner(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')).\n\
    go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
@@ -300,6 +300,307 @@ let fc03_matrix =
 
 let levels = [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
+(* {2 Lane 94 r2 blocker cells} *)
+
+(* Ledger contexts with outputs and inputs (B2/B3). *)
+let ctx_one_output =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_two_payees =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_duplicate =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_one_input =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_two_distinct_equal_outputs =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 2 [I 1], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_bad_after =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], I 0], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_two_5_6 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 6)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_two_inputs =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_bad_input =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+(* Raw-context runners: compile at both levels, evaluate on the given
+   ledger context string. *)
+let run_cell_raw label source ctx expected =
+  List.iter
+    (fun (level, opt) ->
+      let uplc = compile ?opt ~label:(label ^ "-" ^ level) source in
+      let actual = classify (label ^ "/" ^ level) (eval_arg uplc ctx) in
+      assert_equal ~msg:(label ^ "/" ^ level) expected actual)
+    levels
+
+let run_matrix_raw label source matrix =
+  List.iter
+    (fun (level, opt) ->
+      let uplc = compile ?opt ~label:(label ^ "-" ^ level) source in
+      List.iter
+        (fun (name, ctx, expected) ->
+          let actual =
+            classify (label ^ "/" ^ level ^ "/" ^ name) (eval_arg uplc ctx)
+          in
+          assert_equal ~msg:(label ^ "/" ^ level ^ "/" ^ name) expected actual)
+        matrix)
+    levels
+
+let probe_module name body =
+  ":- module(" ^ name ^ ", [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n" ^ body
+
+let ints_qp =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(p/1).\n\
+   :- argument(p/1, 1, integer, out).\n\
+   :- determinism(p/1, nondet).\n"
+
+let go_count_p_tail test =
+  "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(p(_), N), " ^ test ^ ".\n"
+
+(* B1: count is the number of distinct head tuples over all clauses. *)
+let r2_disj3_reject =
+  probe_module "r2_disj3_reject"
+    (ints_qp ^ "q(1).\nq(2).\np(X) :- q(X).\np(3).\n" ^ go_count_p_tail "N >= 4")
+
+let r2_disj3_exact =
+  probe_module "r2_disj3_exact"
+    (ints_qp ^ "q(1).\nq(2).\np(X) :- q(X).\np(3).\n" ^ go_count_p_tail "N >= 3, N <= 3")
+
+let r2_disj2 =
+  probe_module "r2_disj2"
+    (ints_qp ^ "q(1).\nq(2).\np(X) :- q(X).\np(3).\n" ^ go_count_p_tail "N >= 2, N <= 2")
+
+let r2_proj1_reject =
+  probe_module "r2_proj1_reject"
+    (ints_qp ^ "q(1).\nq(2).\np(7) :- q(_).\n" ^ go_count_p_tail "N >= 2")
+
+let r2_proj1_exact =
+  probe_module "r2_proj1_exact"
+    (ints_qp ^ "q(1).\nq(2).\np(7) :- q(_).\n" ^ go_count_p_tail "N >= 1, N <= 1")
+
+(* B1 runtime-forced variants: int_add is outside the static fragment,
+   so the runtime fold runs (same Set verdicts). *)
+let r2_disj_rt test =
+  probe_module "r2_disj_rt"
+    (ints_qp ^ "q(1).\nq(2).\n\
+     p(X) :- q(X), int_add(X, 0, Y), Y >= X, Y <= X.\n\
+     p(3) :- int_add(3, 0, Z), Z >= 3, Z <= 3.\n"
+    ^ go_count_p_tail test)
+
+let r2_disj_rt_accept = r2_disj_rt "N >= 3, N <= 3"
+let r2_disj_rt_reject = r2_disj_rt "N >= 4"
+
+let r2_proj_rt =
+  probe_module "r2_proj_rt"
+    (ints_qp ^ "q(1).\nq(2).\np(7) :- q(_), int_add(7, 0, Y), Y >= 7, Y <= 7.\n"
+    ^ go_count_p_tail "N >= 1, N <= 1")
+
+(* B1: two signers plus one fact count 3; no signers count 1. *)
+let r2_walk threshold =
+  probe_module ("r2_walk" ^ string_of_int threshold)
+    (":- traversal_bound(tx_signer/2, signatories_of(1)).\n\
+      :- predicate(p/2).\n\
+      :- argument(p/2, 1, tx_info, in).\n\
+      :- argument(p/2, 2, payment_key_hash, out).\n\
+      :- determinism(p/2, nondet).\n\
+      p(T, K) :- tx_signer(T, K).\n\
+      p(_, pkh('" ^ f3 ^ "')).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+      \    count(p(Tx, _), N), N >= "
+    ^ string_of_int threshold ^ ", N <= " ^ string_of_int threshold ^ ".\n")
+
+(* B2: ledger counts accept valid contexts at both levels. *)
+let r2_output_count1 =
+  probe_module "r2_output_count1"
+    "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    count(tx_output(_, _), N), N >= 1.\n"
+
+let r2_outputs_count =
+  probe_module "r2_outputs_count"
+    "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    count(tx_output(_, _), N), N >= 2.\n"
+
+let r2_input_count1 =
+  probe_module "r2_input_count1"
+    "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    count(tx_input_value(_, _, _, _), N), N >= 1.\n"
+
+(* B3: sums are over distinct bindings. *)
+let r2_sum_items test =
+  probe_module "r2_sum_items"
+    (ints_qp ^ "item(1, 5).\nitem(2, 5).\n\
+     go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    sum(item(_, A), A, N), " ^ test ^ ".\n")
+
+let r2_sum_paid test =
+  probe_module "r2_sum_paid"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+     \    sum(tx_output(pkh('" ^ f1 ^ "'), A), A, N), " ^ test ^ ".\n")
+
+let r2_sum_outputs test =
+  probe_module "r2_sum_outputs"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+     \    sum(tx_output(_, A), A, N), " ^ test ^ ".\n")
+
+(* B5: negation is existence; stress_d1 keeps BASE cost. *)
+let r2_not_disjunction =
+  probe_module "r2_not_disjunction"
+    (":- predicate(q/1).\n\
+      :- argument(q/1, 1, integer, out).\n\
+      :- determinism(q/1, nondet).\n\
+      :- predicate(p/1).\n\
+      :- argument(p/1, 1, integer, in).\n\
+      :- determinism(p/1, nondet).\n\
+      q(1).\nq(2).\np(X) :- q(X).\np(3).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(p(4)).\n")
+
+(* B4: stress shapes finish and accept (sizes are tabulated in the
+   report; the 6-clause shape must build). *)
+let choice12 =
+  ":- predicate(choice/1).\n\
+   :- argument(choice/1, 1, integer, out).\n\
+   :- determinism(choice/1, nondet).\n\
+   choice(1).\nchoice(2).\n"
+
+let product_decl arity =
+  ":- predicate(product/" ^ string_of_int arity ^ ").\n"
+  ^ String.concat ""
+      (List.init arity (fun i ->
+           ":- argument(product/" ^ string_of_int arity ^ ", " ^ string_of_int (i + 1)
+           ^ ", integer, out).\n"))
+  ^ ":- determinism(product/" ^ string_of_int arity ^ ", nondet).\n"
+
+let r2_stress_d1 =
+  probe_module "r2_stress_d1"
+    (choice12 ^ product_decl 1 ^ "product(X0) :- choice(X0).\n\
+     go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    count(product(_), N), N >= 2.\n")
+
+let r2_stress_d7 =
+  probe_module "r2_stress_d7"
+    (choice12 ^ product_decl 7
+    ^ "product(X0, X1, X2, X3, X4, X5, X6) :- choice(X0), choice(X1), choice(X2), \
+       choice(X3), choice(X4), choice(X5), choice(X6).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+      \    count(product(_, _, _, _, _, _, _), N), N >= 128.\n")
+
+let r2_stress_n6 =
+  probe_module "r2_stress_n6"
+    ("choice(1).\nchoice(2).\nchoice(3).\nchoice(4).\nchoice(5).\nchoice(6).\n"
+    ^ product_decl 3 ^ "product(X, Y, Z) :- choice(X), choice(Y), choice(Z).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+      \    count(product(_, _, _), N), N >= 216.\n")
+
+let r2_rstress_d7 =
+  probe_module "r2_rstress_d7"
+    (choice12 ^ product_decl 7
+    ^ "product(X0, X1, X2, X3, X4, X5, X6) :- choice(X0), int_add(X0, 0, Y0), \
+       Y0 >= X0, Y0 <= X0, choice(X1), choice(X2), choice(X3), choice(X4), \
+       choice(X5), choice(X6).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+      \    count(product(_, _, _, _, _, _, _), N), N >= 128.\n")
+
+(* Signer contexts mirroring review more.py (K=f1, K2=f2), with literal
+   elements so malformed tails are expressible. *)
+let sig_ctx elts =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], "
+  ^ "Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], "
+  ^ "List [" ^ String.concat ", " elts ^ "], Map [], Map [], B "
+  ^ "#7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], "
+  ^ "Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 "
+  ^ "[Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let bh key = "B #" ^ key
+let sig_empty = sig_ctx []
+let sig_one = sig_ctx [ bh f1 ]
+let sig_two = sig_ctx [ bh f1; bh f2 ]
+let sig_dup = sig_ctx [ bh f1; bh f1 ]
+let sig_bad = sig_ctx [ bh f1; "I 0" ]
+let sig_bad_dup = sig_ctx [ bh f1; bh f1; "I 0" ]
+let sig_two_dup = sig_ctx [ bh f1; bh f1; bh f2 ]
+let sig_two_dup_bad = sig_ctx [ bh f1; bh f1; bh f2; "I 0" ]
+let sig_two_bad_dup = sig_ctx [ bh f1; bh f2; "I 0"; bh f1 ]
+
+(* Walk counts: empty->1, one->2, two->3, dup->2; malformed tails fail closed. *)
+let walk_matrix threshold =
+  let at count = if count = threshold then Accept else Reject in
+  [ ("empty", sig_empty, at 1);
+    ("one", sig_one, at 2);
+    ("two", sig_two, at 3);
+    ("dup", sig_dup, at 2);
+    ("bad", sig_bad, Reject);
+    ("bad-dup", sig_bad_dup, Reject) ]
+
+let r2_walk1 = r2_walk 1
+let r2_walk2 = r2_walk 2
+let r2_walk3 = r2_walk 3
+let r2_walk4 = r2_walk 4
+
+let r2_outputs_count_matrix =
+  [ ("one", ctx_one_output, Reject);
+    ("two", ctx_two_payees, Accept);
+    ("duplicate", ctx_duplicate, Reject) ]
+
+let r2_output_count1_matrix =
+  [ ("empty", sig_empty, Reject);
+    ("one", ctx_one_output, Accept);
+    ("two", ctx_two_payees, Accept);
+    ("samepay-different-datum", ctx_two_distinct_equal_outputs, Accept);
+    ("bad-after", ctx_bad_after, Reject) ]
+
+let r2_input_count1_matrix =
+  [ ("empty", sig_empty, Reject);
+    ("one", ctx_one_input, Accept);
+    ("two", ctx_two_inputs, Accept);
+    ("bad", ctx_bad_input, Reject) ]
+
+let r2_sum_items10 = r2_sum_items "N >= 10"
+let r2_sum_items11 = r2_sum_items "N >= 11"
+let r2_sum_paid10 = r2_sum_paid "N >= 10"
+
+(* Review locked_paid_sum matrix (K=f1): same payee 5+5=10 accepts,
+   byte-identical outputs collapse to 5, other-payee value ignored. *)
+let r2_sum_paid10_matrix =
+  [ ("empty", sig_empty, Reject);
+    ("one", ctx_one_output, Reject);
+    ("two-samepay", ctx_two_distinct_equal_outputs, Accept);
+    ("two-identical", ctx_duplicate, Reject);
+    ("two-diffpay", ctx_two_payees, Reject);
+    ("two-5-6", ctx_two_5_6, Accept) ]
+
+let r2_sum_outputs10 = r2_sum_outputs "N >= 10"
+let r2_sum_outputs5 = r2_sum_outputs "N >= 5"
+
+let r2_outputs_sum_matrix =
+  [ ("one", ctx_one_output, Reject);
+    ("two", ctx_two_payees, Accept);
+    ("duplicate", ctx_duplicate, Reject) ]
+
+(* Direct signer walk: duplicates collapse, malformed tails fail closed. *)
+let r2_signer_validation =
+  probe_module "r2_signer_validation"
+    (":- traversal_bound(tx_signer/2, signatories_of(1)).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_signer(Tx, _), N), N >= 2.\n")
+
+let r2_signer_validation_matrix =
+  [ ("two", sig_two, Accept);
+    ("two-dup", sig_two_dup, Accept);
+    ("two-dup-bad", sig_two_dup_bad, Reject);
+    ("two-bad-dup", sig_two_bad_dup, Reject) ]
+
 let check_matrix label uplc matrix =
   List.iter
     (fun (name, sigs, expected) ->
@@ -365,4 +666,58 @@ let () =
                      classify "shape-s/tag-2" (eval_arg uplc (context_of_sigs [ k1 ]))
                    in
                    assert_equal Reject actual) ])
-             levels))
+             levels
+         @ [ ("r2/disjunction-three/reject-4") >:: (fun _ ->
+               run_cell_raw "r2-disjunction-three-reject-4" r2_disj3_reject (context_of_sigs []) Reject);
+             ("r2/disjunction-three/exact-3") >:: (fun _ ->
+               run_cell_raw "r2-disjunction-three-exact-3" r2_disj3_exact (context_of_sigs []) Accept);
+             ("r2/disjunction-two/reject-3") >:: (fun _ ->
+               run_cell_raw "r2-disjunction-two-reject-3" r2_disj2 (context_of_sigs []) Reject);
+             ("r2/disjunction-two-runtime/accept-3") >:: (fun _ ->
+               run_cell_raw "r2-disjunction-two-runtime-accept-3" r2_disj_rt_accept (context_of_sigs []) Accept);
+             ("r2/disjunction-two-runtime/reject-4") >:: (fun _ ->
+               run_cell_raw "r2-disjunction-two-runtime-reject-4" r2_disj_rt_reject (context_of_sigs []) Reject);
+             ("r2/projection/reject-2") >:: (fun _ ->
+               run_cell_raw "r2-projection-reject-2" r2_proj1_reject (context_of_sigs []) Reject);
+             ("r2/projection/exact-1") >:: (fun _ ->
+               run_cell_raw "r2-projection-exact-1" r2_proj1_exact (context_of_sigs []) Accept);
+             ("r2/projection-runtime/accept-1") >:: (fun _ ->
+               run_cell_raw "r2-projection-runtime-accept-1" r2_proj_rt (context_of_sigs []) Accept);
+             ("r2/walk-disjunction-1/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-walk-disjunction-1" r2_walk1 (walk_matrix 1));
+             ("r2/walk-disjunction-2/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-walk-disjunction-2" r2_walk2 (walk_matrix 2));
+             ("r2/walk-disjunction-3/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-walk-disjunction-3" r2_walk3 (walk_matrix 3));
+             ("r2/walk-disjunction-4/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-walk-disjunction-4" r2_walk4 (walk_matrix 4));
+             ("r2/signer-validation/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-signer-validation" r2_signer_validation r2_signer_validation_matrix);
+             ("r2/output-count1/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-output-count1" r2_output_count1 r2_output_count1_matrix);
+             ("r2/outputs-count/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-outputs-count" r2_outputs_count r2_outputs_count_matrix);
+             ("r2/input-count1/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-input-count1" r2_input_count1 r2_input_count1_matrix);
+             ("r2/sum-items/accept-10") >:: (fun _ ->
+               run_cell_raw "r2-sum-items-accept-10" r2_sum_items10 (context_of_sigs []) Accept);
+             ("r2/sum-items/reject-11") >:: (fun _ ->
+               run_cell_raw "r2-sum-items-reject-11" r2_sum_items11 (context_of_sigs []) Reject);
+             ("r2/sum-paid-10/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-sum-paid-10" r2_sum_paid10 r2_sum_paid10_matrix);
+             ("r2/sum-outputs/matrix") >:: (fun _ ->
+               run_matrix_raw "r2-sum-outputs" r2_sum_outputs10 r2_outputs_sum_matrix);
+             ("r2/sum-identical/reject-10") >:: (fun _ ->
+               run_cell_raw "r2-sum-identical-reject-10" r2_sum_outputs10 ctx_duplicate Reject);
+             ("r2/sum-identical/accept-5") >:: (fun _ ->
+               run_cell_raw "r2-sum-identical-accept-5" r2_sum_outputs5 ctx_duplicate Accept);
+             ("r2/not-disjunction/accepts") >:: (fun _ ->
+               run_cell_raw "r2-not-disjunction-accepts" r2_not_disjunction (context_of_sigs []) Accept);
+             ("r2/stress-d1/accepts") >:: (fun _ ->
+               run_cell_raw "r2-stress-d1-accepts" r2_stress_d1 (context_of_sigs []) Accept);
+             ("r2/stress-d7/accepts") >:: (fun _ ->
+               run_cell_raw "r2-stress-d7-accepts" r2_stress_d7 (context_of_sigs []) Accept);
+             ("r2/stress-n6/accepts") >:: (fun _ ->
+               run_cell_raw "r2-stress-n6-accepts" r2_stress_n6 (context_of_sigs []) Accept);
+             ("r2/stress-rstress-d7/accepts") >:: (fun _ ->
+               run_cell_raw "r2-stress-rstress-d7-accepts" r2_rstress_d7 (context_of_sigs []) Accept) ]))
