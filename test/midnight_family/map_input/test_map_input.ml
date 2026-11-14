@@ -326,6 +326,39 @@ let test_field_data_insert_roundtrip () =
   check (List.length contract.entries = 1) "Field insert must have a single entry";
   let entry = List.hd contract.entries in
   check (entry.result_type = I.Unit) "Map<Bytes32, Field> entry must return Unit";
+  let rec strip_aux = function
+    | `Assoc fields ->
+        `Assoc (List.filter_map (fun (k, v) ->
+          if k = "frontendProvenance" || k = "sourceMapSpans" then None
+          else Some (k, strip_aux v)) fields)
+    | `List xs -> `List (List.map strip_aux xs)
+    | x -> x in
+  let strip_provenance = strip_aux in
+  let prepared_default = match Cabol_midnight.Product_service.prepare_map input with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("Field insert default preparation failed: " ^
+        String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  let lowered_default = Cabol_midnight.Product_service.ir prepared_default in
+  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_data_insert/contract.midnight-exec.json.golden" in
+  check (Cabol_midnight.Exec_ir_emit.to_yojson lowered_default = expected_exec)
+    "typed CABOL Field route changed the established execution shape";
+  let native_of ~ir_major ir =
+    Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 ~ir_major ir in
+  check (native_of ~ir_major:2 lowered_default = native_of ~ir_major:2 ir)
+    "typed CABOL Field lowering changed the official native IR candidate";
+  check (native_of ~ir_major:3 lowered_default = native_of ~ir_major:3 ir)
+    "typed CABOL Field lowering changed the official native IR candidate for ir_major 3";
+  let legacy_prepared = match Cabol_midnight.Product_service.prepare_legacy ir with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("Field legacy preparation failed: " ^
+        String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  (* The typed route synthesizes ExitCircuit from the entry span, while the
+     legacy route retains the original EXIT-CIRCUIT statement span; sourceMapSpans
+     is therefore excluded from this parity check alongside frontendProvenance. *)
+  let abi_stripped = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared_default)) in
+  let abi_leg = strip_provenance (Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text legacy_prepared)) in
+  check (abi_stripped = abi_leg)
+    "typed Field lowering changed source-derived ABI metadata beyond added provenance";
   List.iter (fun ir_major ->
     let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major input with
       | Ok prepared -> prepared
@@ -407,6 +440,30 @@ let test_field_rejects_adjust_and_uint64 () =
    | Error _ -> ()
    | Ok _ -> fail "Field insert with Uint64 value was admitted")
 
+let test_field_adapter_malformed_outside_subset () =
+  let module M = Cabol_midnight.Midnight_ir in
+  let filename = "test/golden/midnight/map_data_insert/map_data_insert.cabol" in
+  let base = parse_ir ~filename ~source:(read_file filename) () in
+  let as_outside label ir =
+    match Cabol_midnight.Cabol_map_adapter.of_ir
+        ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+    | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+    | _ -> fail ("malformed Field IR admitted: " ^ label) in
+  let circuit = List.hd base.M.circuits in
+  let one_arg = { circuit with M.public_args = [List.hd circuit.M.public_args] } in
+  as_outside "wrong argument count" { base with M.circuits = [one_arg] };
+  let uint64_value =
+    List.map (fun (d : M.declaration) ->
+      if d.M.value_type.M.compact_type = "Field" then
+        { d with M.value_type = { d.M.value_type with M.compact_type = "Uint<64>"; M.usage = None } }
+      else d) base.M.declarations in
+  as_outside "Uint64 value argument" { base with M.declarations = uint64_value };
+  let ret = M.Return
+    { value = { M.source = ""; compact = ""; compact_checked = "" };
+      value_type = "[]"; loc = circuit.M.loc } in
+  let with_read = { circuit with M.body = circuit.M.body @ [ret] } in
+  as_outside "read in body" { base with M.circuits = [with_read] }
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_authentic_cabol_roundtrip ();
@@ -419,4 +476,5 @@ let () =
   test_accounting_source_checked_roundtrip ();
   test_adjustment_rejects_unbound_or_wrong_key_amount ();
   test_field_data_insert_roundtrip ();
-  test_field_rejects_adjust_and_uint64 ()
+  test_field_rejects_adjust_and_uint64 ();
+  test_field_adapter_malformed_outside_subset ()

@@ -291,7 +291,7 @@ let check (program : S.program) =
                   None
             end
         | S.Apply { module_name; combinator; args; span = tail_span }
-          when module_name = "MidnightV1" && combinator = "disclosedInsert" ->
+          when module_name = "MidnightV1" && combinator = "disclosedInsert" && !is_field_ledger ->
             if List.length params <> 2 then begin
               fail lambda.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                 ("Lambda " ^ lambda.S.name ^ " must take exactly a key and a value parameter");
@@ -341,7 +341,7 @@ let check (program : S.program) =
                   None
             end
         | S.Apply { module_name; combinator; span = tail_span; _ }
-          when module_name = "MidnightV1" && combinator = "insert" ->
+          when module_name = "MidnightV1" && combinator = "insert" && !is_field_ledger ->
             fail tail_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
               "Standalone Field inserts use disclosedInsert";
             None
@@ -534,11 +534,9 @@ let check (program : S.program) =
                                         let action = match resolved_lambda.kind with
                                           | Store -> [M.Insert_disclosed { map = map_id; key; value;
                                               span = action_span }]
-                                          | StoreUnit -> [M.Insert_disclosed { map = map_id; key; value;
-                                              span = action_span }]
                                           | Adjust operation -> [M.Adjust_disclosed { map = map_id; key;
                                               amount = value; operation; span = action_span }]
-                                          | Read -> [] in
+                                          | _ -> [] in
                                         action @
                                           [M.Return_uint64 { value = M.Map_read { map = map_id;
                                             key = M.Reference

@@ -166,6 +166,27 @@ ENTRY-POINT UPDATE-REGISTRY USING PAYLOAD ACCOUNT-KEY.
 END CONTRACT MAP-DATA-INSERT.
 |}
 
+let map_raw_data_twice = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-DATA-TWICE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT UPDATE-REGISTRY USING PAYLOAD ACCOUNT-KEY.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT MAP-DATA-TWICE.
+|}
+
 let assert_refused contents =
   match check_contents contents with
   | Error e ->
@@ -441,7 +462,32 @@ let tests =
     "raw-data map still refuses with flag off and on" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_raw_data))
-          [ ""; "1"; "0" ]);
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_raw_data;
+            let _, abi, exec = lower_abi_exec map_raw_data in
+            (match policy_result abi exec with
+            | Ok (_, Some cap) ->
+                let open Yojson.Safe.Util in
+                assert_equal (`String "c1-map-bytes32-field-v1") (member "id" cap)
+            | _ -> assert_failure "Field capability missing"));
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused map_raw_data_twice))
+          [ ""; "0"; "1" ];
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_raw_data in
+            (match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec with
+            | Ok _ -> ()
+            | Error e -> assert_failure ("field audit refused enrolled map: " ^ e.detail));
+            let stale_exec = match exec with
+              | `Assoc fields ->
+                  `Assoc (List.map (fun (k, v) ->
+                    if k = "contract" then (k, `String "STALE-CONTRACT") else (k, v)) fields)
+              | _ -> assert_failure "exec is not an object" in
+            (match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec:stale_exec with
+            | Ok _ -> assert_failure "stale conflicting metadata admitted by field audit"
+            | Error _ -> ())));
+
     "non-canonical flag values stay fail-closed for C1" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_insert_read))

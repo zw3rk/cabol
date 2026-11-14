@@ -98,13 +98,19 @@ let rec value typ j =
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
+let enrolled_field_map_compact = "Map<Bytes<32>, Field>"
+let enrolled_field_map_key = "Bytes<32>"
+let enrolled_field_map_value = "Field"
 let is_map_compact text =
   String.length text > 4 && String.sub text 0 4 = "Map<"
 let map_initial = function
   | `Assoc [ ("kind", `String "map-initial") ] -> ()
   | _ -> fail "Map cells require the empty-map constructor initial"
 
-let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
+let[@warning "-16"] validate_inner ~map_audit ~map_rmw ?(field_map_audit=false) ~abi ~exec = try
+  let active_map_compact = if field_map_audit then enrolled_field_map_compact else enrolled_map_compact in
+  let active_map_key = if field_map_audit then enrolled_field_map_key else enrolled_map_key in
+  let active_map_value = if field_map_audit then enrolled_field_map_value else enrolled_map_value in
   json_safe abi; json_safe exec;
   same (ss "format" abi) "cabol-midnight-abi"; same (nn "version" abi) 1;
   same (nn "abiSchemaVersion" abi) 3;
@@ -124,7 +130,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
     let id=ss "id" d and ccompact=ss "compactType" d in
     let typ =
       if vector_element_type ccompact <> None then ccompact
-      else if map_audit && ccompact = enrolled_map_compact then ccompact
+      else if map_audit && ccompact = active_map_compact then ccompact
       else if map_audit && is_map_compact ccompact then fail "Map shape is outside the enrolled audit subset"
       else scalar ccompact in
     name id;
@@ -140,7 +146,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
        pending_vectors := (id,d) :: !pending_vectors
      | "map" ->
        if not map_audit then fail "Unsupported descriptor";
-       same ccompact enrolled_map_compact;
+       same ccompact active_map_compact;
        List.iter(fun k->match opt k d with None|Some `Null->()|_->fail "Map descriptor carries scalar fields") ["bits";"max";"length"];
        pending_maps:=(id,d)::!pending_maps
      | _ -> fail "Unsupported descriptor"); id,typ) descriptors in
@@ -155,7 +161,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
         same (descriptor rid) expected
       | _ -> fail "Map descriptor is missing its key/value reference" in
     ignore id;
-    ref_type "key" enrolled_map_key; ref_type "value" enrolled_map_value) !pending_maps;
+    ref_type "key" active_map_key; ref_type "value" active_map_value) !pending_maps;
   List.iter(fun (id,d)->
     ignore id;
     let element = match opt "element" d with
@@ -167,34 +173,45 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
     same (ss "kind" (List.find(fun row->ss "id" row=ss "descriptor" element) descriptors)) (vector_kind element_type)
     ) !pending_vectors;
   let map_boundary j =
-    same (ss "compactType" j) enrolled_map_compact;
+    same (ss "compactType" j) active_map_compact;
     same (ss "boundaryKind" j) "map";
     List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Composite boundary unsupported") ["occursCount";"vectorElementType"];
     List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Map boundary carries scalar width") ["exactByteLength";"byteLengthPolicy";"minimumInteger"];
     (match opt "mapOf" j with
      | Some (`Assoc kv) ->
        (match List.assoc_opt "key_type" kv with Some (`String "BYTESTRING")->()|_->fail "Map declaration key is not BYTESTRING");
-       (match List.assoc_opt "value_type" kv with Some (`String "INTEGER")->()|_->fail "Map declaration value is not INTEGER")
+       if field_map_audit then
+         (match List.assoc_opt "value_type" kv with Some (`String "DATA")->()|_->fail "Map declaration value is not DATA")
+       else
+         (match List.assoc_opt "value_type" kv with Some (`String "INTEGER")->()|_->fail "Map declaration value is not INTEGER")
      | _ -> fail "Map boundary is missing its map declaration");
     (match opt "mapBoundary" j with
      | Some (`Assoc kv) ->
        let key_j = match List.assoc_opt "key" kv with Some (`Assoc pkv)->`Assoc pkv|_->fail "Map boundary is missing its key boundary" in
        let value_j = match List.assoc_opt "value" kv with Some (`Assoc pkv)->`Assoc pkv|_->fail "Map boundary is missing its value boundary" in
-       same (ss "compactType" key_j) enrolled_map_key;
+       same (ss "compactType" key_j) active_map_key;
        same (ss "boundaryKind" key_j) "bytes";
        same (get "exactByteLength" key_j) (`Int 32);
        same (ss "byteLengthPolicy" key_j) "exact";
        (match opt "mapType" key_j with Some (`String "BYTESTRING")->()|_->fail "Map key is not BYTESTRING");
-       same (ss "compactType" value_j) enrolled_map_value;
-       same (ss "boundaryKind" value_j) "uint";
-       same (get "minimumInteger" value_j) (`Int 0);
-       (match opt "exactByteLength" value_j with None|Some `Null->()|_->fail "Map value carries byte width");
-       (match opt "byteLengthPolicy" value_j with None|Some `Null->()|_->fail "Map value carries byte policy");
-       (match opt "mapType" value_j with Some (`String "INTEGER")->()|_->fail "Map value is not INTEGER")
+       if field_map_audit then (
+         same (ss "compactType" value_j) active_map_value;
+         same (ss "boundaryKind" value_j) "field";
+         (match opt "mapType" value_j with Some (`String "DATA")->()|_->fail "Map value is not DATA");
+         (match opt "fieldPayloadKind" value_j with Some (`String "raw-data")->()|_->fail "Field map value payload is not raw-data");
+         (match opt "fieldPayloadShape" value_j with Some (`String "non-empty-data-payload")->()|_->fail "Field map value payload shape is not non-empty-data-payload");
+         List.iter(fun k->match opt k value_j with None|Some `Null->()|_->fail "Field map value carries a scalar width") ["fieldRangePolicy";"fieldMinimumInteger";"fieldMaximumInteger";"fieldModulus";"exactByteLength";"byteLengthPolicy";"minimumInteger"]
+       ) else (
+         same (ss "compactType" value_j) active_map_value;
+         same (ss "boundaryKind" value_j) "uint";
+         same (get "minimumInteger" value_j) (`Int 0);
+         (match opt "exactByteLength" value_j with None|Some `Null->()|_->fail "Map value carries byte width");
+         (match opt "byteLengthPolicy" value_j with None|Some `Null->()|_->fail "Map value carries byte policy");
+         (match opt "mapType" value_j with Some (`String "INTEGER")->()|_->fail "Map value is not INTEGER"))
      | _ -> fail "Map boundary is missing its key/value boundary");
-    enrolled_map_compact in
+    active_map_compact in
   let check_boundary ?(allow_vector=false) j =
-    if map_audit && ss "compactType" j = enrolled_map_compact then map_boundary j
+    if map_audit && ss "compactType" j = active_map_compact then map_boundary j
     else if vector_element_type (ss "compactType" j) <> None then (
       if not allow_vector then fail "Vector boundary is outside the enrolled subset";
       let typ = ss "compactType" j in
@@ -208,7 +225,11 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
       typ)
     else
     let typ=scalar(ss "compactType" j) in
-    if typ="Field" && (opt "fieldPayloadKind" j=Some(`String "raw-data") || opt "usage" j=Some(`String "DATA")) then fail "Raw data Field boundaries are unsupported";
+    if typ="Field" && (opt "fieldPayloadKind" j=Some(`String "raw-data") || opt "usage" j=Some(`String "DATA")) then (
+      if field_map_audit then (
+        (match opt "fieldPayloadShape" j with Some (`String "non-empty-data-payload")->()|_->fail "Field payload shape is outside the enrolled audit subset");
+        List.iter(fun k->match opt k j with None|Some `Null->()|_->fail "Field range policy is outside the enrolled audit subset") ["fieldRangePolicy";"fieldMinimumInteger";"fieldMaximumInteger";"fieldModulus"])
+      else fail "Raw data Field boundaries are unsupported");
     if String.starts_with ~prefix:"Bytes<" typ then (
       let width=int_of_string(String.sub typ 6(String.length typ-7)) in
       same(get "exactByteLength" j)(`Int width);
@@ -227,7 +248,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
   if List.length cells>256 then fail "Ledger exceeds the installed cell index type";
   if cells<>[] then same(descriptor "dcell") "Uint<8>";
   List.iteri(fun index c->same (nn "index" c) index; let typ=dtype c in
-    if map_audit && typ=enrolled_map_compact then map_initial (get "initial" c) else value typ (get "initial" c)) cells;
+    if map_audit && typ=active_map_compact then map_initial (get "initial" c) else value typ (get "initial" c)) cells;
   let ledger=List.filter(fun j->ss "storage" j="ledger") storage in
   same (List.map(ss "compactName") ledger) (List.map(ss "compactName") cells);
   List.iter2(fun a c->same (ss "compactType" a) (dtype c);same (ss "sourceName" a) (ss "name" c)) ledger cells;
@@ -254,7 +275,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
     let wiretypes=List.map(fun w->let id=ss "id" w and t=dtype w in
       name id;same(ss "type" w) t;
       (match get "constant" w with `Null->()|j->
-        if map_audit && t=enrolled_map_compact then fail "Map wires carry no constant" else value t j);id,t) wires in
+        if map_audit && t=active_map_compact then fail "Map wires carry no constant" else value t j);id,t) wires in
     let wt id=match List.assoc_opt id wiretypes with Some t->t|None->fail "Unknown execution wire" in
     let ref_type j=wt(ss "wire" j) in
     let vector_length wire_id =
@@ -272,7 +293,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
     List.iteri(fun i p->same(nn "order" p)i;let a=List.nth args i in
       same(ss "compactName" p)(ss "compactName" a);same(ss "name" p)(ss "sourceName" a);
       same(dtype p)(check_boundary ~allow_vector:true a);same(dtype p)(wt(ss "wire" p));
-      if map_audit && dtype p=enrolled_map_compact then fail "Map public inputs are outside the enrolled audit subset";
+      if map_audit && dtype p=active_map_compact then fail "Map public inputs are outside the enrolled audit subset";
       let wire=List.find(fun w->ss "id" w=ss "wire" p)wires in
       same(get "role" wire)(`String "public-input");same(get "constant" wire)`Null) public;
     same (List.map (ss "compactName") (ls "publicInputs" boundary)) (List.map (ss "compactName") public);
@@ -325,7 +346,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
          | None -> fail "Dynamic vector indexing is outside the enrolled subset");
         element
       | "binary-op" -> let l=ref_type(get "left" e) and r=ref_type(get "right" e) in same l r;
-        if map_audit && (l=enrolled_map_compact || r=enrolled_map_compact) then fail "Map values never flow through scalar operators";
+        if map_audit && (l=active_map_compact || r=active_map_compact) then fail "Map values never flow through scalar operators";
         (match (match opt "operatorKind" e with
           | None|Some `Null->ss "operator" e
           | Some (`String s)->s
@@ -339,9 +360,9 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
          | _->fail "Unsupported binary operator")
       | "unary-op" ->same(ss "operator" e) "!";same(ref_type(get "operand" e)) "Boolean";"Boolean"
       | "conditional" ->same(ref_type(get "condition" e)) "Boolean";let t=ref_type(get "then" e) in same t(ref_type(get "else" e));
-        if map_audit && t=enrolled_map_compact then fail "Map values never flow through conditionals";t
+        if map_audit && t=active_map_compact then fail "Map values never flow through conditionals";t
       | "persistent-hash" ->List.iter(fun p->same(dtype p)(ref_type p)) (ls "inputs" e);
-        List.iter(fun p->if map_audit && ref_type p=enrolled_map_compact then fail "Map values never flow through hashing") (ls "inputs" e);"Bytes<32>"
+        List.iter(fun p->if map_audit && ref_type p=active_map_compact then fail "Map values never flow through hashing") (ls "inputs" e);"Bytes<32>"
       | _->fail "Unsupported expression"
     and steps body = List.iter(fun s->match ss "step" s with
       | "eval" -> let t=expression(get "expr" s) and dest=wt(ss "into" s) in
@@ -353,7 +374,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
       | "query-read"|"query-write" as op -> query:=true; let i=nn "cell" s in
         if i<0 || i>=List.length cells then fail "Unknown ledger cell";
         let scalar_type = dtype s in
-        if scalar_type = enrolled_map_compact || is_map_compact scalar_type then
+        if scalar_type = active_map_compact || is_map_compact scalar_type then
           fail "Scalar ledger codecs cannot carry map state";
         same scalar_type (dtype(List.nth cells i));same scalar_type (wt(ss (if op="query-read" then "into" else "valueWire") s))
       | "query-map-read"|"query-map-insert" as op ->
@@ -361,11 +382,13 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
         query:=true; let i=nn "cell" s in
         if i<0 || i>=List.length cells then fail "Unknown ledger cell";
         same (ss "descriptor" s) (ss "descriptor" (List.nth cells i));
-        same (dtype s) enrolled_map_compact;
-        same (wt (ss "keyWire" s)) enrolled_map_key;
-        if op="query-map-read" then same (wt (ss "into" s)) enrolled_map_value
+        same (dtype s) active_map_compact;
+        same (wt (ss "keyWire" s)) active_map_key;
+        if op="query-map-read" then (
+          if field_map_audit then fail "Field map audit admits only standalone disclosed inserts";
+          same (wt (ss "into" s)) active_map_value)
         else (
-          same (wt (ss "valueWire" s)) enrolled_map_value;
+          same (wt (ss "valueWire" s)) active_map_value;
           (match get "disclosure" s with `Bool true->()|_->fail "Map insert requires disclosure=true");
           match opt "mapWrite" s with
           | Some (`Assoc kv) ->
@@ -379,10 +402,10 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
         same(descriptor(ss "returnDescriptor" s))(ss "returnType" w);same(wt(ss "into" s))(ss "returnType" w);
         let actual=ls "args" s and expected=ls "arguments" w in same(List.length actual)(List.length expected);
         List.iter2(fun a b->let t=ref_type a in
-          if map_audit && t=enrolled_map_compact then fail "Map values never flow through witnesses";same t(check_boundary b)) actual expected
+          if map_audit && t=active_map_compact then fail "Map values never flow through witnesses";same t(check_boundary b)) actual expected
       | "if" ->same(wt(ss "conditionWire" s)) "Boolean";steps(ls "then" s);steps(ls "else" s)
       | "assign" ->same(wt(ss "targetWire" s))(wt(ss "valueWire" s));
-        if map_audit && wt(ss "targetWire" s)=enrolled_map_compact then fail "Map cells move only through map operations";
+        if map_audit && wt(ss "targetWire" s)=active_map_compact then fail "Map cells move only through map operations";
         (match get "disclosure" s with `Bool _->()|_->fail "Invalid disclosure flag")
       | "return" ->(match get "wire" s with `Null->same return_type "[]"|`String w->same(wt w)return_type|_->fail "Invalid return wire");
         (match opt "descriptor" s with None|Some `Null->()|Some id->same(descriptor(str id))return_type)
@@ -400,7 +423,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
       | `List xs->List.iter(read_refs bound)xs|_->() in
     let ledger_map_wire id =
       map_audit
-      && List.assoc_opt id wiretypes = Some enrolled_map_compact
+      && List.assoc_opt id wiretypes = Some active_map_compact
       && (match List.find_opt(fun w->ss "id" w=id) wires with
           | Some w -> get "role" w = `String "ledger"
           | None -> false) in
@@ -448,6 +471,7 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
 with Invalid detail -> Error {code="executor-invalid";detail}
    | Invalid_argument _ | Failure _ -> Error {code="executor-invalid";detail="Invalid scalar metadata"}
 
-let validate ~abi ~exec = validate_inner ~map_audit:false ~map_rmw:false ~abi ~exec
-let validate_map_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:false ~abi ~exec
-let validate_map_rmw_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:true ~abi ~exec
+let validate ~abi ~exec = validate_inner ~map_audit:false ~map_rmw:false ~field_map_audit:false ~abi ~exec
+let validate_map_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:false ~field_map_audit:false ~abi ~exec
+let validate_map_rmw_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:true ~field_map_audit:false ~abi ~exec
+let validate_field_map_audit ~abi ~exec = validate_inner ~map_audit:true ~map_rmw:false ~field_map_audit:true ~abi ~exec

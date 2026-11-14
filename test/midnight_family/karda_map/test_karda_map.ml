@@ -1020,9 +1020,23 @@ let test_field_store_negative () =
     "MidnightV1.publicUint64[`v]" in
   rejected_with "KARDA-MIDNIGHT-MAP-ARITY" "field_store.karda" wrong_value
 
+let test_uint64_tail_insert_still_read () =
+  let source = read fixture_path in
+  let disclosed_tail =
+    replace_once source
+      "  ins:MidnightV1.disclosedInsert[`balances;k;v];\n  MidnightV1.insertThenRead[ins;`balances;k]"
+      "  MidnightV1.disclosedInsert[`balances;k;v]" in
+  rejected_with "KARDA-MIDNIGHT-MAP-READ" "map_balance.karda" disclosed_tail;
+  let insert_tail =
+    replace_once source
+      "  ins:MidnightV1.disclosedInsert[`balances;k;v];\n  MidnightV1.insertThenRead[ins;`balances;k]"
+      "  MidnightV1.insert[`balances;k;v]" in
+  rejected_with "KARDA-MIDNIGHT-MAP-READ" "map_balance.karda" insert_tail
+
 let () =
   test_field_store ();
   test_field_store_negative ();
+  test_uint64_tail_insert_still_read ();
   test_claims_source ();
   test_reference_contract ();
   test_renamed_contract ();

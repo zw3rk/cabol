@@ -856,7 +856,6 @@ let check_source ~filename ~source =
               let argument_id position = List.nth argument_ids (position - 1) in
               let entry_id = fresh () in
               if entry_is_field then (
-                let effect_span = to_map_span entry_directive.span in
                 let reference position term =
                   let span = match node term with T.Call (_, [position]) -> position.span | _ -> term.span in
                   Map.Reference (argument_id position, to_map_span span) in
@@ -876,7 +875,6 @@ let check_source ~filename ~source =
                   | _ ->
                       refuse entry_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
                         "Field store stages one disclosed insert" in
-                let _ = effect_span in
                 {
                   Map.id = entry_id;
                   name = entry.name;

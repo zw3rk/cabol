@@ -486,13 +486,9 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 fail (to_map_span stmt.S.span) "PASCARD-MAP-OPERATIONS"
                   "Map reads must be returned by their entry";
                 None
-            | [ S.Call stmt ] -> (
-                match check_insert_stmt stmt with
-                | Some _ ->
-                    fail entry_span "PASCARD-MAP-OPERATIONS"
-                      "A disclosed Field insert without disclosure or with wrong value type is refused";
-                    None
-                | None -> None)
+            | [ S.Call stmt ] ->
+                ignore (check_insert_stmt stmt);
+                None
             | _ ->
                 fail entry_span "PASCARD-MAP-OPERATIONS"
                   "Only a standalone disclosed Field insert is admitted on MAP<BYTES32, FIELD>";

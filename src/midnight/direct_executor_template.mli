@@ -4,6 +4,7 @@ type circuit = { source_name : string; compact_name : string; classification : s
 val identity : Yojson.Safe.t
 val validate : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
 val validate_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
+val validate_field_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
 (** Test-only structural-shape qualification for the enrolled C1 audit
     spelling [Map<Bytes<32>, Uint<64>>]: map descriptor key/value refs, ABI
     map boundaries with exact key/value widths/kinds/policies and mapOf

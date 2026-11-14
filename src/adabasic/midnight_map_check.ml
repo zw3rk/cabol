@@ -54,7 +54,7 @@ let resolve_type filename (typ : MS.type_name) : resolved_type =
   | "FIELD" -> TField
   | _ -> fail filename typ.MS.span "ABAS-MAP-TYPE"
       ("Unsupported AdaBasic map type " ^ typ.MS.spelling
-       ^ ": map arguments are BYTES32 or UINT64")
+       ^ ": map arguments are BYTES32, UINT64, or FIELD")
 
 type scope_entry = {
   id : M.declaration_id;

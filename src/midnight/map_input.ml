@@ -99,8 +99,7 @@ let check c =
       | Uint64, Some picture, None ->
           String.length picture > 0 && String.length picture <= 20
           && String.for_all (fun ch -> ch = '9') picture
-      | Field, _, Some "DATA" -> true
-      | Field, Some "DATA", _ -> true
+      | Field, None, Some "DATA" -> true
       | _ -> false)
   in
   List.iter (fun (d : declaration) ->
@@ -164,7 +163,6 @@ let check c =
         if is_field_ledger then (
           match find map with
           | Some d when d.value_type = Map_bytes32_field && expected = Field -> ()
-          | Some d when d.value_type = Map_bytes32_uint64 && expected = Uint64 -> ()
           | _ -> fail s "MIDNIGHT-TYPE" "Map reads return the ledger value type")
         else if expected <> Uint64 then fail s "MIDNIGHT-TYPE" "Map reads return Uint<64>"
   in

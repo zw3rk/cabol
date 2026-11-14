@@ -979,7 +979,7 @@ let classify_guarded_rmw_circuit ?(transfer = false) ?(cross_cell = false)
     else classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected in
   "guarded-" ^ shape
 
-let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
+let classify_field_circuit ~exec_table ~map_desc_id ~field_desc:_ ~circuit =
   let wtable = wire_table circuit in
   List.iter
     (fun (_, t, _, _) ->
@@ -1038,7 +1038,7 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
           let key = ss "keyWire" step in
           if wire_type wtable key <> enrolled_field_key then fail "Promoted field map key width mismatch";
           let key_root = resolve_alias !alias_map key in
-          if not (is_public_input wtable key_root) then fail "Promoted field map key is a public input";
+          if not (is_public_input wtable key_root) then fail "Promoted field map key must trace to the entry's public Bytes32 input";
           let value = ss "valueWire" step in
           if wire_type wtable value <> enrolled_field_value
           then fail "Promoted field map value width mismatch";
@@ -1056,7 +1056,7 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
           | _ -> fail "Field map insert needs its write semantics");
           let root = resolve_alias !alias_map value in
           if not (is_public_input wtable root)
-          then fail "Promoted field map value is a public input";
+          then fail "Inserted Field value must trace to the entry's public Field input";
           if root = key_root then fail "Promoted field map key and value are distinct inputs";
           if wire_type wtable root <> enrolled_field_value then fail "Promoted field map value width mismatch";
           if wire_type wtable key_root <> enrolled_field_key then fail "Promoted field map key width mismatch";
@@ -1082,7 +1082,6 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
   check_transcript_order ~circuit ~public_inputs:input_wires
     ~queries:(List.map (fun (k, c, i, _, _) -> (k, c, i)) !queries);
   ignore (public_input_types ~exec_table circuit);
-  ignore field_desc;
   "insert-unit"
 
 let narrow_field_capability ~abi ~exec =
@@ -1105,6 +1104,7 @@ let narrow_field_capability ~abi ~exec =
         `Assoc [("compactName", `String compact); ("queryShape", `String shape)])
       circuits
   in
+  (* valueWidth 32 is the 32-byte canonical field element width in the transcript. *)
   `Assoc
     [
       ("id", `String field_capability_id);
@@ -1350,20 +1350,18 @@ let validate_for_product ~abi ~exec =
           List.exists (fun d -> ss "compactType" d = enrolled_field_map_compact) descriptors
         with Narrow _ -> false in
       if has_field_map then (
-        if not (opt_in_enabled ()) then
-          Error { Direct_executor_template.code = "executor-invalid";
-            detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1" }
-        else
-          try
-            let cap = narrow_field_capability ~abi ~exec in
-            let circuits = List.map (fun c ->
-              ({ Direct_executor_template.source_name = ss "sourceName" c;
-                 compact_name = ss "compactName" c;
-                 classification = "provable" } : Direct_executor_template.circuit))
-              (ls "circuits" exec) in
-            Ok (circuits, Some cap)
-          with Narrow detail ->
-            Error { Direct_executor_template.code = "executor-invalid"; detail })
+        match Direct_executor_template.validate_field_map_audit ~abi ~exec with
+        | Error err -> Error err
+        | Ok circuits ->
+            if not (opt_in_enabled ()) then
+              Error { Direct_executor_template.code = "executor-invalid";
+                detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1" }
+            else
+              try
+                let cap = narrow_field_capability ~abi ~exec in
+                Ok (circuits, Some cap)
+              with Narrow detail ->
+                Error { Direct_executor_template.code = "executor-invalid"; detail })
       else (
       let map_result = Direct_executor_template.validate_map_audit ~abi ~exec in
       let rmw_result = Direct_executor_template.validate_map_rmw_audit ~abi ~exec in
