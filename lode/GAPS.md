@@ -1,3 +1,15 @@
+## 2026-11-14 CardaLog FAM-1 G5 locked sha256 gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G5, controller ruling option B):**
+  the locked schema gains `sha256_eq/2` (library primitive `sha256`):
+  both sides bound `string` (bytes), `semidet`; the preimage hashes with
+  SHA-256 and the digest compares equal through the same core the typed
+  route lowers. Gap inventory in the lane r2 report (item 2, row G5);
+  cells in `test/cardalog/test_locked_sha256.ml` (11/11: locked
+  accept/reject at default and `-O1` through pinned pluc, older-route
+  GEN-6 twin with identical verdicts, E3009/E3010/E3017/E3103 refusals).
+  Older routes support only sha256, so no blake/sha3 was added.
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use

@@ -20,6 +20,19 @@ under `legacy/` and is not a public compile path.
 | `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer alice` accepts |
 | `shared_signer.clog` | bounded-auth (default) | cross-language “signed by ben” policy |
 
+## Locked route library (FAM-1)
+
+Locked modules (`:- module …`, checked by the locked reader, lowered by
+`Locked_lower`) import relations from `src/cardalog/lib/cardano_plutus_v3.clog`.
+Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
+
+- `sha256_eq(Preimage, Hashlock)` — both sides bound `string` (bytes),
+  `semidet`, library primitive `sha256`: hashes the preimage with SHA-256
+  and compares the digest equal. A mismatch fails the goal fail-closed.
+  Cells: `test/cardalog/test_locked_sha256.ml` (accept/reject at default
+  and `-O1` through pinned pluc, older-route GEN-6 twin, E3009/E3010/E3017
+  check refusals, E3103 lower refusal).
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

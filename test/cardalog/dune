@@ -478,6 +478,16 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G5 (lane 91): locked sha256_eq/2 accept/reject at default and -O1 through
+; pinned pluc, with the older-route GEN-6 twin and refusal cells.
+(test
+ (name test_locked_sha256)
+ (modules test_locked_sha256)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)

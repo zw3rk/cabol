@@ -356,6 +356,9 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope ~mode span loc bound name args signature
         (fun bound' -> fk mode bound')
+  | Locked_primitive.Sha256 when arity = 2 ->
+      lower_sha256_eq scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
   | Locked_primitive.Map_lookup when arity = 3 ->
       fold_map_lookup scope span loc bound mode name args signature fk
   | Locked_primitive.Data_constr_field when arity = 3 ->

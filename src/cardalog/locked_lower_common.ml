@@ -1390,6 +1390,49 @@ let lower_bytes_is_empty scope ?(mode = Bool) (span : Builder.span) (loc : Synta
       lower_error loc
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
 
+(* G5 (lane 91): the `sha256` builtin tests hash equality over byte
+   strings, the FC06 hashlock on the locked route. Both sides are bound
+   bytes — the older route's (`String,`In) x2 semidet — the preimage
+   hashes with SHA-256 and the digest compares equal with the same
+   core the typed route lowers (C.PSha256, then C.PEqualsByteString).
+   A mismatch is the mode's ordinary failure (fail-closed); an unbound
+   side, a non-bytes side, or any other shape is a located refusal of
+   the same kind the older route reports. *)
+let lower_sha256_eq scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let both_in_bytes =
+    match signature.Locked_core.sargs with
+    | [ (first, Locked_core.LIn); (second, Locked_core.LIn) ] ->
+        List.for_all
+          (fun typ -> rep_of_typ scope.env typ = RBytes)
+          [ first; second ]
+    | _ -> false
+  in
+  match args with
+  | [ pre_arg; digest_arg ] when both_in_bytes ->
+      let* pre_rep, pre_term = arg_term scope span loc bound pre_arg in
+      if pre_rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` hashes a byte string" name)
+      else
+        let* digest_rep, digest_term =
+          arg_term scope span loc bound digest_arg
+        in
+        if digest_rep <> RBytes then
+          lower_error loc
+            (Printf.sprintf
+               "cannot lower: `%s` compares a byte string digest" name)
+        else
+          with_prim scope span C.PSha256 [ pre_term ] (fun computed ->
+              let* then_ = k bound in
+              if_eq scope span RBytes computed digest_term ~then_
+                ~else_:(fail_term mode span))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (bytes in, bytes in)" name)
+
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
 let int_operand scope (span : Builder.span) (loc : Syntax.span) bound

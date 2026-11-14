@@ -692,6 +692,17 @@ output_inline_datum(tx_out(_, _, output_datum(D), _), D).
 :- determinism(datum_field_bytes/3, semidet).
 :- primitive(datum_field_bytes/3, data_constr_field).
 
+% G5 (lane 91): SHA-256 equality over byte strings, the FC06 hashlock
+% on the locked route. Both sides are bound strings (bytes); the
+% preimage hashes and the digest compares equal. A mismatch fails the
+% goal fail-closed. Mirrors the older route's (`String,`In) x2 semidet
+% `sha256_eq`, lowered through the same builtin core.
+:- predicate(sha256_eq/2).
+:- argument(sha256_eq/2, 1, string, in).
+:- argument(sha256_eq/2, 2, string, in).
+:- determinism(sha256_eq/2, semidet).
+:- primitive(sha256_eq/2, sha256).
+
 tx_output_datum(Pkh, Tag) :-
     own_tx_info(Tx),
     tx_info_outputs(Tx, Outs),

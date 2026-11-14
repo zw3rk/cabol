@@ -4,9 +4,9 @@
    [Locked_lower] implements each builtin once.
 
    The table holds only primitives: Plutus Data access, comparisons,
-   arithmetic. No locked relation needs hashes or signature checks
-   (membership is list walking, identity is projection), so those
-   categories stay absent until a relation needs them. *)
+   arithmetic. Signature checks stay absent (no locked relation needs
+   them); hashes arrived with G5 (lane 91): the FC06 hashlock tests
+   SHA-256 equality over byte strings. *)
 
 type builtin =
   | List_member
@@ -19,6 +19,7 @@ type builtin =
   | Current_context
   | Bytes_identity
   | Bytes_is_empty
+  | Sha256
 
 let to_string = function
   | List_member -> "list_member"
@@ -31,6 +32,7 @@ let to_string = function
   | Current_context -> "current_context"
   | Bytes_identity -> "bytes_identity"
   | Bytes_is_empty -> "bytes_is_empty"
+  | Sha256 -> "sha256"
 
 let doc = function
   | List_member ->
@@ -45,6 +47,8 @@ let doc = function
   | Current_context -> "the validator's own ScriptContext argument"
   | Bytes_identity -> "the identity on byte strings (a nominal cast between bytes types)"
   | Bytes_is_empty -> "succeeds when the byte string is empty (the Ada currency symbol)"
+  | Sha256 ->
+      "tests SHA-256 equality over byte strings: the bound preimage hashes and the digest compares equal"
 
 let of_string = function
   | "list_member" -> Some List_member
@@ -57,8 +61,9 @@ let of_string = function
   | "current_context" -> Some Current_context
   | "bytes_identity" -> Some Bytes_identity
   | "bytes_is_empty" -> Some Bytes_is_empty
+  | "sha256" -> Some Sha256
   | _ -> None
 
 let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
-    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty ]
+    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256 ]
