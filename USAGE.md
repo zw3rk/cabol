@@ -1772,6 +1772,122 @@ Offline `--describe` still selects a profile through the native CLI. Pass the
 same `board-profile.json` so its network matches the bundle; a prior compile
 or deploy does not persist that selection for later commands.
 
+#### Midnight ZKIR v3 / Ledger v9 (opt-in; v2 default)
+
+The version flags live on the `cabol` CLI (`src/cli_args.ml`) and the
+family frontends (`src/midnight_product_cli.ml`,
+`src/midnight_frontend/frontend_cli.ml`). There is no separate
+`cabol_midnight` / `src/midnight/main.exe` executable; Midnight sources
+compile through `cabol compile` / `cabol check` with
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`. The single authority is
+`src/midnight/official_external_contract.ml` (`resolve_version_selection`
+/ `version_selection_of_env_exn`); conflicting selections fail closed.
+
+| Setting | Flag | Env (blank = unset) | Default | v3 line |
+| --- | --- | --- | --- | --- |
+| IR major | `--ir-major 2\|3` | `CABOL_MIDNIGHT_IR_MAJOR` (alias `CABOL_MIDNIGHT_IR_MAJOR_VERSION`) | `2` | `3` |
+| ZKIR release | `--zkir-version V` | `CABOL_MIDNIGHT_ZKIR_VERSION` (alias `..._OVERRIDE`) | `2.1.0` | `3.0.0` / `3.1.0` (short `3.0` / `3.1` canonicalize) |
+| Ledger release | `--ledger-version V` | `CABOL_MIDNIGHT_LEDGER_VERSION` (alias `..._OVERRIDE`) | `8.0.3` | `9.1.0` / `9.1.0.0` / `9.1.0.1` |
+| IR minor | — | `CABOL_MIDNIGHT_IR_MINOR=0\|1` | `1` on v2, `0` on v3 | `0` only |
+
+```bash
+cabol compile examples/midnight/r7_ledger_loop.cabol -o build/r7-loop --json
+cabol compile examples/midnight/r7_ledger_loop.cabol -o build/r7-loop-v3 \
+  --ir-major 3 --zkir-version 3.1.0 --ledger-version 9.1.0.1 \
+  --profile test/midnight_product/fixtures/profile-v9-zkir-v3.json
+CABOL_MIDNIGHT_IR_MAJOR=3 CABOL_MIDNIGHT_ZKIR_VERSION=3.1.0 \
+  CABOL_MIDNIGHT_LEDGER_VERSION=9.1.0.1 \
+  cabol check examples/midnight/r7_ledger_loop.cabol --json
+```
+
+v2 JSON is `{"version":{"major":2,"minor":m},"num_inputs":n,"instructions":[...]}` with
+`declare_pub_input` / `load_imm` immediates (`m` defaults to `1`, `0` with
+`CABOL_MIDNIGHT_IR_MINOR=0`). v3 JSON is
+`{"version":{"major":3,"minor":0},"inputs":[{"name":"%inK","type":"..."}],
+"outputs":[...],"instructions":[...]}` with `%in`/`%v` SSA names,
+`copy` for immediates (`{"op":"copy","val":"0x..."}`), and canonical
+`0x` little-endian hex with trailing zero bytes stripped
+(`src/midnight/direct_zkir_emit.ml`, `v3_canonical_imm`). The `.bzkir`
+binary writer is `Zkir_binary_emit.serialize_json_text`
+(`src/midnight/zkir_binary_emit.ml`) and emits the tagged envelope
+`midnight:ir-source[v3-generic]:` (version `u8` `0`, inputs
+`Vec<TypedIdentifier>`, outputs `Vec<IrType>`,
+`do_communications_commitment`, `Arc<Vec<Instruction>>`); `IrType`
+discriminants cover `Scalar<BLS12-381>`, `Bytes<32>`,
+`Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
+`Base<Secp256k1>`, `Scalar<Secp256k1>`, and instruction discriminants
+are the upstream `ir.rs` declaration order (`0..32`), including the
+v3-specific `encode`, `impact`, `into_coordinates`,
+`from_coordinates`, `into_bytes32`, `from_bytes32`,
+`bytes32_into_low_high`, `bytes32_from_low_high`, and
+`jubjub_scalar_from_native`. The 15-constructor
+`zkir_v3_type` mapping lives in `src/midnight/midnight_ir.ml`. The v9
+line pins `@midnightntwrk/ledger-v9` `9.1.0.1`, zkir crate `3.0.0`
+(accepted `3.0.0` / `3.1.0`), and profile fixture
+`test/midnight_product/fixtures/profile-v9-zkir-v3.json`; coverage
+lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
+3.x keygen still needs an installed upstream `zkir` 3.x binary.
+
+#### Shipped Midnight examples and golden bundles
+
+- Bounded loops with ledger effects:
+  [r7_ledger_loop.cabol](examples/midnight/r7_ledger_loop.cabol) runs
+  bounded `PERFORM VARYING` / `UNTIL` accumulation, then disclosed
+  scalar writes (`ACCUMULATED-TOTAL`, `ITERATION-COUNT`) and
+  straight-line disclosed `BALANCES` map inserts. Value-level and
+  proof-output validation live in
+  `test/test_midnight_ledger_loop.ml` (`officialIrSourceJsonCandidateReady = true`,
+  `officialIrSourceJsonCandidateBlockers = []` across v2 and v3; an
+  insert inside a dynamically bounded loop is refused with
+  `official-duplicate-output-wire`).
+- Map goldens (sources live under `test/golden/midnight/`, not
+  `examples/midnight/`): key-existence lookup plus disclosed
+  insert-then-lookup read in
+  [map_read_js.cabol](test/golden/midnight/map_read_js/map_read_js.cabol)
+  (`MAP-READ-JS`, circuits `insert_and_read` and `read_balance`);
+  integer disclosed insert in
+  [map_insert_abi.cabol](test/golden/midnight/map_insert_abi/map_insert_abi.cabol)
+  (`MAP-INSERT-ABI`, circuit `update_balance`, with
+  `replay.valid.json` / `replay.malformed.json` and
+  `zkir.update_balance[.minor1].bzkir.golden`); opaque `USAGE DATA`
+  (`Field`) disclosed insert in
+  [map_data_insert.cabol](test/golden/midnight/map_data_insert/map_data_insert.cabol)
+  (`MAP-DATA-INSERT`, circuit `update_registry`, 32-byte `Field`
+  value slot in the `0x11` push); two-key insert in
+  `test/golden/midnight/map_insert_twice/map_insert_twice.cabol`
+  (`MAP-INSERT-TWICE`). The M4 replay bundle is
+  `test_midnight_map_insert_positive_bundle` (`M4/map_insert positive
+  bundle validates (Lane M4)` in `test/test_midnight.ml`); chained
+  insert-then-read transcript coverage also lives in
+  `test/midnight_map_transcript/test_map_insert_read.ml`. In the Rust
+  proof adapter (`src/midnight_audit/proof_adapter/src/map_registry.rs`,
+  `map_request.rs`, `map_adapter.rs`), `enrolled_map_boundaries()`
+  enrolls four rows: `MAP-READ-JS` (`insert_and_read`, `read_balance`
+  under `c1-bytes32-uint64-v1`), `MAP-INSERT-ABI` (`update_balance`,
+  `insert5`, `[]` under `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT`
+  (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), with
+  deterministic pending-certificate placeholders on ungenerated
+  controller key/text slots so uncertified runtime bundles fail closed.
+  Map promotion stays opt-in with `CABOL_MIDNIGHT_MAP_READS=1`
+  (`src/midnight/midnight_map_policy.ml`).
+- Scalar `Field` (`ZK-FIELD-ELEMENT` and scalar `USAGE DATA`): both
+  native `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA`
+  (`Field`) public input, `identity<Field>`, `GOBACK RETURNING` (when
+  declared `returnType` is `Field`), `=` / `<>`, conditional selection,
+  working-storage `MOVE`, disclosed scalar ledger writes (32-byte
+  `Field` widths, `fieldByteWidths: [32]`), and disclosed map value
+  inserts lower on the direct-ZKIR path to `copy` / `test_eq` / `output`
+  official text (`src/midnight/direct_zkir_emit.ml`; e.g.
+  [field_public_return.cabol](test/golden/midnight/field_public_return/field_public_return.cabol)).
+  Pure circuits stay `ir_source_ready=false` through the pure-circuit
+  gate (`official-irsource-pure-circuit-platform-unprovable`). Plutus
+  `Constr` tag/field extraction (`Expr_data_constr_call`, `WHEN CONSTR`,
+  `data_constr_*`), arithmetic/ordering on `USAGE DATA`, and cross-type
+  non-`Field` returns/assigns stay fail-closed
+  (`official-irsource-data-constr-semantics-not-lowered`,
+  `official-irsource-data-boundary-semantics-not-lowered`); Uint
+  arithmetic outside the pinned exact-or-abort range policy is refused.
+
 The supported command grammar is:
 
 ```text

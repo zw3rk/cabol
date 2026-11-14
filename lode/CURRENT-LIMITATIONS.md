@@ -169,18 +169,31 @@ phantom map-lookup witness-scaffolding helpers in
 `USAGE DATA` public input) now lowers transcript-bound
 (`officialIrSourceJsonCandidateReady = true`, 32-byte `Field` value slot in
 the `0x11` push, locked in `test_midnight_exec_zkir_crosscheck` and
-`test_midnight_map_data_insert_field_widening`), while
-general `USAGE DATA` scalar return/identity/equality/constructor lowering
-outside disclosed map-value insert remains fail-closed
-(`official-irsource-data-boundary-semantics-not-lowered`).
-Still open in §1: the Rust proof adapter under
-`src/midnight_audit/proof_adapter/src/main.rs` currently restricts map
-transcript proof plumbing to the two enrolled `MAP-READ-JS` circuits
-(`read_balance`, `insert_and_read`) so general map and DATA-map proof
-qualification (`map_insert_abi`, `map_data_insert`, arbitrary user map
-contracts) and asymmetric-key (`secret_key` -> `public_key`) capture remain
-open. Map support is not fully qualified; do not describe the removed phantom
-fields as an upstream blocker or infer M4/M5 completion. See
+`test_midnight_map_data_insert_field_widening`), and general scalar
+`USAGE DATA` (`Field`) lowering (public input, `identity<Field>`,
+`GOBACK RETURNING` for `Field` exports, `=` / `<>` equality, conditional
+selection, working assignment, and disclosed scalar `Field` ledger writes)
+also lowers on the direct-ZKIR path (`src/midnight/direct_zkir_emit.ml`,
+`fieldByteWidths: [32]`), while Plutus `Constr` tag/field extraction
+(`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`), arithmetic and
+ordering on `USAGE DATA`, and cross-type non-`Field` returns/assigns stay
+fail-closed (`official-irsource-data-constr-semantics-not-lowered`,
+`official-irsource-data-boundary-semantics-not-lowered`).
+Still open in §1: in the Rust proof adapter under
+`src/midnight_audit/proof_adapter/src/`, `enrolled_map_boundaries()`
+(`map_registry.rs`) enrolls four boundaries — `MAP-READ-JS`
+(`insert_and_read`, `read_balance` under `c1-bytes32-uint64-v1`),
+`MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
+`c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT` (`update_registry`,
+`insert5`, `[]` under `c1-bytes32-field-v1`) — with request/replay support in
+`map_request.rs` and `map_adapter.rs`, but the ungenerated controller
+key/text (and `update_registry` `.bzkir`) slots on the two standalone insert
+rows carry deterministic pending-certificate placeholders that fail closed
+at runtime until controller-certificate digests are captured; arbitrary
+un-enrolled user map contracts and asymmetric-key (`secret_key` ->
+`public_key`) capture remain open. Map support is not fully qualified; do not
+describe the removed phantom fields as an upstream blocker or infer M4/M5
+completion. See
 `lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md`.
 
 ## 2. Direct-backend IR 2.1 vs deployed proof-server line — RESOLVED (Lane K, flag `CABOL_MIDNIGHT_IR_MINOR=0`)
@@ -238,32 +251,41 @@ compile` reads the binary and writes keys only (`requiredOutputs`
 **Status:** ZKIR v3 is implemented opt-in; the default compilation and
 proof-runner profile remains `ledger-v8` (`8.0.3`) + `zkir` `2.1.0`.
 
-**What now works opt-in (`--ir-major 3` / `--zkir-version 3.0` /
-`CABOL_MIDNIGHT_IR_MAJOR=3` / `CABOL_MIDNIGHT_ZKIR_VERSION=3.0` /
-`?ir_major:3`):** `IrSource` v3 JSON envelope (`version: {major: 3,
-minor: 0}`, typed `inputs: [{name, type}]` and `outputs`, `Midnight_ir.zkir_v3_type`
-with 15 IR type constructors in `src/midnight/midnight_ir.ml`, and
-`do_communications_commitment`), `declare_pub_input` + `pi_skip` fused into
-`impact {guard, inputs}`, authentic `ir-source[v3-generic]` binary `.bzkir`
-emission in `src/midnight/zkir_binary_emit.ml`
-(`Zkir_binary_emit.serialize_json_text`, encoding the 7 upstream `zkir-v3`
-`IrType` discriminants — `Scalar<BLS12-381>`, `Bytes<32>`, `Point<Jubjub>`,
-`Scalar<Jubjub>`, `Point<Secp256k1>`, `Base<Secp256k1>`, `Scalar<Secp256k1>` —
-and all 33 `zkir-v3` `Instruction` discriminants `0..32`, including the 9
-v3-specific opcodes `encode`, `impact`, `into_coordinates`,
-`from_coordinates`, `into_bytes32`, `from_bytes32`, `bytes32_into_low_high`,
-`bytes32_from_low_high`, and `jubjub_scalar_from_native`), and the v9 / ZKIR
-v3 toolchain profile fixture
-`test/midnight_product/fixtures/profile-v9-zkir-v3.json` with
-`Backend.compile_to_directory` key-generation lifecycle wiring (verified with
-a mock 3.x CLI in `test/test_midnight_zkir_v3_ledger_v9.ml`, 45/45 tests;
-authentic upstream 3.x keygen execution remains gated on an installed upstream
-`zkir` 3.x binary).
+**What now works opt-in (`--ir-major 3` / `--zkir-version 3.0.0|3.1.0` /
+`--ledger-version 9.1.0.x` / `CABOL_MIDNIGHT_IR_MAJOR=3` /
+`CABOL_MIDNIGHT_ZKIR_VERSION=3.0.0|3.1.0` /
+`CABOL_MIDNIGHT_LEDGER_VERSION=9.1.0.x`):** `IrSource` v3 JSON envelope
+(`version: {major: 3, minor: 0}`, typed `inputs: [{name, type}]` and
+`outputs`, `Midnight_ir.zkir_v3_type` with 15 IR type constructors in
+`src/midnight/midnight_ir.ml`, and `do_communications_commitment`),
+`declare_pub_input` + `pi_skip` fused into `impact {guard, inputs}`,
+authentic `ir-source[v3-generic]` binary `.bzkir` emission in
+`src/midnight/zkir_binary_emit.ml`
+(`Zkir_binary_emit.serialize_json_text`, tagged envelope
+`midnight:ir-source[v3-generic]:`, encoding the binary emitter's 7
+`zkir-v3` `IrType` discriminants — `Scalar<BLS12-381>`, `Bytes<32>`,
+`Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
+`Base<Secp256k1>`, `Scalar<Secp256k1>` — and all 33 `zkir-v3`
+`Instruction` discriminants `0..32`, including the 9 v3-specific opcodes
+`encode`, `impact`, `into_coordinates`, `from_coordinates`,
+`into_bytes32`, `from_bytes32`, `bytes32_into_low_high`,
+`bytes32_from_low_high`, and `jubjub_scalar_from_native`), and the v9 /
+ZKIR v3 toolchain profile fixture
+`test/midnight_product/fixtures/profile-v9-zkir-v3.json` (package
+`@midnightntwrk/ledger-v9` `9.1.0.1`, zkir crate `3.0.0`, accepted zkir
+`3.0.0` / `3.1.0` and ledger `9.1.0` / `9.1.0.0` / `9.1.0.1`) with
+`Backend.compile_to_directory` key-generation lifecycle wiring (covered
+with a mock 3.x CLI in `test/test_midnight_zkir_v3_ledger_v9.ml`;
+authentic upstream 3.x keygen execution remains gated on an installed
+upstream `zkir` 3.x binary). Short spellings (`--zkir-version 3.0`,
+`--ledger-version 9.1.0`) canonicalize; conflicting era selections fail
+closed via `Official_external_contract.resolve_version_selection`.
 
-**What remains gated:** `ledger-v8` (`8.0.3`) + `zkir` `2.1.0` remains the
-default compilation and proof-runner profile until upstream
-`midnight-ledger` releases stable `ledger-v9` / `zkir` 3.x crates
-(currently `3.0.0-pre.0`).
+**What remains gated:** `ledger-v8` (`8.0.3`) + `zkir` `2.1.0` (IR major
+`2`, IR minor default `1`) remains the default compilation and
+proof-runner profile. There is no `tools/midnight-zkir-v3-probe/`
+directory and no `9.0.0-alpha.2` pin at HEAD; the v9 pin above is the
+implemented one.
 
 ## 4. Compact/direct comparison gate — ADVISORY (controller decision)
 

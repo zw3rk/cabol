@@ -1,3 +1,46 @@
+## 2026-11-14 Midnight docs-state verification — standalone map insert enrollment and scalar DATA lowering
+
+- **Rust proof adapter (4 enrolled rows in `map_registry.rs`):**
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`
+  `enrolled_map_boundaries()` enrolls four boundaries: `MAP-READ-JS` /
+  `insert_and_read` (`c1-bytes32-uint64-v1`, `insert5-read4`, `Uint<64>`),
+  `MAP-READ-JS` / `read_balance` (`c1-bytes32-uint64-v1`, `read4`,
+  `Uint<64>`), `MAP-INSERT-ABI` / `update_balance`
+  (`c1-bytes32-uint64-v1`, `insert5`, `[]`), and `MAP-DATA-INSERT` /
+  `update_registry` (`c1-bytes32-field-v1`, `insert5`, `[]`, 32-byte
+  `Field` value), with request validation and verify-mode transcript replay
+  in `map_request.rs` and `map_adapter.rs` (`lookup_enrollment` fails any
+  other triple with `map-enrollment-missing`). On the two standalone
+  insert rows, repository source/ABI/exec/layout (and `update_balance`
+  minor-0 `.bzkir`) digests are pinned from the repository goldens while
+  ungenerated controller key/text (and `update_registry` `.bzkir`) slots
+  carry deterministic pending-certificate placeholders that fail closed
+  at runtime until controller-certificate digests are captured.
+- **Scalar `Field` and `USAGE DATA` (direct-ZKIR lowering):** both native
+  `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA` (`Field`:
+  public input, `identity<Field>`, `GOBACK RETURNING` for `Field` exports,
+  `=` / `<>`, conditional selection, working `MOVE`, disclosed scalar
+  ledger writes with `fieldByteWidths: [32]`, and disclosed map value
+  inserts) lower on the direct-ZKIR path
+  (`src/midnight/direct_zkir_emit.ml`); pure circuits stay
+  `ir_source_ready=false` via
+  `official-irsource-pure-circuit-platform-unprovable`. Plutus `Constr`
+  tag/field extraction (`Expr_data_constr_call` / `WHEN CONSTR` /
+  `data_constr_*`), arithmetic/ordering on `USAGE DATA`, and cross-type
+  non-`Field` returns/assigns stay fail-closed
+  (`official-irsource-data-constr-semantics-not-lowered`,
+  `official-irsource-data-boundary-semantics-not-lowered`); Uint
+  arithmetic outside the pinned exact-or-abort range policy stays refused.
+- **Paths that do not exist at HEAD:** `src/midnight/main.ml`
+  (`cabol_midnight` / `src/midnight/main.exe`), `src/midnight/loop_unroll.ml`,
+  and `tools/midnight-zkir-v3-probe/`. The CLI surface is `cabol`
+  (`src/cli_args.ml`, `src/cabol.ml`) plus
+  `src/midnight_product_cli.ml` / `src/midnight_frontend/frontend_cli.ml`;
+  loop coverage is `examples/midnight/r7_ledger_loop.cabol` with
+  `test/test_midnight_ledger_loop.ml`; the v9 fixture is
+  `test/midnight_product/fixtures/profile-v9-zkir-v3.json`
+  (`@midnightntwrk/ledger-v9` `9.1.0.1`, zkir `3.0.0`/`3.1.0`).
+
 ## 2026-10-15 Midnight loop-wire assertions — resolved 2026-10-16
 
 The two reported failures in `Midnight backend:15:loop temp wiring (MZK-O R7)`
@@ -48,11 +91,15 @@ proof results separately.
   and [review](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/REVIEW.md)
   for exact scope and tests.
 - **UPDATE:** `map_data_insert` (`MAP-OF ... TO DATA` disclosed insert of a
-  `USAGE DATA` public input) is now transcript-bound and
-  `officialIrSourceJsonCandidateReady = true`, while general `USAGE DATA`
-  scalar identity/boundary/equality lowering outside disclosed map-value
-  insert remains open and fail-closed. Keep this separate from the fixed
-  field-width encoding. No general DATA map support is claimed.
+  `USAGE DATA` public input) and general scalar `USAGE DATA` (`Field`)
+  lowering (public input, `identity<Field>`, `GOBACK RETURNING` for `Field`
+  exports, `=` / `<>` equality, conditional selection, working assignment,
+  and disclosed scalar `Field` ledger writes) now lower on the direct-ZKIR
+  path (`officialIrSourceJsonCandidateReady = true`), while Plutus `Constr`
+  extraction (`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`),
+  arithmetic/ordering on `USAGE DATA`, and cross-type non-`Field`
+  returns/assigns remain fail-closed. Keep this separate from the fixed
+  field-width encoding. No general DATA map proof qualification is claimed.
 - The original type-pincer and OCCURS findings below are historical context;
   their resolved dispositions remain as recorded.
 

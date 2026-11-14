@@ -84,6 +84,47 @@
   readiness inventory is a historical snapshot; current deployment, product
   qualification and map-emission continuation are recorded below and in
   `lode/MIDNIGHT_NEXT.md`.
+- **Midnight docs-state refresh (2026-11-14, verified at HEAD):** ZKIR v3
+  is opt-in behind `--ir-major 3` / `--zkir-version 3.0.0|3.1.0` /
+  `--ledger-version 9.1.0.x` (`CABOL_MIDNIGHT_IR_MAJOR`,
+  `CABOL_MIDNIGHT_ZKIR_VERSION`, `CABOL_MIDNIGHT_LEDGER_VERSION`,
+  `CABOL_MIDNIGHT_IR_MINOR`); default stays v2 (`2.1.0` / `8.0.3`).
+  v3 JSON (`{"version":{"major":3,"minor":0}}`, typed `%in`/`%v` inputs,
+  `copy` immediates) is rendered by
+  `Direct_zkir_emit.official_text_json ~ir_major:3` and serialized by
+  `Zkir_binary_emit.serialize_json_text` (`midnight:ir-source[v3-generic]:`);
+  v9 line pins `@midnightntwrk/ledger-v9` `9.1.0.1` with fixture
+  `test/midnight_product/fixtures/profile-v9-zkir-v3.json` and coverage
+  in `test/test_midnight_zkir_v3_ledger_v9.ml`. Bounded
+  `PERFORM VARYING` / `UNTIL` loops with disclosed ledger effects are
+  covered by [r7_ledger_loop.cabol](examples/midnight/r7_ledger_loop.cabol)
+  and `test/test_midnight_ledger_loop.ml` (no `src/midnight/loop_unroll.ml`
+  exists; lowering lives in `src/midnight/direct_zkir_emit.ml` plus the
+  exec-IR path). Map coverage: `MAP-READ-JS` (`insert_and_read`,
+  `read_balance`), `MAP-INSERT-ABI` (`update_balance`), and
+  `MAP-DATA-INSERT` (`update_registry`, `USAGE DATA` `Field` value
+  transcript-bound via `src/midnight/direct_zkir_emit.ml` with goldens
+  under `test/golden/midnight/map_*`); the M4 replay bundle is
+  `test_midnight_map_insert_positive_bundle`. The Rust proof adapter
+  (`src/midnight_audit/proof_adapter/src/map_registry.rs`
+  `enrolled_map_boundaries`, `lookup_enrollment`, `map_request.rs`,
+  `map_adapter.rs`) enrolls four boundaries: `MAP-READ-JS`
+  (`insert_and_read`, `read_balance` under `c1-bytes32-uint64-v1`),
+  `MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
+  `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT` (`update_registry`,
+  `insert5`, `[]` under `c1-bytes32-field-v1`), with deterministic
+  pending-certificate placeholders on ungenerated controller key/text
+  slots for the two standalone insert rows so uncertified runtime bundles
+  fail closed (other triples fail `map-enrollment-missing`). Both native
+  `Field` (`ZK-FIELD-ELEMENT`) and scalar `USAGE DATA` (`Field`: public
+  input, `identity<Field>`, `GOBACK RETURNING` for `Field` exports,
+  `=` / `<>`, conditional selection, `MOVE`, disclosed scalar ledger
+  writes, and disclosed map value inserts) lower on the direct-ZKIR path;
+  `Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*` extraction,
+  arithmetic/ordering on `USAGE DATA`, and cross-type non-`Field`
+  returns/assigns stay fail-closed
+  (`official-irsource-data-constr-semantics-not-lowered`,
+  `official-irsource-data-boundary-semantics-not-lowered`).
 
 ## Midnight product integration and qualification record
 
@@ -606,8 +647,12 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
   `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
+  `map_insert_twice`, `map_data_insert`, `map_read_js`,
   `privacy_bulletin_board`, `pure_hash_commitment`, `scalar_public_return`,
-  `vector_boundary`. R7 loop-temp families (2026-09-29):
+  `vector_boundary`, `zkir_v3`, `zkir_serializer_vectors`.
+  Stateful loop example (2026-11-14):
+  `examples/midnight/r7_ledger_loop.cabol` (with
+  `test/test_midnight_ledger_loop.ml`). R7 loop-temp families (2026-09-29):
   `r7_dyn_if_defer` (named deferral witness), `r7_dyn_until`,
   `r7_dyn_varying`, `r7_inspect_replacing`, `r7_inspect_tally`.
   Map transcript implementation remains incomplete; the named upstream
