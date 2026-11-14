@@ -7146,6 +7146,27 @@ let cbl84_collect_body_occs ~kname ~results body =
     | Some qs ->
         if List.mem q qs then () else Hashtbl.replace result_sets r (q :: qs)
   in
+  (* Lane 69 r13 (review r12 B1): execution-last reaching installs.
+     The walk visits the body in execution order (values before
+     rests, arguments before bodies), so the last visit that
+     establishes a variable names the installation that reaches the
+     body's return points — never a write a later visit overwrote.
+     Keyed case-insensitively: same variable, any spelling. Gated
+     on [live]: dead arms never execute. The return-point resolve
+     consults this first and falls back to the lexical scope (for
+     names the body never writes, e.g. threading parameters). *)
+  let last_write : (string, int) Hashtbl.t = Hashtbl.create 16 in
+  let note_write name inst =
+    let key = String.uppercase_ascii name in
+    match inst with
+    | None ->
+        (* An untagged binder establishes a value with no known
+           installation: any older record no longer reaches, so drop
+           it — the return point then falls back to the lexical
+           scope (the old behaviour). *)
+        Hashtbl.remove last_write key
+    | Some q -> Hashtbl.replace last_write key q
+  in
   (* Innermost tagged installation resolving [name]: transparent
      sharing conduits are looked past; a genuine unknown binder
      shadows (no installation). *)
@@ -7169,6 +7190,13 @@ let cbl84_collect_body_occs ~kname ~results body =
        them and reads every tag from the wrapped node. Bind the
        stripped node once so tag reads and matching agree. *)
     let s = strip_located_term node in
+    (* Lane 69 r13 (review r12 B1): record loop-exit installations
+       as execution-last reaching candidates (see [last_write]).
+       Every loop form tags its exit TIf; dead arms never execute. *)
+    (if live then
+     match Utils.cbl84_loop_exit_of s with
+     | [] -> ()
+     | pairs -> List.iter (fun (n, q) -> note_write n (Some q)) pairs);
     (* The body's own SEARCH anchors, evaluated with the incoming
        scope exactly like the walk evaluates them (lane 69 r13 B1:
        the innermost case-insensitive match decides; a shadowed or
@@ -7298,9 +7326,23 @@ let cbl84_collect_body_occs ~kname ~results body =
           (let rec pair rs vs =
             match (rs, vs) with
             | r :: rt, (TVar v) :: vt ->
-                (match resolve scope v with
-                | None -> ()
-                | Some q -> add_result r q);
+                (* Lane 69 r13 (review r12 B1): the binding reported
+                   is the installation that reaches the use on the
+                   definite path — the execution-last visit that
+                   established the variable (see [last_write]). The
+                   lexical scope is only the fallback for names the
+                   body never writes (e.g. threading parameters).
+                   Where two installations genuinely may reach
+                   (an undecidable branch, a test-before loop), the
+                   recorded one is the textually last reaching write;
+                   never a write overwritten on every path. *)
+                (match Hashtbl.find_opt last_write
+                         (String.uppercase_ascii v) with
+                | Some q -> add_result r q
+                | None ->
+                    (match resolve scope v with
+                    | None -> ()
+                    | Some q -> add_result r q));
                 pair rt vt
             | _ :: rt, _ :: vt -> pair rt vt
             | _, _ -> ()
@@ -7309,6 +7351,29 @@ let cbl84_collect_body_occs ~kname ~results body =
     | _ -> ());
     match s with
     | TLet (x, e, rest) ->
+        (* Lane 69 r13 (review r12 B1): a loop application runs its
+           kernel before the rest continues, but the kernel's exit
+           arm (carrying this body's return points) is visited
+           before the body arm writes — so pre-establish the loop's
+           post-state (see [last_write]) before descending into the
+           value. Shape and table are the same rebuild-proof
+           variable-keyed lookup the walk's [tail_loop_exits] uses
+           (node-keyed exit records do not survive the exit-join
+           wrapping); a plain TLet never matches (its rest does not
+           invoke its own binder). Dead arms never execute. *)
+        (if live then
+         match strip_located_term rest with
+         | TApp (f, _) -> (
+             match strip_located_term f with
+             | TVar lv when lv = x -> (
+                 match Utils.cbl84_loop_exit_var_of lv with
+                 | [] -> ()
+                 | pairs ->
+                     List.iter
+                       (fun (n, q) -> note_write n (Some q))
+                       pairs)
+             | _ -> ())
+         | _ -> ());
         go scope lits live e;
         let lits' =
           match cbl84_eval_lit lits e with
@@ -7320,10 +7385,22 @@ let cbl84_collect_body_occs ~kname ~results body =
           | Some q -> Some q
           | None -> None
         in
-        go ((x, inst, true) :: scope) lits' live rest
+        (* Lane 69 r13 (review r12 B1): this binder now establishes
+           the variable for the rest of the body (see [last_write]);
+           a later visit overwriting it replaces the record. Dead
+           arms never execute. *)
+        (if live then note_write x inst);
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop at the value's tail establishes the post-loop
+           reaching installations for the rest; the value's own
+           binder stays newest on top. *)
+        go
+          (Utils.cbl84_push_installs ~keep:(x, inst, true) scope
+             (Utils.cbl84_tail_loop_exits e))
+          lits' live rest
     | TLetCont (_, params, cont_body, arg) ->
         let tags = Utils.cbl84_binder_tagged s in
-        let scope' =
+        let params_only =
           List.map
             (fun p ->
               ( p,
@@ -7332,7 +7409,6 @@ let cbl84_collect_body_occs ~kname ~results body =
                 | None -> None),
                 true ))
             params
-          @ scope
         in
         let lits' =
           match params with
@@ -7342,7 +7418,15 @@ let cbl84_collect_body_occs ~kname ~results body =
               | None -> cbl84_kill_lits [ p ] lits)
           | _ -> cbl84_kill_lits params lits
         in
-        go scope' lits' live cont_body;
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop at the argument's tail establishes the post-loop
+           reaching installations for the body (the argument runs
+           first): parameters stay innermost, pushed pairs next. *)
+        go
+          (params_only
+          @ Utils.cbl84_push_installs scope
+              (Utils.cbl84_tail_loop_exits arg))
+          lits' live cont_body;
         go scope lits live arg
     | TApp (TValue (VBuiltin "lambda"), args) -> (
         match List.rev args with
@@ -7396,15 +7480,24 @@ let cbl84_collect_body_occs ~kname ~results body =
     | TPrimApp (_, args, _) -> List.iter (go scope lits live) args
     | TIf (c, t, e) ->
         go scope lits live c;
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop-exit then-arm establishes the post-loop reaching
+           installations for the exit code. *)
+        let exits =
+          match t with
+          | TLocated (_, t') -> Utils.cbl84_loop_exit_of t'
+          | _ -> Utils.cbl84_loop_exit_of t
+        in
+        let tscope = Utils.cbl84_push_installs scope exits in
         (match cbl84_eval_lit lits c with
         | Some (LBool true) ->
-            go scope lits live t;
+            go tscope lits live t;
             go scope lits false e
         | Some (LBool false) ->
             go scope lits false t;
             go scope lits live e
         | _ ->
-            go scope lits live t;
+            go tscope lits live t;
             go scope lits live e)
     | TSelect (e, _) -> go scope lits live e
     | THalt t -> go scope lits live t

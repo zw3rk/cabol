@@ -169,6 +169,22 @@ val cbl84_loop_exit_var_of : string -> (string * int) list
 
 val cbl84_all_loop_exit_installs : unit -> int list
 
+(** Case-insensitive name equality (lane 69 exact-spelling rule). *)
+val cbl84_same_ident : string -> string -> bool
+
+(** Lane 69 r13 (review r12 B1): post-loop reaching installations
+    pushed innermost past a loop (see the .ml comment).
+    Diagnostic-only. *)
+val cbl84_push_installs :
+  ?keep:string * int option * bool ->
+  (string * int option * bool) list ->
+  (string * int) list ->
+  (string * int option * bool) list
+
+(** Lane 69 r13 (review r12 B1): tail-spine post-state (see the .ml
+    comment). Diagnostic-only. *)
+val cbl84_tail_loop_exits : Cps_ast.term -> (string * int) list
+
 (** Lane 69 r13 (review r12 B2): VARYING counter introductions,
     keyed by (enclosing paragraph, counter spelling — both
     case-sensitive exact). The most recently recorded introduction

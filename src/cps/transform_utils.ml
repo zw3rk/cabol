@@ -723,6 +723,113 @@ let cbl84_carry_occ ~from ~to_ =
     | [] -> ()
     | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags
 
+(** Case-insensitive name equality (lane 69 exact-spelling rule). *)
+let cbl84_same_ident a b = String.uppercase_ascii a = String.uppercase_ascii b
+
+(** Lane 69 r13 (review r12 B1): post-loop reaching installations.
+    The lowering records, per loop, the (name, installation-seq)
+    pairs its body establishes for its mutated accumulators. The
+    straight-line scope past the loop no longer sees the body's
+    binders, so the scope for the code that runs after the loop
+    pushes the recorded pairs (the deterministic reaching-installation
+    rule). A pushed installation shadows what the loop overwrote: it
+    goes innermost, and outer entries of the same case-insensitive
+    name are dropped (on the definite path the loop's established
+    value is what reaches — never a write the loop overwrote; on a
+    zero-trip path the pushed value is still the deterministic
+    textually-last choice). The value's own result binder ([keep],
+    which executes after the value's loops) stays newest on top.
+    Binders established later (in the rest itself) prepend later and
+    win as usual. Diagnostic-only: never codegen. Shared by the
+    post-splice walk and the body-occurrence collector so both
+    evaluate every scope identically. *)
+let cbl84_push_installs ?keep scope pairs =
+  let pushed_names = List.map fst pairs in
+  let sc =
+    List.filter
+      (fun (n, _, _) ->
+        not
+          (List.exists
+             (fun pn -> cbl84_same_ident pn n)
+             pushed_names))
+      scope
+  in
+  let pushed = List.map (fun (n, q) -> (n, Some q, true)) pairs in
+  match keep with None -> pushed @ sc | Some k -> k :: pushed @ sc
+
+(** Tail-spine post-state: the loop exits dominating the code after
+    [node]. A [TLet] whose rest invokes its own bound loop variable
+    establishes the loop's body-established pairs; other [TLet]s
+    contribute their rest's tail (the value runs first but its inner
+    loops do not dominate the rest). [TLetCont] arguments run before
+    their body. Anything else contributes nothing — conservative:
+    today's scope. *)
+let rec cbl84_tail_loop_exits node =
+  let rec strip node =
+    match node with TLocated (_, t) -> strip t | _ -> node
+  in
+  let s = strip node in
+  (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+  | Some "1" ->
+      let tag =
+        match s with
+        | TLet _ -> "TLet"
+        | TLetCont _ -> "TLetCont"
+        | TApp _ -> "TApp"
+        | TIf _ -> "TIf"
+        | TVar _ -> "TVar"
+        | TValue _ -> "TValue"
+        | TContApp _ -> "TContApp"
+        | TPrimApp _ -> "TPrimApp"
+        | _ -> "other"
+      in
+      let txt =
+        try
+          let s = Cps_pp.term_to_string node in
+          if String.length s > 120 then String.sub s 0 120 else s
+        with _ -> "?"
+      in
+      Printf.eprintf "TMP-LOOPEXIT see %s %s\n%!" tag txt
+  | _ -> ());
+  let hit pairs =
+    (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+    | Some "1" ->
+        Printf.eprintf "TMP-LOOPEXIT hit pairs=%d\n%!"
+          (List.length pairs)
+    | _ -> ());
+    pairs
+  in
+  match s with
+  | TLet (lv, _, rest) -> (
+      match strip rest with
+      | TApp (f, _) -> (
+          match strip f with
+          | TVar lv' when lv' = lv -> (
+              match cbl84_loop_exit_var_of lv with
+              | [] -> cbl84_tail_loop_exits rest
+              | pairs -> hit pairs)
+          | _ -> cbl84_tail_loop_exits rest)
+      | _ -> cbl84_tail_loop_exits rest)
+  | TLetCont (_, _, body, arg) ->
+      cbl84_tail_loop_exits arg @ cbl84_tail_loop_exits body
+  | TApp (f, _) -> (
+      match strip f with
+      | TVar lv -> (
+          (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+          | Some "1" ->
+              Printf.eprintf "TMP-LOOPEXIT app lv=%s known=%b\n%!" lv
+                (cbl84_loop_exit_var_of lv <> [])
+          | _ -> ());
+          match cbl84_loop_exit_var_of lv with
+          | [] -> []
+          | pairs -> hit pairs)
+      | _ -> [])
+  | TIf _ -> (
+      match cbl84_loop_exit_of s with
+      | [] -> []
+      | pairs -> hit pairs)
+  | _ -> []
+
 (** Lane 69 r9, rule 2: coverage gaps. An occurrence whose identity
     is missing (an untagged binder dominating a case-only use, an
     occurrence with no record, a rebuilt node no carry reached) never

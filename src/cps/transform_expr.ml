@@ -2320,86 +2320,12 @@ let check_cbl84_flow_scope ctx body =
          established later (in the rest itself, including a nested
          loop that re-establishes the name) prepend later and win
          as usual. Diagnostic-only: never codegen. *)
-      let push_loop_exits ?keep scope pairs =
-        let pushed_names = List.map fst pairs in
-        let sc =
-          List.filter
-            (fun (n, _, _) ->
-              not (List.exists (fun pn -> same_ident pn n) pushed_names))
-            scope
-        in
-        let pushed = List.map (fun (n, q) -> (n, Some q, true)) pairs in
-        match keep with None -> pushed @ sc | Some k -> k :: pushed @ sc
-      in
-      (* Tail-spine post-state: the loop exits dominating the code
-         after [node]. A [TLet] whose rest invokes its own bound
-         loop variable establishes the loop's body-established
-         pairs; other [TLet]s contribute their rest's tail (the
-         value runs first but its inner loops do not dominate the
-         rest). [TLetCont] arguments run before their body.
-         Anything else contributes nothing — conservative:
-         today's scope. *)
-      let rec strip node =
-        match node with TLocated (_, t) -> strip t | _ -> node
-      in
-      let rec tail_loop_exits node =
-        let s = strip node in
-        (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-        | Some "1" ->
-            let tag = match s with
-              | TLet _ -> "TLet" | TLetCont _ -> "TLetCont"
-              | TApp _ -> "TApp" | TIf _ -> "TIf"
-              | TVar _ -> "TVar" | TValue _ -> "TValue"
-              | TContApp _ -> "TContApp" | TPrimApp _ -> "TPrimApp"
-              | _ -> "other"
-            in
-            let txt =
-              try
-                let s = Cps_pp.term_to_string node in
-                if String.length s > 120 then String.sub s 0 120 else s
-              with _ -> "?"
-            in
-            Printf.eprintf "TMP-LOOPEXIT see %s %s\n%!" tag txt
-        | _ -> ());
-        let hit pairs =
-          (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-          | Some "1" ->
-              Printf.eprintf "TMP-LOOPEXIT hit pairs=%d\n%!"
-                (List.length pairs)
-          | _ -> ());
-          pairs
-        in
-        match s with
-        | TLet (lv, _, rest) -> (
-            match strip rest with
-            | TApp (f, _) -> (
-                match strip f with
-                | TVar lv' when lv' = lv -> (
-                    match Utils.cbl84_loop_exit_var_of lv with
-                    | [] -> tail_loop_exits rest
-                    | pairs -> hit pairs)
-                | _ -> tail_loop_exits rest)
-            | _ -> tail_loop_exits rest)
-        | TLetCont (_, _, body, arg) ->
-            tail_loop_exits arg @ tail_loop_exits body
-        | TApp (f, _) -> (
-            match strip f with
-            | TVar lv -> (
-                (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-                | Some "1" ->
-                    Printf.eprintf "TMP-LOOPEXIT app lv=%s known=%b\n%!" lv
-                      (Utils.cbl84_loop_exit_var_of lv <> [])
-                | _ -> ());
-                match Utils.cbl84_loop_exit_var_of lv with
-                | [] -> []
-                | pairs -> hit pairs)
-            | _ -> [])
-        | TIf _ -> (
-            match Utils.cbl84_loop_exit_of s with
-            | [] -> []
-            | pairs -> hit pairs)
-        | _ -> []
-      in
+      (* Post-loop reaching installations and tail-spine
+         post-state live in [Utils] ([cbl84_push_installs],
+         [cbl84_tail_loop_exits]) so the body-occurrence collector
+         evaluates every scope identically. Diagnostic-only. *)
+      let push_loop_exits = Utils.cbl84_push_installs in
+      let tail_loop_exits = Utils.cbl84_tail_loop_exits in
       let rec walk scope cur term =
         (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
            records tagged on this node, with the incoming scope —
@@ -2488,7 +2414,40 @@ let check_cbl84_flow_scope ctx body =
                                 (Printf.sprintf "%s seq %d" x q))))
                   qs)
         | (TLet (x, e, rest) as node) ->
-            walk scope cur e;
+            (* Lane 69 r13 (review r12 B1): a loop application runs
+               its kernel before the rest continues, but the
+               kernel's exit arm is visited before the body arm
+               writes — so the kernel is visited with the loop's
+               post-state pushed (the exit arm reads the post-loop
+               value). Shape and table are the same rebuild-proof
+               variable-keyed lookup the rest-push below uses; a
+               plain TLet never matches (its rest does not invoke
+               its own binder). The kernel body's own binders
+               prepend inside and shadow the pushed pairs as usual;
+               the loop arguments (visited separately, unpushed)
+               keep their pre-loop scope. *)
+            let value_scope =
+              let stripped_rest =
+                match rest with
+                | TLocated (_, t) -> t
+                | _ -> rest
+              in
+              match stripped_rest with
+              | TApp (f, _) -> (
+                  let stripped_f =
+                    match f with
+                    | TLocated (_, t) -> t
+                    | _ -> f
+                  in
+                  match stripped_f with
+                  | TVar lv when lv = x -> (
+                      match Utils.cbl84_loop_exit_var_of lv with
+                      | [] -> scope
+                      | pairs -> Utils.cbl84_push_installs scope pairs)
+                  | _ -> scope)
+              | _ -> scope
+            in
+            walk value_scope cur e;
             let inst =
               match
                 List.find_opt
