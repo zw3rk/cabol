@@ -30070,13 +30070,18 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
     official_text;
   assert_not_contains "wide guarded uint decrement avoids unsupported subtract"
     "official-irsource-binary-op-unsupported:subtract" official_text;
-  (* N4: ordered causal lowering — the range guard also emits
-     less_than/not/assert and input checks emit constrain_bits, so only an
-     ordered less_than -> not -> assert -> neg -> add -> constrain_bits
-     check proves the subtract lowered. The 64-bit abort and the upper
-     guard operatorKind above pin the expected bits/guard fields. *)
+  (* N4: ordered causal lowering — the entry IF guard also emits its own
+     less_than/not/assert (instructions 6-12) and input range checks emit
+     constrain_bits, so only an ordered guard-triple -> underflow-triple ->
+     neg -> add -> constrain_bits check proves the subtract lowered. The
+     64-bit abort is pinned after the subtract's add so it cannot match an
+     input range check; the upper guard operatorKind above pins the
+     expected guard field. *)
   assert_ordered_contains_all "wide guarded uint decrement lowers in order"
     [
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
       {|"op": "less_than"|};
       {|"op": "not"|};
       {|"op": "assert"|};
@@ -30085,8 +30090,10 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
       {|"op": "constrain_bits"|};
     ]
     official_text;
-  assert_contains "wide guarded uint decrement range abort is 64-bit"
-    {|"bits": 64|} official_text;
+  assert_ordered_contains_all
+    "wide guarded uint decrement range abort follows subtract add"
+    [{|"op": "add"|}; {|"op": "constrain_bits"|}; {|"bits": 64|}]
+    official_text;
   assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
     {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
     official_text;

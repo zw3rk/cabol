@@ -557,14 +557,20 @@ let test_compile_ir_major_3_end_to_end_bundle () =
         "v3 bundle report omitted artifactReady";
       let manifest_path = Filename.concat bundle_dir "manifest.json" in
       check (Sys.file_exists manifest_path) "v3 bundle manifest is missing";
-      let manifest = read_all manifest_path in
-      check (contains_substring "\"irMajor\"" manifest
-             && contains_substring "3" manifest)
-        "v3 bundle manifest omitted irMajor 3";
-      check (contains_substring "9.1.0.1" manifest)
-        "v3 bundle manifest omitted ledger 9.1.0.1";
-      check (contains_substring "ir-source-v3" manifest)
+      let manifest_json =
+        (try Yojson.Safe.from_string (read_all manifest_path)
+         with _ -> fail "v3 bundle manifest is not JSON")
+      in
+      check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "irMajor") = `Int 3)
+        "v3 bundle manifest profile omitted irMajor 3";
+      check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "ledgerVersion") = `String "9.1.0.1")
+        "v3 bundle manifest profile omitted ledger 9.1.0.1";
+      check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "era") = `String "V3_ledger9")
+        "v3 bundle manifest profile omitted era V3_ledger9";
+      check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "serializer" |> member "format") = `String "ir-source-v3")
         "v3 bundle manifest omitted ir-source-v3 serializer format";
+      check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "serializer" |> member "major") = `Int 3)
+        "v3 bundle manifest serializer omitted major 3";
       let zkir_dir = Filename.concat bundle_dir "zkir" in
       check (Sys.file_exists zkir_dir && Sys.is_directory zkir_dir)
         "v3 bundle zkir directory is missing";
@@ -580,7 +586,22 @@ let test_compile_ir_major_3_end_to_end_bundle () =
           ("v3 bundle bzkir lacks v3-generic header: " ^ name);
         check (bytes.[String.length header] = '\x00')
           ("v3 bundle bzkir lacks minor-0 version byte: " ^ name))
-        bzkirs)))
+        bzkirs;
+      (* Discriminating negative: --ir-major 2 against the v3 profile must
+         fail closed, proving the CLI flag is checked against the resolved
+         toolchain profile rather than merely echoed into the report. *)
+      let bundle_dir_mismatch = Filename.concat tmp_dir "bundle-mismatch" in
+      let mismatch_status, mismatch_output = run_capturing ~map_source
+          ~check_source:(fun ~filename:_ ~source:_ -> Ok (valid_checked ()))
+          ["compile"; source_path; "-o"; bundle_dir_mismatch;
+           "--profile"; profile_path;
+           "--ir-major"; "2"; "--json"]
+      in
+      check (mismatch_status <> 0)
+        "ir-major 2 against v3 profile unexpectedly succeeded";
+      check (mismatch_status = 4
+             && contains_substring "MIDNIGHT-PRODUCT-ENVIRONMENT" mismatch_output)
+        "ir-major mismatch did not fail closed with MIDNIGHT-PRODUCT-ENVIRONMENT")))
 
 let () =
   test_parse ();
