@@ -219,6 +219,7 @@ val cbl84_collect_body_occs :
   results:Cps_ast.var list ->
   Cps_ast.term ->
   Transform_utils.cbl84_body_occs
+val cbl84_collect_dead_binders : Cps_ast.term -> unit
 val build_call :
   ctx:Transform_context.context ->
   ?site:Cabol_common.Ast.loc ->

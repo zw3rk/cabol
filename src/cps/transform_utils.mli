@@ -156,11 +156,43 @@ val cbl84_tag_search_anchor : Cps_ast.term -> int -> unit
 
 val cbl84_search_anchor_tagged : Cps_ast.term -> int list
 
+(** Lane 69 r13 (review r12 B1): post-loop reaching installations,
+    keyed by loop-exit node identity and by loop variable name
+    (see the .ml comment). Diagnostic-only side tables. *)
+val cbl84_record_loop_exit : Cps_ast.term -> (string * int) list -> unit
+
+val cbl84_loop_exit_of : Cps_ast.term -> (string * int) list
+
+val cbl84_record_loop_exit_var : string -> (string * int) list -> unit
+
+val cbl84_loop_exit_var_of : string -> (string * int) list
+
+(** Lane 69 r13 (review r12 B1): binder installations proven
+    literal-dead (a literal-decidable IF's untaken arm). A use the
+    dead binder dominates still evaluates — in the untaken arm's own
+    scope and in continuations the arm shares — but the use binds the
+    next live installation, never the dead one. Diagnostic-only. *)
+val cbl84_record_dead_binder : int -> unit
+
+val cbl84_binder_is_dead : int -> bool
+
+(** Lane 69 r13 (review r12 B1): literal-dead IF arms, keyed by the
+    (stripped) TIf node: [true] when the then-arm is untaken, [false]
+    when the else-arm is. The post-splice walk skips the untaken
+    arm's occurrences (they never execute); the taken arm and the
+    condition always evaluate. Recorded on the final body just
+    before the walk, so no rebuild carries are needed. Diagnostic-
+    only. *)
+val cbl84_record_dead_arm : Cps_ast.term -> bool -> unit
+
+val cbl84_dead_arm_of : Cps_ast.term -> bool option
+
 type cbl84_body_occs = {
   searches : (int * bool) list;
   uses : int list;
   writes : int list;
   result_installs : (string * int list) list;
+  uses_self_bound : int list;
 }
 
 val cbl84_empty_body_occs : cbl84_body_occs

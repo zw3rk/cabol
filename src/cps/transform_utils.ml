@@ -412,10 +412,17 @@ type cbl84_body_occs = {
   uses : int list;
   writes : int list;
   result_installs : (string * int list) list;
+  uses_self_bound : int list;
 }
 
 let cbl84_empty_body_occs =
-  { searches = []; uses = []; writes = []; result_installs = [] }
+  {
+    searches = [];
+    uses = [];
+    writes = [];
+    result_installs = [];
+    uses_self_bound = [];
+  }
 
 let cbl84_func_body_occs : (string, cbl84_body_occs) Hashtbl.t =
   Hashtbl.create 64
@@ -581,6 +588,66 @@ let cbl84_tag_binder node pairs =
 let cbl84_tag_occ node seq =
   cbl84_occ_tags := (node, [ seq ]) :: !cbl84_occ_tags
 
+(** Lane 69 r13 (review r12 B1): post-loop reaching installations.
+    Two keys: loop-exit [TIf] nodes by physical identity (their
+    exit arm runs after the loop; rebuilds carry the pairs like
+    any other occurrence identity), and loop variables by name
+    (fresh per loop, hence stable across the rebuilds and pastes
+    that copy nodes). The (name, installation-seq) pairs are what
+    the loop body establishes for its mutated accumulators — the
+    reaching write per name on the paths the collector deems live
+    (literal-decidable IF arms pruned, like the return-point
+    collection; nested test-before loops included as an
+    approximation). The post-splice walk pushes them past the
+    loop, where the straight-line scope no longer sees the body's
+    binders. Diagnostic-only side tables: never codegen. *)
+let cbl84_loop_exit_installs : (Cps_ast.term * (string * int) list) list ref
+    =
+  ref []
+
+let cbl84_loop_exit_installs_by_var : (string * (string * int) list) list ref
+    =
+  ref []
+
+let cbl84_record_loop_exit node pairs =
+  if pairs <> [] then
+    cbl84_loop_exit_installs := (node, pairs) :: !cbl84_loop_exit_installs
+
+let cbl84_record_loop_exit_var var pairs =
+  if pairs <> [] then
+    cbl84_loop_exit_installs_by_var :=
+      (var, pairs) :: !cbl84_loop_exit_installs_by_var
+
+let cbl84_loop_exit_of node =
+  List.concat_map
+    (fun (n, ps) -> if n == node then ps else [])
+    !cbl84_loop_exit_installs
+
+let cbl84_loop_exit_var_of var =
+  List.concat_map
+    (fun (n, ps) -> if n = var then ps else [])
+    !cbl84_loop_exit_installs_by_var
+
+let cbl84_dead_binder_installs : int list ref = ref []
+
+let cbl84_record_dead_binder q =
+  (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEAD" with
+  | Some "1" -> Printf.eprintf "TMP-DEADREC q=%d\n%!" q
+  | _ -> ());
+  if not (List.mem q !cbl84_dead_binder_installs) then
+    cbl84_dead_binder_installs := q :: !cbl84_dead_binder_installs
+
+let cbl84_binder_is_dead q = List.mem q !cbl84_dead_binder_installs
+
+let cbl84_dead_arm_nodes : (Cps_ast.term * bool) list ref = ref []
+
+let cbl84_record_dead_arm node then_dead =
+  cbl84_dead_arm_nodes := (node, then_dead) :: !cbl84_dead_arm_nodes
+
+let cbl84_dead_arm_of node =
+  List.find_opt (fun (n, _) -> n == node) !cbl84_dead_arm_nodes
+  |> Option.map snd
+
 let cbl84_binder_tagged node =
   List.concat_map
     (fun (n, ps) -> if n == node then ps else [])
@@ -607,10 +674,15 @@ let cbl84_carry_binder ~from ~to_ =
     (match cbl84_occ_tagged from with
     | [] -> ()
     | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags);
-    match cbl84_search_anchor_tagged from with
+    (match cbl84_search_anchor_tagged from with
     | [] -> ()
     | qs ->
-        cbl84_search_anchor_tags := (to_, qs) :: !cbl84_search_anchor_tags)
+        cbl84_search_anchor_tags := (to_, qs) :: !cbl84_search_anchor_tags);
+    (* Lane 69 r13: post-loop reaching installations ride rebuilds
+       like any other occurrence identity. *)
+    match cbl84_loop_exit_of from with
+    | [] -> ()
+    | ps -> cbl84_loop_exit_installs := (to_, ps) :: !cbl84_loop_exit_installs)
 
 let cbl84_carry_occ ~from ~to_ =
   if from == to_ then ()
@@ -650,6 +722,10 @@ let cbl84_tables_clear () =
   cbl84_binder_tags := [];
   cbl84_occ_tags := [];
   cbl84_search_anchor_tags := [];
+  cbl84_loop_exit_installs := [];
+  cbl84_loop_exit_installs_by_var := [];
+  cbl84_dead_binder_installs := [];
+  cbl84_dead_arm_nodes := [];
   cbl84_coverage_gaps := []
 
 let reset_var_counter () =

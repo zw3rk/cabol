@@ -2138,8 +2138,36 @@ let check_cbl84_flow_scope ctx body =
          false for sharing conduits (the budgeted-sharing
          lambda's parameters, which smuggle the caller's value);
          only the deferred call-site check reads it. *)
-      let innermost_case scope x =
-        List.find_opt (fun (n, _, _) -> same_ident n x) scope
+      (* Lane 69 r13 (review r12 B1): the innermost scope binding
+         denoting [x], looking past untagged sharing conduits. A
+         conduit (real=false, installed by a budgeted-sharing lambda
+         for the caller's value) never denotes an occurrence: the
+         value read there is the caller's, which the next same-named
+         real binder in this scope binds (call-site arguments are
+         evaluated under the outer scope). A tagged conduit keeps
+         today's meaning (its installation identity is real). When
+         nothing denoting lies beyond, keep the conduit so the
+         caller still gaps instead of going silent. *)
+      let innermost_denoting scope x =
+        let is_dead (_, i, _) =
+          match i with
+          | Some q -> Utils.cbl84_binder_is_dead q
+          | None -> false
+        in
+        let rec skip = function
+          | [] -> None
+          | ((n, i, real) as e) :: rest ->
+              if not (same_ident n x) then skip rest
+              else if is_dead e then (
+                match skip rest with None -> Some e | some -> some)
+              else if real then Some e
+              else (
+                match i with
+                | Some _ -> Some e
+                | None -> (
+                    match skip rest with None -> Some e | some -> some))
+        in
+        skip scope
       in
       (* Lane 69 r9, rules 1-4: one candidate per free occurrence —
          no grouping by spelling. The occurrence links to its record
@@ -2184,12 +2212,24 @@ let check_cbl84_flow_scope ctx body =
         else false
       in
       let consider occ_seq name op scope =
+        (match Sys.getenv_opt "CABOL_DEBUG_TMP_CONSIDER" with
+        | Some "1" ->
+            Printf.eprintf "TMP-CONSIDER seq=%d name=%s scope=[%s]\n%!" occ_seq
+              name
+              (String.concat ";"
+                 (List.map
+                    (fun (n, i, r) ->
+                      Printf.sprintf "%s:%s:%b" n
+                        (match i with None -> "_" | Some q -> string_of_int q)
+                        r)
+                    scope))
+        | _ -> ());
         if List.exists (fun (n, _, _) -> n = name) scope then true
         else if plumbed_occ occ_seq name op then true
         else
           match resolve_bare_decl ctx name with
           | R_unknown -> (
-              match innermost_case scope name with
+              match innermost_denoting scope name with
               | None -> false
               | Some (b, inst_opt, _) -> (
                   match inst_opt with
@@ -2247,6 +2287,93 @@ let check_cbl84_flow_scope ctx body =
          uses, arguments and writes). *)
       let is_search_seq q =
         List.exists (fun (_, _, _, qq, _) -> qq = q) searchrefs
+      in
+      (* Lane 69 r13 (review r12 B1): post-loop reaching
+         installations. The lowering records, per loop, the
+         (name, installation-seq) pairs its body establishes for
+         its mutated accumulators — keyed by the loop-application
+         node and by the loop-exit (then-arm) node. The
+         straight-line scope past the loop no longer sees the
+         body's binders, so the walk pushes the recorded pairs for
+         the code that runs after the loop (innermost: the
+         textually last reaching write shadows outer bindings —
+         the deterministic reaching-installation rule).
+         Diagnostic-only: never codegen. *)
+      let push_loop_exits scope pairs =
+        List.fold_left
+          (fun sc (n, q) ->
+            (n, Some q, true)
+            :: List.filter (fun (n', _, _) -> not (same_ident n n')) sc)
+          scope pairs
+      in
+      (* Tail-spine post-state: the loop exits dominating the code
+         after [node]. A [TLet] whose rest invokes its own bound
+         loop variable establishes the loop's body-established
+         pairs; other [TLet]s contribute their rest's tail (the
+         value runs first but its inner loops do not dominate the
+         rest). [TLetCont] arguments run before their body.
+         Anything else contributes nothing — conservative:
+         today's scope. *)
+      let rec strip node =
+        match node with TLocated (_, t) -> strip t | _ -> node
+      in
+      let rec tail_loop_exits node =
+        let s = strip node in
+        (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+        | Some "1" ->
+            let tag = match s with
+              | TLet _ -> "TLet" | TLetCont _ -> "TLetCont"
+              | TApp _ -> "TApp" | TIf _ -> "TIf"
+              | TVar _ -> "TVar" | TValue _ -> "TValue"
+              | TContApp _ -> "TContApp" | TPrimApp _ -> "TPrimApp"
+              | _ -> "other"
+            in
+            let txt =
+              try
+                let s = Cps_pp.term_to_string node in
+                if String.length s > 120 then String.sub s 0 120 else s
+              with _ -> "?"
+            in
+            Printf.eprintf "TMP-LOOPEXIT see %s %s\n%!" tag txt
+        | _ -> ());
+        let hit pairs =
+          (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+          | Some "1" ->
+              Printf.eprintf "TMP-LOOPEXIT hit pairs=%d\n%!"
+                (List.length pairs)
+          | _ -> ());
+          pairs
+        in
+        match s with
+        | TLet (lv, _, rest) -> (
+            match strip rest with
+            | TApp (f, _) -> (
+                match strip f with
+                | TVar lv' when lv' = lv -> (
+                    match Utils.cbl84_loop_exit_var_of lv with
+                    | [] -> tail_loop_exits rest
+                    | pairs -> hit pairs)
+                | _ -> tail_loop_exits rest)
+            | _ -> tail_loop_exits rest)
+        | TLetCont (_, _, body, arg) ->
+            tail_loop_exits arg @ tail_loop_exits body
+        | TApp (f, _) -> (
+            match strip f with
+            | TVar lv -> (
+                (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
+                | Some "1" ->
+                    Printf.eprintf "TMP-LOOPEXIT app lv=%s known=%b\n%!" lv
+                      (Utils.cbl84_loop_exit_var_of lv <> [])
+                | _ -> ());
+                match Utils.cbl84_loop_exit_var_of lv with
+                | [] -> []
+                | pairs -> hit pairs)
+            | _ -> [])
+        | TIf _ -> (
+            match Utils.cbl84_loop_exit_of s with
+            | [] -> []
+            | pairs -> hit pairs)
+        | _ -> []
       in
       let rec walk scope cur term =
         (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
@@ -2359,11 +2486,13 @@ let check_cbl84_flow_scope ctx body =
             (* A plain TLet binds the body for real (real-binder
                flag true), tagged or not — e.g. a generated
                introduction with no source occurrence still denotes
-               the body's own binding. *)
-            walk ((x, inst, true) :: scope) cur rest
+               the body's own binding. Lane 69 r13: a loop at the
+               value's tail establishes the post-loop reaching
+               installations for the rest. *)
+            walk (push_loop_exits ((x, inst, true) :: scope) (tail_loop_exits e)) cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
-            let scope' =
+            let params' =
               List.map
                 (fun p ->
                   ( p,
@@ -2374,9 +2503,11 @@ let check_cbl84_flow_scope ctx body =
                        binders, not caller-smuggled conduits. *)
                     true ))
                 params
-              @ scope
             in
-            walk scope' cur b;
+            (* Lane 69 r13: a loop at the argument's tail establishes
+               the post-loop reaching installations for the body
+               (the argument runs first); parameters bind on top. *)
+            walk (params' @ push_loop_exits scope (tail_loop_exits rest)) cur b;
             walk scope cur rest
         | TApp (TValue (VBuiltin "lambda"), args) -> (
             (* A lambda abstraction binds every parameter (last
@@ -2422,10 +2553,25 @@ let check_cbl84_flow_scope ctx body =
             List.iter (walk scope cur) args
         | TContApp (_, args) -> List.iter (walk scope cur) args
         | TPrimApp (_, args, _) -> List.iter (walk scope cur) args
-        | TIf (c, t, e) ->
+        | (TIf (c, t, e) as node) ->
             walk scope cur c;
-            walk scope cur t;
-            walk scope cur e
+            (* Lane 69 r13: a loop-exit then-arm (the loop's exit
+               transfer) establishes the post-loop reaching
+               installations for the exit code. *)
+            let exits =
+              match t with
+              | TLocated (_, t') -> Utils.cbl84_loop_exit_of t'
+              | _ -> Utils.cbl84_loop_exit_of t
+            in
+            (* Lane 69 r13: a literal-untaken arm never executes —
+               its occurrences report nothing. The condition above
+               always evaluates. *)
+            (match Utils.cbl84_dead_arm_of node with
+            | Some true -> walk scope cur e
+            | Some false -> walk (push_loop_exits scope exits) cur t
+            | None ->
+                walk (push_loop_exits scope exits) cur t;
+                walk scope cur e)
         | TSelect (e, _) -> walk scope cur e
         | THalt t -> walk scope cur t)
       and eval_search_anchors scope node =
@@ -2461,7 +2607,7 @@ let check_cbl84_flow_scope ctx body =
                   else
                     match resolve_bare_decl ctx v with
                     | R_unknown -> (
-                      match innermost_case scope v with
+                      match innermost_denoting scope v with
                       | None -> ()
                       | Some (b, inst_opt, _) -> (
                         match inst_opt with
@@ -2546,14 +2692,46 @@ let check_cbl84_flow_scope ctx body =
                refusal pins — is preserved, and an occurrence with no
                body binder at all still falls through to the caller
                scope below; R9-B2's plant refusal is unaffected (it
-               carries no deferred entry). *)
-            let body_real_exact =
+               carries no deferred entry).
+               Lane 69 r13 (review r12 B2): an exact TAGGED conduit
+               settles too — the tag names the body's own
+               installation (a loop counter's introduction, a nested
+               result rebinder), which the occurrence reads; only an
+               untagged conduit still smuggles the caller's value and
+               stays transparent. A loop condition's reference binds
+               to the loop's own counter introduction, never outward
+               to the caller. *)
+            let body_settled =
               match bscope_opt with
               | None -> false
               | Some bscope ->
-                  List.exists (fun (n, _, real) -> n = name && real) bscope
+                  List.exists
+                    (fun (n, inst, real) ->
+                      n = name && (real || inst <> None))
+                    bscope
             in
-            if body_real_exact then ()
+            (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEFERRED" with
+            | Some "1" ->
+                let show sc =
+                  String.concat ";"
+                    (List.map
+                       (fun (n, i, r) ->
+                         Printf.sprintf "%s:%s:%b" n
+                           (match i with
+                           | None -> "_"
+                           | Some q -> string_of_int q)
+                           r)
+                       sc)
+                in
+                Printf.eprintf
+                  "TMP-DEFERRED name=%s body_seq=%d settled=%b bscope=%s caller=%s\n%!"
+                  name body_seq body_settled
+                  (match bscope_opt with
+                  | None -> "NONE"
+                  | Some bscope -> show bscope)
+                  (show caller_scope)
+            | _ -> ());
+            if body_settled then ()
             else
               match find_use body_seq with
               | Some _ ->
@@ -2617,9 +2795,10 @@ let check_cbl84_flow_scope ctx body =
          the case-mismatch use with the smallest own sequence number
          (exact uses never contribute: they never become
          candidates). Ties (duplicate spliced copies share every
-         span) fall back to the binder's installation sequence, then
-         the use position, then the spelling — a total order, so no
-         two runs can disagree. *)
+         span) fall back to the LARGEST binder installation sequence
+         (lane 69 r13: the textually last reaching write, matching
+         the call-site rebinder), then the use position, then the
+         spelling — a total order, so no two runs can disagree. *)
       let all = !free_cands in
     (* Lane 69 r10: gap census reader (rule 2 "count them"). The
        coverage gaps recorded above never refuse; with
@@ -2642,7 +2821,14 @@ let check_cbl84_flow_scope ctx body =
           (fun (s1, q1, x1, at1, _, _) (s2, q2, x2, at2, _, _) ->
             match compare s1 s2 with
             | 0 -> (
-                match compare q1 q2 with
+                (* Lane 69 r13: the same occurrence evaluated in
+                   several scopes (a use pasted into both IF arms, a
+                   loop-exit join) reports the LARGEST installation —
+                   the textually last reaching write — matching the
+                   call-site result rebinder's largest-first tag, so
+                   the pasted and called routes agree. First error in
+                   lowering order still wins across occurrences. *)
+                match compare q2 q1 with
                 | 0 -> (
                   match
                     compare
