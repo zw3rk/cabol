@@ -589,22 +589,24 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
 
 (** One complete pass over a byte list, oring the needle match into
     the accumulator. The recursion always continues to the tail (no
-    early exit). There is no length cap.
+    early exit).
 
-    [BEHash28] (the signatories view, or a list declared [PubKeyHash])
-    compares bytewise, whatever the older route did: a teaching short
-    label matches a short signatory, a 28-byte key matches only its own
-    bytes, and kind mismatches compare false (D2/item-4; no length
-    enforcement). [BEPlain]
-    ([Bytes], [ScriptHash], string, or a raw Data list) keeps the
-    previous walk: any byte width, and [unBData] on a non-bytes element.
-    That path does not promise a total kind decode. The comparison stays
-    [equalsData] on the Data cells. Shape: value_view.ml's fold_list fix
-    chain — the null check lives INSIDE the walker body (the outermost
-    lambda parameter is consumed by `fix`, so the walker applies with
-    [list; accumulator]). *)
+    Strictness follows the walk shape. A scalar key walk ([BEHash28]:
+    the signatories view, or a list declared [PubKeyHash]) enforces the
+    key-list shape element-wise (KRD-10): [chooseData] must say bytes,
+    the width must be 28, and a miss is the script error — a malformed
+    later element fails the walk even when an earlier element matched.
+    A vector walk ([LInVec], any element contract) compares bytewise
+    with only the kind check, so teaching short labels survive: a short
+    signatory matches a short needle and a non-matching short element
+    compares false. [BEPlain] ([Bytes], [ScriptHash], string, or a raw
+    Data list) keeps the kind-checked bytewise walk in both shapes.
+    The comparison stays [equalsData] on the Data cells. Shape:
+    value_view.ml's fold_list fix chain — the null check lives INSIDE
+    the walker body (the outermost lambda parameter is consumed by
+    `fix`, so the walker applies with [list; accumulator]). *)
 let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
-    ~(k_out : C.cont) ~(lst : C.var) : C.term =
+    ~(k_out : C.cont) ~(lst : C.var) ~(strict : bool) : C.term =
   let self = H.fresh_var "lk_in_self" in
   let walker = H.fresh_var "lk_in_walker" in
   let walk_lst = H.fresh_var "lk_in_lst" in
@@ -612,24 +614,58 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
   let is_empty = H.fresh_var "lk_in_empty" in
   let k_empty = H.fresh_cont "lk_in_k_empty" in
   let head = H.fresh_var "lk_in_head" in
+  let raw = H.fresh_var "lk_in_raw" in
+  let len = H.fresh_var "lk_in_len" in
+  let len_ok = H.fresh_var "lk_in_len_ok" in
   let matched = H.fresh_var "lk_in_match" in
   let k_match = H.fresh_cont "lk_in_k_match" in
   let tail = H.fresh_var "lk_in_tail" in
   let yes = H.fresh_var "lk_in_yes" in
+  let hash_msg =
+    "karda locked surface: a PubKeyHash element is not 28 bytes"
+  in
   let body =
     let equals =
       C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)
     in
     let validate =
       match elem with
+      | BEHash28 when strict ->
+          (* KRD-10: a scalar walk over a payment-key list validates
+             every element. B1: both walk terms are thunks — OCaml let
+             is eager, so a hoisted term would allocate (and shift
+             numbering) on arms that discard it. Each arm below runs at
+             most one thunk. *)
+          let walk_core () =
+            H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+              (H.bind_primop
+                 C.PEq
+                 [ C.TVar len;
+                   C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                 len_ok
+                 (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
+          in
+          let compare () =
+            H.bind_primop C.PUnBData [ C.TVar head ] raw (walk_core ())
+          in
+          (* Both on: the kind test wraps the same unB and length-28 walk.
+             The helper binds that unwrap itself and hands it to the walk,
+             so there is exactly one faulting operation. Fault-guards off
+             keeps that walk and drops only the kind test.
+             Ledger off compares the cells and does not build the walk. *)
+          if ledger_on () && keep_kind () then
+            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
+              ~unwrapped:raw (walk_core ())
+          else if ledger_on () then compare ()
+          else equals
       | BEHash28 ->
-          (* D2/item-4: the signatories walk compares bytewise — whatever
-             the older route did. A teaching short label matches a short
-             signatory, and a 28-byte key matches only its own bytes; kind
-             mismatches compare false. No length enforcement: real ledgers
-             only carry 28-byte key hashes, so strictness bought nothing
-             on-chain and broke the pinned teaching verdicts (pluc value
-             battery, dispatch fixtures). The compile-time FAM-2 refusal
+          (* A vector walk over a payment-key list compares bytewise, so
+             teaching short labels survive (D2/item-4: the pluc value
+             battery and dispatch fixtures pin short-label accepts). A
+             short element can never equal a 28-byte key, so verdicts
+             agree with the strict walk wherever the ledger is
+             well-formed; only malformed-ledgers differ, and there the
+             vector walk tolerates. The compile-time FAM-2 refusal
              (scalar quoted strings never test a key list) is unchanged. *)
           equals
       | BEPlain ->
@@ -670,13 +706,15 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
   C.TLet (walker, fix,
     C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VBool false) ]))
 
-(** Scalar membership: the complete validated walk's result continues. *)
+(** Scalar membership: the complete validated walk's result continues.
+    Scalar key walks are strict (KRD-10 element shape); the vector fold
+    below passes [strict:false] for its per-needle inner walks. *)
 let scalar_membership ~(elem : byte_elem) ~(needle : C.term) ~(lst : C.var)
-    ~(k_found : C.var -> C.term) : C.term =
+    ~(k_found : C.var -> C.term) ~(strict : bool) : C.term =
   let k_out = H.fresh_cont "lk_in_k_out" in
   let found = H.fresh_var "lk_in_found" in
   C.TLetCont (k_out, [ found ], k_found found,
-    signatory_match_term ~elem ~needle ~k_out ~lst)
+    signatory_match_term ~elem ~needle ~k_out ~lst ~strict)
 
 (** The complete signatories extraction: TxInfo.signatories (field 8).
     [chooseData] must say the field is a list before [unListData]. *)
@@ -702,9 +740,10 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
     every element of [needle_list] — which ARRIVES as the untagged list,
     the LInVec arm having normalized the needle through emit_as_list's
-    repr consult — whether it is among the signatories — every signatory
-    element validated per test (the inner walk is the complete validated
-    walk).  [sum] folds +/ (an integer count; empty vector counts 0);
+    repr consult — whether it is among the signatories. The inner walk
+    is bytewise (strict:false): kind-checked, no width enforcement, so
+    teaching short labels match. [sum] folds +/ (an integer count; empty
+    vector counts 0);
     otherwise &/ (all-hold; the empty vector vacuously holds, matching the
     corpus's recorded list.all reading). *)
 let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
@@ -732,6 +771,7 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
     let inspect =
       H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
         (scalar_membership ~elem ~needle:(C.TVar o_head) ~lst:signatories
+           ~strict:false
            ~k_found:(fun b -> C.TContApp (k_flag, [ C.TVar b ])))
     in
     let update =
@@ -1849,11 +1889,13 @@ let rec emit_expr ~(path : string) ~(env : lenv)
          view). *)
       emit_as_list ~path ~env ~txinfo ~own_policy l ~k
   | LIn (needle, list_side, elem) ->
+      (* Scalar membership walks strict: a key list enforces KRD-10
+         element shape (membership-elem, boundary-strict pins). *)
       emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
           emit_as_list ~path ~env ~txinfo ~own_policy list_side
             ~k:(fun lst ->
-              scalar_membership ~elem ~needle:(C.TVar nd) ~lst
+              scalar_membership ~elem ~needle:(C.TVar nd) ~lst ~strict:true
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side, elem) ->
       (* A bare membership vector is not a reduction: it keeps the count

@@ -742,17 +742,27 @@ let test_signatory_matrix _ =
               assert_failure (route ^ ": threshold keys must be distinct");
             (completing, Some prefix_key)
       in
-      let filler count = List.init count unrelated_signer in
+      (* KRD-10 (Oct 14, c6c060a11): the signatories view enforces
+         exactly-28-byte elements — a short element errors the walk
+         instead of comparing false. The matrix decoys must therefore
+         be KRD-10-valid 28-byte keys (distinct by construction); the
+         shared 4-byte unrelated_signer/unrelated_ninth stay for the
+         outputs/keys uses whose walks tolerate them. *)
+      let filler28 count =
+        List.init count (fun i -> String.make 26 'a' ^ Printf.sprintf "%02x" i)
+      in
+      let ninth28 = String.make 28 'b' in
+      let filler count = filler28 count in
       let seven = filler 7 and eight = filler 8 in
       (* Each constructed list carries pairwise-distinct keys (the needed
          key and any threshold prefix key are disjoint from the fillers,
          which are distinct by construction and from the ninth). *)
-      distinct_all ([ needed; unrelated_ninth ] @ seven);
-      distinct_all ([ needed; unrelated_ninth ] @ eight);
+      distinct_all ([ needed; ninth28 ] @ seven);
+      distinct_all ([ needed; ninth28 ] @ eight);
       (match prefix with
       | Some prefix_key ->
-          distinct_all ([ prefix_key; needed; unrelated_ninth ] @ seven);
-          distinct_all ([ prefix_key; needed; unrelated_ninth ] @ eight)
+          distinct_all ([ prefix_key; needed; ninth28 ] @ seven);
+          distinct_all ([ prefix_key; needed; ninth28 ] @ eight)
       | None -> ());
       let case keys expected what =
         assert_equal ~msg:(label (what ^ " cardinality"))
@@ -770,13 +780,13 @@ let test_signatory_matrix _ =
           case (prefix_key :: seven) Reject "S=8 threshold never completes";
           case (prefix_key :: seven @ [ needed ]) Accept
             "S+1 threshold completes only at 9";
-          case (prefix_key :: needed :: List.tl seven @ [ unrelated_ninth ])
+          case (prefix_key :: needed :: List.tl seven @ [ ninth28 ])
             Accept "S+1 prefix success plus unrelated ninth"
       | None ->
           case (seven @ [ needed ]) Accept "S=8 needed at 8";
           case eight Reject "S=8 needed absent";
           case (eight @ [ needed ]) Accept "S+1 needed only at 9";
-          case (needed :: seven @ [ unrelated_ninth ]) Accept
+          case (needed :: seven @ [ ninth28 ]) Accept
             "S+1 prefix success plus unrelated ninth");
       signatory_count := !signatory_count + 4)
     signatory_behaviors

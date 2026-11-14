@@ -220,6 +220,17 @@ let shared_signer_src =
 
 let signer_key = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
+(* KRD-10: the scalar signatories walks (datum-PubKeyHash needles, as in
+   the FC01/FC05 rewrites) enforce exactly-28-byte elements — a short
+   teaching label errors the walk instead of comparing false. The FC01
+   and FC05 vectors therefore use KRD-10-valid 28-byte keys (matching
+   where the leg must pass, distinct where it must fail); the shared,
+   vault, FC00 and datum-arity vectors keep their short labels (their
+   walks are lenient Bytes/vector and stay green). *)
+let ben28 = String.make 28 'b'
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'd'
+
 let test_shared_signer =
   check ~label:"shared_signer"
     shared_signer_src
@@ -311,34 +322,34 @@ let test_fc00 _ =
     in first-appearance order ([beneficiary; deadline]); the deadline here
     is 1000, so the boundary rows are lower = 1000 (ACCEPT) and 999
     (REJECT). *)
-let fc01_datum = data_constr 0 [ data_b "ben"; data_i 1000 ]
+let fc01_datum = data_constr 0 [ data_b ben28; data_i 1000 ]
 
 let test_fc01_claim =
   check ~label:"FC01 claim"
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/claim.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower equals deadline accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:1000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:1000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower one below deadline rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:999
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:999
           ~outputs:[ other10 ] (),
         `Reject );
       ( "wrong signer rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "other" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ other28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Reject );
       ( "early validity rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:500
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:500
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
@@ -347,11 +358,11 @@ let test_fc01_port =
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/port.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept ) ]
 
@@ -377,13 +388,18 @@ let test_fc03 =
         `Reject ) ]
 
 let fc05_datum =
-  data_constr 0 [ data_b "ben"; data_b "cust"; data_i 1000; data_i 40 ]
+  data_constr 0 [ data_b ben28; data_b cust28; data_i 1000; data_i 40 ]
 
 let test_fc05_claim =
   check ~label:"FC05 claim"
     (read_file
        (port_path
           "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda"))
+    (* FC05-claim pins the "ben"/"cust" teaching literals: the program
+       hardcodes those literals (lenient Bytes walks, no datum read),
+       so KRD-10 28-byte elements are not required here — unlike the
+       port below, which reads the datum beneficiary through a scalar
+       PubKeyHash walk. *)
     [ ( "beneficiary paid accepts",
         ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
@@ -410,17 +426,17 @@ let test_fc05_port =
     fc05_port_src
     [ ( "claim arm accepts",
         ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 50) ] (),
         `Accept );
       ( "cancel arm accepts",
         ctx ~redeemer:(data_constr 1 []) ~datum:fc05_datum
-          ~signatories:[ "cust" ] ~lower:2000 ~outputs:[ other10 ] (),
+          ~signatories:[ cust28 ] ~lower:2000 ~outputs:[ other10 ] (),
         `Accept );
       ( "unknown action rejects",
         ctx ~redeemer:(data_constr 2 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 50) ] (),
         `Reject ) ]
 
 let seller = String.make 28 '\221'

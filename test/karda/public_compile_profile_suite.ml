@@ -507,22 +507,22 @@ let assert_fc07_typed_datum_purpose_and_max8 artifacts =
     | U.B bytes -> Bytes.to_string bytes
     | _ -> assert_failure "expected beneficiary bytes"
   in
-  let eight =
-    beneficiary_string
-    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
-  in
+  (* KRD-10: the installed route (ledger-context on) enforces
+     exactly-28-byte signatories — short decoys error the walk instead
+     of comparing false. Use 28-byte decoys here; the in-process
+     datum-arity twin keeps its short strings (lenient policy). *)
+  let other28 index = String.make 26 'c' ^ Printf.sprintf "%02x" index in
+  let eight = beneficiary_string :: List.init 7 other28 in
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
         (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
         ( "MAX8 + 1 signatories / beneficiary first",
           true,
-          with_signatories (eight @ [ "overflow" ]) fc07 );
+          with_signatories (eight @ [ other28 7 ]) fc07 );
         ( "MAX8 + 1 signatories / beneficiary last",
           true,
-          with_signatories
-            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
-            @ [ beneficiary_string ])
+          with_signatories (List.init 8 other28 @ [ beneficiary_string ])
             fc07 ) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
@@ -994,9 +994,15 @@ let test_source_mutation_changes_public_artifact _ =
          6626e716c36e61ea76923a85e0051de1 (the enrolled FC01/claim
          source is the locked subset rewrite: Maybe unwrap plus
          positional field reads instead of the array residual; verdicts
-         per the route suites and the family matrix). *)
+         per the route suites and the family matrix).
+         Strict/vector split, 2026-11-14 (same session): baseline
+         6626e716c36e61ea76923a85e0051de1 ->
+         9824c5ad3c29a5d20aa02d8d486a5f96 (scalar signatories walks
+         restore the KRD-10 length-28 enforcement, so the public
+         artifact carries the length checks; verdicts unchanged per
+         the accept/reject cells in this suite). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "6626e716c36e61ea76923a85e0051de1"
+        ~printer:(fun s -> s) "9824c5ad3c29a5d20aa02d8d486a5f96"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1055,9 +1061,13 @@ let test_source_mutation_changes_public_artifact _ =
          ab7e4d1f263701928448f16095327c43 ->
          f58afb1a72af9b3fbe3ed6738c92afe9 (the mutant zeroes the same
          deadline leg on the locked subset rewrite; verdicts per the
-         route suites). *)
+         route suites).
+         Strict/vector split, 2026-11-14 (same session): mutant
+         f58afb1a72af9b3fbe3ed6738c92afe9 ->
+         3225aa91f4205e2b30023f02a9417b94 (same KRD-10 length-check
+         cause as the baseline above; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "f58afb1a72af9b3fbe3ed6738c92afe9"
+        ~printer:(fun s -> s) "3225aa91f4205e2b30023f02a9417b94"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1074,9 +1084,15 @@ let test_source_mutation_changes_public_artifact _ =
       in
       let baseline_artifact = artifacts "baseline" original
       and changed_artifact = artifacts "changed" mutated in
+      (* KRD-10: the signatories walk enforces exactly-28-byte
+         elements, so the teaching "ben" label would error the walk
+         before the deadline leg decides. Use a 28-byte beneficiary
+         that rides in the signatories; the deadline mutant still flips
+         the verdict (baseline rejects too-early, mutant accepts). *)
+      let ben28 = String.make 28 'd' in
       let context =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "ben" ] ~validity_lower:1000
+          ~signatories:[ ben28 ] ~validity_lower:1000
           (Cabol_kernel.Sc_fixture.Spending
              { tx_id = "tx";
                out_index = 0;
@@ -1084,7 +1100,7 @@ let test_source_mutation_changes_public_artifact _ =
                deadline_posix_ms = 5000;
                lovelace_have = 0;
                lovelace_need = 0;
-               datum_beneficiary = "ben" })
+               datum_beneficiary = ben28 })
       in
       assert_bool "original validity-from rejects before the datum deadline"
         (Cabol_backend.Eval_reference.evaluate_validator_with_data

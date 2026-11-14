@@ -409,7 +409,16 @@ let teaching_locked_context ?(signatories : string list option)
 (** D2 (r2): the source's own [0x] key literals, lexed (so [/] comments
     never contribute) and decoded to 28-byte keys, deduplicated. The
     checker already validated every literal on a classified source, so a
-    literal that fails to decode here is dropped rather than refused. *)
+    literal that fails to decode here is dropped rather than refused.
+    Lane 90 r2 item 4: teaching-label credentials. A locked teaching
+    fragment states its signers as quoted strings in membership lists
+    (["cust"], ["ben"]) rather than [0x] keys; the retired array fixture
+    always signed cust+ben, so a fixture without them cannot establish
+    the program's decision (LD-K4 K19). Harvest those labels lexically:
+    a quoted string at bracket depth, excluding diagnostic message
+    positions (the string after [require[] and after [reject]). Message
+    strings never match a credential, so the exclusion only keeps the
+    fixture readable; verdicts are unaffected either way. *)
 let locked_source_keys (src : string) : string list =
   let dummy_span : Syntax.span =
     { start_pos = { line = 1; column = 1 };
@@ -418,16 +427,34 @@ let locked_source_keys (src : string) : string list =
   match Locked_lex.lex src with
   | Error _ -> []
   | Ok tokens ->
-      List.sort_uniq String.compare
-        (List.filter_map
-           (fun (t : Locked_lex.ltoken) ->
-             match t.Locked_lex.tok with
-             | Locked_lex.THash hex when String.length hex = 56 -> (
-                 match Hex_literal.decode_payment_key_hash ~span:dummy_span hex with
-                 | Ok decoded -> Some decoded
-                 | Error _ -> None)
-             | _ -> None)
-           tokens)
+      let _, _, _, rev =
+        List.fold_left
+          (fun (depth, prev2, prev, acc) (t : Locked_lex.ltoken) ->
+            let acc =
+              match t.Locked_lex.tok with
+              | Locked_lex.THash hex when String.length hex = 56 -> (
+                  match Hex_literal.decode_payment_key_hash ~span:dummy_span hex with
+                  | Ok decoded -> decoded :: acc
+                  | Error _ -> acc)
+              | Locked_lex.TStr label
+                when depth > 0
+                     && not
+                          (prev2 = Some (Locked_lex.TIdent "require")
+                          && prev = Some Locked_lex.TLbrack)
+                     && prev <> Some (Locked_lex.TIdent "reject") ->
+                  label :: acc
+              | _ -> acc
+            in
+            let depth =
+              match t.Locked_lex.tok with
+              | Locked_lex.TLbrack -> depth + 1
+              | Locked_lex.TRbrack -> max 0 (depth - 1)
+              | _ -> depth
+            in
+            (depth, prev, Some t.Locked_lex.tok, acc))
+          (0, None, None, []) tokens
+      in
+      List.sort_uniq String.compare rev
 
 let locked_classification ~(dir : string) (src : string) : route option =
   if not (Locked_surface.owns src) then None

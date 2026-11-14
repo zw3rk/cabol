@@ -197,11 +197,16 @@ let test_fc04_exact_public_route _ =
   let src = read_file fc04_port_path in
   assert_bool "port carries authority TxId hex"
     (includes src authority_txid_hex);
-  assert_bool "port uses index 0" (includes src "index = 0");
+  (* The enrolled port is the locked subset rewrite: the locked index
+     projection spells [`index] with a bracket. *)
+  assert_bool "port uses index 0"
+    (includes src "index = 0" || includes src "`index] = 0");
   assert_bool "port has no auth-tx teaching token"
     (not (includes src "auth-tx"));
+  (* The enrolled port is the locked subset rewrite: the current policy
+     is the Minting narrow's currency projection. *)
   assert_bool "port states current_policy"
-    (includes src "current_policy");
+    (includes src "current_policy" || includes src "currencySymbol");
   assert_bool "port is not Family_policy proxy"
     (not (includes src "|/"));
   assert_bool "Family_policy declines shipped port"
