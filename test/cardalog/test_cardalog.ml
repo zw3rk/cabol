@@ -4079,8 +4079,10 @@ let test_surface_typed_datalog_routing_diagnostics _ =
    with Invalid_argument msg ->
      assert_bool "typed source gets the typed grammar's error"
        (contains_substr msg "typed Datalog source");
+     (* G6: `=` is a token now, so the typed grammar reports an
+        invalid term (still located, still the typed grammar's). *)
      assert_bool "typed error text comes from the typed grammar"
-       (contains_substr msg "invalid character");
+       (contains_substr msg "invalid term");
      assert_bool "typed error is located at the typed failure line"
        (contains_substr msg "cardalog surface line 3");
      assert_bool "line grammar complaint is kept as context"

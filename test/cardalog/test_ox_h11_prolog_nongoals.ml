@@ -422,8 +422,11 @@ let test_cyclic_parse_generic _ =
   | Error error ->
       assert_equal ~msg:"parse line" 3 error.span.start_pos.line;
       assert_equal ~msg:"parse column" 21 error.span.start_pos.column;
-      assert_bool "message is generic invalid character '='"
-        (contains error.message "invalid character '='");
+      (* G6: `=` is a comparison/equality token now, so the refusal is
+         the specific comparison-operator parse error (still generic:
+         no E2814). *)
+      assert_bool "message names the comparison-operator refusal"
+        (contains error.message "comparison operator");
       assert_equal ~msg:"must not classify as H11 cyclic code"
         None
         (Nongoal.parse_code_from_message error.message)
@@ -442,8 +445,8 @@ let test_cyclic_public_generic _ =
       assert_equal ~msg:"check path" path check_diag.path;
       assert_equal ~msg:"check line" 3 check_diag.line;
       assert_equal ~msg:"check column" 21 check_diag.column;
-      assert_bool "check carries invalid character '='"
-        (contains check.stderr "invalid character '='");
+      assert_bool "check carries the comparison-operator refusal"
+        (contains check.stderr "comparison operator");
       assert_bool "check has no fallback stamp"
         (not (contains check.stderr "stamp="));
       let compile =
@@ -451,8 +454,8 @@ let test_cyclic_public_generic _ =
       in
       assert_bool "compile exits nonzero" (compile.status <> 0);
       assert_equal ~msg:"compile stdout empty" "" compile.stdout;
-      assert_bool "compile carries invalid character '='"
-        (contains compile.stderr "invalid character '='");
+      assert_bool "compile carries the comparison-operator refusal"
+        (contains compile.stderr "comparison operator");
       assert_bool "compile must not invent CLOG-E2814"
         (not (contains compile.stderr "CLOG-E2814"));
       let compile_diag =
@@ -464,7 +467,8 @@ let test_cyclic_public_generic _ =
       assert_equal ~msg:"compile preserves line" 3 compile_diag.line;
       assert_equal ~msg:"compile preserves column" 21 compile_diag.column;
       assert_equal ~msg:"compile preserves end line" 3 compile_diag.end_line;
-      assert_equal ~msg:"compile preserves end column" 21
+      (* The `=` token spans one column: 21-22. *)
+      assert_equal ~msg:"compile preserves end column" 22
         compile_diag.end_column;
       assert_bool "compile has no fallback stamp"
         (not (contains compile.stderr "stamp="));

@@ -205,7 +205,9 @@ let invalid_route_expectations =
     ("FC01/claim", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     ("FC01/port", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     ("FC01/refund", ("CLOG-LC2-E-PARSE", (27, 1, 27, 1)));
-    ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
+    (* Item-4 rewrite: the locked module is 24 lines, so the appended
+       "@@@" mutant now lexes at 26:1 (same code, moved span). *)
+    ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
     ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (43, 1, 43, 1)));
     ("FC04/nft-mint-one-shot", ("CLOG-RESIDUAL-SC", (6, 1, 6, 1)));
     ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
