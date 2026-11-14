@@ -1,2 +1,23 @@
-purpose: spending
-require_always_accept["unused"]
+/ karda-unused-spending-always — locked Karda module form.
+/ (Lane 90 r2 item 4 rewrite of `purpose: spending` +
+/ `require_always_accept["unused"]`, byte-identical UPLC to the FC00
+/ always-accept base.)
+/
+/ Policy: no condition of its own. The Spending narrow keeps the S-02
+/ purpose gate (a non-Spending ScriptInfo rejects); every Spending
+/ context is accepted unconditionally. Verdict twin (base residual vs
+/ locked rewrite, default and -O1): the full survey mutant space
+/ agrees except six ill-shaped-Maybe rows (malformed maybe-datum
+/ nodes no ledger produces), where the retired residual's named
+/ strictness gives way to the documented unconditional accept.
+/ Those six are listed, not narrowed: every ledger-shaped context
+/ agrees verdict-for-verdict.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
