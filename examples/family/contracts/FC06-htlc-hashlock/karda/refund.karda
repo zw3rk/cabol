@@ -1,26 +1,33 @@
-% FC06 HTLC refund — the seller reclaims after the deadline.
-%
-% Policy: the counterpart to the hashlock claim port. The claim path
-% (port.karda) opens the hashlock with the preimage and the buyer's
-% signature; this path releases the funds back to "seller" once the
-% transaction's validity starts at or after the deadline the locked output's
-% datum carries. The deadline is read from the datum, never written into the
-% source, so one artifact serves every agreement.
-%
-% Claim and refund are intentionally separate residual programs, the same
-% design every language in the family uses for FC01: the claim redeemer is
-% the bare preimage this language's hashlock leg hashes, so it cannot also
-% carry the dispatch tag a single-program variant would need.
-%
-% Traverses Syntax.parse, the family-policy typed check, the Family_policy
-% recogniser and the shared datum-deadline + signer fragment legs — no line
-% scanner.
-
-authorized: ["seller"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
-unlocked: tx`validity`from >= datum`deadline
-ok: signer_ok & unlocked
-require["refund"] ok
+/ FC06 HTLC refund — locked Karda module form (lane 90 r2 item 4).
+/
+/ Standalone residual counterpart to the port's Refund arm: the seller
+/ reclaims once the transaction's validity starts at or after the datum
+/ deadline. This file keeps the fragment's own policy exactly: the
+/ authorized label stays the ASCII teaching string "seller" (a quoted
+/ string is bytes, never a key, FAM-2), and the bound stays `>=`.
+/ (The port's Refund arm is a different program: real datum seller key
+/ with a strict `>` bound.)
+/
+/ The retired fragment's ambient `datum`deadline` reads field 1 of an
+/ arity-2 datum; the locked rewrite pins that shape explicitly with the
+/ VestingDatumV1 cast (Constr 0 [beneficiary, deadline]). Verdict twins
+/ (default and -O1) agree on every ledger-shaped context; contexts with
+/ short teaching signatories are refused by the named KRD-10 key-shape
+/ check (the retired bytewise accepts there were holes, now closed).
+imports:`PlutusV3`VestingDatumV1;
+refundLogic:{[ctx]
+  authorized: ["seller"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  s: Spending $ ctx`scriptInfo;
+  d: VestingDatumV1.VestingDatum $ s`datum;
+  unlocked: ctx`tx[`validity;`from] >= d`deadline;
+  ok: signer_ok & unlocked;
+  require["refund"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[refundLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
