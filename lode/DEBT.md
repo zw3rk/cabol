@@ -3462,3 +3462,23 @@ a regression. Close by re-proving one of the remaining
 `Unknown`-reaching forms `Data` only under a new controller
 ruling; the current rule (proven `Data` at the `MOVE` refuses,
 anything unproven stays silent) is complete.
+
+### DEBT-CARDALOG-REFERENCE-TXOUTPUT-ROWS: host Reference_executor models tx_output as (pkh, amount) rows (open)
+
+Lane 94 review r2 found the tension; lane 94 r3 records it without
+changing either side. The host reference route
+(`src/cardalog/reference_runtime.ml`, `add_derivation`) models the
+`tx_output` imported relation as `(payment_key_hash, amount)` rows with
+Set collapse: two outputs to one payee paying 5 with different datums
+collapse to one row, so a sum over them is 5. Ruling B3 fixes the
+opposite for the locked route: two such outputs sum to 10 (only
+byte-identical outputs collapse), because the on-chain rowkey carries
+the whole `TxOut` including the datum. Both behaviours are pinned:
+the reference harness (`ref2.exe`) reports 5 where the locked route
+reports 10, and the lane-94 kept tests pin the B3 collapse of
+byte-identical rows. Close by a controller ruling only: either the
+reference gains datum-carrying rows or B3 is revisited. Until then the
+locked route follows B3 and the typed reference route is not the
+adjudicator for different-datum output sums (lane 94 r3 F3 uses the
+host Reference_executor for derived-relation Set checks, which do not
+involve the datum).

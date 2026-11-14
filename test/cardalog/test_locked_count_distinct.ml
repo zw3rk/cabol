@@ -455,7 +455,7 @@ let r2_sum_outputs test =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
      \    sum(tx_output(_, A), A, N), " ^ test ^ ".\n")
 
-(* B5: negation is existence; stress_d1 keeps BASE cost. *)
+(* B5: negation is emptiness (marker fold, no identity); stress_d1 keeps BASE cost. *)
 let r2_not_disjunction =
   probe_module "r2_not_disjunction"
     (":- predicate(q/1).\n\
@@ -601,6 +601,157 @@ let r2_signer_validation_matrix =
     ("two-dup-bad", sig_two_dup_bad, Reject);
     ("two-bad-dup", sig_two_bad_dup, Reject) ]
 
+(* {2 Lane 94 r3 blocker cells} *)
+
+let ints_qsp =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(s/1).\n\
+   :- argument(s/1, 1, integer, out).\n\
+   :- determinism(s/1, nondet).\n\
+   :- predicate(p/2).\n\
+   :- argument(p/2, 1, integer, out).\n\
+   :- argument(p/2, 2, integer, out).\n\
+   :- determinism(p/2, nondet).\n"
+
+let ints_qsamep =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(same/2).\n\
+   :- argument(same/2, 1, integer, out).\n\
+   :- argument(same/2, 2, integer, out).\n\
+   :- determinism(same/2, nondet).\n\
+   :- predicate(p/2).\n\
+   :- argument(p/2, 1, integer, out).\n\
+   :- argument(p/2, 2, integer, out).\n\
+   :- determinism(p/2, nondet).\n"
+
+let go_count_p2_tail test =
+  "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(p(_, _), N), " ^ test ^ ".\n"
+
+(* F1: a helper called twice in one derivation with different bound
+   values keeps every derivation: {(1,1),(1,2),(2,1),(2,2)}. The
+   int_add twin forces the runtime fold: both paths agree. *)
+let r3_collision test =
+  probe_module "r3_collision"
+    (ints_qsp ^ "q(1).\nq(2).\ns(Z) :- q(Z).\n\
+     p(A, B) :- q(A), q(B), s(A), s(B).\n" ^ go_count_p2_tail test)
+
+let r3_collision_rt test =
+  probe_module "r3_collision_rt"
+    (ints_qsp ^ "q(1).\nq(2).\ns(Z) :- q(Z).\n\
+     p(A, B) :- q(A), q(B), s(A), s(B), int_add(A, 0, C), C >= A.\n"
+    ^ go_count_p2_tail test)
+
+(* F2: a repeated head formal forces equality: {(1,1),(2,2)}. The
+   int_add twin forces the runtime fold: both paths agree. *)
+let r3_repeat test =
+  probe_module "r3_repeat"
+    (ints_qsamep ^ "q(1).\nq(2).\nsame(X, X).\n\
+     p(Y, W) :- q(Y), same(Y, W), q(W).\n" ^ go_count_p2_tail test)
+
+let r3_repeat_rt test =
+  probe_module "r3_repeat_rt"
+    (ints_qsamep ^ "q(1).\nq(2).\nsame(X, X).\n\
+     p(Y, W) :- q(Y), same(Y, W), q(W), int_add(Y, 0, C), C >= Y.\n"
+    ^ go_count_p2_tail test)
+
+(* F3: a derived relation keys by its head tuple alone. paid/paid2 over
+   two same-payee outputs collapse to one row; flag(1) counts 1 however
+   many outputs fund it. *)
+let r3_derived_paid test =
+  probe_module "r3_derived_paid"
+    (":- predicate(paid/1).\n\
+      :- argument(paid/1, 1, payment_key_hash, out).\n\
+      :- determinism(paid/1, nondet).\n\
+      paid(P) :- tx_output(P, _A).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(paid(_), N), "
+    ^ test ^ ".\n")
+
+let r3_derived_flag =
+  probe_module "r3_derived_flag"
+    (":- predicate(flag/1).\n\
+      :- argument(flag/1, 1, integer, out).\n\
+      :- determinism(flag/1, nondet).\n\
+      flag(1) :- tx_output(_P, _A).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(flag(_), N), N >= 1, N <= 1.\n")
+
+let r3_derived_sum test =
+  probe_module "r3_derived_sum"
+    (":- predicate(paid2/2).\n\
+      :- argument(paid2/2, 1, payment_key_hash, out).\n\
+      :- argument(paid2/2, 2, integer, out).\n\
+      :- determinism(paid2/2, nondet).\n\
+      paid2(P, A) :- tx_output(P, A).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(paid2(_, A), A, N), "
+    ^ test ^ ".\n")
+
+let r3_derived_paid_exact1_matrix =
+  [ ("one", ctx_one_output, Accept);
+    ("two-5-6", ctx_two_5_6, Accept);
+    ("two-samepay-different-datum", ctx_two_distinct_equal_outputs, Accept);
+    ("two-identical", ctx_duplicate, Accept);
+    ("two-payees", ctx_two_payees, Reject) ]
+
+let r3_derived_paid_ge2_matrix =
+  [ ("one", ctx_one_output, Reject);
+    ("two-5-6", ctx_two_5_6, Reject);
+    ("two-samepay-different-datum", ctx_two_distinct_equal_outputs, Reject);
+    ("two-identical", ctx_duplicate, Reject);
+    ("two-payees", ctx_two_payees, Accept) ]
+
+let r3_derived_flag_matrix =
+  [ ("one", ctx_one_output, Accept);
+    ("two", ctx_two_payees, Accept);
+    ("two-identical", ctx_duplicate, Accept) ]
+
+let r3_derived_sum10_matrix =
+  [ ("two-samepay-different-datum", ctx_two_distinct_equal_outputs, Reject);
+    ("two-identical", ctx_duplicate, Reject);
+    ("two-5-6", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Accept) ]
+
+let r3_derived_sum5_matrix =
+  [ ("two-samepay-different-datum", ctx_two_distinct_equal_outputs, Accept);
+    ("two-identical", ctx_duplicate, Accept) ]
+
+(* N1: a never-bound head position across two clauses compiles with the
+   Set value (3). The single-clause never-bound head still counts every
+   path (2): recorded, not changed. *)
+let ints_qp2 =
+  ":- predicate(q/1).\n\
+   :- argument(q/1, 1, integer, out).\n\
+   :- determinism(q/1, nondet).\n\
+   :- predicate(p/2).\n\
+   :- argument(p/2, 1, integer, out).\n\
+   :- argument(p/2, 2, integer, out).\n\
+   :- determinism(p/2, nondet).\n"
+
+let r3_unbound_multi =
+  probe_module "r3_unbound_multi"
+    (ints_qp2 ^ "q(1).\nq(2).\np(_T, X) :- q(X).\np(_T, 3).\n"
+    ^ go_count_p2_tail "N >= 3, N <= 3")
+
+let r3_unbound_single =
+  probe_module "r3_unbound_single"
+    (ints_qp2 ^ "q(1).\nq(1).\np(_T, X) :- q(X).\n"
+    ^ go_count_p2_tail "N >= 2")
+
+(* Accepted-shape change (BASE refused CLOG-E3103): a compare-filtered
+   helper counts at compile time (1). *)
+let r3_compare_big =
+  probe_module "r3_compare_big"
+    (":- predicate(q/1).\n\
+      :- argument(q/1, 1, integer, out).\n\
+      :- determinism(q/1, nondet).\n\
+      :- predicate(big/1).\n\
+      :- argument(big/1, 1, integer, out).\n\
+      :- determinism(big/1, nondet).\n\
+      q(1).\nq(2).\nbig(X) :- q(X), X >= 2.\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(big(_), N), N >= 1, N <= 1.\n")
+
 let check_matrix label uplc matrix =
   List.iter
     (fun (name, sigs, expected) ->
@@ -720,4 +871,36 @@ let () =
              ("r2/stress-n6/accepts") >:: (fun _ ->
                run_cell_raw "r2-stress-n6-accepts" r2_stress_n6 (context_of_sigs []) Accept);
              ("r2/stress-rstress-d7/accepts") >:: (fun _ ->
-               run_cell_raw "r2-stress-rstress-d7-accepts" r2_rstress_d7 (context_of_sigs []) Accept) ]))
+               run_cell_raw "r2-stress-rstress-d7-accepts" r2_rstress_d7 (context_of_sigs []) Accept);
+             ("r3/collision/exact-4") >:: (fun _ ->
+               run_cell_raw "r3-collision-exact-4" (r3_collision "N >= 4, N <= 4") (context_of_sigs []) Accept);
+             ("r3/collision/reject-5") >:: (fun _ ->
+               run_cell_raw "r3-collision-reject-5" (r3_collision "N >= 5") (context_of_sigs []) Reject);
+             ("r3/collision-runtime/exact-4") >:: (fun _ ->
+               run_cell_raw "r3-collision-runtime-exact-4" (r3_collision_rt "N >= 4, N <= 4") (context_of_sigs []) Accept);
+             ("r3/collision-runtime/reject-5") >:: (fun _ ->
+               run_cell_raw "r3-collision-runtime-reject-5" (r3_collision_rt "N >= 5") (context_of_sigs []) Reject);
+             ("r3/repeat/exact-2") >:: (fun _ ->
+               run_cell_raw "r3-repeat-exact-2" (r3_repeat "N >= 2, N <= 2") (context_of_sigs []) Accept);
+             ("r3/repeat/reject-3") >:: (fun _ ->
+               run_cell_raw "r3-repeat-reject-3" (r3_repeat "N >= 3") (context_of_sigs []) Reject);
+             ("r3/repeat-runtime/exact-2") >:: (fun _ ->
+               run_cell_raw "r3-repeat-runtime-exact-2" (r3_repeat_rt "N >= 2, N <= 2") (context_of_sigs []) Accept);
+             ("r3/repeat-runtime/reject-3") >:: (fun _ ->
+               run_cell_raw "r3-repeat-runtime-reject-3" (r3_repeat_rt "N >= 3") (context_of_sigs []) Reject);
+             ("r3/derived-paid/exact-1-matrix") >:: (fun _ ->
+               run_matrix_raw "r3-derived-paid-exact-1" (r3_derived_paid "N >= 1, N <= 1") r3_derived_paid_exact1_matrix);
+             ("r3/derived-paid/ge-2-matrix") >:: (fun _ ->
+               run_matrix_raw "r3-derived-paid-ge-2" (r3_derived_paid "N >= 2") r3_derived_paid_ge2_matrix);
+             ("r3/derived-flag/exact-1-matrix") >:: (fun _ ->
+               run_matrix_raw "r3-derived-flag-exact-1" r3_derived_flag r3_derived_flag_matrix);
+             ("r3/derived-sum/sum-10-matrix") >:: (fun _ ->
+               run_matrix_raw "r3-derived-sum-10" (r3_derived_sum "N >= 10") r3_derived_sum10_matrix);
+             ("r3/derived-sum/sum-5-matrix") >:: (fun _ ->
+               run_matrix_raw "r3-derived-sum-5" (r3_derived_sum "N >= 5, N <= 5") r3_derived_sum5_matrix);
+             ("r3/unbound-multi/exact-3") >:: (fun _ ->
+               run_cell_raw "r3-unbound-multi-exact-3" r3_unbound_multi (context_of_sigs []) Accept);
+             ("r3/unbound-single/counts-2") >:: (fun _ ->
+               run_cell_raw "r3-unbound-single-counts-2" r3_unbound_single (context_of_sigs []) Accept);
+             ("r3/compare-big/exact-1") >:: (fun _ ->
+               run_cell_raw "r3-compare-big-exact-1" r3_compare_big (context_of_sigs []) Accept) ]))

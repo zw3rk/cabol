@@ -147,17 +147,24 @@ has_signer(TxInfo) :-
   ^ Printf.sprintf "\nrun(script_context(TxInfo, _Redeemer, _)) :-\n    %s.\n" body
 
 let test_count_signers _ =
+  (* Lane 94 r3 F3: a derived relation keys by its head tuple alone.
+     has_signer/1 projects only the entry-bound TxInfo, so every
+     derivation shares one head tuple and the Set count is 1 however
+     many signers the transaction carries (like flag(1)). This
+     supersedes the bag-meaning pin (two signers counted 2): the
+     per-signer idiom is count(tx_signer(Tx, _), N) or
+     count(owner_signed(TxInfo, _), N), whose heads vary. *)
   let run body =
     verdict_of_eval
       (Eval.evaluate_validator_with_data
          (compile_source (has_signer_module body))
          count_world)
   in
-  assert_equal ~msg:"two signers" Accept
-    (run "count(has_signer(TxInfo), N), N >= 2")
+  assert_equal ~msg:"constant head counts once" Accept
+    (run "count(has_signer(TxInfo), N), N >= 1")
     ~printer:string_of_verdict;
-  assert_equal ~msg:"no third signer" Reject
-    (run "count(has_signer(TxInfo), N), N >= 3")
+  assert_equal ~msg:"no second head tuple" Reject
+    (run "count(has_signer(TxInfo), N), N >= 2")
     ~printer:string_of_verdict
 
 let test_count_outputs _ =
