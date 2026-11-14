@@ -2308,31 +2308,28 @@ let check_cbl84_flow_scope ctx body =
          body's binders, so the walk pushes the recorded pairs for
          the code that runs after the loop (the deterministic
          reaching-installation rule).
-         A pushed installation is fallback only: it is appended
-         outermost so an in-scope true binder (for code nested past
-         the loop, including a nested loop that re-establishes the
-         name) always wins positionally. Before appending, stale
-         pushes for the same names are dropped — recognized by
-         their recorded loop-exit installation (a true binder that
-         happens to carry one names the same-or-newer install, so
-         dropping it is verdict-preserving). Diagnostic-only: never
-         codegen. *)
-      let push_loop_exits scope pairs =
-        let exits = Utils.cbl84_all_loop_exit_installs () in
+         A pushed installation shadows what the loop overwrote: it
+         goes innermost, and outer entries of the same
+         case-insensitive name are dropped (on the definite path
+         the loop's established value is what reaches — never a
+         write the loop overwrote; on a zero-trip path the pushed
+         value is still the deterministic textually-last choice).
+         The just-bound entry ([keep], the value's own result
+         binder, which executes after the value's loops) stays on
+         top: it is strictly newer than the pushed pairs. Binders
+         established later (in the rest itself, including a nested
+         loop that re-establishes the name) prepend later and win
+         as usual. Diagnostic-only: never codegen. *)
+      let push_loop_exits ?keep scope pairs =
         let pushed_names = List.map fst pairs in
-        let is_stale (_, inst, _) =
-          match inst with
-          | Some q -> List.mem q exits
-          | None -> false
-        in
         let sc =
           List.filter
-            (fun (n, _, _ as e) ->
-              not (List.exists (fun pn -> same_ident pn n) pushed_names)
-              || not (is_stale e))
+            (fun (n, _, _) ->
+              not (List.exists (fun pn -> same_ident pn n) pushed_names))
             scope
         in
-        sc @ List.map (fun (n, q) -> (n, Some q, true)) pairs
+        let pushed = List.map (fun (n, q) -> (n, Some q, true)) pairs in
+        match keep with None -> pushed @ sc | Some k -> k :: pushed @ sc
       in
       (* Tail-spine post-state: the loop exits dominating the code
          after [node]. A [TLet] whose rest invokes its own bound
@@ -2532,8 +2529,12 @@ let check_cbl84_flow_scope ctx body =
                introduction with no source occurrence still denotes
                the body's own binding. Lane 69 r13: a loop at the
                value's tail establishes the post-loop reaching
-               installations for the rest. *)
-            walk (push_loop_exits ((x, inst, true) :: scope) (tail_loop_exits e)) cur rest
+               installations for the rest; the value's own binder
+               stays newest on top. *)
+            walk
+              (push_loop_exits ~keep:(x, inst, true) scope
+                 (tail_loop_exits e))
+              cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
             let params' =
