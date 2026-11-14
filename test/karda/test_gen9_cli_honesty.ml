@@ -16,7 +16,6 @@
     − unknown [--flagship wat] still errors; tautology still KARD-E2213. *)
 
 open OUnit2
-open Cabol_backend
 open Cabol_karda
 
 let required env =
@@ -30,31 +29,12 @@ let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
   | Invalid_argument message -> Error message
 
-let artifacts_of ~label = function
-  | Error message ->
-      assert_failure (label ^ ": compile_auto refused: " ^ message)
-  | Ok (outcome : Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some arts ->
-          assert_bool (label ^ ": no Error diagnostics")
-            (not (Diagnostic.has_error outcome.diagnostics));
-          arts
-      | None ->
-          assert_failure
-            (label ^ ": no artifacts: "
-            ^ String.concat "; "
-                (List.map Diagnostic.to_string outcome.diagnostics)))
-
 let contains text needle =
   let rec find i =
     i + String.length needle <= String.length text
     && (String.sub text i (String.length needle) = needle || find (i + 1))
   in
   find 0
-
-let with_terminal_newline text =
-  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
-  else text ^ "\n"
 
 let read path =
   let ic = open_in_bin path in
@@ -101,6 +81,40 @@ let with_output f =
   Fun.protect
     ~finally:(fun () -> try Sys.remove output with Sys_error _ -> ())
     (fun () -> f output)
+
+(* FAM-1: the non-locked routes are retired — Surface.compile_auto now
+   refuses these sources with KARD-SURFACE-RETIRED instead of compiling.
+   The shape phrase pins which retired surface the source drove. *)
+let assert_retired ~label ~path ~shape src =
+  match compile_auto ~path src with
+  | Ok _ -> assert_failure (label ^ ": retired route must not compile")
+  | Error message ->
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains message "KARD-SURFACE-RETIRED");
+      assert_bool
+        (label ^ ": expected " ^ shape ^ " retirement, got: " ^ message)
+        (contains message shape)
+
+(* FAM-1: the CLI refuses the same retired sources: non-zero exit, the
+   located KARD-SURFACE-RETIRED diagnostic naming the retired shape, and
+   no UPLC artifact. *)
+let assert_cli_retired ~label ~shape ?(extra = []) source =
+  with_source source (fun path ->
+      with_output (fun output ->
+          let status, stdout, stderr =
+            run_cli ([ "compile"; path ] @ extra @ [ "-o"; output ])
+          in
+          let err = stdout ^ stderr in
+          assert_bool (label ^ ": retired route must refuse, got: " ^ err)
+            (status <> 0);
+          assert_bool
+            (label ^ ": refusal is KARD-SURFACE-RETIRED, got: " ^ err)
+            (contains err "KARD-SURFACE-RETIRED");
+          assert_bool
+            (label ^ ": refusal names " ^ shape ^ ", got: " ^ err)
+            (contains err shape);
+          assert_bool (label ^ ": retired source must not write UPLC")
+            (not (Sys.file_exists output))))
 
 (** Same signer+paid primitive graph as [test_gen1_family_structure]
     [renamed_signer_paid]. *)
@@ -171,19 +185,20 @@ let test_help_compile_file_not_flagship_owner _ =
     (contains help "karda audit-normalize FILE\n")
 
 let test_plan_file_without_flagship_exits_0 _ =
+  (* FAM-1: the plan target drives the same retired source — plan refuses
+     with the located KARD-SURFACE-RETIRED diagnostic (not a missing
+     --flagship refusal). *)
   with_source renamed_signer_paid (fun source ->
       let status, stdout, stderr = run_cli [ "plan"; source ] in
       let err = stdout ^ stderr in
-      assert_equal
-        ~msg:
-          ("karda plan FILE without --flagship must exit 0; stderr=" ^ stderr)
-        0 status;
-      assert_bool ("must not require --flagship: " ^ err)
-        (not (contains err missing_flagship));
-      assert_bool ("general plan names the file, got: " ^ err)
-        (contains err source);
-      assert_bool ("general plan is route=general, got: " ^ err)
-        (contains err "route=general"))
+      assert_bool ("retired plan target refuses: " ^ err) (status <> 0);
+      assert_bool ("plan refusal is KARD-SURFACE-RETIRED, got: " ^ err)
+        (contains err "KARD-SURFACE-RETIRED");
+      assert_bool ("plan refusal names the canonical array route, got: " ^ err)
+        (contains err "canonical array route");
+      assert_bool
+        ("plan refusal must not be a missing --flagship refusal: " ^ err)
+        (not (contains err missing_flagship)))
 
 let string_of_honesty_route = function
   | Karda_cli_honesty.Teaching_vector -> "Teaching_vector"
@@ -221,8 +236,36 @@ let assert_eval_does_not_require_flagship ~label ~must_compile src =
         (not (contains err missing_flagship)))
 
 let test_eval_renamed_signer_paid_does_not_require_flagship _ =
-  assert_eval_does_not_require_flagship ~label:"renamed-signer-paid"
-    ~must_compile:true renamed_signer_paid
+  (* FAM-1: compile refuses the retired source and eval surfaces the same
+     retirement — never a requires --flagship refusal. *)
+  with_source renamed_signer_paid (fun source ->
+      let compile_status, compile_stdout, compile_stderr =
+        run_cli [ "compile"; source ]
+      in
+      let compile_err = compile_stdout ^ compile_stderr in
+      assert_bool
+        ("compile must refuse the retired source: " ^ compile_err)
+        (compile_status <> 0);
+      assert_bool
+        ("compile refusal is KARD-SURFACE-RETIRED, got: " ^ compile_err)
+        (contains compile_err "KARD-SURFACE-RETIRED");
+      assert_bool
+        ("compile refusal names the canonical array route, got: " ^ compile_err)
+        (contains compile_err "canonical array route");
+      let status, stdout, stderr = run_cli [ "eval"; source ] in
+      let err = stdout ^ stderr in
+      assert_bool ("eval must refuse the retired source: " ^ err)
+        (status <> 0);
+      assert_bool ("eval refusal is KARD-SURFACE-RETIRED, got: " ^ err)
+        (contains err "KARD-SURFACE-RETIRED");
+      assert_bool ("eval refusal names the canonical array route, got: " ^ err)
+        (contains err "canonical array route");
+      assert_bool
+        ("eval refusal must not print requires --flagship: " ^ err)
+        (not (contains err requires_flagship));
+      assert_bool
+        ("eval refusal must not be a missing --flagship refusal: " ^ err)
+        (not (contains err missing_flagship)))
 
 let test_eval_fc05_source_does_not_require_flagship _ =
   assert_eval_does_not_require_flagship ~label:"fc05-classified-vault"
@@ -270,28 +313,10 @@ let test_classify_route_without_spec_is_teaching_vector _ =
         ^ string_of_honesty_route route))
 
 let test_cli_compile_file_o_without_flagship _ =
-  with_source renamed_signer_paid (fun source ->
-      with_output (fun output ->
-          let status, stdout, stderr =
-            run_cli [ "compile"; source; "-o"; output ]
-          in
-          let err = stdout ^ stderr in
-          assert_equal ~msg:("public compile FILE -o stderr: " ^ stderr) 0
-            status;
-          assert_bool ("must not demand factory flags: " ^ err)
-            (not (contains err "requires --beneficiary"));
-          assert_bool ("must not require --flagship: " ^ err)
-            (not (contains err "--flagship fc05 is required"));
-          let arts =
-            artifacts_of ~label:"gen9-cli-renamed-signer-paid"
-              (compile_auto ~path:source renamed_signer_paid)
-          in
-          assert_bool "CLI wrote UPLC" (Sys.file_exists output);
-          let cli_uplc = read output in
-          assert_bool "CLI UPLC is non-empty" (String.length cli_uplc > 0);
-          assert_equal ~msg:"CLI UPLC matches compile_auto"
-            (with_terminal_newline arts.uplc_text)
-            (with_terminal_newline cli_uplc)))
+  (* FAM-1: the public compile FILE -o seam refuses the retired source
+     with the located KARD-SURFACE-RETIRED diagnostic, no UPLC. *)
+  assert_cli_retired ~label:"gen9-cli-renamed-signer-paid"
+    ~shape:"canonical array route" renamed_signer_paid
 
 let test_plan_flagship_still_catalog_parser _ =
   with_source renamed_signer_paid (fun source ->
@@ -308,39 +333,37 @@ let test_plan_flagship_still_catalog_parser _ =
         (not (contains err "route=general")))
 
 let test_tautology_still_e2213 _ =
-  (match
-     compile_auto ~path:"test/karda/gen9-positive.karda" tautology_source
-   with
-   | Ok _ -> assert_failure "well-typed x >= 1 must fail closed"
-   | Error message ->
-       assert_bool ("library expected KARD-E2213, got: " ^ message)
-         (contains message "KARD-E2213");
-       assert_bool "library keeps the canonical unsupported message"
-         (contains message
-            "canonical lowering through Surface.compile_auto is not yet supported"));
+  (* FAM-1: the tautology source is retired before leg diagnostics run —
+     the library, compile, and plan seams all refuse with
+     KARD-SURFACE-RETIRED (not the old KARD-E2213 leg diagnostic, and
+     never a missing --flagship refusal). *)
+  assert_retired ~label:"gen9-tautology-library"
+    ~path:"test/karda/gen9-positive.karda" ~shape:"canonical array route"
+    tautology_source;
+  assert_cli_retired ~label:"gen9-tautology-cli"
+    ~shape:"canonical array route" tautology_source;
   with_source tautology_source (fun source ->
       with_output (fun output ->
-          let status, stdout, stderr =
-            run_cli [ "compile"; source; "-o"; output ]
-          in
-          let err = stdout ^ stderr in
-          assert_bool ("CLI tautology should fail: " ^ err) (status <> 0);
-          assert_bool ("CLI expected KARD-E2213, got: " ^ err)
-            (contains err "KARD-E2213");
-          assert_bool "CLI tautology must not write UPLC"
-            (not (Sys.file_exists output));
           let plan_status, plan_stdout, plan_stderr =
             run_cli [ "plan"; source ]
           in
           let plan_err = plan_stdout ^ plan_stderr in
           assert_bool ("plan tautology should fail: " ^ plan_err)
             (plan_status <> 0);
-          assert_bool ("plan tautology still KARD-E2213, got: " ^ plan_err)
-            (contains plan_err "KARD-E2213");
+          assert_bool
+            ("plan tautology refuses with KARD-SURFACE-RETIRED, got: "
+           ^ plan_err)
+            (contains plan_err "KARD-SURFACE-RETIRED");
+          assert_bool
+            ("plan tautology refusal names the canonical array route, got: "
+           ^ plan_err)
+            (contains plan_err "canonical array route");
           assert_bool
             ("plan tautology must not be a missing --flagship refusal: "
            ^ plan_err)
-            (not (contains plan_err missing_flagship))))
+            (not (contains plan_err missing_flagship));
+          assert_bool "plan tautology must not write UPLC"
+            (not (Sys.file_exists output))))
 
 let test_unknown_flagship_still_errors _ =
   with_source renamed_signer_paid (fun source ->
