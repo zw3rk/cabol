@@ -30,6 +30,7 @@ Lane uncertainties for the reviewer: 1. Numeric WHEN spell: EVALUATE REDEEMER WH
 - No validity-interval or mint constraint exists in the source and none was added; opshin.prelude/opshin.std.builtins/typing imports treated as library plumbing, not translated.
 
 Lane uncertainties for the reviewer: 1) ValuePaidToAtLeast's matching semantics (payment-credential vs full address; lovelace bucket) is taken from the CU-105/CU-094 header readings, not verified against the compiler — this lane is barred from running parsers/compilers, so the parse gate (dune exec pascard -- parse) was NOT run; shell 2 matches byte-level accepted siblings (CU-105:73-93, CU-106:109-135) so parse is expected but unverified here. 2) What happens when a source-ABI Integer redeemer meets the Constr-enum dispatch (reject vs accept) is not derivable from the surface evidence; the header flags it for senior review. 3) Net relation 'neither weaker nor stronger on the full source datum domain' rests on Integer price fields rejecting non-lovelace Value prices at the datum binding — the same ABI reading CU-097/CU-105 use.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(cancel_key); 2-arm constr dispatch. Verdict battery pairs-4.json CU-107 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## adabasic
 
