@@ -601,8 +601,15 @@ let no_d2_env = [ "CABOL_DEBUG_D2_DISABLE=1" ]
     switch above; the test process environment is never mutated. *)
 let keep_p4_env = [ "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1" ]
 
+(** Datum-none bisection switch (lane 95 r2): [CABOL_DEBUG_DATUMNONE_DISABLE=1]
+    forces the require-Just datum path on the HEAD side, restoring the
+    pre-lane-95 bytes for the byte-identity comparisons below. Threaded
+    per-run through [run_cli], like the D2 switch above; the test process
+    environment is never mutated. *)
+let no_datumnone_env = [ "CABOL_DEBUG_DATUMNONE_DISABLE=1" ]
+
 let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
-    ?(extra_args = []) exe source =
+    ?(no_datumnone = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -618,7 +625,8 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
                 ((if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
                   else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
               @ extra_args)
           in
@@ -626,19 +634,22 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
           else (status, out)))
 
 (* Byte-identity against the BASE compiler: HEAD with totprec, the D2
-   switch, the P4 roundtrip-keep switch and the narrow payload-shape
-   kill-switch, restoring the pre-lane-48 base bytes. Used only where
-   a test asserts byte identity with base; the gate-on artifact is
-   exercised elsewhere (check_accept on unswitched -O1 output, or
-   separate eval-parity cells). *)
-let cli_compile_o1_sw exe source =
-  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
+   switch, the P4 roundtrip-keep switch, the datum-none switch and the
+   narrow payload-shape kill-switch, restoring the pre-lane-48 base
+   bytes. Used only where a test asserts byte identity with base; the
+   gate-on artifact is exercised elsewhere (check_accept on -O1 output
+   without the datum-none switch, or separate eval-parity cells): the
+   datum-none switch forces the require-Just path, which faults on the
+   Nothing test contexts, so the evaluated artifact must stay on the
+   gate-on dispatch. *)
+let cli_compile_o1_sw ?(no_datumnone = false) exe source =
+  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true ~no_datumnone
     ~extra_args:[ "--unchecked=payload-shape" ] exe source
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
 let cli_compile_default ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(extra_args = []) exe source =
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -653,7 +664,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
               ~extra_env:
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -662,8 +674,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
 let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(extra_args = []) exe ~opt source ~copy_name
-    ~copy_content =
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe ~opt
+    source ~copy_name ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -695,7 +707,8 @@ let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
               ~extra_env:
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -4346,9 +4359,13 @@ let test_whole w _ =
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
       let base_rc, base_out = cli_compile_o1 base_exe source in
       assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
-      (if w.identical then
+      (if w.identical then (
+         let sw_rc, sw_out =
+           cli_compile_o1_sw ~no_datumnone:true new_exe source
+         in
+         assert_equal ~msg:(label ^ " switched compiles") 0 sw_rc;
          assert_equal ~msg:(label ^ " byte-identical to base") base_out
-           new_out
+           sw_out)
        else
          let base_eval, _ = eval_uplc base_out w.arg in
          Printf.printf
@@ -4545,7 +4562,11 @@ let test_r5_select_shadow _ =
   assert_equal ~msg:"r5 selshadow new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 selshadow byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 selshadow switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 selshadow byte-identical" base_out sw_dn_out
 
 (* R5 finding 1, whole positions: a SELECT-shadowed table at DISPLAY
    and whole-list FUNCTION positions reads the SELECT scalar on both
@@ -4584,7 +4605,11 @@ let test_r5_select_whole _ =
   assert_equal ~msg:"r5 selwhole new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 selwhole byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 selwhole switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 selwhole byte-identical" base_out sw_dn_out
 
 (* R5 finding 2, wide alias (new.py alias-table-wide): the 3-digit
    window covers the whole 1-digit base field, so the term is the
@@ -5478,7 +5503,11 @@ let test_r5_fw_whole _ =
   assert_equal ~msg:"r5 fwdisplay new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out new_out;
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe disp
+  in
+  assert_equal ~msg:"r5 fwdisplay switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out sw_dn_out;
   let ser, _ =
     build ~id:"MX-R5-FWSER" ~ws ~linkage:linkage_unused
       ~body:
@@ -5522,7 +5551,11 @@ let test_r5_table_sub _ =
   assert_equal ~msg:"r5 tablesub new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 tablesub byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 tablesub switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 tablesub byte-identical" base_out sw_dn_out
 
 (* R5 partial-width REDEFINES of a table element group, and the
    narrowing REDEFINES chain: both compilers compile (the alias is a
@@ -7174,38 +7207,46 @@ let run_inv_cell c _ =
                the pre-lane-34 base bytes exactly. Lane 48 adds
                [--unchecked=payload-shape] to the totprec switch, lane
                57 (D2, user decision 2026-11-05) adds the D2 bisection
-               switch, and lane 60 round 3 (controller decision) adds
-               the P4 roundtrip-keep switch: the payload-shape gate,
-               the D2 kind-probe drops and the P4 roundtrip removals
-               are the post-base codegen deltas reachable by these
-               cells' shapes (other certifying/proposing programs
-               differ even with the set; review r1 N2), so with all
-               four switches HEAD matches the base bytes while the
-               rules-on comparison above keeps pinning the gate-on
-               behavior.
+               switch, lane 60 round 3 (controller decision) adds the
+               P4 roundtrip-keep switch, and lane 95 round 2 adds the
+               datum-none switch: the payload-shape gate, the D2
+               kind-probe drops, the P4 roundtrip removals and the
+               datum-none ignorer dispatch are the post-base codegen
+               deltas reachable by these cells' shapes (other
+               certifying/proposing programs differ even with the set;
+               review r1 N2), so with all five switches HEAD matches
+               the base bytes while the rules-on comparison above keeps
+               pinning the gate-on behavior.
                The D2 switch is a no-op at -O1 (D2 is inert there)
-               while the P4 switch restores the roundtrip at every
-               level; both are set on both levels so the switch set
-               stays uniform. *)
+               while the P4 and datum-none switches restore the
+               roundtrip and the require-Just dispatch at every level;
+               all are set on both levels so the switch set stays
+               uniform. The switched artifacts are compare-only: the
+               datum-none switch faults on Nothing contexts, so
+               evaluation stays on the gate-on outputs above. *)
             let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
               | None ->
                   cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
-                    ~extra_args:no_payload new_exe source
+                    ~no_datumnone:true ~extra_args:no_payload new_exe
+                    source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe
                     ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
             in
             let head_sw_dflt =
               match c.icopy with
               | None ->
                   cli_compile_default ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe source
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe ~opt:[]
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe ~opt:[]
                     source ~copy_name ~copy_content
             in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =

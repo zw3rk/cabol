@@ -10382,7 +10382,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
-           else if spending_body_reads_datum_of body then
+           else if Cabol_common.Check_policy.datumnone_disabled_by_env ()
+                   || spending_body_reads_datum_of body then
              validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
