@@ -419,10 +419,22 @@ diagnostics.
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
-  rows; breaking.
+  rows; breaking. AdaBasic lane l89: retirement implemented but GATED OFF
+  pending forward parity (FAM-1 parity rule, user decision 2026-11-13):
+  `Residual_sc_surface.retirement_enabled = ref false`
+  (src/adabasic/residual_sc_surface.ml:35), so the older routes compile
+  exactly as on main and no `ABAS-SURFACE-RETIRED` fires on any route;
+  re-arming is the controller's one-line parity flip. Rewrites, test
+  conversions and verdict-parity evidence done (LD-A3 below). Other
+  languages pending, so the row stays open.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
+  AdaBasic lane l89 done (`aa5126ca9`, `e7704342a`, `215ff25bb`: key slots
+  take `PaymentKeyHash("56-hex")` or a declared key constant; plain
+  string/name refused ABAS-E2315/E2316; 4 tracked `.abas` + 23 test files
+  rewritten; verdicts+fees agree BASE-vs-HEAD). Other languages pending,
+  so the row stays open.
 - **LD-C1** — column cliff: statement-anchored level/comment recognition +
   loud diagnostic on fixed-form reading failure. Rationale: behavioral
   lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
@@ -451,10 +463,29 @@ diagnostics.
   Rationale: breaking (FAM-2 prerequisite).
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
+  DONE (AdaBasic lane l89, `6fa7cf3b9`): `Basic_purpose_read.refuse_unlowered`
+  refuses unlowerable bodies at check time with the construct's span
+  (ABAS-E2401); ABAS-CTX-CORE refusals keep compile time with real positions.
+  Gap matrix 104 cells / 5 intended SPC CTX-CORE gaps; full
+  `test/adabasic` green (94 suites).
 - **LD-A3** — port narrowing's ideas into canonical; retire the third
   surface. Rationale: breaking (FAM-1 dependent).
+  AdaBasic lane l89 (retirement + rewrites `52b85623`–`775d6dbb3`):
+  narrowing/record `PLUTUS V3` surfaces carry the located
+  `ABAS-SURFACE-RETIRED` diagnostic on every route, but retirement is
+  GATED OFF pending forward parity (FAM-1 parity rule): the gate
+  (`Residual_sc_surface.retirement_enabled`, off) means no retirement
+  diagnostic fires and older routes compile as on main. 6 tracked `.abas`
+  rewritten to the forward CONTRACT surface with verdict parity
+  (stricter-by-datum-shape rows listed per ADDENDUM 2); 10 test files
+  converted (retirement-diagnostic pins become forward-route pins at
+  re-arm). Full DONE only when the controller flips the gate at parity.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
+  DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
+  stays mandatory; omitted ELSE is the empty arm). FC05 `ELSE REQUIRE TRUE`
+  fillers removed with byte-identical UPLC (default and -O1), equal costs,
+  and agreeing live verdicts.
 - **LD-D1** — brand CardaLog honestly as bounded typed policy Horn;
   narrowing promotion as the roadmap endpoint (contingent on RT-D1).
   Rationale: product-branding + roadmap decision.

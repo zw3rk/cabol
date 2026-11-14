@@ -53,7 +53,7 @@ let nested_function_source =
       "  RETURN G(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE F(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -68,7 +68,7 @@ let gen4_signed_source =
       "  RETURN TRANSACTION_SIGNED_BY(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE Signed(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -80,7 +80,7 @@ let gen3_if_signer_source =
     [ "CONTRACT AnyIf";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "IF TRANSACTION_SIGNED_BY(Ben) THEN";
       "  ACCEPT";
       "ELSE";
@@ -120,7 +120,7 @@ let recursive_function_source =
       "  RETURN Loop(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE Loop(Ben)";
       "ACCEPT";
       "END VALIDATOR";

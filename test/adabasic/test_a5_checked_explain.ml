@@ -258,7 +258,8 @@ END CONTRACT
 
 let statement_source = {|CONTRACT Statements
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS Integer
 CONST C = 1
 LET L = C
@@ -274,14 +275,15 @@ END CONTRACT|}
 let statement_golden = {|CONTRACT Statements [at statements.abas:1:1]
   TARGET Cardano.PlutusV3
   VALIDATOR V SPENDING [at statements.abas:3:1]
-    [statement 0] DIM X AS INTEGER [at statements.abas:4:1]
-    [statement 1] CONST C AS INTEGER = 1 [at statements.abas:5:1]
-    [statement 2] LET L AS INTEGER = C [at statements.abas:6:1]
-    [statement 3] X = L [at statements.abas:7:1]
-    [statement 4] IF X = C THEN [at statements.abas:8:1]
-      [statement 5] ACCEPT [at statements.abas:9:1]
+    CONTEXT Ctx AS SCRIPTCONTEXT [at statements.abas:3:1]
+    [statement 0] DIM X AS INTEGER [at statements.abas:5:1]
+    [statement 1] CONST C AS INTEGER = 1 [at statements.abas:6:1]
+    [statement 2] LET L AS INTEGER = C [at statements.abas:7:1]
+    [statement 3] X = L [at statements.abas:8:1]
+    [statement 4] IF X = C THEN [at statements.abas:9:1]
+      [statement 5] ACCEPT [at statements.abas:10:1]
     ELSE
-      [statement 6] REJECT "no" [at statements.abas:11:1]
+      [statement 6] REJECT "no" [at statements.abas:12:1]
     END IF
   END VALIDATOR
 END CONTRACT

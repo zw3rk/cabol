@@ -130,7 +130,15 @@ let test_intrinsic_dispatch _ =
     (fun (name, class_, arity) ->
       let label = "dispatch " ^ name in
       let source =
-        own_source class_ [ "  REQUIRE " ^ name ^ "()"; "  ACCEPT" ]
+        (* LD-A2 (lane 89): the nullary mint read has no lowering under
+           ANY CONTEXT (check refuses it there), so it dispatches under
+           the mint-only MINTING purpose that owns it (GEN-5). *)
+        if String.equal name "TRANSACTION_MINTS_EXACTLY_ONE" then
+          String.concat "\n"
+            ([ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V MINTING" ]
+            @ [ "  REQUIRE " ^ name ^ "()"; "  ACCEPT" ]
+            @ [ "END VALIDATOR"; "END CONTRACT"; "" ])
+        else own_source class_ [ "  REQUIRE " ^ name ^ "()"; "  ACCEPT" ]
       in
       if arity = 0 then check_ok label source
       else
