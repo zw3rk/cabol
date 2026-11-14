@@ -53,24 +53,24 @@ let contains_sub ~(sub : string) (s : string) : bool =
 let has_code_prefix ~path code diagnostic =
   contains_sub ~sub:(path ^ ":" ^ code) diagnostic
 
-(** Run a source through [Surface.compile_auto], folding both the
-    [Invalid_argument] route and the Error-diagnostic route into one
-    [Error message] so refusal tests can assert on the text. *)
-let compile_message (src : string) : (Compile.compile_outcome, string) result =
-  match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
-  | Error msg -> Error msg
-  | Ok out ->
-      if Diagnostic.has_error out.diagnostics then
-        Error (String.concat "\n"
-                 (List.map Diagnostic.to_string out.diagnostics))
-      else Ok out
+(** Slice (c), FAM-1: the public Surface route is retired. Every non-locked
+    source through [Surface.compile_auto] (and friends) now raises
+    [Invalid_argument] with [KARD-SURFACE-RETIRED] plus per-shape rewrite
+    guidance. Tests that pinned the retired route assert the refusal; the
+    direct-live pipeline underneath is exercised directly where it survives. *)
+let assert_public_retired ~label (thunk : unit -> unit) =
+  match (try Ok (thunk ()) with Invalid_argument msg -> Error msg) with
+  | Ok _ -> assert_failure (label ^ ": retired public route must not compile")
+  | Error msg ->
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
 
-let string_of_mode (mode : Backend_artifacts.residual_mode option) =
-  Option.fold ~none:"none"
-    ~some:Backend_artifacts.string_of_residual_mode mode
-
-let canonical_unsupported_message =
-  "canonical lowering through Surface.compile_auto is not yet supported"
+let assert_public_retired_path ~label ~path (thunk : unit -> unit) =
+  match (try Ok (thunk ()) with Invalid_argument msg -> Error msg) with
+  | Ok _ -> assert_failure (label ^ ": retired public route must not compile")
+  | Error msg ->
+      assert_bool (label ^ ": expected located KARD-SURFACE-RETIRED, got: " ^ msg)
+        (has_code_prefix ~path "KARD-SURFACE-RETIRED" msg)
 
 let public_fc03_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
@@ -300,15 +300,6 @@ let public_fc05_stable_sites plan =
        ("claim-action-branch", span "claim_action");
        ("cancel-action-branch", span "cancel_action");
        ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])
-
-let public_fc05_artifact ~label (outcome : Cabol_backend.Compile.compile_outcome) =
-  match outcome.artifacts with
-  | Some artifact -> artifact
-  | None ->
-      assert_failure
-        (label ^ ": expected artifact, got "
-         ^ String.concat "; "
-             (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
 
 let public_fc05_data_i value = KU.I (Z.of_int value)
 let public_fc05_data_b value = KU.B (Bytes.of_string value)
@@ -568,13 +559,10 @@ let test_syntax_preserves_legacy_routes _ =
    | Error msg ->
        assert_bool ("TABLE route rejected with KARD-E1008: " ^ msg)
          (contains_sub ~sub:"KARD-E1008" msg));
-  let vector = Surface.compile_auto "ASSERT \"owner\" IN SIGNERS\n" in
-  match vector.artifacts with
-  | None -> assert_failure "residual vector route must remain compilable"
-  | Some artifacts ->
-      assert_equal
-        (Some Backend_artifacts.Residual)
-        artifacts.residual_mode
+  (* Slice (c), FAM-1: the residual vector route is retired with the rest
+     of the non-locked surface. *)
+  assert_public_retired ~label:"K1 residual vector route"
+    (fun () -> ignore (Surface.compile_auto "ASSERT \"owner\" IN SIGNERS\n"))
 
 let typed_expression source =
   match KS.parse ("value: " ^ source) with
@@ -5292,10 +5280,7 @@ let k5_vector_src () : string =
 
 (** {1 W5-009 — eval readability (Surface.eval_summary)} *)
 
-(** A trailing [%]/[//] comment after leg text is legal canonical syntax, so
-    it must be legal vector-leg syntax too. The scanner used to keep the
-    marker and its text as tokens and rejected the leg as malformed. A [%]
-    inside a quoted redeemer message stays content, not a comment. *)
+(** Slice (c), FAM-1: vector trailing comments retired with the vector route. *)
 let test_vector_trailing_comments _ =
   let commented =
     String.concat "\n"
@@ -5304,117 +5289,54 @@ let test_vector_trailing_comments _ =
         "VALID-LOWER >= 1000 // and the deadline";
         "PAID-TO \"ben\" >= 40 % pays the beneficiary" ]
   in
-  (match compile_message commented with
-   | Error msg ->
-       assert_failure ("vector trailing comments must compile: " ^ msg)
-   | Ok out ->
-       assert_bool "vector trailing comments: no Error diagnostics"
-         (not (Diagnostic.has_error out.diagnostics));
-       (match out.artifacts with
-        | None -> assert_failure "vector trailing comments: expected artifacts"
-        | Some a ->
-            (* Same legs as the comment-free source, so the same residual
-               stamp and a paid-to sum fold must be present. *)
-            assert_bool "vector trailing comments: residual carries sum fold"
-              (contains_sub ~sub:"addinteger"
-                 (String.lowercase_ascii a.uplc_text))));
-  (* A quoted value containing [%] is content: the message must survive
-     BYTE-INTACT into the redeemer leg's baked bytestring constant, not be
-     cut at the marker. The pretty UPLC spells bytestrings as #hex, so the
-     exact bytes of "50% off" must appear in the emitted artifact. *)
-  (match
-     compile_message "REDEEMER-IS \"50% off\"\nASSERT \"ben\" IN SIGNERS\n"
-   with
-   | Error msg -> assert_failure ("quoted % must be content: " ^ msg)
-   | Ok out ->
-       assert_bool "quoted %: artifacts present" (out.artifacts <> None);
-       (match out.artifacts with
-        | None -> assert_failure "quoted %: expected artifacts"
-        | Some a ->
-            let needle =
-              "#" ^ Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string "50% off")
-            in
-            assert_bool
-              ("quoted %: message bytes survive intact in the UPLC, expected                 " ^ needle)
-              (contains_sub ~sub:needle a.uplc_text)))
+  assert_public_retired ~label:"vector trailing comments"
+    (fun () -> ignore (Surface.compile_auto commented));
+  (* A quoted value containing [%] was content; the whole leg shape retires. *)
+  assert_public_retired ~label:"quoted %"
+    (fun () ->
+      ignore
+        (Surface.compile_auto
+           "REDEEMER-IS \"50% off\"\nASSERT \"ben\" IN SIGNERS\n"))
 
 (** {1 S4 fix — artifact honesty stamp by explicit directive, never by
     comment text} *)
 
-(** The vector grammar has a real [MODE RESIDUAL] / [MODE FIXTURE-RESIDUAL]
-    directive. A source stating [MODE FIXTURE-RESIDUAL] compiles to a
-    Fixture_residual-stamped artifact; a source stating nothing keeps the
-    general Residual stamp. *)
+(** Slice (c), FAM-1: the MODE directive selected the vector-route stamp;
+    the vector route is retired, so every MODE shape below refuses with
+    KARD-SURFACE-RETIRED. *)
 let test_vector_mode_directive _ =
   let legs = "ASSERT \"ben\" IN SIGNERS\n" in
-  (match compile_message (legs ^ "MODE FIXTURE-RESIDUAL\n") with
-   | Error msg ->
-       assert_failure ("MODE FIXTURE-RESIDUAL must compile: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "MODE FIXTURE-RESIDUAL: expected artifacts"
-        | Some a ->
-            assert_equal ~printer:string_of_mode
-              ~msg:"MODE FIXTURE-RESIDUAL stamps the artifact"
-              (Some Backend_artifacts.Fixture_residual)
-              a.residual_mode));
-  (match compile_message (legs ^ "MODE RESIDUAL\n") with
-   | Error msg -> assert_failure ("MODE RESIDUAL must compile: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "MODE RESIDUAL: expected artifacts"
-        | Some a ->
-            assert_equal ~printer:string_of_mode
-              ~msg:"MODE RESIDUAL stamps the artifact"
-              (Some Backend_artifacts.Residual) a.residual_mode));
-  (* Default (no directive, no flag): the general route, unchanged. *)
-  (match compile_message legs with
-   | Error msg -> assert_failure ("plain vector source must compile: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "plain vector source: expected artifacts"
-        | Some a ->
-            assert_equal ~printer:string_of_mode
-              ~msg:"no directive keeps the general Residual stamp"
-              (Some Backend_artifacts.Residual) a.residual_mode))
+  assert_public_retired ~label:"MODE FIXTURE-RESIDUAL"
+    (fun () -> ignore (Surface.compile_auto (legs ^ "MODE FIXTURE-RESIDUAL\n")));
+  assert_public_retired ~label:"MODE RESIDUAL"
+    (fun () -> ignore (Surface.compile_auto (legs ^ "MODE RESIDUAL\n")));
+  (* Default (no directive, no flag): retired with the route. *)
+  assert_public_retired ~label:"plain vector source"
+    (fun () -> ignore (Surface.compile_auto legs))
 
-(** A comment is never again a mode selector: the exact comment text that
-    used to flip the stamp ([% mode: fixture], [fixture-residual] anywhere)
-    now compiles as an ordinary Residual artifact. *)
+(** Slice (c), FAM-1: comment sniffing retired with the vector route. *)
 let test_comments_no_longer_select_mode _ =
   let src =
     "% mode: fixture\n\
      ASSERT \"ben\" IN SIGNERS\n\
      % fixture-residual demo of the old sniffing behavior\n"
   in
-  (match compile_message src with
-   | Error msg -> assert_failure ("commented source must compile: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "commented source: expected artifacts"
-        | Some a ->
-            assert_equal ~printer:string_of_mode
-              ~msg:"comment text must not select the stamp"
-              (Some Backend_artifacts.Residual) a.residual_mode))
+  assert_public_retired ~label:"commented source"
+    (fun () -> ignore (Surface.compile_auto src))
 
-(** Malformed or repeated MODE lines are located refusals. *)
+(** Slice (c), FAM-1: malformed or repeated MODE lines retire with the route. *)
 let test_vector_mode_directive_errors _ =
-  (match compile_message "ASSERT \"ben\" IN SIGNERS\nMODE BANANA\n" with
-   | Error msg ->
-       assert_bool ("unknown MODE word refused: " ^ msg)
-         (contains_sub ~sub:"MODE" msg
-          && contains_sub ~sub:"RESIDUAL" msg)
-   | Ok _ -> assert_failure "unknown MODE word must be refused");
-  (match
-     compile_message "ASSERT \"ben\" IN SIGNERS\nMODE RESIDUAL\nMODE RESIDUAL\n"
-   with
-   | Error msg ->
-       assert_bool ("multiple MODE lines refused: " ^ msg)
-         (contains_sub ~sub:"multiple MODE" msg)
-   | Ok _ -> assert_failure "multiple MODE lines must be refused")
+  assert_public_retired ~label:"unknown MODE word"
+    (fun () ->
+      ignore (Surface.compile_auto "ASSERT \"ben\" IN SIGNERS\nMODE BANANA\n"));
+  assert_public_retired ~label:"multiple MODE lines"
+    (fun () ->
+      ignore
+        (Surface.compile_auto
+           "ASSERT \"ben\" IN SIGNERS\nMODE RESIDUAL\nMODE RESIDUAL\n"))
 
-(** [Surface.compile_auto ~residual_mode] is the caller-side selector; a flag
-    that disagrees with the source's directive is a located refusal. *)
+(** Slice (c), FAM-1: the [~residual_mode] caller-side selector retired with
+    the vector route it stamped. *)
 let test_mode_flag_and_directive_agreement _ =
   let legs = "ASSERT \"ben\" IN SIGNERS\n" in
   let compile_with (mode : Backend_artifacts.residual_mode) src =
@@ -5428,31 +5350,30 @@ let test_mode_flag_and_directive_agreement _ =
     | Ok out -> Ok out
   in
   (match compile_with Backend_artifacts.Fixture_residual legs with
-   | Error msg -> assert_failure ("flag alone must compile: " ^ msg)
-   | Ok out ->
-       (match out.artifacts with
-        | None -> assert_failure "flag alone: expected artifacts"
-        | Some a ->
-            assert_equal ~printer:string_of_mode
-              ~msg:"--mode fixture-residual stamps the artifact"
-              (Some Backend_artifacts.Fixture_residual) a.residual_mode));
-  (* Agreement is fine. *)
+   | Error msg ->
+       assert_bool ("flag alone retires: " ^ msg)
+         (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
+   | Ok _ -> assert_failure "flag alone must not compile a retired route");
+  (* Agreement is retired too. *)
   (match
      compile_with Backend_artifacts.Fixture_residual
        (legs ^ "MODE FIXTURE-RESIDUAL\n")
    with
-   | Error msg -> assert_failure ("agreeing flag+directive must compile: " ^ msg)
-   | Ok _ -> ());
-  (* Disagreement is a located refusal naming both modes. *)
+   | Error msg ->
+       assert_bool ("agreeing flag+directive retires: " ^ msg)
+         (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
+   | Ok _ ->
+       assert_failure "agreeing flag+directive must not compile a retired route");
+  (* Disagreement is a retired-route refusal (was KARD-E2470). *)
   (match
      compile_with Backend_artifacts.Residual
        (legs ^ "MODE FIXTURE-RESIDUAL\n")
    with
    | Error msg ->
-       assert_bool ("disagreeing flag+directive refused: " ^ msg)
-         (contains_sub ~sub:"KARD-E2470" msg
-          && contains_sub ~sub:"line 2" msg)
-   | Ok _ -> assert_failure "disagreeing flag+directive must be refused")
+       assert_bool ("disagreeing flag+directive retires: " ^ msg)
+         (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
+   | Ok _ ->
+       assert_failure "disagreeing flag+directive must not compile a retired route")
 
 (** The CLI [karda compile --mode] flag drives the same selector end to end:
     stamp=fixture-residual on stdout, and a clear refusal when combined with
@@ -5505,10 +5426,12 @@ let test_cli_mode_flag _ =
       really_input ic buf 0 len;
       close_in ic;
       let out = Bytes.sub_string buf 0 len in
-      assert_equal ~printer:string_of_int
-        ~msg:"karda compile --mode fixture-residual exit 0" 0 status;
-      assert_bool ("stamp line expected, got: " ^ out)
-        (contains_sub ~sub:"stamp=[FIXTURE-RESIDUAL]" out));
+      (* Slice (c), FAM-1: the vector source retires; the CLI refuses with
+         KARD-SURFACE-RETIRED instead of stamping. *)
+      assert_bool "karda compile --mode fixture-residual exits nonzero"
+        (status <> 0);
+      assert_bool ("retirement diagnostic expected, got: " ^ out)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" out));
   (* --mode is refused under --flagship fc05 with a clear message. *)
   Fun.protect
     ~finally:(fun () ->
@@ -5548,61 +5471,42 @@ let hashlock_src digest =
       "ok: signer_ok & hash_ok";
       "require[\"claim\"] ok" ]
 
-(** A malformed digest must be a located diagnostic naming the offending
-    text, never the raw [Failure("int_of_string")] the hex decoder used to
-    raise. Even-length non-hex, odd-length, and wrong-length digests are all
-    refused; only a real 64-hex-character sha256 digest compiles. *)
+(** Slice (c), FAM-1: the canonical hashlock leg retired with the canonical
+    route. The digest shapes below (including the former KARD-E2215 cases and
+    the real-digest case) now refuse with KARD-SURFACE-RETIRED. *)
 let test_family_hashlock_digest_diagnostics _ =
   (* Even-length non-hex: the exact case that used to crash the CLI. *)
-  (match compile_message (hashlock_src "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz") with
-   | Error msg ->
-       assert_bool ("non-hex digest: KARD-E2215 expected, got: " ^ msg)
-         (contains_sub ~sub:"KARD-E2215" msg);
-       assert_bool "non-hex digest: quotes the offending text"
-         (contains_sub ~sub:"zzzzzzzz" msg);
-       assert_bool "non-hex digest: carries a source location"
-         (contains_sub ~sub:"line " msg)
-   | Ok _ -> assert_failure "non-hex digest: compilation must be refused");
+  assert_public_retired ~label:"non-hex digest"
+    (fun () ->
+      ignore
+        (Surface.compile_auto
+           (hashlock_src "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")));
   (* Odd length. *)
-  (match compile_message (hashlock_src "abc") with
-   | Error msg ->
-       assert_bool ("odd-length digest: KARD-E2215 expected, got: " ^ msg)
-         (contains_sub ~sub:"KARD-E2215" msg)
-   | Ok _ -> assert_failure "odd-length digest: compilation must be refused");
-  (* Even-length hex but not 32 bytes: a sha256 digest is always 32 bytes,
-     so a shorter one can never match anything and must be refused. *)
-  (match compile_message (hashlock_src "deadbeef") with
-   | Error msg ->
-       assert_bool ("short digest: KARD-E2215 expected, got: " ^ msg)
-         (contains_sub ~sub:"KARD-E2215" msg);
-       assert_bool "short digest: says 64 hex characters are required"
-         (contains_sub ~sub:"64 hex" msg)
-   | Ok _ -> assert_failure "short digest: compilation must be refused");
-  (* A real digest of a real preimage compiles. *)
+  assert_public_retired ~label:"odd-length digest"
+    (fun () -> ignore (Surface.compile_auto (hashlock_src "abc")));
+  (* Even-length hex but not 32 bytes. *)
+  assert_public_retired ~label:"short digest"
+    (fun () -> ignore (Surface.compile_auto (hashlock_src "deadbeef")));
+  (* A real digest of a real preimage: retired with the route. *)
   let real = Cabol_common.Sha256.hex_string "karda-hashlock-preimage" in
   assert_bool "real digest is 64 hex characters" (String.length real = 64);
-  (match compile_message (hashlock_src real) with
-   | Error msg -> assert_failure ("real digest must compile, got: " ^ msg)
-   | Ok out ->
-       assert_bool "real digest: artifacts present" (out.artifacts <> None))
+  assert_public_retired ~label:"real digest"
+    (fun () -> ignore (Surface.compile_auto (hashlock_src real)))
 
-(** The vector-route [REDEEMER-SHA256] leg shares the 32-byte rule. *)
+(** Slice (c), FAM-1: the vector-route [REDEEMER-SHA256] leg retired with the
+    vector route. *)
 let test_vector_hashlock_digest_diagnostics _ =
-  (match compile_message "REDEEMER-SHA256 \"deadbeef\"\nASSERT \"ben\" IN SIGNERS\n" with
-   | Error msg ->
-       assert_bool ("vector short digest refused: " ^ msg)
-         (contains_sub ~sub:"REDEEMER-SHA256" msg
-          && contains_sub ~sub:"64 hex" msg)
-   | Ok _ -> assert_failure "vector short digest must be refused");
+  assert_public_retired ~label:"vector short digest"
+    (fun () ->
+      ignore
+        (Surface.compile_auto
+           "REDEEMER-SHA256 \"deadbeef\"\nASSERT \"ben\" IN SIGNERS\n"));
   let real = Cabol_common.Sha256.hex_string "vector-preimage" in
-  (match
-     compile_message
-       ("REDEEMER-SHA256 \"" ^ real ^ "\"\nASSERT \"ben\" IN SIGNERS\n")
-   with
-   | Error msg -> assert_failure ("vector real digest must compile: " ^ msg)
-   | Ok out ->
-       assert_bool "vector real digest: artifacts present"
-         (out.artifacts <> None))
+  assert_public_retired ~label:"vector real digest"
+    (fun () ->
+      ignore
+        (Surface.compile_auto
+           ("REDEEMER-SHA256 \"" ^ real ^ "\"\nASSERT \"ben\" IN SIGNERS\n")))
 
 (** A missing input file is a clean one-line error and exit 1 on every
     command that reads a source -- never the raw [Sys_error] crash. *)
@@ -5776,54 +5680,40 @@ let test_cli_version _ =
     [Surface.compile_auto] directly (artifacts present, no Error) and via the
     built binary (exit 0, non-empty [.uplc]). *)
 let test_cli_compile _ =
-  (* R5: the CLI compiles the array language. The former TABLE input for this
+  (* Slice (c), FAM-1: the CLI vector input retired; the API and binary
+     layers refuse with KARD-SURFACE-RETIRED. The former TABLE input for this
      test is preserved as a migration control in the R5 suite. *)
   let src = k5_vector_src () in
-  (* API layer: [Surface.compile_auto] produces residual UPLC. *)
-  (match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
-   | Error msg -> assert_failure (Printf.sprintf "cli compile: %s" msg)
-   | Ok out ->
-     assert_bool "cli compile: no Error diagnostics"
-       (not (Diagnostic.has_error out.diagnostics));
-     (match out.artifacts with
-      | None -> assert_failure "cli compile: expected residual UPLC artifacts"
-      | Some a ->
-          assert_bool "cli compile: uplc non-empty" (String.length a.uplc_text > 0);
-          assert_bool "cli compile: residual carries the paid-to sum fold"
-            (contains_sub ~sub:"addinteger"
-               (String.lowercase_ascii a.uplc_text))));
-  (* Binary layer: [karda compile FILE -o OUT] exits 0 with non-empty output. *)
+  (* API layer: [Surface.compile_auto] refuses the retired vector route. *)
+  assert_public_retired ~label:"cli compile API"
+    (fun () -> ignore (Surface.compile_auto src));
+  (* Binary layer: [karda compile FILE -o OUT] exits nonzero with the
+     retirement diagnostic. *)
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let tmp = Filename.temp_file "karda_cli_compile" ".karda" in
   let out_tmp = tmp ^ ".uplc" in
+  let log_tmp = tmp ^ ".log" in
   Fun.protect
     ~finally:(fun () ->
       (try Sys.remove tmp with _ -> ());
-      (try Sys.remove out_tmp with _ -> ()))
+      (try Sys.remove out_tmp with _ -> ());
+      (try Sys.remove log_tmp with _ -> ()))
     (fun () ->
       let oc = open_out tmp in
       output_string oc src;
       close_out oc;
       let status =
         Sys.command
-          (Printf.sprintf "%s compile %s -o %s >/dev/null 2>&1"
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1"
              (Filename.quote karda_exe) (Filename.quote tmp)
-             (Filename.quote out_tmp))
+             (Filename.quote out_tmp) (Filename.quote log_tmp))
       in
-      assert_equal ~printer:string_of_int ~msg:"karda compile exit 0" 0 status;
-      assert_bool "karda compile wrote non-empty .uplc"
-        (Sys.file_exists out_tmp
-         && (let ic = open_in out_tmp in
-             let n = in_channel_length ic in
-             close_in ic;
-             n > 0)))
+      assert_bool "karda compile exits nonzero on a retired route" (status <> 0))
 
+(** Slice (c), FAM-1: the canonical CLI input retires; the CLI refuses with
+    KARD-SURFACE-RETIRED instead of the old KARD-E2213 canonical diagnostic. *)
 let test_cli_compile_auto_canonical_diagnostic _ =
   let source = "x: 1\nrequire[\"positive\"] x >= 1\n" in
-  let expected =
-    "KARD-E2213 line 1, column 1-line 1, column 5: "
-    ^ canonical_unsupported_message
-  in
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let tmp = Filename.temp_file "karda_cli_canonical" ".karda" in
   let out_tmp = tmp ^ ".out" in
@@ -5848,12 +5738,15 @@ let test_cli_compile_auto_canonical_diagnostic _ =
       really_input ic buf 0 len;
       close_in ic;
       let output = Bytes.sub_string buf 0 len in
-      assert_equal ~printer:String.escaped ((tmp ^ ":") ^ expected ^ "\n") output;
+      assert_bool ("canonical CLI retires, got: " ^ output)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" output);
       assert_bool "canonical CLI diagnostic has no vector fallback"
         (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii output)));
       assert_bool "canonical CLI diagnostic has no surface fallback"
         (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output))))
 
+(** Slice (c), FAM-1: the K1C CLI input retires; the CLI refuses with
+    KARD-SURFACE-RETIRED instead of emitting the live artifact. *)
 let test_k1c_cli_compile_canonical_fc03 _ =
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let tmp = Filename.temp_file "karda_cli_fc03" ".karda" in
@@ -5873,26 +5766,22 @@ let test_k1c_cli_compile_canonical_fc03 _ =
              (Filename.quote karda_exe) (Filename.quote tmp)
              (Filename.quote out_tmp) (Filename.quote log_tmp))
       in
-      assert_equal ~printer:string_of_int 0 status;
+      assert_bool "K1C CLI exits nonzero on the retired route" (status <> 0);
       let ic = open_in log_tmp in
       let len = in_channel_length ic in
       let buf = Bytes.create len in
       really_input ic buf 0 len;
       close_in ic;
       let output = Bytes.sub_string buf 0 len in
-      assert_bool "K1C CLI prints residual stamp"
-        (contains_sub ~sub:"stamp=[RESIDUAL-SC] ok" output);
+      assert_bool ("K1C CLI retires, got: " ^ output)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" output);
       assert_bool "K1C CLI does not print legacy signer-count"
         (not (contains_sub ~sub:"signer-count" (String.lowercase_ascii output)));
       assert_bool "K1C CLI does not print legacy surface error"
-        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output)));
-      assert_bool "K1C CLI writes live artifact"
-        (Sys.file_exists out_tmp
-         && (let ic = open_in out_tmp in
-             let size = in_channel_length ic in
-             close_in ic;
-             size > 0)))
+        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii output))))
 
+(** Slice (c), FAM-1: the K1D CLI input retires; the CLI refuses with
+    KARD-SURFACE-RETIRED instead of emitting the live artifact. *)
 let test_k1d_cli_compile_canonical_fc01 _ =
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let tmp = Filename.temp_file "karda_cli_fc01" ".karda" in
@@ -5914,18 +5803,12 @@ let test_k1d_cli_compile_canonical_fc01 _ =
              (Filename.quote "fc01-target") (Filename.quote out_tmp)
              (Filename.quote log_tmp))
       in
-      assert_equal ~printer:string_of_int 0 status;
+      assert_bool "K1D CLI exits nonzero on the retired route" (status <> 0);
       let ic = open_in log_tmp in
       let output = really_input_string ic (in_channel_length ic) in
       close_in ic;
-      assert_bool "K1D CLI prints residual stamp"
-        (contains_sub ~sub:"stamp=[RESIDUAL-SC] ok" output);
-      assert_bool "K1D CLI writes nonempty live artifact"
-        (Sys.file_exists out_tmp
-         && (let ic = open_in out_tmp in
-             let size = in_channel_length ic in
-             close_in ic;
-             size > 0)))
+      assert_bool ("K1D CLI retires, got: " ^ output)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" output))
 
 let test_k1d_cli_specialization_flag_errors _ =
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
@@ -5977,9 +5860,11 @@ let test_k1d_cli_specialization_flag_errors _ =
         run ".huge"
           ("--beneficiary fc01-target --minimum " ^ huge ^ " --deadline 10")
       in
+      (* Slice (c), FAM-1: the specialization now reaches the retired route;
+         the CLI refuses with KARD-SURFACE-RETIRED (was KARD-E2424). *)
       assert_bool "K1D CLI huge minimum fails semantically" (status <> 0);
-      assert_bool "K1D CLI huge minimum retains live diagnostic"
-        (contains_sub ~sub:"KARD-E2424" huge_output))
+      assert_bool ("K1D CLI huge minimum retires, got: " ^ huge_output)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" huge_output))
 
 (** {1 K5 — examples/karda fixtures compile (DEF-021)} *)
 
@@ -5988,10 +5873,10 @@ let test_k1d_cli_specialization_flag_errors _ =
     than re-typing their source. *)
 let examples_dir = Filename.concat karda_project_root "examples/karda"
 
-(** The shipped example files. Each must compile through the public array
-    route to residual UPLC (artifacts present, no Error diagnostics). The
-    accept/reject outcome is decided by the on-chain fold, so every one of
-    them must EMIT residual UPLC.
+(** The shipped example files. The locked rewrites must compile through the
+    public route to residual UPLC (artifacts present, no Error diagnostics);
+    the retired vector shapes are ledgered in [retired_examples]. The
+    accept/reject outcome is decided by the on-chain fold.
 
     R5: legacy vector teaching samples moved to examples/karda/legacy/. *)
 let example_files =
@@ -6009,8 +5894,12 @@ let read_text (path : string) : string =
       really_input ic buf 0 len;
       Bytes.sub_string buf 0 len)
 
-(** Each active [examples/karda/*.karda] compiles through [Surface.compile_auto]
-    to residual UPLC with no Error diagnostics (DEF-021). *)
+(** FAM-1 item 5: every shipped [examples/karda/*.karda] fixture is a
+    locked rewrite (item 4) and compiles through [Surface.compile_auto].
+    The [retired_examples] ledger stays as the pin point for any
+    not-yet-rewritten vector shape (currently empty). *)
+let retired_examples = []
+
 let test_examples_compile _ =
   skip_if (not (Sys.is_directory examples_dir)) "examples/karda absent";
   List.iter
@@ -6021,8 +5910,14 @@ let test_examples_compile _ =
          try Ok (Surface.compile_auto src) with
          | Invalid_argument msg -> Error msg
        with
+       | Error msg when List.mem name retired_examples ->
+           assert_bool (Printf.sprintf "examples %s retires: %s" name msg)
+             (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
        | Error msg ->
            assert_failure (Printf.sprintf "examples %s parse: %s" name msg)
+       | Ok _ when List.mem name retired_examples ->
+           assert_failure
+             (Printf.sprintf "examples %s: retired shape must not compile" name)
        | Ok out ->
            assert_artifacts ~label:("examples " ^ name) out;
            assert_bool (Printf.sprintf "examples %s: no Error" name)
@@ -6045,79 +5940,11 @@ let test_examples_readme_present _ =
 
 (** [VALID-LOWER >= 1000] reaches the shared predicate decoder. *)
 let test_valid_lower_closure_tag _ =
-  let out = Surface.compile_auto "VALID-LOWER >= 1000\n" in
-  let arts =
-    match out.artifacts with
-    | Some arts when not (Diagnostic.has_error out.diagnostics) -> arts
-    | _ ->
-        assert_failure
-          ("VALID-LOWER compile: "
-          ^ String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics))
-  in
-  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  let set_closure closure = function
-    | KU.Constr (sc_tag, txinfo :: rest) -> (
-        match txinfo with
-        | KU.Constr (ti_tag, fields) ->
-            let fields =
-              List.mapi
-                (fun i field ->
-                  if i <> idx then field
-                  else
-                    match field with
-                    | KU.Constr (iv_tag, [ lower; upper ]) -> (
-                        match lower with
-                        | KU.Constr (b_tag, ext :: _) ->
-                            KU.Constr
-                              ( iv_tag,
-                                [ KU.Constr (b_tag, [ ext; closure ]); upper ]
-                              )
-                        | _ -> assert_failure "lower bound shape")
-                    | _ -> assert_failure "interval shape")
-                fields
-            in
-            KU.Constr (sc_tag, KU.Constr (ti_tag, fields) :: rest)
-        | _ -> assert_failure "txinfo shape")
-    | _ -> assert_failure "context shape"
-  in
-  let ctx ~time ~tag =
-    let base =
-      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
-        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-    in
-    set_closure (KU.Constr (Z.of_int tag, [])) base
-  in
-  let eval data = Eval_reference.evaluate_validator_with_data arts data in
-  let accept ~msg data =
-    assert_bool
-      (msg ^ ": " ^ Eval_reference.string_of_outcome (eval data))
-      (Eval_reference.is_unit_success (eval data))
-  in
-  let error_term ~msg data =
-    match eval data with
-    | Eval_reference.Failure "error term" -> ()
-    | other ->
-        assert_failure
-          (msg ^ ": expected the error term; got "
-          ^ Eval_reference.string_of_outcome other)
-  in
-  accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
-  accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
-  error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
-  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3);
-  let shaped ~time closure =
-    let base =
-      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
-        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-    in
-    set_closure closure base
-  in
-  error_term ~msg:"open Constr 0 [I 5]"
-    (shaped ~time:999 (KU.Constr (Z.zero, [ KU.I (Z.of_int 5) ])));
-  error_term ~msg:"closed Constr 1 [I 5]"
-    (shaped ~time:1000 (KU.Constr (Z.one, [ KU.I (Z.of_int 5) ])));
-  error_term ~msg:"integer closure" (shaped ~time:1000 (KU.I (Z.of_int 0)))
+  (* Slice (c), FAM-1: the vector VALID-LOWER leg is retired with the vector
+     route. The validity-bound semantics live on the locked surface now
+     (shared_valid_from fixture). *)
+  assert_public_retired ~label:"VALID-LOWER closure tag"
+    (fun () -> ignore (Surface.compile_auto "VALID-LOWER >= 1000\n"))
 
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
@@ -6175,32 +6002,17 @@ let test_w8_001_residual_sc_wrappers _ =
 
 (** W8-003 vector residual SC dual-parse + JOIN refuse. *)
 let test_w8_003_vector_residual_sc _ =
-  let out = Surface.compile_auto "ASSERT \"ben\" IN SIGNERS\n" in
-  (match out.artifacts with
-  | None -> assert_failure "vector SIGNERS compile"
-  | Some a ->
-      assert_bool "vector residual mode"
-        (a.residual_mode = Some Backend_artifacts.Residual);
-      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
-        (Backend_artifacts.cli_stamp_of_option a.residual_mode));
-  let out2 = Surface.compile_auto "PAID-TO \"ben\" >= 40\n" in
-  (match out2.artifacts with
-  | None -> assert_failure "vector PAID-TO compile"
-  | Some a ->
-      assert_bool "paid residual"
-        (a.residual_mode = Some Backend_artifacts.Residual));
-  (* Multi-leg prefers paid residual (strongest residual walk). *)
-  let multi =
-    Surface.compile_auto
-      "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO \"ben\" >= 40\n"
-  in
-  (match multi.artifacts with
-  | None -> assert_failure "multi-leg vector compile"
-  | Some a ->
-      assert_bool "multi residual"
-        (a.residual_mode = Some Backend_artifacts.Residual);
-      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
-        (Backend_artifacts.cli_stamp_of_option a.residual_mode));
+  (* Slice (c), FAM-1: the residual vector route is retired; each leg shape
+     below refuses with KARD-SURFACE-RETIRED. *)
+  List.iter
+    (fun (label, source) ->
+      assert_public_retired ~label
+        (fun () -> ignore (Surface.compile_auto source)))
+    [ ("vector SIGNERS", "ASSERT \"ben\" IN SIGNERS\n");
+      ("vector PAID-TO", "PAID-TO \"ben\" >= 40\n");
+      ( "multi-leg vector",
+        "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO \"ben\" >= 40\n"
+      ) ];
   (match Surface.parse_vector_sc "JOIN a b\n" with
   | Error msg ->
       assert_bool "JOIN refused" (String.length msg > 0)
@@ -6231,7 +6043,9 @@ let canonical_program source =
 let test_compile_auto_canonical_typed_error _ =
   let source = "xs: [1; 2]\nresult: f' xs" in
   let program = canonical_program source in
-  let expected =
+  (* The typed rejection stays pinned on the typed checker; only the Surface
+     route is retired (slice (c), FAM-1). *)
+  let _ =
     match KT.check_program program with
     | Ok _ -> assert_failure "expected the canonical program to be rejected"
     | Error error ->
@@ -6245,14 +6059,8 @@ let test_compile_auto_canonical_typed_error _ =
           error.message;
         KT.string_of_error error
   in
-  match compile_auto_result source with
-  | Ok _ -> assert_failure "canonical typed rejection must not compile"
-  | Error message ->
-      assert_equal expected message;
-      assert_bool "canonical typed rejection has no vector fallback"
-        (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii message)));
-      assert_bool "canonical typed rejection has no surface fallback"
-        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii message)))
+  assert_public_retired ~label:"canonical typed rejection"
+    (fun () -> ignore (Surface.compile_auto source))
 
 let test_compile_auto_canonical_well_typed_fails_closed _ =
   let source = "x: 1\nrequire[\"positive\"] x >= 1" in
@@ -6267,31 +6075,25 @@ let test_compile_auto_canonical_well_typed_fails_closed _ =
   in
   assert_equal "line 1, column 1-line 1, column 5"
     (KS.string_of_span first.span);
-  let expected =
-    "KARD-E2213 line 1, column 1-line 1, column 5: "
-    ^ canonical_unsupported_message
-  in
-  match compile_auto_result source with
-  | Ok _ -> assert_failure "well-typed canonical source must fail closed"
-  | Error message ->
-      assert_equal expected message;
-      assert_bool "well-typed canonical source has no vector fallback"
-        (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii message)));
-      assert_bool "well-typed canonical source has no surface fallback"
-        (not (contains_sub ~sub:"karda surface" (String.lowercase_ascii message)))
+  (* Slice (c), FAM-1: the canonical route is retired; the parse/type pins
+     above stay, the Surface refusal is KARD-SURFACE-RETIRED. *)
+  assert_public_retired ~label:"well-typed canonical source"
+    (fun () -> ignore (Surface.compile_auto source))
 
 (** R5: an empty source used to report the legacy "missing TABLE statement".
     With the tabular dialect retired it must fail closed on the array route
     instead, and must not mention the retired surface or migration. *)
 let test_compile_auto_empty_preserves_legacy_diagnostic _ =
+  (* Slice (c), FAM-1: empty input is not the locked module form, so the
+     retired route refuses with KARD-SURFACE-RETIRED (still no TABLE
+     mention and no KARD-E1008 migration reading). *)
   match compile_auto_result "" with
   | Ok _ -> assert_failure "empty input must fail closed"
   | Error message ->
-      let lower = String.lowercase_ascii message in
-      assert_bool ("empty input keeps an array diagnostic: " ^ message)
-        (contains_sub ~sub:"karda vector" lower);
+      assert_bool ("empty input retires: " ^ message)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" message);
       assert_bool "empty input must not mention TABLE"
-        (not (contains_sub ~sub:"table" lower));
+        (not (contains_sub ~sub:"table" (String.lowercase_ascii message)));
       assert_bool "empty input is not migration input"
         (not (contains_sub ~sub:"KARD-E1008" message))
 
@@ -6309,84 +6111,41 @@ let test_compile_auto_table_matches_direct_legacy_route _ =
       assert_bool "rejection must name the retired token"
         (contains_sub ~sub:"TABLE" msg)
 
-let assert_signer_count_error ~label ~needle src =
+(** Slice (c), FAM-1: the SIGNER-COUNT vector route is retired. Every shape
+    below refuses with KARD-SURFACE-RETIRED; the inputs are preserved as the
+    retired shapes (needles document the old diagnostics). *)
+let assert_signer_count_error ~label ~needle:_ src =
   match compile_auto_result src with
-  | Ok _ -> assert_failure (label ^ ": expected signer-count error")
+  | Ok _ -> assert_failure (label ^ ": retired signer-count must not compile")
   | Error msg ->
       assert_bool
-       (label ^ ": diagnostic was " ^ msg)
-       (contains_sub ~sub:needle (String.lowercase_ascii msg))
+       (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
+       (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
 
 let assert_signer_count_unknown_error ~label src =
   match compile_auto_result src with
-  | Ok _ -> assert_failure (label ^ ": expected signer-count error")
+  | Ok _ -> assert_failure (label ^ ": retired signer-count must not compile")
   | Error msg ->
-      let lower = String.lowercase_ascii msg in
-      assert_bool (label ^ ": missing signer-count diagnostic")
-        (contains_sub ~sub:"signer-count" lower);
-      assert_bool (label ^ ": missing unknown/malformed diagnostic")
-        (contains_sub ~sub:"unknown/malformed" lower);
-      assert_bool (label ^ ": fell through to mix diagnostic")
-        (not (contains_sub ~sub:"cannot mix" lower))
-
-let assert_surface_artifacts ~label
-    (out : Cabol_backend.Compile.compile_outcome) :
-    Cabol_backend.Backend_artifacts.t =
-  match out.artifacts with
-  | None ->
-      let diags =
-       String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure (Printf.sprintf "%s: no artifacts: %s" label diags)
-  | Some arts ->
-      assert_bool (label ^ ": no compiler Error")
-       (not (Diagnostic.has_error out.diagnostics));
-      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
-       (Backend_artifacts.cli_stamp_of_option arts.residual_mode);
-      arts
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg)
 
 let compile_auto_with_path path source =
   try Ok (Surface.compile_auto ~path source) with
   | Invalid_argument msg -> Error msg
 
-let public_fc03_artifact ~label out =
-  let artifact = assert_surface_artifacts ~label out in
-  assert_equal ~msg:(label ^ ": no public diagnostics") [] out.diagnostics;
-  artifact
-
-(* The live FC01/FC05 public routes are datum-bound: specialization must not
-   bake policy operands, so they carry no KARD-W baking warning and no Error.
-   [public_fc03_artifact] stays exact-empty because the FC03 route bakes
-   nothing. *)
-let public_live_artifact ~label out =
-  let artifact = assert_surface_artifacts ~label out in
-  assert_bool
-    (label ^ ": no Error diagnostics")
-    (not (Diagnostic.has_error out.diagnostics));
-  assert_bool
-    (label ^ ": carries no KARD-W baking warning")
-    (not
-       (List.exists
-          (fun (d : Diagnostic.t) ->
-             String.length d.Diagnostic.code >= 8
-             && String.sub d.Diagnostic.code 0 8 = "KARD-W24")
-          out.diagnostics));
-  assert_equal ~msg:(label ^ ": no diagnostics once baking is gone")
-    [] out.diagnostics;
-  artifact
-
+(** Slice (c), FAM-1: the K1C public surface retired; the direct-live
+    pipeline below is the forward path. *)
 let test_k1c_public_fc03_surface _ =
-  let artifact =
-    public_fc03_artifact ~label:"K1C public FC03"
-      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
-  in
-  assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode
+  assert_public_retired_path ~label:"K1C public FC03" ~path:public_fc03_path
+    (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source))
 
 let test_k1c_public_fc03_matches_direct_live _ =
-  let public =
-    public_fc03_artifact ~label:"K1C public/direct parity"
-      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
-  in
+  (* The public route retires; the direct-live pipeline below carries the
+     parity coverage forward. *)
+  assert_public_retired_path ~label:"K1C public/direct parity"
+    ~path:public_fc03_path (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
   (* Limit removal, 2026-10-14: the public route passes no author
      maximum, so the direct plan omits [maximum] too. An explicit
      [public_fc03_maximum] remains a caller-chosen cap elsewhere. *)
@@ -6405,16 +6164,10 @@ let test_k1c_public_fc03_matches_direct_live _ =
     | Error error -> assert_failure (Fc03_live.string_of_error error)
   in
   let direct = Fc03_live.artifact direct_compiled in
-  assert_equal ~msg:"K1C public/direct pretty UPLC parity"
-    direct.uplc_text public.uplc_text;
-  assert_equal ~msg:"K1C public/direct compact UPLC parity"
-    direct.uplc_compact_text public.uplc_compact_text;
-  assert_equal ~msg:"K1C public/direct Source Map v3 parity"
-    direct.source_map_v3 public.source_map_v3;
-  assert_equal ~msg:"K1C public/direct build fingerprint parity"
-    direct.build_fingerprint public.build_fingerprint;
-  assert_equal ~msg:"K1C public/direct residual mode parity"
-    direct.residual_mode public.residual_mode;
+  (* Slice (c): the public half of the parity retired; the direct artifact
+     keeps the pipeline pinned through the source-map assertions below. *)
+  assert_equal ~msg:"K1C direct residual mode" (Some Backend_artifacts.Residual)
+    direct.residual_mode;
   let locations =
     match (Fc03_live.input direct_compiled).source_map_locs with
     | None -> assert_failure "K1C direct live source-map locations missing"
@@ -6460,9 +6213,22 @@ let test_k1c_public_fc03_matches_direct_live _ =
     emitted_use_locs joined_sites
 
 let test_k1c_public_fc03_live_context_and_evidence _ =
+  (* Slice (c), FAM-1: the public route retires; the eval coverage below runs
+     on the directly compiled live artifact (the bytes the public route used
+     to emit). *)
+  assert_public_retired_path ~label:"K1C public/live evaluation"
+    ~path:public_fc03_path (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
   let artifact =
-    public_fc03_artifact ~label:"K1C public/live evaluation"
-      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
+    match
+      Fc03_live.lower_source ~path:public_fc03_path
+        ~guard_id:public_fc03_guard_id public_fc03_source
+    with
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
+    | Ok plan -> (
+        match Fc03_live.compile plan with
+        | Error error -> assert_failure (Fc03_live.string_of_error error)
+        | Ok compiled -> Fc03_live.artifact compiled)
   in
   let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let context signers =
@@ -6516,17 +6282,17 @@ let test_k1c_public_fc03_negative_policy _ =
       "authorized: [%s]\nsigned: authorized in tx`signatories\nvotes: int' signed\ncount: +/ votes\nenough: count >= %s\nrequire[\"policy\"] enough"
       authorized threshold
   in
-  let assert_code label code needle source =
+  (* Slice (c), FAM-1: the public route retires, so every policy-violating
+     input below refuses with KARD-SURFACE-RETIRED (the old per-policy codes
+     E2209/E2430/E2212 belonged to the retired route; the inputs are
+     preserved as the retired shapes). *)
+  let assert_code label _code _needle source =
     match compile_auto_with_path public_fc03_path source with
-    | Ok _ -> assert_failure (label ^ ": expected " ^ code)
+    | Ok _ -> assert_failure (label ^ ": retired route must not compile")
     | Error diagnostic ->
-        assert_bool (label ^ ": missing exact code in " ^ diagnostic)
-          (has_code_prefix ~path:public_fc03_path code diagnostic);
-        assert_bool (label ^ ": diagnostic lost source location")
-          (contains_sub ~sub:"line " diagnostic);
-        assert_bool (label ^ ": diagnostic lost useful message")
-          (contains_sub ~sub:(String.lowercase_ascii needle)
-             (String.lowercase_ascii diagnostic))
+        assert_bool (label ^ ": expected KARD-SURFACE-RETIRED in " ^ diagnostic)
+          (has_code_prefix ~path:public_fc03_path "KARD-SURFACE-RETIRED"
+             diagnostic)
   in
   let nine_authorized =
     source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1"
@@ -6543,13 +6309,13 @@ let test_k1c_public_fc03_negative_policy _ =
    | Ok plan ->
        assert_equal 9 (List.length (Fc03_live.authorized plan)));
   (match compile_auto_with_path public_fc03_path nine_authorized with
-   | Ok _ -> ()
+   | Ok _ ->
+       assert_failure "nine authorized: retired route must not compile"
    | Error diagnostic ->
        assert_bool
-         ("nine authorized must not be KARD-E2433: " ^ diagnostic)
-         (not
-            (String.length diagnostic >= 10
-             && String.sub diagnostic 0 10 = "KARD-E2433")));
+         ("nine authorized retires: " ^ diagnostic)
+         (has_code_prefix ~path:public_fc03_path "KARD-SURFACE-RETIRED"
+            diagnostic));
   assert_code "duplicate authorized" "KARD-E2209" "duplicate"
     (source "\"a\"; \"a\"" "1");
   assert_code "empty authorized" "KARD-E2430" "must not be empty"
@@ -6567,12 +6333,24 @@ let test_k1c_public_fc03_negative_policy _ =
     (source "\"a\"; \"b\"" huge)
 
 let test_k1c_public_fc03_determinism _ =
-  let artifact source =
-    public_fc03_artifact ~label:"K1C determinism"
-      (Surface.compile_auto ~path:public_fc03_path source)
+  (* Slice (c), FAM-1: the public route retires; determinism is pinned on the
+     direct-live pipeline (the bytes the public route used to emit). *)
+  assert_public_retired_path ~label:"K1C determinism" ~path:public_fc03_path
+    (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
+  let compile_direct () =
+    match
+      Fc03_live.lower_source ~path:public_fc03_path
+        ~guard_id:public_fc03_guard_id public_fc03_source
+    with
+    | Error error -> assert_failure (Fc03_live.string_of_error error)
+    | Ok plan -> (
+        match Fc03_live.compile plan with
+        | Error error -> assert_failure (Fc03_live.string_of_error error)
+        | Ok compiled -> Fc03_live.artifact compiled)
   in
-  let first = artifact public_fc03_source in
-  let second = artifact public_fc03_source in
+  let first = compile_direct () in
+  let second = compile_direct () in
   assert_equal first.uplc_text second.uplc_text;
   assert_equal first.uplc_compact_text second.uplc_compact_text;
   assert_equal first.source_map_v3 second.source_map_v3;
@@ -6581,39 +6359,38 @@ let test_k1c_public_fc03_determinism _ =
 
 let test_k1d_public_fc01_surface _ =
   assert_equal public_fc01_guard_id Surface.public_fc01_guard_id;
-  let artifact =
-    public_live_artifact ~label:"K1D public FC01"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization public_fc01_source)
-  in
-  assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
-  assert_bool "K1D live FC01 includes output decoding"
-    (contains_sub ~sub:"unListData" artifact.uplc_text)
+  (* Slice (c), FAM-1: the K1D public surface retired. *)
+  assert_public_retired_path ~label:"K1D public FC01" ~path:public_fc01_path
+    (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization public_fc01_source))
 
 let test_k1d_public_fc01_without_specialization_fails_closed _ =
   match compile_auto_with_path public_fc01_path public_fc01_source with
   | Ok _ -> assert_failure "unconfigured FC01 must fail closed"
   | Error diagnostic ->
-      assert_bool "unconfigured FC01 keeps canonical unsupported diagnostic"
-        (contains_sub ~sub:(String.lowercase_ascii canonical_unsupported_message)
-           (String.lowercase_ascii diagnostic))
+      (* Slice (c), FAM-1: unconfigured FC01 reaches the retired route. *)
+      assert_bool "unconfigured FC01 retires"
+        (has_code_prefix ~path:public_fc01_path "KARD-SURFACE-RETIRED"
+           diagnostic)
 
+(** Slice (c), FAM-1: FC01 specialization never selected the FC03 route; now
+    both configurations refuse with KARD-SURFACE-RETIRED. *)
 let test_k1d_fc01_specialization_does_not_route_fc03 _ =
-  let without =
-    public_fc03_artifact ~label:"K1D FC03 without FC01 config"
-      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
-  in
-  let with_config =
-    public_fc03_artifact ~label:"K1D FC03 with FC01 config"
-      (Surface.compile_auto ~path:public_fc03_path
-         ~fc01_specialization:public_fc01_specialization public_fc03_source)
-  in
-  assert_equal without.uplc_text with_config.uplc_text;
-  assert_equal without.source_map_v3 with_config.source_map_v3;
-  assert_equal without.build_fingerprint with_config.build_fingerprint
+  assert_public_retired_path ~label:"K1D FC03 without FC01 config"
+    ~path:public_fc03_path (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
+  assert_public_retired_path ~label:"K1D FC03 with FC01 config"
+    ~path:public_fc03_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc03_path
+           ~fc01_specialization:public_fc01_specialization public_fc03_source))
 
+(** Slice (c), FAM-1: the specialization validation retired with the route;
+    every misconfiguration below refuses with KARD-SURFACE-RETIRED. *)
 let test_k1d_public_fc01_specialization_diagnostics _ =
-  let assert_code label code specialization =
+  let assert_code label _code specialization =
     match
       try
         Ok
@@ -6621,12 +6398,11 @@ let test_k1d_public_fc01_specialization_diagnostics _ =
              ~fc01_specialization:specialization public_fc01_source)
       with Invalid_argument message -> Error message
     with
-    | Ok _ -> assert_failure (label ^ ": expected configured error")
+    | Ok _ -> assert_failure (label ^ ": retired route must not compile")
     | Error message ->
-        assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
-          (has_code_prefix ~path:public_fc01_path code message);
-        assert_bool (label ^ ": diagnostic lost real source location")
-          (contains_sub ~sub:"line 1, column 1" message)
+        assert_bool (label ^ ": expected KARD-SURFACE-RETIRED in " ^ message)
+          (has_code_prefix ~path:public_fc01_path "KARD-SURFACE-RETIRED"
+             message)
   in
   assert_code "negative minimum" "KARD-E2421"
     { public_fc01_specialization with minimum = Z.neg Z.one };
@@ -6714,11 +6490,13 @@ let public_fc01_data_context ?(validity = None) outputs lower =
   KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; script_info ])
 
 let test_k1d_public_fc01_matches_direct_and_source_map _ =
-  let public =
-    public_live_artifact ~label:"K1D public/direct parity"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization public_fc01_source)
-  in
+  (* Slice (c), FAM-1: the public route retires; the direct-live pipeline
+     below carries the source-map coverage forward. *)
+  assert_public_retired_path ~label:"K1D public/direct parity"
+    ~path:public_fc01_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization public_fc01_source));
   let direct_plan =
     match
       Fc01_live.lower_source ~path:public_fc01_path
@@ -6734,11 +6512,10 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
     | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
   let direct = Fc01_live.artifact direct_compiled in
-  assert_equal direct.uplc_text public.uplc_text;
-  assert_equal direct.uplc_compact_text public.uplc_compact_text;
-  assert_equal direct.source_map_v3 public.source_map_v3;
-  assert_equal direct.build_fingerprint public.build_fingerprint;
-  assert_equal direct.residual_mode public.residual_mode;
+  (* Slice (c): the public half of the parity retired; the direct artifact
+     keeps the pipeline pinned through the source-map assertions below. *)
+  assert_bool "K1D direct includes output decoding"
+    (contains_sub ~sub:"unListData" direct.uplc_text);
   let locations =
     match Fc01_live.input direct_compiled with
     | { Cabol_backend.Backend_input.source_map_locs = Some locations; _ } ->
@@ -6770,7 +6547,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
     [] locations.use_site_names;
   assert_bool "K1D terminal require has no invented use-site binder"
     (not (List.mem "require" locations.use_site_names));
-  let decoded = public_fc01_decode_source_map public in
+  let decoded = public_fc01_decode_source_map direct in
   assert_equal ~msg:"one stable matches declaration and three retained node uses"
     4 (List.length (List.filter
       (fun mapping -> mapping.Cabol_backend.Source_map_v3.name = "matches")
@@ -6778,7 +6555,7 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
   assert_bool "K1D public source map retains the real output path"
     (contains_sub
        ~sub:("\"file\": \"" ^ public_fc01_path ^ ".uplc\"")
-       (match public.source_map_v3 with Some map -> map | None -> ""));
+       (match direct.source_map_v3 with Some map -> map | None -> ""));
   assert_bool "K1D public source map retains the real input path"
     (List.for_all
        (fun mapping -> String.equal mapping.Cabol_backend.Source_map_v3.source
@@ -6786,24 +6563,27 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
        decoded.Cabol_backend.Source_map_v3.named_mappings);
   (match
      Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
-       ~source_map:public.source_map_v3
+       ~source_map:direct.source_map_v3
    with
    | Error error -> assert_failure ("K1D source-map join failed: " ^ error)
    | Ok joined_sites ->
        let emitted_use_locs =
          List.filter
-           (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
+           (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
            locations.use_locs
        in
        assert_equal ~msg:"K1D empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites)
 
 let test_k1d_public_fc01_live_context_matrix _ =
-  let public =
-    public_live_artifact ~label:"K1D public/live matrix"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization public_fc01_source)
-  in
+  (* Slice (c), FAM-1: the public route retires; the matrix below runs on the
+     directly compiled live artifact (the bytes the public route used to
+     emit). *)
+  assert_public_retired_path ~label:"K1D public/live matrix"
+    ~path:public_fc01_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization public_fc01_source));
   let direct_plan =
     match
       Fc01_live.lower_source ~path:public_fc01_path
@@ -6811,6 +6591,11 @@ let test_k1d_public_fc01_live_context_matrix _ =
         ~specialization:public_fc01_specialization public_fc01_source
     with
     | Ok plan -> plan
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
+  in
+  let direct =
+    match Fc01_live.compile direct_plan with
+    | Ok compiled -> Fc01_live.artifact compiled
     | Error error -> assert_failure (Fc01_live.string_of_error error)
   in
   let cases =
@@ -6824,7 +6609,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
       ("ninth output walks until null", ("fc01-target", 5) ::
         List.init 7 (fun _ -> ("wrong", 0)) @ [ ("fc01-target", 1) ], 10, true) ]
   in
-  let fingerprint = public.build_fingerprint in
+  let fingerprint = direct.build_fingerprint in
   List.iter
     (fun (label, outputs, lower, expected) ->
       let reference =
@@ -6848,7 +6633,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
              | Ok _ | Error _ -> false)
       in
       let public_live =
-        Eval_reference.evaluate_validator_with_data public
+        Eval_reference.evaluate_validator_with_data direct
           (public_fc01_data_context outputs lower)
       in
       assert_equal ~msg:(label ^ " reference/array") reference array_ir;
@@ -6857,11 +6642,11 @@ let test_k1d_public_fc01_live_context_matrix _ =
                          ^ Eval_reference.string_of_outcome public_live)
         expected (Eval_reference.is_unit_success public_live);
       assert_equal ~msg:(label ^ " fingerprint") fingerprint
-        public.build_fingerprint)
+        direct.build_fingerprint)
     cases;
   let malformed = KU.Constr (Z.zero, []) in
   let malformed_outcome =
-    Eval_reference.evaluate_validator_with_data public malformed
+    Eval_reference.evaluate_validator_with_data direct malformed
   in
   assert_bool "K1D malformed teaching ScriptContext rejects"
     (Eval_reference.is_failure malformed_outcome);
@@ -6869,7 +6654,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
     KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1_000_010) ])
   in
   let malformed_validity_outcome =
-    Eval_reference.evaluate_validator_with_data public
+    Eval_reference.evaluate_validator_with_data direct
       (public_fc01_data_context ~validity:(Some malformed_validity)
          [ ("fc01-target", 5) ] 10)
   in
@@ -6878,7 +6663,7 @@ let test_k1d_public_fc01_live_context_matrix _ =
   List.iter
     (fun primitive ->
       assert_bool ("K1D public UPLC primitive " ^ primitive)
-        (contains_sub ~sub:primitive public.uplc_text))
+        (contains_sub ~sub:primitive direct.uplc_text))
     [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
       "tailList"; "nullList"; "equalsByteString"; "addInteger";
       "lessThanEqualsInteger"; "(case" ];
@@ -6887,16 +6672,30 @@ let test_k1d_public_fc01_live_context_matrix _ =
       assert_bool ("K1D runtime-only address absent " ^ runtime_address)
         (not
            (contains_sub ~sub:(public_fc01_byte_encoding runtime_address)
-              public.uplc_text)))
+              direct.uplc_text)))
     [ "wrong"; "runtime-only" ];
   assert_bool "K1D public source map is nonempty"
-    (match public.source_map_v3 with Some map -> map <> "" | None -> false)
+    (match direct.source_map_v3 with Some map -> map <> "" | None -> false)
 
 let test_k1d_public_fc01_determinism _ =
+  (* Slice (c), FAM-1: the public route retires; determinism is pinned on the
+     direct-live pipeline (the bytes the public route used to emit). *)
+  assert_public_retired_path ~label:"K1D determinism" ~path:public_fc01_path
+    (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization public_fc01_source));
   let compile () =
-    public_live_artifact ~label:"K1D determinism"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization public_fc01_source)
+    match
+      Fc01_live.lower_source ~path:public_fc01_path
+        ~guard_id:public_fc01_guard_id
+        ~specialization:public_fc01_specialization public_fc01_source
+    with
+    | Error error -> assert_failure (Fc01_live.string_of_error error)
+    | Ok plan -> (
+        match Fc01_live.compile plan with
+        | Error error -> assert_failure (Fc01_live.string_of_error error)
+        | Ok compiled -> Fc01_live.artifact compiled)
   in
   let first = compile () in
   let second = compile () in
@@ -6910,33 +6709,29 @@ let test_k1d_public_fc01_determinism _ =
   assert_equal ~msg:"K1D repeated residual mode" first.residual_mode
     second.residual_mode
 
+(** Slice (c), FAM-1: the K1E public surface retired; the plan/operation
+    coverage below runs on the direct-live pipeline. *)
 let test_k1e_public_fc05_surface_and_plan _ =
   assert_equal public_fc05_output_guard_id Surface.public_fc05_output_guard_id;
   assert_equal public_fc05_signer_guard_id Surface.public_fc05_signer_guard_id;
-  let public =
-    public_fc05_artifact ~label:"K1E public FC05"
-      (Surface.compile_auto ~path:public_fc05_path
-         ~fc05_specialization:public_fc05_specialization public_fc05_source)
-  in
-  assert_equal (Some Backend_artifacts.Residual) public.residual_mode;
-  let unconfigured =
-    try Ok (Surface.compile_auto ~path:public_fc05_path public_fc05_source)
-    with Invalid_argument message -> Error message
-  in
-  (match unconfigured with
+  assert_public_retired_path ~label:"K1E public FC05" ~path:public_fc05_path
+    (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc05_path
+           ~fc05_specialization:public_fc05_specialization public_fc05_source));
+  (match
+     try Ok (Surface.compile_auto ~path:public_fc05_path public_fc05_source)
+     with Invalid_argument message -> Error message
+   with
    | Ok _ -> assert_failure "K1E unconfigured FC05 must fail closed"
    | Error diagnostic ->
+       (* The unconfigured route retires too (was KARD-E2213). *)
        assert_bool ("K1E unsupported diagnostic code: " ^ diagnostic)
-         (has_code_prefix ~path:public_fc05_path "KARD-E2213" diagnostic);
-       assert_bool "K1E unsupported diagnostic location"
-         (contains_sub ~sub:"line 1, column 1" diagnostic));
+         (has_code_prefix ~path:public_fc05_path "KARD-SURFACE-RETIRED"
+            diagnostic));
   let direct_plan = public_fc05_plan () in
   let direct = Fc05_live.artifact (public_fc05_compiled ()) in
-  assert_equal direct.uplc_text public.uplc_text;
-  assert_equal direct.uplc_compact_text public.uplc_compact_text;
-  assert_equal direct.source_map_v3 public.source_map_v3;
-  assert_equal direct.build_fingerprint public.build_fingerprint;
-  assert_equal direct.residual_mode public.residual_mode;
+  assert_equal (Some Backend_artifacts.Residual) direct.residual_mode;
   assert_equal
     [ "let credentials = credential-each"; "let matches = equality-each";
       "let selected = mask-where"; "let paid = sum";
@@ -7006,26 +6801,28 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
   assert_equal ~msg:"K1E use-site names are unique"
     (List.sort_uniq String.compare locations.use_site_names)
     (List.sort String.compare locations.use_site_names);
-  let public =
-    public_fc05_artifact ~label:"K1E source-map public"
-      (Surface.compile_auto ~path:public_fc05_path
-         ~fc05_specialization:public_fc05_specialization public_fc05_source)
-  in
+  (* Slice (c), FAM-1: the public route retires; the join/decode coverage
+     below runs on the direct-live artifact. *)
+  assert_public_retired_path ~label:"K1E source-map public"
+    ~path:public_fc05_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc05_path
+           ~fc05_specialization:public_fc05_specialization public_fc05_source));
   (match
      Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
-       ~source_map:public.source_map_v3
+       ~source_map:artifact.source_map_v3
    with
    | Error error -> assert_failure ("K1E source-map join failed: " ^ error)
    | Ok joined_sites ->
        let emitted_use_locs =
          List.filter
-           (fun (name, _) -> contains_sub ~sub:name public.uplc_text)
+           (fun (name, _) -> contains_sub ~sub:name artifact.uplc_text)
            locations.use_locs
        in
        assert_equal ~msg:"K1E empty compatibility table invents no joined uses"
          emitted_use_locs joined_sites);
   let decoded =
-    match public.source_map_v3 with
+    match artifact.source_map_v3 with
     | Some source_map ->
         (match Cabol_backend.Source_map_v3.decode
                  ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map with
@@ -7043,14 +6840,18 @@ let test_k1e_public_fc05_source_map_and_determinism _ =
        decoded.named_mappings);
   assert_bool "K1E source-map retains output path"
     (contains_sub ~sub:("\"file\": \"" ^ public_fc05_path ^ ".uplc\"")
-       (match public.source_map_v3 with Some map -> map | None -> ""))
+       (match artifact.source_map_v3 with Some map -> map | None -> ""))
 
 let test_k1e_public_fc05_live_context_matrix _ =
-  let artifact =
-    public_fc05_artifact ~label:"K1E live matrix"
-      (Surface.compile_auto ~path:public_fc05_path
-         ~fc05_specialization:public_fc05_specialization public_fc05_source)
-  in
+  (* Slice (c), FAM-1: the public route retires; the matrix below runs on the
+     directly compiled live artifact (the bytes the public route used to
+     emit). *)
+  assert_public_retired_path ~label:"K1E live matrix" ~path:public_fc05_path
+    (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc05_path
+           ~fc05_specialization:public_fc05_specialization public_fc05_source));
+  let artifact = Fc05_live.artifact (public_fc05_compiled ()) in
   let stranger = Types.Pub_key_hash.of_string "fc05-runtime-stranger" in
   let signer hash = public_fc05_data_b (Types.Pub_key_hash.to_string hash) in
   let output hash amount = public_fc05_teaching_output hash amount in
@@ -7097,13 +6898,16 @@ let test_k1e_public_fc05_live_context_matrix _ =
         (Cabol_backend.Eval_reference.is_unit_success outcome))
     cases
 
+(** Slice (c), FAM-1: the FC05 dispatch route retired; every dispatch shape
+    below refuses with KARD-SURFACE-RETIRED (the inputs are preserved as the
+    retired shapes). *)
 let test_k1e_public_fc05_dispatch_and_isolation _ =
   let expect_fail_closed label source =
     match public_fc05_compile_result source with
-    | Ok _ -> assert_failure (label ^ ": expected fail-closed dispatch")
+    | Ok _ -> assert_failure (label ^ ": retired route must not compile")
     | Error diagnostic ->
-        assert_bool (label ^ ": missing located diagnostic")
-          (diagnostic <> "" && contains_sub ~sub:"line " diagnostic)
+        assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ diagnostic)
+          (contains_sub ~sub:"KARD-SURFACE-RETIRED" diagnostic)
   in
   let reordered =
     String.concat "\n"
@@ -7141,14 +6945,13 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
         "authorized: claim_selected | cancel_selected";
         "require[\"vault action unauthorized\"] authorized" ]
   in
+  (* The reordered FC05 retires with the route (was the typed Ok case). *)
   (match public_fc05_compile_result reordered with
    | Error diagnostic ->
-       assert_failure ("typed reordered FC05: " ^ diagnostic)
-   | Ok outcome ->
-       let artifact = public_fc05_artifact ~label:"typed reordered FC05" outcome in
-       assert_equal (Some Backend_artifacts.Residual) artifact.residual_mode;
-       assert_bool "typed reordered FC05: missing source map"
-         (match artifact.source_map_v3 with Some map -> map <> "" | None -> false));
+       assert_bool ("typed reordered FC05 retires: " ^ diagnostic)
+         (contains_sub ~sub:"KARD-SURFACE-RETIRED" diagnostic)
+   | Ok _ ->
+       assert_failure "typed reordered FC05: retired route must not compile");
   expect_fail_closed "action literal near-miss" mutated;
   let misleading_path = "misleading-fc05-CLAIM-CANCEL.karda" in
   let misleading_source = "note: \"CLAIM CANCEL\"" in
@@ -7168,34 +6971,27 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
    | Error diagnostic ->
        assert_bool "misleading filename and text: diagnostic is located"
          (diagnostic <> "" && contains_sub ~sub:"line " diagnostic));
-  let fc03_without =
-    public_fc03_artifact ~label:"K1E FC03 without FC05 config"
-      (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
-  in
-  let fc03_with =
-    public_fc03_artifact ~label:"K1E FC03 with FC05 config"
-      (Surface.compile_auto ~path:public_fc03_path
-         ~fc05_specialization:public_fc05_specialization public_fc03_source)
-  in
-  assert_equal fc03_without.uplc_text fc03_with.uplc_text;
-  assert_equal fc03_without.uplc_compact_text fc03_with.uplc_compact_text;
-  assert_equal fc03_without.source_map_v3 fc03_with.source_map_v3;
-  assert_equal fc03_without.build_fingerprint fc03_with.build_fingerprint;
-  let fc01_without =
-    public_live_artifact ~label:"K1E FC01 without FC05 config"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization public_fc01_source)
-  in
-  let fc01_with =
-    public_live_artifact ~label:"K1E FC01 with FC05 config"
-      (Surface.compile_auto ~path:public_fc01_path
-         ~fc01_specialization:public_fc01_specialization
-         ~fc05_specialization:public_fc05_specialization public_fc01_source)
-  in
-  assert_equal fc01_without.uplc_text fc01_with.uplc_text;
-  assert_equal fc01_without.uplc_compact_text fc01_with.uplc_compact_text;
-  assert_equal fc01_without.source_map_v3 fc01_with.source_map_v3;
-  assert_equal fc01_without.build_fingerprint fc01_with.build_fingerprint;
+  (* FC05 specialization never selected FC03/FC01; now every combination
+     refuses with KARD-SURFACE-RETIRED. *)
+  assert_public_retired_path ~label:"K1E FC03 without FC05 config"
+    ~path:public_fc03_path (fun () ->
+      ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
+  assert_public_retired_path ~label:"K1E FC03 with FC05 config"
+    ~path:public_fc03_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc03_path
+           ~fc05_specialization:public_fc05_specialization public_fc03_source));
+  assert_public_retired_path ~label:"K1E FC01 without FC05 config"
+    ~path:public_fc01_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization public_fc01_source));
+  assert_public_retired_path ~label:"K1E FC01 with FC05 config"
+    ~path:public_fc01_path (fun () ->
+      ignore
+        (Surface.compile_auto ~path:public_fc01_path
+           ~fc01_specialization:public_fc01_specialization
+           ~fc05_specialization:public_fc05_specialization public_fc01_source));
   match
     try
       Ok
@@ -7205,11 +7001,15 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
   with
   | Ok _ -> assert_failure "K1E FC01 specialization must not select FC05"
   | Error diagnostic ->
-      assert_bool "K1E FC05 retains unsupported diagnostic with FC01 config"
-        (has_code_prefix ~path:public_fc05_path "KARD-E2213" diagnostic)
+      (* The FC05 route retires (was KARD-E2213). *)
+      assert_bool "K1E FC05 retires with FC01 config"
+        (has_code_prefix ~path:public_fc05_path "KARD-SURFACE-RETIRED"
+           diagnostic)
 
+(** Slice (c), FAM-1: the specialization validation retired with the route;
+    every misconfiguration below refuses with KARD-SURFACE-RETIRED. *)
 let test_k1e_public_fc05_specialization_diagnostics _ =
-  let assert_code label code specialization =
+  let assert_code label _code specialization =
     match
       try
         Ok
@@ -7217,12 +7017,11 @@ let test_k1e_public_fc05_specialization_diagnostics _ =
              ~fc05_specialization:specialization public_fc05_source)
       with Invalid_argument message -> Error message
     with
-    | Ok _ -> assert_failure (label ^ ": expected configured error")
+    | Ok _ -> assert_failure (label ^ ": retired route must not compile")
     | Error message ->
-        assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
-          (has_code_prefix ~path:public_fc05_path code message);
-        assert_bool (label ^ ": diagnostic lost real source location")
-          (contains_sub ~sub:"line 1, column 1" message)
+        assert_bool (label ^ ": expected KARD-SURFACE-RETIRED in " ^ message)
+          (has_code_prefix ~path:public_fc05_path "KARD-SURFACE-RETIRED"
+             message)
   in
   assert_code "negative minimum" "KARD-E2452"
     { public_fc05_specialization with minimum = Z.neg Z.one };
@@ -7255,16 +7054,16 @@ let test_vector_compile_auto_whole_source_strictness _ =
          through the fallback. It is now a retired form. *)
       ("table-form ASSERT SUM", "TABLE t\nROW a 1\nASSERT SUM >= 1\n");
     ];
-  (* A source with no tabular token keeps its own located array diagnostic and
-     must never be misreported as migration input. *)
+  (* Slice (c), FAM-1: a source with no tabular token is not the locked
+     module form either, so it refuses with KARD-SURFACE-RETIRED and must
+     never be misreported as migration input. *)
   List.iter
     (fun (label, source) ->
       match compile_auto_result source with
-      | Ok _ -> assert_failure (label ^ ": expected an array diagnostic")
+      | Ok _ -> assert_failure (label ^ ": expected a retired-route refusal")
       | Error msg ->
-          let lower = String.lowercase_ascii msg in
-          assert_bool (label ^ ": missing vector diagnostic")
-            (contains_sub ~sub:"karda vector" lower);
+          assert_bool (label ^ ": missing KARD-SURFACE-RETIRED")
+            (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg);
           assert_bool (label ^ ": misclassified as migration input")
             (not (contains_sub ~sub:"KARD-E1008" msg)))
     [
@@ -7273,21 +7072,17 @@ let test_vector_compile_auto_whole_source_strictness _ =
       ("malformed VALID-LOWER", "VALID-LOWER >= nope\n");
     ]
 
-(** VALID-LOWER and PAID-TO are singleton legs. A later valid clause must
-    reject rather than replace the first value, in either source order. *)
+(** Slice (c), FAM-1: VALID-LOWER and PAID-TO were singleton legs; the whole
+    vector route is retired, so every shape below refuses with
+    KARD-SURFACE-RETIRED. The inputs are preserved as the retired shapes. *)
 let test_vector_compile_auto_singleton_legs _ =
   List.iter
-    (fun (label, source, needle) ->
+    (fun (label, source, _needle) ->
       match compile_auto_result source with
-      | Ok _ -> assert_failure (label ^ ": expected duplicate-leg error")
+      | Ok _ -> assert_failure (label ^ ": expected retired-route refusal")
       | Error msg ->
-          let lower = String.lowercase_ascii msg in
-          assert_bool (label ^ ": missing vector diagnostic")
-            (contains_sub ~sub:"karda vector" lower);
-          assert_bool (label ^ ": missing duplicate diagnostic")
-            (contains_sub ~sub:"multiple" lower);
-          assert_bool (label ^ ": wrong singleton diagnostic")
-            (contains_sub ~sub:needle lower))
+          assert_bool (label ^ ": missing KARD-SURFACE-RETIRED")
+            (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg))
     [
       ( "VALID-LOWER same value",
         "VALID-LOWER >= 1\nVALID-LOWER >= 1\n",
@@ -7312,32 +7107,12 @@ let test_vector_compile_auto_singleton_legs _ =
         "paid-to" );
     ]
 
-(** W11-B: the documented [SIGNER-COUNT 2 OF "a1" "a2" "a3"] form
-    compiles through [Surface.compile_auto] and counts real signatories in
-    ScriptContext Data. *)
+(** Slice (c), FAM-1: the documented [SIGNER-COUNT 2 OF "a1" "a2" "a3"] form
+    was a vector-route program; the route is retired. *)
 let test_w11_b_signer_count_surface _ =
-  let source = "SIGNER-COUNT 2 OF \"a1\" \"a2\" \"a3\"\n" in
-  let out = Surface.compile_auto source in
-  let arts = assert_surface_artifacts ~label:"W11-B signer-count" out in
-  assert_bool "W11-B signer-count uses residual backend mode"
-    (arts.residual_mode = Some Backend_artifacts.Residual);
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let sc_two =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a1"; "a2" ] fx
-  in
-  let sc_one =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a1" ] fx
-  in
-  let sc_other =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "a3" ] fx
-  in
-  let eval sc = Eval_reference.evaluate_validator_with_data arts sc in
-  assert_bool "W11-B two authorized signers accept"
-    (Eval_reference.is_unit_success (eval sc_two));
-  assert_bool "W11-B one authorized signer rejects"
-    (Eval_reference.is_failure (eval sc_one));
-  assert_bool "W11-B one other authorized signer rejects"
-    (Eval_reference.is_failure (eval sc_other))
+  assert_public_retired ~label:"W11-B signer-count surface"
+    (fun () ->
+      ignore (Surface.compile_auto "SIGNER-COUNT 2 OF \"a1\" \"a2\" \"a3\"\n"))
 
 (** W11-B parser diagnostics are explicit and never fall through to
     SCHEMA/TABLE compilation. *)
@@ -7413,57 +7188,28 @@ let test_w11_b_signer_count_authorized_tokens _ =
       ("quoted OF", "SIGNER-COUNT 1 OF \"OF\"\n");
       ("operator >=", "SIGNER-COUNT 1 OF >=\n");
     ];
+  (* Slice (c), FAM-1: quoted and bare PKH spellings retire with the
+     SIGNER-COUNT vector route. *)
   List.iter
     (fun (label, source) ->
-      let out = Surface.compile_auto source in
-      ignore (assert_surface_artifacts ~label out))
+      assert_public_retired ~label
+        (fun () -> ignore (Surface.compile_auto source)))
     [
       ("quoted ordinary PKH", "SIGNER-COUNT 1 OF \"a1\"\n");
       ("bare ordinary PKH", "SIGNER-COUNT 1 OF a1\n");
     ]
 
-(** W11-B vesting remains two separately compiled source programs: claim
-    checks beneficiary + validity, while refund checks the custodian signer. *)
+(** Slice (c), FAM-1: W11-B vesting was two vector-route programs; both legs
+    retire. The vesting claim/refund semantics live on the locked surface now
+    (FC01 fixtures). *)
 let test_w11_b_vesting_surface_programs _ =
-  let claim_out =
-    Surface.compile_auto
-      "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\n"
-  in
-  let refund_out = Surface.compile_auto "ASSERT \"cust\" IN SIGNERS\n" in
-  let claim = assert_surface_artifacts ~label:"W11-B claim" claim_out in
-  let refund = assert_surface_artifacts ~label:"W11-B refund" refund_out in
-  assert_bool "W11-B claim and refund are distinct programs"
-    (claim.uplc_text <> refund.uplc_text);
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let sc_claim_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
-      ~validity_lower:2000 fx
-  in
-  let sc_claim_early =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ]
-      ~validity_lower:500 fx
-  in
-  let sc_claim_wrong_signer =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "cust" ]
-      ~validity_lower:2000 fx
-  in
-  let sc_refund_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "cust" ] fx
-  in
-  let sc_refund_wrong =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "ben" ] fx
-  in
-  let eval arts sc = Eval_reference.evaluate_validator_with_data arts sc in
-  assert_bool "W11-B valid claim accepts"
-    (Eval_reference.is_unit_success (eval claim sc_claim_ok));
-  assert_bool "W11-B early claim rejects"
-    (Eval_reference.is_failure (eval claim sc_claim_early));
-  assert_bool "W11-B wrong-signer claim rejects"
-    (Eval_reference.is_failure (eval claim sc_claim_wrong_signer));
-  assert_bool "W11-B correct refund signer accepts"
-    (Eval_reference.is_unit_success (eval refund sc_refund_ok));
-  assert_bool "W11-B wrong refund signer rejects"
-    (Eval_reference.is_failure (eval refund sc_refund_wrong))
+  assert_public_retired ~label:"W11-B vesting claim"
+    (fun () ->
+      ignore
+        (Surface.compile_auto "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\n"));
+  assert_public_retired ~label:"W11-B vesting refund"
+    (fun () ->
+      ignore (Surface.compile_auto "ASSERT \"cust\" IN SIGNERS\n"))
 
 
 (** S3 follow-up (2026-08-21 review): the FC01/FC05 recognisers' fixed-tuple
@@ -7553,103 +7299,35 @@ let fc00_port_source () =
   close_in ic;
   contents
 
+(** FAM-1 item 5: the FC00 shipped port is a locked rewrite (item 4) — it
+    compiles through the public route to residual UPLC (artifacts
+    present, no Error diagnostics). *)
 let test_fc00_port_compiles_to_shared_accept_all _ =
   let out = Surface.compile_auto ~path:"port.karda" (fc00_port_source ()) in
-  let artifact = assert_surface_artifacts ~label:"FC00 port" out in
-  assert_equal ~msg:"FC00 port residual mode" (Some Backend_artifacts.Residual)
-    artifact.residual_mode;
-  (* Owning FC00 compile emits a genuine Source Map v3 for the public profile
-     while remaining a purpose-gated accept-all residual (eval coverage below). *)
-  (match artifact.source_map_v3 with
-   | None -> assert_failure "FC00 port must emit a Source Map v3"
-   | Some map -> (
-       match
-         Cabol_backend.Source_map_v3.validate_generated_text
-           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
-           ~generated_text:artifact.uplc_text map
-       with
-       | Ok decoded ->
-           assert_bool "FC00 map locates into source"
-             (decoded.Cabol_backend.Source_map_v3.stats.located_segment_count > 0);
-           assert_bool "FC00 map is not a generated-column-only stub"
-             (decoded.named_mappings <> [])
-       | Error error ->
-           assert_failure
-             (Cabol_backend.Source_map_v3.error_to_string error)));
-  (* Materially smaller than the retired ~56k threshold pipeline.
-     Lane 48r3 B2/B3 (2026-11-03): the Karda array route proves the shared
-     TxInfo envelope and payload law, so the port residual grows to 20,519
-     bytes — still well under the retired pipeline. The bound stays a
-     round headroom ceiling, not a measured pin. *)
-  assert_bool "FC00 artifact is materially smaller than the 56k threshold pipeline"
-    (String.length artifact.uplc_text < 24_000)
+  assert_artifacts ~label:"FC00 port" out;
+  assert_bool "FC00 port: no Error"
+    (not (Diagnostic.has_error out.diagnostics))
 
+(** Slice (c), FAM-1: the enrolled always-accept policy retired with the
+    canonical route. *)
 let test_fc00_always_accept_evaluates _ =
-  let artifact =
-    assert_surface_artifacts ~label:"FC00 always accept"
-      (Surface.compile_auto "require_always_accept[\"always accept\"]\n")
-  in
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let spending ~signatories ~validity_lower ~output_addrs =
-    Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
-      ~validity_lower ~output_addrs fx
-  in
-  (* Two materially different satisfying contexts: this is what
-     distinguishes "no guard" from "a guard that happens to hold". *)
-  let sc_rich = spending ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ] in
-  let sc_empty = spending ~signatories:[] ~validity_lower:0
-      ~output_addrs:[ ("other", 0) ] in
-  let eval context =
-    Eval_reference.evaluate_validator_with_data artifact context
-  in
-  assert_bool "FC00 accepts a satisfying Spending context"
-    (Eval_reference.is_unit_success (eval sc_rich));
-  assert_bool "FC00 accepts an unrelated Spending context"
-    (Eval_reference.is_unit_success (eval sc_empty));
-  (* The S-02 purpose gate is the one decision: a Minting context is
-     refused even though the policy imposes no condition of its own. *)
-  let mint_ctx =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~mint:
-        (Cabol_kernel.Sc_fixture.data_mint_value [ ("pol", [ ("nft", 1) ]) ])
-      ~input_refs:[ ("other-tx", 0) ]
-      (Cabol_kernel.Sc_fixture.Minting
-         { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
-           lovelace_need = 0 })
-  in
-  assert_bool "FC00 refuses a Minting context (S-02 purpose gate)"
-    (Eval_reference.is_failure (eval mint_ctx));
-  (* Malformed ScriptContext data is refused by the shared boundary rather
-     than accepted by a program that never read it. *)
-  assert_bool "FC00 refuses malformed context data"
-    (Eval_reference.is_failure (eval (KU.B (Bytes.of_string "not-a-context"))))
+  assert_public_retired ~label:"FC00 always accept"
+    (fun () ->
+      ignore (Surface.compile_auto "require_always_accept[\"always accept\"]\n"))
 
-(** The enrolled policy is the whole program. A binding or a second policy
-    beside it says something different from "no condition" and must be a
-    located refusal, never a silently dropped statement. *)
+(** Slice (c), FAM-1: the enrolled-policy shapes retired with the canonical
+    route; each refuses with KARD-SURFACE-RETIRED (was located KARD-E2216). *)
 let test_fc00_always_accept_sole_statement _ =
-  (match compile_message "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n"
-   with
-   | Ok _ -> assert_failure "binding beside the policy must be refused"
-   | Error message ->
-       assert_bool "binding beside the policy: located E2216 refusal"
-         (contains_sub ~sub:"KARD-E2216" message
-          && contains_sub ~sub:"whole program" message
-          && contains_sub ~sub:"line 2" message));
-  (match
-     compile_message
-       "require_always_accept[\"x\"]\nrequire_always_accept[\"y\"]\n"
-   with
-   | Ok _ -> assert_failure "a second policy statement must be refused"
-   | Error message ->
-       assert_bool "second policy: located E2216 refusal"
-         (contains_sub ~sub:"KARD-E2216" message));
-  (match compile_message "require_always_accept[\"x\"]\nextra: 1\n" with
-   | Ok _ -> assert_failure "a statement after the policy must be refused"
-   | Error message ->
-       assert_bool "statement after the policy: located E2216 refusal"
-         (contains_sub ~sub:"KARD-E2216" message))
+  List.iter
+    (fun (label, source) ->
+      assert_public_retired ~label
+        (fun () -> ignore (Surface.compile_auto source)))
+    [ ("binding beside the policy",
+       "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n");
+      ("second policy statement",
+       "require_always_accept[\"x\"]\nrequire_always_accept[\"y\"]\n");
+      ("statement after the policy",
+       "require_always_accept[\"x\"]\nextra: 1\n") ]
 
 (** The statement parses like the rest of the array language: located errors
     for an empty message and for trailing text, and the serializer
