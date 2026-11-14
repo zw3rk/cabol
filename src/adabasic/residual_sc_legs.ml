@@ -953,7 +953,21 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
                            "residual SC surface: VALUE_PAID_TO must not be \
                             negative (got %S)"
                            n)
-                | Some need -> legs := Paid (strip_q addr, need) :: !legs
+                | Some need -> (
+                    (* Lane 89 r3 (R2-B4): the payee is a FAM-2 key slot —
+                       56-hex decodes to the 28-byte payment credential
+                       hash, exactly as HAS_SIGNER does on this source.
+                       Bare/quoted/short/non-hex labels are located
+                       refusals, never raw bytes. *)
+                    match
+                      Dsl.normalize_source_keyhash_strict ~line:lineno
+                        ~what:"residual SC surface: VALUE_PAID_TO"
+                        (strip_q addr)
+                    with
+                    | Ok key -> legs := Paid (key, need) :: !legs
+                    | Error (msg, line) ->
+                        err := Some msg;
+                        err_line := Some line)
                 | None ->
                     err :=
                       Some

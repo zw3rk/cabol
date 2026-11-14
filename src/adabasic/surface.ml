@@ -347,9 +347,17 @@ let parse_require ~(line_no : int) (line : string) =
       Ok (fun cont ->
           Require_cardano (Ada_lower_bound (int_of_string n), cont))
   | [ "REQUIRE"; "VALUE_PAID_TO"; addr; ">="; n ]
-    when int_of_string_opt n <> None && not (is_datum_ref addr) ->
-      Ok (fun cont ->
-          Require_cardano (Ada_value_paid_to (strip_quotes addr, int_of_string n), cont))
+    when int_of_string_opt n <> None && not (is_datum_ref addr) -> (
+      (* Lane 89 r3 (R2-B4): the payee is a FAM-2 key slot — 56-hex
+         decodes to the 28-byte payment credential hash, exactly as
+         HAS_SIGNER does on this source. Bare/quoted/short/non-hex
+         labels are located refusals, never raw bytes. *)
+      match keyhash_operand ~what:"VALUE_PAID_TO" addr with
+      | Ok key ->
+          Ok (fun cont ->
+              Require_cardano
+                (Ada_value_paid_to (key, int_of_string n), cont))
+      | Error m -> Error m)
   | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ] ->
       Error "VALUE_PAID_TO cannot read the datum; give a literal address"
   | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names

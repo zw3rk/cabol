@@ -6150,12 +6150,14 @@ let test_w8_001_residual_sc_wrappers _ =
 
 
 
-(** W8-001: AdaBasic surface HAS_SIGNER / VALUE_PAID_TO compile + BE-009. *)
+(** W8-001: AdaBasic surface HAS_SIGNER / VALUE_PAID_TO compile + BE-009.
+    Lane 89 r3 (R2-B4, FAM-2): the payee is a key slot — the source names
+    the 56-hex payee and the contexts carry the decoded 28 bytes. *)
 let test_w8_001_surface_source_residual_sc _ =
   let src =
     (Printf.sprintf
-       "PROGRAM S3\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
-       key_ab_hex)
+       "PROGRAM S3\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO %s >= 40\nACCEPT\n"
+       key_ab_hex key_ab_hex)
   in
   let out = Surface.parse_and_compile src in
   match out.artifacts with
@@ -6170,12 +6172,12 @@ let test_w8_001_surface_source_residual_sc _ =
       let sc_ok =
         Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
           ~signatories:[ key_ab_bytes ] ~validity_lower:2000
-          ~output_addrs:[ ("ben", 50) ] fx
+          ~output_addrs:[ (key_ab_bytes, 50) ] fx
       in
       let sc_bad =
         Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
           ~signatories:[ key_ab_bytes ] ~validity_lower:2000
-          ~output_addrs:[ ("ben", 5) ] fx
+          ~output_addrs:[ (key_ab_bytes, 5) ] fx
       in
       let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
       let ev_bad = Eval_reference.evaluate_validator_with_data a sc_bad in
@@ -6183,6 +6185,141 @@ let test_w8_001_surface_source_residual_sc _ =
         (Eval_reference.is_unit_success ev_ok);
       assert_bool "ABAS surface residual −"
         (Eval_reference.is_failure ev_bad)
+
+(** Lane 89 r3 (R2-B4, FAM-2): the VALUE_PAID_TO payee is a key slot on
+    both installed facades. A 56-hex payee decodes to the 28-byte payment
+    credential hash: an output paid to those bytes satisfies the leg, any
+    other payee does not. Bare labels, quoted short names, short/long
+    hex and non-hex spellings are located refusals with no artifact —
+    never raw bytes. A quoted full 56-hex payee is accepted. *)
+let paid_source payee =
+  Printf.sprintf "PROGRAM Paid\nREQUIRE VALUE_PAID_TO %s >= 40\nACCEPT\n" payee
+
+let paid_ctx ~payee ~lovelace =
+  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
+  Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
+    ~signatories:[] ~validity_lower:0
+    ~output_addrs:[ (payee, lovelace) ] fx
+
+let assert_paid_refusal ~label src =
+  let check name out =
+    assert_bool (label ^ "/" ^ name ^ ": no artifacts")
+      (out.Cabol_backend.Compile.artifacts = None);
+    assert_bool (label ^ "/" ^ name ^ ": ABAS-RESIDUAL-SC diagnostic")
+      (List.exists
+         (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
+         out.Cabol_backend.Compile.diagnostics)
+  in
+  check "surface" (Surface.parse_and_compile src);
+  (match Residual_sc_surface.try_compile_with src with
+  | None -> assert_failure (label ^ "/legs: no outcome")
+  | Some out -> check "legs" out)
+
+let test_w8_001_surface_value_paid_to_key_slot _ =
+  (* 56-hex payee: accept on the decoded 28-byte payee output. *)
+  let ok_src = paid_source key_ab_hex in
+  let compile name out =
+    match out.Cabol_backend.Compile.artifacts with
+    | None ->
+        assert_failure
+          (name ^ ": " ^ String.concat "; "
+          @@ List.map Diagnostic.to_string out.Cabol_backend.Compile.diagnostics)
+    | Some a -> a
+  in
+  let surface_ok = compile "surface" (Surface.parse_and_compile ok_src) in
+  let legs_ok =
+    match Residual_sc_surface.try_compile_with ok_src with
+    | None -> assert_failure "legs: no outcome"
+    | Some out -> compile "legs" out
+  in
+  let eval arts data =
+    Eval_reference.evaluate_validator_with_data arts data
+  in
+  assert_bool "surface: 28-byte payee output accepts"
+    (Eval_reference.is_unit_success (eval surface_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
+  assert_bool "legs: 28-byte payee output accepts"
+    (Eval_reference.is_unit_success (eval legs_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
+  assert_bool "surface: another payee rejects"
+    (Eval_reference.is_failure (eval surface_ok (paid_ctx ~payee:key_cd_bytes ~lovelace:50)));
+  assert_bool "legs: another payee rejects"
+    (Eval_reference.is_failure (eval legs_ok (paid_ctx ~payee:key_cd_bytes ~lovelace:50)));
+  assert_bool "surface: underfunded payee rejects"
+    (Eval_reference.is_failure (eval surface_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:5)));
+  assert_bool "legs: underfunded payee rejects"
+    (Eval_reference.is_failure (eval legs_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:5)));
+  (* A quoted full 56-hex payee is the same key. *)
+  let quoted_ok = compile "quoted" (Surface.parse_and_compile (paid_source ("\"" ^ key_ab_hex ^ "\""))) in
+  assert_bool "surface: quoted 56-hex payee accepts"
+    (Eval_reference.is_unit_success (eval quoted_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
+  (* Every non-key payee spelling is a located refusal on both facades. *)
+  List.iter (fun (label, payee) -> assert_paid_refusal ~label (paid_source payee))
+    [
+      ("bare", "ben");
+      ("quoted-short", "\"ben\"");
+      ("short-hex", String.make 54 'a');
+      ("long-hex", String.make 58 'a');
+      ("non-hex", String.make 56 'z');
+    ]
+
+(** Lane 89 r3 (R2-B4, FAM-2): the canonical CONTRACT payee slot is a
+    typed key slot. A datum-bound PaymentKeyHash beneficiary checks and
+    compiles; every non-key spelling is a located check refusal — the
+    same entry points the CLI binary uses for CONTRACT sources. *)
+let canonical_paid_source beneficiary minimum =
+  String.concat "\n"
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 ()";
+      "TYPE VaultDatum AS RECORD";
+      "  beneficiary AS PaymentKeyHash";
+      "  minimum AS Lovelace";
+      "END TYPE";
+      "VALIDATOR V SPENDING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "WITH Ctx.SCRIPT AS SPENDING";
+      "  WITH DATUM AS VaultDatum";
+      "    MATCH Ctx.REDEEMER";
+      "      WHEN AS Claim";
+      "        REQUIRE VALUE_PAID_TO_AT_LEAST(" ^ beneficiary ^ ", " ^ minimum
+      ^ ")";
+      "        ACCEPT";
+      "      WHEN OTHER";
+      "        REJECT \"no\"";
+      "    END MATCH";
+      "  END WITH";
+      "END WITH";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "";
+    ]
+
+let test_w8_001_canonical_value_paid_to_key_slot _ =
+  let open Adabasic_canonical_cli in
+  (* A datum-bound PaymentKeyHash beneficiary checks and compiles. *)
+  let ok_src = canonical_paid_source "beneficiary" "minimum" in
+  (match check_source ~filename:"paid-key.abas" ok_src with
+  | Ok _ -> ()
+  | Error _ -> assert_failure "canonical: datum beneficiary should check");
+  (match compile_source ~filename:"paid-key.abas" ok_src with
+  | outcome when outcome.Compile.artifacts = None ->
+      assert_failure "canonical: datum beneficiary should compile"
+  | _ -> ());
+  (* Every non-key spelling is a located check refusal. *)
+  List.iter
+    (fun (label, beneficiary, code) ->
+      match check_source ~filename:"paid-key.abas"
+              (canonical_paid_source beneficiary "5") with
+      | Ok _ -> assert_failure ("canonical " ^ label ^ ": check unexpectedly passed")
+      | Error error ->
+          assert_equal ~msg:("canonical " ^ label ^ ": code")
+            ~printer:(fun s -> s) code error.Syntax.code)
+    [
+      ("quoted-hex", "\"" ^ key_ab_hex ^ "\"", "ABAS-E2210");
+      ("bare", "ben", "ABAS-E2204");
+      ("short-ctor", "PaymentKeyHash(\"ab\")", "ABAS-E2315");
+      ("nonhex-ctor", "PaymentKeyHash(\"" ^ String.make 56 'z' ^ "\")", "ABAS-E2315");
+    ]
 
 (* ABAS-ID-03: focused characterization of the additive located syntax path. *)
 let a2a_parse ~filename source =
@@ -9099,6 +9236,10 @@ let suite =
 
          "W8-001 surface source residual SC compile+BE-009"
          >:: test_w8_001_surface_source_residual_sc;
+         "W8-001 VALUE_PAID_TO payee is a FAM-2 key slot (both facades)"
+         >:: test_w8_001_surface_value_paid_to_key_slot;
+         "W8-001 canonical CONTRACT payee is a typed key slot"
+         >:: test_w8_001_canonical_value_paid_to_key_slot;
 
          "TX_LOWER_BOUND closure tag is a bool"
          >:: test_tx_lower_bound_closure_tag;

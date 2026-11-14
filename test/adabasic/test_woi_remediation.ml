@@ -134,10 +134,12 @@ let i02_positive_src =
     "PROGRAM WO-I02-Positive\n\
      REQUIRE HAS_SIGNER %s\n\
      REQUIRE TX_LOWER_BOUND >= 1000\n\
-     REQUIRE VALUE_PAID_TO alice >= 40\n\
+     REQUIRE VALUE_PAID_TO %s >= 40\n\
      ACCEPT\n"
-    woi_hex
+    woi_hex woi_hex
 
+(* Lane 89 r3 (R2-B4, FAM-2): the payee is a key slot - the source names
+   the 56-hex payee. *)
 let test_i02_nonnegative_literals_still_compile _ =
   assert_compiles "non-negative thresholds still compile" i02_positive_src
 
