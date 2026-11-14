@@ -10329,28 +10329,38 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      texts: empty fields with a non-Nothing tag is the tag error; a
      singleton with a non-Just tag names the Nothing-arity rule (the
      value is neither a valid Just nor a valid Nothing, as before);
-     a longer tail names the Just-arity rule. The body is bound
-     once under a unit-parameter join continuation entered from both
-     accept branches, so the CPS tree (and every structural count over
-     it) holds the body once: the CardaLog purpose-gate join
-     ([src/cardalog/purpose_shape_gate.ml]) is the precedent, and the
-     binder carries the sweep's [shared_k_] prefix on purpose so
-     codegen emits a multi-use continuation once as a UPLC lambda
-     (lane-42 W4, [src/uplc/codegen_textual.ml]); tiny bodies keep the
-     historical freshened-copy-per-use shape there, which is small
-     either way. *)
+     a longer tail names the Just-arity rule. The dispatch validates
+     to a unit value and the body runs after it in a plain [TLet]
+     tail position — never under a join continuation. A [TLetCont]
+     join (lane 95 r2 shape) is body-once in CPS and codegen, but its
+     UPLC lambda sits in argument position of the binding redex, so
+     the post-factor sharing walk ([src/uplc/share_post_factor.ml])
+     must cross an argument-position lambda ([X] step) to reach any
+     occurrence under the body and refuses every group there
+     ([escape-lam]): programs with large shareable repeats lose the
+     whole postshare shrink (lane 95 r3 B1: vaa_consumer 1947 -> 5036
+     flat bytes at default, 31 vs 15 verifyEd25519 sites, while CPS
+     node counts and pre-UPLC-opt bytes are identical modulo the
+     dispatch). The [TLet]-unit shape keeps the body in pure
+     straight-line tail position exactly like the reader path, so the
+     walk — and every downstream sharing pass — sees the same term it
+     shares on the reader path. The unit binding is unused but never
+     dropped: its right-hand side provably may fail (the [TError]
+     leaves), so the CPS shrinker (rule 2D: [cps_may_fail]) and the
+     UPLC dead-binding elimination ([contains_error]/totality) both
+     keep it, and the probe matrix pins every malformed Maybe shape
+     still rejecting. *)
   let validate_maybe_datum_ignored ~data_var ~pair_var ~tag_var ~fields_var
       ~tag_error ~body =
     let d2 = Cabol_common.Check_policy.d2_on policy in
     let check_kind = fault_on || d2 in
-    let join_k = fresh_var "shared_k_l95_maybe_join" in
-    let join_u = fresh_var "v3_maybe_join_unit" in
-    let enter_join = TContApp (join_k, [ mk_value VUnit ]) in
+    let ignore_unit = fresh_var "v3_maybe_ignore_unit" in
     let fields_empty = fresh_var "v3_maybe_fields_empty" in
     let tail_var = fresh_var "v3_maybe_fields_tail" in
     let tail_empty = fresh_var "v3_maybe_tail_empty" in
     let tag_is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
     let tag_is_just = fresh_var "v3_shape_maybe_tag_equal" in
+    let accept = mk_value VUnit in
     let dispatch =
       bind_primop PSndPair [TVar pair_var] fields_var
         (bind_primop PNullList [TVar fields_var] fields_empty
@@ -10358,7 +10368,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
               bind_primop PEq
                 [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)]
                 tag_is_nothing
-                (TIf (TVar tag_is_nothing, enter_join,
+                (TIf (TVar tag_is_nothing, accept,
                    TError tag_error)),
               bind_primop PTailList [TVar fields_var] tail_var
                 (bind_primop PNullList [TVar tail_var] tail_empty
@@ -10366,7 +10376,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                       bind_primop PEq
                         [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
                         tag_is_just
-                        (TIf (TVar tag_is_just, enter_join,
+                        (TIf (TVar tag_is_just, accept,
                            TError
                              "S-02A: invalid Spending Nothing arity")),
                       TError "S-02A: invalid Spending Just arity"))))))
@@ -10380,7 +10390,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         bind_primop PUnConstrData [TVar data_var] pair_var (
           bind_primop PFstPair [TVar pair_var] tag_var dispatch)
     in
-    TLetCont (join_k, [ join_u ], body, opened)
+    TLet (ignore_unit, opened, body)
   in
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields.
