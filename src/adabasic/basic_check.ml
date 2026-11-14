@@ -2331,7 +2331,6 @@ let source_validator (program : Syntax_ast.program) =
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
     ~(function_reads : Basic_purpose_read.reads Basic_purpose_read.String_map.t)
-    ~(functions_bodies : Basic_core.function_definition list)
     (validator : Syntax_ast.validator) =
   match purpose validator.purpose with
   | Error error -> Error error
@@ -2451,12 +2450,7 @@ let check_validator resolver
                           body = flow.statements;
                           span = validator.span }
                       in
-                      (match
-                         Basic_purpose_read.refuse_unlowered
-                           ~validator:checked_validator ~functions_bodies
-                       with
-                      | Some error -> Error error
-                      | None -> Ok checked_validator))))))
+                      Ok checked_validator)))))
 
 let source_type_names (program : Syntax_ast.program) =
   List.fold_left
@@ -2608,7 +2602,7 @@ and check_expanded program =
                  else
                    (match
                       check_validator resolver ~functions ~function_reads
-                        ~functions_bodies:checked_functions validator
+                        validator
                     with
                     | Error error -> Error error
                     | Ok checked ->
@@ -2619,13 +2613,35 @@ and check_expanded program =
            (match check_validators String_set.empty [] validators with
             | Error error -> Error error
             | Ok validators ->
-                Ok
+                let contract =
                   { Basic_core.name = program.envelope.name.spelling;
                     target;
                     type_declarations =
                       Basic_type_check.declarations resolver;
                     functions = checked_functions;
-                    validators; span = program.span })))))
+                    validators; span = program.span }
+                in
+                (* EP-ADABASIC M2, LD-A2 (lane 89 r3): the unlowered-shape
+                   refusal runs here, once, on the assembled contract, in
+                   validator order (first refusal wins). It needs the whole
+                   contract because the only name-sensitive exemption — the
+                   lane-50 factory-hint predicate — evaluates the overlay
+                   envelope over every validator; per-validator evaluation
+                   would see a partial contract. Single-validator programs
+                   observe no change (same inputs, same refusal). *)
+                let rec refuse_unlowered = function
+                  | [] -> Ok contract
+                  | validator :: rest -> (
+                      match
+                        Basic_purpose_read.refuse_unlowered
+                          ~contract_name:contract.Basic_core.name
+                          ~contract ~validator
+                          ~functions_bodies:contract.Basic_core.functions
+                      with
+                      | Some error -> Error error
+                      | None -> refuse_unlowered rest)
+                in
+                refuse_unlowered contract.Basic_core.validators)))))
 let check program = check_with_filename program
 let check_program = check
 let check_source ~filename source =

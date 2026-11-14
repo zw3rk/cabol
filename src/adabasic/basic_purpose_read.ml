@@ -496,15 +496,204 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
    internal callers. *)
 let unlowered_code = "ABAS-E2401"
 
-(* Lane 89 r2 B3: factory catalog names belong to their routes' own
-   purpose validation (the FC01/FC03/FC05 live routes and the factory
-   command hint); the generic LD-A2 arms below yield to them, so a
-   mistyped factory purpose keeps its route-specific diagnostic.
-   Mirrors [Adabasic_canonical_cli.is_catalog_validator] — if that
-   list grows, this must grow with it. *)
-let is_factory_validator_name name =
+(* Lane 89 r3 (R2-B3): the single shared home of the lane-50 factory
+   predicate. A validator's NAME never enters [refuse_unlowered]: the
+   only name-sensitive compile behaviour is the factory-hint substitution
+   in [Adabasic_canonical_cli], and that substitution is itself a refusal.
+   The LD-A2 arms below therefore exempt exactly the hint predicate —
+   parameterized, no CONTEXT, catalog name, envelope admits — and nothing
+   else. The FC01/FC03/FC05 envelope predicates live here (moved down
+   from [Basic_fc01_residual], [Basic_fc03_residual] and
+   [Basic_fc05_residual], which alias them) because those modules call
+   back into [Basic_check]: keeping the predicates there would cycle
+   (check → here → fc → check). The FC01/FC03/FC05 diagnostics survive
+   through that predicate (the hint and the overlays' own envelope
+   errors), never through a name list. If the catalog grows, change the
+   list here once; every user follows. *)
+let ( let* ) = Result.bind
+
+let envelope_error_at span code message = Error { Syntax.code; message; span }
+
+(* FC01 canonical envelope. *)
+let fc01_canonical_envelope = "ABAS-A4H-FC01-ENVELOPE"
+
+let fc01_unsupported_validator = "ABAS-A4H-FC01-VALIDATOR"
+
+let fc01_bound_error = "ABAS-A4H-FC01-BOUND"
+
+let fc01_author_max_int span max_size =
+  if Z.sign max_size < 0 then
+    envelope_error_at span fc01_bound_error
+      "FC01 Signers list bound must be non-negative"
+  else if not (Z.fits_int max_size) then
+    envelope_error_at span fc01_bound_error
+      "FC01 Signers list bound is outside the supported integer range"
+  else Ok (Z.to_int max_size)
+
+let fc01_exact_type_declaration (contract : Core.contract) =
+  match contract.Core.type_declarations with
+  | [ Core.List_declaration declaration ]
+    when String.equal (key declaration.Core.list_name) "signers"
+         && declaration.Core.element_type = Core.PaymentKeyHash ->
+      let* max_signatories =
+        fc01_author_max_int declaration.Core.span declaration.Core.max_size
+      in
+      Ok (declaration.Core.list_name, max_signatories)
+  | [ Core.List_declaration declaration ] ->
+      envelope_error_at declaration.Core.span fc01_canonical_envelope
+        "FC01 admits only TYPE Signers AS LIST OF PaymentKeyHash MAX n"
+  | _ ->
+      envelope_error_at contract.Core.span fc01_canonical_envelope
+        "FC01 admits exactly one canonical Signers list type"
+
+let fc01_exact_envelope (contract : Core.contract) =
+  (* GEN-1: contract.name is not a compiler gate. Fc01Vesting remains the
+     example spelling; OtherContract with the same Claim body must compile. *)
+  if contract.Core.functions <> [] then
+    envelope_error_at
+      (List.hd contract.Core.functions).Core.span fc01_canonical_envelope
+      "FC01 canonical envelope admits no FUNCTION declarations"
+  else
+    let* list_type_name, max_signatories =
+      fc01_exact_type_declaration contract
+    in
+    match contract.Core.validators with
+    | [ validator ] when String.equal (key validator.Core.name) "claim" ->
+        if validator.Core.purpose <> Some Core.Spending then
+          envelope_error_at validator.Core.span fc01_unsupported_validator
+            "FC01 Claim validator must have SPENDING purpose"
+        else Ok (list_type_name, max_signatories, validator)
+    | [ validator ] ->
+        envelope_error_at validator.Core.span fc01_canonical_envelope
+          "FC01 validator must be exactly Claim"
+    | _ ->
+        envelope_error_at contract.Core.span fc01_canonical_envelope
+          "FC01 canonical envelope requires exactly one Claim validator"
+
+(* FC03 canonical validator. *)
+let fc03_canonical_envelope = "ABAS-A4G-FC03-ENVELOPE"
+
+let fc03_unsupported_validator = "ABAS-A4G-FC03-VALIDATOR"
+
+let fc03_exact_validator (contract : Core.contract) =
+  (* GEN-1: contract.name is not a compiler gate. MultisigThreshold remains
+     the example spelling; OtherContract with the same Authorize body must
+     compile. *)
+  if contract.type_declarations <> [] || contract.functions <> [] then
+    envelope_error_at contract.span fc03_canonical_envelope
+      "FC03 canonical envelope admits no TYPE or FUNCTION declarations"
+  else
+    match contract.validators with
+    | [ validator ]
+      when String.equal (key validator.name) "authorize" ->
+        if validator.purpose <> Some Core.Spending then
+          envelope_error_at validator.span fc03_unsupported_validator
+            "FC03 Authorize validator must have SPENDING purpose"
+        else Ok validator
+    | [ validator ] ->
+        envelope_error_at validator.span fc03_canonical_envelope
+          "FC03 validator must be exactly Authorize"
+    | _ ->
+        envelope_error_at contract.span fc03_canonical_envelope
+          "FC03 canonical envelope requires exactly one validator"
+
+(* FC05 canonical envelope. *)
+let fc05_unsupported_validator = "ABAS-A4G-FC05-VALIDATOR"
+
+let fc05_canonical_envelope = "ABAS-A4G-FC05-ENVELOPE"
+
+let fc05_canonical_name expected actual =
+  String.equal (key expected) (key actual)
+
+let fc05_check_canonical_envelope (contract : Core.contract) =
+  let reject_functions () =
+    envelope_error_at contract.span fc05_canonical_envelope
+      "FC05 canonical envelope does not admit FUNCTION declarations"
+  in
+  (* Family ports (2026-08-28 FC05+FC06 work order) carry one action per
+     file — claim.abas holds only Claim, cancel.abas only Cancel — so the
+     frozen single-action envelopes are accepted beside the canonical
+     two-validator RecoveryVault. The per-validator body laws are unchanged:
+     the same claim_shape / cancel_shape checks run either way. *)
+  match key contract.name with
+  | "familyvaultclaim" | "familyvaultcancel" -> (
+      if contract.functions <> [] then reject_functions ()
+      else
+        let expected =
+          match key contract.name with
+          | "familyvaultclaim" -> "Claim"
+          | _ -> "Cancel"
+        in
+        match contract.validators with
+        | [ only ] when fc05_canonical_name expected only.name -> (
+            if only.purpose <> Some Core.Spending then
+              envelope_error_at only.span fc05_unsupported_validator
+                "FC05 validators must have SPENDING purpose"
+            else Ok ())
+        | _ ->
+            envelope_error_at contract.span fc05_canonical_envelope
+              (Printf.sprintf
+                 "FC05 %s family envelope requires exactly one %s validator"
+                 contract.name expected))
+  | _ ->
+      (* GEN-1: contract.name is not a compiler gate. RecoveryVault remains
+         the two-validator example spelling; a rename with Claim then Cancel
+         must still compile. FamilyVaultClaim/Cancel keep the single-action
+         envelope above. *)
+      if contract.functions <> [] then reject_functions ()
+      else
+        match contract.validators with
+        | [ claim; cancel ]
+          when fc05_canonical_name "Claim" claim.name
+               && fc05_canonical_name "Cancel" cancel.name
+               && claim.purpose = Some Core.Spending
+               && cancel.purpose = Some Core.Spending ->
+            Ok ()
+        | claim :: _ when not (fc05_canonical_name "Claim" claim.name) ->
+            envelope_error_at claim.span fc05_canonical_envelope
+              "FC05 validators must be ordered Claim then Cancel"
+        | _ :: cancel :: _ when not (fc05_canonical_name "Cancel" cancel.name)
+          ->
+            envelope_error_at cancel.span fc05_canonical_envelope
+              "FC05 validators must be ordered Claim then Cancel"
+        | [ claim; _ ] when claim.purpose <> Some Core.Spending ->
+            envelope_error_at claim.span fc05_unsupported_validator
+              "FC05 validators must have SPENDING purpose"
+        | [ _; cancel ] when cancel.purpose <> Some Core.Spending ->
+            envelope_error_at cancel.span fc05_unsupported_validator
+              "FC05 validators must have SPENDING purpose"
+        | _ ->
+            envelope_error_at contract.span fc05_canonical_envelope
+              "FC05 canonical envelope requires exactly Claim then Cancel"
+
+let is_catalog_validator name =
   match String.lowercase_ascii name with
   | "claim" | "cancel" | "authorize" | "vesting" -> true
+  | _ -> false
+
+(* Lane 50 (r2 R2): the named overlay's envelope check, run against the
+   checked contract before any hint is emitted: a lone [Cancel] never
+   satisfies the FC05 Claim-then-Cancel envelope, and a lone validator
+   named [Vesting] never satisfies the FC01 exactly-Claim envelope — so
+   those shapes keep the old body refusal instead of a command that fails
+   fast on its own envelope. Parameters and bodies are the contract
+   route's own located errors, not the hint's business. *)
+let overlay_envelope_admits ~contract_name validator_name
+    (contract : Core.contract) =
+  let frozen_factory =
+    String.equal (String.lowercase_ascii contract_name) "familyvaultclaim"
+  in
+  match String.lowercase_ascii validator_name with
+  | "claim" when frozen_factory ->
+      Result.is_ok (fc05_check_canonical_envelope contract)
+  | "claim" -> Result.is_ok (fc01_exact_envelope contract)
+  | "cancel" -> Result.is_ok (fc05_check_canonical_envelope contract)
+  | "authorize" -> Result.is_ok (fc03_exact_validator contract)
+  | "vesting" ->
+      (* The [--validator Vesting] overlay is the FC01 envelope, which admits
+         exactly one validator named Claim: a lone validator literally named
+         Vesting can never satisfy it. *)
+      Result.is_ok (fc01_exact_envelope contract)
   | _ -> false
 
 (* Lane 89 r2 B3: the check mirrors two more compile-chain codes. The
@@ -552,12 +741,24 @@ let e2403_exact_shape (body : Core.statement list) =
       oor_validity_literal_span require
   | _ -> None
 
-let refuse_unlowered ~(validator : Core.validator)
+let refuse_unlowered ~(contract_name : string) ~(contract : Core.contract)
+    ~(validator : Core.validator)
     ~(functions_bodies : Core.function_definition list) : error option =
   let purpose = validator.Core.purpose in
   let has_context = Option.is_some validator.Core.context in
   let has_parameters = validator.Core.parameters <> [] in
-  let is_factory = is_factory_validator_name validator.Core.name in
+  (* Lane 89 r3 (R2-B3): exactly the lane-50 factory-hint predicate
+     ([Adabasic_canonical_cli] substitutes its command hint on precisely
+     this shape, and that substitution is itself a refusal). The generic
+     LD-A2 arms below yield to it — and to nothing else. In particular a
+     catalog name with no parameters, with CONTEXT, with a non-SPENDING
+     purpose the hint never fires on, or outside its overlay envelope
+     takes the generic arm like every other name. *)
+  let factory_hint =
+    has_parameters && not has_context
+    && is_catalog_validator validator.Core.name
+    && overlay_envelope_admits ~contract_name validator.Core.name contract
+  in
   (* Lane 89 r2 B3: no blanket parameter exemption. Each arm below
      states its own parameter discipline, mirroring the compile-chain arm
      that owns the shape: parameterized validators reach the same routes
@@ -797,13 +998,12 @@ let refuse_unlowered ~(validator : Core.validator)
          walk_s ignore_stmt
            (fun node span ->
              match node with
-             | Core.Sha2_256_equals _
-               when (not has_parameters) || (not is_factory) ->
+             | Core.Sha2_256_equals _ when not factory_hint ->
                  r1_sha2 span
              | _ -> ())
            body
      | Some Core.Any ->
-         (if (not has_parameters) || (not is_factory) then
+         (if not factory_hint then
             walk_s
               (fun span ->
                 fail span
@@ -818,18 +1018,17 @@ let refuse_unlowered ~(validator : Core.validator)
             so every remaining parameterized ANY shape fails compile.
             Neither shape compiles, so refusing here changes no
             compiling program. The walk above keeps construct-span
-            precision for the listed reads; [fail] is first-wins.
-            Factory catalog names keep their routes' own purpose
-            validation. *)
-         if ((not has_context) || has_parameters) && not is_factory then
+            precision for the listed reads; [fail] is first-wins. Only
+            the factory-hint shape is exempt (the hint refusal owns it). *)
+         if ((not has_context) || has_parameters) && not factory_hint then
            fail validator.span unlowered_body_message
      | Some Core.Spending when not has_context -> (
          (* Lane 89 r2 B3: the out-of-range literal law fires on the
             exact structural shape with or without parameters (the
-            structural match never looks at parameters). Factory
-            catalog names keep their routes' own validation. *)
+            structural match never looks at parameters). Only the
+            factory-hint shape is exempt. *)
          match e2403_exact_shape body with
-         | Some literal_span when not is_factory ->
+         | Some literal_span when not factory_hint ->
              fail_as unlowered_literal_code literal_span
                unlowered_literal_message
          | _ -> (
@@ -844,7 +1043,7 @@ let refuse_unlowered ~(validator : Core.validator)
                    span = require_span;
                    _ };
                  { Core.node = Core.Accept; _ } ]
-               when has_parameters && not is_factory && not enrolled_ok
+               when has_parameters && not factory_hint && not enrolled_ok
                     && not boolean_ok && not if_ok ->
                  fail_as unlowered_code require_span unlowered_body_message
              | _ ->
@@ -874,10 +1073,10 @@ let refuse_unlowered ~(validator : Core.validator)
             routes are Spending-gated, the CONTEXT-needing routes
             decline, and the chain's purpose-match arm emits ABAS-E2402
             at the validator span. Parameters change nothing in that
-            dispatch, so the arm runs with or without them. Factory
-            catalog names keep their routes' own purpose validation. *)
+            dispatch, so the arm runs with or without them. Only the
+            factory-hint shape is exempt (the hint refusal owns it). *)
          if
-           (not is_factory) && (not enrolled_ok) && not boolean_ok
+           (not factory_hint) && (not enrolled_ok) && not boolean_ok
            && not if_ok
          then
            fail_as unlowered_purpose_code validator.span

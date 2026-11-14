@@ -560,6 +560,109 @@ let test_any_param_ctx_pure_refused _ =
     (any_param_ctx_source [ "  REQUIRE 1 = 2"; "  ACCEPT" ])
 
 (* ------------------------------------------------------------------ *)
+(* R2-B3 (lane 89 r3): the validator name never enters refuse_unlowered. *)
+(* Every B3 refusal shape refuses identically under each factory catalog *)
+(* name (Claim/Cancel/Authorize/Vesting, either case) as under V: same  *)
+(* code, same line, same message, and compile surfaces the same code.   *)
+(* The only name-sensitive exemption is the lane-50 factory-hint        *)
+(* predicate (parameterized, no CONTEXT, catalog name, overlay envelope *)
+(* admits) — none of these shapes satisfies it.                         *)
+
+let catalog_names = [ "Claim"; "Cancel"; "Authorize"; "Vesting"; "claim" ]
+
+let expect_name_independent ~label ~code ~line ~header ~extra_heads ~body =
+  let make name = source ((Printf.sprintf header name) :: extra_heads) body in
+  let expected = check_error ~filename:"ld-a2.abas" (make "V") in
+  assert_equal ~msg:(label ^ ": V code") code expected.Syntax.code;
+  assert_equal ~msg:(label ^ ": V line") line expected.Syntax.span.start.line;
+  List.iter
+    (fun name ->
+      let error = check_error ~filename:"ld-a2.abas" (make name) in
+      assert_equal ~msg:(label ^ " " ^ name ^ ": code") code error.Syntax.code;
+      assert_equal ~msg:(label ^ " " ^ name ^ ": line") line
+        error.Syntax.span.start.line;
+      assert_equal ~msg:(label ^ " " ^ name ^ ": message")
+        expected.Syntax.message error.Syntax.message;
+      let text = compile_none ~filename:"ld-a2.abas" (make name) in
+      assert_bool
+        (label ^ " " ^ name ^ ": compile surfaces " ^ code)
+        (contains ~needle:code text))
+    catalog_names
+
+let sha2_require =
+  Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex digest_hex
+
+let oor_require =
+  Printf.sprintf "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(%s)"
+    huge_literal
+
+let test_name_mint_accept_refused _ =
+  expect_name_independent ~label:"B3 name mint accept" ~code:"ABAS-E2402"
+    ~line:3 ~header:"VALIDATOR %s MINTING" ~extra_heads:[] ~body:[ "ACCEPT" ]
+
+let test_name_mint_reject_refused _ =
+  expect_name_independent ~label:"B3 name mint reject" ~code:"ABAS-E2402"
+    ~line:3 ~header:"VALIDATOR %s MINTING" ~extra_heads:[]
+    ~body:[ "REJECT \"no\"" ]
+
+let test_name_mint_param_sha2_refused _ =
+  expect_name_independent ~label:"B3 name mint param sha2" ~code:"ABAS-E2402"
+    ~line:3 ~header:"VALIDATOR %s MINTING"
+    ~extra_heads:[ "PARAMETER K AS PaymentKeyHash" ]
+    ~body:[ sha2_require; "ACCEPT" ]
+
+let test_name_any_accept_refused _ =
+  expect_name_independent ~label:"B3 name any accept" ~code:"ABAS-E2401"
+    ~line:3 ~header:"VALIDATOR %s ANY" ~extra_heads:[] ~body:[ "ACCEPT" ]
+
+let test_name_r1_param_sha2_refused _ =
+  expect_name_independent ~label:"B3 name R1 param sha2" ~code:"ABAS-E2401"
+    ~line:5 ~header:"VALIDATOR %s"
+    ~extra_heads:[ "PARAMETER K AS PaymentKeyHash" ]
+    ~body:[ sha2_require; "ACCEPT" ]
+
+let test_name_spn_oor_refused _ =
+  expect_name_independent ~label:"B3 name SPN oor" ~code:"ABAS-E2403" ~line:4
+    ~header:"VALIDATOR %s SPENDING" ~extra_heads:[] ~body:[ oor_require; "ACCEPT" ]
+
+let test_name_spn_param_oor_refused _ =
+  (* Authorize is the one documented exemption: a lone parameterized
+     SPENDING Authorize with no CONTEXT satisfies the FC03 envelope, so
+     the shared factory-hint predicate holds and check yields to the
+     compile side (which refuses ABAS-E2403 at lowering, as on r2 HEAD).
+     Every other name takes the generic E2403 arm. *)
+  let make name =
+    source
+      [ "VALIDATOR " ^ name ^ " SPENDING"; "PARAMETER K AS PaymentKeyHash" ]
+      [ oor_require; "ACCEPT" ]
+  in
+  (* The exempt shape: check passes, compile refuses at lowering. *)
+  let _ = check_ok ~filename:"ld-a2.abas" (make "Authorize") in
+  let text = compile_none ~filename:"ld-a2.abas" (make "Authorize") in
+  assert_bool "B3 name SPN param oor Authorize: compile surfaces ABAS-E2403"
+    (contains ~needle:"ABAS-E2403" text);
+  (* Every other name takes the generic E2403 arm. *)
+  List.iter
+    (fun name ->
+      expect_refusal
+        ~label:("B3 name SPN param oor " ^ name)
+        ~code:"ABAS-E2403" ~line:5 ~needle:"outside the finite backend range"
+        (make name))
+    [ "V"; "Claim"; "Cancel"; "Vesting"; "claim" ]
+
+let test_name_any_ctx_param_sign_refused _ =
+  expect_name_independent ~label:"B3 name ANY ctx param sign" ~code:"ABAS-E2401"
+    ~line:6 ~header:"VALIDATOR %s"
+    ~extra_heads:[ "  ANY CONTEXT Ctx"; "  PARAMETER K AS PaymentKeyHash" ]
+    ~body:[ "  REQUIRE TRANSACTION_SIGNED_BY(K)"; "  ACCEPT" ]
+
+let test_name_any_ctx_param_accept_refused _ =
+  expect_name_independent ~label:"B3 name ANY ctx param accept"
+    ~code:"ABAS-E2401" ~line:3 ~header:"VALIDATOR %s"
+    ~extra_heads:[ "  ANY CONTEXT Ctx"; "  PARAMETER K AS PaymentKeyHash" ]
+    ~body:[ "  ACCEPT" ]
+
+(* ------------------------------------------------------------------ *)
 (* CONTEXT route: real positions at compile (ABAS-CTX-CORE)            *)
 
 let compile_text ~filename src =
@@ -648,6 +751,18 @@ let suite =
          >:: test_any_param_nctx_accept_refused;
          "B3 param ANY nctx pure refused" >:: test_any_param_nctx_pure_refused;
          "B3 param ANY ctx pure refused" >:: test_any_param_ctx_pure_refused;
+         "B3 name mint accept refused" >:: test_name_mint_accept_refused;
+         "B3 name mint reject refused" >:: test_name_mint_reject_refused;
+         "B3 name mint param sha2 refused"
+         >:: test_name_mint_param_sha2_refused;
+         "B3 name any accept refused" >:: test_name_any_accept_refused;
+         "B3 name R1 param sha2 refused" >:: test_name_r1_param_sha2_refused;
+         "B3 name SPN oor refused" >:: test_name_spn_oor_refused;
+         "B3 name SPN param oor refused" >:: test_name_spn_param_oor_refused;
+         "B3 name ANY ctx param sign refused"
+         >:: test_name_any_ctx_param_sign_refused;
+         "B3 name ANY ctx param accept refused"
+         >:: test_name_any_ctx_param_accept_refused;
          "CTX-CORE bare read position" >:: test_ctx_core_bare_read_position;
          "CTX-CORE bare match position" >:: test_ctx_core_bare_match_position;
        ]

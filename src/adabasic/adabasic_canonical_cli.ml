@@ -538,39 +538,13 @@ let catalog_policy_flags = function
   | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
   | _ -> ""
 
-let is_catalog_validator name =
-  match String.lowercase_ascii name with
-  | "claim" | "cancel" | "authorize" | "vesting" -> true
-  | _ -> false
+(* Lane 89 r3 (R2-B3): the factory catalog predicate and the overlay
+   envelope check live in [Basic_purpose_read] — the single shared home
+   the LD-A2 check exemption and this file's hint substitution both use.
+   Aliased here so the call sites below read unchanged. *)
+let is_catalog_validator = Basic_purpose_read.is_catalog_validator
 
-(** Lane 50 (r2 R2): the named overlay's envelope check, run against the
-    checked contract before any hint is emitted. A lone [Cancel] never
-    satisfies the FC05 Claim-then-Cancel envelope, and a lone validator
-    named [Vesting] never satisfies the FC01 exactly-Claim envelope — so
-    those shapes keep the old body refusal instead of a command that fails
-    fast on its own envelope. Reuses the A4G (FC05), A4H (FC01) and FC03
-    envelope predicates; parameters and bodies are the contract route's own
-    located errors, not the hint's business. *)
-let overlay_envelope_admits ~contract_name validator_name
-    (contract : Core.contract) =
-  let frozen_factory =
-    String.equal (String.lowercase_ascii contract_name) "familyvaultclaim"
-  in
-  match String.lowercase_ascii validator_name with
-  | "claim" when frozen_factory ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "claim" ->
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | "cancel" ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "authorize" ->
-      Result.is_ok (Basic_fc03_residual.exact_validator contract)
-  | "vesting" ->
-      (* The [--validator Vesting] overlay is the FC01 envelope, which admits
-         exactly one validator named Claim: a lone validator literally named
-         Vesting can never satisfy it. *)
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | _ -> false
+let overlay_envelope_admits = Basic_purpose_read.overlay_envelope_admits
 
 let contract_command ~filename ~contract_name ~single validator_name =
   let key = String.lowercase_ascii validator_name in
