@@ -1,3 +1,38 @@
+## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
+
+- **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic
+  review-r1 N1):** the paid-sum folds summed DISTINCT outputs: two
+  beneficiary outputs paying the same amount counted once, so equal-amount
+  rows wrongly rejected although the paid sum met the minimum (AdaBasic
+  FC05 claim `[20,20]`, `[25,25]`, `[10,10,10,10]`, `[13,13,14]`,
+  `[20,20,1]`, `[25,other 7,25]` vs minimum 40 — "Encountered error
+  term"; distinct-amount rows accepted). Root cause: a seen-list +
+  `PEqualsData` dedup over serialized TxOut Data (or asset outputs)
+  threaded through the fold, documented as "Set semantics".
+- **FIXED in lane 97 (branch `family/paid-sum-equal-20261114`):** every
+  matching output counts (one row per list element), including
+  byte-identical outputs — the ledger's outputs form a list, not a set,
+  and the family SPECs state the threshold over the paid total while
+  silent on byte-identity. Fixed in `src/backend/residual_sc_fragment.ml`
+  (shared `bounded_value_paid_to_at_least` core: AdaBasic claim/port,
+  Karda claim/port/FC01-live/FamilyPolicy, PasCard family claim, CardaLog
+  family claim/dispatch/shared sum), `src/backend/residual_sc_pred.ml`
+  (W6-003 walk), `src/pascard/value_predicates.ml` (`output_sum_leg` for
+  V2 `AssetPaidToAtLeast`), and the `src/kernel/sc_predicates.ml`
+  `value_paid_to` reference oracle. Equal-amount matrices now accept on
+  every route (bare/contract, O3/O1); no fee rise on programs whose BASE
+  verdict was already correct (defect-path artifacts shrink; e.g. v2 FC05
+  Claim CPU 16,453,637 -> 15,835,599). Evidence: lane report
+  `T/muse/l97-paidsum/report.md` and probes under `T/l97-paidsum/r1/`.
+- **OPEN (lane 94 owns, do not fix here):**
+  `src/cardalog/locked_fold.ml` `cons_value` dedups by integer VALUE
+  (broader than the byte-identity dedup above): a locked-module sum over
+  `tx_output` rejects `[20,20]` even with different serializations.
+  Probe `T/l97-paidsum/r1/matrix_lockedmod.py` + `locked_mod.clog`
+  demonstrates it; relayed to lane 94 (branch
+  `family/cardalog-count-20261114`, ruling: sum over distinct bindings,
+  direct tx_output rows by row identity).
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
