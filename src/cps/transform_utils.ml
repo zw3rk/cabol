@@ -628,6 +628,31 @@ let cbl84_loop_exit_var_of var =
     (fun (n, ps) -> if n = var then ps else [])
     !cbl84_loop_exit_installs_by_var
 
+(** Lane 69 r13 (review r12 B2): VARYING counter introductions.
+    Per loop build, the (enclosing paragraph, counter spelling —
+    both case-sensitive exact) → introduction installation sequence.
+    A loop condition's reference binds to the loop's own counter
+    introduction, never outward to the caller: when the deferred
+    call-site check cannot settle an occurrence exactly against the
+    captured caller scope, but a sibling copy settled exactly (the
+    name is provided in its true scope), the occurrence is reported
+    against its planter paragraph's counter introduction instead of
+    the caller scope's outward binder. Diagnostic-only side table:
+    never codegen. *)
+let cbl84_loop_counter_intro : ((string * string) * int) list ref = ref []
+
+let cbl84_record_loop_counter_intro para name q =
+  cbl84_loop_counter_intro :=
+    ((para, name), q) :: !cbl84_loop_counter_intro
+
+let cbl84_loop_counter_intro_of para name =
+  match
+    List.find_opt (fun ((p, n), _) -> p = para && n = name)
+      !cbl84_loop_counter_intro
+  with
+  | None -> None
+  | Some (_, q) -> Some q
+
 let cbl84_dead_binder_installs : int list ref = ref []
 
 let cbl84_record_dead_binder q =
@@ -724,6 +749,7 @@ let cbl84_tables_clear () =
   cbl84_search_anchor_tags := [];
   cbl84_loop_exit_installs := [];
   cbl84_loop_exit_installs_by_var := [];
+  cbl84_loop_counter_intro := [];
   cbl84_dead_binder_installs := [];
   cbl84_dead_arm_nodes := [];
   cbl84_coverage_gaps := []

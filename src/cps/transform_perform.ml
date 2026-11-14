@@ -3847,6 +3847,28 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
              stmt_loc)
     | None -> None
   in
+  (* Lane 69 r13 (review r12 B2): the counter introduction for the
+     enclosing paragraph (case-sensitive exact on both): a loop
+     condition's reference binds to the loop's own counter
+     introduction, never outward to the caller. The enclosing
+     paragraph is the one whose statement list holds the PERFORM
+     being lowered ([!current_stmt_loc] is that statement); pasted
+     copies share the span, so they attribute to their origin
+     paragraph. No term effect — diagnostic table only. *)
+  (match (install_seq_opt, !Utils.current_stmt_loc) with
+  | Some q, Some sloc -> (
+      match
+        List.find_opt
+          (fun (_, stmts) ->
+            List.exists
+              (fun (st : statement node) -> st.loc = sloc)
+              stmts)
+          ctx.paragraph_stmts
+      with
+      | None -> ()
+      | Some (para, _) ->
+          Utils.cbl84_record_loop_counter_intro para varying q)
+  | _ -> ());
   (* CBL-62 second: the VARYING counter is an unsubscripted table-element
      write when it names a table field (CBL-57 first if LINKAGE), at the
      counter operand. FROM/BY carry their own operand spans, so an

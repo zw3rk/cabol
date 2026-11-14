@@ -2428,16 +2428,20 @@ let check_cbl84_flow_scope ctx body =
                           ignore (consider q name op scope)
                       | None -> (
                           match find_callarg q with
-                          | Some (name, body_op, _, _, _, body_seq, _) ->
+                          | Some (name, body_op, _, _, pname, body_seq, _)
+                            ->
                               (* Lane 69 r10 (R9-B2): a call-site
                                  argument copy carries the body
                                  occurrence's identity and is never
                                  settled against the caller scope —
                                  always deferred to the body's own
                                  scope plus the caller scope captured
-                                 here. *)
+                                 here. [pname] is the planter
+                                 paragraph whose call planted this
+                                 copy (its transitive body holds the
+                                 occurrence). *)
                               deferred :=
-                                (name, body_seq, body_op, scope)
+                                (name, body_seq, body_op, scope, pname)
                                 :: !deferred
                           | None ->
                               gap "occurrence"
@@ -2667,8 +2671,22 @@ let check_cbl84_flow_scope ctx body =
          reported at its own body operand span carrying its own
          identity; a missing body identity is a coverage gap, never
          a refusal. *)
+      (* Lane 69 r13 (review r12 B2): sibling copies that settled
+         exactly — the occurrence's name is provided in its true
+         scope. A copy the caller scope cannot settle exactly then
+         reports against the planter's counter introduction (a real
+         reaching installation) rather than the caller's outward
+         binder. Computed up front: the entries below are processed
+         in one pass. *)
+      let exact_seqs =
+        List.fold_left
+          (fun acc (n, bs, _, cs, _) ->
+            if List.exists (fun (x, _, _) -> x = n) cs then bs :: acc
+            else acc)
+          [] !deferred
+      in
       List.iter
-        (fun (name, body_seq, body_op, caller_scope) ->
+        (fun (name, body_seq, body_op, caller_scope, pname) ->
           (* Lane 69 r11 (review r10 ruling 5): a plumbing body
              occurrence never decides a verdict. *)
           if plumbed_occ body_seq name body_op then ()
@@ -2734,45 +2752,79 @@ let check_cbl84_flow_scope ctx body =
             if body_settled then ()
             else
               match find_use body_seq with
-              | Some _ ->
-                  let () =
-                    match bscope_opt with
-                    | None ->
-                        gap "callarg-body" body_op
-                          (Printf.sprintf "%s seq %d" name body_seq)
-                    | Some bscope -> (
-                        match resolve_bare_decl ctx name with
-                        | R_unknown -> (
-                            match innermost_case_diff bscope name with
-                            | None -> ()
-                            | Some (b, inst_opt, _) -> (
-                                match inst_opt with
-                                | None ->
-                                    gap "binder" body_op
-                                      (Printf.sprintf "%s under untagged %s"
-                                         name b)
-                                | Some iseq ->
-                                    if plumbed_inst name body_op iseq then
-                                      ()
-                                    else (
-                                      match find_install iseq with
-                                      | None ->
-                                          gap "install" body_op
-                                            (Printf.sprintf "%s install %d"
-                                               name iseq)
-                                      | Some (_, def, _, _) ->
-                                          add_cand
-                                            ( body_seq,
-                                              iseq,
-                                              name,
-                                              body_op,
-                                              b,
-                                              def ))))
-                        | _ -> ())
+              | Some _ -> (
+                  (* Lane 69 r13 (review r12 B2): the planter's own
+                     counter introduction is the reaching installation.
+                     When this copy's caller scope cannot settle the
+                     occurrence exactly, but a sibling copy settled
+                     exactly (the name is provided in its true scope),
+                     the caller scope's outward binder never reaches
+                     the use past the planter's counter — report the
+                     counter introduction instead. Exact on both
+                     sides, so mixed-case controls still refuse
+                     against their own counter. *)
+                  let caller_exact =
+                    List.exists
+                      (fun (n, _, _) -> n = name)
+                      caller_scope
                   in
-                  (* The captured caller scope: a body-free occurrence
-                     reads the caller's value at the call. *)
-                  ignore (consider body_seq name body_op caller_scope)
+                  let counter_intro =
+                    if caller_exact then None
+                    else if not (List.mem body_seq exact_seqs) then None
+                    else Utils.cbl84_loop_counter_intro_of pname name
+                  in
+                  match counter_intro with
+                  | Some q ->
+                      if Utils.cbl84_is_plumbing_seq q then ()
+                      else (
+                        match find_install q with
+                        | None ->
+                            gap "install" body_op
+                              (Printf.sprintf "%s install %d" name q)
+                        | Some (iname, def, _, _) ->
+                            add_cand
+                              (body_seq, q, name, body_op, iname, def))
+                  | None ->
+                      let () =
+                        match bscope_opt with
+                        | None ->
+                            gap "callarg-body" body_op
+                              (Printf.sprintf "%s seq %d" name body_seq)
+                        | Some bscope -> (
+                            match resolve_bare_decl ctx name with
+                            | R_unknown -> (
+                                match innermost_case_diff bscope name with
+                                | None -> ()
+                                | Some (b, inst_opt, _) -> (
+                                    match inst_opt with
+                                    | None ->
+                                        gap "binder" body_op
+                                          (Printf.sprintf
+                                             "%s under untagged %s" name b)
+                                    | Some iseq ->
+                                        if plumbed_inst name body_op iseq
+                                        then ()
+                                        else (
+                                          match find_install iseq with
+                                          | None ->
+                                              gap "install" body_op
+                                                (Printf.sprintf
+                                                   "%s install %d" name
+                                                   iseq)
+                                          | Some (_, def, _, _) ->
+                                              add_cand
+                                                ( body_seq,
+                                                  iseq,
+                                                  name,
+                                                  body_op,
+                                                  b,
+                                                  def ))))
+                            | _ -> ())
+                      in
+                      (* The captured caller scope: a body-free occurrence
+                         reads the caller's value at the call. *)
+                      ignore
+                        (consider body_seq name body_op caller_scope))
               | None -> (
                   match find_write body_seq with
                   | Some _ ->

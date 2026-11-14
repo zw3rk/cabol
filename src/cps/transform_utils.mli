@@ -167,6 +167,15 @@ val cbl84_record_loop_exit_var : string -> (string * int) list -> unit
 
 val cbl84_loop_exit_var_of : string -> (string * int) list
 
+(** Lane 69 r13 (review r12 B2): VARYING counter introductions,
+    keyed by (enclosing paragraph, counter spelling — both
+    case-sensitive exact). The most recently recorded introduction
+    wins, so sequential same-spelled counters resolve deterministically
+    to the textually last one. Diagnostic-only side table. *)
+val cbl84_record_loop_counter_intro : string -> string -> int -> unit
+
+val cbl84_loop_counter_intro_of : string -> string -> int option
+
 (** Lane 69 r13 (review r12 B1): binder installations proven
     literal-dead (a literal-decidable IF's untaken arm). A use the
     dead binder dominates still evaluates — in the untaken arm's own
