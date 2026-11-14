@@ -284,7 +284,40 @@ type context = {
       (** Lane 86 r3 (review r2 F1): the program carries an ON SIZE
           ERROR or NOT ON SIZE ERROR clause. See the [.ml]
           comment. *)
+  lane86_arm_sinks : lane86_arm_sink list ref;
+      (** Lane 86 r3 (review r2 F6): stack of enclosing arm-record
+          sinks. See the [.ml] comment. *)
+  lane86_para_arms :
+    (string * lane86_arm_record) list ref;
+      (** Lane 86 r3 (review r2 F6): per-paragraph arm records for
+          single-flag-source paragraphs. See the [.ml] comment. *)
+  lane86_arm_complex : bool ref;
+      (** Lane 86 r3 (review r2 F6): a divisor take or per-receiver
+          tree fired inside the current sink (its arms need more
+          than a boolean flag). See the [.ml] comment. *)
 }
+
+(** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
+    split — the arm flag variable plus the representation end states
+    after that statement's intra-body tail, for the loop-exit
+    per-arm rest selection. See the [.ml] comment. *)
+and lane86_arm_record = {
+  arm_flag : string;
+  arm_ovf_end :
+    (lane76_repr_key * lane76_value_repr) list;
+  arm_fit_end :
+    (lane76_repr_key * lane76_value_repr) list;
+  arm_stmt :
+    Cabol_common.Ast.statement Cabol_common.Ast.node;
+}
+
+(** Lane 86 r3 (review r2 F6): where a take records its arm split —
+    the enclosing loop body's list, or a paragraph lowering (saved
+    to [lane86_para_arms] when exactly one). See the [.ml]
+    comment. *)
+and lane86_arm_sink =
+  | LoopSink of lane86_arm_record list ref
+  | ParaSink of string * lane86_arm_record list ref
 
 (** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
     checked arithmetic statement. See the [.ml] comment. *)

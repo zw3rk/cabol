@@ -629,7 +629,63 @@ type context = {
       conversion applies only then; clause-free programs keep the
       CBL-85 refusal byte-for-byte. A plain field: set once at
       procedure entry, every [{ ctx with ... }] copy preserves it. *)
+  lane86_arm_sinks : lane86_arm_sink list ref;
+  (** Lane 86 r3 (review r2 F6): stack of enclosing arm-record
+      sinks. A loop lowering pushes [LoopSink] around its body
+      lowering; a paragraph lowering pushes [ParaSink]. A
+      statement-level take whose stash splits exactly two ways (no
+      divisor arm, no per-receiver tree) records its arm flag and
+      post-tail end states on the top sink and rebinds the flag as
+      the take assembly's value, so an enclosing TEST AFTER loop
+      exit (or a single-PERFORM loop body via the paragraph table)
+      can lower the post-loop rest once per arm and select by the
+      flag. Empty in straight-line code, so takes there keep the
+      historical value and record nothing. A reference cell so
+      every [{ ctx with ... }] copy shares it; each loop/paragraph
+      lowering saves, pushes a fresh sink, and restores. *)
+  lane86_para_arms : (string * lane86_arm_record) list ref;
+  (** Lane 86 r3 (review r2 F6): arm records for paragraphs whose
+      lowering recorded exactly one arm split, keyed by paragraph
+      name. A TEST AFTER loop whose body is a single PERFORM of
+      such a paragraph binds the pasted flag value and selects its
+      post-loop rest per arm. Paragraphs selected as shared
+      functions have their entry dropped (their flag stays inside
+      the function). A reference cell so every [{ ctx with ... }]
+      copy shares it. *)
+  lane86_arm_complex : bool ref;
+  (** Lane 86 r3 (review r2 F6): set when a divisor take or
+      per-receiver tree fires inside the current sink. Those splits
+      need more than one boolean flag, so a loop exit with exactly
+      one boolean record still declines selection when this is set.
+      Saved and restored by each loop/paragraph sink push/pop. *)
 }
+
+(** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
+    split. [arm_flag] is the flag variable the take rebound as its
+    assembly's value (bound by both arms, dominating the loop
+    exit); [arm_ovf_end]/[arm_fit_end] are the representation end
+    states after that statement's intra-body tail;
+    [arm_stmt] is the checked statement (physical identity, kept
+    to the loop body's top level: takes nested in handlers or
+    IF/EVALUATE arms record too, and the loop only selects on a
+    record whose statement is its own top-level body). *)
+and lane86_arm_record = {
+  arm_flag : string;
+  arm_ovf_end : (lane76_repr_key * lane76_value_repr) list;
+  arm_fit_end : (lane76_repr_key * lane76_value_repr) list;
+  arm_stmt : statement node;
+}
+
+(** Lane 86 r3 (review r2 F6): where a take records its arm split.
+    [LoopSink] collects one loop body lowering's records (exactly
+    one top-level record selects the loop exit; a TEST AFTER loop
+    with an empty rest and exactly one record re-exports it to the
+    enclosing sink and exits with the flag as its value, so nested
+    loops compose). [ParaSink] collects one paragraph lowering's
+    records (exactly one is saved to [lane86_para_arms]). *)
+and lane86_arm_sink =
+  | LoopSink of lane86_arm_record list ref
+  | ParaSink of string * lane86_arm_record list ref
 
 (** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
     checked arithmetic statement. The statement lowering builds its
@@ -930,6 +986,9 @@ let empty_context =
     lane86_loop_flag = ref None;
     lane86_loop_single = ref false;
     lane86_has_size_clause = false;
+    lane86_arm_sinks = ref [];
+    lane86_para_arms = ref [];
+    lane86_arm_complex = ref false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

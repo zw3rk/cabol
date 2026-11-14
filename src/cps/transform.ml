@@ -2407,7 +2407,13 @@ let bind_overflow_bool bound result_var ovf_var body =
     no-clause programs (which never reach checked lowering) keep
     byte-identical output. *)
 let lane86_flag_wrap ctx is_ovf prefix =
-  if not !(ctx.lane86_loop_single) then prefix
+  (* Lane 86 r3 (review r2 F6): also mint inside any loop body or
+     paragraph lowering (the arm sink stack is non-empty): a
+     statement-level take there records the arm split for the
+     enclosing loop exit. Straight-line code keeps the historical
+     shape. *)
+  if not (!(ctx.lane86_loop_single) || !(ctx.lane86_arm_sinks) <> [])
+  then prefix
   else
     let flag =
       match !(ctx.lane86_loop_flag) with
@@ -2643,6 +2649,12 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
      the tree combiner (pattern selection over the overflow flags). *)
   (match p.pending_ovf_tree with
   | Some t ->
+      (* Lane 86 r3 (review r2 F6): a per-receiver tree needs more
+         than one boolean flag — mark the sink complex so a loop
+         exit with exactly one boolean record still declines. *)
+      (match !(ctx.lane86_arm_sinks) with
+      | _ :: _ -> ctx.lane86_arm_complex := true
+      | [] -> ());
       let leaf_states = List.map snd t.tree_leaf_ends in
       let arms =
         match p.pending_div0 with
@@ -2718,26 +2730,41 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
       (fun st ->
         ctx.lane76_value_repr := st;
         ctx.string_digits_use := saved_digits;
-        go_stmts ctx rest)
+        let t = go_stmts ctx rest in
+        (* Lane 86 r3 (review r2 F6): the representation end state
+           after this arm's tail, for a possible enclosing loop-exit
+           record (snapshotted here so no second lowering is
+           needed). *)
+        let end_st = Transform_context.lane76_snapshot_repr ctx in
+        (t, end_st))
       distinct
   in
   ctx.lane76_value_repr := saved_repr;
   ctx.string_digits_use := saved_digits;
-  let rest_of state =
+  let term_of state =
     let rec find j = function
-      | [] -> List.hd lowered
+      | [] -> fst (List.hd lowered)
       | s :: _ when lane86_norm_state s = lane86_norm_state state ->
-          List.nth lowered j
+          fst (List.nth lowered j)
       | _ :: ss -> find (j + 1) ss
     in
     find 0 distinct
   in
-  let rest_ovf = rest_of p.pending_ovf
-  and rest_fit = rest_of p.pending_fit in
+  let end_of state =
+    let rec find j = function
+      | [] -> snd (List.hd lowered)
+      | s :: _ when lane86_norm_state s = lane86_norm_state state ->
+          snd (List.nth lowered j)
+      | _ :: ss -> find (j + 1) ss
+    in
+    find 0 distinct
+  in
+  let rest_ovf = term_of p.pending_ovf
+  and rest_fit = term_of p.pending_fit in
   let rest_div0 =
     match p.pending_div0 with
     | None -> mk_value VUnit
-    | Some d -> rest_of d
+    | Some d -> term_of d
   in
   (* Share structurally identical rest lowerings: a state-insensitive
      tail compiles the same under every arm, so no code is
@@ -2752,7 +2779,59 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
     Transform_perform.sequence_stmt_rest ~append_site ~exit_site
       ~join_site exit_conts prefix tail
   in
-  p.pending_combine seq rest_div0 rest_ovf rest_fit))
+  (* Lane 86 r3 (review r2 F6): a two-way split taken inside a loop
+     body or paragraph lowering records its arm flag and post-tail
+     end states on the top sink, and extends the flag's scope over
+     the whole arm (so a loop exit distributed into the arms reads a
+     bound flag). Loop takes keep the historical value (their exit
+     selection reads the flag variable in scope); paragraph takes
+     additionally rebind the flag as the assembly's value (a
+     paragraph has no exit machinery — the flag must escape as the
+     pasted term's value for an enclosing single-PERFORM loop exit
+     to bind it). Straight-line takes, divisor takes and
+     per-receiver trees keep the historical value and record
+     nothing. *)
+  (match p.pending_div0 with
+  | Some _ ->
+      (match !(ctx.lane86_arm_sinks) with
+      | _ :: _ -> ctx.lane86_arm_complex := true
+      | [] -> ());
+      p.pending_combine seq rest_div0 rest_ovf rest_fit
+  | None -> (
+      match !(ctx.lane86_loop_flag), !(ctx.lane86_arm_sinks) with
+      | Some flag, LoopSink cell :: _ ->
+          cell :=
+            {
+              arm_flag = flag;
+              arm_ovf_end = end_of p.pending_ovf;
+              arm_fit_end = end_of p.pending_fit;
+              arm_stmt = p.pending_stmt;
+            }
+            :: !cell;
+          ctx.lane86_loop_flag := None;
+          let scope lit tail = TLet (flag, mk_value (VBool lit), tail) in
+          p.pending_combine seq rest_div0 (scope true rest_ovf)
+            (scope false rest_fit)
+      | Some flag, ParaSink (_nm, cell) :: _ ->
+          cell :=
+            {
+              arm_flag = flag;
+              arm_ovf_end = end_of p.pending_ovf;
+              arm_fit_end = end_of p.pending_fit;
+              arm_stmt = p.pending_stmt;
+            }
+            :: !cell;
+          ctx.lane86_loop_flag := None;
+          let retflag lit tail =
+            let ign = fresh_var "armret" in
+            TLet
+              ( flag,
+                mk_value (VBool lit),
+                TLet (ign, tail, mk_var flag) )
+          in
+          p.pending_combine seq rest_div0 (retflag true rest_ovf)
+            (retflag false rest_fit)
+      | _ -> p.pending_combine seq rest_div0 rest_ovf rest_fit))))
 
 (** Lane 86: divisor subexpressions of every [Divide] node in an
     arithmetic expression, innermost first: each divisor is only
@@ -10812,8 +10891,18 @@ let transform_procedure ctx proc_div =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
           (* Z2: a paragraph body is a top-level statement list. *)
-          (para.node.name,
-           lane76_guard_para (fun () -> transform_stmts ctx stmts))
+          (* Lane 86 r3 (review r2 F6): arm-record sink for the
+             paragraph lowering; exactly one top-level split lands
+             in the paragraph table for single-PERFORM loop exits. *)
+          let sink =
+            Transform_perform.lane86_para_sink_push ctx para.node.name
+          in
+          let body =
+            lane76_guard_para (fun () -> transform_stmts ctx stmts)
+          in
+          Transform_perform.lane86_para_sink_pop ctx para.node.name stmts
+            sink;
+          (para.node.name, body)
         ) rest
       in
       (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
@@ -10967,6 +11056,13 @@ let transform_procedure ctx proc_div =
               (fun (s : Transform_perform.func_spec) -> s.pname)
               funcs
           in
+          (* Lane 86 r3 (review r2 F6): shared functions keep their
+             flags inside the function — drop their paragraph-table
+             entries so no loop exit selects on them. *)
+          ctx.lane86_para_arms :=
+            List.filter
+              (fun (n, _) -> not (List.mem n func_names))
+              !(ctx.lane86_para_arms);
           let para_callees =
             List.map
               (fun (name, stmts) ->
@@ -11002,9 +11098,19 @@ let transform_procedure ctx proc_div =
                   if Transform_perform.paragraph_needs_retransform
                        ~paragraph_names:ctx.paragraph_names
                        ~func_names ~para_callees stmts
-                  then Some (name,
-                    lane76_guard_para
-                      (fun () -> transform_stmts ctx_ext stmts))
+                  then
+                    (* Lane 86 r3 (review r2 F6): arm-record sink
+                       for the retransform (same table rule). *)
+                    let sink =
+                      Transform_perform.lane86_para_sink_push ctx_ext name
+                    in
+                    let body =
+                      lane76_guard_para
+                        (fun () -> transform_stmts ctx_ext stmts)
+                    in
+                    Transform_perform.lane86_para_sink_pop ctx_ext name
+                      stmts sink;
+                    Some (name, body)
                   else Some (name, List.assoc name raw_bodies))
               rest
           in

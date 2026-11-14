@@ -2367,7 +2367,22 @@ let substitute_paragraph_markers bodies term =
                 in a loop kept its writes otherwise: the TLet fallback
                 below sequences [rest'] outside the loop's scope). *)
              (match append_after_loop_exits ~site:"para-marker" body' rest' with
-              | Some t -> rewrap (marker_locs e) t
+              | Some t
+                when is_ignore_binding x
+                     || not (VarSet.mem x (free_vars VarSet.empty rest'))
+                     || may_halt body' ->
+                  rewrap (marker_locs e) t
+              | Some _ ->
+                  (* Lane 86 r3 (review r2 F6): [x] is bound here and
+                     read in [rest'] (an enclosing TEST AFTER loop exit
+                     selecting on a pasted paragraph's arm flag, bound
+                     by the custom single-PERFORM lowering) — threading
+                     [rest'] into [body'] would unbind it (the
+                     force-wrapped copies read it outside the flag's
+                     scope). [body'] does not halt, so running [rest']
+                     once after is equivalent; halting bodies keep the
+                     historical threading below. *)
+                  TLet (x, rewrap (marker_locs e) body', rest')
               | None when halt_needs_drop body' ->
                   (* Y1 (lane 41 r5), narrowed lane 41 r8: the pasted
                      body delivers a bare halt as a value — a
@@ -2738,6 +2753,136 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
                       and rf = lower_rest p.pending_fit in
                       if ro = rf then Some ro
                       else Some (TIf (mk_var flag, ro, rf))))))
+  | _ -> None
+
+(** Lane 86 r3 (review r2 F6): push a fresh loop-body arm sink and
+    save the shared flag/single/sink cells; returns the saved cells
+    and the fresh records cell. Each loop lowering pushes one around
+    its body lowering (nested loops save and restore), so takes
+    firing inside the body record on the innermost sink. *)
+let lane86_push_sink ctx =
+  let saved =
+    ( !(ctx.lane86_loop_flag),
+      !(ctx.lane86_loop_single),
+      !(ctx.lane86_arm_sinks),
+      !(ctx.lane86_arm_complex) )
+  in
+  ctx.lane86_arm_complex := false;
+  let records = ref [] in
+  ctx.lane86_arm_sinks := LoopSink records :: !(ctx.lane86_arm_sinks);
+  (saved, records)
+
+(** Lane 86 r3 (review r2 F6): pop the loop-body sink pushed by
+    [lane86_push_sink], restoring the saved cells; returns the
+    popped records (the enclosing sink is the new top, for
+    re-export). *)
+let lane86_pop_sink ctx (saved, records) =
+  let saved_flag, saved_single, saved_sinks, saved_complex = saved in
+  ctx.lane86_loop_flag := saved_flag;
+  ctx.lane86_loop_single := saved_single;
+  ctx.lane86_arm_sinks := saved_sinks;
+  ctx.lane86_arm_complex := saved_complex;
+  !records
+
+(** Lane 86 r3 (review r2 F6): keep only records whose checked
+    statement is a top-level statement of [body] (physical
+    identity). Takes nested in handlers or IF/EVALUATE arms record
+    too, but their flags do not dominate the loop exit, so the
+    loop only selects on its own top-level records. *)
+let lane86_top_records body records =
+  List.filter
+    (fun r -> List.exists (fun s -> s == r.arm_stmt) body)
+    records
+
+(** Lane 86 r3 (review r2 F6): re-export one arm record to the
+    enclosing sink (the new top after this loop's pop), for an
+    enclosing TEST AFTER loop exit (or paragraph table) to select
+    on. Returns false with an empty enclosing stack (nothing can
+    use it: keep the default exit). *)
+let lane86_reexport ctx record =
+  match !(ctx.lane86_arm_sinks) with
+  | LoopSink cell :: _ ->
+      cell := record :: !cell;
+      true
+  | ParaSink (_, cell) :: _ ->
+      cell := record :: !cell;
+      true
+  | [] -> false
+
+(** Lane 86 r3 (review r2 F6): build the loop-exit per-arm rest
+    selection for one recorded split: lower the post-loop rest
+    under each recorded end state ([lower_rest] refines Unknown
+    entries with the loop entry exactly like the single-statement
+    cooperation) and select by [flag]; a single shared lowering
+    serves both arms when they agree. A token carries the same end
+    state twice (physical identity): lower once and skip the
+    selection entirely — the two lowerings would differ only by
+    fresh-binder alpha-renaming, which structural equality cannot
+    see, and the flag is dead on this path. *)
+let lane86_select_rest flag ovf_end fit_end lower_rest =
+  if ovf_end == fit_end then lower_rest ovf_end
+  else
+    let ro = lower_rest ovf_end and rf = lower_rest fit_end in
+    if ro = rf then ro else TIf (mk_var flag, ro, rf)
+
+(** Lane 86 r3 (review r2 F6): push a fresh paragraph arm sink
+    and save the shared flag/single/sink cells; returns the saved
+    cells and the fresh records cell. Each paragraph lowering
+    pushes one, so takes firing inside record on it. *)
+let lane86_para_sink_push ctx name =
+  let saved =
+    ( !(ctx.lane86_loop_flag),
+      !(ctx.lane86_loop_single),
+      !(ctx.lane86_arm_sinks),
+      !(ctx.lane86_arm_complex) )
+  in
+  ctx.lane86_arm_complex := false;
+  let records = ref [] in
+  ctx.lane86_arm_sinks :=
+    ParaSink (name, records) :: !(ctx.lane86_arm_sinks);
+  (saved, records)
+
+(** Lane 86 r3 (review r2 F6): pop the paragraph sink pushed by
+    [lane86_para_sink_push], restoring the saved cells. Exactly one
+    record whose statement is the paragraph's own top level is
+    saved to the paragraph table (keyed by [name]); anything else
+    is dropped. Re-exported nested-loop records carry a deep
+    statement, so they never pollute the table. *)
+let lane86_para_sink_pop ctx name stmts (saved, records) =
+  let saved_flag, saved_single, saved_sinks, saved_complex = saved in
+  let complex_here = !(ctx.lane86_arm_complex) in
+  ctx.lane86_loop_flag := saved_flag;
+  ctx.lane86_loop_single := saved_single;
+  ctx.lane86_arm_sinks := saved_sinks;
+  ctx.lane86_arm_complex := saved_complex;
+  match lane86_top_records stmts !records with
+  | [ r ] when not complex_here ->
+      ctx.lane86_para_arms :=
+        (name, r) :: List.remove_assoc name !(ctx.lane86_para_arms)
+  | _ -> ()
+
+(** Lane 86 r3 (review r2 F6): syntactic shape of a loop body that
+    needs a custom flag-escaping lowering instead of the generic
+    statement list: a single inline TEST AFTER loop (its flag must
+    be bound at the outer exit, so the outer binds the inner
+    loop's flag-valued result) or a single paragraph PERFORM (the
+    pasted paragraph's flag value is bound the same way; the
+    paragraph table decides at selection time). Guards (no
+    EXIT/CYCLE transfers, which absorb the rest) mirror the
+    single-statement cooperation. *)
+type lane86_custom_body =
+  | CustomLoop
+  | CustomPerform of string
+
+let lane86_custom_body_shape body =
+  match body with
+  | [ s ]
+    when not (body_has_exit_perform body)
+         && not (body_has_exit_cycle body) -> (
+      match s.node with
+      | PerformStmt (PerformTestAfter _) -> Some CustomLoop
+      | PerformStmt (PerformParagraph para) -> Some (CustomPerform para)
+      | _ -> None)
   | _ -> None
 
 (** Parent WS / LINKAGE name of an 88-level condition, same map as
@@ -3816,12 +3961,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   (* Lane 44: the until exit transfers through the exit join too, so
      the exit code ([rest_term]) exists exactly once as the join
      body. The until check runs at iteration entry, so passing the
-     kernel parameters carries the entry state. *)
-  let until_exit =
-    match own_exits with
-    | (k_exit, exit_params) :: _ ->
-        TContApp (k_exit, List.map mk_var exit_params)
-    | [] -> rest_term
+     kernel parameters carries the entry state.
+     Lane 86 r3 (review r2 F6): a reference — the recorded
+     selection below may replace it with a per-arm rest. *)
+  let until_exit_ref =
+    ref
+      (match own_exits with
+      | (k_exit, exit_params) :: _ ->
+          TContApp (k_exit, List.map mk_var exit_params)
+      | [] -> rest_term)
   in
   (* Conditions never lower transfers, so the UNTIL condition is
      built over [body_ctx_pre] (same overrides and binder stack
@@ -3852,7 +4000,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
           TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
         recurse)
     in
-    if test_after then TIf (until_cond, until_exit, step recurse)
+    if test_after then TIf (until_cond, !until_exit_ref, step recurse)
     else step recurse
   in
   (* Lane 44 r7 (G1): the continue join carries the same
@@ -3891,7 +4039,25 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
   in
-  let body_term = transform_stmts body_ctx body in
+  (* Lane 86 r3 (review r2 F6): arm-record sink for this body
+     lowering (saves the shared flag/single/sink cells). *)
+  let sink_saved = lane86_push_sink ctx in
+  (* Lane 86 r3 (review r2 F6): a single nested TEST AFTER loop or a
+     single paragraph PERFORM lowers customly so the flag value
+     escapes to the exit (bound to [esc]); everything else lowers
+     generically. *)
+  let custom_shape =
+    if test_after && cps_rest = None then lane86_custom_body_shape body
+    else None
+  in
+  let (body_term, esc_opt) =
+    match custom_shape with
+    | None -> (transform_stmts body_ctx body, None)
+    | Some _ ->
+        let esc = fresh_var "armesc" in
+        ( TLet (esc, transform_stmts body_ctx body, mk_value VUnit),
+          Some esc )
+  in
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for
      the code after the loop (review r7 B3) — the join of the entry
      state and the body's end state for every name the body may
@@ -3899,6 +4065,76 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      body write. Restoring the entry map here would erase facts the
      already-lowered rest chain established. *)
   Transform_context.lane76_restore_repr ctx lane76_rest_end;
+  (* Lane 86 r3 (review r2 F6): the arm states start from the
+     loop-body entry (see the UNTIL lowering): refine [Unknown]
+     entries with the pre-loop representation for the per-arm rest
+     lowerings below. *)
+  let lower_rest_in st =
+    let st =
+      List.map
+        (fun (k, r) ->
+          match r with
+          | Transform_context.Lane76_unknown -> (
+              match List.assoc_opt k lane76_entry with
+              | Some r'
+                when r' <> Transform_context.Lane76_unknown ->
+                  (k, r')
+              | _ -> (k, r))
+          | _ -> (k, r))
+        st
+    in
+    let saved = !(ctx.lane76_value_repr) in
+    let saved_digits = !(ctx.string_digits_use) in
+    ctx.lane76_value_repr := st;
+    ctx.string_digits_use := saved_digits;
+    let r = rest_stmts_fn body_ctx_pre rest_stmts in
+    ctx.lane76_value_repr := saved;
+    ctx.string_digits_use := saved_digits;
+    r
+  in
+  (* Lane 86 r3 (review r2 F6): per-arm rest selection for a
+     single-PERFORM body from the paragraph table (the pasted
+     paragraph's flag value is bound to [esc] above). *)
+  (match custom_shape with
+   | Some (CustomPerform pname)
+     when test_after && rest_stmts <> [] && cps_rest = None
+          && own_exits = [] && own_cycles = [] -> (
+       match
+         ( esc_opt,
+           List.assoc_opt pname !(ctx.lane86_para_arms) )
+       with
+       | Some esc, Some pr ->
+           until_exit_ref :=
+             lane86_select_rest esc pr.arm_ovf_end pr.arm_fit_end
+               lower_rest_in
+       | _ -> ())
+   | _ -> ());
+  (* Lane 86 r3 (review r2 F6): per-arm rest selection (or re-export
+     for an empty rest) for one top-level recorded split. Zero or
+     several records keep the default exit. *)
+  let complex_here = !(ctx.lane86_arm_complex) in
+  let all_records = lane86_pop_sink ctx sink_saved in
+  let recs =
+    match custom_shape with
+    | Some CustomLoop -> all_records
+    | _ -> lane86_top_records body all_records
+  in
+  (match recs with
+   | [ r ]
+     when test_after && cps_rest = None && own_exits = [] && own_cycles = []
+          && not complex_here
+     ->
+       let flag =
+         match esc_opt with Some esc -> esc | None -> r.arm_flag
+       in
+       if rest_stmts <> [] then
+         until_exit_ref :=
+           lane86_select_rest flag r.arm_ovf_end r.arm_fit_end
+             lower_rest_in
+       else if lane86_reexport ctx r then
+         until_exit_ref := mk_var flag
+       else ()
+   | _ -> ());
 
   let recurse_self =
     TApp (mk_var self_v,
@@ -3911,7 +4147,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   let core_body =
     if test_after then body_with_recurse
-    else TIf (until_cond, until_exit, body_with_recurse)
+    else TIf (until_cond, !until_exit_ref, body_with_recurse)
   in
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
@@ -4157,18 +4393,71 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      No fresh variable is minted here, so no-clause bodies keep
      byte-identical output. Saved and restored around the body
      (nested loops in turn). *)
-  let saved_loop_flag = !(ctx.lane86_loop_flag) in
-  let saved_loop_single = !(ctx.lane86_loop_single) in
+  (* Lane 86 r3 (review r2 F6): arm-record sink for this body
+     lowering (saves the shared flag/single/sink cells). *)
+  let sink_saved = lane86_push_sink ctx in
   (match body with
    | [ _ ] -> ctx.lane86_loop_single := true
    | _ -> ());
-  let body_term = transform_stmts body_ctx body in
+  (* Lane 86 r3 (review r2 F6): a single nested TEST AFTER loop or a
+     single paragraph PERFORM lowers customly so the flag value
+     escapes to the exit (bound to [esc]); everything else lowers
+     generically. Custom shapes require TEST AFTER (a zero-trip
+     loop leaves no arm to select) and no tail continuation. *)
+  let custom_shape =
+    if test_after && cps_rest = None then lane86_custom_body_shape body
+    else None
+  in
+  let (body_term, esc_opt) =
+    match custom_shape with
+    | None -> (transform_stmts body_ctx body, None)
+    | Some _ ->
+        let esc = fresh_var "armesc" in
+        ( TLet (esc, transform_stmts body_ctx body, mk_value VUnit),
+          Some esc )
+  in
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.
      Restoring the entry map here would erase facts the
      already-lowered rest chain established (review r7 B3). *)
   Transform_context.lane76_restore_repr ctx lane76_rest_end;
+  (* Lane 86 r2 (review r1 B2): the arm states start from the
+     loop-body entry, where every body-written name is [Unknown]
+     (a later iteration may have written it). A name the taken arm
+     does not write still holds its pre-loop value when no earlier
+     iteration wrote it with a different representation (the pinned
+     table twin exits the first iteration; its fit arm never runs).
+     Refine such [Unknown] entries with the pre-loop
+     ([lane76_entry]) representation so the rest lowering reads
+     them as the loop found them; names the arm writes stay
+     precise, and names with no pre-loop fact stay [Unknown]
+     (today's optimistic wrap, today's fault — not a regression).
+     Shared by the single-statement cooperation and the F6
+     recorded selection below. *)
+  let lower_rest_in st =
+    let st =
+      List.map
+        (fun (k, r) ->
+          match r with
+          | Transform_context.Lane76_unknown -> (
+              match List.assoc_opt k lane76_entry with
+              | Some r'
+                when r' <> Transform_context.Lane76_unknown ->
+                  (k, r')
+              | _ -> (k, r))
+          | _ -> (k, r))
+        st
+    in
+    let saved = !(ctx.lane76_value_repr) in
+    let saved_digits = !(ctx.string_digits_use) in
+    ctx.lane76_value_repr := st;
+    ctx.string_digits_use := saved_digits;
+    let r = rest_stmts_fn body_ctx_pre rest_stmts in
+    ctx.lane76_value_repr := saved;
+    ctx.string_digits_use := saved_digits;
+    r
+  in
   (* Lane 86 r2 (review r1 B2): loop cooperation (TEST AFTER only —
      TEST BEFORE exits before the body, so no per-arm rest can serve
      its shared exit; likewise a tail-position loop or an empty tail
@@ -4179,49 +4468,142 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
    | [ _ ]
      when test_after && rest_stmts <> [] && cps_rest = None
           && own_exits = [] && own_cycles = [] ->
-       let lower_rest_in st =
-         (* Lane 86 r2 (review r1 B2): the arm states start from the
-            loop-body entry, where every body-written name is
-            [Unknown] (a later iteration may have written it). A name
-            the taken arm does not write still holds its pre-loop
-            value when no earlier iteration wrote it with a different
-            representation (the pinned table twin exits the first
-            iteration; its fit arm never runs). Refine such [Unknown]
-            entries with the pre-loop ([lane76_entry]) representation
-            so the rest lowering reads them as the loop found them;
-            names the arm writes stay precise, and names with no
-            pre-loop fact stay [Unknown] (today's optimistic wrap,
-            today's fault — not a regression). *)
-         let st =
-           List.map
-             (fun (k, r) ->
-               match r with
-               | Transform_context.Lane76_unknown -> (
-                   match List.assoc_opt k lane76_entry with
-                   | Some r'
-                     when r' <> Transform_context.Lane76_unknown ->
-                       (k, r')
-                   | _ -> (k, r))
-               | _ -> (k, r))
-             st
-         in
-         let saved = !(ctx.lane76_value_repr) in
-         let saved_digits = !(ctx.string_digits_use) in
-         ctx.lane76_value_repr := st;
-         ctx.string_digits_use := saved_digits;
-         let r = rest_stmts_fn body_ctx_pre rest_stmts in
-         ctx.lane76_value_repr := saved;
-         ctx.string_digits_use := saved_digits;
-         r
-       in
        (match
           lane86_loop_flag_exit ctx ~body ~lower_rest:lower_rest_in
         with
         | None -> ()
         | Some exit_term -> until_exit_ref := exit_term)
    | _ -> ());
-  ctx.lane86_loop_flag := saved_loop_flag;
-  ctx.lane86_loop_single := saved_loop_single;
+  (* Lane 86 r3 (review r2 F6): per-arm rest selection for a
+     single-PERFORM body from the paragraph table (the pasted
+     paragraph's flag value is bound to [esc] above). *)
+  (match custom_shape with
+   | Some (CustomPerform pname)
+     when test_after && rest_stmts <> [] && cps_rest = None
+          && own_exits = [] && own_cycles = [] -> (
+       match
+         ( esc_opt,
+           List.assoc_opt pname !(ctx.lane86_para_arms) )
+       with
+       | Some esc, Some pr ->
+           until_exit_ref :=
+             lane86_select_rest esc pr.arm_ovf_end pr.arm_fit_end
+               lower_rest_in
+       | _ -> ())
+   | _ -> ());
+  (* Lane 86 r3 (review r2 F6): per-arm rest selection (or
+     re-export for an empty rest) for one top-level recorded split
+     — multi-statement bodies, or a single nested loop whose flag
+     value is bound to [esc]. Zero or several records keep the
+     default exit. The custom nested-loop path takes its single
+     re-exported record unfiltered (the re-export carries the
+     inner split's end states; the flag travels as this loop's
+     value bound to [esc]); the generic path keeps only records
+     whose statement is its own top level. *)
+  let complex_here = !(ctx.lane86_arm_complex) in
+  (* Lane 86 r3 (review r2 F6): capture the minted arm flag before the
+     pop restores the saved cell (the pop runs first below). A
+     single-statement body whose take stood down (empty tail) leaves
+     its flag here. *)
+  let flag_before_pop = !(ctx.lane86_loop_flag) in
+  let all_records = lane86_pop_sink ctx sink_saved in
+  let recs =
+    match custom_shape with
+    | Some CustomLoop -> all_records
+    | _ -> lane86_top_records body all_records
+  in
+  (* Lane 86 r3 (review r2 F6): opacity token for the enclosing
+     scope. A nested TEST AFTER loop is data-opaque here (its
+     carried shadows never reach our bindings — its data effect is
+     contained; direct cell writes keep current facts). The token
+     carries the loop-exit join snapshot as both end states (names
+     the inner loop shadows are Unknown there); [lower_rest_in]
+     refines those with the pre-loop entry facts, so the rest reads
+     precisely what the inner loop found. Both arms agree, so an
+     outer selection collapses to one shared rest and the flag is
+     never read. Sent at most once per loop: a second token next to
+     a re-exported one would drop both. *)
+  let token_sent = ref false in
+  let send_snapshot_token stmt =
+    match !(ctx.lane86_arm_sinks), flag_before_pop with
+    | _ :: _, Some flag ->
+        (* The join snapshot is current: [lane76_rest_end] was
+           restored after the body lowered and [lower_rest_in]
+           saves/restores around its own lowering. A surviving stash
+           (singleton bodies bypass statement-level sequencing) is
+           left for the sequencer to clear unread; the generic single
+           lowering already in the body term stands. *)
+        let snap = !(ctx.lane76_value_repr) in
+        let tok =
+          {
+            arm_flag = flag;
+            arm_ovf_end = snap;
+            arm_fit_end = snap;
+            arm_stmt = stmt;
+          }
+        in
+        if lane86_reexport ctx tok then (token_sent := true;
+          true)
+        else false
+    | _ -> false
+  in
+  (* A record whose statement is not this loop's own top level was
+     re-exported from a nested loop: it describes inner bindings, so
+     only a snapshot selection may consume it (see the token rule in
+     [send_snapshot_token]). *)
+  let has_deep =
+    List.exists
+      (fun r -> not (List.exists (fun s -> s == r.arm_stmt) body))
+      all_records
+  in
+  (* Selection source: the single own/unfiltered record, or a lone
+     re-exported token that filtering hid (multi-statement bodies). *)
+  let sel =
+    match recs with
+    | [ r ] -> Some r
+    | [] -> (
+        match all_records with
+        | [ t ] when has_deep -> Some t
+        | _ -> None)
+    | _ -> None
+  in
+  (match sel with
+   | Some r
+     when test_after && cps_rest = None && own_exits = [] && own_cycles = []
+          && not complex_here
+     ->
+       let flag =
+         match esc_opt with Some esc -> esc | None -> r.arm_flag
+       in
+       if rest_stmts <> [] then (
+         until_exit_ref :=
+           lane86_select_rest flag r.arm_ovf_end r.arm_fit_end
+             lower_rest_in;
+         (* Snapshot tokens propagate opacity upward; precise ones
+            stay local (their ends describe this scope). *)
+         if r.arm_ovf_end == r.arm_fit_end then
+           match !(ctx.lane86_arm_sinks) with
+           | _ :: _ -> if lane86_reexport ctx r then token_sent := true
+           | [] -> ())
+       else
+         (* Scope-translate on crossing: the recorded end states
+            describe inner shadows, so re-export the snapshot, not
+            the record. *)
+         let snap = !(ctx.lane76_value_repr) in
+         let tok = { r with arm_ovf_end = snap; arm_fit_end = snap } in
+         if lane86_reexport ctx tok then (
+           token_sent := true;
+           until_exit_ref := mk_var flag)
+   | _ -> ());
+  (* Any other split-bearing loop still propagates opacity upward —
+     unless a token already went, or a re-exported token is present
+     (a second token would drop both). *)
+  (match body with
+   | s :: _
+     when test_after && cps_rest = None && own_exits = [] && own_cycles = []
+          && not complex_here && not !token_sent && not has_deep -> (
+       ignore (send_snapshot_token s))
+   | _ -> ());
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)

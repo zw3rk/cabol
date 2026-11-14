@@ -92,6 +92,49 @@ val maybe_report_paragraph_sizes :
 val maybe_report_punts : (string * string) list -> unit
 val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
+(* Lane 86 r3 (review r2 F6): arm-record sinks, per-arm rest
+   selection, custom body shapes, paragraph table support. *)
+val lane86_push_sink :
+  Transform_context.context ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool)
+  * Transform_context.lane86_arm_record list ref
+val lane86_pop_sink :
+  Transform_context.context ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool)
+  * Transform_context.lane86_arm_record list ref ->
+  Transform_context.lane86_arm_record list
+val lane86_top_records :
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  Transform_context.lane86_arm_record list ->
+  Transform_context.lane86_arm_record list
+val lane86_reexport :
+  Transform_context.context ->
+  Transform_context.lane86_arm_record -> bool
+val lane86_select_rest :
+  string ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  ((Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+   Cps_ast.term) ->
+  Cps_ast.term
+type lane86_custom_body =
+  | CustomLoop
+  | CustomPerform of string
+val lane86_custom_body_shape :
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  lane86_custom_body option
+val lane86_para_sink_push :
+  Transform_context.context ->
+  string ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool)
+  * Transform_context.lane86_arm_record list ref
+val lane86_para_sink_pop :
+  Transform_context.context ->
+  string ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool)
+  * Transform_context.lane86_arm_record list ref ->
+  unit
 val collect_body_mutations :
   ?condition_values:(string * (string * string) list) list ->
   ?set_parent:(string -> string) ->
