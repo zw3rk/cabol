@@ -10270,10 +10270,21 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      datum-root presence probe ([ctx.datum_presence_probed], set by
      [transform_omitted_probe]) counts too: its constant NOT-omitted
      answer is only truthful while the preamble guarantees presence.
+     A body that names the script-info root ([si_var] free in the
+     wrapped term — only reachable through an explicit SCRIPT-INFO
+     reference or an OF SCRIPT-INFO qualification, since the preamble
+     is the sole binder of [si_var]) is also a reader: the datum is
+     field 1 of ScriptInfo, so such a body can observe the Maybe
+     itself (lane 95 r2 N1; e.g. D-AMOUNT OF FIELD-DATUM OF
+     SCRIPT-INFO, or a MOVE of SCRIPT-INFO matched against Constr 1).
+     This is conservative: a body that only touches field 0 (the
+     TxOutRef) through the root is classed a reader too, fail-closed.
      No fresh names are allocated here, so the reader path below keeps
      its historical numbering bit-for-bit. *)
   let spending_body_reads_datum_of wrapped =
-    Optimize.SSet.mem datum_var (Optimize.free_vars_cps wrapped)
+    let free = Optimize.free_vars_cps wrapped in
+    Optimize.SSet.mem datum_var free
+    || Optimize.SSet.mem si_var free
     || !(ctx.datum_presence_probed)
   in
   (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING

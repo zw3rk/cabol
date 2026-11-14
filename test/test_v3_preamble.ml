@@ -906,6 +906,133 @@ let test_v3_preamble_spending_refinput_filter _ =
            constr P.Maybe.just_tag []) ])
     levels
 
+(** Lane 95 r2 N1: a datum read through the script-info root is
+    still a read. [D-AMOUNT OF FIELD-DATUM OF SCRIPT-INFO] resolves
+    through the script-info variable ([si_var]), not the datum
+    variable, so the datum-var test alone classed it an ignorer and
+    Nothing rejected by a [headList] fault instead of the named S-02A
+    check. A body with [si_var] free — any explicit SCRIPT-INFO
+    reference or OF SCRIPT-INFO qualification — is a reader and keeps
+    the historical reader bytes. Covers the OF SCRIPT-INFO, OF
+    FIELD-DATUM, and full-path spellings (all resolve to the datum
+    subtree) plus a MOVE of the script-info root matched against
+    Constr 1. The IF forms discriminate the path (ignorer would fault
+    on Nothing with headList instead of the named check); the siroot
+    form only pins fail-closed Nothing rejection since its own
+    WHEN OTHER also ends in the error term — its reader path is
+    pinned by byte-identity with BASE in the lane report. *)
+let spending_qualified_source subject =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-QUALIFIED.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF %s IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-QUALIFIED.
+|}
+    subject
+
+let spending_siroot_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-SIROOT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-D USAGE DATA.
+77 WS-REF USAGE DATA.
+77 WS-MD USAGE DATA.
+77 WS-X USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    MOVE SCRIPT-INFO TO WS-D.
+    EVALUATE MATCHING WS-D
+       WHEN CONSTR 1 (WS-REF, WS-MD)
+          EVALUATE MATCHING WS-MD
+             WHEN CONSTR 0 (WS-X)
+                ACCEPT
+             WHEN OTHER
+                REJECT BECAUSE "NODATUM"
+          END-EVALUATE
+       WHEN OTHER
+          REJECT BECAUSE "SI"
+    END-EVALUATE.
+
+END CONTRACT S02A-SPENDING-SIROOT.
+|}
+
+let test_v3_preamble_spending_qualified_reads _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  let nothing =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.nothing_tag [] ]
+  in
+  List.iter
+    (fun subject ->
+      List.iter
+        (fun optimization ->
+          let artifact, _, _ =
+            compile ~optimization
+              ~source:(spending_qualified_source subject) spending
+          in
+          assert_reject_check spending artifact
+            (Printf.sprintf "qualified reader Nothing datum (%s)" subject)
+            nothing)
+        levels)
+    [ "D-AMOUNT OF SCRIPT-INFO";
+      "D-AMOUNT OF FIELD-DATUM";
+      "D-AMOUNT OF FIELD-DATUM OF SCRIPT-INFO" ];
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization ~source:spending_siroot_source spending
+      in
+      assert_reject_check spending artifact "siroot reader Nothing datum"
+        nothing)
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -924,6 +1051,8 @@ let suite =
     "spending datum Nothing: ignorers accept, readers reject" >::
       test_v3_preamble_spending_datum_none;
     "spending datum in reference-input filter reads" >::
-      test_v3_preamble_spending_refinput_filter ]
+      test_v3_preamble_spending_refinput_filter;
+    "spending datum through qualified and root paths reads" >::
+      test_v3_preamble_spending_qualified_reads ]
 
 let () = run_test_tt_main suite
