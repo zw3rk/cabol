@@ -296,7 +296,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.O_datum { index; spec = Chk.F_bytes } ->
           D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
             ~index (fun d -> D.expect_bytes28 b ~d ~reject:reject_malformed k)
-      | Chk.O_redeemer_field { index; spec = Chk.F_bytes; _ } ->
+      | Chk.O_datum { index; spec = Chk.F_rawbytes } ->
+          (* Capability 11a: a raw Bytes datum field (no 28-byte gate —
+             the older route's Datum_bytes element). *)
+          D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
+            ~index (fun d -> D.expect_bytes b ~d ~reject:reject_malformed k)
+      | Chk.O_redeemer_field { index; spec = Chk.F_rawbytes; _ } ->
           (* Capability 10: a bytes field read from the redeemer
              constructor (raw unBData, no length gate — like the older
              R-P walk's Datum_bytes element). *)
@@ -318,6 +323,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              bytes field). *)
           with_output_datum ~output ~index ~arity ~tag ~at (fun d ->
               D.expect_bytes28 b ~d ~reject:reject_malformed k)
+      | Chk.O_output_datum
+            { output; index; spec = Chk.F_rawbytes; arity; tag } ->
+          (* Capability 11a: a raw Bytes field read from output
+             [output]'s inline datum (no 28-byte gate). *)
+          with_output_datum ~output ~index ~arity ~tag ~at (fun d ->
+              D.expect_bytes b ~d ~reject:reject_malformed k)
       | _ -> failwith "ep_lower: integer operand where bytes are required"
     (* Capability 4: the mint legs reuse the shared backend's mint
        walks through their leaf seam ([Residual_sc_fragment]:
@@ -458,11 +469,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     let v = D.fresh b "dgst" in
                     C.TLet (v, D.byts b bytes, k v))
             | _ ->
+                (* Capability 11a: datum and param digests decode
+                   through the bytes-operand walk — 28-byte-nominal
+                   fields gate at 28, raw Bytes fields pass through
+                   at any length — so the malformed message names
+                   no length. *)
                 with_bytes_operand ~operand:digest ~at
                   ~reject_malformed:
                     (rej at
                        "pascard locked: malformed sha256 digest (want \
-                        28-byte digest bytes)")
+                        digest bytes)")
                   k
           in
           bind_digest (fun dvar ->

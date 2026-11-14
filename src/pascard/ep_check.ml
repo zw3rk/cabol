@@ -25,7 +25,11 @@ let canon s = String.lowercase_ascii s
 
 (* --- Checked program. --- *)
 
-type fspec = F_bytes | F_int | F_sub of (Z.t * Z.t)
+type fspec =
+  | F_bytes
+  | F_rawbytes
+  | F_int
+  | F_sub of (Z.t * Z.t)
 
 (* PAS-26 script parameter types: a 28-byte payment key hash, an
    integer, or opaque Data (declared and bound, read by nothing). *)
@@ -246,9 +250,14 @@ let dotted_equal (a : dotted) (b : dotted) =
    are [F_int]). This enables integer datum comparisons
    ([R.totalSum >= R.goal]) and Integer operands everywhere [F_int]
    is accepted (deadlines, minimums, indices). *)
+(* Capability 11a: Bytes datum fields read as raw bytes (no 28-byte
+   gate — the older route's Datum_bytes element). Usable everywhere
+   bytes operands are accepted; nominal 28-byte positions fail
+   closed on non-28-byte values by mismatch. *)
 let fspec_of_field_type : Ep_units.field_type -> (fspec, bool) result =
   function
   | Ep_units.F_scalar Ep_units.Bytes28 -> Ok F_bytes
+  | Ep_units.F_scalar Ep_units.Bytes -> Ok F_rawbytes
   | Ep_units.F_scalar Ep_units.Int -> Ok F_int
   | Ep_units.F_scalar Ep_units.Integer -> Ok F_int
   | Ep_units.F_subrange { lower; upper } -> Ok (F_sub (lower, upper))
@@ -392,8 +401,11 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
 
 let operand_is_bytes = function
   | O_datum { spec = F_bytes; _ }
+  | O_datum { spec = F_rawbytes; _ }
   | O_output_datum { spec = F_bytes; _ }
+  | O_output_datum { spec = F_rawbytes; _ }
   | O_redeemer_field { spec = F_bytes; _ }
+  | O_redeemer_field { spec = F_rawbytes; _ }
   | O_const_bytes _
   | O_bytes_lit _
   | O_redeemer
@@ -781,6 +793,7 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 | Ok _ -> Ok (E_sha { digest = operand; at })
                                 )
                             | O_datum { spec = F_bytes; _ }
+                            | O_datum { spec = F_rawbytes; _ }
                             | O_param { pty = P_pkh; _ } ->
                                 Ok (E_sha { digest = operand; at })
                             | O_redeemer ->
@@ -1226,7 +1239,10 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
                             | (name, ty) :: rest -> (
                                 match
                                   ( (match canon ty.text with
-                                    | "bytes" -> Some F_bytes
+                                    (* Capability 11a: arm Bytes fields
+                                       read raw (no 28-byte gate — the
+                                       preimage is arbitrary bytes). *)
+                                    | "bytes" -> Some F_rawbytes
                                     | "integer" -> Some F_int
                                     | _ -> None),
                                     lookup_bound scope name.text,

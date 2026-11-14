@@ -1155,6 +1155,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Raw Bytes datum fields on the locked route (capability 11a).
+(test
+ (name test_ep_rawbytes)
+ (modules test_ep_rawbytes)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Check-class directives on the locked route.
 (test
  (name test_check_policy)
