@@ -521,34 +521,28 @@
    (run %{test}))))
 
 ; G4 (lane 91): locked input_authority_spent/3 accept/reject/fault at
-; default and -O1 through pinned pluc, with the enrolled FC04 port as
-; the older-route twin and refusal cells.
+; default and -O1 through pinned pluc, with the byte-identical
+; pre-rewrite FC04 port (inlined in the test) as the older-route twin
+; and refusal cells.
 (test
  (name test_locked_authority)
  (modules test_locked_authority)
  (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
- (deps
-  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog)
  (action
-  (setenv CARDALOG_FC04_PORT
-    %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 ; G8 (lane 91): locked mints_exactly_one/2 accept/reject/fault at
-; default and -O1 through pinned pluc, with the enrolled FC04 port as
-; the older-route twin and refusal cells.
+; default and -O1 through pinned pluc, with the byte-identical
+; pre-rewrite FC04 port (inlined in the test) as the older-route twin
+; and refusal cells.
 (test
  (name test_locked_mint_once)
  (modules test_locked_mint_once)
  (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
- (deps
-  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog)
  (action
-  (setenv CARDALOG_FC04_PORT
-    %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 ; G6 (lane 91): locked `Left = Right` equality goals (bytes, integer,
 ; Data-carried bytes) at default and -O1 through pinned pluc, with the
@@ -621,10 +615,10 @@
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.cardalog cabol.backend cabol.kernel ounit2)
-; The shipped FC03 port.clog is a locked module since the FAM-1 rewrite; the
-; FC03 cells pin the byte-identical pre-rewrite typed program (inlined in
-; the test) on the older public route until parity. CARDALOG_FC03_PORT still
-; overrides the source for ad-hoc runs. FC04 still ships the older route.
+; The shipped FC03 and FC04 port.clog files are locked modules since the
+; FAM-1 rewrite; the FC03/FC04 cells pin the byte-identical pre-rewrite
+; programs (inlined in the test) on the older public routes until
+; parity. CARDALOG_FC03_PORT still overrides the source for ad-hoc runs.
  (deps
   ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog
   ../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md)

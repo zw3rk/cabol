@@ -48,6 +48,18 @@ let fc03_source () =
   | Some path -> read_file path
   | None -> legacy_fc03_source
 
+(** Pre-rewrite FC04 port (residual minting legs). The shipped
+    port.clog is a locked module since the FAM-1 Item-4 rewrite; this
+    older-route program is byte-identical to the pre-rewrite source
+    (md5 28e769332b3906d3ef70ea1b34fb1d4c, verified against the HEAD
+    blob). The exact-public-route cells pin it on the older public
+    route until parity; the honesty cells read the shipped module. *)
+let legacy_fc04_source =
+  "% FC04 one-shot mint \xe2\x80\x94 residual minting legs.\n"
+  ^ "% Exact 64-hex authority TxId (32 bytes of 0x11) at index 0; no teaching label.\n"
+  ^ "authority_spent(\"1111111111111111111111111111111111111111111111111111111111111111\", 0).\n"
+  ^ "mints_exactly_one.\n"
+
 let includes text part =
   let n = String.length part in
   if n = 0 then true
@@ -58,11 +70,14 @@ let includes text part =
     in
     loop 0
 
+(* Post-rewrite honesty: the locked module declares the minting purpose
+   in the head and carries both legs; the STATUS records that no
+   implied-purpose boundary remains. *)
 let fc04_purpose_surface_is_honest ~src ~status =
-  includes src "authority_spent("
-  && includes src "mints_exactly_one."
-  && includes status
-       "purpose implied by residual mint legs + backend Minting gate."
+  includes src "minting_script("
+  && includes src "authority_spent("
+  && includes src "mints_exactly_one("
+  && includes status "No implied-purpose boundary remains."
 
 let decode_hex hex =
   match Residual_line_dsl.decode_hex hex with
@@ -149,7 +164,7 @@ let test_fc03_port_exact_public_route _ =
           (spending_ctx (List.init 9 (fun _ -> a1)))))
 
 let test_fc04_port_exact_public_route _ =
-  let src = read_file (env "CARDALOG_FC04_PORT") in
+  let src = legacy_fc04_source in
   assert_bool "port carries authority TxId hex" (includes src authority_txid_hex);
   assert_bool "port uses authority index 0" (includes src ", 0)");
   assert_bool "port has no auth-tx label" (not (includes src "auth-tx"));
@@ -176,12 +191,16 @@ let test_fc04_port_exact_public_route _ =
 
 let test_fc04_purpose_surface_honesty _ =
   let src = read_file (env "CARDALOG_FC04_PORT") in
-  assert_bool "line-only route carries authority_spent"
+  assert_bool "locked module declares the minting purpose"
+    (includes src "minting_script(");
+  assert_bool "locked module carries the exact authority TxId hex"
+    (includes src authority_txid_hex);
+  assert_bool "locked module carries authority_spent"
     (includes src "authority_spent(");
-  assert_bool "line-only route carries mints_exactly_one"
-    (includes src "mints_exactly_one.");
+  assert_bool "locked module carries mints_exactly_one"
+    (includes src "mints_exactly_one(");
   let status = read_file (env "CARDALOG_FC04_STATUS") in
-  assert_bool "STATUS states the exact implied-purpose boundary"
+  assert_bool "STATUS states the explicit-purpose boundary"
     (fc04_purpose_surface_is_honest ~src ~status)
 
 let test_fc04_fake_purpose_comment_does_not_qualify _ =

@@ -257,12 +257,15 @@ let test_locked_embeds_authority _ =
 
 (** {1 Older-route twin (enrolled FC04 port, residual minting legs)} *)
 
-let env name =
-  match Sys.getenv_opt name with
-  | Some value -> value
-  | None -> assert_failure (name ^ " is not set")
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
+(* The shipped port.clog is a locked module since the FAM-1 Item-4
+   rewrite; the twin cells run on this byte-identical pre-rewrite
+   program (md5 28e769332b3906d3ef70ea1b34fb1d4c, verified against the
+   HEAD blob) on the older public route until parity. *)
+let legacy_fc04_port =
+  "% FC04 one-shot mint \xe2\x80\x94 residual minting legs.\n"
+  ^ "% Exact 64-hex authority TxId (32 bytes of 0x11) at index 0; no teaching label.\n"
+  ^ "authority_spent(\"1111111111111111111111111111111111111111111111111111111111111111\", 0).\n"
+  ^ "mints_exactly_one.\n"
 
 let compile_older ~label source =
   match Cabol_cardalog.Surface.compile ~name:label source with
@@ -298,35 +301,35 @@ let good_entries = [ (current_policy, [ ("bb", 1) ]) ]
 let twin_authority = [ (authority_txid, 0) ]
 
 let test_twin_accept _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin one-shot accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts
           (twin_ctx ~entries:good_entries ~input_refs:twin_authority)))
 
 let test_twin_missing _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin missing authority rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts
           (twin_ctx ~entries:good_entries ~input_refs:[])))
 
 let test_twin_wrong_txid _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin wrong txid rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts
           (twin_ctx ~entries:good_entries ~input_refs:[ (other_txid, 0) ])))
 
 let test_twin_wrong_index _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin wrong index rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts
           (twin_ctx ~entries:good_entries ~input_refs:[ (authority_txid, 1) ])))
 
 let test_twin_double _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin double spend rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts

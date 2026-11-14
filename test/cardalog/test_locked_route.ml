@@ -801,13 +801,14 @@ claim(
 
 (* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* FAM-1 (lane 91) moved ten canonical examples to locked modules: they
-   check clean (exit 0). Five cannot move yet (no bytes-equality on
-   Data-typed values, no sha256 primitive, `:- primitive` library-only)
-   and stay typed: the live older route refuses them with exactly the
-   recorded codes below (verified against the restored route chooser).
-   FAM-2/LD-D4 atom errors fire on the library route (Surface.compile)
-   and on the locked route (CLOG-E3012). *)
+(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
+   they check clean (exit 0); FC04 joined in the Item-4 rewrite (G3
+   txid literal, G4 exactly-once authority, G8 mint-exactly-one). Three
+   cannot move yet (FC06 hashlock: htlc datum schema + redeemer field
+   reads, G9) and stay typed: the live older route refuses them with
+   exactly the recorded codes below (verified against the restored
+   route chooser). FAM-2/LD-D4 atom errors fire on the library route
+   (Surface.compile) and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
   [ "examples/family/contracts/FC00-always-accept/cardalog/port.clog";
     "examples/family/contracts/FC01-vesting/cardalog/claim.clog";
@@ -815,6 +816,7 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC01-vesting/cardalog/refund.clog";
     "examples/family/contracts/FC02-hello-owner/cardalog/port.clog";
     "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
+    "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog";
@@ -822,12 +824,11 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 2): the gap inventory keeps these four on the
-   live older route until the locked surface reaches parity (FC02 moved
-   to a locked module in the Item-4 rewrite). *)
+(* STOP set (lane 91 round 2): the gap inventory keeps these three on
+   the live older route until the locked surface reaches parity (FC02
+   and FC04 moved to locked modules in the Item-4 rewrite). *)
 let pre_lock_regression_stop : (string * string) list =
-  [ ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
+  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
   ]

@@ -291,12 +291,15 @@ let test_locked_malformed_o1 _ =
 
 (** {1 Older-route twin (enrolled FC04 port, residual minting legs)} *)
 
-let env name =
-  match Sys.getenv_opt name with
-  | Some value -> value
-  | None -> assert_failure (name ^ " is not set")
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
+(* The shipped port.clog is a locked module since the FAM-1 Item-4
+   rewrite; the twin cells run on this byte-identical pre-rewrite
+   program (md5 28e769332b3906d3ef70ea1b34fb1d4c, verified against the
+   HEAD blob) on the older public route until parity. *)
+let legacy_fc04_port =
+  "% FC04 one-shot mint \xe2\x80\x94 residual minting legs.\n"
+  ^ "% Exact 64-hex authority TxId (32 bytes of 0x11) at index 0; no teaching label.\n"
+  ^ "authority_spent(\"1111111111111111111111111111111111111111111111111111111111111111\", 0).\n"
+  ^ "mints_exactly_one.\n"
 
 let compile_older ~label source =
   match Cabol_cardalog.Surface.compile ~name:label source with
@@ -322,43 +325,43 @@ let twin_ctx ~entries =
        })
 
 let test_twin_accept _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin one-shot accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:decoy_entries)))
 
 let test_twin_alternate_accept _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin alternate token name accepts"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:alternate_entries)))
 
 let test_twin_missing _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin missing mint rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:missing_entries)))
 
 let test_twin_zero _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin zero quantity rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:zero_entries)))
 
 let test_twin_extra_name _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin second token name rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:extra_name_entries)))
 
 let test_twin_wrong_policy _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin wrong policy rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:wrong_policy_entries)))
 
 let test_twin_negative _ =
-  let arts = compile_older ~label:"twin" (read_file (env "CARDALOG_FC04_PORT")) in
+  let arts = compile_older ~label:"twin" legacy_fc04_port in
   assert_bool "older twin negative quantity rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts (twin_ctx ~entries:negative_entries)))
