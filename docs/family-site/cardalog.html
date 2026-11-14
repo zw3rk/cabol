@@ -69,6 +69,26 @@
   </section>
 
   <section class="section">
+    <h2>Forward surface (LD-D1/D2)</h2>
+    <p>
+      CardaLog on the forward surface is a bounded typed policy Horn subset of
+      Prolog (LD-D1): a locked module (<code>:- module</code>,
+      <code>:- use_module</code>, <code>:- plutus(v3).</code>,
+      <code>:- export_validator/1</code>) with schema-scoped compound-term heads,
+      separate <code>:- argument/4</code> modes (<code>in</code>/<code>out</code>) and
+      <code>:- determinism/2</code> (<code>det</code>/<code>semidet</code>/<code>multi</code>/<code>nondet</code>)
+      directives (no Mercury <code>pred … is …</code> declarations),
+      <code>:- traversal_bound/2</code> bounded traversals, and fail-closed rejection.
+      Plan and compile share one checked canonical plan (LD-D2):
+      <code>cardalog plan FILE</code> shares compile ownership, so on a locked
+      module it refuses with <code>CLOG-LOCKED-ROUTE</code> (the locked route is
+      <code>check</code>, <code>compile</code>, <code>cost</code>, <code>map</code>);
+      the rendered plan carries only artifact metadata (route, stamp, byte sizes,
+      fingerprint) and never atoms.
+    </p>
+  </section>
+
+  <section class="section">
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>

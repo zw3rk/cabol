@@ -95,6 +95,17 @@ they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
 `--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
 `audit-normalize --flagship ...` (other `plan` forms take no level).
+CardaLog on the forward surface is a bounded typed policy Horn subset of
+Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+`:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
+heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
+(`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
+declarations), `:- traversal_bound/2` bounded traversals, and fail-closed
+rejection. Plan and compile share one checked canonical plan (LD-D2):
+`cardalog plan FILE` shares compile ownership, so on a locked module it
+refuses with CLOG-LOCKED-ROUTE (the locked route is `check`, `compile`,
+`cost`, `map`); the rendered plan carries only artifact metadata (route,
+stamp, byte sizes, fingerprint) and never atoms.
 O3 compiles are slower than O1 (about 8x total compiler time on the example
 corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is

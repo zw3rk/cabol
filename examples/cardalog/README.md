@@ -24,6 +24,15 @@ under `legacy/` and is not a public compile path.
 
 Locked modules (`:- module …`, checked by the locked reader, lowered by
 `Locked_lower`) import relations from `src/cardalog/lib/cardano_plutus_v3.clog`.
+CardaLog on this surface is a bounded typed policy Horn subset of Prolog
+(LD-D1): schema-scoped compound-term heads, separate `:- argument/4` modes
+(`in`/`out`) and `:- determinism/2` (`det`/`semidet`/`multi`/`nondet`)
+directives (no Mercury `pred … is …` declarations), `:- traversal_bound/2`
+bounded traversals, fail-closed rejection. Plan and compile share one checked
+canonical plan (LD-D2): `cardalog plan FILE` shares compile ownership, so on
+a locked module it refuses with CLOG-LOCKED-ROUTE (the locked route is
+`check`, `compile`, `cost`, `map`); the rendered plan carries only artifact
+metadata and never atoms.
 Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - `sha256_eq(Preimage, Hashlock)` — both sides bound `string` (bytes),
