@@ -52,6 +52,22 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   else is E3011). Check-time cells in `test/cardalog/test_locked_txid.ml`;
   the decoded bytes reach the chain with G4.
 
+- `input_authority_spent(Ins, TxId, Idx)` / `authority_spent(TxId, Idx)`
+  — G4: the FC04 one-shot mint on the locked route. The primitive walks
+  the inputs list and counts the inputs spent at the authority outref
+  (`list(tx_in_info)` in, `tx_out_id` in, `integer` in), `semidet`,
+  library primitive `input_authority_spent`; the goal succeeds iff
+  exactly one matches — the same exactly-once property the older
+  route's `minting_authority_input_spent` core enforces (a second
+  occurrence rejects, a mismatch fails fail-closed, a malformed input
+  faults in the unwrap builtin). `authority_spent/2` mirrors the older
+  `authority_spent("64-hex", idx)` spelling over the context via
+  `own_tx_info/1` + `tx_info_inputs/2`. Cells:
+  `test/cardalog/test_locked_authority.ml` (26/26: locked
+  accept/reject/fault at default and `-O1` through pinned pluc,
+  enrolled FC04 port as the older-route twin with identical verdicts,
+  E3009/E3010/E3017 check refusals, E3011 bad-hex, E3103 atom).
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

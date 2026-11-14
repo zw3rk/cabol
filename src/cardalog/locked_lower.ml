@@ -259,6 +259,8 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_sha256_eq scope span loc bound name args signature k
   | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
       lower_redeemer_as_bytes scope span loc bound name args signature k
+  | Locked_primitive.Input_authority_spent when arity = 3 ->
+      lower_input_authority_spent scope span loc bound name args signature k
   | Locked_primitive.Map_lookup when arity = 3 ->
       lower_map_lookup scope span loc bound name args signature k
   | Locked_primitive.Data_constr_field when arity = 3 ->

@@ -1465,6 +1465,103 @@ let lower_redeemer_as_bytes scope ?(mode = Bool) (span : Builder.span)
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (redeemer in, bytes out)" name)
 
+(* G4 (lane 91): the `input_authority_spent` builtin walks the inputs
+   list and counts the inputs spent at an authority outref, succeeding
+   iff exactly one matches — the FC04 one-shot mint on the locked route.
+   The list unwraps bare and every projection faults on the wrong kind
+   (ledger data, like the signatory path); a mismatch or a second match
+   is the mode's ordinary failure (fail-closed). Anything but (inputs
+   in, txid in, index in) is a located refusal of the same kind the
+   older route reports. *)
+let lower_input_authority_spent scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (ins_typ, Locked_core.LIn); (txid_typ, Locked_core.LIn);
+        (idx_typ, Locked_core.LIn) ] ->
+        rep_of_typ scope.env ins_typ = RData
+        && rep_of_typ scope.env txid_typ = RBytes
+        && rep_of_typ scope.env idx_typ = RInt
+    | _ -> false
+  in
+  match args with
+  | [ ins_arg; txid_arg; idx_arg ] when shape_ok ->
+      let* ins_rep, ins_term = arg_term scope span loc bound ins_arg in
+      if ins_rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` walks a Data inputs list" name)
+      else
+        let* txid_rep, txid_term = arg_term scope span loc bound txid_arg in
+        if txid_rep <> RBytes then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` compares a byte string txid" name)
+        else
+          let* idx_rep, idx_term = arg_term scope span loc bound idx_arg in
+          if idx_rep <> RInt then
+            lower_error loc
+              (Printf.sprintf "cannot lower: `%s` compares an integer index" name)
+          else
+            let loop = fresh scope "auth_loop" in
+            let self = fresh scope "auth_self" in
+            let lst = fresh scope "auth_rows" in
+            let count = fresh scope "auth_count" in
+            let match_one head tail count_term =
+              with_prim scope span C.PUnConstrData [ head ] (fun head_pair ->
+                with_prim scope span C.PSndPair [ head_pair ] (fun head_fields ->
+                  with_prim scope span C.PHeadList [ head_fields ] (fun ref_data ->
+                    with_prim scope span C.PUnConstrData [ ref_data ] (fun ref_pair ->
+                      with_prim scope span C.PSndPair [ ref_pair ] (fun ref_fields ->
+                        with_prim scope span C.PHeadList [ ref_fields ] (fun txid_data ->
+                          with_prim scope span C.PTailList [ ref_fields ] (fun ref_rest ->
+                            with_prim scope span C.PHeadList [ ref_rest ] (fun idx_data ->
+                              with_prim scope span C.PUnBData [ txid_data ] (fun txid ->
+                                with_prim scope span C.PUnIData [ idx_data ] (fun idx ->
+                                  with_prim scope span C.PEqualsByteString
+                                    [ txid; txid_term ] (fun txid_ok ->
+                                    with_prim scope span C.PEq [ idx; idx_term ] (fun idx_ok ->
+                                      with_prim scope span C.PAdd
+                                        [ count_term; Builder.int span 1 ] (fun incr ->
+                                        let matched =
+                                          Builder.app span (C.TVar self)
+                                            [ tail; incr ]
+                                        in
+                                        let missed =
+                                          Builder.app span (C.TVar self)
+                                            [ tail; count_term ]
+                                        in
+                                        Ok
+                                          (Builder.if_ span txid_ok
+                                             (Builder.if_ span idx_ok matched missed)
+                                             missed))))))))))))))
+            in
+            let* body =
+              with_prim scope span C.PNullList [ Builder.var span lst ] (fun is_null ->
+                let* nonempty =
+                  with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
+                    with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
+                      match_one head tail (Builder.var span count)))
+                in
+                let* at_end =
+                  let* then_ = k bound in
+                  if_eq scope span RInt (Builder.var span count)
+                    (Builder.int span 1) ~then_
+                    ~else_:(fail_term mode span)
+                in
+                Ok (Builder.if_ span is_null at_end nonempty))
+            in
+            with_prim scope span C.PUnListData [ ins_term ] (fun converted ->
+              Ok
+                (Builder.let_ span loop
+                   (fix_app span (lambda self (lambda lst (lambda count body))))
+                   (Builder.app span (Builder.var span loop)
+                      [ converted; Builder.int span 0 ])))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs (inputs in, txid in, index in)"
+           name)
+
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
 let int_operand scope (span : Builder.span) (loc : Syntax.span) bound

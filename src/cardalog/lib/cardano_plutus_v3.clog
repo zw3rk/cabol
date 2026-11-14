@@ -620,6 +620,29 @@ spending_outref(spending_script(Ref, _), Ref).
 
 input_at_ref(tx_in_info(Ref, Out), Ref, Out).
 
+% G4 (lane 91): input outref equality with exactly-once, the FC04
+% authority check on the locked route. The primitive walks the inputs
+% list and counts the inputs spent at the authority outref, succeeding
+% iff exactly one matches — the same property the older route's
+% `minting_authority_input_spent` core enforces (a second occurrence
+% rejects). The `authority_spent/2` clause mirrors the older
+% `authority_spent("hex", idx)` spelling over the transaction context.
+:- predicate(input_authority_spent/3).
+:- argument(input_authority_spent/3, 1, list(tx_in_info), in).
+:- argument(input_authority_spent/3, 2, tx_out_id, in).
+:- argument(input_authority_spent/3, 3, integer, in).
+:- determinism(input_authority_spent/3, semidet).
+:- primitive(input_authority_spent/3, input_authority_spent).
+
+:- predicate(authority_spent/2).
+:- argument(authority_spent/2, 1, tx_out_id, in).
+:- argument(authority_spent/2, 2, integer, in).
+:- determinism(authority_spent/2, semidet).
+authority_spent(TxId, Idx) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    input_authority_spent(Ins, TxId, Idx).
+
 own_script_hash(Hash) :-
     context(Ctx),
     context_script_info(Ctx, Info),

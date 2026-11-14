@@ -7,7 +7,8 @@
    arithmetic. Signature checks stay absent (no locked relation needs
    them); hashes arrived with G5 (lane 91): the FC06 hashlock tests
    SHA-256 equality over byte strings. G1 (lane 91) unwraps a raw-bytes
-   redeemer: the FC02 hello message is tested as bytes. *)
+   redeemer: the FC02 hello message is tested as bytes. G4 (lane 91)
+   counts inputs at an authority outref: the FC04 one-shot mint. *)
 
 type builtin =
   | List_member
@@ -22,6 +23,7 @@ type builtin =
   | Bytes_is_empty
   | Sha256
   | Redeemer_as_bytes
+  | Input_authority_spent
 
 let to_string = function
   | List_member -> "list_member"
@@ -36,6 +38,7 @@ let to_string = function
   | Bytes_is_empty -> "bytes_is_empty"
   | Sha256 -> "sha256"
   | Redeemer_as_bytes -> "redeemer_as_bytes"
+  | Input_authority_spent -> "input_authority_spent"
 
 let doc = function
   | List_member ->
@@ -54,6 +57,8 @@ let doc = function
       "tests SHA-256 equality over byte strings: the bound preimage hashes and the digest compares equal"
   | Redeemer_as_bytes ->
       "unwraps a raw-bytes redeemer to its byte string (a Constr redeemer faults, as on the older route)"
+  | Input_authority_spent ->
+      "counts inputs at an authority outref and succeeds iff exactly one matches"
 
 let of_string = function
   | "list_member" -> Some List_member
@@ -68,9 +73,10 @@ let of_string = function
   | "bytes_is_empty" -> Some Bytes_is_empty
   | "sha256" -> Some Sha256
   | "redeemer_as_bytes" -> Some Redeemer_as_bytes
+  | "input_authority_spent" -> Some Input_authority_spent
   | _ -> None
 
 let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
     Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256;
-    Redeemer_as_bytes ]
+    Redeemer_as_bytes; Input_authority_spent ]

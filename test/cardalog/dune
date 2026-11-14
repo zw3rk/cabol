@@ -520,6 +520,21 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G4 (lane 91): locked input_authority_spent/3 accept/reject/fault at
+; default and -O1 through pinned pluc, with the enrolled FC04 port as
+; the older-route twin and refusal cells.
+(test
+ (name test_locked_authority)
+ (modules test_locked_authority)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog)
+ (action
+  (setenv CARDALOG_FC04_PORT
+    %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)

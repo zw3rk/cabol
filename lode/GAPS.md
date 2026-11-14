@@ -1,3 +1,22 @@
+## 2026-11-14 CardaLog FAM-1 G4 input-authority equality gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G4):** the locked schema gains
+  `input_authority_spent/3` (library primitive `input_authority_spent`):
+  (`list(tx_in_info)` in, `tx_out_id` in, `integer` in), `semidet`;
+  walks the inputs list bare, projects each TxOutRef (field 0) then TxId
+  bytes (field 0) and index (field 1), and succeeds iff exactly one input
+  matches — the same exactly-once property the older route's
+  `minting_authority_input_spent` core enforces (second occurrence
+  rejects; mismatch is the mode's ordinary failure; malformed inputs
+  fault in the unwrap builtins, as on the older route). The
+  `authority_spent/2` clause mirrors the older spelling over the
+  context. Cells in `test/cardalog/test_locked_authority.ml` (26/26:
+  locked accept/reject/fault at default and -O1 through pinned pluc,
+  UPLC embeds the authority bytes at both levels, enrolled FC04 port as
+  the older-route twin with identical verdicts, E3009/E3010/E3017 +
+  E3011 + E3103 refusals). Library fingerprint re-pinned
+  (c108dc560ec7415565a6b33907fa7575, independently md5-verified).
+
 ## 2026-11-14 CardaLog FAM-1 G3 tx_out_id literal gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G3):** `tx_out_id` joins the hex
