@@ -225,10 +225,16 @@ let dotted_equal (a : dotted) (b : dotted) =
        (fun x y -> String.equal (canon x) (canon y))
        a.segments b.segments
 
+(* Capability 7: Integer datum fields read as integers (the wire
+   shape is a plain integer, decoded exactly like PosixTime — both
+   are [F_int]). This enables integer datum comparisons
+   ([R.totalSum >= R.goal]) and Integer operands everywhere [F_int]
+   is accepted (deadlines, minimums, indices). *)
 let fspec_of_field_type : Ep_units.field_type -> (fspec, bool) result =
   function
   | Ep_units.F_scalar Ep_units.Bytes28 -> Ok F_bytes
   | Ep_units.F_scalar Ep_units.Int -> Ok F_int
+  | Ep_units.F_scalar Ep_units.Integer -> Ok F_int
   | Ep_units.F_subrange { lower; upper } -> Ok (F_sub (lower, upper))
   | _ -> Error false
 

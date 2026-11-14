@@ -1,0 +1,693 @@
+(* EP-PASCARD capability 7 — integer datum reads + comparisons
+   (FAM-1 parity row 7). Integer datum fields read as integers on the
+   locked surface now ([fspec_of_field_type] admits [Ep_units.Integer]
+   to [F_int]; the wire shape is a plain integer, decoded exactly
+   like PosixTime). This enables integer datum comparisons
+   ([R.totalSum >= R.goal], all six operators) and Integer operands
+   everywhere [F_int] is accepted (deadlines, minimums, indices). The
+   lowering is unchanged: datum integers bind through [expect_int]
+   and compare directly (Plutus integers are unbounded, so there is
+   no overflow rule to mirror).
+   CU-021 (cardano-foundation htlc) is the exemplar: its Guess arm is
+   dead by construction (the 56-zero placeholder const never matches
+   a 32-byte hash) while Withdraw is live on the strict bound over
+   the Integer expiration; the rewrite keeps the Integer nominal
+   (no PosixTime stand-in needed anymore) with preserved verdicts.
+   Route-dependent older rules, pinned (the cap-5/cap-6 precedents):
+   a bare datum comparison ([require Datum.totalSum >= Datum.goal])
+   is refused on the older route (PASC-P5-E010, resolve — only
+   [Context]-rooted requires exist there), so comparison legs are
+   one-directional loosening with no accepted program changing
+   verdict; flat value legs with datum minimums are refused too
+   (PASC-P5-E022, teaching walk), so the value-minimum twin is
+   case-shaped. CU-012 stays in the FAIL set: its Withdraw arm
+   needs the bare-comparison shape plus output-datum continuation
+   reads (capability 8).
+   Tests (cells, all through the pinned pluc under direnv):
+   + cmp_battery[_o1] — all six integer operators on datum Integer
+     fields accept/reject per the truth table (default, -O1).
+   + cmp_loosening — the older route refuses the bare-comparison
+     shape (PASC-P5-E010, pinned).
+   + valmin_agrees — datum-Integer minimum through the shared value
+     walk agrees on both routes (default, -O1), incl. Nope-accepts.
+   + exemplar — the enrolled CU-021 rewrite agrees with the verbatim
+     original on Guess/Withdraw redeemers across the closed/open
+     battery (default, -O1).
+   − refusals — mixed int/bytes and unknown datum fields stay
+     E008 on locked.
+*)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let repo_path rel = Filename.concat workspace_root rel
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None -> failwith "PASCARD_PUBLIC_CLI unset — run via @test/pascard/runtest"
+
+let cu021_path =
+  repo_path
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard"
+
+let contains hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+(* Compile [src] with the public CLI at [opt] ("" = default). Returns the
+   UPLC text on success, fails the test with the CLI diagnostics. *)
+let compile_cli ~label ~opt src =
+  let src_path = Filename.temp_file "ep_intdatum_src" ".pascard" in
+  let uplc_path = Filename.temp_file "ep_intdatum_uplc" ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let cmd =
+        Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
+          (if opt = "" then "" else "-O " ^ opt)
+          (Filename.quote src_path) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let log =
+        Fun.protect
+          ~finally:(fun () -> try ignore (Unix.close_process_in ic) with _ -> ())
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_channel buf ic 4096
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      if Sys.file_exists uplc_path then (
+        let uplc = read_file uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        uplc)
+      else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Refuse [src] at the public CLI; the stderr must carry [code]. *)
+let assert_cli_refuses ~label ~code src =
+  let src_path = Filename.temp_file "ep_intdatum_neg" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_intdatum_neg" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
+        (contains log ("[" ^ code ^ "]")))
+
+let run_pluc uplc_path arg =
+  assert_bool "pluc is required for int-datum cells"
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let out_path = Filename.temp_file "ep-intdatum-pluc" ".stdout" in
+  let err_path = Filename.temp_file "ep-intdatum-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      close_noerr out_fd;
+      close_noerr err_fd;
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let argv =
+        [| "pluc"; "--costs-stdout"; "--timeout"; "25"; uplc_path; "--arg"; arg |]
+      in
+      let pid = Unix.create_process "pluc" argv Unix.stdin out_fd err_fd in
+      close_noerr out_fd;
+      close_noerr err_fd;
+      let _, status = Unix.waitpid [] pid in
+      let code =
+        match status with
+        | Unix.WEXITED c -> c
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read_file out_path, read_file err_path))
+
+type verdict = Accept | Reject
+
+let classify label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains stdout "(con unit ())" then Accept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
+  else if contains blob "error term" || contains blob "Encountered error" then
+    Reject
+  else if contains blob "Type mismatch:" || contains blob "Evaluation error:" then
+    (* Machine fault: a malformed ledger shape fails closed on both
+       routes. *)
+    Reject
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let evaluate label uplc arg =
+  let uplc_path = Filename.temp_file "ep-intdatum-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
+let assert_verdict label expected actual =
+  let show = function Accept -> "accept" | Reject -> "reject" in
+  assert_equal ~msg:label ~printer:show expected actual
+
+(* ------------------------------------------------------------------ *)
+(* Subjects.                                                          *)
+(* ------------------------------------------------------------------ *)
+
+(* Locked comparison program over datum Integer fields (one per
+   operator). *)
+let locked_cmp_src op =
+  Printf.sprintf
+    {|program Cap7Cmp;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  C = record
+    totalSum: Integer;
+    goal: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: C;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as C;
+  require(R.totalSum %s R.goal);
+  accept
+end.|} op
+
+(* Older-route bare comparison: refused at resolve (PASC-P5-E010) —
+   only Context-rooted requires exist there. *)
+let twin_bare_cmp_src =
+  {|program BareCmp;
+params Context
+purpose spending
+type D record
+  totalSum: Integer;
+  goal: Integer;
+end;
+begin
+  require Datum.totalSum >= Datum.goal;
+  accept
+end.
+|}
+
+(* Locked value leg with a datum-Integer minimum in a Go/Nope case. *)
+let locked_valcase_src =
+  {|program Cap7ValMin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  M = record
+    beneficiary: PaymentKeyHash;
+    minimum: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: M;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as M;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, R.beneficiary, R.minimum));
+      accept;
+    constr 1:
+      accept;
+  end;
+end.|}
+
+(* Older-route value twin: the same Go/Nope case through the general
+   case-arm walk (flat value legs with datum minimums are refused,
+   PASC-P5-E022, teaching walk). *)
+let twin_valcase_src ben_hex =
+  Printf.sprintf
+    {|program CaseValMin;
+params Context
+purpose spending
+const cben: PaymentKeyHash = "%s";
+type D record
+  ben: PaymentKeyHash;
+  minimum: Integer;
+end;
+type Act = (Go, No);
+begin
+  case Context.Redeemer of
+  Go: begin
+    require Context.Tx.ValuePaidToAtLeast(Datum.ben, Datum.minimum);
+    accept
+  end;
+  No: begin
+    accept
+  end
+  end
+end.
+|} ben_hex
+
+(* Verbatim pre-rewrite CU-021 (older route): the item-4 twin for the
+   enrolled rewrite. *)
+let twin_cu021_src =
+  {|program CardanoFoundationTemplateHtlc;
+params Context
+purpose spending
+const secret: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+type HtlcDatum record
+  expiration: Integer;
+  owner: PaymentKeyHash;
+end;
+type HtlcAction = (Guess, Withdraw);
+begin
+  case Context.Redeemer of
+  Guess: begin
+    require Context.Redeemer.Sha256(secret);
+    accept
+  end;
+  Withdraw: begin
+    require Context.Validity.StartsAfter(Datum.expiration);
+    require Context.Tx.SignedBy(Datum.owner);
+    accept
+  end
+  end
+end.
+|}
+
+let neg_shell cond =
+  Printf.sprintf
+    {|program IntNeg;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(%s);
+  accept
+end.|} cond
+
+(* ------------------------------------------------------------------ *)
+(* Context battery.                                                   *)
+(* ------------------------------------------------------------------ *)
+
+(* Render Data the way pluc parses an applied constant (old syntax:
+   Constr/I/B/List/Map — see scripts/cost/contexts.py render_arg). *)
+let rec render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (render_data k) (render_data v))
+              pairs))
+
+let arg_of_data d = Printf.sprintf "(con data (%s))" (render_data d)
+
+(* Replace the Spending Just-datum payload wholesale. *)
+let set_datum (d : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; si ]) -> (
+      match si with
+      | U.Constr (si_tag, [ outref; maybe ]) -> (
+          match maybe with
+          | U.Constr (just_tag, [ _ ]) ->
+              let si' =
+                U.Constr (si_tag, [ outref; U.Constr (just_tag, [ d ]) ])
+              in
+              U.Constr (sc_tag, [ txinfo; redeemer; si' ])
+          | _ -> assert_failure "scriptinfo datum is not a Just payload")
+      | _ -> assert_failure "scriptinfo is not Constr [outref; datum]")
+  | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+
+(* REAL Plutus V3 interval with a controlled finite lower bound (see
+   test_ep_starts_after.ml). *)
+let test_interval ~lower ~closed =
+  let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+  let closure c = U.Constr (Z.of_int (if c then 1 else 0), []) in
+  let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+  let upper = bound (finite_ext (lower + 1_000_000)) (closure false) in
+  U.Constr (Z.zero, [ bound (finite_ext lower) (closure closed); upper ])
+
+(* Replace TxInfo field 7 (valid range) wholesale. *)
+let set_valid_range (iv : U.data) (ctx : U.data) : U.data =
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) -> (
+          let rec replace_at index value = function
+            | [] -> None
+            | _ :: rest when index = 0 -> Some (value :: rest)
+            | head :: rest -> (
+                match replace_at (index - 1) value rest with
+                | None -> None
+                | Some rest -> Some (head :: rest))
+          in
+          match replace_at 7 iv fields with
+          | None -> assert_failure "TxInfo has no field 7"
+          | Some fields ->
+              U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest))
+      | _ -> assert_failure "txinfo is not a Constr")
+  | _ -> assert_failure "context is not a Constr"
+
+(* + all six integer operators on datum Integer fields, default. *)
+let cmp_ops =
+  [
+    (">=", fun total goal -> total >= goal);
+    (">", fun total goal -> total > goal);
+    ("<=", fun total goal -> total <= goal);
+    ("<", fun total goal -> total < goal);
+    ("=", fun total goal -> total = goal);
+    ("<>", fun total goal -> total <> goal);
+  ]
+
+let cmp_pairs = [ (50, 40); (40, 40); (30, 40) ]
+
+let cmp_base total goal =
+  let datum =
+    U.Constr (Z.zero, [ U.I (Z.of_int total); U.I (Z.of_int goal) ])
+  in
+  set_datum datum
+    (Fx.to_script_context_data
+       (Fx.Spending
+          {
+            Fx.tx_id = "cap7-cmp";
+            out_index = 0;
+            redeemer_int = 0;
+            deadline_posix_ms = 0;
+            lovelace_have = 100;
+            lovelace_need = 0;
+            datum_beneficiary = "ben";
+          }))
+
+let run_cmp_battery ~label ~opt =
+  List.iter
+    (fun (op, pred) ->
+      let uplc =
+        compile_cli ~label:("locked cmp " ^ op) ~opt (locked_cmp_src op)
+      in
+      List.iter
+        (fun (total, goal) ->
+          let want = if pred total goal then Accept else Reject in
+          let name =
+            Printf.sprintf "%s/%d/%d" op total goal
+          in
+          let arg = arg_of_data (cmp_base total goal) in
+          assert_verdict (label ^ "/" ^ name) want
+            (evaluate (label ^ "/" ^ name) uplc arg))
+        cmp_pairs)
+    cmp_ops
+
+let test_cmp_battery _ = run_cmp_battery ~label:"cmp-default" ~opt:""
+
+let test_cmp_battery_o1 _ = run_cmp_battery ~label:"cmp-O1" ~opt:"1"
+
+(* + bare-comparison loosening: the older route refuses the shape at
+   resolve (PASC-P5-E010) — only Context-rooted requires exist
+   there. *)
+let test_cmp_loosening _ =
+  assert_cli_refuses ~label:"older bare datum comparison" ~code:"PASC-P5-E010"
+    twin_bare_cmp_src
+
+(* + datum-Integer minimum through the shared value walk agrees on
+   both routes (default, -O1). The vesting-shaped fixture datum
+   (Constr 0 [B beneficiary; I deadline]) doubles as the minimum:
+   the record reads positionally. *)
+let ben28 = String.make 28 'v'
+
+let val_base ~paid ~minimum =
+  Fx.to_script_context_data ~signatories:[] ~output_addrs:[ (ben28, paid) ]
+    (Fx.Spending
+       {
+         Fx.tx_id = "cap7-valmin";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = minimum;
+         lovelace_have = paid;
+         lovelace_need = 0;
+         datum_beneficiary = ben28;
+       })
+
+let test_valmin_agrees _ =
+  let go = U.Constr (Z.zero, []) in
+  let nope = U.Constr (Z.of_int 1, []) in
+  let run_all ~label =
+    let locked = compile_cli ~label:("locked valmin " ^ label) ~opt:"" locked_valcase_src in
+    let twin =
+      compile_cli ~label:("older valmin twin " ^ label)
+        ~opt:""
+        (twin_valcase_src
+           "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    in
+    let locked1 =
+      compile_cli ~label:("locked valmin -O1 " ^ label) ~opt:"1" locked_valcase_src
+    in
+    let twin1 =
+      compile_cli ~label:("older valmin twin -O1 " ^ label)
+        ~opt:"1"
+        (twin_valcase_src
+           "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    in
+    let with_redeemer redeemer ctx =
+      match ctx with
+      | U.Constr (sc_tag, [ txinfo; _; si ]) ->
+          U.Constr (sc_tag, [ txinfo; redeemer; si ])
+      | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+    in
+    List.iter
+      (fun (name, paid, minimum, redeemer, want) ->
+        let arg =
+          arg_of_data (with_redeemer redeemer (val_base ~paid ~minimum))
+        in
+        assert_verdict ("locked-valmin/" ^ name) want
+          (evaluate ("locked-valmin/" ^ name) locked arg);
+        assert_verdict ("twin-valmin/" ^ name) want
+          (evaluate ("twin-valmin/" ^ name) twin arg);
+        assert_verdict ("locked-valmin-O1/" ^ name) want
+          (evaluate ("locked-valmin-O1/" ^ name) locked1 arg);
+        assert_verdict ("twin-valmin-O1/" ^ name) want
+          (evaluate ("twin-valmin-O1/" ^ name) twin1 arg))
+      [
+        ("exact-accept", 40, 40, go, Accept);
+        ("over-accept", 100, 40, go, Accept);
+        ("under-reject", 39, 40, go, Reject);
+        ("nope-accepts", 0, 40, nope, Accept);
+        ( "bare-bytes-reject", 40, 40,
+          U.B (Bytes.of_string "secret"),
+          Reject );
+        ("int-reject", 40, 40, U.I Z.zero, Reject);
+      ]
+  in
+  run_all ~label:""
+
+(* R enrolled CU-021 rewrite agrees with the verbatim original. *)
+let owner28 = String.make 28 'w'
+
+let cu021_datum =
+  U.Constr (Z.zero, [ U.I (Z.of_int 1000); U.B (Bytes.of_string owner28) ])
+
+let htlc_ctx ~range ~signatories ~redeemer =
+  let base =
+    Fx.to_script_context_data ~signatories
+      (Fx.Spending
+         {
+           Fx.tx_id = "cap7-cu021";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 100;
+           lovelace_need = 0;
+           datum_beneficiary = "ben";
+         })
+  in
+  match set_datum cu021_datum (set_valid_range range base) with
+  | U.Constr (sc_tag, [ txinfo; _; si ]) ->
+      U.Constr (sc_tag, [ txinfo; redeemer; si ])
+  | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+
+let test_exemplar _ =
+  let locked_src = read_file cu021_path in
+  let locked = compile_cli ~label:"enrolled CU-021" ~opt:"" locked_src in
+  let twin = compile_cli ~label:"CU-021 original" ~opt:"" twin_cu021_src in
+  let locked1 = compile_cli ~label:"enrolled CU-021 -O1" ~opt:"1" locked_src in
+  let twin1 = compile_cli ~label:"CU-021 original -O1" ~opt:"1" twin_cu021_src in
+  let guess_empty = U.Constr (Z.zero, []) in
+  let guess_payload = U.Constr (Z.zero, [ U.B (Bytes.of_string "secret") ]) in
+  let withdraw = U.Constr (Z.of_int 1, []) in
+  List.iter
+    (fun (name, range, signatories, redeemer, want) ->
+      let arg = arg_of_data (htlc_ctx ~range ~signatories ~redeemer) in
+      assert_verdict ("locked-cu021/" ^ name) want
+        (evaluate ("locked-cu021/" ^ name) locked arg);
+      assert_verdict ("twin-cu021/" ^ name) want
+        (evaluate ("twin-cu021/" ^ name) twin arg);
+      assert_verdict ("locked-cu021-O1/" ^ name) want
+        (evaluate ("locked-cu021-O1/" ^ name) locked1 arg);
+      assert_verdict ("twin-cu021-O1/" ^ name) want
+        (evaluate ("twin-cu021-O1/" ^ name) twin1 arg))
+    [
+      (* Guess arm: dead by construction on both. *)
+      ( "guess-empty",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        guess_empty,
+        Reject );
+      ( "guess-payload",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        guess_payload,
+        Reject );
+      (* Withdraw arm: strict bound over the Integer expiration. *)
+      ( "withdraw-accepts",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        withdraw,
+        Accept );
+      ( "withdraw-at-rejects",
+        test_interval ~lower:1000 ~closed:true,
+        [ owner28 ],
+        withdraw,
+        Reject );
+      ( "withdraw-open-at-rejects",
+        test_interval ~lower:999 ~closed:false,
+        [ owner28 ],
+        withdraw,
+        Reject );
+      ( "withdraw-open-above-accepts",
+        test_interval ~lower:1000 ~closed:false,
+        [ owner28 ],
+        withdraw,
+        Accept );
+      ( "withdraw-unsigned-rejects",
+        test_interval ~lower:1001 ~closed:true,
+        [],
+        withdraw,
+        Reject );
+      (* Dispatch rejects non-Constr redeemers on both. *)
+      ( "bare-bytes-rejects",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        U.B (Bytes.of_string "secret"),
+        Reject );
+      ( "int-rejects",
+        test_interval ~lower:1001 ~closed:true,
+        [ owner28 ],
+        U.I Z.zero,
+        Reject );
+    ]
+
+(* − located checker refusals, no artifact: mixed int/bytes, unknown
+   datum fields, and Data-typed datum fields (the remaining unreadable
+   kind) stay E008. *)
+let test_refusals _ =
+  assert_cli_refuses ~label:"integer versus bytes" ~code:"PASC-EP-E008"
+    (neg_shell "40 = 'x'");
+  assert_cli_refuses ~label:"unknown datum field" ~code:"PASC-EP-E008"
+    {|program IntNeg2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as D;
+  require(R.missing = 40);
+  accept
+end.|};
+  assert_cli_refuses ~label:"data-typed datum field" ~code:"PASC-EP-E008"
+    {|program IntNeg3;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    payload: Data;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as D;
+  require(R.payload = R.payload);
+  accept
+end.|}
+
+let suite =
+  "ep-int-datum"
+  >::: [
+         "all six integer operators on datum Integers" >:: test_cmp_battery;
+         "comparison battery agrees at -O1" >:: test_cmp_battery_o1;
+         "bare datum comparison refused on the older route (E010)"
+         >:: test_cmp_loosening;
+         "datum-Integer minimum agrees on both routes (default, -O1)"
+         >:: test_valmin_agrees;
+         "enrolled CU-021 rewrite agrees with the verbatim original"
+         >:: test_exemplar;
+         "checker refusals (E008 locked)" >:: test_refusals;
+       ]
+
+let () = run_test_tt_main suite

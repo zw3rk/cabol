@@ -50,27 +50,47 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: w1-cu-021-pascard
-    reviewer: queued *)
+    reviewer: queued
+
+    r2 locked-surface rewrite (lane 88, capability 7): the body is the
+    locked spelling of the same checks — case dispatch on Guess/Withdraw
+    in source constructor order (constr 0/1), the placeholder-const
+    Sha256 Guess leg (dead as instantiated, fail-closed), and the
+    Withdraw StartsAfter + SignedBy legs over the SpendingScript-cast
+    datum. The datum expiration stays typed Integer (capability 7
+    makes Integer datum fields readable); verdicts preserved. *)
 
 program CardanoFoundationTemplateHtlc;
-params Context
-purpose spending
-const secret: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type HtlcDatum record
-  expiration: Integer;
-  owner: PaymentKeyHash;
-end;
-type HtlcAction = (Guess, Withdraw);
-begin
-  case Context.Redeemer of
-  Guess: begin
-    require Context.Redeemer.Sha256(secret);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  secret: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+type
+  HtlcDatum = record
+    expiration: Integer;
+    owner: PaymentKeyHash;
   end;
-  Withdraw: begin
-    require Context.Validity.StartsAfter(Datum.expiration);
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  Htlc: HtlcDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Htlc :=
+    Spend.Datum as HtlcDatum;
+
+  case ctx.Redeemer of
+    constr 0:
+      require(Sha256(ctx.TxInfo, secret));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, Htlc.expiration));
+      require(SignedBy(ctx.TxInfo, Htlc.owner));
+      accept;
+  end;
 end.
