@@ -1,6 +1,22 @@
-% W6-052 / W8-004 vault S2 fixture-residual (vector paid fold).
-% Stamped [FIXTURE-RESIDUAL] by the parsed MODE directive below; a comment
-% can no longer select the stamp (adversarial review S4).
-% Vector paid fold only: the tabular dialect is retired (KARD-E1008).
-MODE FIXTURE-RESIDUAL
-PAID-TO "ben" >= 40
+/ W6-052 / W8-004 vault S2 fixture-residual — locked Karda module form.
+/ (Lane 90 r2 item 4 translation of the retired vector program.)
+/
+/ The retired program was a vector paid fold over one leg:
+/
+/   PAID-TO "ben" >= 40
+/
+/ The locked form sums the lovelace of exactly the outputs whose
+/ payment credential is "ben" (bytewise, as the retired fold did) and
+/ compares once. Verdicts agree with the retired route on every
+/ ledger-shaped context (default and -O1); the retired source is kept
+/ in git history for the twin.
+imports:`PlutusV3;
+fixtureLogic:{[ctx]
+  paid_lovelace: ctx`tx[`outputs;`paid_to("ben")];
+  ok: paid_lovelace >= 40;
+  require["vault fixture residual"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[fixtureLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
