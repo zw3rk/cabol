@@ -968,6 +968,118 @@ let r6_n1_not =
     (r6_n1_prelude
     ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(h(100)).\n")
 
+(* Lane 94 r6 F9 target pins: 16-output plain and multi-asset contexts.
+   Contexts are generated (distinct payees, ada 5+i, multi adds one
+   policy with three tokens 1/2/3): plain16 = 16 rows, multi16 = 64
+   rows. Exact count/sum pins below; plain64 (64 rows, ~6G cpu, over
+   the 25s pluc cap) stays an artifact pin in the growth table. *)
+let r6_key i =
+  let byte = Printf.sprintf "%02x" (0xa0 + i) in
+  String.concat "" (List.init 28 (fun _ -> byte))
+
+let r6_txid = String.concat "" (List.init 32 (fun _ -> "01"))
+
+let r6_value_plain ada =
+  "Map [(B #, Map [(B #, I " ^ string_of_int ada ^ ")])]"
+
+let r6_value_multi ada =
+  "Map [(B #, Map [(B #, I " ^ string_of_int ada ^ ")]), (B #"
+  ^ String.concat "" (List.init 28 (fun _ -> "aa"))
+  ^ ", Map [(B #"
+  ^ String.concat "" (List.init 32 (fun _ -> "bb"))
+  ^ ", I 1), (B #616161, I 2), (B #626262, I 3)])]"
+
+let r6_output_cred cred value =
+  "Constr 0 [Constr 0 [" ^ cred ^ ", Constr 1 []], " ^ value
+  ^ ", Constr 0 [], Constr 1 []]"
+
+let r6_output key ada multi =
+  r6_output_cred ("Constr 0 [B #" ^ key ^ "]")
+    (if multi then r6_value_multi ada else r6_value_plain ada)
+
+let r6_input idx output =
+  "Constr 0 [Constr 0 [B #" ^ r6_txid ^ ", I " ^ string_of_int idx ^ "], "
+  ^ output ^ "]"
+
+let r6_ctx_tail =
+  "], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], \
+   Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], \
+   B #7474747474747474747474747474747474747474747474747474747474747474, Map [], \
+   List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], \
+   Constr 1 []]]))"
+
+let r6_ctx outputs =
+  let inputs = List.mapi r6_input outputs in
+  "(con data (Constr 0 [Constr 0 [List [" ^ String.concat ", " inputs
+  ^ "], List [], List [" ^ String.concat ", " outputs ^ r6_ctx_tail
+
+let r6_plain16 =
+  List.init 16 (fun i -> r6_output (r6_key i) (5 + i) false)
+
+let r6_multi16 =
+  List.init 16 (fun i -> r6_output (r6_key i) (5 + i) true)
+
+let ctx_r6_plain16 = r6_ctx r6_plain16
+
+let ctx_r6_multi16 = r6_ctx r6_multi16
+
+let r6_dup_output = r6_output (String.concat "" (List.init 28 (fun _ -> "aa"))) 5 false
+
+let ctx_r6_dup2 = r6_ctx [ r6_dup_output; r6_dup_output ]
+
+let ctx_r6_malcred =
+  r6_ctx
+    [ r6_output_cred "Constr 0 [I 5]" (r6_value_plain 5);
+      r6_output (String.concat "" (List.init 28 (fun _ -> "bb"))) 7 false ]
+
+let r6_f9_val_count16 =
+  probe_module "r6_f9_val_count16"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output_value(_, _, _, _), N), N >= 16, N <= 16.\n")
+
+let r6_f9_val_count64 =
+  probe_module "r6_f9_val_count64"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output_value(_, _, _, _), N), N >= 64, N <= 64.\n")
+
+let r6_f9_out_count16 =
+  probe_module "r6_f9_out_count16"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output(_, _), N), N >= 16, N <= 16.\n")
+
+let r6_f9_out_count64 =
+  probe_module "r6_f9_out_count64"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output(_, _), N), N >= 16, N <= 16.\n")
+
+let r6_f9_val_sum200 =
+  probe_module "r6_f9_val_sum200"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      sum(tx_output_value(_, _, _, Q), Q, N), N >= 200, N <= 200.\n")
+
+let r6_f9_val_sum296 =
+  probe_module "r6_f9_val_sum296"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      sum(tx_output_value(_, _, _, Q), Q, N), N >= 296, N <= 296.\n")
+
+(* B3: two byte-identical outputs collapse (1, not 2). *)
+let r6_dup_exact1 =
+  probe_module "r6_dup_exact1"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output_value(_, _, _, _), N), N >= 1, N <= 1.\n")
+
+let r6_dup_rej2 =
+  probe_module "r6_dup_rej2"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output_value(_, _, _, _), N), N >= 2.\n")
+
+(* N6: `Constr 0 [I 5]` as a pubkey credential faults on HEAD (fail-closed)
+   where BASE skips the row. Ledger-unreachable shape; pinned as Reject. *)
+let r6_malcred_count =
+  probe_module "r6_malcred_count"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output_value(_, _, _, _), N), N >= 1.\n")
+
 let ctx_r5_script_first =
   "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
 
@@ -1273,4 +1385,22 @@ let () =
              ("r6/n1_not_lit/ada_first") >:: (fun _ ->
                run_cell_raw "r6_n1_not-r5_ada_first" r6_n1_not ctx_r5_ada_first Reject);
              ("r6/n1_not_lit/ada_only") >:: (fun _ ->
-               run_cell_raw "r6_n1_not-r5_ada_only" r6_n1_not ctx_r5_ada_only Accept); ]))
+               run_cell_raw "r6_n1_not-r5_ada_only" r6_n1_not ctx_r5_ada_only Accept);
+             ("r6/f9_val_count/plain16") >:: (fun _ ->
+               run_cell_raw "r6_f9_val_count-plain16" r6_f9_val_count16 ctx_r6_plain16 Accept);
+             ("r6/f9_val_count/multi16") >:: (fun _ ->
+               run_cell_raw "r6_f9_val_count-multi16" r6_f9_val_count64 ctx_r6_multi16 Accept);
+             ("r6/f9_out_count/plain16") >:: (fun _ ->
+               run_cell_raw "r6_f9_out_count-plain16" r6_f9_out_count16 ctx_r6_plain16 Accept);
+             ("r6/f9_out_count/multi16") >:: (fun _ ->
+               run_cell_raw "r6_f9_out_count-multi16" r6_f9_out_count64 ctx_r6_multi16 Accept);
+             ("r6/f9_val_sum/plain16") >:: (fun _ ->
+               run_cell_raw "r6_f9_val_sum-plain16" r6_f9_val_sum200 ctx_r6_plain16 Accept);
+             ("r6/f9_val_sum/multi16") >:: (fun _ ->
+               run_cell_raw "r6_f9_val_sum-multi16" r6_f9_val_sum296 ctx_r6_multi16 Accept);
+             ("r6/dup/exact1") >:: (fun _ ->
+               run_cell_raw "r6_dup-exact1" r6_dup_exact1 ctx_r6_dup2 Accept);
+             ("r6/dup/rej2") >:: (fun _ ->
+               run_cell_raw "r6_dup-rej2" r6_dup_rej2 ctx_r6_dup2 Reject);
+             ("r6/malcred/count") >:: (fun _ ->
+               run_cell_raw "r6_malcred-count" r6_malcred_count ctx_r6_malcred Reject); ]))
