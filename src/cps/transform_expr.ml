@@ -1491,8 +1491,227 @@ type operand_decl =
   | D_fault_field_not_found of string
   | D_fault_unresolved of string
 
+(** Lane 95 r3 B2: a REDEFINES alias of the datum group. A read
+    whose LINKAGE path traverses such an alias (bare, qualified, or
+    multi-qualified — the path carries the alias segment in every
+    spelling) is rewritten to the datum group itself when the alias
+    layout is identical, so the read lowers, classifies, and evaluates
+    exactly like a read through the base group (a reader: Nothing
+    rejects named, a well-formed Just accepts — the BASE verdict).
+    When the layouts differ the read is refused with a located error:
+    the generic REDEFINES storage semantics would apply the alias
+    picture to the base storage and fault (or misread) on one side,
+    so such a declaration is self-contradictory.
+
+    Layout identity is structural, never nominal: the two groups must
+    have the same DataDescription children in order (FILLERs occupy
+    positions, so they count; 88 conditions do not decode and are
+    ignored), each pair with the same picture, usage, OCCURS shape,
+    FIELD-INDEX, MAP-OF, TAG, declared type, REDEFINES target, and
+    optional flag, recursively. Names are excluded on purpose: the
+    alias renames the group and its children by design. Level numbers
+    and LINKAGE VALUEs never reach a binding, so they are excluded
+    too. Only aliases of the datum group ([pieces.datum]) are
+    rewritten or refused — every other path is returned unchanged, so
+    programs without such a declaration (the whole tracked corpus)
+    resolve exactly as before. No fresh names are allocated, so
+    check-only pre-passes stay renumber-free. *)
+let datum_layout_sig (d : data_description) : string =
+  let usage_sig = function
+    | Display -> "Display"
+    | Comp5 -> "Comp5"
+    | Binary -> "Binary"
+    | Data -> "Data"
+    | OctetVector -> "OctetVector"
+    | ComputationalX -> "ComputationalX"
+    | Blockchain PKH -> "PKH"
+    | Blockchain PolicyId -> "PolicyId"
+    | Blockchain TxHash -> "TxHash"
+    | Blockchain ScriptHash -> "ScriptHash"
+    | Blockchain AssetName -> "AssetName"
+    | Blockchain DatumHash -> "DatumHash"
+    | Blockchain Lovelace -> "Lovelace"
+    | Blockchain TokenAmount -> "TokenAmount"
+    | Blockchain Timestamp -> "Timestamp"
+    | Blockchain Slot -> "Slot"
+    | Blockchain Epoch -> "Epoch"
+    | Blockchain Bps -> "Bps"
+    | Blockchain StakeCredential -> "StakeCredential"
+    | Blockchain RewardAddress -> "RewardAddress"
+  in
+  let map_sig m =
+    let t = function
+      | MapBytestring -> "b"
+      | MapInteger -> "i"
+      | MapData -> "d"
+    in
+    t m.key_type ^ ">" ^ t m.value_type
+  in
+  let tag_sig = function
+    | TagNumber n -> "N" ^ string_of_int n
+    | TagPurpose Spending -> "Spending"
+    | TagPurpose Minting -> "Minting"
+    | TagPurpose Certifying -> "Certifying"
+    | TagPurpose Rewarding -> "Rewarding"
+    | TagPurpose Voting -> "Voting"
+    | TagPurpose Proposing -> "Proposing"
+  in
+  let decl_type_sig = function
+    | DtInteger -> "DtInteger"
+    | DtPosixTime -> "DtPosixTime"
+    | DtPosixTimeRange -> "DtPosixTimeRange"
+    | DtByteString -> "DtByteString"
+    | DtPaymentKeyHash -> "DtPaymentKeyHash"
+  in
+  let rec sig_of ~top (d : data_description) =
+    let kids =
+      List.filter_map
+        (fun e ->
+          match e.node with
+          | DataDescription c -> Some (sig_of ~top:false c)
+          | ConditionName _ -> None)
+        d.subordinates
+    in
+    (* The top-level REDEFINES clause is the alias linkage itself —
+       excluded from the comparison (an alias always carries one, the
+       base never does). Nested REDEFINES targets are layout: the
+       same target decodes the same storage on both sides. *)
+    let redefines_sig =
+      if top then "-"
+      else
+        (match d.redefines with
+         | None -> "-"
+         | Some r -> "R" ^ String.uppercase_ascii r)
+    in
+    Printf.sprintf "%s|%s|%s|%b|%b|%s|%s|%s|%s|%s|[%s]"
+      (match d.picture with None -> "-" | Some p -> p)
+      (match d.usage with None -> "-" | Some u -> usage_sig u)
+      (match d.occurs with None -> "-" | Some (n, _) -> "O" ^ string_of_int n)
+      d.occurs_dynamic d.optional_item
+      (match d.map_of with None -> "-" | Some m -> map_sig m)
+      (match d.tag with None -> "-" | Some (t, _) -> tag_sig t)
+      (match d.declared_type with None -> "-" | Some t -> decl_type_sig t)
+      redefines_sig
+      (match d.field_index with None -> "-" | Some i -> "F" ^ string_of_int i)
+      (String.concat ";" kids)
+  in
+  sig_of ~top:true d
+
+let datum_layout_equal alias_desc base_desc =
+  datum_layout_sig alias_desc = datum_layout_sig base_desc
+
+(** The DataDescription children of a group in declared order
+    (FILLERs included — they occupy Constr positions; 88 conditions
+    do not decode and are excluded). *)
+let data_desc_children (d : data_description) =
+  List.filter_map
+    (fun e ->
+      match e.node with
+      | DataDescription c -> Some c
+      | ConditionName _ -> None)
+    d.subordinates
+
+(** Positionally map an alias sub-path onto the base group: the [j]-th
+    DataDescription child of the alias corresponds to the [j]-th child
+    of the base. Layout identity (checked first) guarantees the
+    indices exist. Returns [None] when the path does not resolve under
+    the alias after all, in which case the caller keeps the original
+    result rather than raising a spurious refusal. *)
+let rec map_alias_subpath
+    (alias_kids : data_description list)
+    (base_kids : data_description list) segs =
+  match segs with
+  | [] -> Some []
+  | seg :: rest -> (
+      let rec find j = function
+        | [] -> None
+        | ((k : data_description) :: tail) ->
+            if same_ident k.name seg then Some (j, k)
+            else find (j + 1) tail
+      in
+      match find 0 alias_kids with
+      | None -> None
+      | Some (j, alias_kid) -> (
+          match List.nth_opt base_kids j with
+          | None -> None
+          | Some base_kid -> (
+              match
+                map_alias_subpath
+                  (data_desc_children alias_kid)
+                  (data_desc_children base_kid)
+                  rest
+              with
+              | None -> None
+              | Some tail -> Some (base_kid.name :: tail))))
+
+let rewrite_datum_alias_result ctx _op
+    (result : Field_resolver.resolution_result) :
+    Field_resolver.resolution_result =
+  match ctx.linkage_pieces.datum with
+  | None -> result
+  | Some datum -> (
+      let records = ctx.linkage_records in
+      let record_entries name =
+        List.find_map
+          (fun (n, _, entries) ->
+            if same_ident n name then Some entries else None)
+          records
+      in
+      let rec walk entries segs =
+        match segs with
+        | [] -> `NoAlias
+        | seg :: rest -> (
+            let child =
+              List.find_map
+                (fun e ->
+                  match e.node with
+                  | DataDescription d when same_ident d.name seg -> Some d
+                  | _ -> None)
+                entries
+            in
+            match child with
+            | None -> `NoAlias
+            | Some d -> (
+                match d.redefines with
+                | Some t when same_ident t datum -> `Alias (d, rest)
+                | _ -> walk d.subordinates rest))
+      in
+      match record_entries result.param_name with
+      | None -> result
+      | Some entries0 -> (
+          match walk entries0 result.field_path with
+          | `NoAlias -> result
+          | `Alias (alias_desc, rest) -> (
+              match
+                List.find_opt
+                  (fun (d : data_description) -> same_ident d.name datum)
+                  (Cabol_common.Linkage_role.si_child_descs records
+                     ctx.linkage_pieces)
+              with
+              | None -> result
+              | Some base_desc ->
+                  if not (datum_layout_equal alias_desc base_desc) then
+                    Error.raise_located !Utils.current_stmt_loc
+                      (Printf.sprintf
+                         "error: REDEFINES alias %s of datum group %s has a \
+                          different layout, so reads through it are refused: \
+                          declare the alias with the same layout as %s to \
+                          read the datum through it"
+                         alias_desc.name datum datum)
+                  else
+                    (match
+                       map_alias_subpath
+                         (data_desc_children alias_desc)
+                         (data_desc_children base_desc)
+                         rest
+                     with
+                    | None -> result
+                    | Some base_sub ->
+                        { param_name = datum; field_path = base_sub }))))
+
 let resolve_operand_decl ctx op =
-  match op with
+  let raw =
+    match op with
   | Cabol_common.Ast.OpIdentifier id -> D_bare (resolve_bare_decl ctx id)
   | Cabol_common.Ast.OpQualified (field, record)
     when cbl77_single_data_declaration ctx field -> (
@@ -1584,6 +1803,18 @@ let resolve_operand_decl ctx op =
                   (field ^ " OF " ^ String.concat " OF " records)
               else D_bare (resolve_bare_decl ctx field)))
   | _ -> D_bare R_unknown
+  in
+  (* Lane 95 r3 B2: a read through a REDEFINES alias of the datum
+     group resolves to the datum group itself (identical layout) or
+     is refused (differing layout) — for the term, the kind, and the
+     classifier alike, since all three consume this shared
+     resolution. *)
+  (match raw with
+   | D_bare (R_linkage result) ->
+       D_bare (R_linkage (rewrite_datum_alias_result ctx op result))
+   | D_linkage_qual result ->
+       D_linkage_qual (rewrite_datum_alias_result ctx op result)
+   | _ -> raw)
 
 (** The kind of a bare-name read, WITHOUT building a term (no fresh
     variables, so check-only pre-passes never renumber later UPLC).

@@ -1094,6 +1094,133 @@ let test_v3_preamble_spending_redefines_datum _ =
            [ tx_out_ref; constr 2 [] ]))
     levels
 
+(** Lane 95 r3 B2: a read through a REDEFINES alias whose layout is
+    identical to the datum group's (same children, same pictures —
+    names differ by design) resolves to the datum group itself, so it
+    lowers, classifies, and evaluates exactly like a read through the
+    base group: Nothing rejects named (reader path), a well-formed
+    Just accepts (the BASE verdict — HEAD used to fault with
+    [unIData] on the Maybe). A layout-differing alias is refused at
+    compile time with a located error instead. *)
+let spending_redefines_alias_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-ALIAS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF A-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-ALIAS.
+|}
+
+let spending_redefines_alias_differs_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-ALIAS-DIFFERS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC X(3).
+
+PROCEDURE DIVISION.
+MAIN.
+    IF A-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-ALIAS-DIFFERS.
+|}
+
+let test_v3_preamble_spending_redefines_alias _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_redefines_alias_source spending
+      in
+      assert_reject_check spending artifact "redefines alias Nothing"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]);
+      assert_reject spending artifact "redefines alias wrong Maybe tag"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr 2 [] ]))
+    levels
+
+let test_v3_preamble_spending_redefines_alias_differs _ =
+  (match
+     Cabol_parser.Parse.parse_string ~filename:"s02a_spending.cabol"
+       spending_redefines_alias_differs_source
+   with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program -> (
+      try
+        ignore
+          (Cabol_cps.Transform.transform_program_with_locations
+             ~optimization:None program);
+        assert_failure
+          "redefines alias with a different layout must be refused"
+      with
+      | Cabol_cps.Transform_error.Error
+          (Cabol_cps.Transform_error.Located (Some loc, msg)) -> (
+          let prefix = "error: REDEFINES alias FIELD-ALT" in
+          if
+            String.length msg < String.length prefix
+            || String.sub msg 0 (String.length prefix) <> prefix
+          then
+            assert_failure
+              (Printf.sprintf
+                 "redefines alias refusal must name the alias, got: %s" msg);
+          if loc.Cabol_common.Ast.line_start <= 0 then
+            assert_failure "redefines alias refusal must be located")
+      | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            (Printf.sprintf
+               "redefines alias refusal must be located, got: %s"
+               (Cabol_cps.Transform_error.to_string err))))
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -1116,6 +1243,10 @@ let suite =
     "spending datum through qualified and root paths reads" >::
       test_v3_preamble_spending_qualified_reads;
     "spending datum role skips REDEFINES aliases" >::
-      test_v3_preamble_spending_redefines_datum ]
+      test_v3_preamble_spending_redefines_datum;
+    "spending datum REDEFINES alias with identical layout reads" >::
+      test_v3_preamble_spending_redefines_alias;
+    "spending datum REDEFINES alias with different layout refused" >::
+      test_v3_preamble_spending_redefines_alias_differs ]
 
 let () = run_test_tt_main suite
