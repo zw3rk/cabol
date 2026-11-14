@@ -938,8 +938,14 @@ and enum_call_clauses scope (span : Builder.span)
   match clauses with
   | [] -> Ok seen
   | [ clause ] ->
+      (* F6: a failing test after a single-clause helper must skip the
+         current derivation, not erase every derivation counted so far:
+         lower the goals after the call under the threaded state (as the
+         multi-clause arm repoints per alternative), so a miss yields the
+         current seen-set and the enclosing walk continues with it. *)
       let alt_leaf bound' seen' rowkey' =
-        enum_goals scope rest bound' mode seen' rowkey' leaf
+        enum_goals scope rest bound' (repoint mode seen' seen') seen' rowkey'
+          leaf
       in
       enum_clause scope span loc bound mode ~owned_reader clause
         actuals seen rowkey alt_leaf
