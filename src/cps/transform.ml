@@ -10251,18 +10251,29 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   in
 
   (* Lane 95 (user decision 2026-11-13: "ignorers accept, readers
-     reject"): whether this SPENDING body reads the datum. The datum
-     variable is free in the lowered body iff some path — any
-     statement, including PERFORMed paragraphs — references a datum
-     LINKAGE item, its children, or a FUNCTION read of the spending
-     datum; a FILLER-only datum group binds nothing, so it never
-     counts. A datum-root presence probe ([ctx.datum_presence_probed],
-     set by [transform_omitted_probe]) counts too: its constant
-     NOT-omitted answer is only truthful while the preamble
-     guarantees presence. No fresh names are allocated here, so the
-     reader path below keeps its historical numbering bit-for-bit. *)
-  let spending_body_reads_datum =
-    Optimize.SSet.mem datum_var (Optimize.free_vars_cps body)
+     reject"): whether this SPENDING body reads the datum. The test
+     runs on the exact term the spending arm below wraps — the arm's
+     [body] argument, which already contains every post-lowering
+     wrapper ([wrap_reference_input_lookups] filter operands lifted
+     with [Transform_expr.lift_operand_to_data], then
+     [wrap_txinfo_field_caches]) — never on the raw lowering output:
+     a datum item used as a reference-input filter operand
+     (WITH DATUM-FIELD n EQUAL TO <datum item>, comparisons,
+     CONSTR-TAG checks, CONTAINING ASSET functions) is free only in
+     the wrapped term, and testing the raw body would class such a
+     program an ignorer and leave the datum unbound ([BE-CPS-WF]
+     failure, lane 95 r2 B1). The datum variable is free in the
+     wrapped body iff some path — any statement, including PERFORMed
+     paragraphs and filter operands — references a datum LINKAGE item,
+     its children, or a FUNCTION read of the spending datum; a
+     FILLER-only datum group binds nothing, so it never counts. A
+     datum-root presence probe ([ctx.datum_presence_probed], set by
+     [transform_omitted_probe]) counts too: its constant NOT-omitted
+     answer is only truthful while the preamble guarantees presence.
+     No fresh names are allocated here, so the reader path below keeps
+     its historical numbering bit-for-bit. *)
+  let spending_body_reads_datum_of wrapped =
+    Optimize.SSet.mem datum_var (Optimize.free_vars_cps wrapped)
     || !(ctx.datum_presence_probed)
   in
   (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING
@@ -10349,7 +10360,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
-           else if spending_body_reads_datum then
+           else if spending_body_reads_datum_of body then
              validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag

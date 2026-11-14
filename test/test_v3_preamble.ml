@@ -827,6 +827,85 @@ let test_v3_preamble_spending_datum_none _ =
           ("reader short Just fields", constr P.Maybe.just_tag []) ])
     levels
 
+(** Lane 95 r2 B1: a datum item used as a reference-input filter
+    operand is a datum read. The operand is lifted into the preamble
+    wrapper ([wrap_reference_input_lookups]), so the reader test must
+    run on the exact term the spending arm wraps; testing the raw
+    body classed this program an ignorer and left the datum unbound
+    ([BE-CPS-WF] free FIELD-DATUM). The body itself never names the
+    datum — only the WITH DATUM-FIELD filter operand does — so this
+    source compiles only with the wrapped-term test, and takes the
+    reader path: Nothing rejects with the named check. End-to-end
+    Just accept/mismatch cells need a ledger-shaped reference-input
+    context and run under pluc (report evidence); here the preamble
+    rejects Nothing before the walker runs, so the existing fixtures
+    suffice. *)
+let spending_refinput_filter_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REFINPUT-FILTER.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH
+        "abababababababababababababababababababababababababababab"
+        WITH DATUM-FIELD 0 EQUAL TO D-AMOUNT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+01 PRICE-FEED.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF PRICE IS NOT GREATER THAN 0
+       REJECT BECAUSE "PRICE"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REFINPUT-FILTER.
+|}
+
+let test_v3_preamble_spending_refinput_filter _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_refinput_filter_source spending
+      in
+      assert_reject_check spending artifact "filter-reader Nothing datum"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("filter-reader non-Constr Maybe datum", i 0);
+          ("filter-reader wrong Maybe tag", constr 2 []);
+          ("filter-reader Nothing with fields",
+           constr P.Maybe.nothing_tag [ datum ]);
+          ("filter-reader short Just fields",
+           constr P.Maybe.just_tag []) ])
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -843,6 +922,8 @@ let suite =
     "ledger-off still accepts well-formed ScriptInfo" >::
       test_v3_payload_law_ledger_off;
     "spending datum Nothing: ignorers accept, readers reject" >::
-      test_v3_preamble_spending_datum_none ]
+      test_v3_preamble_spending_datum_none;
+    "spending datum in reference-input filter reads" >::
+      test_v3_preamble_spending_refinput_filter ]
 
 let () = run_test_tt_main suite
