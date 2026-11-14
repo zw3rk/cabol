@@ -290,11 +290,11 @@
                           USING IS-SEALED OF REF-NFT-DATUM
                              RETURNING WS-SEAL-TAG
                        IF WS-SEAL-TAG IS EQUAL TO 1
-      *    Sealed: the entire datum is immutable (155-157).
-      *    Whole-datum equality holds for the spending datum
-      *    (the LINKAGE pins its shape at the boundary
-      *    decode); the continuation's Constr tag and arity
-      *    are unpinned by the field-read probes (banner).
+      *>    Sealed: the entire datum is immutable (155-157).
+      *>    Whole-datum equality holds for the spending datum
+      *>    (the LINKAGE pins its shape at the boundary
+      *>    decode); the continuation's Constr tag and arity
+      *>    are unpinned by the field-read probes (banner).
                            CALL "data-equals"
                               USING WS-NEW-TOKEN-ID
                                  TOKEN-ID OF REF-NFT-DATUM
@@ -327,9 +327,9 @@
                            END-IF
                        ELSE
                            IF WS-SEAL-TAG IS EQUAL TO 0
-      *    Unsealed: only the token id is immutable
-      *    (158-160); the payload and seal flag may
-      *    change.
+      *>    Unsealed: only the token id is immutable
+      *>    (158-160); the payload and seal flag may
+      *>    change.
                                CALL "data-equals"
                                   USING WS-NEW-TOKEN-ID
                                      TOKEN-ID OF REF-NFT-DATUM

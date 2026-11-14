@@ -585,7 +585,8 @@ let test_fail_closed_diagnostics _ =
     ~code:"ABAS-E2104" ~line:24 ~column:1
     ~message:"unreachable statement after terminal" ();
   (* Lane 50 (A2, W1): a statement after a terminal inside an IF arm names
-     the likely missing ELSE/END IF, located at the dead statement. *)
+     the likely missing END IF, located at the dead statement.
+     LD-A4 (lane 89): ELSE is optional, so only END IF is named. *)
   let missing_end_if =
     String.concat "\n"
       [ "CONTRACT W1"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
@@ -595,7 +596,7 @@ let test_fail_closed_diagnostics _ =
   expect_located_error ~label:"missing END IF reads as dead code in IF arm"
     missing_end_if ~code:"ABAS-E2104" ~line:7 ~column:5
     ~message:"unreachable statement after terminal in IF arm; the IF block \
-              may be missing ELSE ... END IF before this statement" ();
+              may be missing END IF before this statement" ();
   (* Lane 50 (A2, W3): a purpose-shaped line with an unknown purpose word
      names the real problem, located at the purpose word — never the
      assignment parser's "malformed assignment". *)

@@ -54,8 +54,8 @@ let sha256 text =
   Digestif.SHA256.(to_hex (digest_string text))
 
 let exact_sources =
-  [ ("FC05 claim", claim_path, 529,
-     "02116f5f172196ffc7aeee3b3786e1190ba513a71f5af8c74c076c107b61e027");
+  [ ("FC05 claim", claim_path, 505,
+     "855eabf59660856b93f87304bf4c462638e12a0805042eca0d13dd24a1dc36d3");
     ("FC05 cancel", cancel_path, 190,
      "f6e693bee70da7281a7c033d426112e0a27e584adf1d5909c80218551073cd34");
     ("FC06 refund", refund_path, 277,
@@ -212,8 +212,8 @@ let f06_artifacts label result =
 let test_claim_public_parameter_abi _ =
   let source = read_file claim_path in
   let public =
-    assert_public_routes "FC05 claim" claim_path 529
-      "02116f5f172196ffc7aeee3b3786e1190ba513a71f5af8c74c076c107b61e027"
+    assert_public_routes "FC05 claim" claim_path 505
+      "855eabf59660856b93f87304bf4c462638e12a0805042eca0d13dd24a1dc36d3"
   in
   let ben = key "ben" and other = key "other" in
   let typed =

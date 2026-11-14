@@ -93,7 +93,8 @@ let test_sequential_second_assignment_fails_cli_check _ =
 let single_assign =
   {|CONTRACT SingleAssign
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS INTEGER
 X = 1
 REQUIRE X = 1
@@ -111,7 +112,8 @@ let test_single_assign_then_require_checks _ =
 let both_branches =
   {|CONTRACT Branches
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM Value AS INTEGER
 IF TRUE THEN
 Value = 1
@@ -129,7 +131,7 @@ let test_both_if_branches_assign_still_checks _ =
   ignore (cli_check_ok ~filename:"branches-cli.abas" both_branches)
 
 (* − empty-of-assignment ELSE then X=2 is a second assignment on the THEN
-   path. AdaBasic IF requires a non-empty ELSE; REQUIRE TRUE assigns
+   path. An explicit ELSE must be non-empty; REQUIRE TRUE assigns
    nothing. Intersection merge treated that ELSE as unassigned, so this
    was accepted on the pre-fix tree and eval second-assigned when THEN
    ran. *)

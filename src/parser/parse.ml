@@ -77,6 +77,20 @@ let diagnostic_code_of_message message =
   then Some "CABOL-DISCLOSURE-DIRECTION"
   else None
 
+(** Stable code for lexer-owned diagnostics. LD-C1 (user decision
+    2026-11-13): a `*` comment line inside an unfinished statement is
+    refused at lex time with PARSE-044 (registered in parser.mly);
+    every other lexical error keeps CABOL-LEXICAL-ERROR. Matched on the
+    raw lexer message, before the "Lexical error: " prefix is added. *)
+let diagnostic_code_of_lex_message message =
+  let prefix = "'*' starts a comment inside an unfinished statement" in
+  let prefix_length = String.length prefix in
+  if
+    String.length message >= prefix_length
+    && String.sub message 0 prefix_length = prefix
+  then "PARSE-044"
+  else "CABOL-LEXICAL-ERROR"
+
 (** Create error from position and message *)
 let make_error ?diagnostic_code ?source_line filename pos message =
   let line, column = position_info pos in
@@ -97,7 +111,9 @@ let parse_string ?(filename = "<string>") source =
     with
     | Lexer.LexError (msg, pos) ->
         Error
-          (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+          (make_error
+             ~diagnostic_code:(diagnostic_code_of_lex_message msg)
+             filename pos
              ("Lexical error: " ^ msg))
     | Parser.Error ->
         let pos = lexbuf.Lexing.lex_curr_p in
@@ -196,7 +212,8 @@ let parse_preprocessed preprocessed =
           physical_position Preprocessor.start_origin_at raw_position
         in
         Error
-          (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR"
+          (make_error
+             ~diagnostic_code:(diagnostic_code_of_lex_message message)
              position.pos_fname position ("Lexical error: " ^ message))
     | Parser.Error ->
         let position = lexbuf.Lexing.lex_curr_p in
@@ -249,7 +266,9 @@ let parse_file_raw filename =
         with
         | Lexer.LexError (msg, pos) ->
             Error
-              (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+              (make_error
+                 ~diagnostic_code:(diagnostic_code_of_lex_message msg)
+                 filename pos
                  ("Lexical error: " ^ msg))
         | Parser.Error ->
             let pos = lexbuf.Lexing.lex_curr_p in

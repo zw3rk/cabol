@@ -5097,36 +5097,21 @@ let lane37_bytes_candidate (d : data_description) =
     Every name below evaluates to a UPLC Bool on every path
     (verify* / comparison primops); every other FUNCTION result is
     [Unknown] (the builtin table mixes integers, bytestrings, bools
-    and Data). Both hyphen and underscore spellings, as in the
-    [OpFunctionCall] table. *)
+    and Data). LD-C4: canonical spellings only (aliases are refused
+    before lowering, so they never reach this match). *)
 let lane37_bool_function fname =
-  match String.uppercase_ascii fname with
-  | "VERIFY-ED25519" | "VERIFY_ED25519"
-  | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
-  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
-  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
-  | "VERIFY_SCHNORR_SECP256K1_SIGNATURE" -> true
-  | "EQ-BYTESTRING" | "EQ_BYTESTRING" | "EQUALS-BYTESTRING"
-  | "EQUALS_BYTESTRING" | "EQ-BYTES" | "EQ_BYTES" | "EQUALS-BYTES"
-  | "EQUALS_BYTES" -> true
-  | "LT-BYTESTRING" | "LT_BYTESTRING" | "LESS-THAN-BYTESTRING"
-  | "LESS_THAN_BYTESTRING" | "LT-BYTES" | "LT_BYTES"
-  | "LESS-THAN-BYTES" | "LESS_THAN_BYTES" -> true
-  | "LE-BYTESTRING" | "LE_BYTESTRING" | "LESS-THAN-EQUALS-BYTESTRING"
-  | "LESS_THAN_EQUALS_BYTESTRING" | "LESS-THAN-OR-EQUAL-BYTESTRING"
-  | "LESS_THAN_OR_EQUAL_BYTESTRING" | "LESS-THAN-EQUAL-BYTESTRING"
-  | "LESS_THAN_EQUAL_BYTESTRING" | "LE-BYTES" | "LE_BYTES"
-  | "LESS-THAN-EQUALS-BYTES" | "LESS_THAN_EQUALS_BYTES"
-  | "LESS-THAN-OR-EQUAL-BYTES" | "LESS_THAN_OR_EQUAL_BYTES"
-  | "LESS-THAN-EQUAL-BYTES" | "LESS_THAN_EQUAL_BYTES" -> true
-  | "EQ-INTEGER" | "EQ_INTEGER" | "EQUALS-INTEGER" | "EQUALS_INTEGER"
-  | "LT-INTEGER" | "LT_INTEGER" | "LESS-THAN-INTEGER"
-  | "LESS_THAN_INTEGER" | "LE-INTEGER" | "LE_INTEGER"
-  | "LESS-THAN-EQUALS-INTEGER" | "LESS_THAN_EQUALS_INTEGER"
-  | "LESS-THAN-OR-EQUAL-INTEGER" | "LESS_THAN_OR_EQUAL_INTEGER"
-  | "LESS-THAN-EQUAL-INTEGER" | "LESS_THAN_EQUAL_INTEGER" -> true
-  | "EQ-DATA" | "EQ_DATA" | "EQUALS-DATA" | "EQUALS_DATA"
-  | "DATA-EQUALS" | "DATA_EQUALS" -> true
+  (* LD-C4: resolve through the canonical key so alias spellings
+     classify exactly as before (the refusal itself is reported by the
+     checker and the dispatch below). *)
+  match Cabol_validation.Type_checker.canonical_function_key fname with
+  | "VERIFY-ED25519-SIGNATURE"
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" -> true
+  | "EQUALS-BYTES" -> true
+  | "LT-BYTES" -> true
+  | "LESS-THAN-EQUALS-BYTESTRING" -> true
+  | "EQ-INTEGER" | "LESS-THAN-INTEGER" | "LE-INTEGER" -> true
+  | "EQ-DATA" -> true
   | _ -> false
 
 (** The storage key the shared operand resolution reads, or
@@ -8822,9 +8807,9 @@ let describe_cbl67_side expr info =
 
 let cbl67_hint left li right ri =
   (* Lane 34 round 6/8: a Data operand compares with neither a proven
-     numeric nor a proven alphanumeric; EQUALS-DATA compares Data. *)
+     numeric nor a proven alphanumeric; EQ-DATA compares Data. *)
   if li = KData || ri = KData then
-    "hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+    "hint: compare a PIC 9 or PIC X item, or use FUNCTION EQ-DATA"
   else
     let numeric_looking s = int_of_string_opt s <> None in
     match left.node, right.node with
@@ -9111,7 +9096,7 @@ let check_cbl67_comparison ctx ~op left right =
                      (describe_cbl67_side left li)
                      (describe_cbl67_side right ri)
                      "hint: Data supports only equality comparisons; \
-                      use FUNCTION EQUALS-DATA" )))
+                      use FUNCTION EQ-DATA" )))
     | _ -> ())
 
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,
@@ -10940,157 +10925,122 @@ and transform_operand ?(whole = None) ?loc ctx op =
         | _ -> ()
       in
       let fn_upper = String.uppercase_ascii fname in
+      (* LD-C4 (user decision 2026-11-13): alias spellings never reach
+         the dispatch below — they are refused here with a located
+         diagnostic naming the canonical spelling (the checker reports
+         the same refusal earlier on CLI routes; this covers direct
+         lowering users). The match arms list canonical spellings only.
+         Unknown names keep the VBuiltin runtime-dispatch fallthrough. *)
+      (match Cabol_validation.Type_checker.resolve_function_name fname with
+      | Cabol_validation.Type_checker.Alias canonical ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "FUNCTION %s is not the canonical spelling; use FUNCTION %s"
+               fname canonical)
+      | _ -> ());
       let call_term =
         (match fn_upper with
        (* Cryptographic hashes. *)
-       | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256"
-       | "SHA256"
+       | "SHA-256"
                               -> unary_fn PSha256       "sha256"
-       | "SHA3-256" | "SHA3_256"
+       | "SHA3-256"
                               -> unary_fn PSha3_256     "sha3_256"
-       | "BLAKE2B-256" | "BLAKE2B_256"
+       | "BLAKE2B-256"
                               -> unary_fn PBlake2b_256  "blake2b_256"
-       | "BLAKE2B-224" | "BLAKE2B_224"
+       | "BLAKE2B-224"
                               -> unary_fn PBlake2b_224  "blake2b_224"
-       | "KECCAK-256" | "KECCAK_256"
+       | "KECCAK-256"
                               -> unary_fn PKeccak_256   "keccak_256"
        (* Signature verification. *)
-       | "VERIFY-ED25519" | "VERIFY_ED25519"
-       | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
+       | "VERIFY-ED25519-SIGNATURE"
                               -> ternary_fn PVerifyEd25519Signature
                                             "verify_ed25519"
        | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
-       | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
                               -> ternary_fn PVerifyEcdsaSecp256k1Signature
                                             "verify_ecdsa_secp256k1"
        | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
-       | "VERIFY_SCHNORR_SECP256K1_SIGNATURE"
                               -> ternary_fn PVerifySchnorrSecp256k1Signature
                                             "verify_schnorr_secp256k1"
        (* Bytestring queries / primitives. *)
-       | "APPEND-BYTESTRING" | "APPEND_BYTESTRING"
-       | "APPEND-BYTES" | "APPEND_BYTES"
+       | "APPEND-BYTESTRING"
                               -> binary_fn PAppendByteString  "append_bs"
-       | "SLICE-BYTESTRING" | "SLICE_BYTESTRING"
-       | "SLICE-BYTES" | "SLICE_BYTES"
+       | "SLICE-BYTES"
                               -> ternary_fn PSliceByteString  "slice_bs"
-       | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING"
-       | "LENGTH-BYTES" | "LENGTH_BYTES"
+       | "LENGTH-BYTESTRING"
                               -> unary_fn PLengthOfByteString "length_bs"
-       | "EQ-BYTESTRING" | "EQ_BYTESTRING"
-       | "EQUALS-BYTESTRING" | "EQUALS_BYTESTRING"
-       | "EQ-BYTES" | "EQ_BYTES"
-       | "EQUALS-BYTES" | "EQUALS_BYTES"
+       | "EQUALS-BYTES"
                               -> binary_fn PEqualsByteString  "eq_bs"
-       | "LT-BYTESTRING" | "LT_BYTESTRING"
-       | "LESS-THAN-BYTESTRING" | "LESS_THAN_BYTESTRING"
-       | "LT-BYTES" | "LT_BYTES"
-       | "LESS-THAN-BYTES" | "LESS_THAN_BYTES"
+       | "LT-BYTES"
                               -> binary_fn PLessThanByteString "lt_bs"
-       | "LE-BYTESTRING" | "LE_BYTESTRING"
        | "LESS-THAN-EQUALS-BYTESTRING"
-       | "LESS_THAN_EQUALS_BYTESTRING"
-       | "LESS-THAN-OR-EQUAL-BYTESTRING"
-       | "LESS_THAN_OR_EQUAL_BYTESTRING"
-       | "LESS-THAN-EQUAL-BYTESTRING"
-       | "LESS_THAN_EQUAL_BYTESTRING"
-       | "LE-BYTES" | "LE_BYTES"
-       | "LESS-THAN-EQUALS-BYTES"
-       | "LESS_THAN_EQUALS_BYTES"
-       | "LESS-THAN-OR-EQUAL-BYTES"
-       | "LESS_THAN_OR_EQUAL_BYTES"
-       | "LESS-THAN-EQUAL-BYTES"
-       | "LESS_THAN_EQUAL_BYTES"
                               -> binary_fn PLessThanEqualsByteString "le_bs"
-       | "CONS-BYTESTRING" | "CONS_BYTESTRING"
-       | "CONS-BYTES" | "CONS_BYTES"
+       | "CONS-BYTES"
                               -> binary_fn PConsByteString    "cons_bs"
-       | "INDEX-BYTESTRING" | "INDEX_BYTESTRING"
-       | "INDEX-BYTES" | "INDEX_BYTES"
+       | "INDEX-BYTES"
                               -> binary_fn PIndexByteString   "index_bs"
        (* Bitwise ByteString — all take a Bool first arg. *)
-       | "AND-BYTESTRING" | "AND_BYTESTRING"
-       | "AND-BYTES" | "AND_BYTES"
+       | "AND-BYTESTRING"
                               -> ternary_fn PAndByteString    "and_bs"
-       | "OR-BYTESTRING" | "OR_BYTESTRING"
-       | "OR-BYTES" | "OR_BYTES"
+       | "OR-BYTESTRING"
                               -> ternary_fn POrByteString     "or_bs"
-       | "XOR-BYTESTRING" | "XOR_BYTESTRING"
-       | "XOR-BYTES" | "XOR_BYTES"
+       | "XOR-BYTESTRING"
                               -> ternary_fn PXorByteString    "xor_bs"
-       | "COMPLEMENT-BYTESTRING" | "COMPLEMENT_BYTESTRING"
-       | "COMPLEMENT-BYTES" | "COMPLEMENT_BYTES"
+       | "COMPLEMENT-BYTESTRING"
                               -> unary_fn PComplementByteString "compl_bs"
-       | "SHIFT-BYTESTRING" | "SHIFT_BYTESTRING"
-       | "SHIFT-BYTES" | "SHIFT_BYTES"
+       | "SHIFT-BYTESTRING"
                               -> binary_fn PShiftByteString   "shift_bs"
-       | "ROTATE-BYTESTRING" | "ROTATE_BYTESTRING"
-       | "ROTATE-BYTES" | "ROTATE_BYTES"
+       | "ROTATE-BYTESTRING"
                               -> binary_fn PRotateByteString  "rotate_bs"
-       | "TEST-BIT-BYTESTRING" | "TEST_BIT_BYTESTRING"
-       | "TEST-BIT-BYTES" | "TEST_BIT_BYTES"
+       | "TEST-BIT-BYTESTRING"
                               -> binary_fn PTestBitByteString "testbit_bs"
-       | "WRITE-BIT-BYTESTRING" | "WRITE_BIT_BYTESTRING"
-       | "WRITE-BIT-BYTES" | "WRITE_BIT_BYTES"
+       | "WRITE-BIT-BYTESTRING"
                               -> ternary_fn PWriteBitByteString "writebit_bs"
-       | "REPLICATE-BYTE" | "REPLICATE_BYTE"
+       | "REPLICATE-BYTE"
                               -> binary_fn PReplicateByte     "replicate_byte"
        (* G-B gap-closure (WO-GB-cabol, CC-0100): policy-grade
           fail-closed bitwise spellings — equal-length operands are
           enforced (compile-time on literals, runtime guard otherwise);
           see gb_fail_closed_bitwise above. *)
-       | "BYTESTRING-AND" | "BYTESTRING_AND"
+       | "BYTESTRING-AND"
                               -> gb_fail_closed_bitwise
                                    ~label:"FUNCTION BYTESTRING-AND"
                                    PAndByteString
-       | "BYTESTRING-OR" | "BYTESTRING_OR"
+       | "BYTESTRING-OR"
                               -> gb_fail_closed_bitwise
                                    ~label:"FUNCTION BYTESTRING-OR"
                                    POrByteString
-       | "BYTESTRING-XOR" | "BYTESTRING_XOR"
+       | "BYTESTRING-XOR"
                               -> gb_fail_closed_bitwise
                                    ~label:"FUNCTION BYTESTRING-XOR"
                                    PXorByteString
        (* ByteString <-> Integer conversion (Bool flag arg). *)
-       | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
-       | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES" ->
+       | "INTEGER-TO-BYTESTRING" ->
            gb_check_i2bs_literals ();
            ternary_fn PIntegerToByteString "i2bs"
-       | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
-       | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER"
+       | "BYTESTRING-TO-INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
-       | "ADD-INTEGER" | "ADD_INTEGER"
+       | "ADD-INTEGER"
                               -> binary_fn PAdd "add_integer"
-       | "SUBTRACT-INTEGER" | "SUBTRACT_INTEGER"
+       | "SUBTRACT-INTEGER"
                               -> binary_fn PSub "subtract_integer"
-       | "MULTIPLY-INTEGER" | "MULTIPLY_INTEGER"
+       | "MULTIPLY-INTEGER"
                               -> binary_fn PMul "multiply_integer"
-       | "DIVIDE-INTEGER" | "DIVIDE_INTEGER"
+       | "DIVIDE-INTEGER"
                               -> binary_fn PDiv "divide_integer"
-       | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER"
+       | "QUOTIENT-INTEGER"
                               -> binary_fn PQuotient "quotient_integer"
-       | "REMAINDER-INTEGER" | "REMAINDER_INTEGER"
+       | "REMAINDER-INTEGER"
                               -> binary_fn PRemainder "remainder_integer"
-       | "MOD-INTEGER" | "MOD_INTEGER"
+       | "MOD-INTEGER"
                               -> binary_fn PMod "mod_integer"
-       | "EQ-INTEGER" | "EQ_INTEGER"
-       | "EQUALS-INTEGER" | "EQUALS_INTEGER"
+       | "EQ-INTEGER"
                               -> binary_fn PEq "eq_integer"
-       | "LT-INTEGER" | "LT_INTEGER"
-       | "LESS-THAN-INTEGER" | "LESS_THAN_INTEGER"
+       | "LESS-THAN-INTEGER"
                               -> binary_fn PLt "lt_integer"
-       | "LE-INTEGER" | "LE_INTEGER"
-       | "LESS-THAN-EQUALS-INTEGER"
-       | "LESS_THAN_EQUALS_INTEGER"
-       | "LESS-THAN-OR-EQUAL-INTEGER"
-       | "LESS_THAN_OR_EQUAL_INTEGER"
-       | "LESS-THAN-EQUAL-INTEGER"
-       | "LESS_THAN_EQUAL_INTEGER"
+       | "LE-INTEGER"
                               -> binary_fn PLte "le_integer"
-       | "EQ-DATA" | "EQ_DATA"
-       | "EQUALS-DATA" | "EQUALS_DATA"
-       | "DATA-EQUALS" | "DATA_EQUALS" ->
-           expect_args "EQUALS-DATA" 2 (fun () ->
+       | "EQ-DATA" ->
+           expect_args "EQ-DATA" 2 (fun () ->
              match args with
              | [left_op; right_op] ->
                  let left = fresh_var "eq_data_left" in
@@ -11098,26 +11048,26 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  let k = fresh_cont "eq_data" in
                  let r = fresh_var "eq_data_result" in
                  TLet (left,
-                   lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                   lift_data_arg ~whole:(Some (Data_any "EQ-DATA"))
                      left_op,
                    TLet (right,
-                     lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                     lift_data_arg ~whole:(Some (Data_any "EQ-DATA"))
                        right_op,
                      TLetCont (k, [r], TVar r,
                        TPrimApp (PEqualsData, [TVar left; TVar right], k))))
-             | _ -> invariant_arg_shape "EQUALS-DATA")
-       | "I-DATA" | "I_DATA"
+             | _ -> invariant_arg_shape "EQ-DATA")
+       | "I-DATA"
                               -> unary_fn PIData "i_data"
-       | "B-DATA" | "B_DATA"
+       | "B-DATA"
                               -> unary_fn PBData "b_data"
-       | "LIST-DATA" | "LIST_DATA" ->
+       | "LIST-DATA" ->
            build_data_list ~whole:(Some (Data_any "LIST-DATA")) args
              (fun list_var ->
              let k = fresh_cont "list_data" in
              let r = fresh_var "list_data_result" in
              TLetCont (k, [r], TVar r,
                TPrimApp (PListData, [TVar list_var], k)))
-       | "CONSTR-DATA" | "CONSTR_DATA" ->
+       | "CONSTR-DATA" ->
            expect_args "CONSTR-DATA" 2 (fun () ->
              match args with
              | [tag_op; fields_op] ->
@@ -11171,7 +11121,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                          k_constr),
                        TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
              | _ -> invariant_arg_shape "CONSTR-DATA")
-       | "HEAD-LIST" | "HEAD_LIST" ->
+       | "HEAD-LIST" ->
            expect_args "HEAD-LIST" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11181,7 +11131,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                    TLetCont (k, [r], TVar r,
                      TPrimApp (PHeadList, [TVar list], k)))
              | _ -> invariant_arg_shape "HEAD-LIST")
-       | "TAIL-LIST" | "TAIL_LIST" ->
+       | "TAIL-LIST" ->
            expect_args "TAIL-LIST" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11195,7 +11145,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                        TPrimApp (PListData, [TVar tail], k_data),
                        TPrimApp (PTailList, [TVar list], k_tail))))
              | _ -> invariant_arg_shape "TAIL-LIST")
-       | "NULL-LIST" | "NULL_LIST" ->
+       | "NULL-LIST" ->
            expect_args "NULL-LIST" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11205,7 +11155,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                    TLetCont (k, [r], TVar r,
                      TPrimApp (PNullList, [TVar list], k)))
              | _ -> invariant_arg_shape "NULL-LIST")
-       | "UN-I-DATA" | "UN_I_DATA" ->
+       | "UN-I-DATA" ->
            expect_args "UN-I-DATA" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11214,7 +11164,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  TLetCont (k, [r], TVar r,
                    TPrimApp (PUnIData, [lift_data_arg data_op], k))
              | _ -> invariant_arg_shape "UN-I-DATA")
-       | "UN-B-DATA" | "UN_B_DATA" ->
+       | "UN-B-DATA" ->
            expect_args "UN-B-DATA" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11223,8 +11173,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                  TLetCont (k, [r], TVar r,
                    TPrimApp (PUnBData, [lift_data_arg data_op], k))
              | _ -> invariant_arg_shape "UN-B-DATA")
-       | "SERIALISE-DATA" | "SERIALISE_DATA"
-       | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
+       | "SERIALISE-DATA" ->
            expect_args "SERIALISE-DATA" 1 (fun () ->
              match args with
              | [data_op] ->
@@ -11239,41 +11188,41 @@ and transform_operand ?(whole = None) ?loc ctx op =
                        k ))
              | _ -> invariant_arg_shape "SERIALISE-DATA")
        (* BLS12-381 — full set; arity from uplc_ast comments. *)
-       | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
+       | "BLS12-381-G1-ADD"
                               -> binary_fn PBls12_381_G1_add  "bls_g1_add"
-       | "BLS12-381-G1-NEG" | "BLS12_381_G1_NEG"
+       | "BLS12-381-G1-NEG"
                               -> unary_fn PBls12_381_G1_neg   "bls_g1_neg"
-       | "BLS12-381-G1-SCALARMUL" | "BLS12_381_G1_SCALARMUL"
+       | "BLS12-381-G1-SCALARMUL"
                               -> binary_fn PBls12_381_G1_scalarMul "bls_g1_sm"
-       | "BLS12-381-G1-EQUAL" | "BLS12_381_G1_EQUAL"
+       | "BLS12-381-G1-EQUAL"
                               -> binary_fn PBls12_381_G1_equal     "bls_g1_eq"
-       | "BLS12-381-G1-HASHTOGROUP" | "BLS12_381_G1_HASHTOGROUP"
+       | "BLS12-381-G1-HASHTOGROUP"
                               -> binary_fn PBls12_381_G1_hashToGroup "bls_g1_h2g"
-       | "BLS12-381-G1-COMPRESS" | "BLS12_381_G1_COMPRESS"
+       | "BLS12-381-G1-COMPRESS"
                               -> unary_fn PBls12_381_G1_compress    "bls_g1_cp"
-       | "BLS12-381-G1-UNCOMPRESS" | "BLS12_381_G1_UNCOMPRESS"
+       | "BLS12-381-G1-UNCOMPRESS"
                               -> unary_fn PBls12_381_G1_uncompress  "bls_g1_unc"
-       | "BLS12-381-G2-ADD" | "BLS12_381_G2_ADD"
+       | "BLS12-381-G2-ADD"
                               -> binary_fn PBls12_381_G2_add  "bls_g2_add"
-       | "BLS12-381-G2-NEG" | "BLS12_381_G2_NEG"
+       | "BLS12-381-G2-NEG"
                               -> unary_fn PBls12_381_G2_neg   "bls_g2_neg"
-       | "BLS12-381-G2-SCALARMUL" | "BLS12_381_G2_SCALARMUL"
+       | "BLS12-381-G2-SCALARMUL"
                               -> binary_fn PBls12_381_G2_scalarMul "bls_g2_sm"
-       | "BLS12-381-G2-EQUAL" | "BLS12_381_G2_EQUAL"
+       | "BLS12-381-G2-EQUAL"
                               -> binary_fn PBls12_381_G2_equal     "bls_g2_eq"
-       | "BLS12-381-G2-HASHTOGROUP" | "BLS12_381_G2_HASHTOGROUP"
+       | "BLS12-381-G2-HASHTOGROUP"
                               -> binary_fn PBls12_381_G2_hashToGroup "bls_g2_h2g"
-       | "BLS12-381-G2-COMPRESS" | "BLS12_381_G2_COMPRESS"
+       | "BLS12-381-G2-COMPRESS"
                               -> unary_fn PBls12_381_G2_compress    "bls_g2_cp"
-       | "BLS12-381-G2-UNCOMPRESS" | "BLS12_381_G2_UNCOMPRESS"
+       | "BLS12-381-G2-UNCOMPRESS"
                               -> unary_fn PBls12_381_G2_uncompress  "bls_g2_unc"
-       | "BLS12-381-MILLERLOOP" | "BLS12_381_MILLERLOOP"
+       | "BLS12-381-MILLERLOOP"
                               -> binary_fn PBls12_381_millerLoop    "bls_ml"
-       | "BLS12-381-MULMLRESULT" | "BLS12_381_MULMLRESULT"
+       | "BLS12-381-MULMLRESULT"
                               -> binary_fn PBls12_381_mulMlResult   "bls_mml"
-       | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY"
+       | "BLS12-381-FINALVERIFY"
                               -> binary_fn PBls12_381_finalVerify   "bls_fv"
-       | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" ->
+       | "VALUE-PAID-TO-PUBKEY" ->
            expect_args "VALUE-PAID-TO-PUBKEY" 3 (fun () ->
              match args with
              | [pkh_op; policy_op; name_op] ->
@@ -11282,7 +11231,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> invariant_arg_shape "VALUE-PAID-TO-PUBKEY")
-       | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" ->
+       | "COUNT-SIGNATURES-IN" ->
            let rec pairs_of_args = function
              | [] -> []
              | present :: signer :: rest ->
@@ -11305,7 +11254,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                      lift_data_arg signer_op))
              in
              Transform_v3_helpers.count_signatures_in_lookup ctx pairs
-       | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" ->
+       | "VALUE-SPENT-OF-ASSET" ->
            expect_args "VALUE-SPENT-OF-ASSET" 2 (fun () ->
              match args with
              | [policy_op; name_op] ->
@@ -11313,21 +11262,21 @@ and transform_operand ?(whole = None) ?loc ctx op =
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> invariant_arg_shape "VALUE-SPENT-OF-ASSET")
-       | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" ->
+       | "COUNT-TX-INPUTS-AT-SCRIPT" ->
            expect_args "COUNT-TX-INPUTS-AT-SCRIPT" 1 (fun () ->
              match args with
              | [hash_op] ->
                  Transform_v3_helpers.count_inputs_at_script_lookup ctx
                    ~hash_data_term:(lift_data_arg hash_op)
              | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-SCRIPT")
-       | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" ->
+       | "COUNT-TX-OUTPUTS-AT-SCRIPT" ->
            expect_args "COUNT-TX-OUTPUTS-AT-SCRIPT" 1 (fun () ->
              match args with
              | [hash_op] ->
                  Transform_v3_helpers.count_outputs_at_script_lookup ctx
                    ~hash_data_term:(lift_data_arg hash_op)
              | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-SCRIPT")
-       | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" ->
+       | "SUM-INPUT-VALUE-AT-SCRIPT" ->
            expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
              | [hash_op; policy_op; name_op] ->
@@ -11354,7 +11303,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                       Transform_v3_helpers.sum_input_value_at_script_lookup ctx
                         ~hash_data_term ~policy_data_term ~name_data_term)
              | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-SCRIPT")
-       | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
+       | "SUM-OUTPUT-VALUE-AT-SCRIPT" ->
            expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
              | [hash_op; policy_op; name_op] ->
@@ -11381,7 +11330,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                       Transform_v3_helpers.sum_output_value_at_script_lookup ctx
                         ~hash_data_term ~policy_data_term ~name_data_term)
              | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-SCRIPT")
-       | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
+       | "SUM-OUTPUT-VALUE-AT-ADDRESS" ->
            expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
              match args with
              | [address_op; policy_op; name_op] ->
@@ -11413,7 +11362,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                         ctx ~address_data_term ~policy_data_term
                         ~name_data_term)
              | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-ADDRESS")
-       | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
+       | "SUM-INPUT-VALUE-AT-ADDRESS" ->
            expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->
              match args with
              | [address_op; policy_op; name_op] ->
@@ -11422,8 +11371,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                    ~policy_data_term:(lift_data_arg policy_op)
                    ~name_data_term:(lift_data_arg name_op)
              | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-ADDRESS")
-       | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-       | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+       | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST" ->
            expect_args
              "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
              2
@@ -11437,8 +11385,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                        (unwrap_integer_arg_if_linkage minimum_op
                           (transform_operand ctx minimum_op))
                | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
-       | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-       | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+       | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST" ->
            expect_args
              "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
              2
@@ -11452,13 +11399,13 @@ and transform_operand ?(whole = None) ?loc ctx op =
                        (unwrap_integer_arg_if_linkage minimum_op
                           (transform_operand ctx minimum_op))
                | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
-       | "TX-VALID-FROM" | "TX_VALID_FROM" ->
+       | "TX-VALID-FROM" ->
            expect_args "TX-VALID-FROM" 0 (fun () ->
              Transform_v3_helpers.valid_from_lookup ctx)
-       | "TX-VALID-TO" | "TX_VALID_TO" ->
+       | "TX-VALID-TO" ->
            expect_args "TX-VALID-TO" 0 (fun () ->
              Transform_v3_helpers.valid_to_lookup ctx)
-       | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" ->
+       | "VALUE-OF-OUTPUT-ASSET" ->
            (* outputs[N].value lookup. N must be a literal integer.
               Operands are bytestring-shaped keys; if they're
               already-Data sources (LINKAGE field, SELECT binding,
@@ -11502,7 +11449,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
                    (integer-literal, policy, name)"))
-       | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" ->
+       | "VALUE-OF-INPUT-ASSET" ->
            (* inputs[N].value lookup. N must be a literal integer.
               Policy/name operands that are already Data (LINKAGE
               field, SELECT binding, CURRENT-POLICY-ID, OCCURS
@@ -11546,7 +11493,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-INPUT-ASSET expects \
                    (integer-literal, policy, name)"))
-       | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
+       | "VALUE-OF-MINT-ASSET" ->
            (* Minted-value lookup. Policy/name operands that are
               already Data (LINKAGE field, SELECT binding,
               CURRENT-POLICY-ID, OCCURS element) pass through

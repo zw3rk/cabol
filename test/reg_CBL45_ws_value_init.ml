@@ -296,7 +296,7 @@ let src_c45_lows_picless =
       "       01 WS-L USAGE DATA VALUE LOW-VALUES.\n       01 WS-N PIC S9(18) \
        USAGE COMP-5.\n"
     ~stmts:
-      ("           MOVE FUNCTION LENGTH-BYTES(WS-L) TO WS-N.\n"
+      ("           MOVE FUNCTION LENGTH-BYTESTRING(WS-L) TO WS-N.\n"
       ^ if_eq_body ~item:"WS-N" ~lit:"0" ~tag:"low-length-nonzero")
 
 let src_c45_bin_noval =
@@ -305,7 +305,7 @@ let src_c45_bin_noval =
       "       01 WS-B PIC 9(5) USAGE BINARY.\n       01 WS-N PIC S9(18) USAGE \
        COMP-5.\n"
     ~stmts:
-      ("           MOVE FUNCTION LENGTH-BYTES(WS-B) TO WS-N.\n"
+      ("           MOVE FUNCTION LENGTH-BYTESTRING(WS-B) TO WS-N.\n"
       ^ if_eq_body ~item:"WS-N" ~lit:"0" ~tag:"bin-length-nonzero")
 
 let src_c45_exact_x3 =

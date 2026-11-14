@@ -33,6 +33,12 @@ let minting_context =
        { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 1;
          lovelace_need = 1 })
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. The pair
+   below stands in for any literal key: the "ab" hex decodes to 28 0xab
+   bytes, matching the eval-route parity test. *)
+let cust_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let cust_bytes = String.make 28 '\xab'
+
 let compile_of src =
   let out = Cabol_adabasic.Surface.parse_and_compile src in
   match out.Backend.Compile.artifacts with
@@ -138,17 +144,19 @@ let test_partial_shapes_and_literal_mix _ =
           ~signatories:[ "ben" ] ~validity_lower:2000));
   (* A literal signer composes with the datum-bound signer: both must sign. *)
   let mixed =
-    "PROGRAM Vesting\n\
-     DATUM beneficiary AS KEYHASH\n\
-     REQUIRE HAS_SIGNER cust\n\
-     REQUIRE HAS_SIGNER DATUM.beneficiary\n\
-     ACCEPT\n"
+    Printf.sprintf
+      "PROGRAM Vesting\n\
+       DATUM beneficiary AS KEYHASH\n\
+       REQUIRE HAS_SIGNER %s\n\
+       REQUIRE HAS_SIGNER DATUM.beneficiary\n\
+       ACCEPT\n"
+      cust_hex
   in
   let mixed_artifacts = compile_of mixed in
   assert_bool "literal and datum signers both present: accept"
     (accepted mixed_artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben"; "cust" ] ~validity_lower:2000));
+          ~signatories:[ "ben"; cust_bytes ] ~validity_lower:2000));
   assert_bool "literal signer missing: reject"
     (rejected mixed_artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
@@ -181,30 +189,51 @@ let test_partial_shapes_and_literal_mix _ =
        (vesting_context ~beneficiary:"ben" ~deadline:1
           ~signatories:[ "ben" ] ~validity_lower:2000))
 
-(** The existing literal forms keep working; this change is additive. *)
+(** Lane 89 B4 (FAM-2): key slots take exact 56-hex literals — the
+    56-hex literal form keeps working; a bare label is a located
+    refusal, not raw bytes. *)
 let test_literal_forms_still_compile _ =
   let literal =
-    "PROGRAM Vesting\n\
-     REQUIRE HAS_SIGNER ben\n\
-     REQUIRE TX_LOWER_BOUND >= 1000\n\
-     ACCEPT\n"
+    Printf.sprintf
+      "PROGRAM Vesting\n\
+       REQUIRE HAS_SIGNER %s\n\
+       REQUIRE TX_LOWER_BOUND >= 1000\n\
+       ACCEPT\n"
+      cust_hex
   in
   let artifacts = compile_of literal in
   assert_bool "literal signer and deadline accept"
     (accepted artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:1000));
+          ~signatories:[ cust_bytes ] ~validity_lower:1000));
   assert_bool "literal deadline, too early rejects"
     (rejected artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:999));
+          ~signatories:[ cust_bytes ] ~validity_lower:999));
+  (* A bare label in the key slot is refused at its line. *)
+  (match
+     (Cabol_adabasic.Surface.parse_and_compile
+        "PROGRAM Vesting\n\
+         REQUIRE HAS_SIGNER ben\n\
+         REQUIRE TX_LOWER_BOUND >= 1000\n\
+         ACCEPT\n")
+       .diagnostics
+   with
+  | { Backend.Diagnostic.primary = Some loc; message; _ } :: _ ->
+      assert_equal ~msg:"bare label refusal line" ~printer:string_of_int 2
+        loc.Backend.Diagnostic.line_start;
+      assert_bool "bare label refusal names the key law"
+        (contains message "are not keys")
+  | _ -> assert_failure "a bare key label was not a located refusal");
   (* The W10-D008 undeclared spelling is untouched. *)
   ignore
     (compile_of
-       "PROGRAM Vesting\n\
-        REQUIRE HAS_SIGNER ben\n\
-        REQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE\n\
-        ACCEPT\n")
+       (Printf.sprintf
+          "PROGRAM Vesting\n\
+           REQUIRE HAS_SIGNER %s\n\
+           REQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE\n\
+           ACCEPT\n"
+          cust_hex))
 
 (** A datum error reports the line it is about. *)
 let expect_error_line expected src =
@@ -271,10 +300,12 @@ let test_diagnostics_are_located _ =
      ACCEPT\n";
   (* The declaration must precede the requirements. *)
   expect_error_line 3
-    "PROGRAM Vesting\n\
-     REQUIRE HAS_SIGNER ben\n\
-     DATUM beneficiary AS KEYHASH\n\
-     ACCEPT\n";
+    (Printf.sprintf
+       "PROGRAM Vesting\n\
+        REQUIRE HAS_SIGNER %s\n\
+        DATUM beneficiary AS KEYHASH\n\
+        ACCEPT\n"
+       cust_hex);
   (* Mixtures that the datum route does not take, each at its own line. *)
   expect_error_line 4
     "PROGRAM Vesting\n\

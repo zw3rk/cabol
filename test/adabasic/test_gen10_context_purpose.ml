@@ -99,7 +99,7 @@ let context_hashlock_signer_source =
       "VALIDATOR Main SPENDING";
       "CONTEXT Ctx AS SCRIPTCONTEXT";
       "WITH Ctx.SCRIPT AS SPENDING";
-      "  CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "  CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "  REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "  REQUIRE SHA2_256_EQ(\"" ^ preimage ^ "\", \"" ^ digest_hex ^ "\")";
       "  ACCEPT";

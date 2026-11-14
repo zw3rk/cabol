@@ -72,6 +72,11 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
+(* PARITY GAP (lane 89 r2): the FAM-1 retirement is gated off until
+   forward parity (see [Residual_sc_surface.retirement_enabled]); the
+   contract route parses only CONTRACT sources as on main, so no
+   narrowing guard is installed here. Re-arm with the retirement. *)
+
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
    stay pending until the source is read: a missing Claim validator is a

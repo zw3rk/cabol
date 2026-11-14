@@ -266,7 +266,7 @@
       *            The framing law: the parser consumes the whole
       *            input, so total length == 102 + size (64-70);
       *            the floor protects the byte reads at 100/101.
-                  MOVE FUNCTION LENGTH-BYTES(
+                  MOVE FUNCTION LENGTH-BYTESTRING(
                      FUNCTION UN-B-DATA(WS-UPDATE-EL))
                      TO WS-MSG-LEN
                   IF WS-MSG-LEN IS LESS THAN 102
