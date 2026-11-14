@@ -377,11 +377,16 @@ that never reads its datum accepts a ledger-valid spend whose V3
 ScriptInfo datum is Nothing (`Constr 1 []`, CIP-69); a program that
 reads a datum field still rejects Nothing fail-closed with the named
 `S-02A: Spending datum is not Just` check. "Reads the datum" means the
-lowered body references the datum variable — any datum LINKAGE item
-or child, or a FUNCTION read of the spending datum, on any path
-including PERFORMed paragraphs — or probes the datum root's presence
-(`IF <datum> IS [NOT] OMITTED`); a FILLER-only datum group is not a
-read. The Maybe payload law is unchanged for both kinds: a wrong Data
+wrapped spending-arm term references the datum variable — any datum
+LINKAGE item or child, or a FUNCTION read of the spending datum, on
+any path including PERFORMed paragraphs and reference-input filter
+operands (`WITH DATUM-FIELD n ... <datum item>`, comparisons,
+`CONSTR-TAG` checks, `CONTAINING ASSET` functions, which lower into
+the preamble wrapper) — or names the script-info root (any explicit
+`SCRIPT-INFO` reference or `OF SCRIPT-INFO` qualification, which
+resolves through the script-info variable) — or probes the datum
+root's presence (`IF <datum> IS [NOT] OMITTED`); a FILLER-only datum
+group is not a read. The Maybe payload law is unchanged for both kinds: a wrong Data
 kind, a tag other than Just/Nothing, or a wrong field count rejects
 with the named `S-02A` checks at default, `-O1`, and `-O0`;
 `--unchecked=ledger-context` leaves those checks exactly as before.

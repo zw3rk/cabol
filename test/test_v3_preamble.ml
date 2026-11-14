@@ -1033,6 +1033,67 @@ let test_v3_preamble_spending_qualified_reads _ =
         nothing)
     levels
 
+(** Lane 95 r2 N3: a REDEFINES overlay occupies no position, so
+    it is skipped when resolving the datum role. A datum group
+    followed by a REDEFINES alias of itself resolves the datum to
+    the base group: the body reads the real datum (Nothing rejects
+    named, a well-formed Just accepts). Before the fix the alias
+    took the role and the body read the TxOutRef bytes as the datum
+    field (always-fault on Just). *)
+let spending_redefines_datum_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-DATUM.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-DATUM.
+|}
+
+let test_v3_preamble_spending_redefines_datum _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_redefines_datum_source spending
+      in
+      assert_reject_check spending artifact "redefines datum Nothing"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]);
+      assert_reject spending artifact "redefines datum wrong Maybe tag"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr 2 [] ]))
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -1053,6 +1114,8 @@ let suite =
     "spending datum in reference-input filter reads" >::
       test_v3_preamble_spending_refinput_filter;
     "spending datum through qualified and root paths reads" >::
-      test_v3_preamble_spending_qualified_reads ]
+      test_v3_preamble_spending_qualified_reads;
+    "spending datum role skips REDEFINES aliases" >::
+      test_v3_preamble_spending_redefines_datum ]
 
 let () = run_test_tt_main suite
