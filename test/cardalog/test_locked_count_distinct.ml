@@ -911,6 +911,80 @@ let r4_local_sum =
     (ints_qrt ^ r4_local_facts ^ "t(X) :- r(W, Y), q(Y), q(X).\n"
    ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(t(V), V, N), N >= 0, N <= 0.\n")
 
+(* Lane 94 r5: uniform-walk-convention pins (F7 script-input walk, F8 nested-walk composition). *)
+let r5_f7_count =
+  probe_module "r5_f7_count"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_input_value(_, _, _, _), N), N >= 1, N <= 1.\n")
+let r5_f7_not =
+  probe_module "r5_f7_not"
+    (":- predicate(paid_in/1).\n:- argument(paid_in/1, 1, payment_key_hash, out).\n:- determinism(paid_in/1, nondet).\npaid_in(P) :- tx_input_value(P, _Cs, _Tn, _Q).\ngo(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(paid_in(_)).\n")
+let r5_f7_sum =
+  probe_module "r5_f7_sum"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(tx_input_value(_, _, _, Q), Q, N), N >= 16, N <= 16.\n")
+let r5_f8a_tok =
+  probe_module "r5_f8a_tok"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_output_value(_, _, \"746f6b\", _), N), N >= 1.\n")
+let r5_f8a_not =
+  probe_module "r5_f8a_not"
+    (":- predicate(has_tok/1).\n:- argument(has_tok/1, 1, payment_key_hash, out).\n:- determinism(has_tok/1, nondet).\nhas_tok(P) :- tx_output_value(P, _Cs, \"746f6b\", _Q).\ngo(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(has_tok(_)).\n")
+let r5_f8b_in =
+  probe_module "r5_f8b_in"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_input_value(_, _, _, _), N), N >= 3, N <= 3.\n")
+let r5_f8b_sum =
+  probe_module "r5_f8b_sum"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(tx_input_value(_, _, _, Q), Q, N), N >= 13, N <= 13.\n")
+let r5_out_ma_count =
+  probe_module "r5_out_ma_count"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_output_value(_, _, _, _), N), N >= 7, N <= 7.\n")
+let r5_out_ma_sum =
+  probe_module "r5_out_ma_sum"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum(tx_output_value(_, _, _, Q), Q, N), N >= 26, N <= 26.\n")
+let r5_mint_tok =
+  probe_module "r5_mint_tok"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(tx_mint(_, \"746f6b\", _), N), N >= 1.\n")
+let r5_mint_not =
+  probe_module "r5_mint_not"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(tx_mint(_, \"746f6b\", _)).\n")
+let r5_soa =
+  probe_module "r5_soa"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum_output_asset(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'), \"70707070707070707070707070707070707070707070707070707070\", \"746f6b\", T), T >= 100, T <= 100.\n")
+
+let ctx_r5_script_first =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_script_mid =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 2], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 9)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_script_only =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ada_first =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_tok_first =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ada_only =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ma_in_first =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ma_in_last =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ma_out_first =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1), (B #616161, I 2), (B #626262, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_ma_out_last =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1), (B #616161, I 2), (B #626262, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_mint_other_tok =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #616161, I 1)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #746f6b, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let ctx_r5_mint_no_tok =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #616161, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
 let check_matrix label uplc matrix =
   List.iter
     (fun (name, sigs, expected) ->
@@ -1130,4 +1204,46 @@ let () =
                  Accept);
              ("r4/local-sum/exact-0") >:: (fun _ ->
                run_cell_raw "r4-local-sum-exact-0" r4_local_sum (context_of_sigs [])
-                 Accept) ]))
+                 Accept);
+             ("r5/f7_count/script_first") >:: (fun _ ->
+               run_cell_raw "r5_f7_count-r5_script_first" r5_f7_count ctx_r5_script_first Accept);
+             ("r5/f7_count/script_mid") >:: (fun _ ->
+               run_cell_raw "r5_f7_count-r5_script_mid" r5_f7_count ctx_r5_script_mid Reject);
+             ("r5/f7_not/script_first") >:: (fun _ ->
+               run_cell_raw "r5_f7_not-r5_script_first" r5_f7_not ctx_r5_script_first Reject);
+             ("r5/f7_not/script_only") >:: (fun _ ->
+               run_cell_raw "r5_f7_not-r5_script_only" r5_f7_not ctx_r5_script_only Accept);
+             ("r5/f7_sum/script_mid") >:: (fun _ ->
+               run_cell_raw "r5_f7_sum-r5_script_mid" r5_f7_sum ctx_r5_script_mid Accept);
+             ("r5/f8a_tok/ada_first") >:: (fun _ ->
+               run_cell_raw "r5_f8a_tok-r5_ada_first" r5_f8a_tok ctx_r5_ada_first Accept);
+             ("r5/f8a_tok/tok_first") >:: (fun _ ->
+               run_cell_raw "r5_f8a_tok-r5_tok_first" r5_f8a_tok ctx_r5_tok_first Accept);
+             ("r5/f8a_tok/ada_only") >:: (fun _ ->
+               run_cell_raw "r5_f8a_tok-r5_ada_only" r5_f8a_tok ctx_r5_ada_only Reject);
+             ("r5/f8a_not/ada_first") >:: (fun _ ->
+               run_cell_raw "r5_f8a_not-r5_ada_first" r5_f8a_not ctx_r5_ada_first Reject);
+             ("r5/f8a_not/ada_only") >:: (fun _ ->
+               run_cell_raw "r5_f8a_not-r5_ada_only" r5_f8a_not ctx_r5_ada_only Accept);
+             ("r5/f8b_in/ma_in_first") >:: (fun _ ->
+               run_cell_raw "r5_f8b_in-r5_ma_in_first" r5_f8b_in ctx_r5_ma_in_first Accept);
+             ("r5/f8b_in/ma_in_last") >:: (fun _ ->
+               run_cell_raw "r5_f8b_in-r5_ma_in_last" r5_f8b_in ctx_r5_ma_in_last Accept);
+             ("r5/f8b_sum/ma_in_first") >:: (fun _ ->
+               run_cell_raw "r5_f8b_sum-r5_ma_in_first" r5_f8b_sum ctx_r5_ma_in_first Accept);
+             ("r5/out_ma_count/ma_out_first") >:: (fun _ ->
+               run_cell_raw "r5_out_ma_count-r5_ma_out_first" r5_out_ma_count ctx_r5_ma_out_first Accept);
+             ("r5/out_ma_count/ma_out_last") >:: (fun _ ->
+               run_cell_raw "r5_out_ma_count-r5_ma_out_last" r5_out_ma_count ctx_r5_ma_out_last Accept);
+             ("r5/out_ma_sum/ma_out_first") >:: (fun _ ->
+               run_cell_raw "r5_out_ma_sum-r5_ma_out_first" r5_out_ma_sum ctx_r5_ma_out_first Accept);
+             ("r5/out_ma_sum/ma_out_last") >:: (fun _ ->
+               run_cell_raw "r5_out_ma_sum-r5_ma_out_last" r5_out_ma_sum ctx_r5_ma_out_last Accept);
+             ("r5/mint_tok/mint_other_tok") >:: (fun _ ->
+               run_cell_raw "r5_mint_tok-r5_mint_other_tok" r5_mint_tok ctx_r5_mint_other_tok Accept);
+             ("r5/mint_not/mint_other_tok") >:: (fun _ ->
+               run_cell_raw "r5_mint_not-r5_mint_other_tok" r5_mint_not ctx_r5_mint_other_tok Reject);
+             ("r5/mint_not/mint_no_tok") >:: (fun _ ->
+               run_cell_raw "r5_mint_not-r5_mint_no_tok" r5_mint_not ctx_r5_mint_no_tok Accept);
+             ("r5/soa/ada_first") >:: (fun _ ->
+               run_cell_raw "r5_soa-r5_ada_first" r5_soa ctx_r5_ada_first Accept); ]))
