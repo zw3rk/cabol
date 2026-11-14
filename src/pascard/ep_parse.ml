@@ -487,6 +487,49 @@ and parse_case ~in_routine c =
               else Z.to_int value
           | _ -> fail (peek c) "expected a constructor tag after 'constr'"
         in
+        (* Capability 10: an arm may bind its constructor fields
+           positionally ([constr 0 (preimage: Bytes):] binds field 0;
+           the count is the arm's exact arity). *)
+        let fields =
+          match (peek c).kind with
+          | K_lparen -> (
+              ignore (advance c);
+              let one () =
+                let name =
+                  match (peek c).kind with
+                  | K_ident s ->
+                      let t = (peek c).span in
+                      ignore (advance c);
+                      { text = s; at = t }
+                  | _ -> fail (peek c) "expected a field name"
+                in
+                (match (peek c).kind with
+                | K_colon -> ignore (advance c)
+                | _ -> fail (peek c) "expected ':' after the field name");
+                let ty =
+                  match (peek c).kind with
+                  | K_ident s ->
+                      let t = (peek c).span in
+                      ignore (advance c);
+                      { text = s; at = t }
+                  | _ -> fail (peek c) "expected a field type (Bytes, Integer)"
+                in
+                (name, ty)
+              in
+              let rec loop acc =
+                let f = one () in
+                match (peek c).kind with
+                | K_comma ->
+                    ignore (advance c);
+                    loop (f :: acc)
+                | K_rparen ->
+                    ignore (advance c);
+                    List.rev (f :: acc)
+                | _ -> fail (peek c) "expected ',' or ')' in the field list"
+              in
+              loop [])
+          | _ -> []
+        in
         (match (peek c).kind with
         | K_colon -> ignore (advance c)
         | _ -> fail (peek c) "expected ':' after the constr tag");
@@ -497,7 +540,7 @@ and parse_case ~in_routine c =
             | [] -> (peek c).span.end_p
             | last :: _ -> (stmt_end last).end_p)
         in
-        arms := !arms @ [ { arm_tag = tag; arm_body = body; at } ];
+        arms := !arms @ [ { arm_tag = tag; arm_fields = fields; arm_body = body; at } ];
         arm_loop ()
     | _ -> ()
   in

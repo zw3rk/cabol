@@ -45,6 +45,7 @@ type operand =
   | O_const_int of Z.t
   | O_lit of Z.t
   | O_redeemer
+  | O_redeemer_field of { index : int; spec : fspec }
   | O_bytes_lit of string
 
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
@@ -107,7 +108,12 @@ type policy_stmt =
   | P_accept of span
   | P_reject of span
 
-and case_arm = { arm_tag : int; arm_body : policy_stmt list; at : span }
+and case_arm = {
+  arm_tag : int;
+  arm_arity : int;
+  arm_body : policy_stmt list;
+  at : span;
+}
 
 type datum_need = {
   layout : (string * fspec) list;
@@ -184,6 +190,7 @@ and var_kind =
   | V_cast of { purpose : Ep_units.purpose; case_shape : Ep_schema.case_shape }
   | V_datum of datum_record_ref
   | V_output_datum of { output : int; record : Ep_units.record_shape }
+  | V_redeemer_field of { index : int; spec : fspec }
 
 and datum_record_ref = {
   dr_unit : string option;
@@ -301,6 +308,14 @@ let rec resolve_path scope (root : ident) (selectors : ident list)
         | _ ->
             err "PASC-EP-E008" at
               "expected a '<output-datum>.<field>' path here")
+    | Some (_, V_redeemer_field { index; spec }) -> (
+        match selectors with
+        | [] -> Ok (O_redeemer_field { index; spec })
+        | _ ->
+            err "PASC-EP-E008" at
+              (Printf.sprintf
+                 "redeemer field '%s' is a value: it takes no selectors"
+                 root.text))
     | Some _ ->
         err "PASC-EP-E008" root.at
           (Printf.sprintf "'%s' is not a bound datum var" root.text)
@@ -378,24 +393,28 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
 let operand_is_bytes = function
   | O_datum { spec = F_bytes; _ }
   | O_output_datum { spec = F_bytes; _ }
+  | O_redeemer_field { spec = F_bytes; _ }
   | O_const_bytes _
   | O_bytes_lit _
   | O_redeemer
   | O_param { pty = P_pkh; _ } ->
       true
-  | O_datum _ | O_output_datum _ | O_const_int _ | O_lit _ | O_param _ -> false
+  | O_datum _ | O_output_datum _ | O_redeemer_field _ | O_const_int _ | O_lit _
+  | O_param _ ->
+      false
 
 let operand_is_int = function
   | O_datum { spec = F_int; _ }
   | O_datum { spec = F_sub _; _ }
   | O_output_datum { spec = F_int; _ }
   | O_output_datum { spec = F_sub _; _ }
+  | O_redeemer_field { spec = F_int; _ }
   | O_const_int _
   | O_lit _
   | O_param { pty = P_int; _ } ->
       true
-  | O_datum _ | O_output_datum _ | O_const_bytes _ | O_bytes_lit _
-  | O_redeemer | O_param _ ->
+  | O_datum _ | O_output_datum _ | O_redeemer_field _ | O_const_bytes _
+  | O_bytes_lit _ | O_redeemer | O_param _ ->
       false
 
 let expr_at : expr -> span = function
@@ -444,6 +463,8 @@ let operand_why = function
   | O_param { name; pty = P_pkh } ->
       Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
   | O_redeemer -> " (the redeemer reads as bytes here)"
+  | O_redeemer_field { index; _ } ->
+      Printf.sprintf " (redeemer field %d reads here)" index
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
   | O_output_datum { output; _ } ->
       Printf.sprintf " (output %d's inline datum reads through its cast here)"
@@ -1189,14 +1210,78 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
                           err "PASC-EP-E007" arm.at
                             "a case arm holds at least one statement"
                         else
-                          match check_arm_body scope arm.arm_body with
+                          (* Capability 10: an arm binds its constructor
+                             fields positionally; the count is the arm's
+                             exact arity. Each field is Bytes (raw bytes)
+                             or Integer; anything else is refused, as are
+                             duplicate fields and fields shadowing an
+                             outer binding (a shadowed binding would be
+                             unreachable: outer bindings come first). *)
+                          let rec bind_fields index bound_names acc
+                              (fields : (Ep_syntax.ident * Ep_syntax.ident) list)
+                              =
+
+                            match fields with
+                            | [] -> Ok (List.rev acc)
+                            | (name, ty) :: rest -> (
+                                match
+                                  ( (match canon ty.text with
+                                    | "bytes" -> Some F_bytes
+                                    | "integer" -> Some F_int
+                                    | _ -> None),
+                                    lookup_bound scope name.text,
+                                    find_param scope name.text,
+                                    lookup_const scope name.text )
+                                with
+                                | _, Some _, _, _
+                                | _, _, Some _, _
+                                | _, _, _, Some _ ->
+                                    err "PASC-EP-E007" name.at
+                                      (Printf.sprintf
+                                         "'%s' is already bound; one binding \
+                                          per var"
+                                         name.text)
+                                | _, _, _, _ when List.mem (canon name.text) bound_names ->
+                                    err "PASC-EP-E008" name.at
+                                      (Printf.sprintf
+                                         "duplicate redeemer field '%s'"
+                                         name.text)
+                                | None, _, _, _ ->
+                                    err "PASC-EP-E008" ty.at
+                                      (Printf.sprintf
+                                         "redeemer field '%s' takes type \
+                                          Bytes or Integer, not '%s'"
+                                         name.text ty.text)
+                                | Some spec, None, None, None ->
+                                    bind_fields (index + 1)
+                                      (canon name.text :: bound_names)
+                                      (( name.text,
+                                         V_redeemer_field { index; spec } )
+                                        :: acc)
+                                      rest)
+                          in
+                          match bind_fields 0 [] [] arm.arm_fields with
                           | Error _ as e -> e
-                          | Ok body ->
-                              seen := arm.arm_tag :: !seen;
-                              go
-                                ({ arm_tag = arm.arm_tag; arm_body = body; at = arm.at }
-                                  :: checked)
-                                rest
+                          | Ok bindings ->
+                              let saved = scope.bound in
+                              scope.bound <- scope.bound @ bindings;
+                              let result =
+                                check_arm_body scope arm.arm_body
+                              in
+                              scope.bound <- saved;
+                              (match result with
+                              | Error _ as e -> e
+                              | Ok body ->
+                                  seen := arm.arm_tag :: !seen;
+                                  go
+                                    ({
+                                       arm_tag = arm.arm_tag;
+                                       arm_arity = List.length bindings;
+                                       arm_body = body;
+                                       at = arm.at;
+                                     }
+                                      :: checked)
+                                    rest)
                   in
                   go [] arms)
               | _ ->

@@ -101,7 +101,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let rec scan_operand datum = function
       | Chk.O_datum { index; _ } -> index :: datum
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
-      | Chk.O_redeemer | Chk.O_bytes_lit _ | Chk.O_output_datum _ ->
+      | Chk.O_redeemer | Chk.O_redeemer_field _ | Chk.O_bytes_lit _
+      | Chk.O_output_datum _ ->
           (* Output-datum reads walk inline from the context per use
              (like the value walk projects outputs itself); no holder
              operands. *)
@@ -203,6 +204,19 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           D.proj_field b ~fields:datum_fields ~index (fun d -> k d))
     (* Decode one int operand to a variable. Bytes operands here are a
        checker bug (fail fast). *)
+    (* Capability 10: read one redeemer-constructor field inline from
+       the context and hand its Data to [k]. The dispatch gate pins
+       the arm's exact tag and arity (like the older R-P route's
+       exact-list gate), so the read is in-range by construction; a
+       non-Constr redeemer or a wrongly-typed payload faults the
+       builtin fail-closed. *)
+    and with_redeemer_field ~index ~at (k : string -> C.term) : C.term =
+      let _ = at in
+      D.un_constr b ~scrut:c.ctx_var (fun _ctx_tag ctx_fields ->
+          D.proj_field b ~fields:ctx_fields ~index:schema.Ep_schema.re_field
+            (fun redeemer_d ->
+              D.un_constr b ~scrut:redeemer_d (fun _tag fields ->
+                  D.proj_field b ~fields ~index (fun d -> k d))))
     and with_int_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
       let _ = at in
@@ -257,8 +271,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             ~reject:reject_malformed
                             (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
                                ~reject:reject_malformed (k v)) ) )))
-      | Chk.O_datum _ | Chk.O_output_datum _ | Chk.O_const_bytes _
-      | Chk.O_param _ | Chk.O_redeemer | Chk.O_bytes_lit _ ->
+      | Chk.O_redeemer_field { index; spec = Chk.F_int; _ } ->
+          (* Capability 10: an int field read from the redeemer
+             constructor (same decode as a datum int field; the
+             dispatch gate pins the arm's exact arity, so the read is
+             in-range by construction). *)
+          with_redeemer_field ~index ~at (fun d ->
+              D.expect_int b ~d ~reject:reject_malformed (fun v -> k v))
+      | Chk.O_datum _ | Chk.O_output_datum _ | Chk.O_redeemer_field _
+      | Chk.O_const_bytes _ | Chk.O_param _ | Chk.O_redeemer
+      | Chk.O_bytes_lit _ ->
           failwith "ep_lower: bytes operand where an integer is required"
     and with_bytes_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
@@ -274,6 +296,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.O_datum { index; spec = Chk.F_bytes } ->
           D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
             ~index (fun d -> D.expect_bytes28 b ~d ~reject:reject_malformed k)
+      | Chk.O_redeemer_field { index; spec = Chk.F_bytes; _ } ->
+          (* Capability 10: a bytes field read from the redeemer
+             constructor (raw unBData, no length gate — like the older
+             R-P walk's Datum_bytes element). *)
+          with_redeemer_field ~index ~at (fun d ->
+              D.expect_bytes b ~d ~reject:reject_malformed k)
       | Chk.O_redeemer ->
           (* Capability 2: project the redeemer out of the context and
              unBData it with no length gate — the message is arbitrary
@@ -697,18 +725,31 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 with_policy_stmt ~stmt:s (fun () ->
                     with_arm_body ~stmts:rest next_outer)
           in
-          let rec dispatch tag fields = function
+          let rec dispatch redeemer_d tag fields = function
             | [] -> fail_unknown
             | (arm : Chk.case_arm) :: rest ->
+                (* Capability 10: an arm that binds fields gates on the
+                   exact tag AND arity (re-walking the redeemer with the
+                   shared exact-Constr check, like the older R-P
+                   route's exact-list gate); a field-less arm keeps the
+                   bare-action ABI (the empty-list gate, byte for byte
+                   the capability-1 walk). *)
+                let enter =
+                  if arm.Chk.arm_arity = 0 then
+                    with_exact_empty ~fields
+                      (with_arm_body ~stmts:arm.Chk.arm_body next)
+                  else
+                    D.expect_constr_exact b ~d:redeemer_d
+                      ~tag:arm.Chk.arm_tag ~arity:arm.Chk.arm_arity
+                      ~reject:fail_unknown (fun _fields ->
+                        with_arm_body ~stmts:arm.Chk.arm_body next)
+                in
                 let eq_k = D.fresh b "rtk" and eq = D.fresh b "rte" in
                 C.TLetCont
                   ( eq_k,
                     [ eq ],
                     C.TIf
-                      ( D.v b eq,
-                        with_exact_empty ~fields
-                          (with_arm_body ~stmts:arm.Chk.arm_body next),
-                        dispatch tag fields rest ),
+                      (D.v b eq, enter, dispatch redeemer_d tag fields rest),
                     C.TPrimApp (C.PEq, [ D.v b tag; D.i b arm.Chk.arm_tag ], eq_k)
                   )
           in
@@ -722,7 +763,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               D.proj_field b ~fields:ctx_fields ~index:redeemer_field
                 (fun redeemer_d ->
                 D.un_constr b ~scrut:redeemer_d (fun tag fields ->
-                    dispatch tag fields ordered)))
+                    dispatch redeemer_d tag fields ordered)))
       | Chk.P_accept at -> located at (B.Cps_builder.halt b.sp (D.unit_t b))
       | Chk.P_reject at -> rej at "pascard locked: reject"
     and with_single ~stmt : C.term =
