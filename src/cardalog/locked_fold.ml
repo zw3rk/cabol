@@ -244,17 +244,28 @@ let static_unify_heads st subst formals actuals =
   loop subst StringMap.empty (formals, actuals)
 
 (* Freshen every clause-local variable (anything that is not a head
-   formal, including wildcards, so each occurrence stays an independent
-   existential) so one static clause use cannot capture another's
-   bindings. *)
+   formal) once per clause, so one static clause use cannot capture
+   another's bindings while locals shared across body goals stay shared
+   (F5): every occurrence of a local maps to one fresh name; only
+   literal `_` gets a fresh name per occurrence, as [inline_prefix]
+   does for the runtime fold. *)
 let static_freshen st (clause : T.clause) =
   let formals =
     List.filter_map
       (function T.P_var { name; _ } -> Some name | _ -> None)
       clause.T.head
   in
+  let table = ref StringMap.empty in
   let rename name =
-    if List.mem name formals then name else static_fresh st "h"
+    if List.mem name formals then name
+    else if String.equal name "_" then static_fresh st "h"
+    else (
+      match StringMap.find_opt name !table with
+      | Some fresh_name -> fresh_name
+      | None ->
+          let fresh_name = static_fresh st "h" in
+          table := StringMap.add name fresh_name !table;
+          fresh_name)
   in
   let rename_arg = function
     | T.A_var name -> T.A_var (rename name)
