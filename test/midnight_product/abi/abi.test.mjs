@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { loadAbi, resolveEntry, describeAbi } from '../../../runtime/midnight/abi.mjs';
+import { checkedCall } from '../../../runtime/midnight/call.mjs';
+import { read } from '../../../runtime/midnight/read.mjs';
+import { deriveMapCapability, assertManifestCapability, encodeMapEntries,
+  MAP_FIELD_CAPABILITY_ID, MAP_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
 const entry = (sourceName='POST-MESSAGE',compactName='post_message') => ({sourceName,compactName,returnType:'[]',publicArgs:[]});
 const fixture = (entries=[entry()]) => ({format:'cabol-midnight-abi',version:1,abiSchemaVersion:3,contract:'BOARD',declarationAbi:{version:3,entries,witnessCallbacks:[],storage:[]}});
 test('source, runtime, and mixed-case aliases bind the emitted property exactly', async () => {
@@ -67,4 +72,104 @@ test('ABI integer arguments must use executor-supported byte widths', async () =
   }]);
   assert.equal((await loadAbi({ abi: withWidth(8) })).entries[0].publicArgs[0].compactType, 'Uint<8>');
   await assert.rejects(loadAbi({ abi: withWidth(7) }), /Unsupported integer width/);
+});
+
+const mapEnv = { CABOL_MIDNIGHT_MAP_READS: '1' };
+async function mapBundle(dir) {
+  const abiJson = JSON.parse(await readFile(
+    new URL(`../../../test/golden/midnight/${dir}/contract.midnight-abi.json.golden`, import.meta.url), 'utf8'));
+  const execJson = JSON.parse(await readFile(
+    new URL(`../../../test/golden/midnight/${dir}/contract.midnight-exec.json.golden`, import.meta.url), 'utf8'));
+  return { abiJson, execJson };
+}
+async function mapProfile() {
+  return JSON.parse(await readFile(
+    new URL('../fixtures/profile-preprod-v1.json', import.meta.url), 'utf8'));
+}
+
+test('c1-map-bytes32-field-v1 update_registry admits Field args, calls and reads field entries', async (t) => {
+  const { abiJson, execJson } = await mapBundle('map_data_insert');
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_FIELD_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits, [{ compactName: 'update_registry', queryShape: 'insert-unit' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-REGISTRY' }).compactName, 'update_registry');
+  assert.equal(describeAbi({ abi }).entries[0].compactName, 'update_registry');
+  const loaded = { abi, circuits: [{ compactName: 'update_registry', class: 'provable' }] };
+  const keyHex = '00'.repeat(32);
+  const { entry: updateEntry, args } = checkedCall({ loaded, entrypoint: 'update_registry',
+    arguments: [{ kind: 'field', decimal: '42' }, { kind: 'bytes', hex: keyHex }] });
+  assert.equal(updateEntry.compactName, 'update_registry');
+  assert.deepEqual(args, [42n, Uint8Array.from(Buffer.from(keyHex, 'hex'))]);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const ledgerValue = encodeMapEntries({ accessor: [[keyBytes, 42n]], valueCompactType: 'Field' });
+  assert.deepEqual(ledgerValue, { kind: 'map',
+    entries: [{ key: { kind: 'bytes', hex: keyHex }, value: { kind: 'field', decimal: '42' } }] });
+  const profile = await mapProfile();
+  const validatedBundle = { manifest: { profile }, packageDigest: '0'.repeat(64) };
+  const result = await read({
+    validatedBundle, profile, contractAddress: 'a'.repeat(64), deadlineEpochMs: Date.now() + 10000,
+    dependencies: {
+      loadCheckedContract: async () => ({ ...loaded, mapCapability: capability, packageDigest: '0'.repeat(64),
+        module: { ledger: () => ({ registry: [[keyBytes, 42n]] }) },
+        zkConfigProvider: { getVerifierKey: async () => new Uint8Array([1]) } }),
+      createPublicDataProvider: async () => ({ queryContractState: async () => ({ data: {} }) }),
+      verifyDeployedIdentity: async () => {},
+    },
+    env: mapEnv,
+  });
+  assert.equal(result.ledger[0].compactName, 'registry');
+  assert.deepEqual(result.ledger[0].value, ledgerValue);
+  const standaloneRawFieldAbi = fixture([{
+    sourceName: 'POST-RAW',
+    compactName: 'post_raw',
+    returnType: '[]',
+    publicArgs: [{
+      sourceName: 'PAYLOAD',
+      compactName: 'payload',
+      compactType: 'Field',
+      boundaryKind: 'field',
+      storage: 'linkage',
+      fieldPayloadKind: 'raw-data',
+      fieldPayloadShape: 'non-empty-data-payload',
+    }],
+  }]);
+  await assert.rejects(loadAbi({ abi: standaloneRawFieldAbi, env: mapEnv }), /Raw data fields are unsupported/);
+});
+
+test('c1-map-bytes32-uint64-v1 insert-unit update_balance calls unit and reads uint entries', async () => {
+  const { abiJson, execJson } = await mapBundle('map_insert_abi');
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits, [{ compactName: 'update_balance', queryShape: 'insert-unit' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-BALANCE' }).compactName, 'update_balance');
+  assert.equal(describeAbi({ abi }).entries[0].returnType, '[]');
+  const loaded = { abi, circuits: [{ compactName: 'update_balance', class: 'provable' }] };
+  const keyHex = 'ab'.repeat(32);
+  const { entry: updateEntry, args } = checkedCall({ loaded, entrypoint: 'update_balance',
+    arguments: [{ kind: 'bytes', hex: keyHex }, { kind: 'uint', decimal: '17' }] });
+  assert.equal(updateEntry.compactName, 'update_balance');
+  assert.deepEqual(args, [Uint8Array.from(Buffer.from(keyHex, 'hex')), 17n]);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const ledgerValue = encodeMapEntries({ accessor: [[keyBytes, 17n]] });
+  assert.deepEqual(ledgerValue, { kind: 'map',
+    entries: [{ key: { kind: 'bytes', hex: keyHex }, value: { kind: 'uint', decimal: '17' } }] });
+  const profile = await mapProfile();
+  const validatedBundle = { manifest: { profile }, packageDigest: '0'.repeat(64) };
+  const result = await read({
+    validatedBundle, profile, contractAddress: 'b'.repeat(64), deadlineEpochMs: Date.now() + 10000,
+    dependencies: {
+      loadCheckedContract: async () => ({ ...loaded, mapCapability: capability, packageDigest: '0'.repeat(64),
+        module: { ledger: () => ({ balances: [[keyBytes, 17n]] }) },
+        zkConfigProvider: { getVerifierKey: async () => new Uint8Array([1]) } }),
+      createPublicDataProvider: async () => ({ queryContractState: async () => ({ data: {} }) }),
+      verifyDeployedIdentity: async () => {},
+    },
+    env: mapEnv,
+  });
+  assert.equal(result.ledger[0].compactName, 'balances');
+  assert.deepEqual(result.ledger[0].value, ledgerValue);
 });

@@ -46,8 +46,22 @@ function decimal(value, maximum) {
 
 /** The first bounded collection surface is a public, fixed pair of Uint64.
  * Keep scalarType closed: witnesses, ledger cells and results do not acquire
- * vector support merely because public argument decoding supports this shape. */
+ * vector support merely because public argument decoding supports this shape.
+ * Raw-data Field public arguments for the enrolled Map<Bytes<32>, Field>
+ * capability decode through a sanitized Field scalar; scalarType stays closed. */
 export function argumentType({ type }) {
+  if (type && typeof type === 'object' && type.compactType === 'Field' &&
+      (type.fieldPayloadKind === 'raw-data' || type.usage === 'DATA')) {
+    if (type.boundaryKind !== 'field' || type.fieldPayloadKind !== 'raw-data' ||
+        type.fieldPayloadShape !== 'non-empty-data-payload' ||
+        !(type.storage === undefined || type.storage === 'linkage') ||
+        type.fieldRangePolicy != null || type.fieldMinimumInteger != null ||
+        type.fieldMaximumInteger != null || type.fieldModulus != null ||
+        type.occursCount != null || type.mapOf != null) {
+      fail('Raw data fields are unsupported');
+    }
+    return { kind: 'field', rawDataArgument: true };
+  }
   if (type?.compactType !== 'Vector<Uint<64>>') return scalarType({ type });
   if (type.returnType !== undefined || type.storage !== 'linkage' ||
       type.boundaryKind !== 'vector' || type.occursCount !== 2 ||
@@ -77,14 +91,23 @@ function vectorItems(spec, value, typedOnly) {
 
 export function toRuntimeArgument({ type, value }) {
   const spec = argumentType({ type });
-  return spec.kind === 'vector' ? vectorItems(spec, value, false) : toRuntimeValue({ type, value });
+  if (spec.kind === 'vector') return vectorItems(spec, value, false);
+  if (spec.rawDataArgument) {
+    return toRuntimeValue({ type: { compactType: 'Field', boundaryKind: 'field' }, value });
+  }
+  return toRuntimeValue({ type, value });
 }
 
 /** Typed JSON calls keep scalar codecs unchanged and admit only the fixed
- * public vector shape checked against its explicit source-derived length. */
+ * public vector shape checked against its explicit source-derived length.
+ * Raw-data Field arguments decode through the sanitized Field scalar. */
 export function decodeArgument({ type, value }) {
   const spec = argumentType({ type });
-  return spec.kind === 'vector' ? vectorItems(spec, value, true) : decodeValue({ type, value });
+  if (spec.kind === 'vector') return vectorItems(spec, value, true);
+  if (spec.rawDataArgument) {
+    return decodeValue({ type: { compactType: 'Field', boundaryKind: 'field' }, value });
+  }
+  return decodeValue({ type, value });
 }
 
 /** Convert positional CLI text, typed JSON, or an already typed runtime scalar. */

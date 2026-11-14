@@ -197,16 +197,20 @@ emits `MIDNIGHT-GOBACK-001`); the emitter codes
 inputs. Standalone disclosed `Field` map insert (`Map<Bytes<32>, Field>`,
 capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
 `Direct_executor_template.validate_field_map_audit` and
-`Midnight_map_policy`) is now supported across all five languages
+`Midnight_map_policy`) is now supported end-to-end across all five languages
 (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
 `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
-(`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, and Rust
-proof-adapter enrollment (`c1-bytes32-field-v1`), whereas product CLI
-runtime argument encoding and chain invocation
-(`Midnight_product_values.encode_arguments` /
-`runtime/midnight/values.mjs`) remain unsupported because `USAGE DATA`
-(`fieldPayloadKind: "raw-data"`) is rejected at the runtime value codec
-boundary.
+(`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust proof-adapter
+enrollment (`c1-bytes32-field-v1`), product CLI runtime argument encoding
+(`Midnight_product_values.encode_arguments`), and the JS runtime
+(`runtime/midnight/values.mjs` public-argument codec,
+`map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
+`read` map readback, `describe`). The scalar value codec stays closed on
+`raw-data`; only public `Field` arguments for the enrolled field map decode
+via the sanitized scalar. `c1-map-bytes32-uint64-v1` additionally admits the
+standalone disclosed insert (`queryShape: "insert-unit"`, `MAP-INSERT-ABI` /
+`update_balance`, return `[]`) alongside `"present-read"` and
+`"insert-present-read"`.
 Still open in §1: in the Rust proof adapter under
 `src/midnight_audit/proof_adapter/src/`, `enrolled_map_boundaries()`
 (`map_registry.rs`) enrolls four boundaries — `MAP-READ-JS`

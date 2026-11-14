@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { FIELD_MODULUS, parseArguments, toRuntimeValue, encodeValue, decodeValue } from '../../../runtime/midnight/values.mjs';
+import { FIELD_MODULUS, parseArguments, toRuntimeValue, encodeValue, decodeValue,
+  argumentType, toRuntimeArgument, decodeArgument } from '../../../runtime/midnight/values.mjs';
 const uint = { compactType: 'Uint<64>' };
 const field = { compactType: 'Field' };
 const pic = { compactType: 'Bytes<4>', byteLengthPolicy: 'max' };
@@ -80,3 +81,37 @@ for (const [label, type8, type7] of [
     bad(() => toRuntimeValue({ type: type7, value: '127' }));
   });
 }
+
+test('c1-map-bytes32-field-v1 raw-data Field public arguments decode, other raw-data refuses', () => {
+  const rawField = {
+    compactType: 'Field', boundaryKind: 'field', storage: 'linkage',
+    fieldPayloadKind: 'raw-data', fieldPayloadShape: 'non-empty-data-payload',
+  };
+  assert.deepEqual(argumentType({ type: rawField }), { kind: 'field', rawDataArgument: true });
+  assert.equal(toRuntimeArgument({ type: rawField, value: '42' }), 42n);
+  assert.equal(decodeArgument({ type: rawField, value: { kind: 'field', decimal: '42' } }), 42n);
+  assert.equal(
+    decodeValue({ type: { compactType: 'Field' }, value: { kind: 'field', decimal: '42' } }),
+    toRuntimeArgument({ type: rawField, value: { kind: 'field', decimal: '42' } }),
+  );
+  for (const change of [
+    { boundaryKind: 'uint' },
+    { fieldPayloadShape: 'empty-data-payload' },
+    { fieldPayloadShape: undefined },
+    { storage: 'ledger' },
+    { storage: 'working' },
+    { fieldRangePolicy: 'range' },
+    { fieldMinimumInteger: 0 },
+    { fieldMaximumInteger: 1 },
+    { fieldModulus: '52435875175126190479447740508185965837690552500527637822603658996438581184513' },
+    { occursCount: 1 },
+    { mapOf: { key_type: 'BYTESTRING', value_type: 'DATA' } },
+  ]) {
+    bad(() => argumentType({ type: { ...rawField, ...change } }));
+    bad(() => toRuntimeArgument({ type: { ...rawField, ...change }, value: '42' }));
+    bad(() => decodeArgument({ type: { ...rawField, ...change }, value: { kind: 'field', decimal: '42' } }));
+  }
+  bad(() => toRuntimeValue({ type: { ...field, fieldPayloadKind: 'raw-data' }, value: '1' }));
+  bad(() => decodeValue({ type: { ...field, fieldPayloadKind: 'raw-data' }, value: { kind: 'field', decimal: '1' } }));
+  bad(() => encodeValue({ type: { ...field, fieldPayloadKind: 'raw-data' }, value: 1n }));
+});

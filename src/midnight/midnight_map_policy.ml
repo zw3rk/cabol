@@ -243,7 +243,7 @@ let check_transcript_order ~circuit ~public_inputs ~queries =
         then fail "Transcript return order mismatch"))
     actual
 
-let classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+let classify_circuit ?(allow_insert_unit = false) ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit () =
   let wtable = wire_table circuit in
   List.iter
     (fun (_, t, _, _) ->
@@ -252,18 +252,18 @@ let classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit 
         (ss "compactName" circuit) t))
     wtable;
   let return_type = ss "returnType" circuit in
-  if return_type <> enrolled_map_value then fail "Promoted map circuits return the read value";
-  if ss "returnDescriptor" circuit <> uint64_desc then fail "Promoted map return width mismatch";
+  let return_desc_opt = opt "returnDescriptor" circuit in
+  let is_unit_return =
+    return_type = "[]"
+    && (match return_desc_opt with None | Some `Null -> true | _ -> false)
+  in
   let inputs = ls "publicInputs" circuit in
   let input_descs = List.map (fun p -> ss "descriptor" p) inputs in
   let input_compacts =
     List.map (fun d -> let c, _ = find_descriptor exec_table d in c) input_descs
   in
   (match input_compacts with
-  | [ k ] -> if k <> enrolled_map_key then fail "Promoted map key width mismatch"
-  | [ k; v ] ->
-      if k <> enrolled_map_key then fail "Promoted map key width mismatch";
-      if v <> enrolled_map_value then fail "Promoted map value width mismatch"
+  | [_] | [_; _] -> ()
   | _ -> fail "Promoted map circuits carry key inputs only");
   let input_wires = List.map (fun p -> (ss "wire" p, ss "descriptor" p)) inputs in
   let body = ls "body" circuit in
@@ -359,45 +359,88 @@ let classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc ~circuit 
       | "fail" -> fail "Promoted map circuits carry no rejection"
       | _ -> fail "Unsupported execution step")
     body;
-  let query_shape =
-    match List.map (fun (k, _, _, _, _, _) -> k) !queries with
-    | [ "query-map-read" ] -> "present-read"
-    | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
-    | _ -> fail "Promoted map circuits hold one read or one insert then one read"
-  in
-  let expected_inputs =
-    if query_shape = "present-read" then [ enrolled_map_key ]
-    else [ enrolled_map_key; enrolled_map_value ]
-  in
-  if input_compacts <> expected_inputs then
-    fail "Promoted map query shape requires exactly its consumed public inputs";
-  let read_key, read_into =
-    match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-read") !queries with
-    | Some (_, _, _, key, _, Some into) -> (key, into)
-    | _ -> fail "Promoted map circuit has no present read"
-  in
-  (match query_shape with
-  | "insert-present-read" -> (
-      match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-insert") !queries with
-      | Some (_, _, _, insert_key, _, _) ->
-          if read_key <> insert_key then fail "Insert and read share one disclosed key"
-      | None -> fail "Promoted insert circuit has no insert")
-  | _ -> ());
-  (* Exactly one return, at the body end: an early return cannot bypass the
-     queries above while later body steps mimic the admitted shape, and no
-     dead query survives after the result. *)
-  (match !returns with
-  | [ index ] when index = List.length body - 1 -> ()
-  | _ -> fail "Promoted map circuit returns once at its body end");
-  let return_step = List.nth body (List.length body - 1) in
-  let return_wire =
-    match get "wire" return_step with `String w -> w | _ -> fail "Promoted map circuit returns its read result"
-  in
-  if resolve_alias !alias_map return_wire <> read_into then fail "Promoted map circuit returns its read result";
-  check_transcript_order ~circuit ~public_inputs:input_wires
-    ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
-  ignore (public_input_types ~exec_table circuit);
-  query_shape
+  if allow_insert_unit && cell_index = 0 && is_unit_return then (
+    let sorted = List.sort String.compare input_compacts in
+    if sorted <> List.sort String.compare [ enrolled_map_key; enrolled_map_value ] then
+      fail "Promoted map insert-unit circuits carry one Bytes32 key and one Uint64 value";
+    let insert_key, value_root =
+      match !queries with
+      | [ ("query-map-insert", c0, _, key_root, Some value, None) ] ->
+          if c0 <> cell_index then fail "Promoted map cell index mismatch";
+          if wire_type wtable key_root <> enrolled_map_key then
+            fail "Promoted map key width mismatch";
+          if wire_type wtable value <> enrolled_map_value then
+            fail "Promoted map value width mismatch";
+          if key_root = value then fail "Promoted map key and value are distinct inputs";
+          (key_root, value)
+      | _ -> fail "Promoted map insert-unit holds one disclosed insert"
+    in
+    let param_compact wire =
+      match List.find_opt (fun (w, _) -> w = wire) input_wires with
+      | Some (_, desc) -> let c, _ = find_descriptor exec_table desc in Some c
+      | None -> None
+    in
+    (match param_compact insert_key, param_compact value_root with
+    | Some k, Some v ->
+        if k <> enrolled_map_key then fail "Promoted map key width mismatch";
+        if v <> enrolled_map_value then fail "Promoted map value width mismatch"
+    | _ -> fail "Promoted map insert-unit inputs are public inputs");
+    (match !returns with
+    | [ index ] when index = List.length body - 1 -> ()
+    | _ -> fail "Promoted map circuit returns once at its body end");
+    let return_step = List.nth body (List.length body - 1) in
+    (match get "wire" return_step with
+    | `Null -> ()
+    | _ -> fail "Promoted map insert-unit returns Unit");
+    check_transcript_order ~circuit ~public_inputs:input_wires
+      ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
+    ignore (public_input_types ~exec_table circuit);
+    "insert-unit"
+  ) else (
+    if return_type <> enrolled_map_value then fail "Promoted map circuits return the read value";
+    (match return_desc_opt with
+    | Some (`String s) when s = uint64_desc -> ()
+    | _ -> fail "Promoted map return width mismatch");
+    let query_shape =
+      match List.map (fun (k, _, _, _, _, _) -> k) !queries with
+      | [ "query-map-read" ] -> "present-read"
+      | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
+      | _ -> fail "Promoted map circuits hold one read or one insert then one read"
+    in
+    let expected_inputs =
+      if query_shape = "present-read" then [ enrolled_map_key ]
+      else [ enrolled_map_key; enrolled_map_value ]
+    in
+    if input_compacts <> expected_inputs then
+      fail "Promoted map query shape requires exactly its consumed public inputs";
+    let read_key, read_into =
+      match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-read") !queries with
+      | Some (_, _, _, key, _, Some into) -> (key, into)
+      | _ -> fail "Promoted map circuit has no present read"
+    in
+    (match query_shape with
+    | "insert-present-read" -> (
+        match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-insert") !queries with
+        | Some (_, _, _, insert_key, _, _) ->
+            if read_key <> insert_key then fail "Insert and read share one disclosed key"
+        | None -> fail "Promoted insert circuit has no insert")
+    | _ -> ());
+    (* Exactly one return, at the body end: an early return cannot bypass the
+       queries above while later body steps mimic the admitted shape, and no
+       dead query survives after the result. *)
+    (match !returns with
+    | [ index ] when index = List.length body - 1 -> ()
+    | _ -> fail "Promoted map circuit returns once at its body end");
+    let return_step = List.nth body (List.length body - 1) in
+    let return_wire =
+      match get "wire" return_step with `String w -> w | _ -> fail "Promoted map circuit returns its read result"
+    in
+    if resolve_alias !alias_map return_wire <> read_into then fail "Promoted map circuit returns its read result";
+    check_transcript_order ~circuit ~public_inputs:input_wires
+      ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
+    ignore (public_input_types ~exec_table circuit);
+    query_shape
+  )
 
 let classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
   let wires = wire_table circuit in
@@ -1130,7 +1173,10 @@ let narrow_capability ~abi ~exec =
     List.map
       (fun circuit ->
         let compact = ss "compactName" circuit in
-        let shape = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+        let shape =
+          classify_circuit ~allow_insert_unit:true ~cell_index:0 ~exec_table
+            ~map_desc_id ~uint64_desc ~circuit ()
+        in
         `Assoc [ ("compactName", `String compact); ("queryShape", `String shape) ])
       circuits
   in
@@ -1165,7 +1211,10 @@ let narrow_rmw_capability ~abi ~exec =
     let shape = if rmw then (
       has_rmw := true;
       classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
-      else classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+      else
+        let s = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit () in
+        if s = "insert-unit" then fail "RMW capability admits no standalone insert";
+        s in
     `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
   if not !has_rmw then fail "RMW capability requires an RMW entry";
   `Assoc [
@@ -1201,7 +1250,9 @@ let narrow_guarded_rmw_capability ~abi ~exec =
             [enrolled_map_key; enrolled_map_value; enrolled_map_compact]) in
         let projected = `Assoc (("wires", `List visible_wires)
           :: List.remove_assoc "wires" (obj circuit)) in
-        classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected) in
+        let s = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected () in
+        if s = "insert-unit" then fail "Guarded RMW capability admits no standalone insert";
+        s) in
     `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
   if not !guarded then fail "Guarded RMW capability requires a guarded entry";
   `Assoc [
@@ -1230,7 +1281,9 @@ let narrow_transfer_capability ~abi ~exec =
       transfer := true;
       classify_transfer_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
       else if inserts <= 1 then
-        classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit
+        let s = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc ~circuit () in
+        if s = "insert-unit" then fail "Transfer capability admits no standalone insert";
+        s
       else fail "Transfer capability has too many map writes" in
     `Assoc ["compactName", `String (ss "compactName" circuit);
             "queryShape", `String shape]) (ls "circuits" exec) in
@@ -1268,7 +1321,8 @@ let narrow_cross_cell_transfer_capability ~abi ~exec =
             | [] -> fail "Cross-cell helper circuit has no map query" in
           if not (List.mem cell_index [0; 1]) then fail "Cross-cell helper cell mismatch";
           let shape = classify_circuit ~cell_index ~exec_table ~map_desc_id
-            ~uint64_desc ~circuit in
+            ~uint64_desc ~circuit () in
+          if shape = "insert-unit" then fail "Cross-cell capability admits no standalone insert";
           Printf.sprintf "cell%d-%s" cell_index shape
       | _ -> fail "Cross-cell capability has too many writes" in
     `Assoc ["compactName", `String (ss "compactName" circuit);
@@ -1320,12 +1374,15 @@ let narrow_guarded_transfer_capability ~count ~abi ~exec =
             | first :: _ -> nn "cell" first
             | [] -> fail "Cross-cell helper circuit has no map query" in
           if not (List.mem cell_index [0; 1]) then fail "Cross-cell helper cell mismatch";
-          Printf.sprintf "cell%d-%s" cell_index
-            (classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc
-              ~circuit:helper_circuit)
+          let s = classify_circuit ~cell_index ~exec_table ~map_desc_id ~uint64_desc
+              ~circuit:helper_circuit () in
+          if s = "insert-unit" then fail "Guarded transfer admits no standalone insert";
+          Printf.sprintf "cell%d-%s" cell_index s
       | (0 | 1), false ->
-          classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc
-            ~circuit:helper_circuit
+          let s = classify_circuit ~cell_index:0 ~exec_table ~map_desc_id ~uint64_desc
+            ~circuit:helper_circuit () in
+          if s = "insert-unit" then fail "Guarded transfer admits no standalone insert";
+          s
       | _ -> fail "Guarded transfer has too many map writes" in
     `Assoc ["compactName", `String (ss "compactName" circuit);
             "queryShape", `String shape]) (ls "circuits" exec) in

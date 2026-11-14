@@ -556,11 +556,15 @@ let test_uint64_standalone_insert_roundtrip () =
       (Cabol_midnight.Product_service.ir prepared) in
     check (files <> []) ("Uint64 standalone zkir candidate files missing for ir_major=" ^ string_of_int ir_major);
     (if ir_major = 2 then
-      match List.find_opt (fun (name, _, _) -> name = "update_balance") files with
+      let v20_files =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+          ~ir_minor:0 ~ir_major:2 (Cabol_midnight.Product_service.ir prepared)
+      in
+      match List.find_opt (fun (name, _, _) -> name = "update_balance") v20_files with
       | None -> fail "Uint64 standalone zkir candidate for update_balance missing"
       | Some (_, _, content) ->
-          let golden = read_file "test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden" in
-          check (content = golden)
+          let golden = Yojson.Safe.from_file "test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden" in
+          check (Yojson.Safe.from_string content = golden)
             "typed CABOL Uint64 standalone lowering changed the official zkir candidate");
     List.iter (fun (_name, _path, content) ->
       match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with

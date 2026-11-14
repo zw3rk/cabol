@@ -5,6 +5,7 @@ import { createPublicDataProvider } from './wallet.mjs';
 import { encodeValue } from './values.mjs';
 import { encodeMapEntries, isMapStorageRow, mapReadsOptIn,
   MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID,
+  MAP_FIELD_CAPABILITY_ID, MAP_FIELD_COMPACT, MAP_FIELD_VALUE_COMPACT,
   MAP_GUARDED_CROSS_CELL_TRANSFER_CAPABILITY_ID } from './map-capability.mjs';
 
 export function checkAddress(contractAddress) {
@@ -51,9 +52,13 @@ export async function read(options) {
   const fields = rows.map((row) => {
     if (!Object.hasOwn(ledger, row.compactName)) fail('PACKAGE');
     if (isMapStorageRow(row)) {
+      const isFieldCell = row.compactType === MAP_FIELD_COMPACT ||
+        row.mapBoundary?.value?.compactType === MAP_FIELD_VALUE_COMPACT ||
+        loaded.mapCapability?.id === MAP_FIELD_CAPABILITY_ID;
       let value;
       try {
-        value = encodeMapEntries({ accessor: ledger[row.compactName] });
+        value = encodeMapEntries({ accessor: ledger[row.compactName],
+          ...(isFieldCell ? { valueCompactType: MAP_FIELD_VALUE_COMPACT } : {}) });
       } catch {
         fail('PACKAGE');
       }

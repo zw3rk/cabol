@@ -89,11 +89,35 @@ let wire spec ~text value =
   `Assoc [("kind", `String (kind spec)); (key, value)]
 
 let matches name row = Cabol_midnight.Input_adapter.adapter_circuit_matches_name name row
+let has_field_map abi =
+  try
+    let storage = rows (get "storage" (get "declarationAbi" abi)) in
+    List.exists
+      (fun row ->
+        get "storage" row = `String "ledger"
+        && get "compactType" row = `String "Map<Bytes<32>, Field>")
+      storage
+  with Invalid -> false
+let is_raw_field_linkage row =
+  get "compactType" row = `String "Field"
+  && get "boundaryKind" row = `String "field"
+  && get "storage" row = `String "linkage"
+  && get "fieldPayloadKind" row = `String "raw-data"
+  && get "fieldPayloadShape" row = `String "non-empty-data-payload"
+  && get "fieldRangePolicy" row = `Null
+  && get "fieldMinimumInteger" row = `Null
+  && get "fieldMaximumInteger" row = `Null
+  && get "fieldModulus" row = `Null
+  && get "occursCount" row = `Null
+  && get "mapOf" row = `Null
+let scalar_with_map ~allow_raw_field row =
+  if allow_raw_field && is_raw_field_linkage row then Field else scalar row
 let encode_arguments ~abi ~entrypoint supplied =
   try
     let entries = rows (get "entries" (get "declarationAbi" abi)) in
     let entry = match List.filter (matches entrypoint) entries with [entry] -> entry | _ -> fail () in
     let declarations = rows (get "publicArgs" entry) in
+    let allow_raw_field = has_field_map abi in
     let values, text = match supplied with
       | Text xs -> List.map (fun s -> `String s) xs, true
       | Json (`List xs) -> xs, false
@@ -108,7 +132,9 @@ let encode_arguments ~abi ~entrypoint supplied =
       | Json _ -> fail ()
     in
     if List.length declarations <> List.length values then fail ();
-    let values = List.map2 (fun row value -> wire (scalar row) ~text value) declarations values in
+    let values =
+      List.map2 (fun row value -> wire (scalar_with_map ~allow_raw_field row) ~text value) declarations values
+    in
     Ok (string (get "compactName" entry), values)
   with Invalid | Invalid_argument _ ->
     Error {code = "MIDNIGHT-PRODUCT-INPUT"; message = "Invalid contract arguments"; exit_code = 2}

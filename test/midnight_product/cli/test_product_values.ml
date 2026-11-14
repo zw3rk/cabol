@@ -14,7 +14,22 @@ let bool = row "FLAG" "flag" [("compactType", `String "Boolean");
   ("boundaryKind", `String "boolean")]
 let abi args = `Assoc [("declarationAbi", `Assoc [("entries", `List [
   row "POST-MESSAGE" "post_message" [("publicArgs", `List args)]])])]
+let abi_with_storage args storage = `Assoc [("declarationAbi", `Assoc [
+  ("entries", `List [row "UPDATE-REGISTRY" "update_registry" [("publicArgs", `List args)]]);
+  ("storage", `List storage)])]
+let field_map_storage = [
+  row "REGISTRY" "registry" [("compactType", `String "Map<Bytes<32>, Field>");
+    ("storage", `String "ledger")]]
+let raw_field_arg = row "PAYLOAD" "payload" [("compactType", `String "Field");
+  ("boundaryKind", `String "field"); ("storage", `String "linkage");
+  ("fieldPayloadKind", `String "raw-data");
+  ("fieldPayloadShape", `String "non-empty-data-payload")]
+let bytes32_arg = row "ACCOUNT-KEY" "account_key" [("compactType", `String "Bytes<32>");
+  ("boundaryKind", `String "bytes"); ("storage", `String "linkage");
+  ("exactByteLength", `Int 32); ("byteLengthPolicy", `String "exact")]
 let encode args input = encode_arguments ~abi:(abi args) ~entrypoint:"post-message" input
+let encode_with_storage args storage input =
+  encode_arguments ~abi:(abi_with_storage args storage) ~entrypoint:"update-registry" input
 let valid args input expected = match encode args input with
   | Ok (name, values) -> assert_equal "post_message" name; assert_equal expected values
   | Error _ -> assert_failure "expected valid public argument"
@@ -61,5 +76,32 @@ let () = run_test_tt_main ("typed bridge arguments" >::: [
   "errors exclude supplied values" >:: (fun _ ->
     match encode [uint] (Text ["secret-sentinel-76341"]) with
     | Error e -> assert_equal "Invalid contract arguments" e.message
-    | _ -> assert_failure "expected error")
+    | _ -> assert_failure "expected error");
+  "field map admits raw-data field with ledger, rejects standalone" >:: (fun _ ->
+    let key_hex = String.make 64 '0' in
+    (match encode_with_storage [raw_field_arg; bytes32_arg] field_map_storage
+      (Text ["42"; "hex:" ^ key_hex]) with
+    | Ok (name, values) ->
+        assert_equal "update_registry" name;
+        assert_equal [decimal "field" "42"; hex key_hex] values
+    | Error _ -> assert_failure "field map raw-data field refused");
+    (match encode_with_storage [bytes32_arg; raw_field_arg] field_map_storage
+      (Text ["hex:" ^ key_hex; "42"]) with
+    | Ok _ -> ()
+    | Error _ -> assert_failure "field map either-order refused");
+    (match encode [raw_field_arg] (Text ["42"]) with
+    | Error {exit_code = 2; _} -> ()
+    | _ -> assert_failure "standalone raw-data field admitted");
+    (match encode_with_storage [raw_field_arg; bytes32_arg] [] (Text ["42"; "hex:" ^ key_hex]) with
+    | Error {exit_code = 2; _} -> ()
+    | _ -> assert_failure "raw-data field without ledger admitted");
+    let ranged = row "PAYLOAD" "payload" [("compactType", `String "Field");
+      ("boundaryKind", `String "field"); ("storage", `String "linkage");
+      ("fieldPayloadKind", `String "raw-data");
+      ("fieldPayloadShape", `String "non-empty-data-payload");
+      ("fieldRangePolicy", `String "range")] in
+    (match encode_with_storage [ranged; bytes32_arg] field_map_storage
+      (Text ["42"; "hex:" ^ key_hex]) with
+    | Error {exit_code = 2; _} -> ()
+    | _ -> assert_failure "ranged raw-data field admitted"))
 ])

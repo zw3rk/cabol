@@ -82,6 +82,19 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
       checkValue(row, false, row.storage === 'linkage');
     }
   }
+  const hasFieldMap = mapRows.length === 1 && mapRows[0]?.compactType === 'Map<Bytes<32>, Field>';
+  const isRawDataField = (row) => row?.compactType === 'Field' &&
+    (row.fieldPayloadKind === 'raw-data' || row.usage === 'DATA');
+  if (!hasFieldMap) {
+    if (storage.some((row) => !isMapStorageRow(row) && isRawDataField(row))) {
+      fail('Raw data fields are unsupported');
+    }
+    for (const entry of entries) {
+      if (entry.publicArgs.some((arg) => isRawDataField(arg))) {
+        fail('Raw data fields are unsupported');
+      }
+    }
+  }
   const vectors = storage.filter((row) => row.compactType === 'Vector<Uint<64>>');
   if (vectors.length > 1) fail('Only one fixed vector declaration is supported');
   for (const entry of entries) for (const arg of entry.publicArgs) {

@@ -109,6 +109,27 @@ ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
 END CONTRACT MAP-INSERT-ABI.
 |}
 
+let map_insert_twice = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-INSERT-TWICE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT MAP-INSERT-TWICE.
+|}
+
 let map_read_only = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. MAP-READ-ONLY.
@@ -348,6 +369,18 @@ let set_step_field step key value = match step with
       `Assoc (List.map (fun (k, v) -> if k = key then (k, value) else (k, v)) fields)
   | _ -> assert_failure "step is not an object"
 
+let set_assoc key value = function
+  | `Assoc fields ->
+      `Assoc (List.map (fun (k, v) -> if k = key then (k, value) else (k, v)) fields)
+  | _ -> assert_failure "object is not an Assoc"
+
+let abi_field name abi = match abi with
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some v -> v
+      | None -> assert_failure ("abi missing " ^ name))
+  | _ -> assert_failure "abi is not an object"
+
 (* Transcript rows truthful to the edited body: inputs in order, then each
    query at its actual body index, then the final return. The broad audit
    ignores transcriptOrder, so a mutation that keeps it consistent still
@@ -455,11 +488,23 @@ let tests =
             assert_audit_admits "unused read value" abi exec;
             assert_policy_refuses "unused read value" abi exec;
             assert_refused map_read_unused_value));
-    "insert-only still refuses with flag off and on" >:: (fun _ ->
+    "insert-only admits as insert-unit with flag 1" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_insert_only))
-          [ ""; "1"; "0"; "yes" ]);
-    "raw-data map still refuses with flag off and on" >:: (fun _ ->
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_insert_only;
+            let _, abi, exec = lower_abi_exec map_insert_only in
+            (match policy_result abi exec with
+            | Ok (_, Some cap) ->
+                let open Yojson.Safe.Util in
+                assert_equal (`String "c1-map-bytes32-uint64-v1") (member "id" cap);
+                let rows = member "circuits" cap |> to_list in
+                assert_equal 1 (List.length rows);
+                assert_equal (`String "insert-unit")
+                  (member "queryShape" (List.hd rows))
+            | _ -> assert_failure "insert-unit capability missing")));
+    "raw-data field map admits with flag 1 and double-insert refuses" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_raw_data))
           [ ""; "0"; "yes"; "2"; "true" ];
@@ -476,7 +521,10 @@ let tests =
           [ ""; "0"; "1" ];
         with_map_flag "1" (fun () ->
             let _, abi, exec = lower_abi_exec map_raw_data in
-            (match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec with
+            let validate_field_map_audit abi exec =
+              Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec
+            in
+            (match validate_field_map_audit abi exec with
             | Ok _ -> ()
             | Error e -> assert_failure ("field audit refused enrolled map: " ^ e.detail));
             let stale_exec = match exec with
@@ -484,8 +532,62 @@ let tests =
                   `Assoc (List.map (fun (k, v) ->
                     if k = "contract" then (k, `String "STALE-CONTRACT") else (k, v)) fields)
               | _ -> assert_failure "exec is not an object" in
-            (match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec:stale_exec with
+            (match validate_field_map_audit abi stale_exec with
             | Ok _ -> assert_failure "stale conflicting metadata admitted by field audit"
+            | Error _ -> ());
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let bad_return = set_assoc "returnType" (`String "Field") first in
+            let mutated_exec = set_circuits exec (bad_return :: List.tl circuits) in
+            (match validate_field_map_audit abi mutated_exec with
+            | Ok _ -> assert_failure "mutated returnType admitted by field audit"
+            | Error _ -> ());
+            let decl = abi_field "declarationAbi" abi in
+            let iface = abi_field "contractInterface" abi in
+            let boundary_circuits = match iface with
+              | `Assoc fields -> (
+                  match List.assoc_opt "circuits" fields with
+                  | Some (`List rows) -> rows
+                  | _ -> assert_failure "boundary circuits is not an array")
+              | _ -> assert_failure "contractInterface is not an object"
+            in
+            let first_boundary = List.hd boundary_circuits in
+            let bad_boundary = set_assoc "compactName" (`String "renamed_circuit") first_boundary in
+            let bad_iface = set_assoc "circuits"
+              (`List (bad_boundary :: List.tl boundary_circuits)) iface in
+            let bad_abi = set_assoc "contractInterface" bad_iface abi in
+            (match validate_field_map_audit bad_abi exec with
+            | Ok _ -> assert_failure "mutated boundary circuit admitted by field audit"
+            | Error _ -> ());
+            let storage = match decl with
+              | `Assoc fields -> (
+                  match List.assoc_opt "storage" fields with
+                  | Some (`List rows) -> rows
+                  | _ -> assert_failure "storage is not an array")
+              | _ -> assert_failure "declarationAbi is not an object"
+            in
+            let bad_storage = List.map
+              (fun row -> match row with
+                | `Assoc fields when List.assoc_opt "compactType" fields
+                    = Some (`String "Map<Bytes<32>, Field>") -> (
+                    match List.assoc_opt "mapBoundary" fields with
+                    | Some (`Assoc boundary) -> (
+                      match List.assoc_opt "value" boundary with
+                      | Some (`Assoc value) ->
+                        let bad_value = `Assoc (List.map (fun (k, v) ->
+                          if k = "boundaryKind" then (k, `String "uint") else (k, v)) value) in
+                        let bad_boundary = `Assoc (List.map (fun (k, v) ->
+                          if k = "value" then (k, bad_value) else (k, v)) boundary) in
+                        `Assoc (List.map (fun (k, v) ->
+                          if k = "mapBoundary" then (k, bad_boundary) else (k, v)) fields)
+                      | _ -> assert_failure "mapBoundary value missing")
+                    | _ -> assert_failure "mapBoundary missing")
+                | _ -> row)
+              storage in
+            let bad_decl = set_assoc "storage" (`List bad_storage) decl in
+            let bad_abi2 = set_assoc "declarationAbi" bad_decl abi in
+            (match validate_field_map_audit bad_abi2 exec with
+            | Ok _ -> assert_failure "mutated mapBoundary admitted by field audit"
             | Error _ -> ())));
 
     "non-canonical flag values stay fail-closed for C1" >:: (fun _ ->
@@ -558,19 +660,19 @@ let tests =
             assert_bool "stale cell accepted" (fake <> capability)));
     "audit-only insert-only never becomes product-valid" >:: (fun _ ->
         with_map_flag "1" (fun () ->
-            let _, abi, exec = lower_abi_exec map_insert_only in
+            let _, abi, exec = lower_abi_exec map_insert_twice in
             (match
                Cabol_midnight.Direct_executor_template.validate_map_audit ~abi
                  ~exec
              with
             | Ok _ -> ()
-            | Error e -> assert_failure ("audit rejected insert-only: " ^ e.detail));
-            assert_policy_refuses "narrow rejects insert-only" abi exec;
+            | Error e -> assert_failure ("audit rejected insert-twice: " ^ e.detail));
+            assert_policy_refuses "narrow rejects insert-twice" abi exec;
             match
               Cabol_midnight.Product_service.prepare_legacy
-                (Cabol_midnight.Midnight_ir.lower_program (parse map_insert_only))
+                (Cabol_midnight.Midnight_ir.lower_program (parse map_insert_twice))
             with
-            | Ok _ -> assert_failure "insert-only admitted with flag=1"
+            | Ok _ -> assert_failure "insert-twice admitted with flag=1"
             | Error _ -> ()));
     "extra repeated read refuses with flag 1" >:: (fun _ ->
         with_map_flag "1" (fun () ->
