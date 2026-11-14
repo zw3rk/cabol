@@ -428,6 +428,21 @@ diagnostics.
   the locked surface with verdict-pair agreement; the remaining ~102 wait
   on controller per-program picks (lane l88 report, DECISIONS NEEDED).
   Row stays OPEN for the other languages and the PasCard rollout.
+  PasCard status 2026-11-14 (lane l88 r2, item 4 complete): the
+  remaining ~102 tracked older-route programs are rewritten on the
+  locked surface with verdict-pair agreement (BASE-vs-HEAD, pinned
+  pluc, default and -O1): pairs-3 55/55, pairs-4 24/24, pairs-5 12/12,
+  pairs-6 7/7 (with documented partial-twin allow_flip rows: value legs
+  the older teaching route refuses with PASC-P5-E022, and the non-64hex
+  authority txid the older route refuses with PASC-P5-E010 — the locked
+  rewrite enforces the full check), pairs-7 4/4. Five programs are
+  listed, not rewritten (no narrowing): CU-019 (mint observation under
+  a spending purpose — older E2330, locked fail-closed), CU-022/024/141/
+  142 (datum-held 32-byte sha digests — cap-5 fail-closed datum rule),
+  canonical_recovery_vault (integer-tag redeemer dispatch — needs a new
+  EP capability, cap-12 candidate). Row stays OPEN for the other
+  languages and the PasCard retirement (item 5: re-enable the
+  product-route retirement at parity).
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
