@@ -100,6 +100,28 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   identical verdicts, E3006/E3010/E3015/E3017 refusals). No library
   change, so the fingerprint stands.
 
+- `mints_exactly_one(Policy, Mint)` / `mints_exactly_one()` — G8: the
+  FC04 one-shot mint's mint leg on the locked route. The primitive
+  walks the mint Value (`currency_symbol` in, `map(currency_symbol,
+  map(token_name, integer))` in), `semidet`, library primitive
+  `mints_exactly_one`; the goal succeeds iff the policy's own entry
+  holds exactly one token name with quantity one — the same property
+  the older route's `minting_exactly_one_token` core enforces (other
+  policies' entries skipped, absent own entry fails, second own
+  entry/second token name/non-one quantity are the mode's ordinary
+  failure, malformed mint faults in the unwrap builtin). Entries are
+  pairs, not constructors: the key is the first projection, the token
+  map the second. There is no nullary clause (import resolution is
+  by name, so it would be shadowed by the primitive): callers pass
+  the policy (from the minting head or `mint_policy_id/1`) and the
+  mint (from `tx_info_mint/2`) explicitly. Cells:
+  `test/cardalog/test_locked_mint_once.ml` (35/35: locked
+  accept/reject/fault at default and `-O1` through pinned pluc,
+  direct `mints_exactly_one/2` calls, enrolled FC04 port as the
+  older-route twin with identical verdicts, E3009/E3010/E3011/E3017
+  check refusals, E3103 atom). Library fingerprint re-pinned
+  (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

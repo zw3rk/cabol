@@ -1567,6 +1567,101 @@ let lower_input_authority_spent scope ?(mode = Bool) (span : Builder.span)
            "cannot lower: primitive `%s/3` needs (inputs in, txid in, index in)"
            name)
 
+(* G8 (lane 91): the `mints_exactly_one` builtin checks the one-shot
+   mint's mint leg on the locked route: the policy's own entry in the
+   mint Value holds exactly one token name with quantity exactly one —
+   the same property the older route's `minting_exactly_one_token`
+   core enforces. Other policies' entries are skipped; a missing own
+   entry fails; a second own entry, a second token name, or a quantity
+   other than one is the mode's ordinary failure (fail-closed). The
+   map unwraps bare and every projection faults on the wrong kind
+   (ledger data, like the authority path). Anything but (policy in,
+   mint in) is a located refusal (E3103, as in G4). *)
+let lower_mints_exactly_one scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (policy_typ, Locked_core.LIn); (mint_typ, Locked_core.LIn) ] ->
+        rep_of_typ scope.env policy_typ = RBytes
+        && rep_of_typ scope.env mint_typ = RData
+    | _ -> false
+  in
+  match args with
+  | [ policy_arg; mint_arg ] when shape_ok ->
+      let* policy_rep, policy_term = arg_term scope span loc bound policy_arg in
+      if policy_rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` compares a byte string policy" name)
+      else
+        let* mint_rep, mint_term = arg_term scope span loc bound mint_arg in
+        if mint_rep <> RData then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` walks a Data mint map" name)
+        else
+          let loop = fresh scope "mint_loop" in
+          let self = fresh scope "mint_self" in
+          let rows = fresh scope "mint_rows" in
+          let seen = fresh scope "mint_seen" in
+          let fail = fail_term mode span in
+          let match_one head tail seen_term =
+            let recurse flag = Builder.app span (C.TVar self) [ tail; flag ] in
+            (* A mint entry is a pair, not a constructor (like every map
+               walk): the key is its first projection, the token map its
+               second. *)
+            with_prim scope span C.PFstPair [ head ] (fun key_data ->
+              with_prim scope span C.PUnBData [ key_data ] (fun key_bytes ->
+                with_prim scope span C.PEqualsByteString
+                  [ key_bytes; policy_term ] (fun is_own ->
+                  with_prim scope span C.PSndPair [ head ] (fun tokens_data ->
+                    with_prim scope span C.PUnMapData [ tokens_data ] (fun tm_list ->
+                      with_prim scope span C.PHeadList [ tm_list ] (fun tok_pair ->
+                        with_prim scope span C.PTailList [ tm_list ] (fun tok_tail ->
+                          with_prim scope span C.PNullList [ tok_tail ] (fun is_one ->
+                            with_prim scope span C.PSndPair [ tok_pair ] (fun qty_data ->
+                              with_prim scope span C.PUnIData [ qty_data ] (fun qty ->
+                                with_prim scope span C.PEq
+                                  [ qty; Builder.int span 1 ] (fun qty_ok ->
+                                  let qty_match =
+                                    Builder.if_ span qty_ok
+                                      (recurse (true_term span))
+                                      fail
+                                  in
+                                  let single_name =
+                                    Builder.if_ span is_one qty_match fail
+                                  in
+                                  let inspect =
+                                    Builder.if_ span seen_term fail single_name
+                                  in
+                                  Ok
+                                    (Builder.if_ span is_own inspect
+                                       (recurse seen_term)))))))))))))
+          in
+          let* body =
+            with_prim scope span C.PNullList [ Builder.var span rows ] (fun is_null ->
+              let* nonempty =
+                with_prim scope span C.PHeadList [ Builder.var span rows ] (fun head ->
+                  with_prim scope span C.PTailList [ Builder.var span rows ] (fun tail ->
+                    match_one head tail (Builder.var span seen)))
+              in
+              let* at_end =
+                let* then_ = k bound in
+                Ok (Builder.if_ span (Builder.var span seen) then_ fail)
+              in
+              Ok (Builder.if_ span is_null at_end nonempty))
+          in
+          with_prim scope span C.PUnMapData [ mint_term ] (fun converted ->
+            Ok
+              (Builder.let_ span loop
+                 (fix_app span (lambda self (lambda rows (lambda seen body))))
+                 (Builder.app span (Builder.var span loop)
+                    [ converted; false_term span ])))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (policy in, mint in)"
+           name)
+
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
 let int_operand scope (span : Builder.span) (loc : Syntax.span) bound

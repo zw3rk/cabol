@@ -643,6 +643,22 @@ authority_spent(TxId, Idx) :-
     tx_info_inputs(Tx, Ins),
     input_authority_spent(Ins, TxId, Idx).
 
+% G8 (lane 91): the one-shot mint's mint leg on the locked route. The
+% primitive walks the mint Value and checks the policy's own entry
+% holds exactly one token name with quantity one — the same property
+% the older route's `minting_exactly_one_token` core enforces (other
+% policies skipped; absent own entry fails; second own entry, second
+% token name, or non-one quantity rejects). There is no nullary clause:
+% import resolution is by name, so a `mints_exactly_one/0` clause would
+% be shadowed by the primitive (E3017); callers pass the policy (from
+% the minting head or `mint_policy_id/1`) and the mint (from
+% `tx_info_mint/2`) explicitly.
+:- predicate(mints_exactly_one/2).
+:- argument(mints_exactly_one/2, 1, currency_symbol, in).
+:- argument(mints_exactly_one/2, 2, map(currency_symbol, map(token_name, integer)), in).
+:- determinism(mints_exactly_one/2, semidet).
+:- primitive(mints_exactly_one/2, mints_exactly_one).
+
 own_script_hash(Hash) :-
     context(Ctx),
     context_script_info(Ctx, Info),

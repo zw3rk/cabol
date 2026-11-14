@@ -8,7 +8,8 @@
    them); hashes arrived with G5 (lane 91): the FC06 hashlock tests
    SHA-256 equality over byte strings. G1 (lane 91) unwraps a raw-bytes
    redeemer: the FC02 hello message is tested as bytes. G4 (lane 91)
-   counts inputs at an authority outref: the FC04 one-shot mint. *)
+   counts inputs at an authority outref: the FC04 one-shot mint. G8 (lane
+   91) checks the mint leg: the policy mints exactly one token. *)
 
 type builtin =
   | List_member
@@ -24,6 +25,7 @@ type builtin =
   | Sha256
   | Redeemer_as_bytes
   | Input_authority_spent
+  | Mints_exactly_one
 
 let to_string = function
   | List_member -> "list_member"
@@ -39,6 +41,7 @@ let to_string = function
   | Sha256 -> "sha256"
   | Redeemer_as_bytes -> "redeemer_as_bytes"
   | Input_authority_spent -> "input_authority_spent"
+  | Mints_exactly_one -> "mints_exactly_one"
 
 let doc = function
   | List_member ->
@@ -59,6 +62,8 @@ let doc = function
       "unwraps a raw-bytes redeemer to its byte string (a Constr redeemer faults, as on the older route)"
   | Input_authority_spent ->
       "counts inputs at an authority outref and succeeds iff exactly one matches"
+  | Mints_exactly_one ->
+      "checks the policy's own mint entry holds exactly one token name with quantity one"
 
 let of_string = function
   | "list_member" -> Some List_member
@@ -74,12 +79,13 @@ let of_string = function
   | "sha256" -> Some Sha256
   | "redeemer_as_bytes" -> Some Redeemer_as_bytes
   | "input_authority_spent" -> Some Input_authority_spent
+  | "mints_exactly_one" -> Some Mints_exactly_one
   | _ -> None
 
 let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
     Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256;
-    Redeemer_as_bytes; Input_authority_spent ]
+    Redeemer_as_bytes; Input_authority_spent; Mints_exactly_one ]
 
 (* G7 (lane 91): the fixed arity each builtin lowers at (mirrors the
    `when arity = N` guards in the lowerers). Program-level
@@ -98,3 +104,4 @@ let arity = function
   | Sha256 -> 2
   | Redeemer_as_bytes -> 2
   | Input_authority_spent -> 3
+  | Mints_exactly_one -> 2

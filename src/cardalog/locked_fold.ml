@@ -380,6 +380,9 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
   | Locked_primitive.Input_authority_spent when arity = 3 ->
       lower_input_authority_spent scope ~mode span loc bound name args signature
         (fun bound' -> fk mode bound')
+  | Locked_primitive.Mints_exactly_one when arity = 2 ->
+      lower_mints_exactly_one scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
   | Locked_primitive.Map_lookup when arity = 3 ->
       fold_map_lookup scope span loc bound mode name args signature fk
   | Locked_primitive.Data_constr_field when arity = 3 ->

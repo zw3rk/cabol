@@ -1,3 +1,25 @@
+## 2026-11-14 CardaLog FAM-1 G8 mint-exactly-one gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G8):** the locked schema gains
+  `mints_exactly_one/2` (library primitive `mints_exactly_one`):
+  (`currency_symbol` in, `map(currency_symbol, map(token_name,
+  integer))` in), `semidet`; walks the mint Value bare and succeeds
+  iff the policy's own entry holds exactly one token name with
+  quantity one — the same property the older route's
+  `minting_exactly_one_token` core enforces (other policies skipped;
+  absent own entry fails; second own entry, second token name, or
+  non-one quantity is the mode's ordinary failure; malformed mint
+  faults in the unwrap builtins, as on the older route). Entries are
+  pairs: the key is the first projection, the token map the second.
+  There is no nullary clause (import resolution is by name): callers
+  pass the policy and the mint explicitly. Cells in
+  `test/cardalog/test_locked_mint_once.ml`
+  (35/35: locked accept/reject/fault at default and -O1 through pinned
+  pluc, direct `mints_exactly_one/2` calls, enrolled FC04 port as the
+  older-route twin with identical verdicts, E3009/E3010/E3011/E3017 +
+  E3103 refusals). Library fingerprint re-pinned
+  (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
+
 ## 2026-11-14 CardaLog FAM-1 Item-4 FC02 rewrite — DONE (lane 91)
 
 - **DONE 2026-11-14 (lane 91, item 4):** `FC02-hello-owner/cardalog/port.clog`

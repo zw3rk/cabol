@@ -349,8 +349,8 @@ module Schema = Cabol_cardalog.Locked_schema
 
 let test_library_fingerprint_pinned _ =
   (* Any library edit changes this (that is the point). Re-pinned to the
-     framed-text MD5 after the input_authority_spent/3 addition in
-     cardano_plutus_v3.clog (lane 91 item3 G4). The digest covers the
+     framed-text MD5 after the mints_exactly_one/2 addition in
+     cardano_plutus_v3.clog (lane 91 item3 G8). The digest covers the
      library text; verified against md5("cardano_plutus_v3" ^ \000 ^ text). *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
@@ -359,14 +359,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "c108dc560ec7415565a6b33907fa7575"
+  assert_equal ~msg:"library fingerprint" "dcf500e76c4ac07b669e4624141319c4"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"c108dc560ec7415565a6b33907fa7575\"")
+            (Str.regexp_string "\"library_fingerprint\":\"dcf500e76c4ac07b669e4624141319c4\"")
             manifest 0);
        true
      with Not_found -> false)
