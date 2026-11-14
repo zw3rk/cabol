@@ -49,6 +49,7 @@ type leg =
   | Mints_one of { mint_field : int; mint_field_name : string }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
+  | Reward_cred_is
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -470,6 +471,12 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
          of the context (the slot is fixed by schema resolution), so
          the empty linkage validates by arity alone. *)
       Ok Sha256_preimage
+  | Ep_prim.Reward_cred_is, [] ->
+      (* Capability 9: the reward-credential walk projects only the
+         ScriptInfo credential out of the context (the slot is fixed
+         by schema resolution), so the empty linkage validates by
+         arity alone. *)
+      Ok Reward_cred_is
   | (Ep_prim.Interval_lower | Ep_prim.Interval_lower_strict),
     [ (field, _); (closed, _) ] -> (
       (* Capability 6: the strict linkage resolves the same range and

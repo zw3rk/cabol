@@ -125,6 +125,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context; only a datum-backed digest joins the holder
              scan. *)
           (ti, scan_operand datum digest)
+      | Chk.E_reward_cred_is _ ->
+          (* The reward-credential walk projects the ScriptInfo
+             credential itself from the context; the expected
+             credential is a const or literal, so no operand joins
+             the holder scan. *)
+          (ti, datum)
       | Chk.E_and { left; right; _ } | Chk.E_or { left; right; _ } ->
           scan_bool (scan_bool (ti, datum) left) right
       | Chk.E_not { inner; _ } -> scan_bool (ti, datum) inner
@@ -383,6 +389,28 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        walk the older route's FC06 named fragment uses. A fragment
        construction error is a compiler bug (fail fast): every input
        here is valid by construction. *)
+    (* Capability 9: the reward-credential leg walks the Rewarding
+       ScriptInfo's credential payload out of the context and compares
+       payload bytes with the expected credential (the older route's
+       own [RewardCredIs] walk and payload-only semantics, through
+       the same shared walk). A non-Rewarding ScriptInfo, a variant
+       outside {PubKey, Script}, or a mismatch rejects. *)
+    and with_reward_cred_is ~cred ~at ~ok : C.term =
+      let reject_mismatch =
+        rej at
+          "pascard locked: the reward credential does not match the \
+           required credential (or the rewarding ScriptInfo is malformed)"
+      in
+      with_bytes_operand ~operand:cred ~at
+        ~reject_malformed:
+          (rej at
+             "pascard locked: malformed reward credential (want 28-byte \
+              credential bytes)")
+        (fun cvar ->
+          Reward_cred.reward_cred_payload b ~context_var:c.ctx_var
+            ~reject:reject_mismatch (fun payload ->
+              D.equals_bytes_term b ~left:payload ~right_term:(D.v b cvar)
+                (fun eq -> C.TIf (D.v b eq, ok, reject_mismatch))))
     and with_sha256 ~digest ~at ~ok : C.term =
       let fail_fragment code message =
         failwith
@@ -606,6 +634,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              boolean connectives over legs, so sha256 legs under
              connectives stay fail-closed. *)
           with_sha256 ~digest ~at ~ok
+      | Chk.E_reward_cred_is { cred; at } ->
+          (* Terminal leg like the sha256 leg: the older routes have
+             no boolean connectives over legs, so reward-credential
+             legs under connectives stay fail-closed. *)
+          with_reward_cred_is ~cred ~at ~ok
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"

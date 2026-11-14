@@ -84,6 +84,7 @@ type bool_expr =
       at : span;
     }
   | E_sha of { digest : operand; at : span }
+  | E_reward_cred_is of { cred : operand; at : span }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -523,6 +524,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
                           failwith "sha256 leg takes 2 operands"
+                      | Ep_schema.Reward_cred_is ->
+                          failwith "reward-credential leg takes 2 operands"
                     in
                     match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
@@ -570,7 +573,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
-                                failwith "sha256 leg takes 2 operands")))
+                                failwith "sha256 leg takes 2 operands"
+                            | Ep_schema.Reward_cred_is ->
+                                failwith
+                                  "reward-credential leg takes 2 operands")))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -769,6 +775,43 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 err "PASC-EP-E008" (expr_at a1)
                                   (Printf.sprintf
                                      "'%s' needs a byte-string digest%s"
+                                     name.text (operand_why operand)))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Reward_cred_is -> (
+            (* Capability 9: the reward-credential leg reads the
+               script info and the expected stake credential. The
+               credential is a closed slot — a quoted literal or a
+               declared PaymentKeyHash const (the older route's Bytes_lit
+               set: datum, param, redeemer and output reads refuse,
+               like the older route's E025 posture — a rewarding
+               residual has no spending datum to read). The walk
+               compares payload bytes (the older route's own
+               semantics); the ScriptInfo must be the Rewarding shape
+               or the leg rejects at evaluation. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let si = scope.schema.Ep_schema.si_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon si ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok operand -> (
+                            match operand with
+                            | O_bytes_lit _ | O_const_bytes _ ->
+                                Ok (E_reward_cred_is { cred = operand; at })
+                            | _ ->
+                                err "PASC-EP-E008" (expr_at a1)
+                                  (Printf.sprintf
+                                     "'%s' needs a payment-key-hash credential%s"
                                      name.text (operand_why operand)))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)

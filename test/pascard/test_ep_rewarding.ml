@@ -1,0 +1,533 @@
+(* EP-PASCARD capability 9 — RewardCredIs on the locked surface
+   (FAM-1 parity row 9; the scripts/cost/programs/rewarding.pascard
+   credential read).
+
+   A locked rewarding program binds the RewardingScript cast (which
+   already compiles and lowers — the purpose gate is generic over
+   cases) and reads the stake credential through one new predicate:
+
+     require(RewardCredIs(ctx.ScriptInfo, target));
+
+   [target] is a closed slot — a declared PaymentKeyHash const or a
+   quoted literal (the older route's Bytes_lit set). Datum, param,
+   redeemer and output reads refuse (E008): a rewarding residual has
+   no spending datum to read (the older route's E025 posture). The
+   walk is the older route's own [RewardCredIs] walk
+   ([Reward_cred.reward_cred_payload] + payload-bytes equality, the
+   same shared walk): the ScriptInfo must be the Rewarding shape
+   (Constr 2) with a PubKey/Script credential, and the payload bytes
+   must equal the expected credential. A non-Rewarding ScriptInfo or
+   a mismatch rejects.
+
+   Route-dependent rules, pinned (cap-4/cap-5 precedents):
+   a RewardCredIs under a locked SpendingScript cast COMPILES but
+   runtime-rejects (fail closed), while the older route refuses the
+   non-Rewarding purpose at compile time (PASC-P5-E013) — a
+   one-directional loosening, no accepted program changes verdict.
+   Reward-credential legs are terminal like the value/mint/sha256
+   legs (mismatch rejects without running [fail]) since the older
+   routes have no boolean connectives over legs.
+
+   No tracked program enrolls (synthetic battery, cap-5 precedent):
+   the only tracked credential reader is the older-route twin
+   itself; WithdrawsFrom/WithdrawsAtLeast/RewardCredIsPubKey have
+   zero tracked users and stay out of scope.
+
+   Tests (cells, all through the pinned pluc under direnv):
+   + cred_agrees[_o1] — const credential agrees with the verbatim
+     older twin on match/mismatch/script-same-bytes/malformed
+     (default, -O1).
+   + lit_agrees[_o1] — quoted-literal credential agrees with the
+     older hex-literal twin on the same bytes (default, -O1).
+   + spending_si_agrees[_o1] — a Spending ScriptInfo rejects on both
+     routes (runtime gates; default, -O1).
+   + spending_cast_loosening — RewardCredIs under a SpendingScript
+     cast compiles on locked but runtime-rejects, while the older
+     route refuses the non-Rewarding purpose (E013).
+   + or_terminal — a mismatching or-left RewardCredIs rejects
+     without trying the right branch (locked-only; the older routes
+     have no connectives).
+   − refusals — datum/redeemer operands, non-ScriptInfo subjects,
+     and arities stay E008 on locked.
+*)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None -> failwith "PASCARD_PUBLIC_CLI unset — run via @test/pascard/runtest"
+
+let contains hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
+
+(* Compile [src] with the public CLI at [opt] ("" = default). Returns the
+   UPLC text on success, fails the test with the CLI diagnostics. *)
+let compile_cli ~label ~opt src =
+  let src_path = Filename.temp_file "ep_reward_src" ".pascard" in
+  let uplc_path = Filename.temp_file "ep_reward_uplc" ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let cmd =
+        Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
+          (if opt = "" then "" else "-O " ^ opt)
+          (Filename.quote src_path) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let log =
+        Fun.protect
+          ~finally:(fun () -> try ignore (Unix.close_process_in ic) with _ -> ())
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_channel buf ic 4096
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      if Sys.file_exists uplc_path then (
+        let uplc = read_file uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        uplc)
+      else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Refuse [src] at the public CLI; the stderr must carry [code]. *)
+let assert_cli_refuses ~label ~code src =
+  let src_path = Filename.temp_file "ep_reward_neg" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_reward_neg" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
+        (contains log ("[" ^ code ^ "]")))
+
+let run_pluc uplc_path arg =
+  assert_bool "pluc is required for reward-credential cells"
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  let out_path = Filename.temp_file "ep-reward-pluc" ".stdout" in
+  let err_path = Filename.temp_file "ep-reward-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      close_noerr out_fd;
+      close_noerr err_fd;
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let argv =
+        [| "pluc"; "--costs-stdout"; "--timeout"; "25"; uplc_path; "--arg"; arg |]
+      in
+      let pid = Unix.create_process "pluc" argv Unix.stdin out_fd err_fd in
+      close_noerr out_fd;
+      close_noerr err_fd;
+      let _, status = Unix.waitpid [] pid in
+      let code =
+        match status with
+        | Unix.WEXITED c -> c
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read_file out_path, read_file err_path))
+
+type verdict = Accept | Reject
+
+let classify label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains stdout "(con unit ())" then Accept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
+  else if contains blob "error term" || contains blob "Encountered error" then
+    Reject
+  else if contains blob "Type mismatch:" || contains blob "Evaluation error:" then
+    (* Machine fault: a malformed ledger shape fails closed on both
+       routes. *)
+    Reject
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let evaluate label uplc arg =
+  let uplc_path = Filename.temp_file "ep-reward-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
+let assert_verdict label expected actual =
+  let show = function Accept -> "accept" | Reject -> "reject" in
+  assert_equal ~msg:label ~printer:show expected actual
+
+(* ------------------------------------------------------------------ *)
+(* Subjects.                                                          *)
+(* ------------------------------------------------------------------ *)
+
+(* 28 bytes of 0x72: the locked const hex and Str literal below, and
+   the twin's hex literal, all name the same expected bytes. *)
+let target_hex = "72727272727272727272727272727272727272727272727272727272"
+
+let target_str = String.make 28 'r'
+let other_str = String.make 28 'x'
+
+(* Locked const-credential gate. *)
+let locked_const_src =
+  Printf.sprintf
+    {|program Cap9Reward;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(RewardCredIs(ctx.ScriptInfo, target));
+  accept
+end.|} target_hex
+
+(* Locked literal-credential gate: 28 raw 'r' bytes (0x72), the same
+   bytes the twin's "72"-repeated hex literal decodes to. *)
+let locked_lit_src =
+  Printf.sprintf
+    {|program Cap9RewardLit;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(RewardCredIs(ctx.ScriptInfo, '%s'));
+  accept
+end.|} target_str
+
+(* Older-route twin: the verbatim const gate (rewarding.pascard), plus
+   the hex-literal gate for the literal cell. *)
+let twin_const_src =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.RewardCredIs(target);
+  accept
+end.
+|} target_hex
+
+let twin_lit_src =
+  Printf.sprintf
+    {|program RewardGateLit;
+params Context
+purpose rewarding;
+begin
+  require Context.RewardCredIs("%s");
+  accept
+end.
+|} target_hex
+
+(* Locked RewardCredIs under a SpendingScript cast: compiles (the
+   one-directional loosening) but runtime-rejects. *)
+let locked_spending_src =
+  Printf.sprintf
+    {|program Cap9RewardSpending;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(RewardCredIs(ctx.ScriptInfo, target));
+  accept
+end.|} target_hex
+
+(* Older-route non-Rewarding purpose: refused at compile time (E013). *)
+let twin_spending_src =
+  Printf.sprintf
+    {|program RewardGateSpending;
+params Context
+purpose spending;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.RewardCredIs(target);
+  accept
+end.
+|} target_hex
+
+let neg_shell check_body =
+  Printf.sprintf
+    {|program RewardNeg;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    owner: PaymentKeyHash;
+    deadline: Integer;
+  end;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+  R: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as D;
+%s
+  accept
+end.|} target_hex check_body
+
+(* ------------------------------------------------------------------ *)
+(* Context battery.                                                   *)
+(* ------------------------------------------------------------------ *)
+
+(* Render Data the way pluc parses an applied constant (old syntax:
+   Constr/I/B/List/Map — see scripts/cost/contexts.py render_arg). *)
+let rec render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (render_data k) (render_data v))
+              pairs))
+
+let arg_of_data d = Printf.sprintf "(con data (%s))" (render_data d)
+
+let target_bytes = Bytes.of_string target_str
+let other_bytes = Bytes.of_string other_str
+
+let pubkey_cred bytes = U.Constr (Z.zero, [ U.B bytes ])
+let script_cred bytes = U.Constr (Z.one, [ U.B bytes ])
+
+(* Replace the ScriptInfo (field 2) wholesale. *)
+let set_scriptinfo si ctx =
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (sc_tag, [ txinfo; redeemer; si ])
+  | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+
+let rewarding_base =
+  Fx.to_script_context_data ~signatories:[]
+    (Fx.Spending
+       {
+         Fx.tx_id = "cap9-reward";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 0;
+         lovelace_have = 100;
+         lovelace_need = 0;
+         datum_beneficiary = "ben";
+       })
+
+let rewarding_ctx cred = set_scriptinfo (U.Constr (Z.of_int 2, [ cred ]))
+
+(* + the const credential agrees with the verbatim older twin. *)
+let run_cred_agrees ~label ~opt =
+  let locked =
+    compile_cli ~label:("locked cred " ^ label) ~opt locked_const_src
+  in
+  let twin =
+    compile_cli ~label:("older cred twin " ^ label) ~opt twin_const_src
+  in
+  List.iter
+    (fun (name, cred, want) ->
+      let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
+      assert_verdict ("locked-cred/" ^ name) want
+        (evaluate ("locked-cred/" ^ name) locked arg);
+      assert_verdict ("twin-cred/" ^ name) want
+        (evaluate ("twin-cred/" ^ name) twin arg))
+    [
+      ("match-accepts", pubkey_cred target_bytes, Accept);
+      ("mismatch-rejects", pubkey_cred other_bytes, Reject);
+      (* Payload equality, not variant equality (older semantics). *)
+      ("script-same-bytes-accepts", script_cred target_bytes, Accept);
+      ("script-other-bytes-rejects", script_cred other_bytes, Reject);
+      ( "bad-variant-rejects",
+        U.Constr (Z.of_int 9, [ U.B target_bytes ]),
+        Reject );
+      ("non-bytes-payload-rejects", U.Constr (Z.zero, [ U.I Z.zero ]), Reject);
+    ]
+
+let test_cred_agrees _ = run_cred_agrees ~label:"default" ~opt:""
+
+let test_cred_agrees_o1 _ = run_cred_agrees ~label:"-O1" ~opt:"1"
+
+(* + the literal credential agrees with the older hex-literal twin on
+   the same bytes. *)
+let run_lit_agrees ~label ~opt =
+  let locked = compile_cli ~label:("locked lit " ^ label) ~opt locked_lit_src in
+  let twin = compile_cli ~label:("older lit twin " ^ label) ~opt twin_lit_src in
+  List.iter
+    (fun (name, cred, want) ->
+      let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
+      assert_verdict ("locked-lit/" ^ name) want
+        (evaluate ("locked-lit/" ^ name) locked arg);
+      assert_verdict ("twin-lit/" ^ name) want
+        (evaluate ("twin-lit/" ^ name) twin arg))
+    [
+      ("match-accepts", pubkey_cred target_bytes, Accept);
+      ("mismatch-rejects", pubkey_cred other_bytes, Reject);
+    ]
+
+let test_lit_agrees _ = run_lit_agrees ~label:"default" ~opt:""
+
+let test_lit_agrees_o1 _ = run_lit_agrees ~label:"-O1" ~opt:"1"
+
+(* + a Spending ScriptInfo rejects on both routes (the runtime
+   gates: the Rewarding-shape walk on locked, S-02 on the older
+   route). *)
+let run_spending_si_agrees ~label ~opt =
+  let locked =
+    compile_cli ~label:("locked spending-si " ^ label) ~opt locked_const_src
+  in
+  let twin =
+    compile_cli ~label:("older spending-si twin " ^ label) ~opt twin_const_src
+  in
+  let arg = arg_of_data rewarding_base in
+  assert_verdict "locked-spending-si/rejects" Reject
+    (evaluate "locked-spending-si/rejects" locked arg);
+  assert_verdict "twin-spending-si/rejects" Reject
+    (evaluate "twin-spending-si/rejects" twin arg)
+
+let test_spending_si_agrees _ = run_spending_si_agrees ~label:"default" ~opt:""
+
+let test_spending_si_agrees_o1 _ =
+  run_spending_si_agrees ~label:"-O1" ~opt:"1"
+
+(* + RewardCredIs under a locked SpendingScript cast compiles (the
+   one-directional loosening) but runtime-rejects, while the older
+   route refuses the non-Rewarding purpose at compile time (E013). *)
+let test_spending_cast_loosening _ =
+  let locked =
+    compile_cli ~label:"locked spending-cast" ~opt:"" locked_spending_src
+  in
+  let locked1 =
+    compile_cli ~label:"locked spending-cast -O1" ~opt:"1" locked_spending_src
+  in
+  let arg =
+    arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base)
+  in
+  assert_verdict "locked-spending-cast/runtime-rejects" Reject
+    (evaluate "locked-spending-cast/runtime-rejects" locked arg);
+  assert_verdict "locked-spending-cast-O1/runtime-rejects" Reject
+    (evaluate "locked-spending-cast-O1/runtime-rejects" locked1 arg);
+  assert_cli_refuses ~label:"older non-rewarding purpose" ~code:"PASC-P5-E013"
+    twin_spending_src
+
+(* + a mismatching or-left RewardCredIs rejects without trying the
+   right branch (terminal legs; locked-only since the older routes
+   have no connectives). *)
+let test_or_terminal _ =
+  let src =
+    Printf.sprintf
+      {|program Cap9RewardOr;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+  other: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(RewardCredIs(ctx.ScriptInfo, other) or RewardCredIs(ctx.ScriptInfo, target));
+  accept
+end.|} target_hex
+        "22222222222222222222222222222222222222222222222222222222"
+  in
+  let uplc = compile_cli ~label:"locked or-terminal" ~opt:"" src in
+  let arg =
+    arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base)
+  in
+  assert_verdict "locked-or/mismatch-left-rejects" Reject
+    (evaluate "locked-or/mismatch-left-rejects" uplc arg)
+
+(* − located checker refusals, no artifact: datum/redeemer operands,
+   non-ScriptInfo subjects, and arities stay E008. *)
+let test_refusals _ =
+  assert_cli_refuses ~label:"datum credential" ~code:"PASC-EP-E008"
+    (neg_shell "  require(RewardCredIs(ctx.ScriptInfo, R.owner));");
+  assert_cli_refuses ~label:"redeemer credential" ~code:"PASC-EP-E008"
+    (neg_shell "  require(RewardCredIs(ctx.ScriptInfo, ctx.Redeemer));");
+  assert_cli_refuses ~label:"txinfo subject" ~code:"PASC-EP-E008"
+    (neg_shell "  require(RewardCredIs(ctx.TxInfo, target));");
+  assert_cli_refuses ~label:"one operand" ~code:"PASC-EP-E008"
+    (neg_shell "  require(RewardCredIs(ctx.ScriptInfo));");
+  assert_cli_refuses ~label:"three operands" ~code:"PASC-EP-E008"
+    (neg_shell
+       "  require(RewardCredIs(ctx.ScriptInfo, target, target));")
+
+let suite =
+  "ep-rewarding"
+  >::: [
+         "const credential agrees on both routes" >:: test_cred_agrees;
+         "const credential agrees at -O1" >:: test_cred_agrees_o1;
+         "literal credential agrees on both routes" >:: test_lit_agrees;
+         "literal credential agrees at -O1" >:: test_lit_agrees_o1;
+         "spending ScriptInfo rejects on both routes" >:: test_spending_si_agrees;
+         "spending ScriptInfo rejects at -O1" >:: test_spending_si_agrees_o1;
+         "spending-cast loosening (locked runtime-reject, older E013)"
+         >:: test_spending_cast_loosening;
+         "or-left mismatch is terminal" >:: test_or_terminal;
+         "checker refusals (E008 locked)" >:: test_refusals;
+       ]
+
+let () = run_test_tt_main suite

@@ -1,7 +1,7 @@
 (* EP-PASCARD — the M4 primitive table.
 
    The PlutusV3 unit routines ([SignedBy], [StartsAtOrAfter],
-   [ValuePaidToAtLeast], [Sha256]) bottom out here: each routine's
+   [ValuePaidToAtLeast], [Sha256], [RewardCredIs]) bottom out here: each routine's
    [primitive name(args)] linkage names one entry, and the checker
    resolves the linkage arguments against the unit's types
    ([Ep_schema]). The legs themselves ([Ep_lower]) are the prim
@@ -15,6 +15,7 @@ type prim =
   | Mints_exactly_one
   | Authority_spent
   | Sha256_preimage
+  | Reward_cred_is
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -25,6 +26,7 @@ let of_name name =
   | "mints_exactly_one" -> Some Mints_exactly_one
   | "authority_spent" -> Some Authority_spent
   | "sha256" -> Some Sha256_preimage
+  | "reward_cred_is" -> Some Reward_cred_is
   | _ -> None
 
 let name = function
@@ -35,6 +37,7 @@ let name = function
   | Mints_exactly_one -> "mints_exactly_one"
   | Authority_spent -> "authority_spent"
   | Sha256_preimage -> "sha256"
+  | Reward_cred_is -> "reward_cred_is"
 
 let known_names =
   [
@@ -45,6 +48,7 @@ let known_names =
     "mints_exactly_one";
     "authority_spent";
     "sha256";
+    "reward_cred_is";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -57,7 +61,9 @@ let known_names =
    inputs list; [sha256()] names no field — the walk projects only
    the redeemer out of the context (the slot is fixed by schema
    resolution, not by linkage), so there is no TxInfo slot to
-   validate. Both interval linkages name the range field and the
+   validate; [reward_cred_is()] likewise names no field — the walk
+   projects only the ScriptInfo credential out of the context.
+   Both interval linkages name the range field and the
    closure case that is the closed bound; the strict one compares
    strictly. *)
 let linkage_arity = function
@@ -68,13 +74,15 @@ let linkage_arity = function
   | Mints_exactly_one -> 1
   | Authority_spent -> 1
   | Sha256_preimage -> 0
+  | Reward_cred_is -> 0
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
    closed one; the value leg takes the beneficiary and the minimum; the
    mint legs take just the transaction (exactly-one) or the
    transaction plus the authority TxId and index; the sha256 leg takes
-   the transaction and the expected digest. *)
+   the transaction and the expected digest; the reward-credential leg
+   takes the script info and the expected credential. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -83,3 +91,4 @@ let call_arity = function
   | Mints_exactly_one -> 1
   | Authority_spent -> 3
   | Sha256_preimage -> 2
+  | Reward_cred_is -> 2

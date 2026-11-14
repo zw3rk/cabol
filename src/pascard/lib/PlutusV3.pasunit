@@ -64,5 +64,6 @@ function ValuePaidToAtLeast(tx: TxInfo; beneficiary: PaymentKeyHash; minimum: In
 function MintsExactlyOne(tx: TxInfo): Boolean; primitive mints_exactly_one(mint);
 function AuthoritySpent(tx: TxInfo; id: Bytes; index: Integer): Boolean; primitive authority_spent(inputs);
 function Sha256(tx: TxInfo; digest: Bytes): Boolean; primitive sha256();
+function RewardCredIs(si: ScriptInfo; cred: PaymentKeyHash): Boolean; primitive reward_cred_is();
 implementation
 end.
