@@ -566,9 +566,10 @@ tx_input_value_at_script(Hash, Cs, Tn, Qty) :-
     inputs_member(Ins, In),
     input_value_at_script(In, Hash, Cs, Tn, Qty).
 
-% Asset totals: each row contributes its quantity once (repeat values
-% collapse — set semantics, as on the older surface), and absent rows
-% total zero.
+% Asset totals: each distinct row contributes its quantity once (rows
+% dedup by identity — equal values on distinct rows total independently;
+% e.g. four equal quantities on four distinct outputs all count), and
+% absent rows total zero.
 sum_output_asset(Pkh, Cs, Tn, Total) :-
     sum(tx_output_value(Pkh, Cs, Tn, Qty), Qty, Total).
 

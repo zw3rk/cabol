@@ -40,7 +40,9 @@
    (two outputs to the same payee with different datums collapse). The
    direct imported relation keys by its walk rows alone (the rowkey as
    ListData): byte-identical ledger rows collapse and rows that differ
-   anywhere stay distinct. The value field rides inside the sum key, so
+   anywhere stay distinct (the whitelisted output relations take the
+   per-output F9 path instead, with the same collapse rule). The value
+   field rides inside the sum key, so
    the total never dedups by value alone. Where derivations are
    provably distinct (ledger-distinct input rows; a fact-only relation
    whose head tuples enumerate pairwise distinct, even filtered by an
@@ -74,6 +76,18 @@
    bound values take fresh use-local names) and enforces
    repeated-formal equality, so the compile-time count agrees with the
    runtime fold.
+
+   Direct output-relation counts and sums (F9: tx_output_value,
+   tx_output) dedup per output, not per asset row: a ledger Value map
+   has unique keys at both levels, so within one output every
+   (currency, token) row is distinct. The fold walks the outputs once,
+   keeps a set of output identities (the blake2b_256 digest of the
+   serialised output, so later compares are 32 bytes), and counts/sums
+   each new output's inner rows with a self-contained marker fold.
+   tx_mint is one canonical map (its rows are distinct by
+   construction: pure marker, no dedup) and tx_signer keeps its 28-byte
+   key dedup. Ledger map rows key by the key alone (unique by
+   construction); user-data map rows keep the (key, value) pair.
 
    A nested aggregate is a scalar: its own self-contained fold binds one
    value per outer row. Ground negation is emptiness: the inner goal
@@ -649,6 +663,41 @@ let encode_seen_key scope (span : Builder.span) rep term k =
   | RBytes -> with_prim scope span C.PBData [ term ] k
   | RData -> k term
 
+(* Membership scan with the key as a loop parameter (F9): [key_term] is
+   evaluated once at the call site (strict application) and the loop body
+   only references the [key] parameter. A free-variable key would let the
+   UPLC inliner substitute an expensive per-row identity (serialise +
+   blake2b) at its use inside the loop, re-evaluating it per comparison
+   (quadratic). As an application argument to a non-lambda head the key
+   computation cannot be pulled inside. *)
+let skip_seen_key_lifted scope (span : Builder.span) key_term seen_in ~skip
+    ~count =
+  let loop = fresh scope "seen_loop" in
+  let self = fresh scope "seen_self" in
+  let key = fresh scope "seen_key" in
+  let rest = fresh scope "seen_rest" in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun head ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun tail ->
+                  with_prim scope span C.PEqualsData
+                    [ head; Builder.var span key ] (fun same ->
+                      Ok
+                        (Builder.if_ span same skip
+                           (Builder.app span (C.TVar self)
+                              [ Builder.var span key; tail ])))))
+        in
+        Ok (Builder.if_ span is_null count nonempty))
+  in
+  Ok
+    (Builder.let_ span loop
+       (fix_app span (lambda self (lambda key (lambda rest body))))
+       (Builder.app span
+          (Builder.app span (Builder.var span loop) [ key_term ])
+          [ seen_in ]))
+
 (* Run [count] unless [key_data] is already in the seen-set [seen_in]
    (a Data list), in which case run [skip]: equal full keys under fixed
    outer bindings are equal bindings, counted once. *)
@@ -732,36 +781,54 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
                     | Count { no_rowkey = true; _ } ->
                         rest bound2 mode_row seen_in rowkey_in clause_leaf
                     | _ ->
-                        encode_seen_key scope span key_rep key_term
-                          (fun key_data ->
-                            encode_seen_key scope span val_rep val_term
-                              (fun val_data ->
-                                with_prim scope span C.PMkNilData
-                                  [ Builder.unit span ] (fun nil ->
-                                    with_prim scope span C.PMkCons
-                                      [ val_data; nil ] (fun tail ->
-                                        with_prim scope span C.PMkCons
-                                          [ key_data; tail ]
-                                          (fun fields ->
-                                            with_prim scope span C.PConstrData
-                                              [
-                                                Builder.integer span Z.zero;
-                                                fields;
-                                              ]
-                                              (fun row_data ->
-                                                with_prim scope span C.PMkCons
-                                                  [ row_data; rowkey_in ]
-                                                  (fun rowkey' ->
-                                                    rest bound2 mode_row
-                                                      seen_in rowkey' clause_leaf)))))))))))
+                        (* F9 direction (2): a ledger map has unique keys
+                           by construction, so the key alone identifies
+                           the entry; consing the (key, value) pair only
+                           grows every later equalsData. User-data maps
+                           keep the pair: a non-canonical map can repeat
+                           a key with different values. *)
+                        if not user then
+                          encode_seen_key scope span key_rep key_term
+                            (fun key_data ->
+                              with_prim scope span C.PMkCons
+                                [ key_data; rowkey_in ]
+                                (fun rowkey' ->
+                                  rest bound2 mode_row seen_in rowkey'
+                                    clause_leaf))
+                        else
+                          encode_seen_key scope span key_rep key_term
+                            (fun key_data ->
+                              encode_seen_key scope span val_rep val_term
+                                (fun val_data ->
+                                  with_prim scope span C.PMkNilData
+                                    [ Builder.unit span ] (fun nil ->
+                                      with_prim scope span C.PMkCons
+                                        [ val_data; nil ] (fun tail ->
+                                          with_prim scope span C.PMkCons
+                                            [ key_data; tail ]
+                                            (fun fields ->
+                                              with_prim scope span C.PConstrData
+                                                [
+                                                  Builder.integer span Z.zero;
+                                                  fields;
+                                                ]
+                                                (fun row_data ->
+                                                  with_prim scope span C.PMkCons
+                                                    [ row_data; rowkey_in ]
+                                                    (fun rowkey' ->
+                                                      rest bound2 mode_row
+                                                        seen_in rowkey'
+                                                          clause_leaf)))))))))))
   | _ ->
       lower_error loc
         (Printf.sprintf
            "cannot lower: primitive `%s/3` needs a (map in, key out, value out) signature"
            name)
 
-(* The `map_lookup` builtin in a fold row. Map keys are unique, so the
-   first match ends the walk. *)
+(* The `map_lookup` builtin in a fold row. Map keys are unique, so at
+   most one entry matches; the walk still visits every entry (the loop
+   wraps its own continuation) and a non-matching entry yields the row
+   entry state. *)
 let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
     mode name args (signature : Locked_core.signature) rest seen rowkey clause_leaf =
   let* map_term, key_rep, key_term, val_rep, val_arg =
@@ -942,10 +1009,11 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
         (fun bound' -> cont bound' mode seen rowkey)
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
       lower_sum scope (loc_of_span span) span bound ~inner ~value
-        ~result
+        ~result ~mode
         (fun bound' -> cont bound' mode seen rowkey)
   | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
       lower_count scope (loc_of_span span) span bound ~inner ~result
+        ~mode
         (fun bound' -> cont bound' mode seen rowkey)
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
@@ -1131,10 +1199,60 @@ and enum_call_clauses scope (span : Builder.span)
 and enum_clause scope (span : Builder.span) (loc : Syntax.span)
     bound mode ~owned_reader (clause : T.clause) actuals seen rowkey leaf =
   let* prefix = inline_prefix scope span loc bound clause actuals in
+  (* N1 (lane 94 r6): a literal substituted for an aggregate result
+     (e.g. count(h(100)) over h(T) :- sum_output_asset(..., T)) leaves a
+     suffix test on a fresh result variable. The boolean spine resolves
+     it after the body because lower_goals threads the extended bound
+     map back out; the fold spine cannot (a leaf denotes the updated
+     state term and drops the map), so the clause-level test always
+     refused with CLOG-E3103. Lower the literal result as tests against
+     the fresh result variable AT the aggregate site instead: integer
+     compares right after the aggregate goal that binds it. A mismatch
+     fails with the enclosing mode (the derivation is skipped), exactly
+     like the boolean spine's suffix test failing the clause. Goals
+     whose aggregate is not found stay on the old path. *)
+  let suffix_for wild =
+    List.find_opt
+      (fun (name, _) -> String.equal name wild)
+      prefix.suffix
+  in
+  let* renamed_rev, used =
+    List.fold_left
+      (fun result goal ->
+        let* renamed_rev, used = result in
+        match goal with
+        | T.G_aggregate aggregate -> (
+            match suffix_for aggregate.result with
+            | None -> Ok (goal :: renamed_rev, used)
+            | Some (_, literal) -> (
+                match literal with
+                | T.A_int _ ->
+                    let test op =
+                      T.G_compare
+                        {
+                          left = T.A_var aggregate.result;
+                          op;
+                          right = literal;
+                          span = aggregate.span;
+                        }
+                    in
+                    Ok
+                      ( test `Le :: test `Ge :: goal :: renamed_rev,
+                        aggregate.result :: used )
+                | _ -> Ok (goal :: renamed_rev, used)))
+        | _ -> Ok (goal :: renamed_rev, used))
+      (Ok ([], [])) prefix.renamed
+  in
+  let renamed = List.rev renamed_rev in
+  let unplaced =
+    List.filter
+      (fun (name, _) -> not (List.mem name used))
+      prefix.suffix
+  in
   let body bound' =
-    apply_suffix scope span loc mode prefix.suffix
+    apply_suffix scope span loc mode unplaced
       (fun bound'' ->
-        enum_goals scope prefix.renamed bound'' mode seen rowkey
+        enum_goals scope renamed bound'' mode seen rowkey
           leaf)
       bound'
   in
@@ -1322,6 +1440,246 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                                           ~skip:seen ~count:consed))))))
             | Key_marker -> cons_key headkey))
 
+(* {1 Direct output-relation folds (F9, lane 94 r6)} *)
+
+(* A ledger Value map has unique keys at both levels, so within one
+   output every (currency, token) row is distinct; two tx_output_value
+   rows are equal iff their outputs are byte-identical (B3). Keying
+   every asset row by the whole output Data (consed again per map
+   level, compared with equalsData per row) is therefore quadratic in
+   the number of rows with a large constant. The relations below
+   instead dedup the output rows once per output and count/sum the
+   inner rows with the marker counter: O(outputs^2) 32-byte compares
+   plus linear inner work. Anything outside the whitelist, or a clause
+   that no longer matches its verified shape, keeps the general
+   full-rowkey fold: correct at the old cost. *)
+and scoped_output_relation name =
+  String.equal name "tx_output_value" || String.equal name "tx_output"
+
+(* The verified body of the output_value_at/5 helper: two ledger
+   patterns and two canonical-map walks, no list walk anywhere, so a
+   marker fold over its rows counts every inner row exactly once. *)
+and output_value_at_shape_ok scope =
+  match List.assoc_opt ("output_value_at", 5) scope.libraries with
+  | Some [ clause ] -> (
+      match clause.T.body with
+      | [
+       T.G_call { name = n1; _ };
+       T.G_call { name = n2; _ };
+       T.G_call { name = n3; _ };
+       T.G_call { name = n4; _ };
+      ] ->
+          String.equal n1 "output_pubkey"
+          && String.equal n2 "output_value"
+          && String.equal n3 "currency_entry"
+          && String.equal n4 "token_entry"
+      | _ -> false)
+  | _ -> false
+
+(* Split one verified single-clause body into prefix goals, the
+   outputs-list walk argument pair, and row goals. *)
+and split_output_clause renamed =
+  let rec split pre = function
+    | [] -> None
+    | T.G_call { name; arity = 2; args; kind = T.K_imported _; _ } :: post
+      when String.equal name "outputs_member" ->
+        Some (List.rev pre, args, post)
+    | goal :: rest -> split (goal :: pre) rest
+  in
+  split [] renamed
+
+(* Prefix goals are straight-line lookups: the verified shapes only
+   project the context and the outputs list here. A list or map walk
+   in the prefix would need its own dedup scope, so any [list_member]
+   or [map_member] primitive rejects the dedicated path (the general
+   fold stays correct). Kinds cannot tell walks apart: every library
+   relation, helper or primitive, lowers as [K_imported]. *)
+and output_pre_ok scope pre =
+  List.for_all
+    (function
+      | T.G_call { name; _ } -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some
+              (Locked_primitive.List_member | Locked_primitive.Map_member) ->
+              false
+          | _ -> true)
+      | _ -> false)
+    pre
+
+(* The row goals after the outputs walk: exactly the verified
+   output_value_at call, plus (for tx_output) the empty-currency test.
+   Anything else falls back to the general fold. *)
+and output_post_ok scope post =
+  match post with
+  | [ T.G_call { name = n1; arity = 5; _ } ]
+    when String.equal n1 "output_value_at" ->
+      output_value_at_shape_ok scope
+  | [ T.G_call { name = n1; arity = 5; _ }; T.G_call { name = n2; _ } ]
+    when String.equal n1 "output_value_at"
+         && String.equal n2 "empty_currency_symbol" ->
+      output_value_at_shape_ok scope
+  | _ -> false
+
+(* A list walk that dedups elements by identity (F9 direction (1)).
+   [row element set total self tail] denotes the rest of the loop over
+   the remaining rows: a repeat element skips its row body, a new
+   element conses its identity and runs the row body (a self-contained
+   marker fold over that element's inner rows). Ledger elements decode
+   unchecked exactly like the generic walk, so malformed rows fault
+   identically. *)
+and walk_dedup_list scope (span : Builder.span) list_data ~set ~total row =
+  let loop = fresh scope "dedup_loop" in
+  let self = fresh scope "dedup_self" in
+  let pairs = fresh scope "dedup_rows" in
+  let set_p = fresh scope "dedup_set" in
+  let total_p = fresh scope "dedup_total" in
+  let* body =
+    with_prim scope span C.PNullList
+      [ Builder.var span pairs ]
+      (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList
+            [ Builder.var span pairs ]
+            (fun head ->
+              with_prim scope span C.PTailList
+                [ Builder.var span pairs ]
+                (fun tail ->
+                  row head (Builder.var span set_p)
+                    (Builder.var span total_p)
+                    (Builder.var span self) tail))
+        in
+        Ok (Builder.if_ span is_null (Builder.var span total_p) nonempty))
+  in
+  let start converted =
+    Ok
+      (Builder.let_ span loop
+         (fix_app span
+            (lambda self
+               (lambda pairs (lambda set_p (lambda total_p body)))))
+         (Builder.app span (Builder.var span loop) [ converted; set; total ]))
+  in
+  with_prim scope span C.PUnListData [ list_data ] start
+
+(* One output's dedup identity (F9 direction (2)): the blake2b_256
+   digest of its serialised Data, so later compares are 32 bytes. The
+   raw output Data was measured too; the digest wins on fee past a
+   handful of rows (lane notes). *)
+and output_identity scope (span : Builder.span) element k =
+  with_prim scope span C.PSerialiseData [ element ] (fun bytes ->
+      with_prim scope span C.PBlake2b_256 [ bytes ] (fun digest ->
+          with_prim scope span C.PBData [ digest ] k))
+
+(* Marker count over one output's row goals: the inner rows are
+   distinct by ledger construction, so the fold threads an integer
+   counter with no identity and no membership test. *)
+and marker_output_count scope (span : Builder.span) bound goals =
+  let zero = Builder.integer span Z.zero in
+  let mode0 = Count { acc = zero; fail = zero; no_rowkey = true } in
+  let leaf _bound1 seen _rowkey =
+    with_prim scope span C.PAdd
+      [ seen; Builder.integer span Z.one ]
+      (fun total -> Ok total)
+  in
+  enum_goals scope goals bound mode0 zero (Builder.unit span) leaf
+
+(* Marker sum over one output's row goals: conses value keys with no
+   membership test, then totals them. *)
+and marker_output_sum scope (span : Builder.span) (loc : Syntax.span)
+    bound value_name goals =
+  let* nil = mk_nil_data scope span in
+  let mode0 = Fold { acc = nil; value = value_name; fail = nil } in
+  let leaf bound1 seen rowkey =
+    sum_leaf scope span loc bound Key_marker value_name [] bound1 seen
+      rowkey
+  in
+  let* seen_final = enum_goals scope goals bound mode0 nil nil leaf in
+  sum_keys scope span seen_final (fun total -> Ok total)
+
+(* Per-output total for a direct call to a whitelisted relation:
+   [Some total] when the library clause still matches its verified
+   shape, [None] (run the general fold) otherwise. [value_name] is
+   [Some] for a sum (its value selector) and [None] for a count. *)
+and dedicated_output_total scope (span : Builder.span)
+    (loc : Syntax.span) bound ~value_name name args =
+  if not (scoped_output_relation name) then Ok None
+  else (
+    match List.assoc_opt (name, List.length args) scope.libraries with
+    | Some [ clause ] -> (
+        let* prefix = inline_prefix scope span loc bound clause args in
+        match prefix.suffix with
+        | _ :: _ -> Ok None
+        | [] -> (
+            match split_output_clause prefix.renamed with
+            | Some (pre, [ outs_arg; out_arg ], post) -> (
+                match (outs_arg, out_arg) with
+                | T.A_var outs_name, T.A_var out_name
+                  when output_pre_ok scope pre && output_post_ok scope post ->
+                    let zero = Builder.integer span Z.zero in
+                    let mode_pre =
+                      Count { acc = zero; fail = zero; no_rowkey = true }
+                    in
+                    let* set0 = mk_nil_data scope span in
+                    let leaf_pre bound1 _seen _rowkey =
+                      match resolve_binding bound1 outs_name with
+                      | Some (RData, outs_term) ->
+                          let row element set total self tail =
+                            let bound2 =
+                              bind_name bound1 out_name element RData
+                            in
+                            let* inner =
+                              match value_name with
+                              | None ->
+                                  marker_output_count scope span bound2 post
+                              | Some value ->
+                                  marker_output_sum scope span loc bound2
+                                    value post
+                            in
+                            output_identity scope span element (fun ident ->
+                                let* set' =
+                                  with_prim scope span C.PMkCons
+                                    [ ident; set ] (fun consed -> Ok consed)
+                                in
+                                let* total' =
+                                  with_prim scope span C.PAdd
+                                    [ total; inner ] (fun sum -> Ok sum)
+                                in
+                                skip_seen_key_lifted scope span ident set
+                                  ~skip:
+                                    (Builder.app span self
+                                       [ tail; set; total ])
+                                  ~count:
+                                    (Builder.app span self
+                                       [ tail; set'; total' ]))
+                          in
+                          walk_dedup_list scope span outs_term ~set:set0
+                            ~total:zero row
+                      | _ ->
+                          lower_error loc
+                            "cannot lower: the outputs list is not data"
+                    in
+                    let body bound' =
+                      enum_goals scope pre bound' mode_pre zero
+                        (Builder.unit span) leaf_pre
+                    in
+                    let rec wrap bound = function
+                      | [] -> body bound
+                      | (formal, scrutinee, user) :: rest ->
+                          lower_pattern scope ~mode:mode_pre ~owned_reader:false
+                            ~user_data:user
+                            (rewrite_pattern prefix.rename formal)
+                            ~scrutinee bound
+                            (fun bound' -> wrap bound' rest)
+                    in
+                    let* body_term = wrap prefix.bound prefix.patterns in
+                    let* total =
+                      wrap_prefix scope span mode_pre prefix.prefix body_term
+                    in
+                    Ok (Some total)
+                | _ -> Ok None)
+            | _ -> Ok None)
+        )
+    | _ -> Ok None)
+
 (* Decide what one count/sum leaf keys by. Inputs walk ledger-distinct
    rows (distinct by TxOutRef), so membership can never hit: counts use
    the integer counter. A fact-only relation whose head tuples
@@ -1331,7 +1689,9 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
    relation. *)
 and choose_leaf_key scope kind name arity actuals =
   match kind with
-  | T.K_imported _ when String.equal name "tx_input_value" -> Key_marker
+  | T.K_imported _
+    when String.equal name "tx_input_value" || String.equal name "tx_mint" ->
+      Key_marker
   | T.K_imported _ -> Key_direct
   | T.K_declared _ | T.K_defined -> (
       try
@@ -1343,7 +1703,7 @@ and choose_leaf_key scope kind name arity actuals =
       with Static_bail -> Key_derived)
 
 and lower_count scope (span : Builder.span) (loc : Syntax.span)
-    bound ~inner:(inner : T.goal) ~result:(result : string) k =
+    bound ~inner:(inner : T.goal) ~result:(result : string) ?(mode = Bool) k =
   match inner with
   | T.G_call { name; arity; args; kind; span = inner_span } -> (
       let args = freshen_wildcards scope args in
@@ -1356,49 +1716,58 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
       in
       match static with
       | Some count ->
-          out_unify scope span loc bound (T.A_var result) RInt
+          out_unify scope ~mode span loc bound (T.A_var result) RInt
             (Builder.integer span count)
             (fun bound' -> k bound')
-      | None ->
-          let key = choose_leaf_key scope kind name arity args in
-          let* seen0 =
-            match key with
-            | Key_marker -> Ok (Builder.integer span Z.zero)
-            | Key_derived | Key_direct -> mk_nil_data scope span
+      | None -> (
+          let* dedicated =
+            dedicated_output_total scope span loc bound ~value_name:None
+              name args
           in
-          (* Marker folds never read the rowkey: thread a unit through
-             instead of building row identities no leaf consumes. *)
-          let no_rowkey =
-            match key with Key_marker -> true | _ -> false
-          in
-          let* rowkey0 =
-            if no_rowkey then Ok (Builder.unit span)
-            else mk_nil_data scope span
-          in
-          let mode0 = Count { acc = seen0; fail = seen0; no_rowkey } in
-          let leaf bound1 seen rowkey =
-            count_leaf scope span loc bound key args bound1 seen rowkey
-          in
-          let inner_goal =
-            T.G_call { name; arity; args; kind; span = inner_span }
-          in
-          let* seen_final =
-            enum_goals scope [ inner_goal ] bound mode0 seen0
-              rowkey0 leaf
-          in
-          let* total =
-            match key with
-            | Key_marker -> Ok seen_final
-            | Key_derived | Key_direct ->
-                count_length scope span seen_final (fun total -> Ok total)
-          in
-          out_unify scope span loc bound (T.A_var result) RInt total
-            (fun bound' -> k bound'))
+          match dedicated with
+          | Some total ->
+              out_unify scope ~mode span loc bound (T.A_var result) RInt
+                total (fun bound' -> k bound')
+          | None ->
+              let key = choose_leaf_key scope kind name arity args in
+              let* seen0 =
+                match key with
+                | Key_marker -> Ok (Builder.integer span Z.zero)
+                | Key_derived | Key_direct -> mk_nil_data scope span
+              in
+              (* Marker folds never read the rowkey: thread a unit through
+                 instead of building row identities no leaf consumes. *)
+              let no_rowkey =
+                match key with Key_marker -> true | _ -> false
+              in
+              let* rowkey0 =
+                if no_rowkey then Ok (Builder.unit span)
+                else mk_nil_data scope span
+              in
+              let mode0 = Count { acc = seen0; fail = seen0; no_rowkey } in
+              let leaf bound1 seen rowkey =
+                count_leaf scope span loc bound key args bound1 seen rowkey
+              in
+              let inner_goal =
+                T.G_call { name; arity; args; kind; span = inner_span }
+              in
+              let* seen_final =
+                enum_goals scope [ inner_goal ] bound mode0 seen0
+                  rowkey0 leaf
+              in
+              let* total =
+                match key with
+                | Key_marker -> Ok seen_final
+                | Key_derived | Key_direct ->
+                    count_length scope span seen_final (fun total -> Ok total)
+              in
+              out_unify scope ~mode span loc bound (T.A_var result) RInt
+                total (fun bound' -> k bound')))
   | _ -> lower_error loc "cannot lower: the count target is not a call"
 
 and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
     ~inner:(inner : T.goal) ~value:(value : T.call_arg option)
-    ~result:(result : string) k =
+    ~result:(result : string) ?(mode = Bool) k =
   match (inner, value) with
   | T.G_call { name; arity; args; kind; span = inner_span }, Some (T.A_var value_name)
     when not (String.equal value_name "_") -> (
@@ -1422,30 +1791,41 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
       in
       match static with
       | Some total ->
-          out_unify scope span loc bound (T.A_var result) RInt
+          out_unify scope ~mode span loc bound (T.A_var result) RInt
             (Builder.integer span total)
             (fun bound' -> k bound')
-      | None ->
-          let key = choose_leaf_key scope kind name arity args in
-          let* seen0 = mk_nil_data scope span in
-          let* rowkey0 = mk_nil_data scope span in
-          let mode0 = Fold { acc = seen0; value = value_name; fail = seen0 } in
-          let leaf bound1 seen rowkey =
-            sum_leaf scope span loc bound key value_name args bound1 seen
-              rowkey
+      | None -> (
+          let* dedicated =
+            dedicated_output_total scope span loc bound
+              ~value_name:(Some value_name) name args
           in
-          let inner_goal =
-            T.G_call { name; arity; args; kind; span = inner_span }
-          in
-          let* seen_final =
-            enum_goals scope [ inner_goal ] bound mode0 seen0
-              rowkey0 leaf
-          in
-          let* total =
-            sum_keys scope span seen_final (fun total -> Ok total)
-          in
-          out_unify scope span loc bound (T.A_var result) RInt total
-            (fun bound' -> k bound'))
+          match dedicated with
+          | Some total ->
+              out_unify scope ~mode span loc bound (T.A_var result) RInt
+                total (fun bound' -> k bound')
+          | None ->
+              let key = choose_leaf_key scope kind name arity args in
+              let* seen0 = mk_nil_data scope span in
+              let* rowkey0 = mk_nil_data scope span in
+              let mode0 =
+                Fold { acc = seen0; value = value_name; fail = seen0 }
+              in
+              let leaf bound1 seen rowkey =
+                sum_leaf scope span loc bound key value_name args bound1
+                  seen rowkey
+              in
+              let inner_goal =
+                T.G_call { name; arity; args; kind; span = inner_span }
+              in
+              let* seen_final =
+                enum_goals scope [ inner_goal ] bound mode0 seen0
+                  rowkey0 leaf
+              in
+              let* total =
+                sum_keys scope span seen_final (fun total -> Ok total)
+              in
+              out_unify scope ~mode span loc bound (T.A_var result) RInt
+                total (fun bound' -> k bound')))
   | _ -> lower_error loc "cannot lower: the sum value selector is not a variable"
 
 (* Ground negation holds exactly when the inner goal has no solutions

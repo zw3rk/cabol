@@ -949,6 +949,25 @@ let r5_soa =
   probe_module "r5_soa"
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- sum_output_asset(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'), \"70707070707070707070707070707070707070707070707070707070\", \"746f6b\", T), T >= 100, T <= 100.\n")
 
+(* Lane 94 r6 N1: a literal substituted for a det-aggregate result
+   inside count/not (single-clause wrapper over sum_output_asset)
+   lowers the literal as a test against a fresh result variable. *)
+let r6_n1_prelude =
+  ":- predicate(h/1).\n\
+   :- argument(h/1, 1, integer, out).\n\
+   :- determinism(h/1, nondet).\n\
+   h(T) :- sum_output_asset(pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'), \"70707070707070707070707070707070707070707070707070707070\", \"746f6b\", T).\n"
+
+let r6_n1_count =
+  probe_module "r6_n1_count"
+    (r6_n1_prelude
+    ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(100), N), N >= 1.\n")
+
+let r6_n1_not =
+  probe_module "r6_n1_not"
+    (r6_n1_prelude
+    ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- not(h(100)).\n")
+
 let ctx_r5_script_first =
   "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
 
@@ -1246,4 +1265,12 @@ let () =
              ("r5/mint_not/mint_no_tok") >:: (fun _ ->
                run_cell_raw "r5_mint_not-r5_mint_no_tok" r5_mint_not ctx_r5_mint_no_tok Accept);
              ("r5/soa/ada_first") >:: (fun _ ->
-               run_cell_raw "r5_soa-r5_ada_first" r5_soa ctx_r5_ada_first Accept); ]))
+               run_cell_raw "r5_soa-r5_ada_first" r5_soa ctx_r5_ada_first Accept);
+             ("r6/n1_count_lit/ada_first") >:: (fun _ ->
+               run_cell_raw "r6_n1_count-r5_ada_first" r6_n1_count ctx_r5_ada_first Accept);
+             ("r6/n1_count_lit/ada_only") >:: (fun _ ->
+               run_cell_raw "r6_n1_count-r5_ada_only" r6_n1_count ctx_r5_ada_only Reject);
+             ("r6/n1_not_lit/ada_first") >:: (fun _ ->
+               run_cell_raw "r6_n1_not-r5_ada_first" r6_n1_not ctx_r5_ada_first Reject);
+             ("r6/n1_not_lit/ada_only") >:: (fun _ ->
+               run_cell_raw "r6_n1_not-r5_ada_only" r6_n1_not ctx_r5_ada_only Accept); ]))
