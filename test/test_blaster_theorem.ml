@@ -14677,6 +14677,61 @@ let test_generated_true_theorem _ =
   assert_contains lean "True := by";
   assert_contains lean "  blaster (timeout: 10)"
 
+let test_generated_theorem_tail_tolerates_closed_and_simple_goals _ =
+  (* `dsimp` fails when it makes no progress and `blaster` fails with no goals
+     after `dsimp` closes one (true-theorem, cert/voter current-certificate
+     cases). The closer block must tolerate both while leaving `blaster`
+     itself unguarded so genuine failures still fail. *)
+  let true_lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program:(parse (base_contract true_theorem))
+      ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
+  in
+  assert_contains true_lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_accept_success_is_true_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
+  assert_not_contains true_lean "\n    dsimp\n";
+  let range_lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program:(parse range_accepts_contract)
+      ~artifact_hex:"artifacts/blaster_range_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains range_lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_start_after_zero_implies_accepts_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
+  assert_not_contains range_lean "\n    dsimp\n"
+
+let test_generator_keeps_obligation_hypotheses _ =
+  (* Generator defect fix (lane 93 round 2): the proof must keep every
+     hypothesis the obligation validator enforces plus the source
+     hypotheses. Clearing any derived fact lets the closing tactic
+     falsify the goal with a context that violates the cleared
+     hypothesis — a vacuous counterexample that refutes nothing about
+     the stated theorem. Only the subsumed conjunctions are dropped. *)
+  let program = parse range_accepts_contract in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_range_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains lean "clear hHypotheses hValidContext hSourceHypotheses";
+  let offending =
+    lean
+    |> String.split_on_char '\n'
+    |> List.filter (fun line ->
+         string_contains line "clear "
+         && not
+              (string_contains line
+                 "clear hHypotheses hValidContext hSourceHypotheses"))
+  in
+  (match offending with
+   | [] -> ()
+   | line :: _ ->
+       assert_failure
+         (Printf.sprintf "expected no derived-hypothesis clear, got: %s"
+            line));
+  assert_contains lean "have hSource1 :";
+  assert_contains lean "have hValidContext1 :";
+  assert_contains lean "have hValidContext19 :"
+
 let test_generated_range_accepts_theorem_scopes_purpose _ =
   let program = parse range_accepts_contract in
   let lean =
@@ -16063,7 +16118,7 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolPubKeyHash_function_keccak_256_beneficiary_pkh_"
 
-let test_generator_clears_unconditional_accept_predicate_facts _ =
+let test_generator_keeps_unconditional_accept_predicate_facts _ =
   let program = parse function_datum_hash_predicate_accepts_contract in
   let lean =
     Cabol_blaster.Blaster_gen.lean_source
@@ -16079,12 +16134,12 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
     "clear hHypotheses hValidContext hSourceHypotheses";
   assert_not_contains lean "cases hScriptInfo : ctx.scriptContextScriptInfo";
   assert_not_contains lean "all_goals try contradiction";
-  assert_not_contains lean
-    "clear hValidContext1 ";
-  assert_contains lean
-    "hValidContext21";
-  assert_contains lean
-    "clear hSource1"
+  (* The obligation validator enforces every derived hypothesis, so none is
+     cleared: hValidContext1 was already kept; hSource1 and hValidContext21
+     now stay too. Only the subsumed conjunctions are dropped. *)
+  assert_no_clear_of lean "hValidContext1";
+  assert_no_clear_of lean "hValidContext21";
+  assert_no_clear_of lean "hSource1"
 
 
 let test_unconditional_accept_skips_occurs_structural_splits _ =
@@ -16098,7 +16153,7 @@ let test_unconditional_accept_skips_occurs_structural_splits _ =
   in
   assert_contains lean "clear hHypotheses hValidContext hSourceHypotheses";
   assert_contains lean "blaster (timeout: 10)";
-  (* No OCCURS multi-output list cases after clear of source facts. *)
+  (* No OCCURS multi-output list cases after hypothesis projection. *)
   assert_not_contains lean "cases txInfoOutputs <;>";
   assert_not_contains lean "cases txInfoInputs <;>"
 
@@ -16118,7 +16173,7 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    dsimp\n    blaster (timeout: 10)"
+    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)"
 
 let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
   let source_path = "contracts/ctf_02_vesting_defect.cabol" in
@@ -16180,8 +16235,9 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
     ")) + 0)) (1) :=";
   assert_contains lean
     "have hValidContext24 :\n      cabolValidOutputs ctx :=";
-  assert_contains lean
-    "clear hValidContext17 hValidContext18 hValidContext21 hValidContext22 hValidContext23 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30 hValidContext31 hValidContext32 hValidContext33";
+  (* No derived valid-context fact is cleared: the obligation validator
+     enforces all of them. *)
+  assert_no_clear_of lean "hValidContext17";
   assert_no_clear_of lean "hValidContext24";
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation";
@@ -16215,7 +16271,7 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
     "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    dsimp\n    blaster (timeout: 10)";
+    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_not_contains lean
     "cabolCurrentRedeemerDataFieldIntegerCompare 4 CabolIntegerComparison.greaterThan"
 
@@ -16249,7 +16305,7 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_not_contains lean
     "  rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n  rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩"
 
-let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
+let test_generated_ctf09_theorem_keeps_current_redeemer_present _ =
   let source_path =
     "contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol"
   in
@@ -16264,14 +16320,15 @@ let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
     "CABOL theorem `VALIDATION-TOKEN-MINT-CAN-BE-STOLEN`.";
   assert_contains lean
     "have hValidContext7 :\n      cabolCurrentRedeemerPresent ctx :=";
-  assert_contains lean
-    "clear hValidContext7 hValidContext8 hValidContext9 hValidContext10";
+  (* hValidContext7 stays: the obligation validator enforces it. *)
+  assert_no_clear_of lean "hValidContext7";
+  assert_no_clear_of lean "hValidContext10";
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at hValidContext5 hSource1Eq hSource3Eq hSource4Eq ⊢\n  rename_i currentPolicy";
   assert_contains lean
     "cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoOutputs <;>\n    simp at hValidContext6 hSource2 hSource3Eq hSource4Eq ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at hValidContext6 hSource2 hSource3Eq hSource4Eq ⊢";
   assert_occurs_before lean
-    "clear hValidContext7 hValidContext8 hValidContext9 hValidContext10"
+    "have hValidContext7 :\n      cabolCurrentRedeemerPresent ctx :="
     "cases ctx\n  rename_i txInfo redeemer scriptInfo";
   assert_occurs_before lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo"
@@ -16330,8 +16387,8 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
     "CURRENT-REDEEMER DATA-FIELD 4 IS GREATER THAN 0";
   assert_contains lean
     "have hValidContext18 :\n      cabolValidOutputs ctx :=";
-  assert_contains lean
-    "clear hValidContext11 hValidContext12 hValidContext15 hValidContext16 hValidContext17 hValidContext19 hValidContext20 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27";
+  (* No derived valid-context fact is cleared. *)
+  assert_no_clear_of lean "hValidContext11";
   assert_no_clear_of lean "hValidContext18";
   assert_contains lean
     "cases txInfoOutputs <;>";
@@ -16351,9 +16408,10 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
     "try have hSource5IndexedDatumField := hSource5.right";
   assert_not_contains lean
     "try have hSource6IndexedOutput := hSource6";
-  assert_contains lean
+  (* Indexed projections stay; the originals stay with them. *)
+  assert_not_contains lean
     "try clear hSource3";
-  assert_contains lean
+  assert_not_contains lean
     "try clear hSource5";
   assert_not_contains lean
     "try clear hSource6";
@@ -16405,12 +16463,12 @@ let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
     "try rename_i redeemerField_4 redeemerFieldRest4";
   assert_contains lean "try cases redeemerField_4 <;>";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp\n    blaster (timeout: 10)";
+    "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_occurs_before lean
     "cases redeemer\n  all_goals"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp"
+    "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp"
     "blaster (timeout: 10)"
 
 let test_generated_bank01_theorem_projects_indexed_input_slots _ =
@@ -16460,12 +16518,9 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
     "try have hSource10IndexedScript := hSource10.left";
   assert_contains lean
     "try have hSource10IndexedLovelace := hSource10.right";
-  assert_contains lean
-    "try clear hSource5";
-  assert_contains lean
-    "try clear hSource6";
-  assert_contains lean
-    "try clear hSource10";
+  assert_not_contains lean
+    "try clear hSource";
+  assert_no_clear_of lean "hSource5";
   assert_occurs_before lean
     "try have hSource5IndexedScript := hSource5.left"
     "blaster (timeout: 10)";
@@ -16525,9 +16580,10 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try have hSource7IndexedLovelace := hSource7.right";
   assert_not_contains lean
     "try have hSource8IndexedOutput := hSource8";
-  assert_contains lean
+  (* Indexed projections stay; the originals stay with them. *)
+  assert_not_contains lean
     "try clear hSource4";
-  assert_contains lean
+  assert_not_contains lean
     "try clear hSource8";
   assert_not_contains lean "rename_i outputData3 outputRest3";
   assert_contains lean
@@ -16543,13 +16599,10 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "try cases hValidContext8";
   assert_occurs_before lean
-    "try cases hValidContext8"
-    "try clear hSource4";
+    "try have hSource4IndexedOutput := hSource4"
+    "try cases hValidContext8";
   assert_occurs_before lean
-    "try cases redeemerField_3 <;>"
-    "try clear hSource4";
-  assert_occurs_before lean
-    "try clear hSource8"
+    "try have hSource4IndexedOutput := hSource4"
     "blaster (timeout: 10)";
   assert_contains lean
     "try simp [PlutusCore.Data.equalsData] at hSource4IndexedOutput hSource5IndexedDatumField hSource5IndexedScript hSource6IndexedDatumField hSource6IndexedScript";
@@ -16676,9 +16729,11 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
     "try rw [← hSource6IndexedOwnInput] at ⊢";
   assert_contains lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at";
+  assert_not_contains lean
+    "try clear hSource";
   assert_occurs_before lean
     "cases redeemer\n  all_goals"
-    "try clear hSource4";
+    "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢"
     "blaster (timeout: 10)";
@@ -17752,7 +17807,20 @@ let test_generator_lowers_list_data_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__"
+    "opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_constr_data_function_theorem_operands _ =
   let program =
@@ -17778,7 +17846,20 @@ let test_generator_lowers_constr_data_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___"
+    "opaque cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_list_accessor_function_theorem_operands _ =
   let program =
@@ -17812,7 +17893,20 @@ let test_generator_lowers_list_accessor_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___"
+    "opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_address_value_function_theorem_operands _ =
   let program =
@@ -20894,8 +20988,10 @@ let test_generated_integer_source_hypothesis_promotes_equality _ =
   in
   assert_contains lean
     "have hSource1 :\n      cabolIntegerEquals";
+  (* The promoted equality stays alongside the original source fact. *)
   assert_contains lean
-    "have hSource1Eq :=\n    cabolIntegerEquals_eq _ _ hSource1\n  clear hSource1";
+    "have hSource1Eq :=\n    cabolIntegerEquals_eq _ _ hSource1";
+  assert_no_clear_of lean "hSource1";
   assert_contains lean
     "ctx.scriptContextTxInfo.txInfoOutputs"
 
@@ -23705,6 +23801,10 @@ let suite =
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
     "generated_true_theorem" >:: test_generated_true_theorem;
+    "generated_theorem_tail_tolerates_closed_and_simple_goals" >::
+      test_generated_theorem_tail_tolerates_closed_and_simple_goals;
+    "generator_keeps_obligation_hypotheses" >::
+      test_generator_keeps_obligation_hypotheses;
     "generated_range_accepts_theorem_scopes_purpose" >::
       test_generated_range_accepts_theorem_scopes_purpose;
     "generated_deadline_accepts_theorem_uses_high_prep_fuel" >::
@@ -23821,8 +23921,8 @@ let suite =
       test_generator_rejects_missing_theorem_operand;
     "generator_lowers_hash_function_theorem_operand" >::
       test_generator_lowers_hash_function_theorem_operand;
-    "generator_clears_unconditional_accept_predicate_facts" >::
-      test_generator_clears_unconditional_accept_predicate_facts;
+    "generator_keeps_unconditional_accept_predicate_facts" >::
+      test_generator_keeps_unconditional_accept_predicate_facts;
     "unconditional_accept_skips_occurs_structural_splits" >::
       test_unconditional_accept_skips_occurs_structural_splits;
     "generated_ctf01_theorem_splits_source_datum" >::
@@ -23833,8 +23933,8 @@ let suite =
       test_generated_ctf06_theorem_has_singleton_context_splits;
     "generated_ctf07_theorem_destructures_records_in_all_goals" >::
       test_generated_ctf07_theorem_destructures_records_in_all_goals;
-    "generated_ctf09_theorem_clears_current_redeemer_present" >::
-      test_generated_ctf09_theorem_clears_current_redeemer_present;
+    "generated_ctf09_theorem_keeps_current_redeemer_present" >::
+      test_generated_ctf09_theorem_keeps_current_redeemer_present;
     "generated_ctf08_theorem_pins_own_input_in_multi_input_spine" >::
       test_generated_ctf08_theorem_pins_own_input_in_multi_input_spine;
     "generated_bank00_theorem_projects_indexed_output_slots" >::
