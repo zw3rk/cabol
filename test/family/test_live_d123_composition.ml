@@ -1215,12 +1215,9 @@ let test_karda_invalid_oracle_is_route_specific _ =
       let cell = String.lowercase_ascii (Runner.Route.policy route) in
       let variant = Runner.Route.variant route in
       let positive = Runner.Source.bytes (Runner.Route.compile_source route) in
-      let expected_code, expected_column_end =
-        match cell, variant with
-        | "fc05", "vault-claim-cancel" | "fc06", "htlc-hashlock" ->
-            ("KARD-E2626", 4)
-        | _ -> ("KARD-E2001", 1)
-      in
+      (* FAM-1 retirement (lane 90 r2 item 5): locked-owned mutants die
+         in the locked lexer — KARD-E2800 at the mutant line, col 1. *)
+      let expected_code, expected_column_end = ("KARD-E2800", 1) in
       match
         Seam.expected_invalid_diagnostic ~language:"karda" ~cell ~variant
           ~positive_source:positive
