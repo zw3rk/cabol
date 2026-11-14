@@ -9,6 +9,7 @@ open Locked_emit
     its argument; the library [require] rejects a false result before the
     conversion sees it. *)
 let build_policy_with ?requested_optimization ~(path : string) ~(source : string)
+    ?(output_file : string option)
     ?(check_policy = Cabol_common.Check_policy.all_on)
     (checked : checked_program)
     : Compile.compile_outcome =
@@ -62,6 +63,7 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
     | KProposing -> Some Cabol_kernel.Script_context.Proposing
     | KNoPurpose | KAnyPurpose -> None
   in
+  let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
       source_files = [ { Backend_input.path; content = Some source } ];
@@ -69,7 +71,12 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
       language_id = "karda";
       language_version = "0.0.0";
       purpose = backend_purpose;
-      source_map_locs = None }
+      source_map_locs =
+        Some
+          { Backend_input.loc_map = [];
+            use_locs = [];
+            use_site_names = [];
+            output_file } }
   in
   let config =
     let c = Backend_config.default () in
