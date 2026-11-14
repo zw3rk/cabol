@@ -6,7 +6,8 @@
    The table holds only primitives: Plutus Data access, comparisons,
    arithmetic. Signature checks stay absent (no locked relation needs
    them); hashes arrived with G5 (lane 91): the FC06 hashlock tests
-   SHA-256 equality over byte strings. *)
+   SHA-256 equality over byte strings. G1 (lane 91) unwraps a raw-bytes
+   redeemer: the FC02 hello message is tested as bytes. *)
 
 type builtin =
   | List_member
@@ -20,6 +21,7 @@ type builtin =
   | Bytes_identity
   | Bytes_is_empty
   | Sha256
+  | Redeemer_as_bytes
 
 let to_string = function
   | List_member -> "list_member"
@@ -33,6 +35,7 @@ let to_string = function
   | Bytes_identity -> "bytes_identity"
   | Bytes_is_empty -> "bytes_is_empty"
   | Sha256 -> "sha256"
+  | Redeemer_as_bytes -> "redeemer_as_bytes"
 
 let doc = function
   | List_member ->
@@ -49,6 +52,8 @@ let doc = function
   | Bytes_is_empty -> "succeeds when the byte string is empty (the Ada currency symbol)"
   | Sha256 ->
       "tests SHA-256 equality over byte strings: the bound preimage hashes and the digest compares equal"
+  | Redeemer_as_bytes ->
+      "unwraps a raw-bytes redeemer to its byte string (a Constr redeemer faults, as on the older route)"
 
 let of_string = function
   | "list_member" -> Some List_member
@@ -62,8 +67,10 @@ let of_string = function
   | "bytes_identity" -> Some Bytes_identity
   | "bytes_is_empty" -> Some Bytes_is_empty
   | "sha256" -> Some Sha256
+  | "redeemer_as_bytes" -> Some Redeemer_as_bytes
   | _ -> None
 
 let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
-    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256 ]
+    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256;
+    Redeemer_as_bytes ]

@@ -33,6 +33,13 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   and `-O1` through pinned pluc, older-route GEN-6 twin, E3009/E3010/E3017
   check refusals, E3103 lower refusal).
 
+- `redeemer_as_bytes(Redeemer, Bytes)` — G1: unwraps a raw-bytes redeemer
+  (`redeemer` in, `string` out), `semidet`, library primitive
+  `redeemer_as_bytes`. A Constr redeemer faults in the unwrap builtin (the
+  same fault the older route raises). Compose with `context_redeemer/2`
+  and test the bytes with a literal Out unification. Cells:
+  `test/cardalog/test_locked_redeemer.ml`.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI

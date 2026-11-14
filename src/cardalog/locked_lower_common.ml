@@ -1433,6 +1433,38 @@ let lower_sha256_eq scope ?(mode = Bool) (span : Builder.span)
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (bytes in, bytes in)" name)
 
+(* G1 (lane 91): the `redeemer_as_bytes` builtin unwraps a raw-bytes
+   redeemer to its byte string, the FC02 hello message on the locked
+   route. The redeemer is opaque Data; a Constr redeemer faults in the
+   unwrap builtin — the same fault the older route's
+   `redeemer_message_is` core raises (straight PUnBData, no kind probe),
+   so verdicts agree at every level. Anything but (redeemer in,
+   string out) is a located refusal of the same kind the older route
+   reports. *)
+let lower_redeemer_as_bytes scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (redeemer_typ, Locked_core.LIn); (bytes_typ, Locked_core.LOut) ] ->
+        rep_of_typ scope.env redeemer_typ = RData
+        && rep_of_typ scope.env bytes_typ = RBytes
+    | _ -> false
+  in
+  match args with
+  | [ redeemer_arg; bytes_arg ] when shape_ok ->
+      let* rep, redeemer_term = arg_term scope span loc bound redeemer_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` unwraps a redeemer value" name)
+      else
+        with_prim scope span C.PUnBData [ redeemer_term ] (fun bytes ->
+            out_unify scope ~mode span loc bound bytes_arg RBytes bytes k)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (redeemer in, bytes out)" name)
+
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
 let int_operand scope (span : Builder.span) (loc : Syntax.span) bound

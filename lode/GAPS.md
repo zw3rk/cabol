@@ -1,3 +1,15 @@
+## 2026-11-14 CardaLog FAM-1 G1 locked redeemer-bytes gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G1):** the locked schema gains
+  `redeemer_as_bytes/2` (library primitive `redeemer_as_bytes`):
+  (`redeemer` in, `string` out), `semidet`; unwraps a raw-bytes redeemer
+  with unBData. A Constr redeemer faults in the builtin — the same fault
+  the older route's `redeemer_message_is` core raises (no kind probe), so
+  verdicts agree at default and -O1. Cells in
+  `test/cardalog/test_locked_redeemer.ml` (13/13: locked accept/reject/
+  fault at default and -O1 through pinned pluc, shipped FC02 port as the
+  older-route twin with identical verdicts, E3009/E3010 + E3103 refusals).
+
 ## 2026-11-14 CardaLog FAM-1 G5 locked sha256 gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G5, controller ruling option B):**
