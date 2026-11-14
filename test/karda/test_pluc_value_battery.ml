@@ -501,12 +501,24 @@ let test_fc06 =
 
 let party_a = 0x61
 let party_b = 0x62
-let party_addr b = String.make 28 (Char.chr b)
 
 let party_hex b =
   String.concat "" (List.init 28 (fun _ -> Printf.sprintf "%02x" b))
 
-let three_field_datum = data_constr 0 [ data_b "ben"; data_i 0; data_i 1000 ]
+(** FAM-1 item 5: the KRD-20 view-disjunction and KRD-42 view-arithmetic
+    idioms drive the retired canonical route (plus a retired [purpose:]
+    header) -- the public route refuses with KARD-SURFACE-RETIRED, so the
+    accept/reject vectors below never run. Locked-surface ports of view
+    disjunction/arithmetic are future work (GAPS). *)
+let assert_retired_canonical ~label src _ =
+  (match
+     try Ok (M.compile_auto src) with
+     | Invalid_argument msg -> Error msg
+   with
+  | Ok _ -> assert_failure (label ^ ": retired route must not compile")
+  | Error msg ->
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED")
+        (contains ~needle:"KARD-SURFACE-RETIRED" msg))
 
 let test_view_disjunction =
   let src =
@@ -517,20 +529,7 @@ let test_view_disjunction =
        require[\"funded\"] (paid >= 2000000) | (locked >= 1)\n"
       (party_hex party_a) (party_hex party_b)
   in
-  check ~label:"view_disjunction" src
-    [ ( "left high accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 3000000); (party_addr party_b, 0) ]
-          (),
-        `Accept );
-      ( "right high accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 5) ] (),
-        `Accept );
-      ( "both low rejects",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 0) ] (),
-        `Reject ) ]
+  assert_retired_canonical ~label:"view_disjunction" src
 
 let test_view_arithmetic =
   let src =
@@ -542,15 +541,7 @@ let test_view_arithmetic =
        require[\"fee short\"] paid >= price * qty\n"
       (party_hex party_a)
   in
-  check ~label:"view_arithmetic" src
-    [ ( "exact product accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 2000) ] (),
-        `Accept );
-      ( "one short rejects",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 1999) ] (),
-        `Reject ) ]
+  assert_retired_canonical ~label:"view_arithmetic" src
 
 (** FAM-2: the locked 0x PubKeyHash literal denotes 28 key bytes (never
     56 ASCII bytes). The literal key signs: accept. A different key

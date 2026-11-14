@@ -454,6 +454,11 @@ diagnostics.
   and prefix `|` refused by name (LD-K1); purpose comes from the
   purpose combinator, `purpose:` headers are refused (LD-K3).
   Supersedes the LD-K2 canonical-array endpoint above for Karda.
+- **KRD-20/KRD-42 locked ports** — view-comparison disjunction and view
+  arithmetic over checked views exist only as retired canonical-route
+  tests (refusal-pinned since lane 90 r2 item 5); no locked-surface
+  program exercises them yet. Rationale: new forward-surface
+  coverage, not a regression.
 - **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
   to canonical. Rationale: breaking grammar changes (same work).
 - **LD-P3** — deprecate bare-label atoms (silent identity forgery).
