@@ -58,6 +58,12 @@ type view_prim =
      reads like V_signatories (a list), lowered by the S1 Set-parity
      distinct-outputs fold. *)
   | V_paid_to
+  (* Extension F (r2 lane 90): the per-row inputs/mint views — TxInfo
+     lists walked element-wise, lowered by materializing folds. *)
+  | V_inputs_txid
+  | V_inputs_index
+  | V_mint_policy
+  | V_mint_quantity
 
 let view_prim_of_name = function
   | "TxInfo.signatories" -> Some V_signatories
@@ -67,6 +73,10 @@ let view_prim_of_name = function
   | "TxInfo.mint.count_at" -> Some V_mint_count_at
   | "TxInfo.mint.count" -> Some V_mint_count
   | "TxInfo.outputs.paid_to" -> Some V_paid_to
+  | "TxInfo.inputs.txid" -> Some V_inputs_txid
+  | "TxInfo.inputs.index" -> Some V_inputs_index
+  | "TxInfo.mint.policy" -> Some V_mint_policy
+  | "TxInfo.mint.quantity" -> Some V_mint_quantity
   | _ -> None
 
 (** Calls the checker resolves through the primitive table when no

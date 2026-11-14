@@ -1774,6 +1774,207 @@ let test_eval_vault_claim_verdicts _ =
             ~minimum:6)
        ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ())
 
+(* Extension F (lane 90 r2): inputs/mint traversal. [Minting $ CELL]
+   narrows to the Minting purpose (tag + currencySymbol); the
+   TxInfo.inputs.txid/index and TxInfo.mint.policy/quantity views walk
+   per-row lists in ledger walk order; `=` compares a row list against a
+   scalar element-wise (a quoted 64-hex txid decodes like the older
+   route); `&` fuses two element-wise equalities; LIST where MASK selects
+   per-row quantities for the older masked-quantity leg. *)
+let mint_once_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  by_txid: ctx`tx[`inputs;`txid] = \"" ^ String.make 64 '1' ^ "\";";
+      "  by_index: ctx`tx[`inputs;`index] = 0;";
+      "  authority_matches: by_txid & by_index;";
+      "  authority_once: (+/ int[authority_matches]) = 1;";
+      "  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;";
+      "  current_asset_count: (+/ int[under_current]) = 1;";
+      "  selected_qty: ctx`tx[`mint;`quantity] where under_current;";
+      "  current_quantity: +/ selected_qty;";
+      "  mint_exactly_one: current_asset_count & (current_quantity = 1);";
+      "  ok: authority_once & mint_exactly_one;";
+      "  require[\"one-shot mint\"; ok];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_mint_once _ =
+  assert_check_positive_aux "form-mint-once" mint_once_source
+
+let mint_diag_source line3 =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  " ^ line3;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_unknown_input_view _ =
+  assert_refusal_at ~label:"diag-unknown-input-view" ~code:"KARD-E2827"
+    ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`nope];")
+
+let test_diag_row_width_mismatch _ =
+  assert_refusal_at ~label:"diag-row-width-mismatch" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`txid] = 5;")
+
+let test_diag_row_ordering _ =
+  assert_refusal_at ~label:"diag-row-ordering" ~code:"KARD-E2823" ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`txid] > \"ab\";")
+
+let test_diag_mixed_and _ =
+  assert_refusal_at ~label:"diag-mixed-and" ~code:"KARD-E2823" ~line:4
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: [0x"
+         ^ String.make 56 'a'
+         ^ "] in ctx`tx`signatories;";
+         "  m: s & (ctx`tx[`inputs;`index] = 0);";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_where_scalar_mask _ =
+  assert_refusal_at ~label:"diag-where-scalar-mask" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source "q: ctx`tx[`mint;`quantity] where 1;")
+
+let test_diag_bad_txid_literal _ =
+  assert_refusal_at ~label:"diag-bad-txid-literal" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source
+       ("n: ctx`tx[`inputs;`txid] = \"" ^ String.make 64 'z' ^ "\";"))
+
+let test_diag_near_txid_literal _ =
+  assert_refusal_at ~label:"diag-near-txid-literal" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source
+       ("n: ctx`tx[`inputs;`txid] = \"" ^ String.make 63 '1' ^ "\";"))
+
+let test_diag_minting_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-minting-narrow-non-view" ~code:"KARD-E2903"
+    ~line:3
+    (mint_diag_source "m: Minting $ 1b;")
+
+(** A TxIn carrying a caller-built output reference (the resolved output
+    is a teaching txout; the walks read field 0 only). *)
+let txin_ref ~txid ~index =
+  constr 0 [ constr 0 [ fb txid; i index ]; txout pkh_b (value_map 5) ]
+
+(** A mint map from (policy-hex, [(token-name, quantity)]) rows. *)
+let mint_map rows =
+  U.Map
+    (List.map
+       (fun (pol, toks) ->
+         (fb pol, U.Map (List.map (fun (tn, q) -> (b tn, i q)) toks)))
+       rows)
+
+(** The 16-field teaching TxInfo with caller-built inputs and mint. *)
+let mint_txinfo ~inputs ~mint ~valid_range ~signatories () =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ dlist inputs; (* 0 inputs *)
+      empty_list; (* 1 ref inputs *)
+      dlist [ txout pkh_b (value_map 5) ]; (* 2 outputs *)
+      i 0; (* 3 fee *)
+      mint; (* 4 mint *)
+      empty_list; (* 5 certs *)
+      empty_map; (* 6 wdrl *)
+      valid_range; (* 7 validity *)
+      dlist signatories; (* 8 signatories *)
+      empty_map; (* 9 redeemers *)
+      empty_map; (* 10 datums *)
+      b "locked-route-teaching-tx"; (* 11 tx id *)
+      empty_map; (* 12 votes *)
+      empty_list; (* 13 proposals *)
+      nothing; (* 14 treasury *)
+      nothing (* 15 donation *) ]
+
+(** A minting ScriptContext: the script info carries the currency symbol
+    alone (the Minting narrow reads it); the redeemer is the unit Constr
+    (the one-shot program ignores it). *)
+let minting_ctx ?(tag_override = None) ~policy ~inputs ~mint ~signatories
+    ~lower () =
+  let txinfo_data =
+    mint_txinfo ~inputs ~mint
+      ~valid_range:
+        (interval_data ~lower_closed:true lower ~upper_closed:true Pos_inf)
+      ~signatories ()
+  in
+  let script_info =
+    match tag_override with
+    | None -> constr 0 [ fb policy ]
+    | Some wrong_tag -> constr wrong_tag [ fb policy ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; constr 0 []; script_info ]
+
+let test_eval_mint_once_verdicts _ =
+  (* Extension F: the FC04 one-shot shape — Minting narrow, the authority
+     input walk and the mint-row policy/quantity walks — over real V3
+     minting contexts. The frozen FC04 cells run probe-side under pluc
+     (see the lane report); the teaching policy/txid literals here keep
+     the committed cells self-contained. *)
+  let label = "eval-mint-once" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") mint_once_source)
+  in
+  let arts_o1 = compile_o1 ~label mint_once_source in
+  let txid = String.make 64 '1' in
+  let policy = String.make 56 '7' in
+  let other_policy = String.make 56 'd' in
+  let authority = txin_ref ~txid ~index:0 in
+  let ctx ?(inputs = [ authority ])
+      ?(mint = mint_map [ (policy, [ ("nft", 1) ]) ])
+      ?(tag_override = None) () =
+    minting_ctx ~tag_override ~policy ~inputs ~mint ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  assert_accept ~label:(label ^ "-accept") arts (ctx ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ());
+  assert_reject ~label:(label ^ "-missing-authority") arts
+    (ctx ~inputs:[] ());
+  assert_reject ~label:(label ^ "-duplicate-authority") arts
+    (ctx ~inputs:[ authority; authority ] ());
+  assert_reject ~label:(label ^ "-wrong-authority") arts
+    (ctx ~inputs:[ txin_ref ~txid:(String.make 64 '2') ~index:0 ] ());
+  assert_reject ~label:(label ^ "-mint-missing") arts
+    (ctx ~mint:(mint_map []) ());
+  assert_reject ~label:(label ^ "-mint-current-zero") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", 0) ]) ]) ());
+  assert_reject ~label:(label ^ "-mint-current-extra-zero") arts
+    (ctx
+       ~mint:(mint_map [ (policy, [ ("nft", 1); ("other", 0) ]) ])
+       ());
+  assert_accept ~label:(label ^ "-mint-alternate-token") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("alt", 1) ]) ]) ());
+  assert_accept ~label:(label ^ "-mint-unrelated-policy") arts
+    (ctx
+       ~mint:
+         (mint_map
+            [ (policy, [ ("nft", 1) ]); (other_policy, [ ("x", 2) ]) ])
+       ());
+  assert_reject ~label:(label ^ "-mint-wrong-policy") arts
+    (ctx ~mint:(mint_map [ (other_policy, [ ("nft", 1) ]) ]) ());
+  assert_reject ~label:(label ^ "-mint-negative") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", -1) ]) ]) ());
+  assert_accept ~label:(label ^ "-input-noninterference") arts
+    (ctx
+       ~inputs:[ authority; txin_ref ~txid:(String.make 64 '3') ~index:5 ]
+       ());
+  assert_reject ~label:(label ^ "-wrong-purpose") arts
+    (ctx ~tag_override:(Some 1) ())
+
 let () =
   run_test_tt_main
     (TestList
@@ -1794,6 +1995,7 @@ let () =
              "threshold-count" >:: test_form_threshold_count;
              "spending-narrow-cast" >:: test_form_spending_narrow_cast;
              "vault-cast" >:: test_form_vault_cast;
+             "mint-once" >:: test_form_mint_once;
              "module-case-collision" >::
              test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
@@ -1826,6 +2028,14 @@ let () =
              "unknown-datum-module" >:: test_diag_unknown_datum_module;
              "unknown-datum-type" >:: test_diag_unknown_datum_type;
              "narrow-non-view" >:: test_diag_narrow_non_view;
+             "unknown-input-view" >:: test_diag_unknown_input_view;
+             "row-width-mismatch" >:: test_diag_row_width_mismatch;
+             "row-ordering" >:: test_diag_row_ordering;
+             "mixed-and" >:: test_diag_mixed_and;
+             "where-scalar-mask" >:: test_diag_where_scalar_mask;
+             "bad-txid-literal" >:: test_diag_bad_txid_literal;
+             "near-txid-literal" >:: test_diag_near_txid_literal;
+             "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -1846,6 +2056,7 @@ let () =
              "threshold-count" >:: test_eval_threshold_count;
              "htlc-claim-verdicts" >:: test_eval_htlc_claim_verdicts;
              "vault-claim-verdicts" >:: test_eval_vault_claim_verdicts;
+             "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;

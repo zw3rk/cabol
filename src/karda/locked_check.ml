@@ -33,8 +33,14 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
         provenance_of_lexpr env seen csubject
       else User
   | LTxSignatories | LValidityFrom | LValidityTo | LMintAsset _
-  | LMintCountAt | LMintCount | LPaidTo _ ->
+  | LMintCountAt | LMintCount | LPaidTo _
+  | LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity ->
       Ledger
+  | LEqVec (a, b, _, _) | LAndVec (a, b) | LWhere (a, b) ->
+      if provenance_of_lexpr env seen a = Ledger
+         || provenance_of_lexpr env seen b = Ledger
+      then Ledger
+      else User
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
   | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
@@ -510,6 +516,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               "membership's right side is the signatory list (tx`signatories, \
                KRD-10) or another byte list"
       in
+      (match elem with
+       | BERow ->
+           refuse code_membership span
+             "membership's right side is the signatory list (tx`signatories, \
+              KRD-10) or another byte list; a per-row ledger list (input \
+              txids, mint policies) is not a haystack — it compares \
+              element-wise with `=`"
+       | _ -> ());
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
          list) never tests a quoted string — even when its characters are
@@ -556,14 +570,86 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               bytes), a declared PubKeyHash field, or a name bound to \
               one — a quoted string is bytes, never a key (FAM-2)"
        | _ -> ());
-      if known_mismatch lty rty then
-        refuse code_cmp_types span
-          (Printf.sprintf
-             "this comparison joins %s with %s; the locked surface compares \
-              like units only — Lovelace and PosixTime are units rather than \
-              widths, and byte arrays have only bytewise equality (KRD-09)"
-             (ty_name lty) (ty_name rty))
-      else (
+      (* Extension F: element-wise equality of a per-row ledger list
+         against a scalar (the older input-axis txid/index and mint-row
+         policy legs). The row widths are bytes (input txids, mint
+         policies) and integers (input indexes, mint quantities); any
+         other row pairing refuses here, before the like-units rule, so
+         row lists never meet ordering comparisons or foreign widths. *)
+      let elem_eq =
+        match op, lty, rty with
+        | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash)
+        | (Eq | Ne), (TBytes | TString | TUnknown | TPubKeyHash), TBytesList BERow ->
+            (* The older route hex-decodes a 64-hex quoted authority txid
+               (decode_txid: exactly-64 decodes; hex-alphabet near-widths
+               refuse; anything else stays raw bytes). Mirror it for a
+               quoted-string scalar against the txid view (resolved through
+               names); every other scalar shape compares raw. *)
+            let rec list_is_txid_view env = function
+              | LInputsTxid -> true
+              | LName n -> (
+                  match List.find_opt (fun (m, _, _) -> m = n) env with
+                  | Some (_, _, stored) -> list_is_txid_view env stored
+                  | None -> false)
+              | _ -> false
+            in
+            let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
+              match scalar_e, scalar_ty with
+              | LBytes raw, TString when list_is_txid_view env list_e ->
+                  let s = Bytes.to_string raw in
+                  let len = String.length s in
+                  let is_hex =
+                    len > 0
+                    && String.for_all
+                         (function
+                           | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+                           | _ -> false)
+                         s
+                  in
+                  if len = 64 then
+                    (match Cabol_common.Hex.decode s with
+                     | Some b when Bytes.length b = 32 -> LBytes b
+                     | _ ->
+                         refuse code_cmp_types span
+                           (Printf.sprintf
+                              "quoted authority TxId must be exactly 64 \
+                               hexadecimal characters (32 bytes), got a \
+                               64-character string that does not decode"))
+                  else if is_hex && len >= 62 && len <= 66 then
+                    refuse code_cmp_types span
+                      (Printf.sprintf
+                         "quoted authority TxId must be exactly 64 \
+                          hexadecimal characters (32 bytes), got %d characters"
+                         len)
+                  else scalar_e
+              | _ -> scalar_e
+            in
+            let le' = decode_txid_scalar ~list_e:re ~scalar_e:le ~scalar_ty:lty in
+            let re' = decode_txid_scalar ~list_e:le ~scalar_e:re ~scalar_ty:rty in
+            Some (LEqVec (le', re', op = Eq, WBytes), TBoolVec)
+        | (Eq | Ne), TIntList, (TInt | TUnknown)
+        | (Eq | Ne), (TInt | TUnknown), TIntList ->
+            Some (LEqVec (le, re, op = Eq, WInt), TBoolVec)
+        | (Eq | Ne), (TBytesList BERow | TIntList), _
+        | (Eq | Ne), _, (TBytesList BERow | TIntList) ->
+            refuse code_cmp_types span
+              "element-wise equality compares a per-row ledger list against \
+               a scalar of the row width — bytes for input txids and mint \
+               policies, an integer for input indexes and mint quantities; \
+               these sides do not share a row width"
+        | _ -> None
+      in
+      (match elem_eq with
+       | Some ok -> ok
+       | None when known_mismatch lty rty ->
+           refuse code_cmp_types span
+             (Printf.sprintf
+                "this comparison joins %s with %s; the locked surface \
+                 compares like units only — Lovelace and PosixTime are \
+                 units rather than widths, and byte arrays have only \
+                 bytewise equality (KRD-09)"
+                (ty_name lty) (ty_name rty))
+       | None -> (
         (* A validity fence compares one endpoint against an integer bound
            (DEBT-RC-KARDA-RAW-INTERNAL): the emitter walks one endpoint
            against the bound and has no two-endpoint lowering. *)
@@ -656,11 +742,85 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | Lt -> LCmpInt (ILt, le, re)
               | _ -> assert false
             in
-            (node, TBool)))
+            (node, TBool))))
+  | EWhere (list, mask, span) ->
+      (* Extension F: LIST where MASK — the masked integer list (the older
+         masked-quantity leg). The list is a per-row integer list, the mask
+         a Boolean vector; the result feeds +/ like any integer list. *)
+      let (llx, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl list in
+      let (mlx, mty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl mask in
+      let rec mask_core env e =
+        match e with
+        | LName n -> (
+            match List.find_opt (fun (m, _, _) -> m = n) env with
+            | Some (_, _, stored) -> mask_core env stored
+            | None -> false)
+        | LEqVec _ | LAndVec _ -> true
+        | _ -> false
+      in
+      (match lty, mty with
+       | TIntList, TBoolVec when mask_core env mlx ->
+           (* Vector bindings materialize nothing: resolve the mask to the
+              fused walk, as in EAnd. *)
+           let rec resolve_name env e =
+             match e with
+             | LName n -> (
+                 match List.find_opt (fun (m, _, _) -> m = n) env with
+                 | Some (_, _, stored) -> resolve_name env stored
+                 | None -> e)
+             | _ -> e
+           in
+           (LWhere (llx, resolve_name env mlx), TIntList)
+       | TIntList, TBoolVec ->
+           refuse code_cmp_types span
+             "where masks by an element-wise Boolean vector (a per-row \
+              walk, as in tx[`mint;`quantity] where mask); a membership \
+              vector does not fuse into a mask — reduce it first (KRD-08)"
+       | _ ->
+           refuse code_cmp_types span
+             (Printf.sprintf
+                "where selects from an integer list (a per-row quantity \
+                 list, as in tx[`mint;`quantity] where mask) by a Boolean \
+                 vector; this selects %s by %s"
+                (ty_name lty) (ty_name mty)))
   | EAnd (left, right, span) ->
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
-      if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
+      (* Extension F: element-wise & composes element-wise equalities
+         (per-row walks); a membership vector does not fuse into one, so
+         mixing kinds refuses located — reduce each side first. Vector
+         bindings materialize nothing (CBind skips them), so the operands
+         resolve through the check env to the fused walks — a stored name
+         would meet an unbound variable at lowering. *)
+      let rec vec_core env e =
+        match e with
+        | LName n -> (
+            match List.find_opt (fun (m, _, _) -> m = n) env with
+            | Some (_, _, stored) -> vec_core env stored
+            | None -> `Other)
+        | LEqVec _ | LAndVec _ -> `Elem
+        | LInVec _ -> `Memb
+        | _ -> `Other
+      in
+      let rec resolve_name env e =
+        match e with
+        | LName n -> (
+            match List.find_opt (fun (m, _, _) -> m = n) env with
+            | Some (_, _, stored) -> resolve_name env stored
+            | None -> e)
+        | _ -> e
+      in
+      if lty = TBoolVec && rty = TBoolVec then
+        match vec_core env le, vec_core env re with
+        | `Elem, `Elem ->
+            (LAndVec (resolve_name env le, resolve_name env re), TBoolVec)
+        | _ ->
+            refuse code_cmp_types span
+              "element-wise & composes element-wise equalities (per-row \
+               walks, as in (tx[`inputs;`txid] = t) & (tx[`inputs;`index] = \
+               i)); membership vectors and other Boolean vectors do not \
+               fuse into one — reduce each side first (KRD-07, KRD-08)"
+      else if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
       then (LAnd (le, re), TBool)
       else
         refuse code_cmp_types span
@@ -714,7 +874,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             match List.find_opt (fun (m, _, _) -> m = n) env with
             | Some (_, _, stored) -> vector_of stored
             | None -> None)
-        | LInVec _ -> Some e
+        | LInVec _ | LEqVec _ | LAndVec _ -> Some e
         | _ -> None
       in
       let oe = match vector_of oe with Some v -> v | None -> oe in
@@ -753,6 +913,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       (match rop, oty with
       | RSum, (TBoolVec | TUnknown) -> (LSumVec oe, TInt)
       | RAll, (TBoolVec | TUnknown) -> (LAllVec oe, TBool)
+      (* Extension F: reductions over a per-row integer list (as in
+         +/ tx[`mint;`quantity] where mask) — the general integer walk. *)
+      | RSum, TIntList -> (LSumVec oe, TInt)
+      | RAll, TIntList -> (LAllVec oe, TBool)
       | RSum, TBool ->
           refuse code_reduce span
             "+/ reduces a Boolean vector (the KRD-08 threshold idiom), not a \
@@ -1013,6 +1177,30 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               ntag = 1;
               nnoun = Some "spending";
               nfields = [ ("txOutRef", NFRaw); ("datum", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastMinting pspan -> (
+          (* Extension F: the Minting narrow mirrors the mintingValidator
+             adapter: the purpose tag, the MintingScript shape, and the
+             currency-symbol field. The view exposes `currencySymbol` as
+             raw data (the policy id the per-row mint legs compare). *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Minting \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a minting script"
+            (LCmpInt (IEq, LInt (Z.of_int 0), LConstrTag slx));
+          let minting = nominal_of_ref "PlutusV3" "MintingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env minting slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Minting";
+              ntag = 0;
+              nnoun = Some "minting";
+              nfields = [ ("currencySymbol", NFRaw) ] }
           in
           (cell_lx, TNominal view))
       | CastNominal ((mname, mspan), (tname, tspan)) -> (

@@ -19,6 +19,7 @@ type token =
   | TSumRed  (* +/ *)
   | TAllRed  (* &/ *)
   | TIn      (* in *)
+  | TWhere   (* where — the masked-list selector (extension F) *)
   | TMod     (* mod *)
   | TBang    (* ! — the constrType key dictionary (M3 libraries) *)
 
@@ -26,6 +27,7 @@ type ltoken = { tok : token; line : int; col : int; end_col : int }
 
 let token_of_keyword = function
   | "in" -> Some TIn
+  | "where" -> Some TWhere
   | "mod" -> Some TMod
   | _ -> None
 

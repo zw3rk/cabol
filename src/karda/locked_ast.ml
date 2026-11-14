@@ -111,6 +111,7 @@ type mint_slot =
     datum target resolves like a combinator's declared type (KRD-14). *)
 type cast_target =
   | CastSpending of S.span (* Spending $ x — purpose narrowing *)
+  | CastMinting of S.span (* Minting $ x — purpose narrowing (extension F) *)
   | CastNominal of (string * S.span) * (string * S.span)
       (* M.T $ x — datum cast *)
 
@@ -147,6 +148,10 @@ type expr =
          contract: all keys (BEHash28) or all plain bytes (BEPlain). *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
+  | EWhere of expr * expr * S.span
+      (* LIST where MASK — the masked integer list (extension F): per-row
+         selection of an integer list by a Boolean vector, the older
+         `... where ...` masked-quantity leg *)
   | EAnd of expr * expr * S.span
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
@@ -294,7 +299,10 @@ type shape_kind = Shape_bytes | Shape_int | Shape_bytes28
     [ScriptHash], string, or a raw Data list used as bytes. Any width
     matches, and a non-bytes element is the previous [unBData] fault:
     that path does not promise a total kind decode. *)
-type byte_elem = BEHash28 | BEPlain
+type byte_elem = BEHash28 | BEPlain | BERow
+      (* [BERow] is an extension-F per-row ledger list (input txids, mint
+         policies): element-wise equality against a scalar, never a key
+         slot and never a membership haystack. *)
 
 (** M4 nominal values: a checked Constr cell of a declared type — either an
     imported datum-module constructor or a PlutusV3 library nominal with
@@ -329,6 +337,8 @@ and ty =
   | TString                   (* a quoted-string byte operand (FAM-2) *)
   | TPubKeyHash               (* a validated 28-byte payment key hash (FAM-2) *)
   | TBytesList of byte_elem   (* signatories, or a datum byte-list field *)
+  | TIntList                  (* extension F: a per-row integer list
+                                 (input indexes, mint quantities) *)
   | TDataList                 (* M4: a Constr field list (constrFields) *)
   | TUnknown                  (* helper parameters: opaque, cannot refuse *)
   | TStatic                   (* M2: a static value (lambda/projection/type) *)
@@ -345,7 +355,8 @@ let ty_name = function
      refusals name the string explicitly. *)
   | TString -> "bytes"
   | TPubKeyHash -> "a payment key hash (PubKeyHash)"
-  | TBytesList _ -> "a byte list" | TDataList -> "a data list"
+  | TBytesList _ -> "a byte list" | TIntList -> "an integer list"
+  | TDataList -> "a data list"
   | TUnknown -> "an unchecked value" | TStatic -> "a static value"
 
 (** Integer-width comparison operators (ordering on PosixTime/integer
@@ -362,6 +373,12 @@ type ctx_shape = {
   tx_arity : int;
   si_idx : int option;
 }
+
+(** Extension F: the row width an element-wise equality compares at —
+    bytes (input txids, mint policies) or integers (input indexes, mint
+    quantities). The checker records it on the node so the emitter
+    decodes the scalar at the same width. *)
+type eq_width = WBytes | WInt
 
 (** The lowered form of an expression (post-check): every node resolved to a
     compile-time-known shape, ready for CPS emission. *)
@@ -385,6 +402,24 @@ type lexpr =
                               credential is KEY (S1 Set-parity). *)
   | LIn of lexpr * lexpr * byte_elem  (* scalar membership; the element contract *)
   | LInVec of lexpr * lexpr * byte_elem (* list-left membership: a vector *)
+  | LInputsTxid                 (* tx[`inputs;`txid] — the per-input spent
+                                   txid bytes (extension F) *)
+  | LInputsIndex                (* tx[`inputs;`index] — the per-input spent
+                                   output indexes (extension F) *)
+  | LMintPolicy                 (* tx[`mint;`policy] — the per-row minted
+                                   policy ids (extension F) *)
+  | LMintQuantity               (* tx[`mint;`quantity] — the per-row minted
+                                   quantities (extension F) *)
+  | LEqVec of lexpr * lexpr * bool * eq_width (* element-wise =/<> of a
+                                   per-row list against a scalar (extension
+                                   F): a vector. The flag is true for `=`,
+                                   false for `<>`; the width is the row
+                                   width, so the emitter decodes the scalar
+                                   at the same width *)
+  | LAndVec of lexpr * lexpr    (* element-wise & of two Boolean vectors
+                                   (extension F): a vector *)
+  | LWhere of lexpr * lexpr     (* an integer list masked by a Boolean
+                                   vector (extension F): an integer list *)
   | LBytesList of lexpr list * byte_elem (* a literal byte list (extension D) *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
   | LEqBytes of lexpr * lexpr
@@ -505,12 +540,15 @@ let preferred_repr (e : lexpr) : repr =
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
   | LByteSlice _ | LByteConcat _ | LSha256 _ -> RBytes
-  | LTxSignatories | LConstrFields _ | LBytesList _ -> RList
+  | LTxSignatories | LConstrFields _ | LBytesList _ | LInputsTxid
+  | LInputsIndex | LMintPolicy | LMintQuantity | LWhere _ ->
+      RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
   | LFirst _ | LCast _ | LNominalField _ ->
       RData
   | LCmpInt _ -> RBool
-  | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
+  | LInVec _ | LEqVec _ | LAndVec _ -> RBool
+      (* a vector: consumed only through a fused reduction *)
   | LName _ -> RData (* a name's repr resolves through the lowering env *)
 
 let is_int_family = function TInt | TPosix -> true | _ -> false
@@ -643,7 +681,7 @@ let span_of_expr = function
   | EPaidTo (_, sp) -> sp
   | EList (_, sp) -> sp
   | ECast (_, _, sp) -> sp
-  | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
+  | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
   | ECall (_, _, sp) | EProj (_, _, sp) -> sp
@@ -673,7 +711,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
     | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EPaidTo (key, _) -> names_of key
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
-    | EAdd (l, r, _) ->
+    | EAdd (l, r, _) | EWhere (l, r, _) ->
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
@@ -713,8 +751,10 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       false
   | LIn (a, b, _) | LInVec (a, b, _) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
-  | LOr (a, b) | LAdd (a, b) ->
+  | LOr (a, b) | LAdd (a, b) | LEqVec (a, b, _, _) | LAndVec (a, b)
+  | LWhere (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b
+  | LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity -> false
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
   | LConstrTag a | LConstrFields a | LCount a | LFirst a ->
       expr_mentions_mint a

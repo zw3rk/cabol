@@ -70,21 +70,32 @@ and parse_and p =
   loop (parse_cmp p)
 and parse_cmp p =
   let left = parse_add p in
-  match ppeek p with
-  | Some (TGe | TGt | TLe | TLt | TEq | TNe | TIn) ->
-      let t = Option.get (pcurrent p) in
-      ignore (ptake p);
-      let right = parse_add p in
-      (match t.tok with
-       | TGe -> ECmp (Ge, left, right, tok_span t)
-       | TGt -> ECmp (Gt, left, right, tok_span t)
-       | TLe -> ECmp (Le, left, right, tok_span t)
-       | TLt -> ECmp (Lt, left, right, tok_span t)
-       | TEq -> ECmp (Eq, left, right, tok_span t)
-       | TNe -> ECmp (Ne, left, right, tok_span t)
-       | TIn -> EIn (left, right, tok_span t)
-       | _ -> assert false)
-  | _ -> left
+  let node =
+    match ppeek p with
+    | Some (TGe | TGt | TLe | TLt | TEq | TNe | TIn) ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_add p in
+        (match t.tok with
+         | TGe -> ECmp (Ge, left, right, tok_span t)
+         | TGt -> ECmp (Gt, left, right, tok_span t)
+         | TLe -> ECmp (Le, left, right, tok_span t)
+         | TLt -> ECmp (Lt, left, right, tok_span t)
+         | TEq -> ECmp (Eq, left, right, tok_span t)
+         | TNe -> ECmp (Ne, left, right, tok_span t)
+         | TIn -> EIn (left, right, tok_span t)
+         | _ -> assert false)
+    | _ -> left
+  in
+  (* Extension F: LIST where MASK selects per-row (the older masked-quantity
+     leg). Comparison-level like `in`: the mask reads at `&` level so a
+     conjunction mask needs no parens. *)
+  (match ppeek p with
+   | Some TWhere ->
+       let t = Option.get (pcurrent p) in
+       ignore (ptake p);
+       EWhere (node, parse_and p, tok_span t)
+   | _ -> node)
 and parse_add p =
   let rec loop left =
     match ppeek p with
@@ -710,7 +721,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EPaidTo (_, sp) | EList (_, sp)
-            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
+            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | EByteView (_, _, sp)
             | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
@@ -744,7 +755,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EPaidTo (_, sp) | EList (_, sp)
-          | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
+          | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | EByteView (_, _, sp)
           | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
@@ -818,12 +829,13 @@ and parse_cast_spending (p : parser_state) ~(name : string)
   let subject = parse_expr p in
   let target =
     if String.equal purpose "Spending" then CastSpending purpose_span
+    else if String.equal purpose "Minting" then CastMinting purpose_span
     else
       pfail purpose_span
         (Printf.sprintf
            "purpose `%s` does not narrow on the locked surface: only \
-            Spending narrows (other purposes are a located refusal, not a \
-            fallback)" purpose)
+            Spending and Minting narrow (other purposes are a located \
+            refusal, not a fallback)" purpose)
   in
   stmts :=
     (SBind (name, ECast (target, subject, purpose_span), name_span), name_span)
