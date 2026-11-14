@@ -10,8 +10,11 @@
 
    - [REQUIRE Ctx.ValidityStart >= Ctx.Redeemer] (time view: raw unIData)
    - [REQUIRE Ctx.Redeemer IN Ctx.Signers] (key view: raw unBData)
-   - [REQUIRE Ctx.Script.Ref.Id IN Ctx.Signers] (spending outref field 0)
    - [REQUIRE Ctx.Script.Policy IN Ctx.Signers] (minting policy bytes)
+   (Lane 89 r3: [Ctx.Script.Ref.Id] is TxId-typed — a 32-byte transaction
+   id, not a PaymentKeyHash — so the key positions above refuse it at
+   check time (ABAS-E2207/E2206); the old narrowing route keeps comparing
+   REF.ID raw bytes.)
    - [SELECT CASE Ctx.Redeemer] with positional binds (narrowed record)
 
    Every group compiles an old-route twin and a forward program, drives
@@ -31,8 +34,6 @@ module Fx = Cabol_kernel.Sc_fixture
 let ben28 = String.make 28 'b'
 
 let cust28 = String.make 28 'c'
-
-let tx28 = String.make 28 't'
 
 let pol28 = String.make 28 'p'
 
@@ -223,19 +224,34 @@ let fwd_ref_source =
    END CONTRACT\n"
 
 let test_ref_id_view _ =
+  (* Lane 89 r3: the older narrowing route compares REF.ID raw bytes
+     (kept as is); the forward Ref.Id view is TxId-typed, so the
+     PaymentKeyHash positions are located check-time refusals. *)
   let old_arts = compile_both "old ref.id view" ~filename:"old-ref.abas" old_ref_source in
-  let fwd_arts = compile_both "forward ref.id view" ~filename:"fwd-ref.abas" fwd_ref_source in
-  (* The fixture's spent output is tx "tx" index 0 (old) / tx28 index 0. *)
-  assert_twin "ref/match"
-    old_arts (old_spending ~signatories:[ "tx" ] ~lower:2000)
-    fwd_arts
-      (fwd_spending ~beneficiary:"" ~signatories:[ tx28 ] ~lower:2000
-         ~tx_id:tx28);
-  assert_twin "ref/mismatch"
-    old_arts (old_spending ~signatories:[ "ben" ] ~lower:2000)
-    fwd_arts
-      (fwd_spending ~beneficiary:"" ~signatories:[ ben28 ] ~lower:2000
-         ~tx_id:tx28)
+  (* The fixture's spent output is tx "tx" index 0: the old route accepts
+     the spent txid listed as a signatory and rejects anyone else. *)
+  let check_old label data accept =
+    let arts, arts_o1 = old_arts in
+    let verdict arts =
+      Eval.string_of_outcome (Eval.evaluate_validator_with_data arts data)
+    in
+    let check level arts =
+      let got = verdict arts in
+      if accept then
+        assert_equal ~msg:(label ^ " " ^ level ^ ": got " ^ got)
+          ~printer:(fun x -> x) "Success(unit)" got
+      else
+        assert_bool
+          (label ^ " " ^ level ^ ": expected failure, got " ^ got)
+          (Eval.is_failure (Eval.evaluate_validator_with_data arts data))
+    in
+    check "default" arts;
+    check "o1" arts_o1
+  in
+  check_old "ref/match" (old_spending ~signatories:[ "tx" ] ~lower:2000) true;
+  check_old "ref/mismatch"
+    (old_spending ~signatories:[ "ben" ] ~lower:2000)
+    false
 
 (* ---------- policy view ---------- *)
 
@@ -435,12 +451,32 @@ let test_boundaries _ =
   assert_check_code "bare-ref" ~filename:"bad-bare.abas" bare_ref_source
     "ABAS-E2401"
 
+let test_ref_id_forward_refused _ =
+  (* Lane 89 r3: the forward Ref.Id view is TxId-typed (the 32-byte spent
+     transaction id), so the PaymentKeyHash positions are located type
+     refusals. The older narrowing route keeps comparing REF.ID raw
+     bytes (see test_ref_id_view above and test_eq_spent_ref). *)
+  assert_check_code "ref-id-in-signers" ~filename:"fwd-ref.abas"
+    fwd_ref_source "ABAS-E2207";
+  assert_check_code "ref-id-eq-key" ~filename:"fwd-ref-eq.abas"
+    ("CONTRACT RefEq\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V\n\
+     \032 SPENDING CONTEXT Ctx\n\
+     \032 REQUIRE Ctx.Script.Ref.Id = PaymentKeyHash(\""
+    ^ String.make 56 'a' ^ "\")\n\
+     \032 ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n")
+    "ABAS-E2206"
+
 let suite =
   "cap-forward-views"
   >::: [
          "key-view" >:: test_key_view;
          "time-view" >:: test_time_view;
          "ref-id-view" >:: test_ref_id_view;
+         "ref-id-forward-refused" >:: test_ref_id_forward_refused;
          "policy-view" >:: test_policy_view;
          "match-redeemer" >:: test_match_redeemer;
          "boundaries" >:: test_boundaries;

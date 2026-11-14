@@ -31,7 +31,15 @@ let narrowing_retired_message =
    older-route capability (redeemer value views, Ref.Id, Policy).
    Keep [false] until then; flipping it re-arms ABAS-SURFACE-RETIRED
    on every route at once. While [false], older routes compile exactly
-   as on main. *)
+   as on main.
+   Lane 89 r3: this stays a process-global [ref] (rather than a constant
+   or a per-call flag) so the parity flip is exactly one line — the
+   default below — with no call-site or signature churn; the installed
+   baseline pins the name. Only the controller's parity commit flips the
+   default; no test or installed client may set it at runtime (flipping
+   it per-process would change what every other caller in the process
+   compiles). At re-arm, prefer an immutable constant if the flip lands
+   together with signature changes anyway. *)
 let retirement_enabled = ref false
 
 (* FAM-1 (lane 89): ?output_file threads through to the narrowing

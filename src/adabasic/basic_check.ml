@@ -443,12 +443,20 @@ let rec check_expr resolver
                       | _ -> None)
                   | Basic_core.Script_ref
                     when String.equal (key field.spelling) "id" ->
+                      (* Lane 89 r3: the spent outref's transaction id is a
+                         32-byte TxId, not a PaymentKeyHash. Typing it
+                         [TxId] makes PaymentKeyHash positions
+                         ([IN Ctx.Signers], [= PaymentKeyHash(...)])
+                         located type errors instead of ledger-impossible
+                         comparisons that can only be true on a 28-byte
+                         txid. The older narrowing route keeps comparing
+                         REF.ID raw bytes (see test_eq_spent_ref). *)
                       Some
                         (Basic_purpose_read.require_gate gate ~span:field.span
                            ~read:"Ctx.Script.Ref.Id"
                            (Basic_purpose_read.Named Basic_core.Spending)
                         |> Result.map (fun () ->
-                               expr source.span Basic_core.PaymentKeyHash
+                               expr source.span Basic_core.TxId
                                  Basic_core.Script_ref_id))
                   | _ -> None
                 in

@@ -478,7 +478,9 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
         if typ_equal expression.typ Basic_core.ScriptContext then Ok ()
         else bad expression.span "Ctx.Script.Ref type is inconsistent"
     | Basic_core.Script_ref_id ->
-        if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
+        (* Lane 89 r3: the Ref.Id view is TxId-typed (32-byte transaction
+           id); PaymentKeyHash positions refuse it at check time. *)
+        if typ_equal expression.typ Basic_core.TxId then Ok ()
         else bad expression.span "Ctx.Script.Ref.Id type is inconsistent"
     | Basic_core.Script_policy ->
         if typ_equal expression.typ Basic_core.PaymentKeyHash then Ok ()
