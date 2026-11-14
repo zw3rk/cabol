@@ -1,6 +1,7 @@
 (* EP-F1 M4 — completeness: `count/2` folds, ground negation, and the
-   library-hash fingerprint. Count folds count every solution path once
-   (bag semantics); absent rows count zero. *)
+   library-hash fingerprint. Count folds count each DISTINCT solution
+   tuple once (set semantics, lane 94 B1: the typed route's
+   multiplicity=Set verdict); absent rows count zero. *)
 
 open OUnit2
 
@@ -165,12 +166,14 @@ let test_count_outputs _ =
   count_case "no fourth output" count_world
     "count(tx_output(Pkh, Amt), N), N >= 4" Reject
 
-let test_count_bag_semantics _ =
-  (* Two identical tuples count twice: each solution path counts once. *)
-  count_case "twin rows count twice" twin_world
-    "count(tx_output(Pkh, Amt), N), N >= 2" Accept;
+let test_count_set_semantics _ =
+  (* Lane 94 B1: count is the number of DISTINCT head-projection tuples
+     (the typed route's multiplicity=Set verdict), so two byte-identical
+     rows collapse to one. This supersedes the M4.1 bag pin. *)
+  count_case "twin rows collapse to one" twin_world
+    "count(tx_output(Pkh, Amt), N), N >= 1" Accept;
   count_case "twin rows count no more" twin_world
-    "count(tx_output(Pkh, Amt), N), N >= 3" Reject
+    "count(tx_output(Pkh, Amt), N), N >= 2" Reject
 
 let test_count_absent_zero _ =
   count_case "absent rows count zero" empty_world
@@ -390,7 +393,7 @@ let suite =
   "epf1-m4" >::: [
       "count signers" >:: test_count_signers;
       "count outputs" >:: test_count_outputs;
-      "count bag semantics" >:: test_count_bag_semantics;
+      "count set semantics" >:: test_count_set_semantics;
       "count absent zero" >:: test_count_absent_zero;
       "count over sum refused" >:: test_count_over_sum_refused;
       "sum over count refused" >:: test_sum_over_count_refused;

@@ -746,12 +746,9 @@ and enum_goal scope bool_lower (goal : T.goal) rest bound mode seen rowkey leaf 
       lower_compare scope ~mode (loc_of_span span) span bound left op right
         (fun bound' -> cont bound' mode seen rowkey)
   | T.G_not { inner; span } ->
-      let builder_span = loc_of_span span in
-      let* holds =
-        bool_lower inner bound (fun _ -> Ok (true_term builder_span))
-      in
-      let* then_ = cont bound mode seen rowkey in
-      Ok (Builder.if_ builder_span holds (fail_term mode builder_span) then_)
+      lower_negation scope bool_lower ~mode (loc_of_span span) span bound
+        ~inner
+        (fun bound' -> cont bound' mode seen rowkey)
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
       lower_sum scope bool_lower (loc_of_span span) span bound ~inner ~value
         ~result
@@ -1157,10 +1154,15 @@ and lower_sum scope bool_lower (span : Builder.span) (loc : Syntax.span) bound
   | _ -> lower_error loc "cannot lower: the sum value selector is not a variable"
 
 (* Ground negation holds exactly when the inner goal has no solutions:
-   lower the inner goal in the Bool existence spine and fail the
-   current path when it holds. No counting, no dedup. *)
-and lower_negation _scope bool_lower ~mode (span : Builder.span)
-    (_loc : Syntax.span) bound ~inner:(inner : T.goal) k =
-  let* holds = bool_lower inner bound (fun _ -> Ok (true_term span)) in
-  let* then_ = k bound in
-  Ok (Builder.if_ span holds (fail_term mode span) then_)
+   count them with the Set fold and test for zero (EP-F1 M4.2: bag and
+   set agree on emptiness). Routing through lower_count keeps the fold's
+   miss behavior identical to count (M2 parcel regressions): a
+   non-matching user walk misses instead of faulting, whatever the check
+   policy. The inner goal is ground, so no binding escapes. *)
+and lower_negation scope bool_lower ~mode (span : Builder.span)
+    (loc : Syntax.span) bound ~inner:(inner : T.goal) k =
+  let n = fresh_src scope "neg" in
+  lower_count scope bool_lower span loc bound ~inner ~result:n
+    (fun bound' ->
+      lower_compare scope ~mode span loc bound' (T.A_var n) `Le
+        (T.A_int Z.zero) k)
