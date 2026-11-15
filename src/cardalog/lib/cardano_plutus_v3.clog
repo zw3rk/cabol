@@ -341,6 +341,19 @@ tx_validity_strict_after(Fence) :-
 :- determinism(redeemer_field_value/3, semidet).
 :- primitive(redeemer_field_value/3, data_constr_field).
 
+% G9b (lane 91): the redeemer payload as bytes, the FC06 claim-leg
+% preimage read on the locked route. Same builtin path as
+% datum_field_bytes/3 (data_constr_field decoded to the declared
+% string type; the wrong kind is the goal's ordinary failure, as on
+% the older route's Datum_bytes redeemer-field read): a tag-1 refund
+% redeemer or a field-less Constr 0 fails the leg fail-closed.
+:- predicate(redeemer_field_bytes/3).
+:- argument(redeemer_field_bytes/3, 1, redeemer, in).
+:- argument(redeemer_field_bytes/3, 2, integer, in).
+:- argument(redeemer_field_bytes/3, 3, string, out).
+:- determinism(redeemer_field_bytes/3, semidet).
+:- primitive(redeemer_field_bytes/3, data_constr_field).
+
 :- predicate(context_redeemer/2).
 :- argument(context_redeemer/2, 1, script_context, in).
 :- argument(context_redeemer/2, 2, redeemer, out).

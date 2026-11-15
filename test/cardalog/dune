@@ -557,6 +557,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G9b (lane 91): locked HTLC claim leg (redeemer tag 0 + field-0
+; preimage bytes + sha256_eq against the htlc_datum/4 hashlock) at
+; default and -O1 through pinned pluc, with the enrolled FC06
+; dispatch claim leg as the twin.
+(test
+ (name test_locked_claim_preimage)
+ (modules test_locked_claim_preimage)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; LD-D3 (lane 91): det/semidet user predicates with clauses that can
 ; both succeed are located refusals (CLOG-E3077); disjoint heads and
 ; multi/nondet overlap stay accepted.

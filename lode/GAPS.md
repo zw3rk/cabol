@@ -1,3 +1,19 @@
+## 2026-11-14 CardaLog FAM-1 G9b claim-preimage gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G9b):** the locked schema gains
+  `redeemer_field_bytes/3` (`redeemer` in, `integer` in, `string` out,
+  `semidet`, library primitive `data_constr_field` — the same builtin
+  path as `datum_field_bytes/3`; the wrong kind is the goal's ordinary
+  failure, as on the older route's `Datum_bytes` redeemer-field read):
+  the FC06 claim-leg preimage read. A tag-1 refund redeemer or a
+  field-less Constr 0 fails the leg fail-closed. Cells in
+  `test/cardalog/test_locked_claim_preimage.ml`
+  (19/19: locked claim accept/reject at default and -O1 through pinned
+  pluc, enrolled FC06 dispatch claim leg as the older-route twin with
+  identical verdicts on the same contexts). Library fingerprint
+  re-pinned (a4251e1e5fed00c20ae3ed9bd35f4361, independently
+  md5-verified). The refund leg lands with the FC06 dispatch rewrite.
+
 ## 2026-11-14 CardaLog FAM-1 G9 htlc-datum gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G9):** the locked schema gains

@@ -144,6 +144,21 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   the same contexts, E3010 field conflict, E3103 wrong-arity
   refusal). No library change, so the fingerprint stands.
 
+- `redeemer_field_bytes(Redeemer, Idx, Bytes)` — G9b: the FC06
+  claim-leg preimage read on the locked route (`redeemer` in,
+  `integer` in, `string` out, `semidet`, library primitive
+  `data_constr_field`, the same builtin path as
+  `datum_field_bytes/3`; the wrong kind is the goal's ordinary
+  failure, as on the older route's `Datum_bytes` redeemer-field
+  read). A tag-1 refund redeemer or a field-less Constr 0 fails the
+  leg fail-closed. Cells:
+  `test/cardalog/test_locked_claim_preimage.ml` (19/19: locked
+  claim accept/reject at default and `-O1` through pinned pluc,
+  enrolled FC06 dispatch claim leg as the older-route twin with
+  identical verdicts on the same contexts). Library fingerprint
+  re-pinned (a4251e1e5fed00c20ae3ed9bd35f4361, independently
+  md5-verified).
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI
