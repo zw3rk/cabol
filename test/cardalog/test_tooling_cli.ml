@@ -522,11 +522,11 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
     assert_equal "" flagged.stdout;
     assert_bool "refusal names the input file" (contains flagged.stderr path))
 
-(** The tx_output Set-multiplicity parity (S1: the model deduplicates
-    duplicate identical outputs AND the shared residual paid-value walk
-    dedups byte-identical outputs) is surfaced to CLI consumers: the plan
-    JSON's reference limitations carry the status plus the reason, not
-    just the internal Cardano_relations.explain text. *)
+(** The tx_output per-row-multiplicity parity (L97: the model admits one
+    row per output index AND the shared residual paid-value walk sums every
+    output) is surfaced to CLI consumers: the plan JSON's reference
+    limitations carry the status plus the reason, not just the internal
+    Cardano_relations.explain text. *)
 let test_plan_json_carries_tx_output_residual_limitation _ =
   with_file ".clog" fc01 (fun path ->
     let json = json_root (run [ "plan"; path; "--flagship"; "fc01" ]) in
@@ -543,10 +543,10 @@ let test_plan_json_carries_tx_output_residual_limitation _ =
         let reason =
           json_string "tx_output_residual_sum_multiplicity_reason" limitations
         in
-        assert_bool "reason names the Set model side"
-          (contains reason "Set");
-        assert_bool "reason names the residual dedup parity"
-          (contains reason "deduplicates byte-identical outputs"))
+        assert_bool "reason names the per-row model side"
+          (contains reason "one tx_output row per output index");
+        assert_bool "reason names the every-output residual parity"
+          (contains reason "sums every output the same way"))
       associations)
 
 (** Default bounded-auth compile/explain on a missing file refuse cleanly. *)

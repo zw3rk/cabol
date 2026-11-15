@@ -663,8 +663,8 @@ let test_explain_evidence_and_limitations _ =
       assert_contains ("limitation " ^ field) explanation field)
     [
       "tx_signatory_fixture_row_identity=Supported";
-      (* S1 ABI migration: the residual walk dedups byte-identical
-         outputs, matching the Set model. *)
+      (* L97: the residual walk sums every output, matching the per-row
+         model. *)
       "tx_output_residual_sum_multiplicity=Supported";
       "duplicate_rule_derivation_analysis=Deferred";
       "script_context_data_decoding=Deferred";
@@ -693,19 +693,19 @@ let test_explain_evidence_and_limitations _ =
   assert_equal "Deferred" (match value.R.limitations.duplicate_rule_derivation_analysis with
     | R.Deferred -> "Deferred" | R.Supported -> "Supported")
 
-(** {1 S3 regression — duplicate identical outputs follow SET semantics}
+(** {1 S3 regression — duplicate identical outputs are DISTINCT rows}
 
-    [tx_output] is materialized with SET semantics (declared multiplicity
-    is Set; the flagship plans validate [Checked.Set]; duplicate identical
-    tuples collapse to one admitted row with duplicate provenance). This
-    end-to-end regression runs the canonical FC01 sum policy over
-    DUPLICATE IDENTICAL outputs: the Set model must decide the policy —
-    [(ben 3); (ben 3)] sums the DISTINCT tuple (3 < 5 → reject) where a
-    bag sum (6 ≥ 5) would accept. Since the S1 ABI migration the on-chain
-    residual paid-value walk dedups byte-identical outputs the same way,
-    so model and residual AGREE; the parity is recorded as
-    [tx_output_residual_sum_multiplicity=Supported] instead of a
-    divergence. *)
+    [tx_output] admits one row per fixture occurrence: ledger row identity
+    includes the output index, so byte-identical outputs are distinct rows
+    (declared multiplicity stays Set; the flagship plans validate
+    [Checked.Set]). This end-to-end regression runs the canonical FC01 sum
+    policy over DUPLICATE IDENTICAL outputs: the model must decide the
+    policy by counting every output — [(ben 3); (ben 3)] sums to (6 ≥ 5 →
+    accept), where a Set-collapsing sum (3 < 5) would reject. The on-chain
+    residual paid-value walk sums every output the same way (user decision
+    2026-11-14, "every output counts"), so model and residual AGREE; the
+    parity is recorded as [tx_output_residual_sum_multiplicity=Supported]
+    instead of a divergence. *)
 let fc01_sum_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred tx_validity_lower(integer::out) is semidet.\n\
@@ -744,32 +744,28 @@ let vested_rows analysis =
   | Error error ->
       assert_failure (Cabol_cardalog.Reference_executor.format_error error)
 
-let test_tx_output_duplicate_set_semantics _ =
-  (* Duplicate identical outputs collapse to ONE admitted row with
-     duplicate provenance — the Set materialization. *)
+let test_tx_output_duplicate_per_row_multiplicity _ =
+  (* Duplicate identical outputs are TWO admitted rows — one per output
+     index — with no duplicate provenance: the per-row materialization. *)
   let duplicates = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 3 ] in
   assert_equal (Z.of_int 2) duplicates.R.outputs.R.source_occurrence_count;
-  assert_equal (Z.of_int 1) duplicates.R.outputs.R.admitted_count;
-  (match duplicates.R.outputs.R.duplicates with
-   | [ duplicate ] ->
-       assert_equal (Z.of_int 1) duplicate.R.origin.R.fixture_index
-   | _ -> assert_failure "duplicate output provenance is missing");
-  (* The Set model decides the policy: the distinct tuple sums to 3 < 5, so
-     the rule yields no rows. A bag sum (3 + 3 = 6 >= 5) would accept —
-     this assertion is what a silent model change to bag semantics would
-     break. *)
+  assert_equal (Z.of_int 2) duplicates.R.outputs.R.admitted_count;
+  assert_equal [] duplicates.R.outputs.R.duplicates;
+  (* The model decides the policy by counting every output: 3 + 3 = 6 >= 5,
+     so the rule yields the vested row. A Set-collapsing sum (3 < 5) would
+     reject — this assertion is what a silent model revert to Set
+     materialization would break. *)
   (match vested_rows duplicates with
-   | [] -> ()
-   | rows ->
-       assert_failure
-         ("duplicate identical outputs inflated the Set sum: "
-          ^ String.concat "; "
-              (List.map
-                 (fun (row : Cabol_cardalog.Reference_executor.row) ->
-                   F.string_of_tuple row.values)
-                 rows)));
-  (* Distinct outputs sum normally (3 + 2 = 5 >= 5): the Set semantics is
-     not an under-restriction, just duplicate-collapsing. *)
+   | [ row ] -> (
+       match row.values with
+       | [ F.Integer paid; F.Integer lower ] ->
+           assert_equal (Z.of_int 6) paid;
+           assert_equal (Z.of_int 100) lower
+       | values ->
+           assert_failure ("unexpected vested tuple: " ^ F.string_of_tuple values))
+   | [] -> assert_failure "duplicate identical outputs did not sum to the threshold"
+   | _ -> assert_failure "duplicate identical outputs produced more than one vested row");
+  (* Distinct outputs sum normally (3 + 2 = 5 >= 5). *)
   let distinct = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 2 ] in
   assert_equal (Z.of_int 2) distinct.R.outputs.R.admitted_count;
   (match vested_rows distinct with
@@ -782,9 +778,9 @@ let test_tx_output_duplicate_set_semantics _ =
             assert_failure ("unexpected vested tuple: " ^ F.string_of_tuple values))
    | [] -> assert_failure "distinct outputs did not sum to the threshold"
    | _ -> assert_failure "distinct outputs produced more than one vested row");
-  (* S1 ABI migration: the residual walk dedups byte-identical outputs
-     the same way this model materializes them, so the multiplicity status
-     is now Supported and the explain text records parity, not divergence. *)
+  (* L97: the residual walk sums every output the same way this model
+     admits one row per output index, so the multiplicity status stays
+     Supported and the explain text records parity, not divergence. *)
   let empty_outputs = analyze_fc01 ~outputs:[] in
   assert_equal "Supported"
     (match empty_outputs.R.limitations.tx_output_residual_sum_multiplicity with
@@ -811,8 +807,8 @@ let suite =
          "nominal_tags_and_source_external_separation"
          >:: test_nominal_tags_and_source_external_separation;
          "explain_evidence_and_limitations" >:: test_explain_evidence_and_limitations;
-         "S3 tx_output duplicate identical outputs follow Set semantics"
-         >:: test_tx_output_duplicate_set_semantics;
+         "S3 tx_output duplicate identical outputs are distinct rows"
+         >:: test_tx_output_duplicate_per_row_multiplicity;
        ]
 
 let () = run_test_tt_main suite
