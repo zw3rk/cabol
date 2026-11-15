@@ -1489,7 +1489,31 @@ let format_source ~filename source =
                  "format cannot keep this comment in place, and will not \
                   drop it: " ^ comment })
 
-let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
+(* Lane 98 (Fable r3 N6): [explain] retires on the older routes like
+   [compile]/[check]/[eval] — a narrowing or record source gets the
+   located [ABAS-SURFACE-RETIRED] naming the forward model, never the
+   parse-level [ABAS-E2101]. Legacy PROGRAM and non-AdaBasic sources
+   keep their existing diagnostics. *)
+let explain_source ~filename source =
+  match route_source ~filename source with
+  | Narrowing -> (
+      let span =
+        match narrowing_span ~filename source with
+        | Some span -> span
+        | None ->
+            {
+              Syntax.start = { filename; line = 1; column = 1 };
+              stop = { filename; line = 1; column = 1 };
+            }
+      in
+      Error
+        {
+          Syntax.code = "ABAS-SURFACE-RETIRED";
+          span;
+          message = String.trim (narrowing_retire_message ~command:"explain");
+        })
+  | Legacy_program | Not_adabasic | Canonical ->
+      Basic_core_explain.explain_source ~filename source
 
 (** Compile routes recognize structural validator bodies. Checked immutable
     literals stay as [Bind] nodes for explain and host evaluation, but those

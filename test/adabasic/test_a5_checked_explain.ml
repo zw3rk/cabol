@@ -480,6 +480,36 @@ let test_determinism _ =
         ("cli explain names ABAS-E2401: " ^ first)
         (contains first "[ABAS-E2401]"))
 
+(* Lane 98 (Fable r3 N6): explain retires on the older routes like
+   compile/check/eval — a narrowing source gets the located
+   ABAS-SURFACE-RETIRED naming the forward model, never the parse-level
+   ABAS-E2101 (the leading comment is skipped, as on the other
+   routes). *)
+let test_narrowing_retired _ =
+  let narrowing =
+    "PLUTUS V3\nCONTEXT Ctx AS SCRIPTCONTEXT\nVALIDATOR V SPENDING\nACCEPT\n"
+  in
+  with_source narrowing (fun path ->
+      let code, output = run_cli [ "explain"; path ] in
+      assert_equal ~msg:output 1 code;
+      assert_equal
+        (path
+        ^ ":1:1: [ABAS-SURFACE-RETIRED] adabasic explain: the narrowing \
+           surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / WITH ...) \
+           is retired; rewrite on the forward surface CONTRACT ... TARGET \
+           PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
+           examples/adabasic/identity/vesting_fc01.abas)\n")
+        output);
+  with_source ("' a comment\n" ^ narrowing) (fun path ->
+      let code, output = run_cli [ "explain"; path ] in
+      assert_equal ~msg:output 1 code;
+      assert_bool
+        ("narrowing explain retired past the comment: " ^ output)
+        (contains output "[ABAS-SURFACE-RETIRED]");
+      assert_bool
+        ("narrowing explain at 2:1: " ^ output)
+        (contains output ":2:1: [ABAS-SURFACE-RETIRED]"))
+
 let test_legacy_freeze _ =
   let legacy = "PROGRAM TeachVest\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n" in
   with_source legacy (fun path ->
@@ -505,6 +535,7 @@ let suite =
     "exact-canonical-diagnostics" >:: test_exact_canonical_diagnostics;
     "determinism" >:: test_determinism;
     "legacy-freeze" >:: test_legacy_freeze;
+    "narrowing-retired" >:: test_narrowing_retired;
   ]
 
 let () = run_test_tt_main suite
