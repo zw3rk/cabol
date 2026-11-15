@@ -212,6 +212,9 @@ let of_field_map ~target (ir : M.t) (map : M.declaration) =
       | _ -> raise Not_found
     in
     let parse_map_read where (expression : M.expression) =
+      (* Midnight_ir lowers CABOL `MAP(KEY)` to `map.lookup(key)` in
+         M.Return.value, whereas Map_input_lower renders `map(key)`;
+         recognize both exact forms and require a Bytes32 linkage key. *)
       let raw = String.trim expression.compact in
       let prefixes = [map.compact_name ^ "("; map.compact_name ^ ".lookup("] in
       let rec parse = function
@@ -221,8 +224,10 @@ let of_field_map ~target (ir : M.t) (map : M.declaration) =
           if len > plen && String.sub raw 0 plen = prefix && raw.[len - 1] = ')' then
             let key_name = String.trim (String.sub raw plen (len - plen - 1)) in
             (match by_compact ir.declarations key_name with
-            | Some key when key.map_of = None -> Map_read {
-                map = map_id; key = Reference (id_for key, span where); span = span where }
+            | Some key when key.map_of = None && key.storage = M.Linkage
+                            && type_of_decl key = Some Bytes32 ->
+                Map_read {
+                  map = map_id; key = Reference (id_for key, span where); span = span where }
             | _ -> raise Not_found)
           else parse rest
       in parse prefixes

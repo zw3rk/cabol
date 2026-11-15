@@ -46616,7 +46616,7 @@ let test_midnight_standalone_map_insert_goldens_sync _ =
     ~zkir_golden:"zkir.update_registry.zkir.golden"
     ~bzkir_golden:"zkir.update_registry.bzkir.golden"
 
-(* Worker 1C: end-to-end CABOL -> Midnight IR -> Direct ZKIR v2/v3 + .bzkir
+(* End-to-end CABOL -> Midnight IR -> Direct ZKIR v2/v3 + .bzkir
    for a 3-entry Map<Bytes<32>, Field> contract. Entry 1 is standalone
    disclosed insert (insert-unit), entry 2 is disclosed insert + same-key
    read (insert-present-read), entry 3 is a present read returning Field
@@ -76926,7 +76926,7 @@ let suite =
          >:: test_midnight_map_data_insert_field_widening;
          "standalone map insert goldens sync (N1)"
          >:: test_midnight_standalone_map_insert_goldens_sync;
-         "field map three-entry end-to-end v2+v3+bzkir (Worker 1C)"
+         "field map three-entry end-to-end v2+v3+bzkir"
          >:: test_midnight_field_map_three_entry_end_to_end;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;

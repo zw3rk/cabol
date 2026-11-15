@@ -59,8 +59,10 @@
   including multi-entry) supported end-to-end across all five languages
   (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
   `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
-  (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust proof-adapter
-  enrollment (`c1-bytes32-field-v1`), product CLI runtime argument encoding
+  (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust audit
+  proof-adapter enrollment for standalone `insert-unit` (`c1-bytes32-field-v1`;
+  `Field` reads prove via Direct ZKIR transcript + JS/product runtime), product
+  CLI runtime argument encoding
   (`Midnight_product_values.encode_arguments`), and the JS runtime
   (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,

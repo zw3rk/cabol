@@ -1898,8 +1898,10 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   and ZKIR v3 (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission
   (`valueFieldByteWidths: [32]`, pinned by
   `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready`
-  and `[]` blockers on v2 minor 0/1 and v3), Rust proof-adapter enrollment
-  (`c1-bytes32-field-v1`), product CLI runtime argument encoding
+  and `[]` blockers on v2 minor 0/1 and v3), Rust audit proof-adapter
+  enrollment for standalone `insert-unit` (`c1-bytes32-field-v1`; `Field`
+  reads prove via Direct ZKIR transcript + JS/product runtime), product CLI
+  runtime argument encoding
   (`Midnight_product_values.encode_arguments`), and the JS runtime
   (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,

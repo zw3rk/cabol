@@ -384,6 +384,11 @@ let validate_inner ~map_audit ~map_rmw ~field_map_audit ~abi ~exec = try
         same (ss "descriptor" s) (ss "descriptor" (List.nth cells i));
         same (dtype s) active_map_compact;
         same (wt (ss "keyWire" s)) active_map_key;
+        (* Broad structural/type audit only: exact C1 query-shape parity
+           (argument order, shared key root, return-descriptor identity, and
+           single-cell invariants) is enforced downstream by
+           Midnight_map_policy.classify_field_circuit and
+           runtime/midnight/map-capability.mjs on the product route. *)
         if op="query-map-read" then (
           same (wt (ss "into" s)) active_map_value)
         else (
