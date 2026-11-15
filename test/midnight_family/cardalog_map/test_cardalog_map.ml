@@ -1118,6 +1118,233 @@ let test_field_store_negative () =
     ":- argument(store/2, 2, uint64, in)." in
   assert_code "CARDALOG-MIDNIGHT-MAP-TYPE" wrong_value "Field wrong value refused"
 
+let assert_field_capability label prepared expected_shapes =
+  match Cabol_midnight.Product_service.map_capability prepared with
+  | Some cap ->
+      assert_true (member "id" cap = Some (`String "c1-map-bytes32-field-v1"))
+        (label ^ ": capability id");
+      assert_true (member "valueWidth" cap = Some (`Int 32))
+        (label ^ ": valueWidth");
+      let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+      let shapes = List.sort String.compare (List.filter_map (fun row ->
+        match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+      assert_true (shapes = expected_shapes)
+        (label ^ ": queryShapes " ^ String.concat "," shapes)
+  | None -> fail (label ^ ": Field route omitted capability")
+
+let prepare_field label text expected_shapes expected_returns =
+  List.iter (fun ir_major ->
+    let checked_result = checked text in
+    let prepared =
+      match Cabol_midnight.Product_service.prepare_map ~ir_major checked_result with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail (label ^ " preparation failed ir_major="
+          ^ string_of_int ir_major ^ ": " ^
+          String.concat "; "
+            (List.map (fun d -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
+    assert_field_capability (label ^ " ir_major=" ^ string_of_int ir_major)
+      prepared expected_shapes;
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson
+        (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    assert_true (List.length cs = List.length expected_shapes)
+      (label ^ ": exec circuit count");
+    let returns = List.sort String.compare (List.filter_map (fun circuit ->
+      match member "returnType" circuit with
+      | Some (`String s) -> Some s | _ -> None) cs) in
+    assert_true (returns = List.sort String.compare expected_returns)
+      (label ^ ": exec returnTypes " ^ String.concat "," returns);
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+        (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) (label ^ ": zkir circuits");
+    let candidates = List.filter_map (fun row ->
+      member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) (label ^ ": zkir candidates");
+    List.iter (fun candidate ->
+      match member "version" candidate with
+      | Some (`Assoc fields) ->
+          assert_true (List.assoc_opt "major" fields = Some (`Int ir_major))
+            (label ^ ": zkir major")
+      | _ -> fail (label ^ ": zkir version envelope")) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+        ~ir_major (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) (label ^ ": candidate files");
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:"
+            else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            (label ^ ": bzkir header")
+      | Error error -> fail (label ^ ": bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let field_present_read_source = {|:- module(field_read, [fetch/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- predicate(fetch/1).
+:- argument(fetch/1, 1, bytes32, in).
+:- determinism(fetch/1, det).
+:- public_input(fetch/1, 1, key, bytes32).
+:- read_after_success(fetch/1, registry, key(argument(1)), once).
+:- entry(fetch/1, field).
+fetch(Key).
+|}
+
+let test_field_present_read () =
+  assert_true
+    (S.claims_source ~filename:"field_read.clog" ~source:field_present_read_source)
+    "the map selector missed the Field present-read source";
+  let contract = M.contract (checked field_present_read_source) in
+  let ledger = List.find (fun (d : M.declaration) -> d.M.storage = M.Public_ledger)
+      contract.M.declarations in
+  assert_true (ledger.M.value_type = M.Map_bytes32_field) "Field ledger type lost";
+  (match contract.M.entries with
+   | [entry] ->
+       assert_true (entry.M.name = "fetch") "present-read entry name changed";
+       assert_true (entry.M.result_type = M.Field) "present-read entry must return Field";
+       assert_true (List.length entry.M.arguments = 1)
+         "present-read takes exactly its key";
+       (match entry.M.effects with
+        | [M.Return_field { value = M.Map_read { map; key = M.Reference (key_id, _); _ }; _ }] ->
+            assert_true (map = contract.M.map) "present-read targeted the wrong cell";
+            assert_true (entry.M.arguments = [key_id])
+              "present-read does not use its key argument"
+        | _ -> fail "present-read is not a single Field map read")
+   | _ -> fail "present-read contract must hold exactly one entry");
+  prepare_field "field present-read" field_present_read_source
+    ["present-read"] ["Field"]
+
+let field_insert_present_read_source = {|:- module(field_insert_read, [insert_and_read/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, field, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, commitment, field).
+:- write_after_success(insert_and_read/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, registry, key(argument(1)), once).
+:- entry(insert_and_read/2, field).
+insert_and_read(Key, Value).
+|}
+
+let test_field_insert_present_read () =
+  let contract = M.contract (checked field_insert_present_read_source) in
+  (match contract.M.entries with
+   | [entry] ->
+       assert_true (entry.M.name = "insert_and_read") "insert-present-read entry name changed";
+       assert_true (entry.M.result_type = M.Field)
+         "insert-present-read entry must return Field";
+       assert_true (List.length entry.M.arguments = 2)
+         "insert-present-read takes exactly key and value";
+       (match entry.M.effects with
+        | [M.Insert_disclosed { map; key = M.Reference (insert_key, _);
+                                value = M.Reference (insert_value, _); _ };
+           M.Return_field { value = M.Map_read { map = read_map;
+                                                 key = M.Reference (read_key, _); _ }; _ }] ->
+            assert_true (map = contract.M.map && read_map = contract.M.map)
+              "insert-present-read targeted the wrong cell";
+            assert_true (insert_key = read_key)
+              "insert and readback keys resolved to different IDs";
+            assert_true (entry.M.arguments = [insert_key; insert_value])
+              "insert-present-read arguments are not key then value"
+        | _ -> fail "insert-present-read is not insert-then-same-key-read")
+   | _ -> fail "insert-present-read contract must hold exactly one entry");
+  prepare_field "field insert-present-read" field_insert_present_read_source
+    ["insert-present-read"] ["Field"]
+
+let field_multi_entry_source = {|:- module(field_registry, [store/2, insert_and_read/2, fetch/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- predicate(store/2).
+:- argument(store/2, 1, bytes32, in).
+:- argument(store/2, 2, field, in).
+:- determinism(store/2, det).
+:- public_input(store/2, 1, key, bytes32).
+:- public_input(store/2, 2, commitment, field).
+:- write_after_success(store/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- entry(store/2, unit).
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, field, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, commitment, field).
+:- write_after_success(insert_and_read/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, registry, key(argument(1)), once).
+:- entry(insert_and_read/2, field).
+:- predicate(fetch/1).
+:- argument(fetch/1, 1, bytes32, in).
+:- determinism(fetch/1, det).
+:- public_input(fetch/1, 1, key, bytes32).
+:- read_after_success(fetch/1, registry, key(argument(1)), once).
+:- entry(fetch/1, field).
+store(Key, Value).
+insert_and_read(Key, Value).
+fetch(Key).
+|}
+
+let test_field_multi_entry_combined () =
+  let contract = M.contract (checked field_multi_entry_source) in
+  assert_true (List.length contract.M.entries = 3)
+    "combined Field contract must hold three entries";
+  let store = List.find (fun (e : M.entry) -> e.M.name = "store") contract.M.entries in
+  assert_true (store.M.result_type = M.Unit) "store must return Unit";
+  (match store.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "store did not lower to a single disclosed insert");
+  let readback = List.find (fun (e : M.entry) -> e.M.name = "insert_and_read") contract.M.entries in
+  assert_true (readback.M.result_type = M.Field) "readback must return Field";
+  (match readback.M.effects with
+   | [M.Insert_disclosed _; M.Return_field _] -> ()
+   | _ -> fail "readback is not insert-then-same-key-read");
+  let fetch = List.find (fun (e : M.entry) -> e.M.name = "fetch") contract.M.entries in
+  assert_true (fetch.M.result_type = M.Field) "fetch must return Field";
+  (match fetch.M.effects with
+   | [M.Return_field _] -> ()
+   | _ -> fail "fetch is not a single Field map read");
+  prepare_field "field combined" field_multi_entry_source
+    ["insert-present-read"; "insert-unit"; "present-read"] ["Field"; "Field"; "[]"]
+
+let test_field_shapes_negative () =
+  let mismatched_key = replace_once field_insert_present_read_source
+    ":- read_after_success(insert_and_read/2, registry, key(argument(1)), once)."
+    ":- read_after_success(insert_and_read/2, registry, key(argument(2)), once)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-KEY" mismatched_key "Field mismatched read key";
+  let uint64_result = replace_once field_present_read_source
+    ":- entry(fetch/1, field)."
+    ":- entry(fetch/1, uint64)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE" uint64_result "uint64 result on a Field map";
+  let unit_with_read = replace_once field_insert_present_read_source
+    ":- entry(insert_and_read/2, field)."
+    ":- entry(insert_and_read/2, unit)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE" unit_with_read "unit result with a Field read";
+  let field_on_uint64 = replace_once (source ())
+    ":- entry(read_balance/1, uint64)."
+    ":- entry(read_balance/1, field)." in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE" field_on_uint64 "field result on a Uint64 map";
+  let credit = replace_once field_insert_present_read_source
+    "insert(argument(1), argument(2))" "add(argument(1), argument(2))" in
+  assert_code "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE" credit "Field credit adjustment";
+  let debit = replace_once field_insert_present_read_source
+    "insert(argument(1), argument(2))" "subtract(argument(1), argument(2))" in
+  assert_code "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE" debit "Field debit adjustment";
+  let witness = field_present_read_source
+    ^ ":- host_callback('GET-LOCAL-WITNESS', 0, bytes32).\n" in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE" witness "witness on a Field map";
+  let second_cell = replace_once field_present_read_source
+    ":- new_ledger(registry, map(bytes32, field), empty_map)."
+    ":- new_ledger(registry, map(bytes32, field), empty_map).\n:- new_ledger(vault, map(bytes32, uint64), empty_map)." in
+  let _ = first_code second_cell in ()
+
 
 let uint64_standalone_source = {|:- module(balances_map, [update_balance/2]).
 :- use_module(midnight_zkir_v1).
@@ -1262,6 +1489,10 @@ let () =
   test_uint64_multi_entry_combined ();
   test_field_store ();
   test_field_store_negative ();
+  test_field_present_read ();
+  test_field_insert_present_read ();
+  test_field_multi_entry_combined ();
+  test_field_shapes_negative ();
   test_claims ();
   test_no_fallback ();
   test_admission ();

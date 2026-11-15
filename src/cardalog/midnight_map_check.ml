@@ -554,9 +554,16 @@ let check_source ~filename ~source =
           let entry_directive = exactly_once "entry" "entry/2" in
           expect_arity entry_directive.span "entry/2"
             entry_directive.arguments 2;
-          if is_field_ledger && entry.arity = 2 then
-            expect_atom (List.nth entry_directive.arguments 1) "unit"
+          if is_field_ledger && entry.arity = 1 then
+            expect_atom (List.nth entry_directive.arguments 1) "field"
               "entry/2 result"
+          else if is_field_ledger && entry.arity = 2 then begin
+            let actual = lower_atom (List.nth entry_directive.arguments 1) in
+            if actual <> "unit" && actual <> "field" then
+              refuse (List.nth entry_directive.arguments 1).span
+                "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                "entry/2 result must be unit or field"
+          end
           else if (not is_field_ledger) && entry.arity = 2 && not transfer_candidate
                   && String.equal (lower_atom (List.nth entry_directive.arguments 1)) "unit" then
             expect_atom (List.nth entry_directive.arguments 1) "unit"
@@ -685,9 +692,43 @@ let check_source ~filename ~source =
                      | None -> Some (first, None)
                      | Some _ -> refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
                          "Field stores use insert(argument(1), argument(2))") in
-              if reads <> [] then refuse (List.hd reads).span "CARDALOG-MIDNIGHT-MAP-READ"
-                ("Entry " ^ entry.name ^ " is a standalone Field insert with no read");
-              (None, write, None))
+              let write_directive = match write with
+                | Some (directive, None) -> directive
+                | _ -> refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                    ("Entry " ^ entry.name ^ " stages one disclosed Field insert") in
+              let result_atom = lower_atom (List.nth entry_directive.arguments 1) in
+              (match reads with
+               | [] ->
+                   if result_atom <> "unit" then
+                     refuse (List.nth entry_directive.arguments 1).span
+                       "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                       "A standalone Field insert returns unit";
+                   (None, write, None)
+               | _ ->
+                   if result_atom <> "field" then
+                     refuse (List.nth entry_directive.arguments 1).span
+                       "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                       "A Field insert with a result read returns field";
+                   let write_cell = lower_atom (List.nth write_directive.arguments 1) in
+                   List.iter (fun (read : S.directive) ->
+                     check_read read ~cell:write_cell ~key_position:1) reads;
+                   let read = List.hd reads in
+                   (None, write, Some read)))
+            else if is_field_ledger && entry.arity = 1 then (
+              (match find "require_after_success" with
+               | guard :: _ -> refuse guard.span "CARDALOG-MIDNIGHT-MAP-GUARD"
+                   "A successful map guard is admitted only as the typed C4 key-inequality transfer guard"
+               | [] -> ());
+              (match writes with
+               | write :: _ -> refuse write.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                   ("Entry " ^ entry.name ^ " is a read-only Field lookup and stages no insert")
+               | [] -> ());
+              if reads = [] then refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-READ"
+                ("Entry " ^ entry.name ^ " stages exactly one present Field read");
+              let read = List.hd reads in
+              List.iter (fun (candidate : S.directive) ->
+                check_read candidate ~cell:ledger_name ~key_position:1) reads;
+              (None, None, Some read))
             else if (not is_field_ledger) && entry.arity = 2 && not transfer_candidate
                     && String.equal (lower_atom (List.nth entry_directive.arguments 1)) "unit" then (
               (match find "require_after_success" with
@@ -873,7 +914,7 @@ let check_source ~filename ~source =
                 alias_at,
                 (transfer : transfer_spec option) )
               ->
-              let entry_is_field = is_field_ledger && entry.arity = 2 in
+              let entry_is_field = is_field_ledger in
               let argument_ids = List.init entry.arity (fun zero_index ->
                 let position = zero_index + 1 in
                 let name, argument_span = alias_at position in
@@ -893,17 +934,45 @@ let check_source ~filename ~source =
                 let reference position term =
                   let span = match node term with T.Call (_, [position]) -> position.span | _ -> term.span in
                   Map.Reference (argument_id position, to_map_span span) in
-                let effects, result_type = match transfer, write with
-                  | None, Some (write, None) ->
-                      let source = List.nth write.arguments 2 in
-                      let key_term, value_term = match node source with T.Call (_, [k;v]) -> k,v | _ -> source,source in
-                      let key_position, _ = argument_reference key_term in
-                      let value_position, _ = argument_reference value_term in
-                      let key = reference (Z.to_int key_position) key_term
-                      and value = reference (Z.to_int value_position) value_term in
-                      let cell_id = map_id_for (lower_atom (List.nth write.arguments 1)) in
-                      ([Map.Insert_disclosed { map = cell_id; key; value; span = to_map_span write.span }], Map.Unit)
-                  | None, Some (write, Some _) ->
+                let insert_effect (write : S.directive) =
+                  let source = List.nth write.arguments 2 in
+                  let key_term, value_term = match node source with T.Call (_, [k;v]) -> k,v | _ -> source,source in
+                  let key_position, _ = argument_reference key_term in
+                  let value_position, _ = argument_reference value_term in
+                  let key = reference (Z.to_int key_position) key_term
+                  and value = reference (Z.to_int value_position) value_term in
+                  let cell_id = map_id_for (lower_atom (List.nth write.arguments 1)) in
+                  Map.Insert_disclosed { map = cell_id; key; value; span = to_map_span write.span } in
+                let read_effect (read : S.directive) =
+                  let read_key_span =
+                    let read_key = List.nth read.arguments 2 in
+                    match node read_key with
+                    | T.Call (_, [ key_term ]) -> (
+                        match node key_term with
+                        | T.Call (_, [ position ]) -> position.span
+                        | _ -> read_key.span)
+                    | _ -> read_key.span
+                  in
+                  let read_cell = lower_atom (List.nth read.arguments 1) in
+                  let read_key_position = match node (List.nth read.arguments 2) with
+                    | T.Call (_, [ key_term ]) -> (match node key_term with
+                        | T.Call (_, [ position ]) -> Z.to_int (integer position)
+                        | _ -> 1)
+                    | _ -> 1 in
+                  Map.Return_field
+                    { value = Map.Map_read
+                      { map = map_id_for read_cell;
+                        key = Map.Reference (argument_id read_key_position, to_map_span read_key_span);
+                        span = to_map_span read.span };
+                      span = to_map_span entry_directive.span } in
+                let effects, result_type = match transfer, write, read with
+                  | None, Some (write, None), None ->
+                      ([insert_effect write], Map.Unit)
+                  | None, Some (write, None), Some read ->
+                      ([insert_effect write; read_effect read], Map.Field)
+                  | None, None, Some read ->
+                      ([read_effect read], Map.Field)
+                  | None, Some (write, Some _), _ ->
                       refuse write.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
                         "Field stores use insert(argument(1), argument(2))"
                   | _ ->

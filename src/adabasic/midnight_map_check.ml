@@ -333,15 +333,26 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                   ("RETURN must read a declared map cell: " ^ cell.MS.spelling)
             in
             let key_expr, key_id = elaborate_key scope key in
-            E_read {
-              key = key_id;
-              statement = (M.Return_uint64 {
-                value = (M.Map_read {
-                  map = cell_map_id; key = key_expr;
-                  span = map_span filename read_span } : M.expression);
-                span } : M.statement);
-              stmt_span = stmt.MS.span;
-            }
+            if primary_is_field then
+              E_read {
+                key = key_id;
+                statement = (M.Return_field {
+                  value = (M.Map_read {
+                    map = cell_map_id; key = key_expr;
+                    span = map_span filename read_span } : M.expression);
+                  span } : M.statement);
+                stmt_span = stmt.MS.span;
+              }
+            else
+              E_read {
+                key = key_id;
+                statement = (M.Return_uint64 {
+                  value = (M.Map_read {
+                    map = cell_map_id; key = key_expr;
+                    span = map_span filename read_span } : M.expression);
+                  span } : M.statement);
+                stmt_span = stmt.MS.span;
+              }
       in
       let entries = List.map (fun (validator : MS.validator) ->
         check_contract_fresh validator.MS.name.MS.span
@@ -391,7 +402,66 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
         let entry_arguments span =
           if primary_is_field then
             (match arg_decls with
-            | [(key_decl, TBytes32, _); (value_decl, TField, _)]
+            | [(key_decl, TBytes32, _)] ->
+                (match elaborated with
+                | [E_read { key; statement = (M.Return_field _ as read_statement); stmt_span; _ }] ->
+                    let read_map = match read_statement with
+                      | M.Return_field { value = M.Map_read { map; _ }; _ } -> map
+                      | _ -> assert false in
+                    if key <> key_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-KEY"
+                        "Field read entry reads its own BYTES32 key argument";
+                    if read_map <> map_id then
+                      fail filename stmt_span "ABAS-MAP-CELL"
+                        "Field read must use the declared map cell";
+                    [read_statement]
+                | [E_read _] -> fail filename span "ABAS-MAP-CELL"
+                    "Field read must use the declared map cell"
+                | [E_insert _] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field read entry holds a single map read returning FIELD without a preceding WRITE"
+                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field read entry holds a single map read returning FIELD"
+                | _ -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Only a Field map read, disclosed insert/read, or standalone disclosed insert is admitted on MAP<BYTES32, FIELD>")
+            | [(key_decl, TBytes32, _); (value_decl, TField, _)] ->
+                (match elaborated with
+                | [E_insert { key; value; statement = insert_statement; stmt_span; _ }] ->
+                    let insert_map = match insert_statement with
+                      | M.Insert_disclosed { map; _ } -> map | _ -> assert false in
+                    if key <> key_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-KEY"
+                        "Field insert uses the entry's BYTES32 key argument";
+                    if value <> value_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-VALUE"
+                        "Field insert stores the entry's FIELD value argument";
+                    if insert_map <> map_id then
+                      fail filename stmt_span "ABAS-MAP-CELL"
+                        "Field insert must use the declared map cell";
+                    [insert_statement]
+                | [E_insert { key; value; statement = insert_statement; stmt_span = insert_span; _ };
+                   E_read { key = read_key; statement = (M.Return_field _ as read_statement); stmt_span; _ }] ->
+                    let insert_map = match insert_statement with
+                      | M.Insert_disclosed { map; _ } -> map | _ -> assert false in
+                    let read_map = match read_statement with
+                      | M.Return_field { value = M.Map_read { map; _ }; _ } -> map
+                      | _ -> assert false in
+                    if key <> key_decl.M.id || read_key <> key_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-KEY"
+                        "Field insert and read use the entry's BYTES32 key argument";
+                    if value <> value_decl.M.id then
+                      fail filename stmt_span "ABAS-MAP-VALUE"
+                        "Field insert stores the entry's FIELD value argument";
+                    if insert_map <> map_id || read_map <> map_id then
+                      fail filename stmt_span "ABAS-MAP-CELL"
+                        "Field insert and read must use the declared map cell";
+                    ignore insert_span;
+                    [insert_statement; read_statement]
+                | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field insert-read entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
+                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Field insert-read entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
+                | _ -> fail filename span "ABAS-MAP-OPERATIONS"
+                    "Only a Field map read, disclosed insert/read, or standalone disclosed insert is admitted on MAP<BYTES32, FIELD>")
             | [(value_decl, TField, _); (key_decl, TBytes32, _)] ->
                 (match elaborated with
                 | [E_insert { key; value; statement = insert_statement; stmt_span; _ }] ->
@@ -407,21 +477,14 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                       fail filename stmt_span "ABAS-MAP-CELL"
                         "Field insert must use the declared map cell";
                     [insert_statement]
-                | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
-                    "Field insert entry needs WRITE cell(key) := value WITH DISCLOSURE without a trailing read"
-                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
-                    "Field insert entry needs WRITE cell(key) := value WITH DISCLOSURE without a trailing read"
-                | _ -> fail filename span "ABAS-MAP-OPERATIONS"
-                    "Only a standalone disclosed Field insert is admitted on MAP<BYTES32, FIELD>")
-            | [(_, TBytes32, _)] ->
-                fail filename span "ABAS-MAP-OPERATIONS"
-                  "Field insert entry takes exactly a BYTES32 key and FIELD value"
+                | _ -> fail filename span "ABAS-MAP-ARGUMENT"
+                    "Field insert-read entry takes its BYTES32 key first and FIELD value second")
             | ((decl, _, at) :: _) ->
                 fail filename at "ABAS-MAP-ARGUMENT"
-                  ("MAP<BYTES32, FIELD> entries take a BYTES32 key and FIELD value pair: " ^ decl.M.name)
+                  ("MAP<BYTES32, FIELD> entries take a BYTES32 key or a BYTES32 key and FIELD value pair: " ^ decl.M.name)
             | [] ->
                 fail filename validator.MS.name.MS.span "ABAS-MAP-ARGUMENT"
-                  "MAP<BYTES32, FIELD> entries take a BYTES32 key and FIELD value pair")
+                  "MAP<BYTES32, FIELD> entries take a BYTES32 key or a BYTES32 key and FIELD value pair")
           else
           match arg_decls with
           | [(key_decl, TBytes32, _)] ->
@@ -593,7 +656,13 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
           | _ -> false
         in
         ({ M.id = entry_id; name = validator.MS.name.MS.spelling;
-           arguments; effects; result_type = (if primary_is_field || is_unit_insert then M.Unit else M.Uint64);
+           arguments; effects;
+           result_type =
+             (if primary_is_field then
+                (match effects with
+                 | [M.Insert_disclosed _] -> M.Unit
+                 | _ -> M.Field)
+              else if is_unit_insert then M.Unit else M.Uint64);
            span = entry_span } : M.entry)) program.MS.validators
       in
       let contract_span = map_span filename program.MS.span in

@@ -185,6 +185,10 @@ let check (program : S.program) =
                     fail bind_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
                       "The action must be disclosedInsert, disclosedCredit, or disclosedDebit";
                     None
+                  end else if !is_field_ledger && insert.combinator <> "disclosedInsert" then begin
+                    fail bind_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
+                      "Field maps admit only disclosedInsert before insertThenRead";
+                    None
                   end else begin
                     let action_kind = match insert.combinator with
                       | "disclosedInsert" -> Store
@@ -522,6 +526,7 @@ let check (program : S.program) =
                   | Some binders ->
                       let got = List.map (fun (_, typ, _) -> typ) binders in
                       let arity_ok = match resolved_lambda.kind with
+                        | Store when !is_field_ledger -> got = [M.Bytes32; M.Field]
                         | Store | Adjust _ -> got = [M.Bytes32; M.Uint64]
                         | StoreUnit ->
                             if !is_field_ledger then
@@ -532,6 +537,8 @@ let check (program : S.program) =
                       if not arity_ok then
                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                           (match resolved_lambda.kind with
+                           | Store when !is_field_ledger ->
+                               "A Field store entry takes exactly a Bytes32 key and a Field value in key, value order"
                            | Store -> "A store entry takes exactly a Bytes32 key and a Uint64 value"
                            | StoreUnit ->
                                if !is_field_ledger then
@@ -568,7 +575,19 @@ let check (program : S.program) =
                              let entry_id = fresh_id () in
                              (* Keys and values resolve by declaration ID,
                                 never by spelling; every span below is the
-                                real source span the parser retained. *)
+                                real source span the parser retained. A Field
+                                ledger returns Field reads; Uint64 ledgers
+                                keep their Uint64 reads. *)
+                             let return_read () =
+                               let tail_span = convert_span resolved_lambda.tail_span in
+                               let read = M.Map_read { map = map_id;
+                                 key = M.Reference
+                                   (key_id, convert_span resolved_lambda.tail_read_key_span);
+                                 span = tail_span } in
+                               if !is_field_ledger then
+                                 M.Return_field { value = read; span = tail_span }
+                               else
+                                 M.Return_uint64 { value = read; span = tail_span } in
                              let effects = match resolved_lambda.kind, value_id with
                                | StoreUnit, Some value_arg ->
                                    (match resolved_lambda.action_spans with
@@ -590,16 +609,11 @@ let check (program : S.program) =
                                         []
                                     | Some spans ->
                                         let action_span = convert_span spans.action_span in
-                                        let tail_span = convert_span resolved_lambda.tail_span in
                                         let key = M.Reference (key_id, convert_span spans.key_span) in
                                         let value = M.Reference (value_arg, convert_span spans.value_span) in
                                         [M.Insert_disclosed { map = map_id; key; value;
                                           span = action_span };
-                                         M.Return_uint64 { value = M.Map_read { map = map_id;
-                                            key = M.Reference
-                                              (key_id, convert_span resolved_lambda.tail_read_key_span);
-                                            span = tail_span };
-                                            span = tail_span }])
+                                         return_read ()])
                                | Adjust operation, Some value_arg ->
                                    (match resolved_lambda.action_spans with
                                     | None ->
@@ -618,13 +632,7 @@ let check (program : S.program) =
                                               (key_id, convert_span resolved_lambda.tail_read_key_span);
                                             span = tail_span };
                                             span = tail_span }])
-                               | Read, None ->
-                                   let tail_span = convert_span resolved_lambda.tail_span in
-                                   [ M.Return_uint64 { value = M.Map_read { map = map_id;
-                                       key = M.Reference
-                                         (key_id, convert_span resolved_lambda.tail_read_key_span);
-                                       span = tail_span };
-                                       span = tail_span } ]
+                               | Read, None -> [return_read ()]
                                | _ ->
                                    fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                                      "Entry inputs do not match the lambda shape";
@@ -634,7 +642,11 @@ let check (program : S.program) =
                               | _ ->
                                   let entry = { M.id = entry_id; name = symbol;
                                     arguments = entry_arguments; effects;
-                                    result_type = (if resolved_lambda.kind = StoreUnit then M.Unit else M.Uint64);
+                                    result_type = (match resolved_lambda.kind with
+                                      | StoreUnit -> M.Unit
+                                      | Store | Read ->
+                                          if !is_field_ledger then M.Field else M.Uint64
+                                      | Adjust _ -> M.Uint64);
                                     span = convert_span decl.S.span } in
                                   Hashtbl.add exported decl.S.name
                                     (decl, symbol, entry))

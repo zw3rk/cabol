@@ -969,6 +969,204 @@ let test_field_store_negative _ =
   assert_bool "Field wrong value refused"
     (has_code "ABAS-MAP-TYPE" (check_error ~filename:"field_store.abas" wrong_value))
 
+let field_present_read_source = {|CONTRACT FieldRead
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+VALIDATOR Fetch
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_insert_read_source = {|CONTRACT FieldInsertRead
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+VALIDATOR StoreAndFetch
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_combined_source = {|CONTRACT FieldCombined
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+VALIDATOR Store
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+VALIDATOR StoreAndFetch
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+    RETURN Registry(AccountKey)
+END VALIDATOR
+VALIDATOR Fetch
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let check_field_prepared label source expected_shapes =
+  let checked = check_ok ~filename:(label ^ ".abas") source in
+  let contract = M.contract checked in
+  let ledger = List.find (fun (d : M.declaration) -> d.M.storage = M.Public_ledger)
+    contract.M.declarations in
+  assert_equal M.Map_bytes32_field ledger.M.value_type
+    ~msg:(label ^ ": ledger cell type");
+  List.iter (fun ir_major ->
+    let prepared = match PS.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics ->
+          assert_failure (label ^ " preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+            String.concat "; " (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+    (match PS.map_capability prepared with
+     | Some cap ->
+         assert_equal ~msg:(label ^ " capability ir_major=" ^ string_of_int ir_major)
+           (Some (`String "c1-map-bytes32-field-v1")) (member "id" cap);
+         assert_equal ~msg:(label ^ " valueWidth ir_major=" ^ string_of_int ir_major)
+           (Some (`Int 32)) (member "valueWidth" cap);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_equal ~msg:(label ^ " queryShapes ir_major=" ^ string_of_int ir_major)
+           (List.sort String.compare expected_shapes) shapes
+     | None -> assert_failure (label ^ " route omitted capability"));
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (PS.ir prepared) in
+    let by_name name =
+      let found = List.find_opt (fun c -> member "sourceName" c = Some (`String name))
+        (circuits exec) in
+      match found with
+      | Some circuit -> circuit
+      | None -> assert_failure (label ^ " exec circuit missing: " ^ name) in
+    ignore by_name;
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (PS.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_bool (label ^ " zkir circuits ir_major=" ^ string_of_int ir_major) (rows <> []);
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major (PS.ir prepared) in
+    assert_bool (label ^ " candidate files ir_major=" ^ string_of_int ir_major) (files <> []);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_bool (label ^ " bzkir header ir_major=" ^ string_of_int ir_major)
+            (String.length bytes >= String.length header &&
+             String.sub bytes 0 (String.length header) = header)
+      | Error error -> assert_failure (label ^ " bzkir serialize: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3];
+  checked
+
+let test_field_present_read _ =
+  let checked = check_field_prepared "field_present_read" field_present_read_source ["present-read"] in
+  let fetch = find_entry checked "Fetch" in
+  assert_equal M.Field fetch.M.result_type;
+  assert_equal 1 (List.length fetch.M.arguments);
+  (match fetch.M.effects with
+   | [M.Return_field { value = M.Map_read { map; key; _ }; _ }] ->
+       let contract = M.contract checked in
+       assert_equal contract.M.map map;
+       (match key with
+        | M.Reference (id, _) -> assert_equal (List.hd fetch.M.arguments) id
+        | _ -> assert_failure "Field read key must be an argument reference")
+   | _ -> assert_failure "Field present-read did not lower to a single typed map read")
+
+let test_field_insert_present_read _ =
+  let checked = check_field_prepared "field_insert_read" field_insert_read_source ["insert-present-read"] in
+  let entry = find_entry checked "StoreAndFetch" in
+  assert_equal M.Field entry.M.result_type;
+  assert_equal 2 (List.length entry.M.arguments);
+  (match entry.M.effects with
+   | [M.Insert_disclosed { map; key = M.Reference (insert_key, _); value = M.Reference (value_id, _); _ };
+      M.Return_field { value = M.Map_read { map = read_map; key = M.Reference (read_key, _); _ }; _ }] ->
+       let contract = M.contract checked in
+       assert_equal contract.M.map map;
+       assert_equal map read_map;
+       assert_equal insert_key read_key;
+       assert_equal [insert_key; value_id] entry.M.arguments
+   | _ -> assert_failure "Field insert-present-read did not lower to disclosed insert then typed read")
+
+let test_field_combined _ =
+  let checked = check_field_prepared "field_combined" field_combined_source
+    ["insert-unit"; "insert-present-read"; "present-read"] in
+  let contract = M.contract checked in
+  assert_equal 3 (List.length contract.M.entries);
+  let store = find_entry checked "Store" in
+  let both = find_entry checked "StoreAndFetch" in
+  let fetch = find_entry checked "Fetch" in
+  assert_equal M.Unit store.M.result_type;
+  assert_equal M.Field both.M.result_type;
+  assert_equal M.Field fetch.M.result_type;
+  (match store.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> assert_failure "Field combined store did not lower to a single disclosed insert");
+  (match both.M.effects with
+   | [M.Insert_disclosed _; M.Return_field _] -> ()
+   | _ -> assert_failure "Field combined store-and-fetch did not lower to insert then typed read");
+  (match fetch.M.effects with
+   | [M.Return_field _] -> ()
+   | _ -> assert_failure "Field combined fetch did not lower to a single typed read")
+
+let test_field_reversed_insert_unit _ =
+  let source = replace_once field_store_source
+    "    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT NewCommitment AS FIELD"
+    "    ARGUMENT NewCommitment AS FIELD\n    ARGUMENT AccountKey AS BYTES32" in
+  let checked = check_ok ~filename:"field_reversed.abas" source in
+  let entry = find_entry checked "Store" in
+  assert_equal M.Unit entry.M.result_type;
+  (match entry.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> assert_failure "Field reversed insert did not lower to a single disclosed insert")
+
+let test_field_negative _ =
+  let value_as_key = replace_once field_insert_read_source
+    "    RETURN Registry(AccountKey)"
+    "    RETURN Registry(NewCommitment)" in
+  assert_bool "Field value-typed read key refused"
+    (has_code "ABAS-MAP-KEY" (check_error ~filename:"field_bad.abas" value_as_key));
+  let other_key = field_insert_read_source
+    |> fun source -> replace_once source "    ARGUMENT NewCommitment AS FIELD"
+         "    ARGUMENT OtherKey AS BYTES32\n    ARGUMENT NewCommitment AS FIELD"
+    |> fun source -> replace_once source "    RETURN Registry(AccountKey)"
+         "    RETURN Registry(OtherKey)" in
+  assert_bool "Field mismatched insert/read key refused"
+    (has_code "ABAS-MAP-ARGUMENT" (check_error ~filename:"field_bad.abas" other_key));
+  let two_param_read = replace_once field_present_read_source
+    "    ARGUMENT AccountKey AS BYTES32"
+    "    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT Extra AS FIELD" in
+  assert_bool "Field two-parameter present-read refused"
+    (has_code "ABAS-MAP-OPERATIONS" (check_error ~filename:"field_bad.abas" two_param_read));
+  let wrong_value = replace_once field_insert_read_source
+    "    ARGUMENT NewCommitment AS FIELD"
+    "    ARGUMENT NewCommitment AS UINT64" in
+  assert_bool "Field Uint64 value refused"
+    (has_code "ABAS-MAP-TYPE" (check_error ~filename:"field_bad.abas" wrong_value));
+  let credit = replace_once field_insert_read_source
+    "    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE"
+    "    WRITE Registry(AccountKey) := Registry(AccountKey) + NewCommitment WITH DISCLOSURE" in
+  assert_bool "Field credit arithmetic refused"
+    (check_error ~filename:"field_bad.abas" credit <> []);
+  let debit = replace_once field_insert_read_source
+    "    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE"
+    "    WRITE Registry(AccountKey) := Registry(AccountKey) - NewCommitment WITH DISCLOSURE" in
+  assert_bool "Field debit arithmetic refused"
+    (check_error ~filename:"field_bad.abas" debit <> []);
+  let second_cell = replace_once field_present_read_source
+    "VALIDATOR Fetch"
+    "LEDGER Extra AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP\nVALIDATOR Fetch" in
+  assert_bool "Field second ledger cell refused"
+    (check_error ~filename:"field_bad.abas" second_cell <> []);
+  let privacy = replace_once field_present_read_source
+    "    RETURN Registry(AccountKey)"
+    "    DIM Secret AS BYTES32 = GET-LOCAL-WITNESS()\n    RETURN Registry(AccountKey)" in
+  assert_bool "Field privacy prelude refused"
+    (has_code "ABAS-MAP-PRIVACY" (check_error ~filename:"field_bad.abas" privacy))
+
 
 let uint64_standalone_source = {|CONTRACT BalanceMap
 TARGET MidnightZkirV1
@@ -1092,6 +1290,11 @@ let suite = "adabasic-map" >::: [
   "uint64-multi-entry-combined" >:: test_uint64_multi_entry_combined;
   "field-store" >:: test_field_store;
   "field-store-negative" >:: test_field_store_negative;
+  "field-present-read" >:: test_field_present_read;
+  "field-insert-present-read" >:: test_field_insert_present_read;
+  "field-combined" >:: test_field_combined;
+  "field-reversed-insert-unit" >:: test_field_reversed_insert_unit;
+  "field-negative" >:: test_field_negative;
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
   "renamed-general-shape" >:: test_renamed_general;

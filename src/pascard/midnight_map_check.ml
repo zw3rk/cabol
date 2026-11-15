@@ -482,16 +482,116 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                         [M.Insert_disclosed { map = insert_map; key = key_expr;
                           value = value_expr; span = insert_span }])
                 | _ -> None)
+            | [ S.Return (value, span) ] -> (
+                let return_span = to_map_span span in
+                match check_read_call value with
+                | Some (Some read_map, key_expr, Some key_id, read_span) ->
+                    if read_map <> map_id then (
+                      fail return_span "PASCARD-MAP-TARGET"
+                        ("Read-only entry " ^ circuit.S.circuit_name
+                         ^ " must target the declared map cell");
+                      None)
+                    else if List.length circuit.S.params <> 1 then (
+                      fail return_span "PASCARD-MAP-ARGUMENT"
+                        ("Read-only entry " ^ circuit.S.circuit_name
+                         ^ " accepts exactly its public key argument");
+                      None)
+                    else
+                      Some
+                        ( [ key_id ],
+                          [
+                            M.Return_field
+                              {
+                                value =
+                                  M.Map_read
+                                    {
+                                      map = read_map;
+                                      key = key_expr;
+                                      span = read_span;
+                                    };
+                                span = return_span;
+                              };
+                          ] )
+                | _ -> None)
+            | [ S.Call insert; S.Return (value, span) ] -> (
+                let return_span = to_map_span span in
+                if lower insert.S.func_name = "insert" then
+                match check_insert_stmt insert, check_read_call value with
+                | ( Some (Some insert_map, insert_key, value_id, key_expr, value_expr, insert_span),
+                    Some (Some read_map, read_key_expr, Some read_key, read_span) ) ->
+                    if insert_map <> read_map || insert_key <> read_key then (
+                      fail insert_span "PASCARD-MAP-KEY"
+                        ("Insert and read in entry " ^ circuit.S.circuit_name
+                       ^ " must use the same public key argument");
+                      None)
+                    else if insert_map <> map_id then (
+                      fail insert_span "PASCARD-MAP-TARGET"
+                        ("Insert and read entry " ^ circuit.S.circuit_name
+                         ^ " must target the declared map cell");
+                      None)
+                    else if List.length circuit.S.params <> 2 then (
+                      fail return_span "PASCARD-MAP-ARGUMENT"
+                        ("Insert and read entry " ^ circuit.S.circuit_name
+                       ^ " accepts exactly its public key and Field value arguments");
+                      None)
+                    else if List.rev !param_order <> [insert_key; value_id] then (
+                      fail return_span "PASCARD-MAP-ARGUMENT"
+                        ("Insert and read entry " ^ circuit.S.circuit_name
+                       ^ " takes its public key first and Field value second");
+                      None)
+                    else
+                      Some
+                        ( List.rev !param_order,
+                          [
+                            M.Insert_disclosed
+                              {
+                                map = insert_map;
+                                key = key_expr;
+                                value = value_expr;
+                                span = insert_span;
+                              };
+                            M.Return_field
+                              {
+                                value =
+                                  M.Map_read
+                                    {
+                                      map = read_map;
+                                      key = read_key_expr;
+                                      span = read_span;
+                                    };
+                                span = return_span;
+                              };
+                          ] )
+                | _ -> None
+                else (
+                  ignore (check_adjust_stmt insert);
+                  fail entry_span "PASCARD-MAP-OPERATIONS"
+                    "Credit and debit adjustments are rejected on Map<Bytes32, Field>";
+                  None))
             | [ S.Call stmt ] when lower stmt.S.func_name = "read" ->
                 fail (to_map_span stmt.S.span) "PASCARD-MAP-OPERATIONS"
                   "Map reads must be returned by their entry";
                 None
+            | [ S.Call stmt ]
+              when lower stmt.S.func_name = "credit" || lower stmt.S.func_name = "debit" ->
+                ignore (check_adjust_stmt stmt);
+                fail entry_span "PASCARD-MAP-OPERATIONS"
+                  "Credit and debit adjustments are rejected on Map<Bytes32, Field>";
+                None
             | [ S.Call stmt ] ->
                 ignore (check_insert_stmt stmt);
                 None
+            | [ S.Assign assign ] ->
+                fail (to_map_span assign.S.span) "PASCARD-MAP-STATEMENT"
+                  "Map entries admit only insert and return-read statements";
+                None
+            | [ S.Require (_, span) ] ->
+                fail (to_map_span span) "PASCARD-MAP-PRIVACY"
+                  "Privacy guards are admitted only by the composed map/privacy checker";
+                None
             | _ ->
                 fail entry_span "PASCARD-MAP-OPERATIONS"
-                  "Only a standalone disclosed Field insert is admitted on MAP<BYTES32, FIELD>";
+                  "Only a Field map read, disclosed insert/read, or standalone disclosed insert is admitted on Map<Bytes32, Field>";
                 None)
           else
           match circuit.S.body with
@@ -724,7 +824,11 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 result_type = (let is_unit_insert = match effects with
                   | [M.Insert_disclosed _] -> true
                   | _ -> false in
-                  if primary_is_field || is_unit_insert then M.Unit else M.Uint64);
+                  if primary_is_field then
+                    (match effects with
+                     | [M.Insert_disclosed _] -> M.Unit
+                     | _ -> M.Field)
+                  else if is_unit_insert then M.Unit else M.Uint64);
                 span = entry_span;
               }
       in

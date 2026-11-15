@@ -870,6 +870,382 @@ let test_compile_multi_entry_map_end_to_end_bundle () =
       assert_abi_entry_args bundle_dir "multi-entry-map" "read_balance"
         ["hex:" ^ String.make 64 'c'])
 
+(* Worker 2F: multi-entry Map<Bytes<32>, Field> on one cell (REGISTRY-MULTI):
+   standalone disclosed insert returning Unit (insert-unit), disclosed insert
+   followed by a same-key present read returning Field (insert-present-read),
+   and a bare present read returning Field (present-read). *)
+let valid_field_multi_entry_map_checked () =
+  let module I = Cabol_midnight.Map_input in
+  let span = {
+    I.filename = "input.cbl"; line_start = 1; col_start = 0;
+    line_end = 1; col_end = 24;
+  } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = {
+    I.id = id 0; name = "REGISTRY"; value_type = I.Map_bytes32_field;
+    storage = I.Public_ledger; initial_value = I.Empty_map;
+    source_metadata = None; span;
+  } in
+  let key = {
+    I.id = id 1; name = "ACCOUNT_KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value;
+    source_metadata = None; span;
+  } in
+  let payload = {
+    I.id = id 2; name = "PAYLOAD"; value_type = I.Field;
+    storage = I.Public_argument; initial_value = I.No_initial_value;
+    source_metadata = None; span;
+  } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let read = I.Map_read { map = map.I.id; key = ref_ key; span } in
+  let update_registry = {
+    I.id = id 3; name = "UPDATE-REGISTRY";
+    arguments = [key.I.id; payload.I.id];
+    effects = [
+      I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ payload; span };
+    ];
+    result_type = I.Unit; span;
+  } in
+  let insert_and_read_registry = {
+    I.id = id 4; name = "INSERT-AND-READ-REGISTRY";
+    arguments = [key.I.id; payload.I.id];
+    effects = [
+      I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ payload; span };
+      I.Return_field { value = read; span };
+    ];
+    result_type = I.Field; span;
+  } in
+  let read_registry = {
+    I.id = id 5; name = "READ-REGISTRY";
+    arguments = [key.I.id];
+    effects = [ I.Return_field { value = read; span } ];
+    result_type = I.Field; span;
+  } in
+  let contract = {
+    I.frontend = "test"; name = "REGISTRY-MULTI"; target = I.Midnight_zkir_v1;
+    map = map.I.id; additional_maps = [];
+    declarations = [map; key; payload];
+    entries = [update_registry; insert_and_read_registry; read_registry]; span;
+  } in
+  match I.check contract with
+  | Ok checked -> checked
+  | Error diagnostics ->
+      let messages = List.map (fun (d : I.diagnostic) ->
+        d.I.code ^ ": " ^ d.message) diagnostics in
+      fail ("test field multi-entry map contract was rejected: "
+        ^ String.concat "; " messages)
+
+(* Concise ZKIR v2 bundle driver for checked map contracts: mock 2.x tool,
+   default v8 (preprod) profile fixture, --ir-major 2. Mirrors
+   with_v3_map_bundle minus the v3-only manifest/profile assertions. *)
+let with_v2_map_bundle checked label f =
+  with_cleared_version_env (fun () ->
+    let tmp_dir = Filename.temp_file ("midnight-frontend-" ^ label) "" in
+    Sys.remove tmp_dir;
+    Unix.mkdir tmp_dir 0o700;
+    Fun.protect ~finally:(fun () -> remove_rec tmp_dir) (fun () ->
+      let previous_map = Sys.getenv_opt "CABOL_MIDNIGHT_MAP_READS" in
+      Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+      Fun.protect ~finally:(fun () ->
+        (match previous_map with
+         | Some v -> Unix.putenv "CABOL_MIDNIGHT_MAP_READS" v
+         | None -> Unix.putenv "CABOL_MIDNIGHT_MAP_READS" ""))
+        (fun () ->
+          let fake_zkir = Filename.concat tmp_dir "fake_zkir.sh" in
+          let script =
+            "#!/bin/sh\n\
+             if [ \"$1\" = \"--version\" ]; then printf 'midnight-zkir 2.1.0\\n'; exit 0; fi\n\
+             if [ \"$1\" != \"compile\" ]; then exit 7; fi\n\
+             printf 'midnight:prover-key[v7](ir-source[v2]):mock' > \"$3\"\n\
+             printf 'midnight:verifier-key[v6]:mock' > \"$4\"\n\
+             exit 0\n"
+          in
+          let channel = open_out_bin fake_zkir in
+          output_string channel script;
+          close_out channel;
+          Unix.chmod fake_zkir 0o755;
+          let digest =
+            Digestif.SHA256.(to_hex (digest_string (read_all fake_zkir)))
+          in
+          let fixture = repo_path "test/midnight_product/fixtures/profile-preprod-v1.json" in
+          check (Sys.file_exists fixture) "v8 preprod profile fixture is missing";
+          let profile_json = Yojson.Safe.from_string (read_all fixture) in
+          let fields = match profile_json with
+            | `Assoc fields -> fields
+            | _ -> fail "v8 profile fixture is not an object"
+          in
+          let zkir_obj = match List.assoc_opt "zkir" fields with
+            | Some (`Assoc entries) -> entries
+            | _ -> fail "v8 profile fixture has no zkir object"
+          in
+          let zkir' = `Assoc (
+            ("path", `String fake_zkir)
+            :: ("sha256", `String digest)
+            :: List.filter (fun (key, _) -> key <> "path" && key <> "sha256") zkir_obj)
+          in
+          let profile' = `Assoc (
+            ("zkir", zkir')
+            :: List.filter (fun (key, _) -> key <> "zkir") fields)
+          in
+          let profile_path = Filename.concat tmp_dir "profile-v8.json" in
+          let out = open_out_bin profile_path in
+          output_string out (Yojson.Safe.to_string profile');
+          close_out out;
+          let source_path = Filename.concat tmp_dir "input.src" in
+          let source_channel = open_out_bin source_path in
+          output_string source_channel "source";
+          close_out source_channel;
+          let bundle_dir = Filename.concat tmp_dir "bundle" in
+          let map_source : Cabol_midnight_frontend.Frontend_cli.map_source = {
+            Cabol_midnight_frontend.Frontend_cli.claims_source =
+              (fun ~filename:_ ~source:_ -> true);
+            check_source = (fun ~filename:_ ~source:_ -> Ok checked);
+          } in
+          let status, output = run_capturing ~map_source
+              ~check_source:(fun ~filename:_ ~source:_ -> Ok (valid_checked ()))
+              ["compile"; source_path; "-o"; bundle_dir;
+               "--profile"; profile_path;
+               "--ir-major"; "2"; "--json"]
+          in
+          check (status = 0) (label ^ " v2 bundle exited non-zero: " ^ output);
+          let report = (try Yojson.Safe.from_string output
+            with _ -> fail (label ^ " v2 bundle output is not JSON: " ^ output)) in
+          let member name = match report with
+            | `Assoc fields -> List.assoc_opt name fields
+            | _ -> None
+          in
+          check (member "compileSucceeded" = Some (`Bool true))
+            (label ^ " v2 bundle omitted compileSucceeded true");
+          check (member "artifactReady" = Some (`Bool true))
+            (label ^ " v2 bundle omitted artifactReady true");
+          let manifest_path = Filename.concat bundle_dir "manifest.json" in
+          check (Sys.file_exists manifest_path)
+            (label ^ " v2 bundle manifest is missing");
+          let manifest_json =
+            (try Yojson.Safe.from_string (read_all manifest_path)
+             with _ -> fail (label ^ " v2 bundle manifest is not JSON"))
+          in
+          check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "serializer" |> member "format") = `String "ir-source-v2")
+            (label ^ " v2 bundle manifest omitted ir-source-v2 serializer format");
+          check (Yojson.Safe.Util.(manifest_json |> member "profile" |> member "serializer" |> member "major") = `Int 2)
+            (label ^ " v2 bundle manifest serializer omitted major 2");
+          let zkir_dir = Filename.concat bundle_dir "zkir" in
+          check (Sys.file_exists zkir_dir && Sys.is_directory zkir_dir)
+            (label ^ " v2 bundle zkir directory is missing");
+          let bzkirs = Sys.readdir zkir_dir |> Array.to_list
+            |> List.filter (fun name -> Filename.check_suffix name ".bzkir")
+          in
+          check (bzkirs <> []) (label ^ " v2 bundle emitted no .bzkir files");
+          List.iter (fun name ->
+            let bytes = read_all (Filename.concat zkir_dir name) in
+            check (String.length bytes > 0)
+              (label ^ " v2 bundle bzkir is empty: " ^ name))
+            bzkirs;
+          f bundle_dir manifest_json)))
+
+let manifest_field_capability manifest_json =
+  let open Yojson.Safe.Util in
+  let cap = manifest_json |> member "mapCapability" in
+  let id = cap |> member "id" |> to_string in
+  let value_width = cap |> member "valueWidth" |> to_int in
+  let circuits = cap |> member "circuits" |> to_list
+    |> List.map (fun row ->
+      (row |> member "compactName" |> to_string, row |> member "queryShape" |> to_string))
+  in
+  (id, value_width, circuits)
+
+let assert_field_multi_capability label manifest_json =
+  let id, value_width, circuits = manifest_field_capability manifest_json in
+  check (id = "c1-map-bytes32-field-v1")
+    (label ^ " bundle manifest mapCapability id changed");
+  check (value_width = 32)
+    (label ^ " bundle manifest mapCapability valueWidth changed");
+  check (List.sort compare circuits = List.sort compare
+           [("update_registry", "insert-unit");
+            ("insert_and_read_registry", "insert-present-read");
+            ("read_registry", "present-read")])
+    (label ^ " bundle manifest mapCapability circuits changed")
+
+let assert_field_multi_bzkirs label bundle_dir =
+  let zkir_dir = Filename.concat bundle_dir "zkir" in
+  check (Sys.file_exists zkir_dir && Sys.is_directory zkir_dir)
+    (label ^ " bundle zkir directory is missing");
+  List.iter (fun name ->
+    let path = Filename.concat zkir_dir (name ^ ".bzkir") in
+    check (Sys.file_exists path) (label ^ " bundle bzkir missing: " ^ name);
+    let bytes = read_all path in
+    check (String.length bytes > 0) (label ^ " bundle bzkir is empty: " ^ name))
+    ["update_registry"; "insert_and_read_registry"; "read_registry"]
+
+let assert_field_multi_abi_args label bundle_dir =
+  let abi_path = Filename.concat bundle_dir "contract.midnight-abi.json" in
+  check (Sys.file_exists abi_path) (label ^ " emitted ABI is missing");
+  let abi = Yojson.Safe.from_file abi_path in
+  let key = "hex:" ^ String.make 64 'a' in
+  let maximum = Cabol_midnight.Field_policy.maximum_value in
+  let modulus = Cabol_midnight.Field_policy.modulus in
+  let expect_ok entry args =
+    match Midnight_product_values.encode_arguments ~abi ~entrypoint:entry
+            (Midnight_product_values.Text args) with
+    | Ok _ -> ()
+    | Error e -> fail (label ^ " entry " ^ entry
+        ^ " arguments refused by Midnight_product_values.encode_arguments: " ^ e.message)
+  in
+  let expect_err entry args =
+    match Midnight_product_values.encode_arguments ~abi ~entrypoint:entry
+            (Midnight_product_values.Text args) with
+    | Error _ -> ()
+    | Ok _ -> fail (label ^ " entry " ^ entry ^ " accepted out-of-range Field value")
+  in
+  expect_ok "update_registry" [key; "42"];
+  expect_ok "update_registry" [key; maximum];
+  expect_err "update_registry" [key; modulus];
+  expect_ok "insert_and_read_registry" [key; "17"];
+  expect_ok "insert_and_read_registry" [key; maximum];
+  expect_err "insert_and_read_registry" [key; modulus];
+  expect_ok "read_registry" [key]
+
+let read_process_channel channel =
+  let buffer = Buffer.create 1024 in
+  (try while true do Buffer.add_channel buffer channel 4096 done
+   with End_of_file -> ());
+  Buffer.contents buffer
+
+(* Node.js runtime check of the ACTUAL emitted bundle files: derives the
+   c1-map-bytes32-field-v1 capability from contract.midnight-abi.json plus
+   the emitted execution graph (contract.midnight-exec.json), matches it
+   against manifest.json, loads the ABI with the map opt-in, resolves all
+   three entrypoints, and exercises encodeValue/encodeMapEntries. The JS
+   imports use only the zero-dependency runtime/midnight/*.mjs modules. *)
+let run_node_field_capability_check label bundle_dir =
+  let abi_path = Filename.concat bundle_dir "contract.midnight-abi.json" in
+  let manifest_path = Filename.concat bundle_dir "manifest.json" in
+  let exec_path = Filename.concat bundle_dir "contract.midnight-exec.json" in
+  List.iter (fun path ->
+    check (Sys.file_exists path) (label ^ " bundle file is missing: " ^ path))
+    [abi_path; manifest_path; exec_path];
+  if Sys.command "command -v node >/dev/null 2>&1" <> 0 then
+    fail (label ^ " node is not available for JS runtime verification");
+  let absolutize path =
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
+  in
+  let url rel =
+    let abs = absolutize (repo_path rel) in
+    check (Sys.file_exists abs) (label ^ " runtime module is missing: " ^ rel);
+    "file://" ^ abs
+  in
+  let abi_url = url "runtime/midnight/abi.mjs"
+  and mapcap_url = url "runtime/midnight/map-capability.mjs"
+  and values_url = url "runtime/midnight/values.mjs" in
+  let script = Printf.sprintf {|
+import { readFile } from 'node:fs/promises';
+import { deriveMapCapability, assertManifestCapability, encodeMapEntries } from '%s';
+import { loadAbi, resolveEntry } from '%s';
+import { encodeValue } from '%s';
+const abiPath = process.env.CABOL_ABI_PATH;
+const manifestPath = process.env.CABOL_MANIFEST_PATH;
+const execPath = process.env.CABOL_EXEC_PATH;
+const abiJson = JSON.parse(await readFile(abiPath, 'utf8'));
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+const execJson = JSON.parse(await readFile(execPath, 'utf8'));
+const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+const expected = { id: 'c1-map-bytes32-field-v1', cell: 0, keyWidth: 32, valueWidth: 32, circuits: [
+  { compactName: 'update_registry', queryShape: 'insert-unit' },
+  { compactName: 'insert_and_read_registry', queryShape: 'insert-present-read' },
+  { compactName: 'read_registry', queryShape: 'present-read' } ] };
+if (JSON.stringify(capability) !== JSON.stringify(expected)) {
+  console.error('CAPABILITY_MISMATCH got=' + JSON.stringify(capability));
+  process.exit(1);
+}
+if (assertManifestCapability({ manifest, capability }) !== true) {
+  console.error('MANIFEST_MISMATCH');
+  process.exit(1);
+}
+const loaded = await loadAbi({ path: abiPath,
+  env: { ...process.env, CABOL_MIDNIGHT_MAP_READS: '1' }, mapCapability: capability });
+for (const name of ['update_registry', 'insert_and_read_registry', 'read_registry']) {
+  resolveEntry({ abi: loaded, name });
+}
+const maxField = 52435875175126190479447740508185965837690552500527637822603658699938581184512n;
+const readEntry = resolveEntry({ abi: loaded, name: 'read_registry' });
+const outRead = encodeValue({ type: readEntry, value: maxField });
+if (!outRead || outRead.kind !== 'field' || outRead.decimal !== maxField.toString()) {
+  console.error('ENCODE_READ_MISMATCH ' + JSON.stringify(outRead));
+  process.exit(1);
+}
+const insertReadEntry = resolveEntry({ abi: loaded, name: 'insert_and_read_registry' });
+const outInsertRead = encodeValue({ type: insertReadEntry, value: 42n });
+if (!outInsertRead || outInsertRead.kind !== 'field' || outInsertRead.decimal !== '42') {
+  console.error('ENCODE_INSERT_READ_MISMATCH ' + JSON.stringify(outInsertRead));
+  process.exit(1);
+}
+const keyA = new Uint8Array(32).fill(7);
+const keyB = new Uint8Array(32).fill(9);
+const maps = encodeMapEntries({ accessor: [[keyA, maxField], [keyB, 42n]], valueCompactType: 'Field' });
+if (!maps || maps.kind !== 'map' || !Array.isArray(maps.entries) || maps.entries.length !== 2) {
+  console.error('MAP_ENTRIES_MISMATCH ' + JSON.stringify(maps));
+  process.exit(1);
+}
+for (const row of maps.entries) {
+  if (!row || !row.key || row.key.kind !== 'bytes' || typeof row.key.hex !== 'string' || row.key.hex.length !== 64) {
+    console.error('MAP_KEY_MISMATCH ' + JSON.stringify(row));
+    process.exit(1);
+  }
+  if (!row.value || row.value.kind !== 'field' || typeof row.value.decimal !== 'string') {
+    console.error('MAP_VALUE_MISMATCH ' + JSON.stringify(row));
+    process.exit(1);
+  }
+}
+console.log(JSON.stringify({ ok: true }));
+|} mapcap_url abi_url values_url in
+  let strip prefix s =
+    let n = String.length prefix in
+    String.length s < n || String.sub s 0 n <> prefix
+  in
+  let env =
+    let current = Array.to_list (Unix.environment ()) in
+    let filtered = List.filter (fun s ->
+      strip "CABOL_ABI_PATH=" s && strip "CABOL_MANIFEST_PATH=" s
+      && strip "CABOL_EXEC_PATH=" s) current in
+    Array.of_list (filtered @ [
+      "CABOL_ABI_PATH=" ^ abi_path;
+      "CABOL_MANIFEST_PATH=" ^ manifest_path;
+      "CABOL_EXEC_PATH=" ^ exec_path ])
+  in
+  let stdout_c, stdin_c, stderr_c =
+    Unix.open_process_full "node --input-type=module -" env
+  in
+  output_string stdin_c script;
+  flush stdin_c;
+  close_out stdin_c;
+  let output = read_process_channel stdout_c in
+  let errors = read_process_channel stderr_c in
+  let status = Unix.close_process_full (stdout_c, stdin_c, stderr_c) in
+  (match status with
+   | Unix.WEXITED 0 -> ()
+   | Unix.WEXITED n ->
+       fail (label ^ " node check exited " ^ string_of_int n ^ ": " ^ errors)
+   | Unix.WSIGNALED n ->
+       fail (label ^ " node check signaled " ^ string_of_int n ^ ": " ^ errors)
+   | Unix.WSTOPPED n ->
+       fail (label ^ " node check stopped " ^ string_of_int n ^ ": " ^ errors));
+  check (contains_substring "\"ok\":true" output)
+    (label ^ " node check omitted ok:true: " ^ output ^ errors)
+
+let test_compile_multi_entry_field_map_end_to_end_bundle () =
+  with_v3_map_bundle (valid_field_multi_entry_map_checked ()) "field-multi"
+    (fun bundle_dir manifest_json ->
+      assert_field_multi_capability "field-multi-v3" manifest_json;
+      assert_field_multi_bzkirs "field-multi-v3" bundle_dir;
+      assert_field_multi_abi_args "field-multi-v3" bundle_dir;
+      run_node_field_capability_check "field-multi-v3" bundle_dir);
+  with_v2_map_bundle (valid_field_multi_entry_map_checked ()) "field-multi-v2"
+    (fun bundle_dir manifest_json ->
+      assert_field_multi_capability "field-multi-v2" manifest_json;
+      assert_field_multi_bzkirs "field-multi-v2" bundle_dir;
+      assert_field_multi_abi_args "field-multi-v2" bundle_dir;
+      run_node_field_capability_check "field-multi-v2" bundle_dir)
+
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
@@ -887,4 +1263,5 @@ let () =
   test_compile_ir_major_3_end_to_end_bundle ();
   test_compile_field_map_end_to_end_bundle ();
   test_compile_multi_entry_map_end_to_end_bundle ();
+  test_compile_multi_entry_field_map_end_to_end_bundle ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"

@@ -810,6 +810,199 @@ let test_field_store_negative () =
   assert_true (List.mem "PASCARD-MAP-TYPE" (check_codes wrong_value))
     "Field wrong value refused"
 
+let field_present_read_source = {|program FieldFetch;
+target MidnightZkirV1;
+
+ledger registry: Map<Bytes32, Field>;
+
+circuit fetch;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let field_insert_read_source = {|program FieldStoreFetch;
+target MidnightZkirV1;
+
+ledger registry: Map<Bytes32, Field>;
+
+circuit storeAndFetch;
+params accountKey: Bytes32; newCommitment: Field;
+begin
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let field_combined_source = {|program FieldCombined;
+target MidnightZkirV1;
+
+ledger registry: Map<Bytes32, Field>;
+
+circuit store;
+params accountKey: Bytes32; newCommitment: Field;
+begin
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+end;
+circuit storeAndFetch;
+params accountKey: Bytes32; newCommitment: Field;
+begin
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+  return MidnightV1.read(registry, accountKey)
+end;
+circuit fetch;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let check_field_prepared label source expected_shapes =
+  let checked = check_source_named ~filename:(label ^ ".pas") source in
+  let contract = Map.contract checked in
+  let ledger = List.find (fun (d : Map.declaration) -> d.storage = Map.Public_ledger)
+    contract.declarations in
+  assert_true (ledger.value_type = Map.Map_bytes32_field) (label ^ ": ledger cell type");
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail (label ^ " preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap ->
+         assert_true (member "id" cap = Some (`String "c1-map-bytes32-field-v1"))
+           (label ^ " capability ir_major=" ^ string_of_int ir_major);
+         assert_true (member "valueWidth" cap = Some (`Int 32))
+           (label ^ " valueWidth ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_true (shapes = List.sort String.compare expected_shapes)
+           (label ^ " queryShapes ir_major=" ^ string_of_int ir_major)
+     | None -> fail (label ^ " route omitted capability"));
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (List.length (circuits exec) = List.length expected_shapes)
+      (label ^ " exec circuit count");
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) (label ^ " zkir circuits");
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) (label ^ " zkir candidates");
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major))
+             (label ^ " zkir major")
+       | _ -> fail (label ^ " zkir version"));
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              (label ^ " zkir impact")
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) (label ^ " candidate files");
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            (label ^ " bzkir header ir_major=" ^ string_of_int ir_major)
+      | Error error -> fail (label ^ " bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3];
+  checked
+
+let test_field_present_read () =
+  let checked = check_field_prepared "field_present_read" field_present_read_source ["present-read"] in
+  let contract = Map.contract checked in
+  let fetch = List.find (fun (e : Map.entry) -> e.name = "fetch") contract.entries in
+  assert_true (fetch.result_type = Map.Field) "Field present-read must return Field";
+  assert_true (List.length fetch.arguments = 1) "Field present-read takes one key argument";
+  (match fetch.effects with
+   | [Map.Return_field { value = Map.Map_read { map; key; _ }; _ }] ->
+       assert_true (map = contract.map) "Field present-read left the declared map";
+       (match key with
+        | Map.Reference (id, _) -> assert_true (id = List.hd fetch.arguments)
+            "Field read key is not the entry key argument"
+        | _ -> fail "Field read key was not a reference")
+   | _ -> fail "Field present-read did not lower to a single typed map read")
+
+let test_field_insert_present_read () =
+  let checked = check_field_prepared "field_insert_read" field_insert_read_source ["insert-present-read"] in
+  let contract = Map.contract checked in
+  let entry = List.find (fun (e : Map.entry) -> e.name = "storeAndFetch") contract.entries in
+  assert_true (entry.result_type = Map.Field) "Field insert-present-read must return Field";
+  (match entry.effects with
+   | [Map.Insert_disclosed { map; key = Map.Reference (insert_key, _);
+       value = Map.Reference (value_id, _); _ };
+      Map.Return_field { value = Map.Map_read { map = read_map;
+        key = Map.Reference (read_key, _); _ }; _ }] ->
+       assert_true (map = contract.map && read_map = contract.map)
+         "Field insert-present-read left the declared map";
+       assert_true (insert_key = read_key) "Field insert and read keys differ";
+       assert_true (entry.arguments = [insert_key; value_id])
+         "Field insert-present-read arguments are not its key and value IDs"
+   | _ -> fail "Field insert-present-read did not lower to disclosed insert then typed read")
+
+let test_field_combined () =
+  let checked = check_field_prepared "field_combined" field_combined_source
+    ["insert-unit"; "insert-present-read"; "present-read"] in
+  let contract = Map.contract checked in
+  assert_true (List.length contract.entries = 3) "Field combined contract must hold three entries";
+  let find name = List.find (fun (e : Map.entry) -> e.name = name) contract.entries in
+  assert_true ((find "store").result_type = Map.Unit) "Field combined store must return Unit";
+  assert_true ((find "storeAndFetch").result_type = Map.Field) "Field combined storeAndFetch must return Field";
+  assert_true ((find "fetch").result_type = Map.Field) "Field combined fetch must return Field";
+  (match (find "store").effects with
+   | [Map.Insert_disclosed _] -> ()
+   | _ -> fail "Field combined store did not lower to a single disclosed insert");
+  (match (find "storeAndFetch").effects with
+   | [Map.Insert_disclosed _; Map.Return_field _] -> ()
+   | _ -> fail "Field combined storeAndFetch did not lower to insert then typed read");
+  (match (find "fetch").effects with
+   | [Map.Return_field _] -> ()
+   | _ -> fail "Field combined fetch did not lower to a single typed read")
+
+let test_field_negative () =
+  let mismatched = field_insert_read_source
+    |> fun text -> replace_once text "params accountKey: Bytes32; newCommitment: Field;"
+         "params accountKey: Bytes32; newCommitment: Field; otherKey: Bytes32;"
+    |> fun text -> replace_once text "return MidnightV1.read(registry, accountKey)"
+         "return MidnightV1.read(registry, otherKey)" in
+  assert_true (List.mem "PASCARD-MAP-KEY" (check_codes mismatched))
+    "Field mismatched insert/read key lacked a key diagnostic";
+  let wrong_value = replace_once field_insert_read_source
+    "params accountKey: Bytes32; newCommitment: Field;"
+    "params accountKey: Bytes32; newCommitment: Uint64;" in
+  assert_true (List.mem "PASCARD-MAP-TYPE" (check_codes wrong_value))
+    "Field Uint64 value lacked a type diagnostic";
+  let two_param_read = replace_once field_present_read_source
+    "params accountKey: Bytes32;"
+    "params accountKey: Bytes32; extra: Field;" in
+  assert_true (List.mem "PASCARD-MAP-ARGUMENT" (check_codes two_param_read))
+    "Field two-parameter present-read lacked an argument diagnostic";
+  let credit = replace_once field_insert_read_source
+    "MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;"
+    "MidnightV1.credit(registry, accountKey, newCommitment) with disclosure;" in
+  assert_true (check_codes credit <> []) "Field credit adjustment was accepted";
+  let debit = replace_once field_insert_read_source
+    "MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;"
+    "MidnightV1.debit(registry, accountKey, newCommitment) with disclosure;" in
+  assert_true (check_codes debit <> []) "Field debit adjustment was accepted";
+  let second_cell = replace_once field_present_read_source
+    "ledger registry: Map<Bytes32, Field>;"
+    "ledger registry: Map<Bytes32, Field>;\nledger extra: Map<Bytes32, Field>;" in
+  assert_true (check_codes second_cell <> []) "Field second ledger cell was accepted";
+  let witness = replace_once field_present_read_source
+    "ledger registry: Map<Bytes32, Field>;"
+    "witness secretKey: Bytes32;\nledger registry: Map<Bytes32, Field>;" in
+  assert_true (check_codes witness <> []) "Field witness composition was accepted"
+
 
 let uint64_standalone_source = {|program BalanceLedger;
 target MidnightZkirV1;
@@ -935,6 +1128,10 @@ let () =
   test_uint64_multi_entry_combined ();
   test_field_store ();
   test_field_store_negative ();
+  test_field_present_read ();
+  test_field_insert_present_read ();
+  test_field_combined ();
+  test_field_negative ();
   test_reference_and_spans ();
   test_accounting_adjustments ();
   test_reversed_params_refused_and_read_span ();
