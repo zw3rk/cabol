@@ -1194,19 +1194,30 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
            ~stable_projection_site:None
            ~reject:"AdaBasic CONTEXT purpose mismatch" ~body:steps)
     in
-    Ok (fragment, [])
+    Ok (fragment, [], true)
   else
+    (* Lane 96 r4 item 2: the spent-reference check nests INSIDE the
+       purpose gate (~gated:true): malformed envelopes reach the gate's
+       named checks first (restoring named rejects on ctx:arity2 and
+       si:kind_int, where the outer guard faulted), and the duplicate
+       ScriptInfo tag test is gone. *)
     let* inner =
       lower_requires operands scope [] ~leg_prefix:"flat" success legs
+    in
+    let* spent =
+      fragment_result validator.span
+        (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+           ~site:(fragment_site "spent-ref" validator.span)
+           ~reject:Basic_spent_ref.reject_message ~success:inner)
     in
     let* fragment =
       fragment_result validator.span
         (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
            ~scope ~context_var:"ctx"
            ~site:(fragment_site "purpose" validator.span)
-           ~reject:"AdaBasic CONTEXT purpose mismatch" ~success:inner)
+           ~reject:"AdaBasic CONTEXT purpose mismatch" ~success:spent)
     in
-    Ok (fragment, [])
+    Ok (fragment, [], true)
 
 let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     operands (_contract : Core.contract) (validator : Core.validator) nest =
@@ -1332,7 +1343,7 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT"))
     in
-    Ok (fragment, parameter_decodes)
+    Ok (fragment, parameter_decodes, false)
 
 let lower_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     operands (contract : Core.contract) (validator : Core.validator) =
@@ -1419,15 +1430,19 @@ let compile_contract ?requested_optimization
           parameters
       in
       let operands = ref [] in
-      let* fragment, parameter_decodes =
+      let* fragment, parameter_decodes, spent_nested =
         lower_validator ~check_policy operands contract validator
       in
       let term =
         if projected then Fragment.term ~ledger_checks fragment
         else Fragment.term fragment
       in
+      (* Lane 96 r4 item 2: the flat route nests the spent check inside
+         the gate, so no outer guard; the nested route keeps the outer
+         guard; the projected route drops it (item 1). *)
       let guarded =
-        if projected then term else spent_ref_guard validator term
+        if projected || spent_nested then term
+        else spent_ref_guard validator term
       in
       let program =
         Builder.program ~name:(contract.name ^ "-context")

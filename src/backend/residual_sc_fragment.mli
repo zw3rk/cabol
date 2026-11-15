@@ -481,6 +481,23 @@ val declare_purpose :
   success:fragment ->
   (fragment, error) result
 
+(** The spent-output-reference check, nested inside the purpose gate
+    (lane 96 r4 item 2). This is [Basic_spent_ref.guard ~gated:true] as
+    a fragment combinator: the ScriptContext field-2 walk and the
+    TxOutRef field checks run around [success], but the ScriptInfo tag
+    test is skipped — the caller nests this inside the discharged
+    purpose gate, which proves the tag (and arity) first. Unwraps are
+    raw (a non-constructor faults, exactly like the ungated outer
+    guard); only the reference field checks reject explicitly, with
+    [reject]. *)
+val with_spent_ref_checked :
+  scope:scope ->
+  context_var:string ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {1 Comparing bound values}
 
     The projections bind values, but until now the only checks consuming a

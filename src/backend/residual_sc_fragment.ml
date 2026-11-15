@@ -3815,6 +3815,180 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = true })
 
+(** The spent-output-reference check, nested inside the purpose gate
+    (lane 96 r4 item 2). This is [Basic_spent_ref.guard ~gated:true] as a
+    fragment combinator: the ScriptContext field-2 walk and the TxOutRef
+    field checks run around [success], but the ScriptInfo tag test is
+    skipped — the caller nests this inside the discharged purpose gate,
+    which proves the tag (and arity) first. Unwraps are raw (a
+    non-constructor faults, exactly like the ungated outer guard); only
+    the reference field checks reject explicitly, with [reject]. *)
+let with_spent_ref_checked ~scope ~context_var ~site ~reject ~success =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  let sp = span site in
+  let* ctx_pair_k = fresh b ~role:"spent_ctx_uncons_k" ~index:0 site in
+  let* ctx_pair = fresh b ~role:"spent_ctx_pair" ~index:0 site in
+  let* fields_k = fresh b ~role:"spent_ctx_fields_k" ~index:0 site in
+  let* fields = fresh b ~role:"spent_ctx_fields" ~index:0 site in
+  let* t1_k = fresh b ~role:"spent_ctx_tail1_k" ~index:0 site in
+  let* t1 = fresh b ~role:"spent_ctx_tail1" ~index:0 site in
+  let* t2_k = fresh b ~role:"spent_ctx_tail2_k" ~index:0 site in
+  let* t2 = fresh b ~role:"spent_ctx_tail2" ~index:0 site in
+  let* si_k = fresh b ~role:"spent_si_head_k" ~index:0 site in
+  let* si = fresh b ~role:"spent_si" ~index:0 site in
+  let* si_pair_k = fresh b ~role:"spent_si_uncons_k" ~index:0 site in
+  let* si_pair = fresh b ~role:"spent_si_pair" ~index:0 site in
+  let* si_fields_k = fresh b ~role:"spent_si_fields_k" ~index:0 site in
+  let* si_fields = fresh b ~role:"spent_si_fields" ~index:0 site in
+  let* ref_k = fresh b ~role:"spent_ref_head_k" ~index:0 site in
+  let* ref = fresh b ~role:"spent_ref" ~index:0 site in
+  let* ref_kind_k = fresh b ~role:"spent_ref_kind_k" ~index:0 site in
+  let* ref_is_constr = fresh b ~role:"spent_ref_is_constr" ~index:0 site in
+  let* ref_pair_k = fresh b ~role:"spent_ref_uncons_k" ~index:0 site in
+  let* ref_pair = fresh b ~role:"spent_ref_pair" ~index:0 site in
+  let* ref_tag_k = fresh b ~role:"spent_ref_tag_k" ~index:0 site in
+  let* ref_tag = fresh b ~role:"spent_ref_tag" ~index:0 site in
+  let* ref_tag_eq_k = fresh b ~role:"spent_ref_tag_eq_k" ~index:0 site in
+  let* ref_tag_eq = fresh b ~role:"spent_ref_tag_eq" ~index:0 site in
+  let* ref_fields_k = fresh b ~role:"spent_ref_fields_k" ~index:0 site in
+  let* ref_fields = fresh b ~role:"spent_ref_fields" ~index:0 site in
+  let* ref_nonempty_k = fresh b ~role:"spent_ref_nonempty_k" ~index:0 site in
+  let* ref_nonempty = fresh b ~role:"spent_ref_nonempty" ~index:0 site in
+  let* ref_t1_k = fresh b ~role:"spent_ref_tail1_k" ~index:0 site in
+  let* ref_t1 = fresh b ~role:"spent_ref_tail1" ~index:0 site in
+  let* ref_t1_nonempty_k =
+    fresh b ~role:"spent_ref_tail1_nonempty_k" ~index:0 site
+  in
+  let* ref_t1_nonempty =
+    fresh b ~role:"spent_ref_tail1_nonempty" ~index:0 site
+  in
+  let* ref_t2_k = fresh b ~role:"spent_ref_tail2_k" ~index:0 site in
+  let* ref_t2 = fresh b ~role:"spent_ref_tail2" ~index:0 site in
+  let* ref_t2_null_k = fresh b ~role:"spent_ref_tail2_null_k" ~index:0 site in
+  let* ref_t2_null = fresh b ~role:"spent_ref_tail2_null" ~index:0 site in
+  let* id_k = fresh b ~role:"spent_ref_id_head_k" ~index:0 site in
+  let* id = fresh b ~role:"spent_ref_id" ~index:0 site in
+  let* id_kind_k = fresh b ~role:"spent_ref_id_kind_k" ~index:0 site in
+  let* id_is_bytes = fresh b ~role:"spent_ref_id_is_bytes" ~index:0 site in
+  let* idx_k = fresh b ~role:"spent_ref_idx_head_k" ~index:0 site in
+  let* idx = fresh b ~role:"spent_ref_idx" ~index:0 site in
+  let* idx_kind_k = fresh b ~role:"spent_ref_idx_kind_k" ~index:0 site in
+  let* idx_is_int = fresh b ~role:"spent_ref_idx_is_int" ~index:0 site in
+  let reject_term = Cps_builder.error sp reject in
+  (* Data-constructor kind probe: [ok] is true only for [want]
+     (ChooseData branch order constr, map, list, integer, bytes). *)
+  let when_data_kind d want ok_k ok continue =
+    let branch j = Cps_builder.bool sp (j = want) in
+    Cps_builder.letcont sp ok_k [ ok ]
+      (Cps_builder.if_ sp (v sp ok) continue reject_term)
+      (Cps_builder.prim sp C.PChooseData
+         [ v sp d; branch 0; branch 1; branch 2; branch 3; branch 4;
+           branch 5 ]
+         ok_k)
+  in
+  (* Null probe: [is_null] runs [on_null], else [on_element]. *)
+  let when_null xs null_k is_null on_null on_element =
+    Cps_builder.letcont sp null_k [ is_null ]
+      (Cps_builder.if_ sp (v sp is_null) on_null on_element)
+      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
+  in
+  (* TxOutRef = Constr [id bytes; index integer], exactly two fields
+     (the tag test is skipped: the enclosing purpose gate proves it).
+     The reference itself is kind-tested (it sits immediately before its
+     unwrap); the id and idx kind tests are kept: nothing unwraps those
+     fields, so dropping them would accept a bad reference. The list
+     steps stay raw, exactly like the outer guard. *)
+  (* The reference tag is tested (Constr 0 here): only the ScriptInfo
+     tag test is skipped (gated — the enclosing purpose gate proves it),
+     never the reference's own. *)
+  (* Flat inside-out assembly: each level is one balanced line, so a
+     paren slip points at its own line. Mirrors with_reference exactly:
+     the reference tag (Constr 0) is tested; only the ScriptInfo tag
+     test is skipped (gated). *)
+  let check_idx = when_data_kind idx 3 idx_kind_k idx_is_int success.body in
+  let t_idx =
+    Cps_builder.letcont sp idx_k [ idx ] check_idx
+      (Cps_builder.prim sp C.PHeadList [ v sp ref_t1 ] idx_k)
+  in
+  let check_id = when_data_kind id 4 id_kind_k id_is_bytes t_idx in
+  let t_id =
+    Cps_builder.letcont sp id_k [ id ] check_id
+      (Cps_builder.prim sp C.PHeadList [ v sp ref_fields ] id_k)
+  in
+  let check_t2 = when_null ref_t2 ref_t2_null_k ref_t2_null t_id reject_term in
+  let t_t2 =
+    Cps_builder.letcont sp ref_t2_k [ ref_t2 ] check_t2
+      (Cps_builder.prim sp C.PTailList [ v sp ref_t1 ] ref_t2_k)
+  in
+  let check_t1 =
+    when_null ref_t1 ref_t1_nonempty_k ref_t1_nonempty reject_term t_t2
+  in
+  let t_t1 =
+    Cps_builder.letcont sp ref_t1_k [ ref_t1 ] check_t1
+      (Cps_builder.prim sp C.PTailList [ v sp ref_fields ] ref_t1_k)
+  in
+  let check_fields =
+    when_null ref_fields ref_nonempty_k ref_nonempty reject_term t_t1
+  in
+  let t_fields =
+    Cps_builder.letcont sp ref_fields_k [ ref_fields ] check_fields
+      (Cps_builder.prim sp C.PSndPair [ v sp ref_pair ] ref_fields_k)
+  in
+  let check_tag_eq =
+    Cps_builder.if_ sp (v sp ref_tag_eq) t_fields reject_term
+  in
+  let t_tag_eq =
+    Cps_builder.letcont sp ref_tag_eq_k [ ref_tag_eq ] check_tag_eq
+      (Cps_builder.prim sp C.PEq
+         [ v sp ref_tag; Cps_builder.int sp 0 ] ref_tag_eq_k)
+  in
+  let t_tag =
+    Cps_builder.letcont sp ref_tag_k [ ref_tag ] t_tag_eq
+      (Cps_builder.prim sp C.PFstPair [ v sp ref_pair ] ref_tag_k)
+  in
+  let ref_ok =
+    Cps_builder.letcont sp ref_pair_k [ ref_pair ] t_tag
+      (Cps_builder.prim sp C.PUnConstrData [ v sp ref ] ref_pair_k)
+  in
+  let ref_head =
+    when_data_kind ref 0 ref_kind_k ref_is_constr ref_ok
+  in
+  let si_fields_body =
+    Cps_builder.letcont sp si_fields_k [ si_fields ]
+      (Cps_builder.letcont sp ref_k [ ref ] ref_head
+         (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] ref_k))
+      (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_fields_k)
+  in
+  let si_body =
+    Cps_builder.letcont sp si_pair_k [ si_pair ] si_fields_body
+      (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_pair_k)
+  in
+  let si_head =
+    Cps_builder.letcont sp si_k [ si ] si_body
+      (Cps_builder.prim sp C.PHeadList [ v sp t2 ] si_k)
+  in
+  let t2_body =
+    Cps_builder.letcont sp t2_k [ t2 ] si_head
+      (Cps_builder.prim sp C.PTailList [ v sp t1 ] t2_k)
+  in
+  let t1_body =
+    Cps_builder.letcont sp t1_k [ t1 ] t2_body
+      (Cps_builder.prim sp C.PTailList [ v sp fields ] t1_k)
+  in
+  let fields_body =
+    Cps_builder.letcont sp fields_k [ fields ] t1_body
+      (Cps_builder.prim sp C.PSndPair [ v sp ctx_pair ] fields_k)
+  in
+  let body =
+    Cps_builder.letcont sp ctx_pair_k [ ctx_pair ] fields_body
+      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] ctx_pair_k)
+  in
+  Ok (finish b body)
+
 (** {1 Comparing bound values}
 
     Three lanes reported the same gap from three angles. The projections bind
