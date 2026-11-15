@@ -3536,3 +3536,28 @@ which only refuses case-variant references. A case-variant reference
 after the loop is now a located CBL-84 naming the binder on both
 routes. Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
 and `pv3_undecl_after_exact.*`. Do not change here.
+
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
+
+An exact-spelled undeclared `VARYING` counter read in a performed
+paragraph refuses located at budget-0 when no `MAIN` write provides
+the name (`QQ is not declared in this scope; QQ (declared at ...)
+does not reach this use`), while the default route compiles it with
+value 1. The refusal is fail-located rather than a backend
+`BE-CPS-WF` crash, and an exact spelling is never framed as a
+misspelling of itself — but the program should compile on both
+routes. Binding it needs codegen threading of the implicit counter
+into the shared function (parameters/results), which this round
+does not attempt. Probes:
+`T/namecase/review-r14/probes/b2x-plain-read.cbl`,
+`b2-search-all-exact.cbl` (MAIN variant compiles),
+`b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
+
+### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (open, pre-existing)
+
+`CALL nothing` (undeclared, any case) still dies with
+`[BE-CPS-WF] Free variable in CPS (compiler bug): nothing` on BASE
+and HEAD alike. Pre-existing, outside the lane's 2026-11-11 brief
+("a name nothing declares keeps today's diagnostic"). A crash class:
+route to a located refusal in a follow-up. Probe:
+`T/namecase/review-r14/probes/c6-undeclared-lower.cbl`.

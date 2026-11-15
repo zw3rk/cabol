@@ -781,6 +781,25 @@ bind "declared at" is the `EVALUATE` statement (the parser drops
 binder spans today); a paragraph
 refusal sits at the target name in every `PERFORM` form.
 
+Which write is named: the "declared at" is the installation that
+reaches the use on the definite path — a write overwritten on every
+path is never named, so a stale caller or pre-loop write loses to
+the callee or loop-body write that overwrites it. Where two
+installations genuinely may reach (an unknown branch, a test-before
+loop, a runtime `n TIMES` count), the diagnostic names the
+deterministic textually-last one; the choice can differ between the
+default (pasted) and shared routes, and a shared paragraph and its
+pasted twin can report different token pairs for the same program
+(first error in lowering order wins per route). An `IF` with a
+literal condition folds (a dead arm never binds); `EVALUATE`
+literal arms do not. Programs that mix spellings and compiled
+before (including a mixed-case `SEARCH VARYING` program) now
+refuse — that flip is the intended 2026-11-11 behaviour. An
+exact-spelled reference is never refused as a misspelling of
+itself: when its same-spelled declaration does not reach the use
+on the shared route, the diagnostic says so without a "did you
+mean" suggestion.
+
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
 
 On the Cardano target, a `MOVE` of a `USAGE DATA` value — a scalar or
