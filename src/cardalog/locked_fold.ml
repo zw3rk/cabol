@@ -667,10 +667,11 @@ let encode_seen_key scope (span : Builder.span) rep term k =
   | RBytes -> with_prim scope span C.PBData [ term ] k
   | RData -> k term
 
-(* Run [count] unless [key_data] is already in the seen-set [seen_in]
-   (a Data list), in which case run [skip]: equal full keys under fixed
-   outer bindings are equal bindings, counted once. *)
-let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
+(* Run [count] unless the seen-set [seen_in] (a Data list) already holds
+   the key, in which case run [skip]: [test] decides membership of one
+   element. Equal full keys under fixed outer bindings are equal
+   bindings, counted once. *)
+let skip_seen_by scope (span : Builder.span) seen_in ~test ~skip ~count =
   let loop = fresh scope "seen_loop" in
   let self = fresh scope "seen_self" in
   let rest = fresh scope "seen_rest" in
@@ -679,7 +680,7 @@ let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span rest ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span rest ] (fun tail ->
-                  with_prim scope span C.PEqualsData [ head; key_data ] (fun same ->
+                  test head (fun same ->
                       Ok
                         (Builder.if_ span same skip
                            (Builder.app span (C.TVar self) [ tail ])))))
@@ -690,6 +691,13 @@ let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
     (Builder.let_ span loop
        (fix_app span (lambda self (lambda rest body)))
        (Builder.app span (Builder.var span loop) [ seen_in ]))
+
+(* The legacy membership test: [equalsData] over the whole key. *)
+let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
+  skip_seen_by scope span seen_in
+    ~test:(fun head k ->
+      with_prim scope span C.PEqualsData [ head; key_data ] k)
+    ~skip ~count
 
 (* The `list_member` builtin in a fold row. *)
 let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
@@ -816,6 +824,19 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
       in
       if_eq scope span key_rep key_value key_term ~then_ ~else_:seen_in)
 
+(* One Key_derived leaf's key shape, classified at compile time from the
+   post-body bindings. Single-scalar heads compare raw (typed
+   [equalsByteString]/[equalsInteger] over a BData/IData element);
+   multi-scalar heads compare field by field with early exit
+   (the measured [blake2b_256] of [serialiseData] alternative lost:
+   per-derivation hashing cost plus backend inlining of the digest
+   into the membership loop); anything with a Data field keeps the
+   legacy [equalsData] key. *)
+type derived_shape =
+  | SH_single of rep * C.term
+  | SH_fields of (rep * C.term) list
+  | SH_data
+
 (* Encode one call actual under the post-body bindings as Data for the
    head-projection tuple. Returns None when the actual is a variable
    the clause never bound: that path keeps per-path counting. *)
@@ -864,6 +885,177 @@ and encode_actuals_key scope (span : Builder.span) (loc : Syntax.span) bound
         [ Builder.integer span Z.zero; field_list ]
         (fun key -> k (Some key)))
     actuals
+
+(* {1 Typed Key_derived membership (lane 94 r9: F10)} *)
+
+(* Resolve one call actual to its unwrapped (rep, term) for the
+   head-projection key. Returns None when the actual is a variable the
+   clause never bound (that path keeps per-path counting). *)
+and resolve_key_field scope (span : Builder.span) (loc : Syntax.span) bound
+    (actual : T.call_arg) =
+  match actual with
+  | T.A_var name -> (
+      match resolve_binding bound name with
+      | None -> Ok None
+      | Some resolved -> Ok (Some resolved))
+  | T.A_int _ | T.A_string _ | T.A_pkh _ -> (
+      match term_of_literal scope span loc actual with
+      | Ok resolved -> Ok (Some resolved)
+      | Error _ as error -> error)
+  | T.A_atom value ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
+
+(* Resolve every call actual; None when any actual stays unbound. *)
+and resolve_key_fields scope span loc bound actuals =
+  let rec loop acc = function
+    | [] -> Ok (Some (List.rev acc))
+    | actual :: rest -> (
+        match resolve_key_field scope span loc bound actual with
+        | Error _ as error -> error
+        | Ok None -> Ok None
+        | Ok (Some field) -> loop (field :: acc) rest)
+  in
+  loop [] actuals
+
+(* Classify resolved head fields: one scalar field compares raw, several
+   scalar fields compare field by field, anything else keeps the legacy
+   key. *)
+and classify_key_fields fields =
+  let is_scalar (rep, _) =
+    match rep with RBytes | RInt -> true | RData -> false
+  in
+  match fields with
+  | [ (rep, raw) ] -> (
+      match rep with RBytes | RInt -> SH_single (rep, raw) | RData -> SH_data)
+  | _ when fields <> [] && List.for_all is_scalar fields -> SH_fields fields
+  | _ -> SH_data
+
+and eq_op = function
+  | RBytes -> C.PEqualsByteString
+  | RInt -> C.PEq
+  | RData -> C.PEqualsData
+
+(* Wrap resolved raw terms as Data, preserving order. *)
+and wrap_key_datas scope (span : Builder.span) fields k =
+  match fields with
+  | [] -> with_prim scope span C.PMkNilData [ Builder.unit span ] k
+  | (rep, raw) :: rest ->
+      encode_seen_key scope span rep raw (fun data ->
+          wrap_key_datas scope span rest (fun rest_data ->
+              with_prim scope span C.PMkCons [ data; rest_data ] k))
+
+(* The Constr(0, fields) head key, built once per derivation. *)
+and constr_key scope span fields k =
+  wrap_key_datas scope span fields (fun field_list ->
+      with_prim scope span C.PConstrData
+        [ Builder.integer span Z.zero; field_list ]
+        k)
+
+(* Test one Data element holding a raw scalar against [raw]. *)
+and test_single scope (span : Builder.span) rep raw head k =
+  decode_unchecked scope span rep head (fun value ->
+      with_prim scope span (eq_op rep) [ value; raw ] k)
+
+(* Test one Constr(0, fields) element field by field with early exit,
+   denoting the membership boolean. Every element of one seen-set is
+   statically Constr 0, so only the field list is walked. *)
+and test_fields scope (span : Builder.span) fields fields_data =
+  match fields with
+  | [] -> Ok (Builder.bool span true)
+  | [ (rep, raw) ] ->
+      with_prim scope span C.PHeadList [ fields_data ] (fun field_data ->
+          decode_unchecked scope span rep field_data (fun value ->
+              with_prim scope span (eq_op rep) [ value; raw ] (fun same ->
+                  Ok same)))
+  | (rep, raw) :: rest ->
+      with_prim scope span C.PHeadList [ fields_data ] (fun field_data ->
+          with_prim scope span C.PTailList [ fields_data ] (fun rest_data ->
+              decode_unchecked scope span rep field_data (fun value ->
+                  with_prim scope span (eq_op rep) [ value; raw ]
+                    (fun same ->
+                      let* yes = test_fields scope span rest rest_data in
+                      Ok (Builder.if_ span same yes (Builder.bool span false))))))
+
+(* Membership test of one sum element: the value field rides in the
+   element for [sum_keys] but only the head material decides (B3
+   per-binding: equal heads are equal bindings, so the value is
+   determined and needs no compare). *)
+and test_sum_head scope (span : Builder.span) test_head elem k =
+  with_prim scope span C.PUnConstrData [ elem ] (fun pair ->
+      with_prim scope span C.PSndPair [ pair ] (fun fields ->
+          with_prim scope span C.PHeadList [ fields ] (fun _value ->
+              with_prim scope span C.PTailList [ fields ] (fun rest ->
+                  with_prim scope span C.PHeadList [ rest ] (fun headmat ->
+                      test_head headmat k)))))
+
+(* Count one derivation under a single-scalar head: cons the wrapped raw
+   value unless it is already seen. *)
+and count_single scope span rep raw seen =
+  encode_seen_key scope span rep raw (fun elem ->
+      with_prim scope span C.PMkCons [ elem; seen ] (fun consed ->
+          skip_seen_by scope span seen
+            ~test:(test_single scope span rep raw)
+            ~skip:seen ~count:consed))
+
+(* Count one derivation under a multi-scalar head compared field by
+   field. *)
+and count_fields scope span fields seen =
+  constr_key scope span fields (fun headkey ->
+      with_prim scope span C.PMkCons [ headkey; seen ] (fun consed ->
+          skip_seen_by scope span seen
+            ~test:(fun head k ->
+              with_prim scope span C.PUnConstrData [ head ] (fun pair ->
+                  with_prim scope span C.PSndPair [ pair ] (fun field_list ->
+                      let* same = test_fields scope span fields field_list in
+                      k same)))
+            ~skip:seen ~count:consed))
+
+(* Sum one derivation under a single-scalar head: cons
+   Constr(sum_tag, [value; headmat]) unless the head is seen. *)
+and sum_single scope span rep raw value_data seen =
+  encode_seen_key scope span rep raw (fun headmat ->
+      with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
+          with_prim scope span C.PMkCons [ headmat; nil ] (fun tail ->
+              with_prim scope span C.PMkCons [ value_data; tail ] (fun fields ->
+                  with_prim scope span C.PConstrData
+                    [ Builder.integer span sum_key_tag; fields ]
+                    (fun key ->
+                      with_prim scope span C.PMkCons [ key; seen ]
+                        (fun consed ->
+                          skip_seen_by scope span seen
+                            ~test:
+                              (test_sum_head scope span
+                                 (test_single scope span rep raw))
+                            ~skip:seen ~count:consed))))))
+
+(* Sum one derivation under a multi-scalar head compared field by
+   field. *)
+and sum_fields scope span fields value_data seen =
+  constr_key scope span fields (fun headmat ->
+      with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
+          with_prim scope span C.PMkCons [ headmat; nil ] (fun tail ->
+              with_prim scope span C.PMkCons [ value_data; tail ] (fun fields' ->
+                  with_prim scope span C.PConstrData
+                    [ Builder.integer span sum_key_tag; fields' ]
+                    (fun key ->
+                      with_prim scope span C.PMkCons [ key; seen ]
+                        (fun consed ->
+                          skip_seen_by scope span seen
+                            ~test:
+                              (test_sum_head scope span (fun head k ->
+                                   with_prim scope span C.PUnConstrData
+                                     [ head ]
+                                     (fun pair ->
+                                       with_prim scope span C.PSndPair
+                                         [ pair ]
+                                         (fun field_list ->
+                                           let* same =
+                                             test_fields scope span fields
+                                               field_list
+                                           in
+                                           k same))))
+                            ~skip:seen ~count:consed))))))
 
 (* Finish one Data list fold: count the seen-set elements. *)
 and count_length scope (span : Builder.span) seen k =
@@ -1307,22 +1499,33 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
         | Key_derived -> drop_entry_consts entry_bound actuals
         | _ -> actuals
       in
-      encode_actuals_key scope span loc bound1 actuals (function
-        | None ->
-            with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
-                with_prim scope span C.PMkNilData [ Builder.unit span ]
-                  (fun nil ->
-                    with_prim scope span C.PMkCons [ rowkey_data; nil ]
-                      (fun fields ->
-                        with_prim scope span C.PConstrData
-                          [ Builder.integer span unbound_key_tag; fields ]
-                          cons_key)))
-        | Some headkey -> (
-            match key with
-            | Key_derived ->
-                with_prim scope span C.PMkCons [ headkey; seen ] (fun consed ->
-                    skip_seen_key scope span headkey seen ~skip:seen
-                      ~count:consed)
+      let* shape =
+        match key with
+        | Key_derived -> (
+            match resolve_key_fields scope span loc bound1 actuals with
+            | Error _ as error -> error
+            | Ok None -> Ok None
+            | Ok (Some fields) -> Ok (Some (classify_key_fields fields)))
+        | _ -> Ok None
+      in
+      let legacy () =
+        encode_actuals_key scope span loc bound1 actuals (function
+          | None ->
+              with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
+                  with_prim scope span C.PMkNilData [ Builder.unit span ]
+                    (fun nil ->
+                      with_prim scope span C.PMkCons [ rowkey_data; nil ]
+                        (fun fields ->
+                          with_prim scope span C.PConstrData
+                            [ Builder.integer span unbound_key_tag; fields ]
+                            cons_key)))
+          | Some headkey -> (
+              match key with
+              | Key_derived ->
+                  with_prim scope span C.PMkCons [ headkey; seen ]
+                    (fun consed ->
+                      skip_seen_key scope span headkey seen ~skip:seen
+                        ~count:consed)
             | Key_direct ->
                 with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
                     with_prim scope span C.PMkCons [ rowkey_data; seen ]
@@ -1330,6 +1533,11 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                         skip_seen_key scope span rowkey_data seen ~skip:seen
                           ~count:consed))
             | Key_marker -> cons_key headkey))
+      in
+      match shape with
+      | None | Some SH_data -> legacy ()
+      | Some (SH_single (rep, raw)) -> count_single scope span rep raw seen
+      | Some (SH_fields fields) -> count_fields scope span fields seen
 
 (* Sum one complete derivation: cons its key (value plus identity)
    unless it is already seen, so the total sums the value of each
@@ -1363,34 +1571,44 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
         | Key_derived -> drop_entry_consts entry_bound actuals
         | _ -> actuals
       in
-      encode_actuals_key scope span loc bound1 actuals (function
-        | None ->
-            with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
-                with_prim scope span C.PMkNilData [ Builder.unit span ]
-                  (fun nil ->
-                    with_prim scope span C.PMkCons [ rowkey_data; nil ]
-                      (fun tail ->
-                        with_prim scope span C.PMkCons [ value_data; tail ]
-                          (fun fields ->
-                            with_prim scope span C.PConstrData
-                              [ Builder.integer span unbound_key_tag; fields ]
-                              cons_key))))
-        | Some headkey -> (
-            match key with
-            | Key_derived ->
-                with_prim scope span C.PMkNilData [ Builder.unit span ]
-                  (fun nil ->
-                    with_prim scope span C.PMkCons [ headkey; nil ]
-                      (fun tail ->
-                        with_prim scope span C.PMkCons [ value_data; tail ]
-                          (fun fields ->
-                            with_prim scope span C.PConstrData
-                              [ Builder.integer span sum_key_tag; fields ]
-                              (fun key ->
-                                with_prim scope span C.PMkCons [ key; seen ]
-                                  (fun consed ->
-                                    skip_seen_key scope span key seen
-                                      ~skip:seen ~count:consed)))))
+      let* shape =
+        match key with
+        | Key_derived -> (
+            match resolve_key_fields scope span loc bound1 actuals with
+            | Error _ as error -> error
+            | Ok None -> Ok None
+            | Ok (Some fields) -> Ok (Some (classify_key_fields fields)))
+        | _ -> Ok None
+      in
+      let legacy () =
+        encode_actuals_key scope span loc bound1 actuals (function
+          | None ->
+              with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
+                  with_prim scope span C.PMkNilData [ Builder.unit span ]
+                    (fun nil ->
+                      with_prim scope span C.PMkCons [ rowkey_data; nil ]
+                        (fun tail ->
+                          with_prim scope span C.PMkCons [ value_data; tail ]
+                            (fun fields ->
+                              with_prim scope span C.PConstrData
+                                [ Builder.integer span unbound_key_tag; fields ]
+                                cons_key))))
+          | Some headkey -> (
+              match key with
+              | Key_derived ->
+                  with_prim scope span C.PMkNilData [ Builder.unit span ]
+                    (fun nil ->
+                      with_prim scope span C.PMkCons [ headkey; nil ]
+                        (fun tail ->
+                          with_prim scope span C.PMkCons [ value_data; tail ]
+                            (fun fields ->
+                              with_prim scope span C.PConstrData
+                                [ Builder.integer span sum_key_tag; fields ]
+                                (fun key ->
+                                  with_prim scope span C.PMkCons [ key; seen ]
+                                    (fun consed ->
+                                      skip_seen_key scope span key seen
+                                        ~skip:seen ~count:consed)))))
             | Key_direct ->
                 with_prim scope span C.PListData [ rowkey ]
                   (fun rowkey_data ->
@@ -1408,6 +1626,13 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                                         skip_seen_key scope span key seen
                                           ~skip:seen ~count:consed))))))
             | Key_marker -> cons_key headkey))
+      in
+      match shape with
+      | None | Some SH_data -> legacy ()
+      | Some (SH_single (rep, raw)) ->
+          sum_single scope span rep raw value_data seen
+      | Some (SH_fields fields) ->
+          sum_fields scope span fields value_data seen
 
 (* {1 Direct ledger walks take no dedup path} *)
 
