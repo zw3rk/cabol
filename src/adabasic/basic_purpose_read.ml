@@ -1061,32 +1061,129 @@ let is_signed_by_requirement (statement : Core.statement) =
    compile refuses it ([Adabasic_canonical_cli] structural
    [unsupported_at]: the first body statement, ABAS-E2401) — under every
    validator name, not just the catalog names the factory hint matches.
-   The single-leg IN-membership body keeps passing: it is the pinned
+   Legs that lean on live evaluation-only spellings keep the residual
+   check-pass split: a bare policy input or the constant TRUE in the
+   inlined leg (the pinned Boolean-param, typed-condition and
+   lovelace-nominal evaluation coverage), or a function call anywhere in
+   the SOURCE legs — calls inline away before this check runs, so the
+   inlined shape alone cannot see them ([original_body_has_call] below;
+   the pinned enum-call and forward-call coverage). The single-leg
+   IN-membership body keeps passing too: it is the pinned
    list-membership test spelling (test_structured_eval_in,
    test_max9_structured_does_not_die), evaluated live by [Basic_eval].
    Bodies with Bind/IF/FOR_EACH/WITH/MATCH stay a documented residual
    split (DEBT-ABAS-LD-A2-RESIDUAL row 6), as do REQUIRE-only bodies
    with a non-ACCEPT terminal. *)
-let is_require_statement (statement : Core.statement) =
-  match statement.Core.node with
-  | Core.Require _ -> true
-  | _ -> false
+(* Total over [Core.expr_node] on purpose: the compiler rejects a
+   non-exhaustive match, so a new expression form forces this predicate
+   to classify it instead of silently falling through. *)
+let rec expression_has_call (expression : Core.expr) =
+  let both left right = expression_has_call left || expression_has_call right in
+  match expression.Core.node with
+  | Core.Call _ -> true
+  | Core.Parenthesized inner -> expression_has_call inner
+  | Core.Unary (_, inner) -> expression_has_call inner
+  | Core.Binary (_, left, right) -> both left right
+  | Core.Field_projection (inner, _) -> expression_has_call inner
+  | Core.Signer_present { signers; signer } -> both signers signer
+  | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+      both validity_lower deadline
+  | Core.Output_paid_to { output; beneficiary } -> both output beneficiary
+  | Core.Transaction_signed_by { signer } -> expression_has_call signer
+  | Core.Transaction_redeemer_message { message } ->
+      expression_has_call message
+  | Core.Transaction_authority_spent { tx_id; index } -> both tx_id index
+  | Core.Transaction_validity_starts_at_or_after { deadline }
+  | Core.Transaction_validity_starts_after { deadline } ->
+      expression_has_call deadline
+  | Core.Validity_ends_at_or_before { bound }
+  | Core.Validity_ends_before { bound }
+  | Core.Reward_withdrawn_at_least { bound }
+  | Core.Proposal_deposit_at_least { bound } ->
+      expression_has_call bound
+  | Core.Cert_at_index { index } -> expression_has_call index
+  | Core.Cert_credential_is { credential }
+  | Core.Voter_credential_is { credential }
+  | Core.Reward_credential_eq { credential }
+  | Core.Own_script_credential_eq { credential } ->
+      expression_has_call credential
+  | Core.Reward_pays_to_key { key } -> expression_has_call key
+  | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+      both beneficiary minimum
+  | Core.Sha2_256_equals { preimage; digest } -> both preimage digest
+  | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+      expression_has_call beneficiary || expression_has_call policy
+      || expression_has_call name || expression_has_call bound
+  | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+      expression_has_call beneficiary || expression_has_call policy
+      || expression_has_call name
+  | Core.Inputs_pay_asset_at_least { policy; name; bound }
+  | Core.Mints_asset_at_least { policy; name; bound }
+  | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+      expression_has_call policy || expression_has_call name
+      || expression_has_call bound
+  | Core.Mints_asset_exactly { policy; name; quantity } ->
+      expression_has_call policy || expression_has_call name
+      || expression_has_call quantity
+  | Core.Output_paid_any_asset_own_script { policy; name } ->
+      both policy name
+  | Core.Mints_own_asset_at_least { name; bound } -> both name bound
+  | Core.Mints_own_asset_present { name } -> expression_has_call name
+  | Core.Mints_own_assets_exactly { count } -> expression_has_call count
+  | Core.Continuation_datum_int_at_least { party; bound; _ } ->
+      both party bound
+  | Core.Continuation_datum_bytes_equal { party; own; _ } -> both party own
+  | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
+  | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+  | Core.Transaction_mints_exactly_one | Core.Context_validity_end
+  | Core.Context_signers | Core.Context_validity_start
+  | Core.Redeemer_constr_tag | Core.Redeemer_int | Core.Redeemer_time
+  | Core.Redeemer_key | Core.Script_ref | Core.Script_ref_id
+  | Core.Script_policy | Core.Reward_withdrawn_present
+  | Core.Voter_is_committee | Core.Voter_is_drep | Core.Voter_is_stake_pool
+  | Core.Proposal_action_is _ | Core.Transaction_outputs _ ->
+      false
 
-let is_signer_present_leg (statement : Core.statement) =
-  match statement.Core.node with
-  | Core.Require expression -> (
-      match (strip_parens expression).Core.node with
-      | Core.Signer_present _ -> true
+let is_eval_only_leg (expression : Core.expr) =
+  match (strip_parens expression).Core.node with
+  | Core.Name _ | Core.Bool _ -> true
+  | _ -> expression_has_call expression
+
+(* Function calls are inlined away before this check runs (and before
+   the compile chain sees the body), so a legs-shaped INLINED body can
+   come from call-bearing source legs. A call anywhere in the ORIGINAL
+   top-level REQUIREs keeps the residual split: the source spelling
+   leans on function evaluation (the pinned enum-call and forward-call
+   coverage). Inlining preserves the statement spine, so consulting the
+   original body here is aligned with the inlined shape above. *)
+let original_body_has_call (body : Core.statement list) =
+  List.exists
+    (fun (statement : Core.statement) ->
+      match statement.Core.node with
+      | Core.Require expression -> expression_has_call expression
       | _ -> false)
-  | _ -> false
+    body
 
 let legs_shaped_refusal (body : Core.statement list) =
   match List.rev body with
   | { Core.node = Core.Accept; _ } :: requires ->
-      requires <> []
-      && List.for_all is_require_statement requires
-      && (List.length requires >= 2
-          || not (is_signer_present_leg (List.hd requires)))
+      let legs =
+        List.filter_map
+          (fun (statement : Core.statement) ->
+            match statement.Core.node with
+            | Core.Require expression -> Some expression
+            | _ -> None)
+          requires
+      in
+      List.length legs = List.length requires && legs <> []
+      && List.for_all
+           (fun expression -> not (is_eval_only_leg expression))
+           legs
+      && (List.length legs >= 2
+          || not
+               (match (strip_parens (List.hd legs)).Core.node with
+               | Core.Signer_present _ -> true
+               | _ -> false))
   | _ -> false
 
 let is_literal_int_equality_guard (statement : Core.statement) =
@@ -1524,12 +1621,19 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                          when is_signed_by_requirement require
                               && is_literal_int_equality_guard guard ->
                            fail require.Core.span unlowered_body_message
-                       | first :: _ when legs_shaped_refusal inlined.Core.body ->
+                       | first :: _
+                         when legs_shaped_refusal inlined.Core.body
+                              && not
+                                   (original_body_has_call
+                                      validator.Core.body) ->
                            (* Lane 98 (Fable r3 N3): unowned legs-shaped
                               bodies refuse under every name (the catalog
                               hint above already owns its names); the span
                               is the first leg, where bare compile refuses
-                              them too, so check == compile holds. *)
+                              them too, so check == compile holds. Bodies
+                              whose source legs call functions keep passing:
+                              inlining erases the calls, but the spelling
+                              leans on live evaluation. *)
                            fail first.Core.span unlowered_body_message
                        | _ -> ()
                  else if

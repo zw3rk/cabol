@@ -1136,17 +1136,17 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    semantics. USAGE.md, `examples/adabasic/README.md` and
    `lode/STATE.md` therefore scope the check==compile guarantee to the
    factory-hint, row-5 and (lane l98) legs-shaped bodies.
-   **CLOSED by lane l98 (Fable r3 N3, 2026-11-15):** bare `check` now
-   refuses every unowned legs-shaped body — REQUIRE legs only before a
-   terminal `ACCEPT`, except a lone `IN`-membership leg — with the
-   compile code/text at the first leg, under every validator name:
-   `PARAMETER X AS Integer` + `REQUIRE X > 1` + `ACCEPT`;
-   `PARAMETER K AS PaymentKeyHash` + two `TRANSACTION_SIGNED_BY(K)` +
-   `ACCEPT` (review-r1 `probe/head/v-*.abas` legs-shaped rows); the
-   FC03 triple-signer body; the FC01 Signers-TYPE body (Fable r3 review
-   N3: check-pass under non-catalog names, compile-refuse under every
-   name). Name-verdicts uniform and check==compile on all 18x8 q2
-   matrix cells (`T/l98-adabasic/probe/matrix.json`). The catalog-name
+   **CLOSED by lane l98 (Fable r3 N3, 2026-11-15):** bare `check`
+   now refuses unowned legs-shaped bodies — REQUIRE legs only before a
+   terminal `ACCEPT` — with the compile code/text at the first leg,
+   under every validator name: `PARAMETER X AS Integer` +
+   `REQUIRE X > 1` + `ACCEPT`; `PARAMETER K AS PaymentKeyHash` + two
+   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1
+   `probe/head/v-*.abas` legs-shaped rows); the FC03 triple-signer
+   body; the FC01 Signers-TYPE body (Fable r3 review N3: check-pass
+   under non-catalog names, compile-refuse under every name).
+   Name-verdicts uniform and check==compile on all 18x8 q2 matrix
+   cells (`T/l98-adabasic/probe/matrix.json`). The catalog-name
    dependence is gone: the hint text still appears only where the
    envelope admits a catalog name, exactly as `compile` emits it.
    **Still open (all check 0 while bare compile refuses
@@ -1160,7 +1160,14 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
    `test_structured_let_if_else_reject`); lone `IN`-membership legs
    (pinned by `test_structured_eval_in` /
-   `test_max9_structured_does_not_die`); `REQUIRE`-only bodies with a
+   `test_max9_structured_does_not_die`); legs over live
+   evaluation-only spellings — a function call in the source legs
+   (`test_checked_enum_calls_and_select_flow`,
+   `test_abas_id_06_a3c_forward_calls_and_nominal_types`; calls inline
+   away before the check, so the inlined legs look factory-shaped), a
+   bare policy input (`test_require_and_exact_injection`), or the
+   constant `TRUE` (`test_abas_id_04_typed_conditions_and_comparisons`,
+   `test_lovelace_is_nominal`); `REQUIRE`-only bodies with a
    non-`ACCEPT` terminal (`REQUIRE X = 1` + `REJECT`).
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
