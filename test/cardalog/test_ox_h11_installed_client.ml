@@ -349,7 +349,15 @@ let baseline_interfaces =
        mint_policy_assets table / mint_policy_asset_count registry field.
        Assertion strength unchanged (the same exact-digest pin); the
        source-file md5 equals the installed-interface md5. *)
-    ("cardano_relations.mli", "7ffb395b06cedd91f2e56aaf62614206");
+    (* L97 (2026-11-15) lane 97: re-pinned for the "every output counts"
+       comment update — the tx_output parity note now states per-output-index
+       rows instead of Set semantics. Comment-only: no val or type changed.
+       Assertion strength unchanged (the same exact-digest pin). Digest
+       derived through this test's own pipeline: fresh `dune build @install`,
+       md5 of the installed
+       _build/install/default/lib/cabol/cardalog/cardano_relations.mli,
+       which equals the source src/cardalog/cardano_relations.mli. *)
+    ("cardano_relations.mli", "55b65c852ceb8c623728f79d9e36bdc6");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler

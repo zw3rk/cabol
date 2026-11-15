@@ -345,7 +345,7 @@ let test_output_pays_asset _ =
     (eval arts script_addr_ctx)
 
 (* ------------------------------------------------------------------ *)
-(* 3. AssetPaidToAtLeast — distinct-output sum with dedup              *)
+(* 3. AssetPaidToAtLeast — every-output sum (lane 97: no dedup)        *)
 (* ------------------------------------------------------------------ *)
 
 let test_asset_paid_to_at_least _ =
@@ -384,17 +384,17 @@ let test_asset_paid_to_at_least _ =
       (base_ctx ())
   in
   assert_failure_outcome ~msg:"3+4 to the party < 10" (eval arts ctx_three);
-  (* Dedup: two byte-identical TxOuts count ONCE (Set semantics, the
-     backend's documented rule for the same-class lovelace walk). *)
+  (* Lane 97: two byte-identical TxOuts BOTH count (6 + 6 = 12 ≥ 10) —
+     the ledger's outputs form a list, not a set. *)
   let identical = txout out_addr0 6 in
   let ctx_dup = set_outputs (U.DataList [ identical; identical ]) (base_ctx ()) in
-  assert_failure_outcome ~msg:"identical outputs dedup: 6 not 12"
+  assert_unit ~msg:"identical outputs sum: 6 + 6 = 12 >= 10"
     (eval arts ctx_dup);
   let src6 =
     shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 6);\n"
   in
   let arts6 = compile_ok ~msg:"asset-paid bound 6" src6 in
-  assert_unit ~msg:"dedup 6 >= 6" (eval arts6 ctx_dup);
+  assert_unit ~msg:"sum 12 >= 6" (eval arts6 ctx_dup);
   (* Datum-bound bound: Datum.minimum drives the comparison. *)
   let src_datum =
     shell1
@@ -893,7 +893,7 @@ let suite =
          "parse positive (5 forms, 2 shells, operand spellings)"
          >:: test_parse_positive;
          "OutputPaysAssetAtLeast existence semantics" >:: test_output_pays_asset;
-         "AssetPaidToAtLeast distinct-output sum + dedup + datum bound"
+         "AssetPaidToAtLeast every-output sum + datum bound"
          >:: test_asset_paid_to_at_least;
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;

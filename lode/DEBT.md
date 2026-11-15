@@ -3504,3 +3504,32 @@ a regression. Close by re-proving one of the remaining
 `Unknown`-reaching forms `Data` only under a new controller
 ruling; the current rule (proven `Data` at the `MOVE` refuses,
 anything unproven stays silent) is complete.
+
+## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
+
+### DEBT-L97-MATCHES-NAME: the stable "matches" language-row source-map name is gone (open)
+
+**OPEN (recorded lane 97 r2, review r1 item 11 + R2).** The old
+`"matches"` named mapping did not name the filter output: it named the
+byte-identity dedup walk's list parameter, renamed to the language row by
+`label_source_loop` (`src/karda/array_live_impl.ml:31-77`). Lane 97
+removed the dedup walk, so no lambda binder at the matches row qualifies
+for the rename and the Karda FC01 live v3 source map carries no stable
+language-row name there (the filter output remains mapped under the
+generated `paid_filter_matches`, so coordinates are not lost — and the
+absence is pinned by
+`test_repeated_use_order_o0_o1_o2_o3`). Follow-up (production-code
+change, out of lane 97 scope per the work order): extend
+`label_source_loop` to continuation-parameter filter bindings, or give
+the filter continuation parameter a lambda binder, to restore a stable
+language-row name at the matches site.
+
+### DEBT-L97-FC01-GRANULARITY: Karda fc01 tooling granularity downgraded to named-residual-sites (open)
+
+**OPEN (recorded lane 97 r2, review r1 item 8).** Losing the only
+language-row stable name above moved the Karda FC01 flagship tooling
+granularity from `named-language` (name_count 228) to
+`named-residual-sites` (214) on the `-O 1` plan. The re-pinned
+`test_tooling_cli` granularity pin records the downgrade, not an
+improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
+language-row name at the matches site restores the granularity.
