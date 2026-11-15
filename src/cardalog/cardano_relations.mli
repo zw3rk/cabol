@@ -279,10 +279,10 @@ type limitations = {
      zero rows for a non-proposing context — fail-closed, never a
      fabricated proposal). *)
   proposing_boundary_fixture_row_identity : semantic_status;
-  (* [Supported] since the S1 ABI migration: the shared on-chain residual
-     paid-value walk deduplicates byte-identical outputs (a PEqualsData
-     seen-list threaded through the outputs fold), matching this model,
-     which materializes tx_output as a Set. *)
+  (* [Supported] per the 2026-11-14 "every output counts" decision: the
+     shared on-chain residual paid-value walk sums every output, matching
+     this model, which materializes one tx_output row per output index
+     (byte-identical outputs are distinct rows). *)
   tx_output_residual_sum_multiplicity : semantic_status;
   duplicate_rule_derivation_analysis : semantic_status;
   script_context_data_decoding : semantic_status;

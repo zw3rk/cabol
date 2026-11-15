@@ -183,7 +183,12 @@ let test_near_miss_and_absent_fixture_policy _ =
   in
   assert_contains "output absence is named" output_error.R.message "tx_output"
 
-let test_typed_materialization_set_identity _ =
+let test_typed_materialization_ledger_row_identity _ =
+  (* L97 (user decision 2026-11-14, "every output counts"): tx_output admits
+     one row per fixture occurrence — ledger row identity includes the output
+     index, so the repeated (aa, huge) tuple yields two distinct rows (indexes
+     0 and 3) and no duplicate provenance. The row ID carries the fixture
+     index, so per-index rows stay collision-safe. *)
   let huge_positive = Z.of_string "999999999999999999999999999999999999999" in
   let huge_negative = Z.neg huge_positive in
   let analysis =
@@ -196,31 +201,34 @@ let test_typed_materialization_set_identity _ =
   assert_equal Z.one validity.R.source_occurrence_count;
   assert_equal Z.one validity.R.admitted_count;
   let outputs = analysis.R.outputs in
-  assert_equal [ Z.zero; Z.one; Z.of_int 2 ] (indexes outputs);
-  assert_equal [ Z.of_int 3 ] (duplicate_indexes outputs);
+  assert_equal [ Z.zero; Z.one; Z.of_int 2; Z.of_int 3 ] (indexes outputs);
+  assert_equal [] (duplicate_indexes outputs);
+  assert_equal [] outputs.R.duplicates;
   assert_equal (Z.of_int 4) outputs.R.source_occurrence_count;
-  assert_equal (Z.of_int 3) outputs.R.admitted_count;
+  assert_equal (Z.of_int 4) outputs.R.admitted_count;
   assert_equal
     [ [ F.Named { type_name = "payment_key_hash"; atom = "aa" }; F.Integer huge_positive ];
       [ F.Named { type_name = "payment_key_hash"; atom = "aa" }; F.Integer Z.one ];
-      [ F.Named { type_name = "payment_key_hash"; atom = "bb" }; F.Integer huge_positive ] ]
+      [ F.Named { type_name = "payment_key_hash"; atom = "bb" }; F.Integer huge_positive ];
+      [ F.Named { type_name = "payment_key_hash"; atom = "aa" }; F.Integer huge_positive ] ]
     (typed_values outputs);
-  let duplicate = List.hd outputs.R.duplicates in
-  assert_equal (Z.of_int 3) duplicate.R.origin.R.fixture_index;
-  assert_equal (List.hd outputs.R.rows).R.id duplicate.R.retained_row_id;
-  assert_bool "same tuple row ID is collision-safe"
+  assert_bool "per-index row ID is collision-safe"
     (List.length (List.sort_uniq String.compare
                     (List.map (fun (row : R.typed_external_row) -> row.R.id)
-                       outputs.R.rows)) = 3)
+                       outputs.R.rows)) = 4)
 
 let test_raw_bound_and_empty_tables _ =
+  (* L97: the repeated (aa, 1) output is admitted as its own per-index row
+     (index 1), so all three occurrences are rows and no duplicate provenance
+     is recorded; the bound still counts every raw occurrence. *)
   let equality =
     analyze ~bounds:(all_bounds ~maximum:3 [])
       ~outputs:[ (pkh "aa", Z.one); (pkh "aa", Z.one); (pkh "bb", Z.one) ] all_source
   in
   assert_equal (Z.of_int 3) equality.R.outputs.R.finite_bound;
-  assert_equal [ Z.zero; Z.of_int 2 ] (indexes equality.R.outputs);
-  assert_equal [ Z.one ] (duplicate_indexes equality.R.outputs);
+  assert_equal [ Z.zero; Z.one; Z.of_int 2 ] (indexes equality.R.outputs);
+  assert_equal [] (duplicate_indexes equality.R.outputs);
+  assert_equal (Z.of_int 3) equality.R.outputs.R.admitted_count;
   let overflow_source = all_source in
   let overflow =
     expect_error ~bounds:(all_bounds ~maximum:2 [])
@@ -334,34 +342,31 @@ let test_forged_typed_rows_fail_closed _ =
   in
   expect_execute_error { undeclared with R.outputs = analysis.R.outputs }
     "CLOG-E2619";
+  (* L97: tx_output admits one row per fixture occurrence, so both (aa, 1)
+     rows must be present — dropping an occurrence, or swapping two rows'
+     origins, is not the exact per-index materialization of the raw origins
+     and fails closed. *)
   let duplicate_analysis =
     analyze ~outputs:[ (pkh "aa", Z.one); (pkh "aa", Z.one) ] all_source
   in
-  let retained, duplicate =
-    match duplicate_analysis.R.outputs.R.rows,
-          duplicate_analysis.R.outputs.R.duplicates with
-    | [ retained ], [ duplicate ] -> retained, duplicate
-    | _ -> assert_failure "missing exact output duplicate evidence"
+  let first, second =
+    match duplicate_analysis.R.outputs.R.rows with
+    | [ first; second ] -> first, second
+    | _ -> assert_failure "missing both per-index output rows"
   in
-  let retained_origin =
-    { retained.R.origin with R.fixture_index = Z.one }
-  in
-  let retained =
-    { retained with
-      R.origin = retained_origin;
-      id =
-        Printf.sprintf "external:tx_output:index=1:tuple=%s"
-          (F.string_of_tuple retained.R.values) }
-  in
-  let duplicate =
-    { R.origin = { duplicate.R.origin with R.fixture_index = Z.zero };
-      retained_row_id = retained.R.id }
-  in
+  assert_equal [] duplicate_analysis.R.outputs.R.duplicates;
+  assert_equal (Z.of_int 2) duplicate_analysis.R.outputs.R.admitted_count;
+  expect_execute_error
+    { duplicate_analysis with
+      R.outputs = { duplicate_analysis.R.outputs with R.rows = [ first ] } }
+    "CLOG-E2619";
   expect_execute_error
     { duplicate_analysis with
       R.outputs =
         { duplicate_analysis.R.outputs with
-          rows = [ retained ]; duplicates = [ duplicate ] } }
+          rows =
+            [ { first with R.origin = second.R.origin };
+              { second with R.origin = first.R.origin } ] } }
     "CLOG-E2619"
 
 let test_explain_is_deterministic_and_honest _ =
@@ -371,18 +376,21 @@ let test_explain_is_deterministic_and_honest _ =
   in
   let first = R.explain analysis in
   assert_equal first (R.explain analysis);
+  (* L97: both per-index output rows are explained (fixture_index=0 and
+     fixture_index=1), source_occurrences=2 are both admitted, and no
+     duplicate section is printed for per-index rows. *)
   List.iter
     (fun fragment ->
       assert_bool ("explain contains " ^ fragment)
         (try ignore (Str.search_forward (Str.regexp_string fragment) first 0); true
          with Not_found -> false))
-    [ "tx_validity_lower"; "tx_output"; "fixture_index=0"; "source_occurrences=2";
-      "admitted=1"; "Sum aggregation Deferred"; "live ScriptContext decoding Deferred";
-      "residual/UPLC lowering Deferred"; "CLI/query support Deferred";
-      "cost accounting Deferred" ];
-  assert_bool "duplicate explanation is retained"
-    (try ignore (Str.search_forward (Str.regexp_string "retained=") first 0); true
-     with Not_found -> false)
+    [ "tx_validity_lower"; "tx_output"; "fixture_index=0"; "fixture_index=1";
+      "source_occurrences=2"; "admitted=2"; "Sum aggregation Deferred";
+      "live ScriptContext decoding Deferred"; "residual/UPLC lowering Deferred";
+      "CLI/query support Deferred"; "cost accounting Deferred" ];
+  assert_bool "no duplicate section for per-index rows"
+    (try ignore (Str.search_forward (Str.regexp_string "retained=") first 0); false
+     with Not_found -> true)
 
 let suite =
   "c4g-extensional"
@@ -390,7 +398,7 @@ let suite =
          "reserved signature matrix" >:: test_reserved_signature_matrix;
          "bag duplicate reserved definitions" >:: test_bag_and_duplicate_and_reserved_definitions;
          "near miss absent fixture policy" >:: test_near_miss_and_absent_fixture_policy;
-         "typed materialization set identity" >:: test_typed_materialization_set_identity;
+         "typed materialization ledger-row identity" >:: test_typed_materialization_ledger_row_identity;
          "raw bound and empty tables" >:: test_raw_bound_and_empty_tables;
          "reference lookup typed proof" >:: test_reference_lookup_and_typed_proof;
          "forged typed rows fail closed" >:: test_forged_typed_rows_fail_closed;

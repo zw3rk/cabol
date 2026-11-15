@@ -29,9 +29,9 @@
    map levels — a second matching token name within one token map, and a
    second symbol entry identical to the queried symbol (the backend mint
    walk's law: a second entry for the queried policy is a malformed Value,
-   rejected rather than merged). Sums dedup byte-identical entries via
-   [PEqualsData] (the backend's documented Set semantics for paid
-   outputs), so two serialized-identical outputs cannot double-count. *)
+   rejected rather than merged). Sums count every matching output (lane
+   l97-paidsum: the ledger's outputs form a list, not a set, so two
+   serialized-identical outputs both pay the party and both count). *)
 
 module S = Surface_ast
 module P = Pascore
@@ -1082,116 +1082,63 @@ let output_existence_leg b ~context_var ~operands ~span ~party
   in
   Ok term
 
-(** Sum walk over DISTINCT outputs — AssetPaidToAtLeast: serialized-
-    identical outputs dedup ([PEqualsData] seen-list, the backend's Set
-    semantics), the party-matched quantity sums, accept iff ≥ [bound]. *)
+(** Sum walk over EVERY output — AssetPaidToAtLeast: each output to the
+    party contributes its quantity (lane l97-paidsum: the earlier
+    serialized-identical-output dedup was a wrong-verdict defect on equal
+    amounts — the ledger's outputs form a list, not a set), accept iff
+    the total is ≥ [bound]. *)
 let output_sum_leg b ~context_var ~operands ~span ~party
     ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
     (C.term, B.Diagnostic.t) result =
   let cs, tn = asset in
   let* party_term = operand_bytes b ~span ~operands party in
   let reject = reject_t b reject_message in
-  let params = [ fresh b "sws"; fresh b "sac"; fresh b "swd" ] in
+  let params = [ fresh b "sws"; fresh b "sac" ] in
   let term =
     (* M-P: the bound may be an arithmetic tree — materialize it in CPS
        (with the zero-divisor guard for div/mod) before the walk. *)
     int_operand_value b ~span ~operands bound (fun bound_term ->
       txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
-        nil_list b (fun seen0 ->
           let acc0 = fresh b "ac0" in
           C.TLet (acc0, i b 0,
-            fix_term b ~params ~args:[ outs; acc0; seen0 ]
+            fix_term b ~params ~args:[ outs; acc0 ]
               ~body:(fun ~self ->
                                 let xs = List.nth params 0 in
                                 let acc = List.nth params 1 in
-                                let seen = List.nth params 2 in
                 let null_k = fresh b "swl" in
                 let is_nil = fresh b "swn" in
                 let head_k = fresh b "swh" in
                 let out = fresh b "swo" in
                 let tail_k = fresh b "swt" in
                 let rest = fresh b "swr" in
-                let dup_k = fresh b "swd2" in
-                let dup = fresh b "swd3" in
-                let self_call rest' acc' seen' =
-                  C.TApp (C.TVar self, [ v b rest'; v b acc'; v b seen' ])
+                let self_call rest' acc' =
+                  C.TApp (C.TVar self, [ v b rest'; v b acc' ])
                 in
                 let threshold =
                   guard_non_negative b ~bound:bound_term ~reject (fun () ->
                     at_least b ~bound:bound_term ~have:acc (fun ok ->
                       C.TIf (v b ok, success, reject)))
                 in
-                (* The seen-walk escapes through [dup_k], which is bound
-                   around the walk (bind-before-jump). *)
-                let seen_walk =
-                  let cparams = [ fresh b "dws" ] in
-                  let cbuild ~cself =
-                                        let cys = List.nth cparams 0 in
-                    let cnull_k = fresh b "dwl" in
-                    let cnil = fresh b "dwn" in
-                    let chead_k = fresh b "dwh" in
-                    let ch = fresh b "dwo" in
-                    let ctail_k = fresh b "dwt" in
-                    let crest = fresh b "dwr" in
-                    lc b cnull_k [ cnil ]
-                      (C.TIf (v b cnil,
-                         C.TContApp (dup_k, [ bool b false ]),
-                         lc b chead_k [ ch ]
-                           (lc b ctail_k [ crest ]
-                              (equals_data b ~left:ch ~right:out (fun eq ->
-                                 C.TIf (v b eq,
-                                   C.TContApp (dup_k, [ bool b true ]),
-                                   C.TApp (C.TVar cself, [ v b crest ]))))
-                              (C.TPrimApp (C.PTailList, [ v b cys ], ctail_k)))
-                           (C.TPrimApp (C.PHeadList, [ v b cys ], chead_k))))
-                      (C.TPrimApp (C.PNullList, [ v b cys ], cnull_k))
-                  in
-                  let cself = fresh b "dself" in
-                  let rec clambda_of = function
-                    | [] -> cbuild ~cself
-                    | x :: xs ->
-                        C.TApp
-                          ( C.TValue (C.VBuiltin "lambda"),
-                            [ C.TVar x; clambda_of xs ] )
-                  in
-                  let cloop = fresh b "dloop" in
-                  C.TLet
-                    ( cloop,
-                      C.TApp
-                        ( C.TValue (C.VBuiltin "fix"),
-                          [ C.TApp
-                              ( C.TValue (C.VBuiltin "lambda"),
-                                [ C.TVar cself; clambda_of cparams ] )
-                          ] ),
-                      C.TApp (C.TVar cloop, [ v b seen ]) )
-                in
                 lc b null_k [ is_nil ]
                   (C.TIf (v b is_nil, threshold,
                      lc b head_k [ out ]
                        (lc b tail_k [ rest ]
-                          (lc b dup_k [ dup ]
-                             (C.TIf (v b dup,
-                                self_call rest acc seen,
-                                decode_txout b ~party_term ~reject
-                                  (fun pm value_d ->
-                                    value_qty b ~value:value_d
-                                      ~cs_term_term:(bytes_term_of b cs)
-                                      ~tn_term_term:(bytes_term_of b tn)
-                                      ~reject
-                                      (fun q ->
-                                        C.TIf (v b pm,
-                                          prim_add b ~left:acc ~right:q
-                                            (fun acc2 ->
-                                              prim_cons b ~head:out ~tail:seen
-                                                (fun seen2 ->
-                                                  self_call rest acc2 seen2)),
-                                          self_call rest acc seen)))
-                                  out))
-                             seen_walk)
+                          (decode_txout b ~party_term ~reject
+                             (fun pm value_d ->
+                               value_qty b ~value:value_d
+                                 ~cs_term_term:(bytes_term_of b cs)
+                                 ~tn_term_term:(bytes_term_of b tn)
+                                 ~reject
+                                 (fun q ->
+                                   C.TIf (v b pm,
+                                     prim_add b ~left:acc ~right:q
+                                       (fun acc2 -> self_call rest acc2),
+                                     self_call rest acc)))
+                             out)
                           (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                        (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))))
+                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
   in
   Ok term
 
@@ -1604,7 +1551,7 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
           ~asset:(cs, tn) ~bound
           ~reject_message:
             "pascard-value: asset quantity paid to the party across \
-             distinct outputs is below the bound (or a malformed ledger \
+             outputs is below the bound (or a malformed ledger \
              shape appeared)"
           ~success
       in

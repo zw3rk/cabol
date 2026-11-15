@@ -239,7 +239,12 @@ let test_claim_uplc_identity _ =
      927dc2ea3dced894f81206147df8e657 ->
      f2945368783691af52e036e3c45ad9d8 (beta2 inlines the
      post-pv11 redexes; parameter coordinates unchanged;
-     CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes). *)
+     CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes).
+     Lane 97 (paid-sum dedup fix, 2026-11-14): pretty
+     7cc762335bd80d95262e87157d2f8f96 -> 23fe134fb5eb9c6fd56b19f446f40ffa,
+     compact 70422bde084fb43a121a94dd61202e9d ->
+     58de481ecb18e10a77b318740c94740c (the seen-list/dup-walk removal
+     reshapes the claim UPLC; coordinates unchanged). *)
   (* Lane 48r2 (null-proven purpose gate): pretty
      128916465e83fa2114229659bc49de17 -> 52ec585a7199d8c9343d6a31e46555eb,
      compact f2945368783691af52e036e3c45ad9d8 ->
@@ -250,8 +255,8 @@ let test_claim_uplc_identity _ =
      compact da37f4709a05ac324690dcab521277a2 ->
      70422bde084fb43a121a94dd61202e9d. Verdicts unchanged (matrix still
      accepts own-ok). *)
-  assert_uplc_identity "claim" artifacts "7cc762335bd80d95262e87157d2f8f96"
-    "70422bde084fb43a121a94dd61202e9d"
+  assert_uplc_identity "claim" artifacts "23fe134fb5eb9c6fd56b19f446f40ffa"
+    "58de481ecb18e10a77b318740c94740c"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
