@@ -801,13 +801,13 @@ claim(
 
 (* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
-   they check clean (exit 0); FC04 joined in the Item-4 rewrite (G3
-   txid literal, G4 exactly-once authority, G8 mint-exactly-one). Three
-   cannot move yet (FC06 hashlock: htlc datum schema + redeemer field
-   reads, G9) and stay typed: the live older route refuses them with
-   exactly the recorded codes below (verified against the restored
-   route chooser). FAM-2/LD-D4 atom errors fire on the library route
+(* FAM-1 (lane 91) moved thirteen canonical examples to locked modules:
+   they check clean (exit 0); FC06 dispatch joined in the Item-4
+   rewrite (G9 htlc datum schema, G9b redeemer field bytes). Two
+   cannot move yet (FC06 hashlock claim/port support files) and stay
+   typed: the live older route refuses them with exactly the recorded
+   codes below (verified against the restored route chooser).
+   FAM-2/LD-D4 atom errors fire on the library route
    (Surface.compile) and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
   [ "examples/family/contracts/FC00-always-accept/cardalog/port.clog";
@@ -821,15 +821,17 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog";
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog";
+    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 2): the gap inventory keeps these three on
-   the live older route until the locked surface reaches parity (FC02
-   and FC04 moved to locked modules in the Item-4 rewrite). *)
+(* STOP set (lane 91 round 4): the gap inventory keeps these two on
+   the live older route until the locked surface reaches parity (FC02,
+   FC04 and the FC06 dispatch moved to locked modules in the Item-4
+   rewrites; the FC06 claim/port support files are not the enrolled
+   policy and stay typed). *)
 let pre_lock_regression_stop : (string * string) list =
   [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
     ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
   ]
 

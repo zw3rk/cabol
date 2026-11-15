@@ -192,30 +192,39 @@ let test_locked_reject_short_o1 _ =
        locked_source)
     short_ctx
 
-(** {1 Older-route twin (the enrolled FC06 dispatch)} *)
+(** {1 Older-route twin (the pre-rewrite FC06 dispatch)} *)
 
-(* A standalone typed program does not match any family port, so the
-   twin is the enrolled dispatch itself (G6 precedent): its claim leg
+(* The shipped dispatch.clog is a locked module since the FAM-1 Item-4
+   rewrite; the twin cells run on this byte-identical pre-rewrite
+   program (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the
+   HEAD blob) on the older public route until parity. Its claim leg
    decides the same rows (signers, datum shape, preimage/digest) over
    the same contexts, with a Constr-0 preimage redeemer. *)
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
-      else loop parent
-  in
-  loop (Sys.getcwd ())
-
-let read_file path = In_channel.with_open_bin path In_channel.input_all
-
-let fc06_dispatch_path =
-  Filename.concat project_root
-    (Filename.concat "examples"
-       (Filename.concat "family"
-          (Filename.concat "contracts"
-             (Filename.concat "FC06-htlc-hashlock" (Filename.concat "cardalog" "dispatch.clog")))))
+let legacy_fc06_dispatch =
+  "% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "refund_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
 
 let claim_redeemer = constr 0 [ bytes preimage ]
 
@@ -238,22 +247,22 @@ let compile_older ~label source =
 
 let test_twin_accept _ =
   assert_accept ~label:"older twin htlc accept"
-    (compile_older ~label:"twin" (read_file fc06_dispatch_path))
+    (compile_older ~label:"twin" legacy_fc06_dispatch)
     (twin_ctx good_ctx)
 
 let test_twin_reject_unsigned _ =
   assert_reject ~label:"older twin htlc buyer-unsigned rejects"
-    (compile_older ~label:"twin" (read_file fc06_dispatch_path))
+    (compile_older ~label:"twin" legacy_fc06_dispatch)
     (twin_ctx unsigned_ctx)
 
 let test_twin_reject_wrong_tag _ =
   assert_reject ~label:"older twin htlc wrong-tag datum rejects"
-    (compile_older ~label:"twin" (read_file fc06_dispatch_path))
+    (compile_older ~label:"twin" legacy_fc06_dispatch)
     (twin_ctx wrong_tag_ctx)
 
 let test_twin_reject_short _ =
   assert_reject ~label:"older twin htlc short datum rejects"
-    (compile_older ~label:"twin" (read_file fc06_dispatch_path))
+    (compile_older ~label:"twin" legacy_fc06_dispatch)
     (twin_ctx short_ctx)
 
 (** {1 Check-time refusals} *)

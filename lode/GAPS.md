@@ -1,3 +1,38 @@
+## 2026-11-14 CardaLog FAM-1 Item-4 FC06 dispatch rewrite — DONE (lane 91)
+
+- **DONE 2026-11-14 (lane 91, item 4):**
+  `FC06-htlc-hashlock/cardalog/dispatch.clog` rewritten as a locked
+  module (FAM-1 forward surface): `htlc/1` over the `htlc_datum_v1`
+  Just-datum; redeemer Constr 0 [preimage] is the claim leg (G9b
+  preimage read + G5 sha256 against the datum hashlock, buyer signs),
+  Constr 1 the refund leg (seller signs, lower strictly after the
+  datum deadline). Keys come from the datum (FAM-2 validated, no baked
+  keys). Verdicts preserved (family vectors claim/refund/wrong-preimage/
+  refund-equality/unknown-tag/wrong-arity; frozen contract-context
+  vectors on the pre-rewrite program; G9/G9b twins on the pre-rewrite
+  inline, md5 6b20d97d8b02fb33e9bab14689b80d64). The FC06 claim/port
+  support files stay typed (not the enrolled policy).
+- Cost table, claim accept (cpu / mem / witness bytes / fee):
+  default: old 18165512 / 69281 / 808B / 40859.2471152,
+  twin checks-on 24182506 / 101303 / 1802B / 86876.7417826,
+  twin checks-off 20081191 / 76384 / 1261B / 61339.2106711;
+  -O1: old 47814032 / 182240 / 1893B / 97254.6397072,
+  twin checks-on 71091335 / 284135 / 4977B / 240508.2747535,
+  twin checks-off 34940323 / 137355 / 2496B / 120268.5807883.
+  Refund accept: default old 41522.98093, on 89064.3273141,
+  off 63629.9607815; -O1 old 99176.6881189, on 253413.4277752,
+  off 127082.7996767. All four reject rows reject with kind `check`
+  on every build.
+- The parity fee condition (twin checks-off <= old) does NOT yet
+  hold: twin-off exceeds old by ~50% at default and ~24% at -O1,
+  almost entirely witness bytes (+453B default, +603B O1) from the
+  forward route's decided checks (ruling-18 entry gates, FAM-2 key
+  widths, datum-shape strictness). Twin-on exceeds twin-off by the
+  measured ruling-18 ledger-context class (default claim +25537,
+  refund +25434; -O1 claim +120239, refund +126330). The retirement
+  therefore stays OFF; the rewrite lands with this attribution
+  (FC02/FC04 precedent).
+
 ## 2026-11-14 CardaLog FAM-1 G9b claim-preimage gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G9b):** the locked schema gains

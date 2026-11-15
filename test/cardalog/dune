@@ -361,21 +361,20 @@
  (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif str ounit2 yojson)
-; The shipped FC05 dispatch.clog is a locked module since the FAM-1 rewrite;
-; the FC05 cells run the byte-identical pre-rewrite Horn program (inlined in
-; the test) on the older public route until parity. CARDALOG_FC05_PORT still
-; overrides the source for ad-hoc runs. FC06 still ships the older route.
+; The shipped FC05 and FC06 dispatch.clog files are locked modules since
+; the FAM-1 rewrites; the cells run the byte-identical pre-rewrite Horn
+; programs (inlined in the test) on the older public routes until parity.
+; CARDALOG_FC05_PORT / CARDALOG_FC06_PORT still override the sources for
+; ad-hoc runs (the dune gate leaves them unset so the inlines run).
  (deps
   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
   ../../test/family/frozen_semantic_cases.json)
  (package cabol)
  (action
-  (setenv CARDALOG_FC06_PORT
-   %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
-   (setenv CARDALOG_FROZEN_SEMANTIC
-    %{dep:../../test/family/frozen_semantic_cases.json}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+  (setenv CARDALOG_FROZEN_SEMANTIC
+   %{dep:../../test/family/frozen_semantic_cases.json}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; Review follow-up: exact tags, miswiring refuse, order-insensitive sets.
 (test

@@ -1,24 +1,51 @@
-% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).
-% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:
-% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].
-% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.
-pred tx_signatory(payment_key_hash::out) is nondet.
-pred tx_redeemer_constr(integer::out) is semidet.
-pred claim_tag(integer::in) is semidet.
-pred refund_tag(integer::in) is semidet.
-pred claim_preimage(string::out) is semidet.
-pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.
-pred tx_validity_strict_after(integer::in) is semidet.
-pred sha256_eq(string::in, string::in) is semidet.
-pred selected_claim(integer::out) is semidet.
-pred selected_refund(integer::out) is semidet.
-pred fc06_claim(payment_key_hash::out) is semidet.
-pred fc06_refund(payment_key_hash::out) is semidet.
+% FC06 HTLC — locked module (FAM-1 rewrite of the enrolled typed dispatch).
+% One Constr claim/refund program on the Spending Just-datum
+% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int]:
+% redeemer Constr 0 [preimage] is the claim leg (G9b preimage read +
+% G5 sha256 against the datum hashlock, then the buyer signs);
+% redeemer Constr 1 is the refund leg (the seller signs and the
+% validity lower bound is strictly after the datum deadline, as on the
+% older route's tx_validity_strict_after). Keys come from the datum:
+% no enrolled keys, no baked key bytes.
+:- module(fc06_htlc_dispatch, [htlc/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(htlc_datum_v1).
+
+:- plutus(v3).
+:- export_validator(htlc/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
 
 claim_tag(0).
 refund_tag(1).
 
-selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).
-selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).
-fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).
-fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).
+htlc(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, just(htlc_datum(Seller, Buyer, Hashlock, Deadline)))
+    )
+) :-
+    tx_redeemer_constr(Action),
+    claim_tag(Action),
+    redeemer_field_bytes(Redeemer, 0, Preimage),
+    sha256_eq(Preimage, Hashlock),
+    tx_signer(TxInfo, Buyer).
+
+htlc(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline)))
+    )
+) :-
+    tx_redeemer_constr(Action),
+    refund_tag(Action),
+    tx_signer(TxInfo, Seller),
+    tx_validity_start(TxInfo, From),
+    From > Deadline.

@@ -58,9 +58,45 @@ let fc05_source () =
   | Some path when Sys.file_exists path -> read_file path
   | _ -> legacy_fc05_dispatch
 
-let fc06_port =
-  port_path "CARDALOG_FC06_PORT"
-    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog"
+let legacy_fc06_dispatch =
+  "% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "refund_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
+
+(** Pre-rewrite FC06 dispatch (one Constr claim/refund Horn program). The
+    shipped dispatch.clog is a locked module since the FAM-1 Item-4
+    rewrite; the frozen-vector cells run on this byte-identical
+    pre-rewrite program
+    (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the
+    HEAD blob) on the older public route until parity.
+    CARDALOG_FC06_PORT still overrides the source for ad-hoc runs. *)
+let fc06_source () =
+  match Sys.getenv_opt "CARDALOG_FC06_PORT" with
+  | Some path when Sys.file_exists path -> read_file path
+  | _ -> legacy_fc06_dispatch
+
+let fc06_port_legacy = "fc06-dispatch-legacy.clog"
 
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
@@ -77,10 +113,6 @@ let compile_source ~name source =
       assert_bool "residual"
         (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
       (arts, source)
-
-let compile_path path =
-  let source = read_file path in
-  compile_source ~name:path source
 
 let compile_fc05_legacy () =
   compile_source ~name:"fc05-dispatch-legacy.clog" (fc05_source ())
@@ -216,7 +248,9 @@ let test_fc05_one_artifact_frozen_exact _ =
   assert_equal 6 abi
 
 let test_fc06_one_artifact_frozen_exact _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_source ~name:fc06_port_legacy (fc06_source ())
+  in
   let frozen = load_frozen () in
   let sem, abi =
     run_policy ~label:"FC06" arts "FC06" fc06_semantic_verdicts
@@ -332,7 +366,9 @@ let test_fc05_anti_specialization _ =
     (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ ben ] ~lower:0)
 
 let test_fc06_anti_specialization _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_source ~name:fc06_port_legacy (fc06_source ())
+  in
   let seller = pkh_string "fc06-anti-seller" in
   let buyer = pkh_string "fc06-anti-buyer" in
   let preimage = Bytes.of_string "fc06-anti-preimage-bytes" in
@@ -359,7 +395,9 @@ let test_fc06_anti_specialization _ =
        ~signatories:[ seller ] ~lower:deadline)
 
 let test_fc06_strict_validity_after _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_source ~name:fc06_port_legacy (fc06_source ())
+  in
   let seller = pkh_string "fc06-strict-seller" in
   let buyer = pkh_string "fc06-strict-buyer" in
   let preimage = Bytes.of_string "fc06-strict-preimage" in
@@ -438,7 +476,9 @@ let test_fc05_branch_field_noninterference _ =
        ~signatories:[ ben ] ~lower:5000)
 
 let test_fc06_branch_field_noninterference _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_source ~name:fc06_port_legacy (fc06_source ())
+  in
   let seller = pkh_string "fc06-ni-seller" in
   let buyer = pkh_string "fc06-ni-buyer" in
   let preimage = Bytes.of_string "fc06-ni-preimage-bytes" in

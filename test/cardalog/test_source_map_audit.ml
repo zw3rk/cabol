@@ -108,10 +108,6 @@ let audit_typed_source ~label ~source_name source =
       check_artifact ~label ~source_name ~source_content:source ~uplc_text
         map_text
 
-let audit_typed ~label rel =
-  let path = Filename.concat root rel in
-  audit_typed_source ~label ~source_name:rel (read path)
-
 (** Pre-rewrite older-route programs. The shipped fc05-claim, fc05-dispatch
     and shared_valid_from files are locked modules since the FAM-1 rewrite;
     these inlines keep the typed-port position pins on the older canonical
@@ -154,6 +150,35 @@ let legacy_fc05_dispatch =
   ^ "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n"
   ^ "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
 
+(** Pre-rewrite FC06 dispatch. The shipped dispatch.clog is a locked
+    module since the FAM-1 Item-4 rewrite; this inline keeps the
+    typed-port position pins on the older canonical route until parity.
+    Byte-identical to the pre-rewrite file
+    (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the
+    HEAD blob). *)
+let legacy_fc06_dispatch =
+  "% FC06 HTLC \xe2\x80\x94 one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "claim_tag(0).\n" ^ "refund_tag(1).\n" ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
+
 let legacy_shared_valid_from =
   "% shared_valid_from.clog \xe2\x80\x94 typed family port (marker: shared_valid_from).\n"
   ^ "pred tx_validity_lower(integer::out) is semidet.\n"
@@ -165,8 +190,8 @@ let test_typed_ports _ =
     ~source_name:"fc05-claim-legacy.clog" legacy_fc05_claim;
   audit_typed_source ~label:"fc05-dispatch"
     ~source_name:"fc05-dispatch-legacy.clog" legacy_fc05_dispatch;
-  audit_typed ~label:"fc06-dispatch"
-    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
+  audit_typed_source ~label:"fc06-dispatch"
+    ~source_name:"fc06-dispatch-legacy.clog" legacy_fc06_dispatch;
   audit_typed_source ~label:"validity-only"
     ~source_name:"shared_valid_from-legacy.clog" legacy_shared_valid_from
 

@@ -2645,16 +2645,46 @@ let reg_L48_internal_invariant_not_assert _ctxt =
 (* artifact evidence; the not-real bounds.signatories plan field is gone. *)
 
 (* The FC03 port moved to a locked module (FAM-1 rewrite), so plan on it
-   names CLOG-LOCKED-ROUTE. The L53 general-route regs below run on the
-   FC06 dispatch source instead: it still takes the live general route.
-   Interim until parity (it is on the STOP set and moves to locked next). *)
-let l53_general_port = "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog"
+   names CLOG-LOCKED-ROUTE; the FC06 dispatch followed in the Item-4
+   rewrite. The L53 general-route regs below run on the byte-identical
+   pre-rewrite FC06 dispatch (md5 6b20d97d8b02fb33e9bab14689b80d64,
+   verified against the HEAD blob), materialized to a temp file: it
+   still takes the live general route. Interim until parity. *)
+let l53_legacy_dispatch =
+  "% FC06 HTLC \xe2\x80\x94 one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "claim_tag(0).\n" ^ "refund_tag(1).\n" ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
+
+let l53_general_port () =
+  let path = Filename.temp_file "cardalog_l53_legacy_" ".clog" in
+  let channel = open_out path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel l53_legacy_dispatch);
+  path
 
 (** L53 `+`: the general-route plan prints exactly what compile lowers —
     the artifact identity (stamp, residual mode, byte counts, build
     fingerprint) from the same canonical builder compile prints from. *)
 let test_l53_general_plan_prints_what_compile_lowers _ctxt =
-  let result = run [ "plan"; (repo_path l53_general_port) ] in
+  let result = run [ "plan"; (l53_general_port ()) ] in
   assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
     result.status;
   List.iter
@@ -2691,7 +2721,7 @@ let test_l53_signatories_field_omitted _ctxt =
     same stamp and the plan's uplc_bytes equals the byte length of the
     compiled output. *)
 let reg_L53_plan_compile_golden_pair _ctxt =
-  let planned = run [ "plan"; (repo_path l53_general_port) ] in
+  let planned = run [ "plan"; (l53_general_port ()) ] in
   assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
     planned.status;
   let extract prefix =
@@ -2712,7 +2742,7 @@ let reg_L53_plan_compile_golden_pair _ctxt =
   let out = Filename.temp_file "l53_golden_" ".uplc" in
   Fun.protect
     (fun () ->
-      let compiled = run [ "compile"; (repo_path l53_general_port); "-o"; out ] in
+      let compiled = run [ "compile"; (l53_general_port ()); "-o"; out ] in
       assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
         compiled.status;
       let compile_stamp =

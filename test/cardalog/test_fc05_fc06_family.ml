@@ -200,6 +200,39 @@ let fc06_dispatch_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog
 let fc06_claim_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "claim.clog" ]
 let fc06_refund_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "refund.clog" ]
 
+(** {1 FC06 locked dispatch contexts} *)
+
+(* FAM-1 (lane 91): the shipped FC06 dispatch is a locked module over
+   htlc_datum_v1, so datum keys are validated 28-byte keys (FAM-2) and
+   signatories carry the same key bytes. The claim preimage is the
+   family open-sesame vector; the deadline is the family 2000. *)
+let fc06_seller = frozen_seller
+let fc06_buyer = frozen_ben
+let fc06_preimage = Bytes.of_string "open-sesame"
+let fc06_hashlock = Cabol_common.Sha256.sha256_bytes fc06_preimage
+let fc06_deadline = 2000
+
+let fc06_datum =
+  U.Constr
+    ( Z.zero,
+      [ U.B (Bytes.of_string fc06_seller); U.B (Bytes.of_string fc06_buyer);
+        U.B fc06_hashlock; U.I (Z.of_int fc06_deadline) ] )
+
+let fc06_claim_red = U.Constr (Z.zero, [ U.B fc06_preimage ])
+let fc06_refund_red = U.Constr (Z.one, [])
+
+let fc06_context ~redeemer ~signatories ~lower =
+  let base =
+    F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+      (F.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = "" })
+  in
+  base
+  |> with_redeemer_and_script_info ~redeemer
+       ~script_info:(spending_script_info fc06_datum)
+
 (** {1 FC05 dispatch — Constr+datum portfolio vectors} *)
 
 let test_fc05_dispatch_vectors _ =
@@ -289,44 +322,41 @@ let test_fc06_dispatch_vectors _ =
   let arts, _ = compile_file fc06_dispatch_path in
   assert_bool "FC06 dispatch residual mode"
     (arts.residual_mode = Some Cabol_backend.Backend_artifacts.Residual);
-  let seller = "seller" and buyer = "buyer" in
-  let preimage = Bytes.of_string "open-sesame" in
-  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
-  let deadline = 2000 in
-  let datum =
-    U.Constr
-      ( Z.zero,
-        [ U.B (Bytes.of_string seller);
-          U.B (Bytes.of_string buyer);
-          U.B hashlock;
-          U.I (Z.of_int deadline) ] )
-  in
-  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
-  let refund = U.Constr (Z.one, []) in
-  let ctx ~redeemer ~signatories ~lower =
-    let base =
-      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
-        (F.Spending
-           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-             datum_beneficiary = "" })
-    in
-    base
-    |> with_redeemer_and_script_info ~redeemer
-         ~script_info:(spending_script_info datum)
-  in
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  let ctx = fc06_context in
   assert_bool "combined claim +"
-    (eval (ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0));
+    (eval (ctx ~redeemer:fc06_claim_red ~signatories:[ fc06_buyer ] ~lower:0));
+  assert_bool "combined claim missing buyer rejects"
+    (not
+       (eval
+          (ctx ~redeemer:fc06_claim_red ~signatories:[ fc06_seller ] ~lower:0)));
   assert_bool "combined refund +"
-    (eval (ctx ~redeemer:refund ~signatories:[ seller ] ~lower:(deadline + 1)));
+    (eval
+       (ctx ~redeemer:fc06_refund_red ~signatories:[ fc06_seller ]
+          ~lower:(fc06_deadline + 1)));
   assert_bool "combined refund equality rejects"
-    (not (eval (ctx ~redeemer:refund ~signatories:[ seller ] ~lower:deadline)));
+    (not
+       (eval
+          (ctx ~redeemer:fc06_refund_red ~signatories:[ fc06_seller ]
+             ~lower:fc06_deadline)));
   assert_bool "combined wrong preimage rejects"
     (not
        (eval
-          (ctx ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
-             ~signatories:[ buyer ] ~lower:0)))
+          (ctx
+             ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
+             ~signatories:[ fc06_buyer ] ~lower:0)));
+  assert_bool "combined unknown tag rejects"
+    (not
+       (eval
+          (ctx
+             ~redeemer:(U.Constr (Z.of_int 7, []))
+             ~signatories:[ fc06_buyer ] ~lower:0)));
+  assert_bool "combined claim wrong arity rejects"
+    (not
+       (eval
+          (ctx
+             ~redeemer:(U.Constr (Z.zero, [ U.I Z.zero ]))
+             ~signatories:[ fc06_buyer ] ~lower:0)))
 
 (** FAM-2: the split FC06 claim still names the free atom `buyer` in a
     key-fact position, so it no longer compiles at all (CLOG-E2013).
@@ -526,8 +556,8 @@ let run_cli args =
   (out, err, status)
 
 (** Locked family ports compile through the product CLI; the STOP
-    sources stay on the live older route: FC06 dispatch lowers through
-    the typed path, while FC06 claim keeps the free `buyer` atom and is
+    sources stay on the live older route: FC06 dispatch and refund are
+    locked modules, while FC06 claim keeps the free `buyer` atom and is
     refused with the FAM-2 CLOG-E2013 key error. *)
 let test_cli_compiles_family_ports _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -682,38 +712,15 @@ let test_fc05_dispatch_unchecked_ledger_context _ =
           (fc05_context ~redeemer:unknown_redeemer ~signatories:[ frozen_ben ]
              ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ())))
 
-(* Lane 78: same contract for the FC06 dispatch gate. *)
+(* Lane 78: same contract for the FC06 dispatch gate (locked module:
+   the shared builder carries validated keys). *)
 let test_fc06_dispatch_unchecked_ledger_context _ =
   let checked = compile_arts fc06_dispatch_path CP.all_on in
   let unchecked = compile_arts fc06_dispatch_path (policy_off "ledger-context") in
   assert_bool "unchecked ledger-context changes FC06 dispatch UPLC"
     (checked.uplc_text <> unchecked.uplc_text);
-  let seller = "seller" and buyer = "buyer" in
-  let preimage = Bytes.of_string "open-sesame" in
-  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
-  let deadline = 2000 in
-  let datum =
-    U.Constr
-      ( Z.zero,
-        [ U.B (Bytes.of_string seller);
-          U.B (Bytes.of_string buyer);
-          U.B hashlock;
-          U.I (Z.of_int deadline) ] )
-  in
-  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
-  let ctx ~redeemer ~signatories ~lower =
-    let base =
-      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
-        (F.Spending
-           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-             datum_beneficiary = "" })
-    in
-    base
-    |> with_redeemer_and_script_info ~redeemer
-         ~script_info:(spending_script_info datum)
-  in
-  let claim_ok = ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0 in
+  let ctx = fc06_context in
+  let claim_ok = ctx ~redeemer:fc06_claim_red ~signatories:[ fc06_buyer ] ~lower:0 in
   let eval_checked data =
     E.is_unit_success (E.evaluate_validator_with_data checked data)
   in
@@ -724,16 +731,19 @@ let test_fc06_dispatch_unchecked_ledger_context _ =
   assert_bool "unchecked claim accepts" (eval_unchecked claim_ok);
   assert_bool "checked rejects bad context tag"
     (not (eval_checked (malformed_outer_tag claim_ok)));
-  (* The dropped envelope check faults instead of naming the check: the
-     verdict stays reject, only the kind moves. *)
-  assert_bool "unchecked still rejects bad context tag"
-    (not (eval_unchecked (malformed_outer_tag claim_ok)));
+  (* Ledger-context off drops the outer-tag envelope check: the
+     malformed-tag row (ledger-built data, intact fields) takes the
+     leg verdict and accepts, while every user-data row stays put.
+     The checked gate still rejects it by name. Pinned on the
+     reference evaluator and on pinned pluc. *)
+  assert_bool "unchecked accepts bad context tag (envelope dropped)"
+    (eval_unchecked (malformed_outer_tag claim_ok));
   assert_bool "unchecked still rejects wrong preimage"
     (not
        (eval_unchecked
           (ctx
              ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
-             ~signatories:[ buyer ] ~lower:0)))
+             ~signatories:[ fc06_buyer ] ~lower:0)))
 
 (* Lane 78r2 B2: the dispatch gate honours fault-guards. The
    unchecked build differs from the checked build; the valid leg
@@ -783,38 +793,15 @@ let test_fc05_dispatch_unchecked_fault_guards _ =
   assert_kind "unchecked rejects short list by builtin fault" Reject_evaluator
     (kind_unchecked (malformed_short_list claim_ok))
 
-(* Lane 78r2 B2: same contract for the FC06 dispatch gate. *)
+(* Lane 78r2 B2: same contract for the FC06 dispatch gate (locked module:
+   the shared builder carries validated keys). *)
 let test_fc06_dispatch_unchecked_fault_guards _ =
   let checked = compile_arts fc06_dispatch_path CP.all_on in
   let unchecked = compile_arts fc06_dispatch_path (policy_off "fault-guards") in
   assert_bool "unchecked fault-guards changes FC06 dispatch UPLC"
     (checked.uplc_text <> unchecked.uplc_text);
-  let seller = "seller" and buyer = "buyer" in
-  let preimage = Bytes.of_string "open-sesame" in
-  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
-  let deadline = 2000 in
-  let datum =
-    U.Constr
-      ( Z.zero,
-        [ U.B (Bytes.of_string seller);
-          U.B (Bytes.of_string buyer);
-          U.B hashlock;
-          U.I (Z.of_int deadline) ] )
-  in
-  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
-  let ctx ~redeemer ~signatories ~lower =
-    let base =
-      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
-        (F.Spending
-           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-             datum_beneficiary = "" })
-    in
-    base
-    |> with_redeemer_and_script_info ~redeemer
-         ~script_info:(spending_script_info datum)
-  in
-  let claim_ok = ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0 in
+  let ctx = fc06_context in
+  let claim_ok = ctx ~redeemer:fc06_claim_red ~signatories:[ fc06_buyer ] ~lower:0 in
   let eval_checked data =
     E.is_unit_success (E.evaluate_validator_with_data checked data)
   in
@@ -832,7 +819,7 @@ let test_fc06_dispatch_unchecked_fault_guards _ =
        (eval_unchecked
           (ctx
              ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
-             ~signatories:[ buyer ] ~lower:0)));
+             ~signatories:[ fc06_buyer ] ~lower:0)));
   (* Lane 78r3: pin the rejection kind. The outer-tag case above still
      hits a retained tag check, so these whole-context malformations
      exercise the dropped guards instead. *)

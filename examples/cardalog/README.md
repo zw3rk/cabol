@@ -88,8 +88,9 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   `test/cardalog/test_locked_equal.ml` (34/34: locked bytes/bind/
   mixed/int tests at default and `-O1` through pinned pluc, the
   pre-rewrite FC02 port (byte-identical inline since the Item-4
-  rewrite) as the bytes/mixed twin, enrolled FC06 dispatch as the
-  integer twin, all with identical verdicts, E3009/E3010/E3103 plus
+  rewrite) as the bytes/mixed twin, the pre-rewrite FC06 dispatch
+  (byte-identical inline since the Item-4 rewrite) as the integer
+  twin, all with identical verdicts, E3009/E3010/E3103 plus
   parse refusals). No library change, so the fingerprint stands.
 
 - `:- primitive(name/arity, builtin).` — G7: program-level wirings of
@@ -139,8 +140,9 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   fail-closed (datum-shape strictness, ADDENDUM 2). FAM-2: the key
   fields take validated keys. Cells:
   `test/cardalog/test_locked_htlc_datum.ml` (14/14: locked
-  accept/reject at default and `-O1` through pinned pluc, enrolled
-  FC06 dispatch as the older-route twin with identical verdicts on
+  accept/reject at default and `-O1` through pinned pluc, the
+  pre-rewrite FC06 dispatch (byte-identical inline since the Item-4
+  rewrite) as the older-route twin with identical verdicts on
   the same contexts, E3010 field conflict, E3103 wrong-arity
   refusal). No library change, so the fingerprint stands.
 
@@ -154,10 +156,26 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   leg fail-closed. Cells:
   `test/cardalog/test_locked_claim_preimage.ml` (19/19: locked
   claim accept/reject at default and `-O1` through pinned pluc,
-  enrolled FC06 dispatch claim leg as the older-route twin with
+  the pre-rewrite FC06 dispatch claim leg (byte-identical inline
+  since the Item-4 rewrite) as the older-route twin with
   identical verdicts on the same contexts). Library fingerprint
   re-pinned (a4251e1e5fed00c20ae3ed9bd35f4361, independently
   md5-verified).
+
+- `FC06-htlc-hashlock/cardalog/dispatch.clog` — Item-4 rewrite: the
+  enrolled combined dispatch as a locked module (`htlc/1` over the
+  `htlc_datum_v1` Just-datum; claim leg G9b+G5+buyer signature,
+  refund leg seller signature + strict deadline; FAM-2 keys from the
+  datum, no baked keys). Verdicts preserved against the pre-rewrite
+  program (family vectors + frozen contract-context vectors + G9/G9b
+  twins). Cost table (claim accept, cpu/mem/bytes/fee): default old
+  18165512/69281/808B/40859.2471152, twin-on
+  24182506/101303/1802B/86876.7417826, twin-off
+  20081191/76384/1261B/61339.2106711; -O1 old
+  47814032/182240/1893B/97254.6397072, twin-on
+  71091335/284135/4977B/240508.2747535, twin-off
+  34940323/137355/2496B/120268.5807883. The parity fee condition
+  (twin-off <= old) does not yet hold, so the retirement stays OFF.
 
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 

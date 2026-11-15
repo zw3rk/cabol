@@ -304,16 +304,6 @@ let test_embeds_int_equality _ =
 
 (** {1 Older-route twins} *)
 
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
-      else loop parent
-  in
-  loop (Sys.getcwd ())
-
 (* The shipped FC02 port.clog is a locked module since the FAM-1
    Item-4 rewrite; the bytes/mixed twin cells run on this
    byte-identical pre-rewrite program (md5
@@ -329,8 +319,6 @@ let legacy_fc02_port =
   ^ "\n"
   ^ "hello_owner(Key) :- owner(Key), tx_signatory(Key), \
      tx_redeemer_message(\"Hello, World!\").\n"
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
 
 let compile_older ~label source =
   match Cabol_cardalog.Surface.compile ~name:label source with
@@ -383,14 +371,37 @@ let test_twin_constr_reject _ =
           (twin_ctx ~signatories:[ owner_key ]
              ~redeemer:(constr 0 [ bytes message ]))))
 
-let fc06_dispatch_path =
-  Filename.concat project_root
-    (Filename.concat "examples"
-       (Filename.concat "family"
-          (Filename.concat "contracts"
-             (Filename.concat "FC06-htlc-hashlock" (Filename.concat "cardalog" "dispatch.clog")))))
+(* The shipped dispatch.clog is a locked module since the FAM-1 Item-4
+   rewrite; the integer twin runs on this byte-identical pre-rewrite
+   program (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the
+   HEAD blob) on the older public route until parity. *)
+let legacy_fc06_dispatch =
+  "% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "refund_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
 
-(* The integer twin is the enrolled FC06 dispatch: the claim leg holds
+(* The integer twin is the pre-rewrite FC06 dispatch: the claim leg holds
    every row good (preimage, datum, buyer signature) and varies only
    the redeemer tag, so the `claim_tag` join decides the same verdicts
    the locked `Tag = 0` test decides. *)
@@ -439,14 +450,14 @@ let twin_dispatch_ctx ~redeemer =
           }))
 
 let test_twin_int_accept _ =
-  let arts = compile_older ~label:"twin-int" (read_file fc06_dispatch_path) in
+  let arts = compile_older ~label:"twin-int" legacy_fc06_dispatch in
   assert_bool "older twin dispatch tag accept"
     (E.is_unit_success
        (E.evaluate_validator_with_data arts
           (twin_dispatch_ctx ~redeemer:(constr 0 [ bytes (Bytes.to_string dispatch_preimage) ]))))
 
 let test_twin_int_reject _ =
-  let arts = compile_older ~label:"twin-int" (read_file fc06_dispatch_path) in
+  let arts = compile_older ~label:"twin-int" legacy_fc06_dispatch in
   assert_bool "older twin dispatch tag mismatch rejects"
     (E.is_failure
        (E.evaluate_validator_with_data arts

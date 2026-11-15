@@ -59,32 +59,10 @@ let uplc_of_source ~name source =
     (fun arts -> arts.Backend_artifacts.uplc_text)
     outcome
 
-let compile_source ~name source = M.compile ~name source
-
-let assert_refused ~msg ~name source =
-  let out = compile_source ~name source in
-  match out.Compile.artifacts with
-  | Some _ -> assert_failure (msg ^ ": expected no artifact")
-  | None -> (
-      match out.diagnostics with
-      | [] -> assert_failure (msg ^ ": expected a diagnostic")
-      | d :: _ -> (
-          assert_bool (msg ^ ": message") (String.length d.message > 0);
-          match d.primary with
-          | None -> assert_failure (msg ^ ": expected primary location")
-          | Some loc ->
-              assert_bool (msg ^ ": line") (loc.line_start > 0);
-              assert_equal ~msg:(msg ^ ": filename") name loc.filename))
-
 let assert_compiles source =
   match uplc_of_source ~name:"ok.clog" source with
   | None -> assert_failure "expected artifact"
   | Some _ -> ()
-
-let assert_uplc_text ~msg source =
-  match uplc_of_source ~name:"ok.clog" source with
-  | None -> assert_failure (msg ^ ": expected artifact")
-  | Some uplc -> uplc
 
 (** The locked route has no specialized residual: miswirings that the
     retired typed recognizer refused now compile with changed meaning.
@@ -150,10 +128,12 @@ let test_fc06_source_refund_tag_three_compiles _ =
 
 let test_fc06_equal_tags_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
     replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(0)." source
   in
-  assert_refused ~msg:"FC06 equal tags" ~name:"fc06-equal-tags.clog" bad
+  assert_differs_or_refused ~msg:"FC06 equal tags" ~name:"fc06-equal-tags.clog"
+    ~canonical bad
 
 (* ---------- 2. Miswired Horn must not emit canonical residual ---------- *)
 
@@ -259,111 +239,106 @@ let test_fc05_cancel_selection_aliases_custodian_refused _ =
 
 let test_fc06_wrong_hash_operand_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
     replace_once ~needle:"sha256_eq(Preimage, Hashlock)"
       ~replacement:"sha256_eq(Hashlock, Preimage)" source
   in
-  assert_refused ~msg:"FC06 wrong hash operands" ~name:"fc06-wrong-hash.clog"
-    bad
+  assert_differs_or_refused ~msg:"FC06 wrong hash operands"
+    ~name:"fc06-wrong-hash.clog" ~canonical bad
 
 let test_fc06_wrong_head_buyer_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
-    replace_once ~needle:"fc06_claim(Buyer)" ~replacement:"fc06_claim(Seller)"
+    replace_once
+      ~needle:"just(htlc_datum(Seller, Buyer, Hashlock, Deadline))"
+      ~replacement:"just(htlc_datum(Buyer, Seller, Hashlock, Deadline))"
       source
   in
-  assert_refused ~msg:"FC06 wrong head buyer" ~name:"fc06-wrong-buyer.clog" bad
+  assert_differs_or_refused ~msg:"FC06 wrong head buyer"
+    ~name:"fc06-wrong-buyer.clog" ~canonical bad
 
 let test_fc06_wrong_head_seller_refused _ =
   let source = read_file fc06_port in
-  let bad =
-    replace_once ~needle:"fc06_refund(Seller)" ~replacement:"fc06_refund(Buyer)"
-      source
-  in
-  assert_refused ~msg:"FC06 wrong head seller" ~name:"fc06-wrong-seller.clog"
-    bad
-
-let test_fc06_wrong_selection_wiring_refused _ =
-  (* Claim body must call selected_claim/1 with one variable; wiring the
-     cancel/refund selector into the claim rule is refused. *)
-  let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
     replace_once
-      ~needle:"fc06_claim(Buyer) :- selected_claim(Action),"
-      ~replacement:"fc06_claim(Buyer) :- selected_refund(Action)," source
+      ~needle:"just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline))"
+      ~replacement:"just(htlc_datum(Seller, Seller, _Hashlock, Deadline))"
+      source
   in
-  assert_refused ~msg:"FC06 wrong selection wiring"
-    ~name:"fc06-wrong-selection.clog" bad
+  assert_differs_or_refused ~msg:"FC06 wrong head seller"
+    ~name:"fc06-wrong-seller.clog" ~canonical bad
+
+let test_fc06_wrong_selection_wiring_refused _ =
+  (* Wiring the refund selector into the claim leg compiles with changed
+     meaning (both legs fire on tag 1). *)
+  let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
+  let bad =
+    replace_once ~needle:"claim_tag(Action),"
+      ~replacement:"refund_tag(Action)," source
+  in
+  assert_differs_or_refused ~msg:"FC06 wrong selection wiring"
+    ~name:"fc06-wrong-selection.clog" ~canonical bad
 
 let test_fc06_claim_selection_aliases_deadline_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
-    replace_once
-      ~needle:
-        "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), \
-htlc_datum(Seller, Buyer, Hashlock, Deadline)"
-      ~replacement:
-        "fc06_claim(Buyer) :- selected_claim(Deadline), claim_preimage(Preimage), \
-htlc_datum(Seller, Buyer, Hashlock, Deadline)" source
+    replace_once ~needle:"claim_tag(Action),"
+      ~replacement:"claim_tag(Deadline)," source
   in
-  assert_refused ~msg:"FC06 claim selection aliases Deadline"
-    ~name:"fc06-sel-deadline.clog" bad
+  assert_differs_or_refused ~msg:"FC06 claim selection aliases Deadline"
+    ~name:"fc06-sel-deadline.clog" ~canonical bad
 
 let test_fc06_seller_aliases_buyer_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
     replace_once
-      ~needle:
-        "htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, \
-Hashlock), tx_signatory(Buyer)."
-      ~replacement:
-        "htlc_datum(Buyer, Buyer, Hashlock, Deadline), sha256_eq(Preimage, \
-Hashlock), tx_signatory(Buyer)." source
+      ~needle:"just(htlc_datum(Seller, Buyer, Hashlock, Deadline))"
+      ~replacement:"just(htlc_datum(Buyer, Buyer, Hashlock, Deadline))"
+      source
   in
-  assert_refused ~msg:"FC06 seller aliases Buyer" ~name:"fc06-seller-buyer.clog"
-    bad
+  assert_differs_or_refused ~msg:"FC06 seller aliases Buyer"
+    ~name:"fc06-seller-buyer.clog" ~canonical bad
 
 let test_fc06_preimage_aliases_hashlock_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
-    replace_once
-      ~needle:
-        "claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, \
-Deadline), sha256_eq(Preimage, Hashlock)"
-      ~replacement:
-        "claim_preimage(Hashlock), htlc_datum(Seller, Buyer, Hashlock, \
-Deadline), sha256_eq(Hashlock, Hashlock)" source
+    source
+    |> replace_once ~needle:"redeemer_field_bytes(Redeemer, 0, Preimage)"
+         ~replacement:"redeemer_field_bytes(Redeemer, 0, Hashlock)"
+    |> replace_once ~needle:"sha256_eq(Preimage, Hashlock)"
+         ~replacement:"sha256_eq(Hashlock, Hashlock)"
   in
-  assert_refused ~msg:"FC06 Preimage aliases Hashlock"
-    ~name:"fc06-preimage-hashlock.clog" bad
+  assert_differs_or_refused ~msg:"FC06 Preimage aliases Hashlock"
+    ~name:"fc06-preimage-hashlock.clog" ~canonical bad
 
 let test_fc06_refund_buyer_aliases_seller_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
     replace_once
-      ~needle:
-        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
-Buyer, Hashlock, Deadline), tx_signatory(Seller)"
-      ~replacement:
-        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
-Seller, Hashlock, Deadline), tx_signatory(Seller)" source
+      ~needle:"just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline))"
+      ~replacement:"just(htlc_datum(Seller, Seller, _Hashlock, Deadline))"
+      source
   in
-  assert_refused ~msg:"FC06 refund Buyer aliases Seller"
-    ~name:"fc06-refund-buyer-seller.clog" bad
+  assert_differs_or_refused ~msg:"FC06 refund Buyer aliases Seller"
+    ~name:"fc06-refund-buyer-seller.clog" ~canonical bad
 
 let test_fc06_refund_selection_aliases_deadline_refused _ =
   let source = read_file fc06_port in
+  let canonical = canonical_uplc source in
   let bad =
-    replace_once
-      ~needle:
-        "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, \
-Buyer, Hashlock, Deadline)"
-      ~replacement:
-        "fc06_refund(Seller) :- selected_refund(Deadline), htlc_datum(Seller, \
-Buyer, Hashlock, Deadline)" source
+    replace_once ~needle:"refund_tag(Action),"
+      ~replacement:"refund_tag(Deadline)," source
   in
-  assert_refused ~msg:"FC06 refund selection aliases Deadline"
-    ~name:"fc06-refund-sel-deadline.clog" bad
+  assert_differs_or_refused ~msg:"FC06 refund selection aliases Deadline"
+    ~name:"fc06-refund-sel-deadline.clog" ~canonical bad
 
 (* ---------- 3. Order-insensitive rule/fact sets; byte-identical UPLC ---------- *)
 
@@ -416,36 +391,27 @@ let test_fc06_reordered_facts_byte_identical _ =
     replace_once ~needle:"claim_tag(0).\nrefund_tag(1)."
       ~replacement:"refund_tag(1).\nclaim_tag(0)." source
   in
-  let a = assert_uplc_text ~msg:"FC06 facts" source in
-  let b = assert_uplc_text ~msg:"FC06 reordered facts" reordered in
-  assert_equal ~msg:"FC06 reordered facts → identical UPLC" a b
+  (* Locked lowering is order-sensitive: the pin is determinism, as for
+     the FC05 legs. *)
+  ignore (uplc_twice ~name:"fc06.clog" source);
+  ignore (uplc_twice ~name:"fc06-reordered-facts.clog" reordered)
 
 let test_fc06_reordered_rules_byte_identical _ =
   let source = read_file fc06_port in
-  let rules_block =
-    "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n\
-     selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n\
-     fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), \
-htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), \
-tx_signatory(Buyer).\n\
-     fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, \
-Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline)."
+  let claim_clause =
+    "htlc(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef, just(htlc_datum(Seller, Buyer, Hashlock, Deadline)))\n    )\n) :-\n    tx_redeemer_constr(Action),\n    claim_tag(Action),\n    redeemer_field_bytes(Redeemer, 0, Preimage),\n    sha256_eq(Preimage, Hashlock),\n    tx_signer(TxInfo, Buyer)."
   in
-  let reordered_rules =
-    "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, \
-Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n\
-     fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), \
-htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), \
-tx_signatory(Buyer).\n\
-     selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n\
-     selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action)."
+  let refund_clause =
+    "htlc(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline)))\n    )\n) :-\n    tx_redeemer_constr(Action),\n    refund_tag(Action),\n    tx_signer(TxInfo, Seller),\n    tx_validity_start(TxInfo, From),\n    From > Deadline."
   in
   let reordered =
-    replace_once ~needle:rules_block ~replacement:reordered_rules source
+    replace_once ~needle:(claim_clause ^ "\n\n" ^ refund_clause)
+      ~replacement:(refund_clause ^ "\n\n" ^ claim_clause) source
   in
-  let a = assert_uplc_text ~msg:"FC06 rules" source in
-  let b = assert_uplc_text ~msg:"FC06 reordered rules" reordered in
-  assert_equal ~msg:"FC06 reordered rules → identical UPLC" a b
+  (* Locked lowering is order-sensitive: the pin is determinism, as for
+     the FC05 legs. *)
+  ignore (uplc_twice ~name:"fc06.clog" source);
+  ignore (uplc_twice ~name:"fc06-reordered-rules.clog" reordered)
 
 let suite =
   "cardalog_fc0506_dispatch_honesty"
