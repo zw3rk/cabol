@@ -3502,7 +3502,448 @@ let r12_nested_search_bad_cells =
         [ ("", None, def_expect); ("-b0", Some 0, "REFUSE") ])
     [ ("qq", "REFUSE"); ("QQ", "REFUSE"); ("Z", "REFUSE") ]
 
+(** Lane 69 r15 (review r14 B1a): a callee write that overwrites the
+    caller's write on every path is reported against the callee's
+    installation at default and budget-0, for the read and write
+    twins. Shapes: straight-line call, live IF arm, ELSE arm,
+    guaranteed TEST AFTER loop, three-deep with a live-IF leaf; a
+    dead IF arm never binds. *)
+let r15_b1a_source ~id ~useline ~para =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           COMPUTE QQ = 0.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM P.\n"
+  ^ useline
+  ^ "           GOBACK RETURNING L.\n"
+  ^ para
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
+let r15_b1a_shapes =
+  [
+    ( "R15-B1A-PLAIN",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           COMPUTE QQ = 2.\n",
+      "COMPUTE L = qq",
+      12,
+      "COMPUTE QQ = 2.",
+      8 );
+    ( "R15-B1A-LIVEIF",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           IF 1 = 1 COMPUTE QQ = 2 END-IF.\n",
+      "COMPUTE L = qq",
+      12,
+      "COMPUTE QQ = 2",
+      8 );
+    ( "R15-B1A-ELSE",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 5 ELSE COMPUTE QQ = 2 END-IF.\n",
+      "COMPUTE L = qq",
+      12,
+      "ELSE COMPUTE QQ = 2",
+      13 );
+    ( "R15-B1A-POSTUNTIL",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n"
+      ^ "           COMPUTE QQ = 2\n"
+      ^ "           END-PERFORM.\n",
+      "COMPUTE L = qq",
+      12,
+      "COMPUTE QQ = 2",
+      8 );
+    ( "R15-B1A-DEEP3",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           COMPUTE QQ = 2.\n"
+      ^ "           PERFORM S.\n"
+      ^ "       S.\n"
+      ^ "           IF 1 = 1 COMPUTE QQ = 3 END-IF.\n",
+      "COMPUTE L = qq",
+      12,
+      "COMPUTE QQ = 3",
+      8 );
+    ( "R15-B1A-DEADIF",
+      "           COMPUTE L = qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 9 END-IF.\n",
+      "COMPUTE L = qq",
+      12,
+      "COMPUTE QQ = 1.",
+      8 );
+  ]
+
+let r15_b1a_write_shapes =
+  [
+    ( "R15-B1A-PLAIN-WRITE",
+      "           MOVE 9 TO qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           COMPUTE QQ = 2.\n",
+      "MOVE 9 TO qq",
+      10,
+      "COMPUTE QQ = 2.",
+      8 );
+    ( "R15-B1A-DEEP3-WRITE",
+      "           MOVE 9 TO qq.\n",
+      "       P.\n"
+      ^ "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R.\n"
+      ^ "       R.\n"
+      ^ "           COMPUTE QQ = 2.\n"
+      ^ "           PERFORM S.\n"
+      ^ "       S.\n"
+      ^ "           IF 1 = 1 COMPUTE QQ = 3 END-IF.\n",
+      "MOVE 9 TO qq",
+      10,
+      "COMPUTE QQ = 3",
+      8 );
+  ]
+
+let r15_b1a_cells =
+  List.concat_map
+    (fun (tag, useline, para, ref_needle, ref_offset, bind_needle,
+          bind_offset) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = r15_b1a_source ~id ~useline ~para in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              let ref_idx = index_of ~label source ref_needle + ref_offset in
+              let rline, rcol0 = line_col_of_index source ref_idx in
+              let didx = index_of ~label source bind_needle + bind_offset in
+              let dline, dcol0 = line_col_of_index source didx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                   you mean QQ (declared at %d:%d)? Names are \
+                   case-sensitive."
+                  label rline (rcol0 + 1) dline (dcol0 + 1)
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: callee reaching install" label)))
+        [ ("", None); ("-b0", Some 0) ])
+    (r15_b1a_shapes @ r15_b1a_write_shapes)
+
+(** Lane 69 r15 (review r14 B1b): `n TIMES` loops record reaching
+    installations. A literal count of at least 1 runs the body (the
+    body write wins); a literal count below 1 never runs it (the
+    pre-loop write wins); a runtime count takes the deterministic
+    body choice; an out-of-line call body establishes the callee's
+    write. Read twins at default and budget-0. *)
+let r15_times_source ~id ~ws_extra ~useline ~pbody ~rbody =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ ws_extra
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           COMPUTE QQ = 0.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM P.\n"
+  ^ useline
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ pbody
+  ^ "       R.\n"
+  ^ rbody
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r15_times_shapes =
+  [
+    ( "R15-TIMES-DIRECT",
+      "",
+      "           COMPUTE L = qq.\n",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    ( "R15-TIMES-ONE",
+      "",
+      "           COMPUTE L = qq.\n",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 1 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    ( "R15-TIMES-ZERO",
+      "",
+      "           COMPUTE L = qq.\n",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 0 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2.",
+      8 );
+    ( "R15-TIMES-RUNTIME",
+      "       01 N PIC 9 VALUE 2.\n",
+      "           COMPUTE L = qq.\n",
+      "           PERFORM R.\n"
+      ^ "           PERFORM N TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    ( "R15-TIMES-NOR",
+      "",
+      "           COMPUTE L = qq.\n",
+      "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    ( "R15-TIMES-OUTLINE",
+      "",
+      "           COMPUTE L = qq.\n",
+      "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM R 2 TIMES.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2.",
+      8 );
+  ]
+
+let r15_times_cells =
+  List.concat_map
+    (fun (tag, ws_extra, useline, pbody, rbody, bind_needle, bind_offset) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source =
+            r15_times_source ~id ~ws_extra ~useline ~pbody ~rbody
+          in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              let ref_idx =
+                index_of ~label source "COMPUTE L = qq" + 12
+              in
+              let rline, rcol0 = line_col_of_index source ref_idx in
+              let didx = index_of ~label source bind_needle + bind_offset in
+              let dline, dcol0 = line_col_of_index source didx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                   you mean QQ (declared at %d:%d)? Names are \
+                   case-sensitive."
+                  label rline (rcol0 + 1) dline (dcol0 + 1)
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: TIMES reaching install" label)))
+        [ ("", None); ("-b0", Some 0) ])
+    r15_times_shapes
+
+(** Lane 69 r15 (review r14 B1b): the exact TIMES twins compile at
+    both budgets with the body's value. *)
+let r15_times_exact_cells =
+  List.concat_map
+    (fun (tag, ws_extra, pbody, rbody, value) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source =
+            r15_times_source ~id ~ws_extra
+              ~useline:"           COMPUTE L = QQ.\n"
+              ~pbody ~rbody
+          in
+          (tag ^ suffix) >:: (fun _ ->
+              require_pluc ();
+              let text =
+                refusal_text_isolated ~label:id ~source ~budget
+              in
+              assert_equal "COMPILED" text
+                ~msg:(id ^ ": exact TIMES twin compiles");
+              let uplc = compile_isolated ~label:id ~source ~budget in
+              let status, out = eval_uplc uplc "(con unit ())" in
+              assert_bool
+                (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+                (status = 0);
+              assert_equal value (first_line out) ~msg:(id ^ ": value")))
+        [ ("", None); ("-b0", Some 0) ])
+    [
+      ( "R15-TIMES-DIRECT-EXACT",
+        "",
+        "           PERFORM R.\n"
+        ^ "           PERFORM 2 TIMES\n"
+        ^ "           COMPUTE QQ = 1\n"
+        ^ "           END-PERFORM.\n",
+        "           COMPUTE QQ = 2.\n",
+        "(program 1.1.0 (con integer 1))" );
+      ( "R15-TIMES-ZERO-EXACT",
+        "",
+        "           PERFORM R.\n"
+        ^ "           PERFORM 0 TIMES\n"
+        ^ "           COMPUTE QQ = 1\n"
+        ^ "           END-PERFORM.\n",
+        "           COMPUTE QQ = 2.\n",
+        "(program 1.1.0 (con integer 2))" );
+      ( "R15-TIMES-OUTLINE-EXACT",
+        "",
+        "           COMPUTE QQ = 1.\n"
+        ^ "           PERFORM R 2 TIMES.\n",
+        "           COMPUTE QQ = 2.\n",
+        "(program 1.1.0 (con integer 2))" );
+    ]
+
+(** Lane 69 r15 (review r14 B2): an exact-spelled undeclared VARYING
+    counter read in a performed paragraph compiles with BASE's value
+    when MAIN writes the name; without MAIN's write the shared route
+    refuses located (never a backend crash) without framing the exact
+    spelling as a misspelling of itself. *)
+let r15_b2_source ~id ~main ~sbody =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+  ^ "           PERFORM S\n"
+  ^ "           END-PERFORM.\n"
+  ^ "       S.\n"
+  ^ sbody
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r15_b2_exact_cells =
+  List.concat_map
+    (fun (tag, main, sbody, value) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = r15_b2_source ~id ~main ~sbody in
+          (tag ^ suffix) >:: (fun _ ->
+              require_pluc ();
+              let text =
+                refusal_text_isolated ~label:id ~source ~budget
+              in
+              assert_equal "COMPILED" text
+                ~msg:(id ^ ": exact counter read compiles");
+              let uplc = compile_isolated ~label:id ~source ~budget in
+              let status, out = eval_uplc uplc "(con unit ())" in
+              assert_bool
+                (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+                (status = 0);
+              assert_equal value (first_line out) ~msg:(id ^ ": value")))
+        [ ("", None); ("-b0", Some 0) ])
+    [
+      ( "R15-B2-PLAIN-MAINQQ",
+        "           COMPUTE QQ = 0.\n"
+        ^ "           PERFORM P.\n"
+        ^ "           PERFORM P.\n",
+        "           COMPUTE L = QQ.\n",
+        "(program 1.1.0 (con integer 1))" );
+      ( "R15-B2-SEARCH-MAINQQ",
+        "           COMPUTE QQ = 0.\n"
+        ^ "           PERFORM P.\n"
+        ^ "           PERFORM P.\n",
+        "           SEARCH ALL T\n"
+        ^ "               WHEN T(T_IDX) = 7 COMPUTE L = QQ\n"
+        ^ "           END-SEARCH.\n",
+        "(program 1.1.0 (con integer 1))" );
+    ]
+
+(** Lane 69 r15 (review r14 B2): without MAIN's write the exact
+    counter read compiles at default with BASE's value. *)
+let r15_b2_nomain_default =
+  ("R15-B2-PLAIN-NOMAIN-default" >:: fun _ ->
+    let label = "REG-C84-R15-B2-PLAIN-NOMAIN-default" in
+    let source =
+      r15_b2_source ~id:label
+        ~main:("           PERFORM P.\n" ^ "           PERFORM P.\n")
+        ~sbody:"           COMPUTE L = QQ.\n"
+    in
+    require_pluc ();
+    let text = refusal_text_isolated ~label ~source ~budget:None in
+    assert_equal "COMPILED" text ~msg:(label ^ ": default compiles");
+    let uplc = compile_isolated ~label ~source ~budget:None in
+    let status, out = eval_uplc uplc "(con unit ())" in
+    assert_bool
+      (Printf.sprintf "%s: expected ACCEPT, got %d" label status)
+      (status = 0);
+    assert_equal "(program 1.1.0 (con integer 1))" (first_line out)
+      ~msg:(label ^ ": value"))
+
+let r15_b2_nomain_bad =
+  ("R15-B2-PLAIN-NOMAIN-b0" >:: fun _ ->
+    let label = "REG-C84-R15-B2-PLAIN-NOMAIN-b0" in
+    let source =
+      r15_b2_source ~id:label
+        ~main:("           PERFORM P.\n" ^ "           PERFORM P.\n")
+        ~sbody:"           COMPUTE L = QQ.\n"
+    in
+    let text = refusal_text_isolated ~label ~source ~budget:(Some 0) in
+    (* The winning candidate is the loop statement's own condition
+       occurrence (as in the oracle's search-all row), not S's read. *)
+    let ref_idx = index_of ~label source "UNTIL QQ > 1" + 6 in
+    let rline, rcol0 = line_col_of_index source ref_idx in
+    let didx = index_of ~label source "VARYING QQ FROM" + 8 in
+    let dline, dcol0 = line_col_of_index source didx in
+    let expected =
+      Printf.sprintf
+        "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared in this scope; \
+         QQ (declared at %d:%d) does not reach this use. Names are \
+         case-sensitive."
+        label rline (rcol0 + 1) dline (dcol0 + 1)
+    in
+    assert_equal expected text
+      ~msg:(label ^ ": exact spelling never a misspelling"))
 
 let suite =
   "reg_CBL84_case_sensitive_names"
@@ -3530,6 +3971,11 @@ let suite =
            r12_nested_overwrite_cells;
            r12_nested_search_exact_cells;
            r12_nested_search_bad_cells;
+           r15_b1a_cells;
+           r15_times_cells;
+           r15_times_exact_cells;
+           r15_b2_exact_cells;
+           [ r15_b2_nomain_default; r15_b2_nomain_bad ];
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
