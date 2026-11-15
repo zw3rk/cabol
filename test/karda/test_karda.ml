@@ -8004,6 +8004,9 @@ let test_k1d_public_fc01_live_context_matrix _ =
         ("sufficient target payment before deadline", [ ("fc01-target", 5) ], 9, false);
         ("wrong address only", [ ("wrong", 99) ], 10, false);
         ("split target outputs", [ ("fc01-target", 2); ("fc01-target", 3) ], 10, true);
+        (* Lane 97: equal amounts both count — 3 + 3 = 6 >= 5 accepts.
+           Runs in both states: the matrix evaluates the direct artifact. *)
+        ("equal target outputs", [ ("fc01-target", 3); ("fc01-target", 3) ], 10, true);
         ("exactly eight outputs", ("fc01-target", 5) ::
           List.init 7 (fun _ -> ("wrong", 0)), 10, true);
         ("ninth output walks until null", ("fc01-target", 5) ::
