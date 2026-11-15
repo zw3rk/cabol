@@ -358,10 +358,11 @@ let test_not_purpose_gated _ =
 module Schema = Cabol_cardalog.Locked_schema
 
 let test_library_fingerprint_pinned _ =
-  (* Any library edit changes this (that is the point). Re-pinned to the
-     framed-text MD5 after the validity-closure note in
-     cardano_plutus_v3.clog. The clauses are unchanged; the digest covers
-     the library text. *)
+  (* Any library edit changes this (that is the point). Re-pinned in lane
+     94 r6 (N5) to the framed-text MD5 after the sum-semantics comment fix
+     in cardano_plutus_v3.clog. Value evidence: the r6 diff of the library
+     is comment-only (no clause added, removed, or altered); the full m4
+     suite and the 112-cell distinct suite pass on the new digest. *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
     match LS.check_program ~filename:"epf1-m4.clog" source with
@@ -369,14 +370,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "63c4d7ae3c0bc792358f0529d0853b00"
+  assert_equal ~msg:"library fingerprint" "b687d933e7f8281c7b2afce19d98fbb5"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"63c4d7ae3c0bc792358f0529d0853b00\"")
+            (Str.regexp_string "\"library_fingerprint\":\"b687d933e7f8281c7b2afce19d98fbb5\"")
             manifest 0);
        true
      with Not_found -> false)
