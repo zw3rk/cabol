@@ -103,6 +103,13 @@ let check contract =
     fail privacy.span "MIDNIGHT-COMPOSITION-DECLARATION"
       "The private map prelude admits only its key, fixed domain, witness and derived hash";
 
+  let is_field_ledger =
+    map.additional_maps = []
+    && (match List.find_opt (fun (d : Map_input.declaration) -> d.id = map.map)
+          map.declarations with
+        | Some d -> d.value_type = Map_input.Map_bytes32_field
+        | None -> false)
+  in
   let protected = ref [] in
   List.iter (fun (entry : Privacy_input.entry) ->
     let entry_span = entry.span in
@@ -181,6 +188,11 @@ let check contract =
                       key = Map_input.Reference (return_key, _); _ }; _ } -> Some return_key
                   | _ -> None
                 in
+                let map_return_field_key = function
+                  | Map_input.Return_field { value = Map_input.Map_read {
+                      key = Map_input.Reference (return_key, _); _ }; _ } -> Some return_key
+                  | _ -> None
+                in
                 let check_privacy_key_identity map_key_id =
                   match find_map map_key_id, find_privacy key_id with
                   | Some map_key, Some privacy_key ->
@@ -192,6 +204,35 @@ let check contract =
                       "Guard key must resolve to the transfer public key"
                 in
                 (match map_entry.arguments, map_entry.effects with
+                | [ map_key_id; _ ],
+                  [ Map_input.Insert_disclosed { key = Map_input.Reference (ins_key, _); _ } ]
+                    when is_field_ledger ->
+                    check_privacy_key_identity map_key_id;
+                    if not (same_id map_key_id ins_key) then
+                      fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                        "Hash guard and map insert must share the same source key declaration"
+                | [ map_key_id; _ ],
+                  [ Map_input.Insert_disclosed { key = Map_input.Reference (ins_key, _); _ };
+                    Map_input.Exit_circuit _ ] when is_field_ledger ->
+                    check_privacy_key_identity map_key_id;
+                    if not (same_id map_key_id ins_key) then
+                      fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                        "Hash guard and map insert must share the same source key declaration"
+                | [ map_key_id; _ ],
+                  [ Map_input.Insert_disclosed { key = Map_input.Reference (ins_key, _); _ };
+                    returned ] when is_field_ledger ->
+                    (match map_return_field_key returned with
+                    | Some return_key -> check_key_binding map_key_id ins_key return_key
+                        "Hash guard, map insert and result read must share the same source key declaration"
+                    | None -> fail entry_span "MIDNIGHT-COMPOSITION-MAP-ENTRY"
+                        "A guarded insert must return a same-key map read")
+                | [ map_key_id ],
+                  [ Map_input.Return_field { value = Map_input.Map_read {
+                      key = Map_input.Reference (ret_key, _); _ }; _ } ] when is_field_ledger ->
+                    check_privacy_key_identity map_key_id;
+                    if not (same_id map_key_id ret_key) then
+                      fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
+                        "Hash guard and map read must share the same source key declaration"
                 | map_key_id :: _,
                   [ Map_input.Adjust_disclosed { key = Map_input.Reference (adjust_key, _); _ };
                     returned ] ->

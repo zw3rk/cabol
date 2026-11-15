@@ -4,11 +4,13 @@
 //! Provenance: `lode/MIDNIGHT_NEXT.md` N2 (E4 map boundary); brief pins upstream
 //! revision `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR 2.1.0, serialized
 //! IR 2.0. This module is additive: the frozen v1 `prove-and-verify` contract
-//! in `lib.rs` is unchanged. The code-owned registry enrolls the two exact
-//! SDK-proved `MAP-READ-JS` circuits plus the standalone disclosed inserts
-//! `MAP-INSERT-ABI` / `update_balance` and `MAP-DATA-INSERT` /
-//! `update_registry`; other triples still fail closed downstream.
-//! Requests cannot supply enrollment identities.
+//! in `lib.rs` is unchanged. The code-owned registry enrolls six rows: the
+//! two exact SDK-proved `MAP-READ-JS` circuits, the standalone disclosed
+//! inserts `MAP-INSERT-ABI` / `update_balance` and `MAP-DATA-INSERT` /
+//! `update_registry`, and the two `MAP-DATA-READ` Field-read circuits
+//! `insert_and_read_registry` (5 insert ops + 4 read ops, Field value) and
+//! `read_registry` (4 read ops, Field claim); other triples still fail closed
+//! downstream. Requests cannot supply enrollment identities.
 //!
 //! C1 actual sources: `test/golden/midnight/map_read_js/map_read_js.cabol`
 //! (`MAP-READ-JS`), circuits `insert_and_read` (5 insert ops + 4 read ops) and
@@ -16,17 +18,21 @@
 //! (`MAP-INSERT-ABI`), circuit `update_balance` (5 insert ops, no read, no
 //! return); `test/golden/midnight/map_data_insert/` (`MAP-DATA-INSERT`),
 //! circuit `update_registry` (5 insert ops with a 32-byte Field value, no
-//! read, no return). The request retains the complete ordered ledger
-//! layout and the required call arguments (key/value for inserts, key/value +
-//! claimed read value for reads) so the adapter can validate the requested
-//! claim against the actual preimage. The private check body is a RAW
-//! tagged-binary `/check` file (`.bin`), never JSON and never committed.
+//! read, no return); `test/golden/midnight/map_data_read/` (`MAP-DATA-READ`),
+//! circuits `insert_and_read_registry` (5 Field insert ops + 4 Field read ops)
+//! and `read_registry` (4 Field read ops). The request retains the complete
+//! ordered ledger layout and the required call arguments (key/value for
+//! inserts, key/value + claimed read value for reads, key + 32-byte Field
+//! claim for the DATA reads) so the adapter can validate the requested claim
+//! against the actual preimage. The private check body is a RAW tagged-binary
+//! `/check` file (`.bin`), never JSON and never committed.
 
 use serde::Deserialize;
 use serde_json::Value;
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+use transient_crypto::curve::Fr;
 
 use crate::AppError;
 
@@ -67,6 +73,10 @@ pub const MAP_CIRCUIT_INSERT_AND_READ: &str = "insert_and_read";
 pub const MAP_CIRCUIT_UPDATE_BALANCE: &str = "update_balance";
 /// The standalone disclosed DATA insert of `MAP-DATA-INSERT`.
 pub const MAP_CIRCUIT_UPDATE_REGISTRY: &str = "update_registry";
+/// The disclosed DATA insert + same-key Field read of `MAP-DATA-READ`.
+pub const MAP_CIRCUIT_INSERT_AND_READ_REGISTRY: &str = "insert_and_read_registry";
+/// The present Field read of `MAP-DATA-READ`.
+pub const MAP_CIRCUIT_READ_REGISTRY: &str = "read_registry";
 
 /// Transcript-VM op vocabulary admitted by `src/midnight/transcript_repr.mli`.
 const MAP_OP_VOCABULARY: &[&str] = &[
@@ -143,6 +153,12 @@ pub struct ValidatedMapRequest {
     /// Present exactly for the read circuits; standalone inserts carry no
     /// claim and no `popeq` output.
     pub claimed_value: Option<u64>,
+    /// The requested 32-byte Field read claim, validated canonical (`< p`)
+    /// against the actual preimage. Present exactly for the `MAP-DATA-READ`
+    /// circuits `read_registry` and `insert_and_read_registry`; every other
+    /// circuit (including the integer reads and standalone inserts) carries
+    /// no Field claim.
+    pub claimed_field_value: Option<[u8; MAP_FIELD_VALUE_WIDTH_BYTES]>,
     pub check_body_path: PathBuf,
 }
 
@@ -500,32 +516,64 @@ fn parse_key_hex(value: &Value) -> Option<[u8; MAP_KEY_WIDTH_BYTES]> {
     Some(key)
 }
 
+/// Canonical BLS12-381 base-field modulus, little-endian bytes:
+/// `0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001`.
+/// `Fr::from_le_bytes` enforces exactly this bound (returns `None` for
+/// `>= p`); the byte constant pins the enforced modulus for review and for
+/// the boundary test below.
+#[cfg(test)]
+const BLS12_381_FR_MODULUS_LE: [u8; MAP_FIELD_VALUE_WIDTH_BYTES] = [
+    0x01, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xfe, 0x5b, 0xfe, 0xff,
+    0x02, 0xa4, 0xbd, 0x53, 0x05, 0xd8, 0xa1, 0x09, 0x08, 0xd8, 0x39, 0x33,
+    0x48, 0x7d, 0x9d, 0x29, 0x53, 0xa7, 0xed, 0x73,
+];
+
+/// Check one 32-byte little-endian Field claim for canonicity: exactly the
+/// upstream `Fr::from_le_bytes` bound (`< p`). Non-canonical `>= p` values
+/// never validate, on any circuit.
+fn is_canonical_field(bytes: &[u8; MAP_FIELD_VALUE_WIDTH_BYTES]) -> bool {
+    Fr::from_le_bytes(bytes).is_some()
+}
+
 /// The retained call arguments: account key plus exactly the value/claim
-/// slots the requested circuit declares. Read circuits carry the claimed
-/// read value; standalone inserts carry their written value and no claim.
+/// slots the requested circuit declares. Integer read circuits carry the
+/// claimed read value; standalone inserts carry their written value and no
+/// claim; DATA read circuits carry the 32-byte Field claim (and the
+/// insert+read circuit additionally its equal written payload).
 struct CallArguments {
     account_key: [u8; MAP_KEY_WIDTH_BYTES],
     new_balance: Option<u64>,
     payload: Option<[u8; MAP_FIELD_VALUE_WIDTH_BYTES]>,
     claimed_value: Option<u64>,
+    claimed_field_value: Option<[u8; MAP_FIELD_VALUE_WIDTH_BYTES]>,
 }
 
 /// Retain the required call arguments per circuit. Known keys (`accountKey`,
-/// `claimedValue`, `newBalance`, `insertValue`, `payload`) are validated
-/// whenever present, even on circuits that do not consume them: a
-/// present-but-malformed value refuses with `map-callargs-malformed` on every
-/// circuit, while unknown extra keys remain ignored.
+/// `claimedValue`, `newBalance`, `insertValue`, `payload`,
+/// `claimedFieldValue`) are validated whenever present, even on circuits that
+/// do not consume them: a present-but-malformed value refuses with
+/// `map-callargs-malformed` on every circuit, while unknown extra keys remain
+/// ignored.
 /// - `read_balance` (and any unenrolled circuit, which refuses downstream):
 ///   `accountKey` + `claimedValue`, no `newBalance` — exactly the legacy
-///   shape.
+///   shape; no `claimedFieldValue`.
 /// - `insert_and_read`: `accountKey` + `newBalance` + `claimedValue` with the
-///   write equal to the claim — exactly the legacy shape.
+///   write equal to the claim — exactly the legacy shape; no
+///   `claimedFieldValue`.
 /// - `update_balance`: `accountKey` + exactly one of `newBalance` (canonical,
 ///   matching the ABI compact name) or `insertValue` (accepted alias); no
-///   `claimedValue` (there is no `popeq` output) and no DATA `payload`.
+///   `claimedValue` (there is no `popeq` output), no DATA `payload`, and no
+///   `claimedFieldValue`.
 /// - `update_registry`: `accountKey` + `payload` (the 32-byte disclosed DATA
 ///   value, ABI argument 0, passed under the `payload` key regardless of
-///   declaration order); no `claimedValue`, no integer value slot.
+///   declaration order); no `claimedValue`, no integer value slot, and no
+///   `claimedFieldValue`.
+/// - `read_registry`: `accountKey` + `claimedFieldValue` (64 hex chars
+///   encoding a canonical `< p` 32-byte Field element); no `claimedValue`,
+///   no `newBalance`/`insertValue`, no `payload`.
+/// - `insert_and_read_registry`: `accountKey` + `payload` + `claimedFieldValue`
+///   with `payload == claimedFieldValue` (hence canonical `< p`); no
+///   `claimedValue`, no `newBalance`/`insertValue`.
 fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArguments, AppError> {
     let malformed = || {
         map_error(
@@ -549,18 +597,35 @@ fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArgument
         None => None,
         Some(value) => Some(parse_key_hex(value).ok_or_else(malformed)?),
     };
+    // The Field claim validates on EVERY circuit when present: exactly 64 hex
+    // chars encoding a canonical `< p` 32-byte Field element. Non-canonical
+    // `>= p` values refuse here, before any per-circuit slot check.
+    let claimed_field_value = match obj.get("claimedFieldValue") {
+        None => None,
+        Some(value) => {
+            let bytes = parse_key_hex(value).ok_or_else(malformed)?;
+            if !is_canonical_field(&bytes) {
+                return Err(malformed());
+            }
+            Some(bytes)
+        }
+    };
     if circuit == MAP_CIRCUIT_INSERT_AND_READ {
+        if claimed_field_value.is_some() {
+            return Err(malformed());
+        }
         match (new_balance, claimed_value) {
             (Some(written), Some(claim)) if written == claim => Ok(CallArguments {
                 account_key,
                 new_balance,
                 payload: None,
                 claimed_value,
+                claimed_field_value: None,
             }),
             _ => Err(malformed()),
         }
     } else if circuit == MAP_CIRCUIT_UPDATE_BALANCE {
-        if claimed_value.is_some() || payload.is_some() {
+        if claimed_value.is_some() || payload.is_some() || claimed_field_value.is_some() {
             return Err(malformed());
         }
         let written = match (new_balance, insert_value) {
@@ -573,9 +638,14 @@ fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArgument
             new_balance: Some(written),
             payload: None,
             claimed_value: None,
+            claimed_field_value: None,
         })
     } else if circuit == MAP_CIRCUIT_UPDATE_REGISTRY {
-        if claimed_value.is_some() || new_balance.is_some() || insert_value.is_some() {
+        if claimed_value.is_some()
+            || new_balance.is_some()
+            || insert_value.is_some()
+            || claimed_field_value.is_some()
+        {
             return Err(malformed());
         }
         let payload = payload.ok_or_else(malformed)?;
@@ -584,6 +654,55 @@ fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArgument
             new_balance: None,
             payload: Some(payload),
             claimed_value: None,
+            claimed_field_value: None,
+        })
+    } else if circuit == MAP_CIRCUIT_READ {
+        if claimed_field_value.is_some() {
+            return Err(malformed());
+        }
+        match (claimed_value, new_balance) {
+            (Some(_), None) => Ok(CallArguments {
+                account_key,
+                new_balance: None,
+                payload: None,
+                claimed_value,
+                claimed_field_value: None,
+            }),
+            _ => Err(malformed()),
+        }
+    } else if circuit == MAP_CIRCUIT_READ_REGISTRY {
+        if claimed_value.is_some()
+            || new_balance.is_some()
+            || insert_value.is_some()
+            || payload.is_some()
+        {
+            return Err(malformed());
+        }
+        let claimed = claimed_field_value.ok_or_else(malformed)?;
+        Ok(CallArguments {
+            account_key,
+            new_balance: None,
+            payload: None,
+            claimed_value: None,
+            claimed_field_value: Some(claimed),
+        })
+    } else if circuit == MAP_CIRCUIT_INSERT_AND_READ_REGISTRY {
+        if claimed_value.is_some() || new_balance.is_some() || insert_value.is_some() {
+            return Err(malformed());
+        }
+        let payload = payload.ok_or_else(malformed)?;
+        let claimed = claimed_field_value.ok_or_else(malformed)?;
+        // The written payload must equal the read claim; both are the same
+        // canonical Field element, so `payload` is canonical `< p` here.
+        if payload != claimed {
+            return Err(malformed());
+        }
+        Ok(CallArguments {
+            account_key,
+            new_balance: None,
+            payload: Some(payload),
+            claimed_value: None,
+            claimed_field_value: Some(claimed),
         })
     } else {
         match (claimed_value, new_balance) {
@@ -592,6 +711,7 @@ fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArgument
                 new_balance: None,
                 payload: None,
                 claimed_value,
+                claimed_field_value: None,
             }),
             _ => Err(malformed()),
         }
@@ -659,6 +779,7 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
         new_balance: call.new_balance,
         payload: call.payload,
         claimed_value: call.claimed_value,
+        claimed_field_value: call.claimed_field_value,
         check_body_path,
     })
 }
@@ -1395,6 +1516,65 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    const FIELD_TEN_HEX: &str =
+        "0a00000000000000000000000000000000000000000000000000000000000000";
+    /// `p - 1`: the largest canonical Field element (little-endian).
+    const FIELD_P_MINUS_ONE_HEX: &str =
+        "00000000fffffffffe5bfeff02a4bd5305d8a10908d83933487d9d2953a7ed73";
+    /// `p` itself: non-canonical, must refuse.
+    const FIELD_P_HEX: &str =
+        "01000000fffffffffe5bfeff02a4bd5305d8a10908d83933487d9d2953a7ed73";
+
+    fn field_read_ops(claim_hex: &str) -> serde_json::Value {
+        serde_json::json!([
+            { "op": "dup", "n": 0 },
+            { "op": "idx", "cached": false, "pushPath": false,
+              "path": [{ "bytes": "", "width": 1 }] },
+            { "op": "idx", "cached": false, "pushPath": false,
+              "path": [{ "bytes": REQUEST_AB_KEY, "width": 32 }] },
+            { "op": "popeq", "cached": false,
+              "result": { "bytes": claim_hex, "width": 32 } },
+        ])
+    }
+
+    fn read_registry_request(call_args: serde_json::Value) -> serde_json::Value {
+        minimal_request(serde_json::json!({
+            "profile": MAP_PROFILE_C1_FIELD,
+            "contract": "MAP-DATA-READ",
+            "circuit": MAP_CIRCUIT_READ_REGISTRY,
+            "transcriptOps": field_read_ops(FIELD_TEN_HEX),
+            "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 32 },
+            "ledgerLayout": [
+                { "cell": 0, "compactName": "registry", "descriptor": "d2" }
+            ],
+            "publicInitialState": { "entries": [
+                { "key": REQUEST_AB_KEY, "value": FIELD_TEN_HEX }
+            ] },
+            "callArguments": call_args,
+        }))
+    }
+
+    fn insert_and_read_registry_request(
+        payload_hex: &str,
+        claim_hex: &str,
+        call_args: serde_json::Value,
+    ) -> serde_json::Value {
+        let mut insert = insert5_ops(payload_hex, 32).as_array().cloned().unwrap_or_default();
+        insert.extend(field_read_ops(claim_hex).as_array().cloned().unwrap_or_default());
+        minimal_request(serde_json::json!({
+            "profile": MAP_PROFILE_C1_FIELD,
+            "contract": "MAP-DATA-READ",
+            "circuit": MAP_CIRCUIT_INSERT_AND_READ_REGISTRY,
+            "transcriptOps": serde_json::Value::Array(insert),
+            "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 32 },
+            "ledgerLayout": [
+                { "cell": 0, "compactName": "registry", "descriptor": "d2" }
+            ],
+            "publicInitialState": { "entries": [] },
+            "callArguments": call_args,
+        }))
+    }
+
     #[test]
     fn unknown_fields_refuse_strictly() {
         let dir = temp_dir("strict");
@@ -1407,6 +1587,369 @@ mod tests {
             read_validated_map_request(&path).is_err(),
             "self-enrolled fields must not parse"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn documented_modulus_matches_upstream_canonical_bound() {
+        // The pinned LE modulus decodes to nothing (`>= p` refuses); one
+        // less is the largest canonical Field element and matches the
+        // `p - 1` test vector exactly.
+        assert!(!is_canonical_field(&BLS12_381_FR_MODULUS_LE));
+        let mut max = BLS12_381_FR_MODULUS_LE;
+        max[0] = 0x00;
+        assert!(is_canonical_field(&max));
+        assert_eq!(hex::encode(max), FIELD_P_MINUS_ONE_HEX);
+    }
+
+    #[test]
+    fn read_registry_request_validates_field_claim() {
+        let dir = temp_dir("read-registry");
+        let path = write_request(
+            &dir,
+            "request.json",
+            read_registry_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "claimedFieldValue": FIELD_TEN_HEX,
+            })),
+        );
+        let validated = read_validated_map_request(&path).expect("read_registry validates");
+        assert_eq!(validated.profile, MAP_PROFILE_C1_FIELD);
+        assert_eq!(validated.contract, "MAP-DATA-READ");
+        assert_eq!(validated.circuit, MAP_CIRCUIT_READ_REGISTRY);
+        assert_eq!(validated.transcript_ops.len(), 4);
+        assert!(validated.new_balance.is_none());
+        assert!(validated.payload.is_none());
+        assert!(validated.claimed_value.is_none());
+        let claimed = validated.claimed_field_value.expect("field claim must validate");
+        assert_eq!(hex::encode(&claimed[..]), FIELD_TEN_HEX);
+        assert_eq!(validated.ledger_layout[0].compact_name, "registry");
+        assert_eq!(
+            validated.initial_state[0].value,
+            InitialStateValue::Field32(claimed)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn insert_and_read_registry_request_validates_equal_field_values() {
+        let dir = temp_dir("insert-read-registry");
+        let path = write_request(
+            &dir,
+            "request.json",
+            insert_and_read_registry_request(
+                FIELD_TEN_HEX,
+                FIELD_TEN_HEX,
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": FIELD_TEN_HEX,
+                    "claimedFieldValue": FIELD_TEN_HEX,
+                }),
+            ),
+        );
+        let validated =
+            read_validated_map_request(&path).expect("insert_and_read_registry validates");
+        assert_eq!(validated.circuit, MAP_CIRCUIT_INSERT_AND_READ_REGISTRY);
+        assert_eq!(validated.transcript_ops.len(), 9);
+        assert!(validated.new_balance.is_none());
+        assert!(validated.claimed_value.is_none());
+        let stored = validated.payload.expect("payload must validate");
+        let claimed = validated
+            .claimed_field_value
+            .expect("field claim must validate");
+        assert_eq!(stored, claimed);
+        assert_eq!(hex::encode(&stored[..]), FIELD_TEN_HEX);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn field_claim_boundary_p_minus_one_accepts_p_refuses() {
+        // `p - 1` is canonical; `p` itself and anything larger are not.
+        // `ab*32` (the legacy DATA payload byte) is non-canonical too.
+        let dir = temp_dir("field-canonical");
+        let ff = "ff".repeat(32);
+        let ab = field_hex();
+        for (name, hex, ok) in [
+            ("p-minus-one.json", FIELD_P_MINUS_ONE_HEX, true),
+            ("ten.json", FIELD_TEN_HEX, true),
+            ("p.json", FIELD_P_HEX, false),
+            ("ff.json", ff.as_str(), false),
+            ("ab.json", ab.as_str(), false),
+        ] {
+            let path = write_request(
+                &dir,
+                name,
+                read_registry_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "claimedFieldValue": hex,
+                })),
+            );
+            if ok {
+                let validated = read_validated_map_request(&path)
+                    .unwrap_or_else(|_| panic!("{hex} must validate"));
+                assert_eq!(
+                    hex::encode(&validated.claimed_field_value.expect("claim set")[..]),
+                    hex
+                );
+            } else {
+                assert_eq!(
+                    read_validated_map_request(&path)
+                        .expect_err("non-canonical claim must refuse")
+                        .code,
+                    "map-callargs-malformed"
+                );
+            }
+        }
+        // Short and non-hex claims refuse as well, on the read circuit.
+        let non_hex = "zz".repeat(32);
+        for (name, hex) in [("short.json", "ab"), ("nonhex.json", non_hex.as_str())] {
+            let path = write_request(
+                &dir,
+                name,
+                read_registry_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "claimedFieldValue": hex,
+                })),
+            );
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("malformed claim must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_canonical_field_claim_refuses_on_any_circuit() {
+        // A `>= p` `claimedFieldValue` refuses even on circuits that never
+        // consume it: validation runs before the per-circuit slot check.
+        let dir = temp_dir("field-any-circuit");
+        let payload = field_hex();
+        for (name, document) in [
+            (
+                "read.json",
+                minimal_request(serde_json::json!({ "callArguments": {
+                    "accountKey": REQUEST_AB_KEY,
+                    "claimedValue": "10",
+                    "claimedFieldValue": payload,
+                } })),
+            ),
+            (
+                "insert-read.json",
+                insert_and_read_request(),
+            ),
+            (
+                "update-balance.json",
+                update_balance_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "newBalance": "10",
+                })),
+            ),
+            (
+                "update-registry.json",
+                update_registry_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": payload,
+                })),
+            ),
+        ] {
+            let mut document = document;
+            if name != "read.json" {
+                document["callArguments"]["claimedFieldValue"] =
+                    serde_json::Value::String(payload.clone());
+            }
+            let path = write_request(&dir, name, document);
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("non-canonical field claim must refuse anywhere")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn canonical_field_claim_still_refuses_on_foreign_circuits() {
+        // A well-formed canonical claim on a circuit that does not consume
+        // it refuses with the same code (wrong slot, not malformed bytes).
+        let dir = temp_dir("field-foreign");
+        let cases: Vec<(&str, serde_json::Value)> = vec![
+            (
+                "read-balance.json",
+                minimal_request(serde_json::json!({ "callArguments": {
+                    "accountKey": REQUEST_AB_KEY,
+                    "claimedValue": "10",
+                    "claimedFieldValue": FIELD_TEN_HEX,
+                } })),
+            ),
+            (
+                "insert-and-read.json",
+                minimal_request(serde_json::json!({
+                    "circuit": MAP_CIRCUIT_INSERT_AND_READ,
+                    "callArguments": {
+                        "accountKey": REQUEST_AB_KEY,
+                        "newBalance": "10",
+                        "claimedValue": "10",
+                        "claimedFieldValue": FIELD_TEN_HEX,
+                    },
+                })),
+            ),
+            (
+                "update-balance.json",
+                update_balance_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "newBalance": "10",
+                    "claimedFieldValue": FIELD_TEN_HEX,
+                })),
+            ),
+            (
+                "update-registry.json",
+                update_registry_request(serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": field_hex(),
+                    "claimedFieldValue": FIELD_TEN_HEX,
+                })),
+            ),
+        ];
+        for (name, document) in cases {
+            let path = write_request(&dir, name, document);
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("foreign field claim must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn read_registry_rejects_wrong_slots() {
+        let dir = temp_dir("read-registry-reject");
+        let base = || {
+            serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "claimedFieldValue": FIELD_TEN_HEX,
+            })
+        };
+        let mut cases: Vec<(&str, serde_json::Value)> = Vec::new();
+        // Missing claim.
+        cases.push(("missing.json", serde_json::json!({ "accountKey": REQUEST_AB_KEY })));
+        // Integer claim slot.
+        let mut claim = base();
+        claim["claimedValue"] = serde_json::json!("10");
+        cases.push(("claim.json", claim));
+        // Integer value slots.
+        let mut balance = base();
+        balance["newBalance"] = serde_json::json!("10");
+        cases.push(("balance.json", balance));
+        let mut insert = base();
+        insert["insertValue"] = serde_json::json!("10");
+        cases.push(("insert.json", insert));
+        // DATA payload slot.
+        let mut payload = base();
+        payload["payload"] = serde_json::json!(FIELD_TEN_HEX);
+        cases.push(("payload.json", payload));
+        for (name, args) in cases {
+            let path = write_request(&dir, name, read_registry_request(args));
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("bad read_registry args must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn insert_and_read_registry_rejects_mismatch_and_wrong_slots() {
+        let dir = temp_dir("insert-read-registry-reject");
+        // Payload/claim mismatch.
+        let mismatch = write_request(
+            &dir,
+            "mismatch.json",
+            insert_and_read_registry_request(
+                FIELD_TEN_HEX,
+                FIELD_P_MINUS_ONE_HEX,
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": FIELD_TEN_HEX,
+                    "claimedFieldValue": FIELD_P_MINUS_ONE_HEX,
+                }),
+            ),
+        );
+        assert_eq!(
+            read_validated_map_request(&mismatch)
+                .expect_err("mismatched field claim must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        // Missing payload.
+        let missing = write_request(
+            &dir,
+            "missing.json",
+            insert_and_read_registry_request(
+                FIELD_TEN_HEX,
+                FIELD_TEN_HEX,
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "claimedFieldValue": FIELD_TEN_HEX,
+                }),
+            ),
+        );
+        assert_eq!(
+            read_validated_map_request(&missing)
+                .expect_err("missing payload must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        // Missing claim.
+        let no_claim = write_request(
+            &dir,
+            "no-claim.json",
+            insert_and_read_registry_request(
+                FIELD_TEN_HEX,
+                FIELD_TEN_HEX,
+                serde_json::json!({
+                    "accountKey": REQUEST_AB_KEY,
+                    "payload": FIELD_TEN_HEX,
+                }),
+            ),
+        );
+        assert_eq!(
+            read_validated_map_request(&no_claim)
+                .expect_err("missing field claim must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        // Integer slots have no meaning on the DATA insert+read circuit.
+        for (name, key) in [
+            ("claimed.json", "claimedValue"),
+            ("balance.json", "newBalance"),
+            ("insert.json", "insertValue"),
+        ] {
+            let mut args = serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "payload": FIELD_TEN_HEX,
+                "claimedFieldValue": FIELD_TEN_HEX,
+            });
+            args[key] = serde_json::json!("10");
+            let path = write_request(
+                &dir,
+                name,
+                insert_and_read_registry_request(FIELD_TEN_HEX, FIELD_TEN_HEX, args),
+            );
+            assert_eq!(
+                read_validated_map_request(&path)
+                    .expect_err("integer slot must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

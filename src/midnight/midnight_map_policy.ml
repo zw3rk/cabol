@@ -12,6 +12,7 @@ let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
 let field_capability_id = "c1-map-bytes32-field-v1"
+let guarded_field_capability_id = "c3-map-guarded-bytes32-field-v1"
 let enrolled_field_map_compact = "Map<Bytes<32>, Field>"
 let enrolled_field_key = "Bytes<32>"
 let enrolled_field_value = "Field"
@@ -123,7 +124,7 @@ let check_abi ?(guarded = false) ?(count = 1) ~abi () =
       ) else if wits <> [] then fail "Promoted map circuits carry no witnesses")
     boundary
 
-let check_field_descriptors table =
+let check_field_descriptors ?(guarded = false) table =
   let compacts = List.map (fun (_, c, _) -> c) table in
   let maps = List.filter (fun c -> c = enrolled_field_map_compact) compacts in
   if List.length maps <> 1 then fail "Field promotion admits exactly one map cell";
@@ -134,7 +135,8 @@ let check_field_descriptors table =
     compacts;
   List.iter
     (fun c ->
-      if not (List.mem c [enrolled_field_key; enrolled_field_value; enrolled_field_map_compact; "Uint<8>"])
+      if not (List.mem c ([enrolled_field_key; enrolled_field_value; enrolled_field_map_compact; "Uint<8>"]
+        @ if guarded then ["Bytes<10>"; "Boolean"] else []))
       then fail ("Field scalar width is outside the promoted subset: " ^ c))
     compacts;
   (match List.find_opt (fun (_, c, _) -> c = enrolled_field_map_compact) table with
@@ -152,7 +154,7 @@ let check_field_descriptors table =
       if ref_compact "value" <> enrolled_field_value then fail "Promoted field map value width mismatch";
       mid)
 
-let check_field_abi ~abi () =
+let check_field_abi ?(guarded = false) ~abi () =
   let decl =
     match opt "declarationAbi" abi with Some j -> j | None -> fail "Missing declarationAbi"
   in
@@ -163,7 +165,14 @@ let check_field_abi ~abi () =
     if ss "compactType" row <> enrolled_field_map_compact then
       fail "Promoted field ledger cell is not the enrolled map type") ledger;
   let callbacks = (try ls "witnessCallbacks" decl with Narrow _ -> fail "Missing witness callbacks") in
-  if callbacks <> [] then fail "Promoted field map circuits carry no witnesses";
+  if guarded then (
+    match callbacks with
+    | [callback] when ss "sourceName" callback = "GET-LOCAL-WITNESS"
+        && ss "compactName" callback = "get_local_witness"
+        && ss "returnType" callback = enrolled_field_key
+        && ls "arguments" callback = [] -> ()
+    | _ -> fail "Guarded field map requires exactly the enrolled Bytes32 witness callback"
+  ) else if callbacks <> [] then fail "Promoted field map circuits carry no witnesses";
   let iface =
     match opt "contractInterface" abi with Some j -> j | None -> fail "Missing contract interface"
   in
@@ -171,7 +180,11 @@ let check_field_abi ~abi () =
   List.iter
     (fun b ->
       let wits = try ls "witnessCallbacks" b with Narrow _ -> fail "Missing boundary witnesses" in
-      if wits <> [] then fail "Promoted field map circuits carry no witnesses")
+      if guarded then (
+        if wits <> [] && not (List.length wits = 1
+          && ss "compactName" (List.hd wits) = "get_local_witness")
+        then fail "Guarded field map boundary carries an unknown witness"
+      ) else if wits <> [] then fail "Promoted field map circuits carry no witnesses")
     boundary
 
 let wire_table circuit =
@@ -1207,6 +1220,196 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
     query_shape
   )
 
+let classify_guarded_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
+  let body = ls "body" circuit in
+  let first_query =
+    let rec find index = function
+      | [] -> fail "Guarded field map needs a map query"
+      | step :: rest ->
+          let kind = ss "step" step in
+          if kind = "query-map-insert" || kind = "query-map-read" then index
+          else find (index + 1) rest in
+    find 0 body in
+  let guard_index =
+    let rec find index = function
+      | [] -> fail "Guarded field map needs a rejection guard"
+      | step :: rest ->
+          if ss "step" step = "if" then index else find (index + 1) rest in
+    find 0 body in
+  if guard_index >= first_query then fail "Guarded field map guard must precede map query";
+  let suffix_start = guard_index + 1 in
+  let prefix = List.filteri (fun index _ -> index < suffix_start) body in
+  let suffix = List.filteri (fun index _ -> index >= suffix_start) body in
+  let wires = wire_table circuit in
+  let typ = wire_type wires in
+  let raw_wire id =
+    match List.find_opt (fun (wire, _, _, _) -> wire = id) wires with
+    | Some (_, _, _, raw) -> raw
+    | None -> fail "Guarded field references an unknown wire" in
+  let inputs = ls "publicInputs" circuit in
+  let input_compacts = public_input_types ~exec_table circuit in
+  (match input_compacts with
+  | [k] when k = enrolled_field_key -> ()
+  | [k; v] when k = enrolled_field_key && v = enrolled_field_value -> ()
+  | _ -> fail "Guarded field map query shape requires exactly its consumed public inputs");
+  let key_input = match inputs with
+    | key :: _ -> ss "wire" key
+    | [] -> fail "Guarded field map needs a public key" in
+  if typ key_input <> enrolled_field_key then fail "Guarded field map public key type mismatch";
+  let defined = ref (List.filter_map (fun (id, _, role, raw) ->
+    if role = Some "public-input" || role = Some "ledger"
+       || (match opt "constant" raw with Some (`Assoc _) -> true | _ -> false)
+    then Some id else None) wires) in
+  let aliases = ref [] in
+  let root id = resolve_alias !aliases id in
+  let fresh id =
+    ignore (typ id);
+    if List.mem id !defined then fail "Guarded field map rebinds a defined wire";
+    defined := id :: !defined in
+  let bound id = if not (List.mem id !defined) then fail "Guarded field map reads an unbound wire" in
+  let witness = ref None and hash = ref None and mismatch = ref None and guard = ref false in
+  List.iteri (fun index step ->
+    if !guard then fail "Guarded field map has a step between guard and map query";
+    match ss "step" step with
+    | "witness" ->
+        if !witness <> None || ss "target" step <> "GET-LOCAL-WITNESS"
+           || ss "compactTarget" step <> "get_local_witness"
+           || ls "args" step <> [] || ss "returnType" step <> enrolled_field_key
+           || ss "returnDescriptor" step <> ss "descriptor" (get "key"
+                (let _, raw = find_descriptor exec_table map_desc_id in raw))
+        then fail "Guarded field map witness callback mismatch";
+        let output = ss "into" step in
+        if typ output <> enrolled_field_key then fail "Guarded field map witness width mismatch";
+        fresh output; witness := Some (output, index)
+    | "eval" ->
+        let output = ss "into" step and expression = get "expr" step in
+        (match ss "kind" expression with
+        | "reference" ->
+            let source = ss "wire" expression in
+            bound source;
+            if typ source <> typ output then fail "Guarded field map reference type mismatch";
+            fresh output; aliases := (output, source) :: !aliases
+        | "persistent-hash" ->
+            if !hash <> None || typ output <> enrolled_field_key then
+              fail "Guarded field map hash output mismatch";
+            let parts = ls "inputs" expression in
+            (match parts, !witness with
+            | [domain; secret], Some (witness_wire, _) ->
+                let domain_wire = ss "wire" domain and secret_wire = ss "wire" secret in
+                bound domain_wire; bound secret_wire;
+                if typ domain_wire <> "Bytes<10>" || typ secret_wire <> enrolled_field_key
+                   || root secret_wire <> witness_wire
+                   || ss "descriptor" secret <> ss "descriptor" (get "key"
+                        (let _, raw = find_descriptor exec_table map_desc_id in raw))
+                   || ss "descriptor" domain <> (let rec find = function
+                     | [] -> fail "Guarded field map domain descriptor missing"
+                     | (id, "Bytes<10>", _) :: _ -> id
+                     | _ :: rest -> find rest in find exec_table)
+                   || typ (root domain_wire) <> "Bytes<10>"
+                then fail "Guarded field map hash inputs mismatch";
+                (match opt "constant" (raw_wire (root domain_wire)) with
+                | Some (`Assoc fields) when List.assoc_opt "kind" fields = Some (`String "bytes")
+                    && List.assoc_opt "hex" fields = Some (`String "62626f6172643a706b3a") -> ()
+                | _ -> fail "Guarded field map domain must be the enrolled fixed constant");
+                fresh output; hash := Some output
+            | _ -> fail "Guarded field map needs domain and enrolled witness hash inputs")
+        | "binary-op" ->
+            if !mismatch <> None || typ output <> "Boolean" then
+              fail "Guarded field map comparison output mismatch";
+            let left = ss "wire" (get "left" expression)
+            and right = ss "wire" (get "right" expression) in
+            bound left; bound right;
+            let op = match opt "operatorKind" expression with
+              | Some (`String value) -> value | _ -> ss "operator" expression in
+            (match !hash with
+            | Some hash_wire when op = "not-equal" || op = "!=" ->
+                if root left <> hash_wire || root right <> key_input then
+                  fail "Guarded field map comparison must bind hash to public key"
+            | _ -> fail "Guarded field map needs a not-equal hash/key comparison");
+            fresh output; mismatch := Some output
+        | _ -> fail "Guarded field map prelude has an unsupported expression")
+    | "assign" ->
+        let target = ss "targetWire" step and value = ss "valueWire" step in
+        bound value;
+        if typ target <> enrolled_field_key || typ value <> enrolled_field_key
+           || get "disclosure" step <> `Bool false
+           || (match !hash with Some output -> root value <> output | None -> true)
+        then fail "Guarded field map derived-key assignment mismatch";
+        fresh target; aliases := (target, value) :: !aliases
+    | "if" ->
+        let condition = ss "conditionWire" step in
+        bound condition;
+        if Some (root condition) <> !mismatch then
+          fail "Guarded field map branch is not the hash/key mismatch";
+        (match ls "then" step, ls "else" step with
+        | [rejection], [] when ss "step" rejection = "fail" ->
+            ignore (ss "code" rejection); ignore (ss "reason" rejection)
+        | _ -> fail "Guarded field map guard must reject only the mismatched key");
+        guard := true
+    | _ -> fail "Guarded field map has an unsupported step before its map query") prefix;
+  if !witness = None || !hash = None || !mismatch = None || not !guard then
+    fail "Guarded field map needs witness, hash, key guard before map query";
+  List.iter (fun step -> match ss "step" step with
+    | "eval" | "query-map-read" ->
+        if List.mem (ss "into" step) !defined then
+          fail "Guarded field map suffix rebinds a pre-guard wire"
+    | _ -> ()) suffix;
+  let original_transcript = ls "transcriptOrder" circuit in
+  let witness_index = snd (Option.get !witness) in
+  List.iteri (fun seq row -> if nn "seq" row <> seq then
+    fail "Guarded field map transcript sequence mismatch") original_transcript;
+  let witness_events = List.filter (fun row -> ss "kind" row = "witness") original_transcript in
+  (match witness_events with
+  | [row] when ss "compactTarget" row = "get_local_witness"
+      && ss "stepIndex" row = Printf.sprintf "body[%d]" witness_index
+      && nn "seq" row = List.length inputs -> ()
+  | _ -> fail "Guarded field map witness transcript mismatch");
+  let shift row = match row with
+    | `Assoc fields ->
+        let fields = List.map (fun (key, value) ->
+          if key = "stepIndex" then (
+            let text = str value in
+            let index = try Scanf.sscanf text "body[%d]" Fun.id
+              with _ -> fail "Guarded field map transcript index malformed" in
+            if index < suffix_start then fail "Guarded field map has an unexpected prefix transcript";
+            key, `String (Printf.sprintf "body[%d]" (index - suffix_start)))
+          else key, value) fields in
+        `Assoc fields
+    | _ -> fail "Guarded field map transcript row malformed" in
+  let projected_transcript = original_transcript
+    |> List.filter (fun row -> ss "kind" row <> "witness")
+    |> List.mapi (fun index row -> match shift row with
+       | `Assoc fields -> `Assoc (("seq", `Int index) :: List.remove_assoc "seq" fields)
+       | _ -> assert false) in
+  let projected_wires = List.filter_map (fun (_, t, _, raw) ->
+    if List.mem t [enrolled_field_key; enrolled_field_value; enrolled_field_map_compact]
+    then Some raw else None) wires in
+  (* The emitter threads guard-internal copies (such as the comparison's
+     public-key copy) into later map queries. Canonicalize suffix references
+     through the checked prefix aliases so the suffix check observes the same
+     values at their public roots. Definitions are never rewritten, and the
+     transcript carries no rewritten wires. *)
+  let rec rewrite_json = function
+    | `Assoc fields ->
+        `Assoc (List.map (fun (key, value) ->
+          if key = "into" || key = "targetWire" then (key, value)
+          else if key = "wire" || key = "keyWire" || key = "valueWire"
+               || key = "conditionWire" then
+            (match value with
+            | `String wire -> (key, `String (resolve_alias !aliases wire))
+            | _ -> (key, rewrite_json value))
+          else (key, rewrite_json value)) fields)
+    | `List items -> `List (List.map rewrite_json items)
+    | value -> value in
+  let suffix = List.map rewrite_json suffix in
+  let projected = `Assoc (
+    ("body", `List suffix) :: ("wires", `List projected_wires) ::
+    ("transcriptOrder", `List projected_transcript) ::
+    List.remove_assoc "body" (List.remove_assoc "wires"
+      (List.remove_assoc "transcriptOrder" (obj circuit)))) in
+  let shape = classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit:projected in
+  "guarded-" ^ shape
+
 let narrow_field_capability ~abi ~exec =
   let exec_table = descriptor_table exec in
   let map_desc_id = check_field_descriptors exec_table in
@@ -1236,6 +1439,43 @@ let narrow_field_capability ~abi ~exec =
       ("valueWidth", `Int 32);
       ("circuits", `List rows);
     ]
+
+let narrow_guarded_field_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_field_descriptors ~guarded:true exec_table in
+  let field_desc =
+    match List.find_opt (fun (_, c, _) -> c = enrolled_field_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Promoted field value width mismatch"
+  in
+  check_cells ~count:1 ~exec ~map_desc_id;
+  check_field_abi ~guarded:true ~abi ();
+  let circuits = ls "circuits" exec in
+  if circuits = [] then fail "Guarded field map bundle has no circuits";
+  let guarded = ref false in
+  let rows = List.map (fun circuit ->
+    let compact = ss "compactName" circuit in
+    let has_witness = List.exists (fun step -> ss "step" step = "witness")
+      (ls "body" circuit) in
+    let shape = if has_witness then (
+      guarded := true;
+      classify_guarded_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit)
+      else (
+        let visible_wires = ls "wires" circuit |> List.filter (fun wire ->
+          List.mem (ss "type" wire)
+            [enrolled_field_key; enrolled_field_value; enrolled_field_map_compact]) in
+        let projected = `Assoc (("wires", `List visible_wires)
+          :: List.remove_assoc "wires" (obj circuit)) in
+        classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit:projected) in
+    `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
+  if not !guarded then fail "Guarded field map capability requires a guarded entry";
+  `Assoc [
+    "id", `String guarded_field_capability_id;
+    "cell", `Int 0;
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 32;
+    "circuits", `List rows;
+  ]
 
 let narrow_capability ~abi ~exec =
   let exec_table = descriptor_table exec in
@@ -1495,7 +1735,11 @@ let validate_for_product ~abi ~exec =
                 detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1" }
             else
               try
-                let cap = narrow_field_capability ~abi ~exec in
+                let has_witness = List.exists (fun circuit -> List.exists (fun step ->
+                  opt "step" step = Some (`String "witness")) (ls "body" circuit))
+                  (ls "circuits" exec) in
+                let cap = if has_witness then narrow_guarded_field_capability ~abi ~exec
+                  else narrow_field_capability ~abi ~exec in
                 Ok (circuits, Some cap)
               with Narrow detail ->
                 Error { Direct_executor_template.code = "executor-invalid"; detail })

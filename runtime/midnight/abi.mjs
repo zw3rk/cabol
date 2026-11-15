@@ -84,9 +84,27 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
   }
   const hasFieldMap = mapRows.length === 1 && mapRows[0]?.compactType === 'Map<Bytes<32>, Field>';
   if (hasFieldMap && mapCapability !== undefined && mapCapability !== null) {
-    if (mapCapability.id !== 'c1-map-bytes32-field-v1' ||
-        !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0 ||
-        !mapCapability.circuits.every((c) => ['insert-unit', 'present-read', 'insert-present-read'].includes(c?.queryShape))) {
+    if (mapCapability.id === 'c1-map-bytes32-field-v1') {
+      if (witnessCallbacks.length !== 0 ||
+          !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0 ||
+          !mapCapability.circuits.every((c) => ['insert-unit', 'present-read', 'insert-present-read'].includes(c?.queryShape))) {
+        fail('Map shape is outside the enrolled subset');
+      }
+    } else if (mapCapability.id === 'c3-map-guarded-bytes32-field-v1') {
+      const [guardCallback] = witnessCallbacks;
+      if (witnessCallbacks.length !== 1 || guardCallback?.sourceName !== 'GET-LOCAL-WITNESS' ||
+          guardCallback?.compactName !== 'get_local_witness' ||
+          guardCallback?.returnType !== 'Bytes<32>' || !Array.isArray(guardCallback?.arguments) ||
+          guardCallback.arguments.length !== 0 ||
+          mapCapability.cell !== 0 || mapCapability.keyWidth !== 32 || mapCapability.valueWidth !== 32 ||
+          !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0 ||
+          !mapCapability.circuits.every((c) => ['guarded-insert-unit', 'guarded-present-read',
+            'guarded-insert-present-read', 'insert-unit', 'present-read',
+            'insert-present-read'].includes(c?.queryShape)) ||
+          !mapCapability.circuits.some((c) => c?.queryShape?.startsWith('guarded-'))) {
+        fail('Map shape is outside the enrolled subset');
+      }
+    } else {
       fail('Map shape is outside the enrolled subset');
     }
   }

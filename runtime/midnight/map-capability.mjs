@@ -20,6 +20,7 @@ export const MAP_KEY_COMPACT = 'Bytes<32>';
 export const MAP_VALUE_COMPACT = 'Uint<64>';
 export const MAP_COMPACT = 'Map<Bytes<32>, Uint<64>>';
 export const MAP_FIELD_CAPABILITY_ID = 'c1-map-bytes32-field-v1';
+export const MAP_GUARDED_FIELD_CAPABILITY_ID = 'c3-map-guarded-bytes32-field-v1';
 export const MAP_FIELD_VALUE_WIDTH = 32;
 export const MAP_FIELD_VALUE_COMPACT = 'Field';
 export const MAP_FIELD_COMPACT = 'Map<Bytes<32>, Field>';
@@ -231,8 +232,9 @@ function checkDescriptors(descriptors, { guarded = false, transfer = false } = {
 }
 
 /** Narrow descriptor vocabulary for the enrolled C1 field shape:
- * exactly Bytes<32>, Field, the single map and the Uint<8> cell index. */
-function checkFieldScalarDescriptor(desc) {
+ * exactly Bytes<32>, Field, the single map and the Uint<8> cell index.
+ * Guarded bundles additionally admit Bytes<10> and Boolean. */
+function checkFieldScalarDescriptor(desc, { guarded = false } = {}) {
   if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
   if (desc.kind === 'map' || isMapCompactType(desc.compactType)) {
     fail('Map shape is outside the enrolled subset');
@@ -242,19 +244,22 @@ function checkFieldScalarDescriptor(desc) {
   const field = desc.kind === 'field' && desc.compactType === MAP_FIELD_VALUE_COMPACT;
   const uint8cell = desc.kind === 'uint' && desc.compactType === 'Uint<8>' &&
     desc.bits === 8 && desc.max === '255';
-  if (!bytes32 && !field && !uint8cell) {
+  const domain10 = guarded && desc.kind === 'bytes' && desc.compactType === 'Bytes<10>' &&
+    desc.length === 10;
+  const boolean = guarded && desc.kind === 'boolean' && desc.compactType === 'Boolean';
+  if (!bytes32 && !field && !uint8cell && !domain10 && !boolean) {
     fail('Map shape is outside the enrolled subset');
   }
 }
 
 /** Validate exec descriptors for the single enrolled Field map plus its exact
  * key/value refs. Returns { mapId, keyId, valueId }. */
-function checkFieldDescriptors(descriptors) {
+function checkFieldDescriptors(descriptors, { guarded = false } = {}) {
   if (!Array.isArray(descriptors)) fail('Unsupported descriptor');
   uniqueIds(descriptors.map((d) => d?.id), 'Duplicate descriptor');
   for (const desc of descriptors) {
     if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
-    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkFieldScalarDescriptor(desc);
+    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkFieldScalarDescriptor(desc, { guarded });
   }
   const maps = descriptors.filter((d) => d?.kind === 'map' || isMapCompactType(d?.compactType));
   if (maps.length !== 1) fail('Map shape is outside the enrolled subset');
@@ -285,7 +290,7 @@ function checkFieldDescriptors(descriptors) {
   }
   for (const desc of descriptors) {
     if (desc === map) continue;
-    checkFieldScalarDescriptor(desc);
+    checkFieldScalarDescriptor(desc, { guarded });
   }
   return { mapId: map.id, keyId: keyDesc.id, valueId: valueDesc.id };
 }
@@ -1668,10 +1673,188 @@ export function deriveMapCapability({ abi, exec } = {}) {
   };
 }
 
-/** Validate the single-cell unguarded c1-map-bytes32-field-v1 capability:
+/** Guarded C3 Field prelude plus suffix. The prefix binds the enrolled
+ * witness, hashes it with the fixed Bytes<10> domain, compares against the
+ * public Bytes<32> key and fails on mismatch; the suffix is a standalone
+ * Field query shape checked without guard wires. */
+function circuitGuardedFieldShape({ circuit, cell, mapId, keyId, valueId, args, descriptors, entry }) {
+  const body = circuit?.body;
+  if (!Array.isArray(body)) fail('Guarded field map body missing');
+  const firstQuery = body.findIndex((step) => step?.step === 'query-map-insert' || step?.step === 'query-map-read');
+  if (firstQuery < 0) fail('Guarded field map needs a map query');
+  const guardIndex = body.findIndex((step) => step?.step === 'if');
+  if (guardIndex < 0 || guardIndex >= firstQuery) fail('Guarded field map guard must precede map access');
+  const suffixStart = guardIndex + 1;
+  const prefix = body.slice(0, suffixStart);
+  const suffix = body.slice(suffixStart);
+  const wires = wireTable(circuit);
+  const type = (id) => wireTypeOf(wires, id);
+  const keyInput = circuit?.publicInputs?.[0]?.wire;
+  if (typeof keyInput !== 'string' || type(keyInput) !== MAP_KEY_COMPACT) {
+    fail('Guarded field map public key mismatch');
+  }
+  if (!Array.isArray(args) || args[0]?.compactType !== MAP_KEY_COMPACT) {
+    fail('Map shape is outside the enrolled subset');
+  }
+  const defined = new Set([...wires.values()]
+    .filter((wire) => wire?.role === 'public-input' || wire?.role === 'ledger' || wire?.constant != null)
+    .map((wire) => wire.id));
+  const aliases = new Map();
+  const origin = (id) => {
+    const seen = new Set();
+    while (aliases.has(id)) {
+      if (seen.has(id)) fail('Guarded field map alias cycle');
+      seen.add(id); id = aliases.get(id);
+    }
+    return id;
+  };
+  const fresh = (id) => {
+    if (!wires.has(id) || defined.has(id)) fail('Guarded field map rebinds a wire');
+    defined.add(id);
+  };
+  const bound = (id) => {
+    if (!defined.has(id)) fail('Guarded field map reads an unbound wire');
+  };
+  let witness = null;
+  let hash = null;
+  let mismatch = null;
+  let guarded = false;
+  prefix.forEach((step, prefixIndex) => {
+    if (guarded) fail('Guarded field map has work between guard and map read');
+    switch (step?.step) {
+      case 'witness': {
+        if (witness || step.target !== 'GET-LOCAL-WITNESS' ||
+            step.compactTarget !== 'get_local_witness' ||
+            !Array.isArray(step.args) || step.args.length !== 0 ||
+            step.returnType !== MAP_KEY_COMPACT || step.returnDescriptor !== keyId ||
+            type(step.into) !== MAP_KEY_COMPACT) {
+          fail('Guarded field map witness mismatch');
+        }
+        fresh(step.into); witness = { wire: step.into, index: prefixIndex };
+        break;
+      }
+      case 'eval': {
+        const expr = step.expr;
+        if (expr?.kind === 'reference') {
+          bound(expr.wire);
+          if (type(expr.wire) !== type(step.into)) fail('Guarded field map reference type mismatch');
+          fresh(step.into); aliases.set(step.into, expr.wire);
+        } else if (expr?.kind === 'persistent-hash') {
+          if (hash || type(step.into) !== MAP_KEY_COMPACT ||
+              !Array.isArray(expr.inputs) || expr.inputs.length !== 2 || !witness) {
+            fail('Guarded field map hash mismatch');
+          }
+          const [domain, secret] = expr.inputs;
+          bound(domain?.wire); bound(secret?.wire);
+          const domainRoot = wires.get(origin(domain.wire));
+          const domainDescriptor = descriptorById(descriptors, domain.descriptor);
+          if (type(domain.wire) !== 'Bytes<10>' || domainDescriptor.kind !== 'bytes' ||
+              domainDescriptor.compactType !== 'Bytes<10>' || domainDescriptor.length !== 10 ||
+              secret.descriptor !== keyId || type(secret.wire) !== MAP_KEY_COMPACT ||
+              origin(secret.wire) !== witness.wire ||
+              domainRoot?.constant?.kind !== 'bytes' ||
+              domainRoot.constant.hex !== '62626f6172643a706b3a') {
+            fail('Guarded field map hash inputs mismatch');
+          }
+          fresh(step.into); hash = step.into;
+        } else if (expr?.kind === 'binary-op') {
+          if (mismatch || type(step.into) !== 'Boolean') fail('Guarded field map comparison mismatch');
+          const left = expr.left?.wire;
+          const right = expr.right?.wire;
+          bound(left); bound(right);
+          if (!['not-equal', '!='].includes(expr.operatorKind ?? expr.operator) ||
+              origin(left) !== hash || origin(right) !== keyInput) {
+            fail('Guarded field map comparison must bind hash to public key');
+          }
+          fresh(step.into); mismatch = step.into;
+        } else fail('Guarded field map prelude expression unsupported');
+        break;
+      }
+      case 'assign': {
+        const target = step.targetWire;
+        const value = step.valueWire;
+        bound(value);
+        if (type(target) !== MAP_KEY_COMPACT || type(value) !== MAP_KEY_COMPACT ||
+            step.disclosure !== false || origin(value) !== hash) {
+          fail('Guarded field map derived-key assignment mismatch');
+        }
+        fresh(target); aliases.set(target, value);
+        break;
+      }
+      case 'if': {
+        bound(step.conditionWire);
+        if (origin(step.conditionWire) !== mismatch ||
+            !Array.isArray(step.then) || step.then.length !== 1 ||
+            step.then[0]?.step !== 'fail' || typeof step.then[0]?.code !== 'string' ||
+            typeof step.then[0]?.reason !== 'string' ||
+            !Array.isArray(step.else) || step.else.length !== 0) {
+          fail('Guarded field map guard must reject a mismatched key');
+        }
+        guarded = true;
+        break;
+      }
+      default: fail('Guarded field map prelude step unsupported');
+    }
+  });
+  if (!witness || !hash || !mismatch || !guarded) fail('Guarded field map prelude incomplete');
+  for (const step of suffix) {
+    if (['eval', 'query-map-read'].includes(step?.step) && defined.has(step.into)) {
+      fail('Guarded field map suffix rebinds a pre-guard wire');
+    }
+  }
+  const transcript = circuit?.transcriptOrder;
+  if (!Array.isArray(transcript)) fail('Guarded field map transcript missing');
+  transcript.forEach((row, seq) => {
+    if (row?.seq !== seq) fail('Guarded field map transcript sequence mismatch');
+  });
+  const witnessEvents = transcript.filter((row) => row?.kind === 'witness');
+  if (witnessEvents.length !== 1 || witnessEvents[0].compactTarget !== 'get_local_witness' ||
+      witnessEvents[0].stepIndex !== `body[${witness.index}]` ||
+      witnessEvents[0].seq !== circuit.publicInputs.length) {
+    fail('Guarded field map witness transcript mismatch');
+  }
+  const projectedTranscript = transcript.filter((row) => row?.kind !== 'witness').map((row, seq) => {
+    if (row.stepIndex === undefined) return { ...row, seq };
+    const match = /^body\[([0-9]+)\]$/.exec(row.stepIndex);
+    if (!match || Number(match[1]) < suffixStart) fail('Guarded field map unexpected prefix transcript');
+    return { ...row, seq, stepIndex: `body[${Number(match[1]) - suffixStart}]` };
+  });
+  const rewriteSuffixValue = (value) => {
+    if (Array.isArray(value)) return value.map(rewriteSuffixValue);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) {
+        if (k === 'into' || k === 'targetWire') {
+          out[k] = v;
+        } else if (['wire', 'keyWire', 'valueWire', 'conditionWire'].includes(k) && typeof v === 'string') {
+          out[k] = origin(v);
+        } else {
+          out[k] = rewriteSuffixValue(v);
+        }
+      }
+      return out;
+    }
+    return value;
+  };
+  const projected = { ...circuit, body: suffix.map(rewriteSuffixValue),
+    wires: circuit.wires.filter((wire) =>
+      [MAP_KEY_COMPACT, MAP_FIELD_VALUE_COMPACT, MAP_FIELD_COMPACT].includes(wire?.type)),
+    transcriptOrder: projectedTranscript };
+  const suffixShape = circuitFieldQueryShape({ circuit: projected, cell, mapId, keyId, valueId, args });
+  if (suffixShape === 'insert-unit' && entry?.returnType !== '[]') {
+    fail('Map arguments and results are unsupported');
+  }
+  if (suffixShape !== 'insert-unit' && entry?.returnType !== MAP_FIELD_VALUE_COMPACT) {
+    fail('Map arguments and results are unsupported');
+  }
+  return `guarded-${suffixShape}`;
+}
+
+/** Validate the single-cell c1/c3 Map<Bytes<32>, Field> capability:
  * one Map<Bytes<32>, Field> ledger cell, every circuit a standalone disclosed
  * insert returning Unit, a present read returning Field, or a disclosed insert
- * followed by a same-key present read returning Field. */
+ * followed by a same-key present read returning Field. Guarded bundles bind
+ * the enrolled witness prelude per guarded circuit. */
 function deriveFieldMapCapability({ abi, exec } = {}) {
   const decl = abi?.declarationAbi;
   const storage = decl?.storage;
@@ -1679,8 +1862,20 @@ function deriveFieldMapCapability({ abi, exec } = {}) {
   const descriptors = exec?.descriptors;
   const cells = exec?.cells;
   const circuits = exec?.circuits;
-  if (decl?.witnessCallbacks?.length !== 0) fail('Witness callbacks are outside the enrolled subset');
-  const { mapId, keyId, valueId } = checkFieldDescriptors(descriptors);
+  if (!Array.isArray(decl?.witnessCallbacks)) fail('Missing witness callbacks');
+  const hasGuard = Array.isArray(circuits) && circuits.some((circuit) =>
+    circuit?.body?.some((step) => step?.step === 'witness'));
+  if (hasGuard) {
+    const [callback] = decl.witnessCallbacks;
+    if (decl.witnessCallbacks.length !== 1 || callback?.sourceName !== 'GET-LOCAL-WITNESS' ||
+        callback?.compactName !== 'get_local_witness' || callback?.returnType !== MAP_KEY_COMPACT ||
+        !Array.isArray(callback?.arguments) || callback.arguments.length !== 0) {
+      fail('Guarded map requires the enrolled Bytes32 witness callback');
+    }
+  } else if (decl.witnessCallbacks.length !== 0) {
+    fail('Witness callbacks are outside the enrolled subset');
+  }
+  const { mapId, keyId, valueId } = checkFieldDescriptors(descriptors, { guarded: hasGuard });
   const dcell = descriptors.find((d) => d?.id === 'dcell');
   if (!dcell || dcell.kind !== 'uint' || dcell.compactType !== 'Uint<8>' ||
       dcell.bits !== 8 || dcell.max !== '255') {
@@ -1740,8 +1935,18 @@ function deriveFieldMapCapability({ abi, exec } = {}) {
         fail('Inconsistent ABI and execution metadata');
       }
     });
-    if (circuit?.body?.some((step) => step?.step === 'witness')) fail('Map shape is outside the enrolled subset');
-    const queryShape = circuitFieldQueryShape({ circuit, cell: checkedCells[0], mapId, keyId, valueId, args });
+    const guarded = circuit?.body?.some((step) => step?.step === 'witness');
+    if (guarded) {
+      const queryShape = circuitGuardedFieldShape({ circuit, cell: checkedCells[0],
+        mapId, keyId, valueId, args, descriptors, entry });
+      return { compactName, queryShape };
+    }
+    const projectedCircuit = hasGuard
+      ? { ...circuit, wires: circuit.wires.filter((wire) =>
+        [MAP_KEY_COMPACT, MAP_FIELD_VALUE_COMPACT, MAP_FIELD_COMPACT].includes(wire?.type)) }
+      : circuit;
+    const queryShape = circuitFieldQueryShape({ circuit: projectedCircuit,
+      cell: checkedCells[0], mapId, keyId, valueId, args });
     if (queryShape === 'insert-unit' && entry.returnType !== '[]') {
       fail('Map arguments and results are unsupported');
     }
@@ -1751,7 +1956,7 @@ function deriveFieldMapCapability({ abi, exec } = {}) {
     return { compactName, queryShape };
   });
   return {
-    id: MAP_FIELD_CAPABILITY_ID,
+    id: hasGuard ? MAP_GUARDED_FIELD_CAPABILITY_ID : MAP_FIELD_CAPABILITY_ID,
     cell: MAP_CELL,
     keyWidth: MAP_KEY_WIDTH,
     valueWidth: MAP_FIELD_VALUE_WIDTH,

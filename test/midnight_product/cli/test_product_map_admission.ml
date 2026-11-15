@@ -299,6 +299,174 @@ ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
 END CONTRACT FIELD-MULTI-ENTRY.
 |}
 
+(* C3 witness-guarded Map<Bytes<32>, Field> fixtures: one enrolled Bytes<32>
+   ownership guard (GET-LOCAL-WITNESS, PERSISTENT-HASH over "bboard:pk:",
+   reject on derived-key mismatch) ahead of each checked C1 map shape. *)
+let guarded_field_storage = {|
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "bboard:pk:".
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+WITNESS-STORAGE SECTION.
+01  SECRET-KEY             OCTET-VECTOR LENGTH 32.
+01  DERIVED-KEY            OCTET-VECTOR LENGTH 32.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY        OCTET-VECTOR LENGTH 32.
+    05  PAYLOAD USAGE DATA.
+|}
+
+let guarded_field_prelude = {|
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+    IF DERIVED-KEY NOT EQUAL ACCOUNT-KEY
+        REJECT-TRANSACTION
+            BECAUSE "NOT THE ACCOUNT OWNER"
+            CODE "MAP-AUTH-001"
+    END-IF.|}
+
+let guarded_field_header contract_id =
+  "\nIDENTIFICATION DIVISION.\nCONTRACT-ID. " ^ contract_id ^ ".\n"
+  ^ {|
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+|}
+
+let guarded_field_insert_read =
+  guarded_field_header "GUARDED-FIELD-INSERT-READ" ^ guarded_field_storage ^ {|
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-INSERT-READ USING ACCOUNT-KEY PAYLOAD.
+|} ^ guarded_field_prelude ^ {|
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT GUARDED-FIELD-INSERT-READ.
+|}
+
+let guarded_field_insert_only =
+  guarded_field_header "GUARDED-FIELD-INSERT-UNIT" ^ guarded_field_storage ^ {|
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-STORE USING ACCOUNT-KEY PAYLOAD.
+|} ^ guarded_field_prelude ^ {|
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT GUARDED-FIELD-INSERT-UNIT.
+|}
+
+let guarded_field_read_only =
+  guarded_field_header "GUARDED-FIELD-PRESENT-READ" ^ {|
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "bboard:pk:".
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+WITNESS-STORAGE SECTION.
+01  SECRET-KEY             OCTET-VECTOR LENGTH 32.
+01  DERIVED-KEY            OCTET-VECTOR LENGTH 32.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY        OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-READ USING ACCOUNT-KEY.
+|} ^ guarded_field_prelude ^ {|
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT GUARDED-FIELD-PRESENT-READ.
+|}
+
+let guarded_field_multi_entry =
+  guarded_field_header "GUARDED-FIELD-MULTI" ^ guarded_field_storage ^ {|
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-INSERT-READ USING ACCOUNT-KEY PAYLOAD.
+|} ^ guarded_field_prelude ^ {|
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+ENTRY-POINT STORE-REGISTRY USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK.
+ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT GUARDED-FIELD-MULTI.
+|}
+
+let guarded_field_wrong_domain =
+  let before = "VALUE \"bboard:pk:\"." and after = "VALUE \"xboard:pk:\"." in
+  let source = guarded_field_insert_read in
+  let before_length = String.length before in
+  let source_length = String.length source in
+  let rec find index =
+    if index + before_length > source_length then
+      assert_failure "domain literal not found"
+    else if String.sub source index before_length = before then index
+    else find (index + 1) in
+  let index = find 0 in
+  String.sub source 0 index ^ after
+  ^ String.sub source (index + before_length)
+      (source_length - index - before_length)
+
+let guarded_field_reversed_insert =
+  guarded_field_header "GUARDED-FIELD-REVERSED" ^ guarded_field_storage ^ {|
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-STORE USING PAYLOAD ACCOUNT-KEY.
+|} ^ guarded_field_prelude ^ {|
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+END CONTRACT GUARDED-FIELD-REVERSED.
+|}
+
+(* Map write placed before the ownership guard: the guard must precede
+   every map access. *)
+let guarded_field_early_query =
+  guarded_field_header "GUARDED-FIELD-EARLY-QUERY" ^ guarded_field_storage ^ {|
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-INSERT-READ USING ACCOUNT-KEY PAYLOAD.
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    IF DERIVED-KEY NOT EQUAL ACCOUNT-KEY
+        REJECT-TRANSACTION
+            BECAUSE "NOT THE ACCOUNT OWNER"
+            CODE "MAP-AUTH-001"
+    END-IF.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT GUARDED-FIELD-EARLY-QUERY.
+|}
+
+(* Guarded plain disclosed insert/read on Map<Bytes<32>, Uint<64>>: the C1
+   Uint64 shape without an adjustment must keep refusing composition. *)
+let uint64_guarded_plain_insert = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GUARDED-UINT-PLAIN.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "bboard:pk:".
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+WITNESS-STORAGE SECTION.
+01  SECRET-KEY             OCTET-VECTOR LENGTH 32.
+01  DERIVED-KEY            OCTET-VECTOR LENGTH 32.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY        OCTET-VECTOR LENGTH 32.
+    05  AMOUNT              PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT GUARDED-INIT USING ACCOUNT-KEY AMOUNT.
+|} ^ guarded_field_prelude ^ {|
+    MOVE AMOUNT TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+END CONTRACT GUARDED-UINT-PLAIN.
+|}
+
 let assert_refused contents =
   match check_contents contents with
   | Error e ->
@@ -380,6 +548,127 @@ let assert_policy_refuses label abi exec =
   match policy_result abi exec with
   | Ok _ -> assert_failure (label ^ ": invalid map graph admitted")
   | Error _ -> ()
+
+let assert_guarded_field_capability label expected_shapes abi exec =
+  match policy_result abi exec with
+  | Ok (_, Some cap) ->
+      let open Yojson.Safe.Util in
+      assert_equal ~msg:(label ^ ": capability id")
+        (`String "c3-map-guarded-bytes32-field-v1") (member "id" cap);
+      assert_equal ~msg:(label ^ ": cell") (`Int 0) (member "cell" cap);
+      assert_equal ~msg:(label ^ ": keyWidth") (`Int 32) (member "keyWidth" cap);
+      assert_equal ~msg:(label ^ ": valueWidth") (`Int 32) (member "valueWidth" cap);
+      let rows = member "circuits" cap |> to_list in
+      assert_equal ~msg:(label ^ ": queryShapes")
+        expected_shapes
+        (List.map (fun r -> member "queryShape" r |> to_string) rows)
+  | Ok (_, None) -> assert_failure (label ^ ": guarded field capability missing")
+  | Error e -> assert_failure (label ^ ": guarded field policy refused: " ^ e.detail)
+
+let assert_field_audit_admits label abi exec =
+  match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec with
+  | Ok _ -> ()
+  | Error e -> assert_failure (label ^ ": field audit refused mutation: " ^ e.detail)
+
+let assert_native_ready label ir_major ir =
+  let native =
+    Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0
+      ~ir_major ir
+  in
+  let open Yojson.Safe.Util in
+  let circuits = member "circuits" native |> to_list in
+  assert_bool (label ^ ": no native circuits") (circuits <> []);
+  List.iter
+    (fun circuit ->
+      let name = member "compactName" circuit |> to_string in
+      assert_equal ~msg:(label ^ " circuit " ^ name ^ " blockers") (`List [])
+        (member "officialIrSourceJsonCandidateBlockers" circuit))
+    circuits;
+  assert_equal ~msg:(label ^ ": officialZkir") (`Bool false)
+    (member "officialZkir" native)
+
+let rewrite_guard_comparison_right body new_wire =
+  List.map
+    (fun step ->
+      match step with
+      | `Assoc fields -> (
+          match
+            (List.assoc_opt "step" fields, List.assoc_opt "expr" fields)
+          with
+          | Some (`String "eval"), Some (`Assoc efields) -> (
+              match List.assoc_opt "kind" efields with
+              | Some (`String "binary-op") -> (
+                  match List.assoc_opt "right" efields with
+                  | Some (`Assoc rfields) ->
+                      let right =
+                        `Assoc
+                          (List.map
+                             (fun (k, v) ->
+                               if k = "wire" then (k, `String new_wire) else (k, v))
+                             rfields)
+                      in
+                      let expr =
+                        `Assoc
+                          (List.map
+                             (fun (k, v) ->
+                               if k = "right" then (k, right) else (k, v))
+                             efields)
+                      in
+                      `Assoc
+                        (List.map
+                           (fun (k, v) ->
+                             if k = "expr" then (k, expr) else (k, v))
+                           fields)
+                  | _ -> step)
+              | _ -> step)
+          | _ -> step)
+      | _ -> step)
+    body
+
+let rewrite_map_key body ~query_kind new_wire =
+  List.map
+    (fun step ->
+      match step with
+      | `Assoc fields -> (
+          match List.assoc_opt "step" fields with
+          | Some (`String kind) when kind = query_kind ->
+              `Assoc
+                (List.map
+                   (fun (k, v) ->
+                     if k = "keyWire" then (k, `String new_wire) else (k, v))
+                   fields)
+          | _ -> step)
+      | _ -> step)
+    body
+
+let move_first_query_before_guard body =
+  let kind_of = function
+    | `Assoc fields -> (
+        match List.assoc_opt "step" fields with
+        | Some (`String kind) -> kind
+        | _ -> "")
+    | _ -> ""
+  in
+  let first_query = ref (-1) and guard = ref (-1) in
+  List.iteri
+    (fun index step ->
+      let kind = kind_of step in
+      if !first_query = -1
+         && (kind = "query-map-insert" || kind = "query-map-read")
+      then first_query := index;
+      if !guard = -1 && kind = "if" then guard := index)
+    body;
+  assert_bool "guarded body has a map query" (!first_query >= 0);
+  assert_bool "guarded body has a guard" (!guard >= 0);
+  assert_bool "guard precedes query in fixture" (!guard < !first_query);
+  let query = List.nth body !first_query in
+  let without = List.filteri (fun index _ -> index <> !first_query) body in
+  let rec insert_at n x = function
+    | [] -> [ x ]
+    | row :: rest ->
+        if n = 0 then x :: row :: rest else row :: insert_at (n - 1) x rest
+  in
+  insert_at !guard query without
 
 let exec_circuits exec =
   match exec with
@@ -849,6 +1138,194 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
             in
             let mutated = set_circuits exec (set_body first (`List rmw_body) :: List.tl circuits) in
             assert_policy_refuses "field readModifyWrite" abi mutated));
+    "guarded field insert-present-read admits with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_insert_read))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted guarded_field_insert_read;
+            let _, abi, exec = lower_abi_exec guarded_field_insert_read in
+            assert_field_audit_admits "guarded insert-present-read" abi exec;
+            assert_guarded_field_capability "guarded insert-present-read"
+              [ "guarded-insert-present-read" ] abi exec));
+    "guarded field insert-unit admits with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_insert_only))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted guarded_field_insert_only;
+            let _, abi, exec = lower_abi_exec guarded_field_insert_only in
+            assert_field_audit_admits "guarded insert-unit" abi exec;
+            assert_guarded_field_capability "guarded insert-unit"
+              [ "guarded-insert-unit" ] abi exec));
+    "guarded field present-read admits with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_read_only))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted guarded_field_read_only;
+            let _, abi, exec = lower_abi_exec guarded_field_read_only in
+            assert_field_audit_admits "guarded present-read" abi exec;
+            assert_guarded_field_capability "guarded present-read"
+              [ "guarded-present-read" ] abi exec));
+    "guarded field multi-entry combines guarded and helper shapes" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_multi_entry))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted guarded_field_multi_entry;
+            let _, abi, exec = lower_abi_exec guarded_field_multi_entry in
+            assert_field_audit_admits "guarded multi-entry" abi exec;
+            assert_guarded_field_capability "guarded multi-entry"
+              [ "guarded-insert-present-read"; "insert-unit"; "present-read" ]
+              abi exec));
+    "guarded field direct-zkir readiness on ir_major 2 and 3" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            List.iter
+              (fun (label, source) ->
+                let ir = Cabol_midnight.Midnight_ir.lower_program (parse source) in
+                assert_equal ~msg:(label ^ ": lowering errors")
+                  []
+                  (List.map
+                     (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.code)
+                     (lowering_errors ir));
+                let checked =
+                  match Cabol_midnight.Cabol_map_privacy_adapter.of_ir
+                      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir
+                  with
+                  | Cabol_midnight.Cabol_map_privacy_adapter.Checked checked -> checked
+                  | Cabol_midnight.Cabol_map_privacy_adapter.Invalid errors ->
+                      assert_failure
+                        (label ^ ": composition refused: "
+                        ^ String.concat "; "
+                            (List.map
+                               (fun d ->
+                                 d.Cabol_midnight.Map_privacy_input.code ^ ":"
+                                 ^ d.message)
+                               errors))
+                  | Cabol_midnight.Cabol_map_privacy_adapter.Outside_subset ->
+                      assert_failure (label ^ ": fell outside composition route")
+                in
+                let prepared =
+                  match Cabol_midnight.Product_service.prepare_map_privacy checked with
+                  | Ok prepared -> prepared
+                  | Error errors ->
+                      assert_failure
+                        (label ^ ": product refused: "
+                        ^ String.concat "; "
+                            (List.map
+                               (fun d ->
+                                 d.Cabol_midnight.Checked_input.code ^ ":"
+                                 ^ d.message)
+                               errors))
+                in
+                assert_native_ready label 2
+                  (Cabol_midnight.Product_service.ir prepared);
+                assert_native_ready label 3
+                  (Cabol_midnight.Product_service.ir prepared))
+              [
+                ("guarded-insert-present-read", guarded_field_insert_read);
+                ("guarded-insert-unit", guarded_field_insert_only);
+                ("guarded-present-read", guarded_field_read_only);
+                ("guarded-multi-entry", guarded_field_multi_entry);
+              ]));
+    "guarded field wrong domain refuses with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_wrong_domain))
+          [ ""; "0"; "1" ];
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_wrong_domain in
+            assert_policy_refuses "wrong domain constant" abi exec;
+            assert_refused guarded_field_wrong_domain));
+    "guarded field comparison against wrong key refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            let rebound = rewrite_guard_comparison_right body "wire-0098" in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0098" ])
+            in
+            let mutated =
+              set_circuits exec (set_body with_wires (`List rebound) :: List.tl circuits)
+            in
+            assert_field_audit_admits "wrong-key guard" abi mutated;
+            assert_policy_refuses "wrong-key guard" abi mutated));
+    "guarded field map key different from publicInputs[0] refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            let insert_rebound =
+              rewrite_map_key body ~query_kind:"query-map-insert" "wire-0098"
+            in
+            let read_rebound =
+              rewrite_map_key body ~query_kind:"query-map-read" "wire-0098"
+            in
+            let with_wires wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire wires ])
+            in
+            let mutated_insert =
+              set_circuits exec
+                (set_body (with_wires "wire-0098") (`List insert_rebound)
+                :: List.tl circuits)
+            in
+            assert_field_audit_admits "different insert key" abi mutated_insert;
+            assert_policy_refuses "different insert key" abi mutated_insert;
+            let mutated_read =
+              set_circuits exec
+                (set_body (with_wires "wire-0098") (`List read_rebound)
+                :: List.tl circuits)
+            in
+            assert_field_audit_admits "different read key" abi mutated_read;
+            assert_policy_refuses "different read key" abi mutated_read));
+    "guarded field reversed insert-unit arguments refuse with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused guarded_field_reversed_insert))
+          [ ""; "0"; "1" ];
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_reversed_insert in
+            assert_policy_refuses "reversed insert-unit arguments" abi exec;
+            assert_refused guarded_field_reversed_insert));
+    "guarded field query before guard refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let reordered = move_first_query_before_guard (circuit_body first) in
+            let mutated =
+              set_circuits exec (set_body first (`List reordered) :: List.tl circuits)
+            in
+            assert_policy_refuses "query before guard" abi mutated);
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec guarded_field_early_query in
+            assert_policy_refuses "early-query source" abi exec;
+            assert_refused guarded_field_early_query));
+    "unguarded Uint64 plain insert with witness guard still refuses" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused uint64_guarded_plain_insert))
+          [ ""; "0"; "1" ];
+        with_map_flag "1" (fun () ->
+            let ir = Cabol_midnight.Midnight_ir.lower_program (parse uint64_guarded_plain_insert) in
+            assert_equal ~msg:"Uint64 plain fixture must lower cleanly" []
+              (List.map
+                 (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.code)
+                 (lowering_errors ir));
+            (match Cabol_midnight.Cabol_map_privacy_adapter.of_ir
+                ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+            | Cabol_midnight.Cabol_map_privacy_adapter.Invalid errors ->
+                assert_bool "plain Uint64 insert kept no MAP-ENTRY rejection"
+                  (List.exists
+                     (fun d ->
+                       d.Cabol_midnight.Map_privacy_input.code
+                       = "MIDNIGHT-COMPOSITION-MAP-ENTRY")
+                     errors)
+            | Cabol_midnight.Cabol_map_privacy_adapter.Checked _ ->
+                assert_failure "plain Uint64 insert with guard was admitted"
+            | Cabol_midnight.Cabol_map_privacy_adapter.Outside_subset ->
+                assert_failure "plain Uint64 insert fell outside instead of failing closed")));
 
     "non-canonical flag values stay fail-closed for C1" >:: (fun _ ->
         List.iter

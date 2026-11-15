@@ -5,7 +5,7 @@ import { loadAbi, resolveEntry, describeAbi } from '../../../runtime/midnight/ab
 import { checkedCall } from '../../../runtime/midnight/call.mjs';
 import { read } from '../../../runtime/midnight/read.mjs';
 import { deriveMapCapability, assertManifestCapability, encodeMapEntries,
-  MAP_FIELD_CAPABILITY_ID, MAP_CAPABILITY_ID, MAP_FIELD_VALUE_COMPACT } from '../../../runtime/midnight/map-capability.mjs';
+  MAP_FIELD_CAPABILITY_ID, MAP_GUARDED_FIELD_CAPABILITY_ID, MAP_CAPABILITY_ID, MAP_FIELD_VALUE_COMPACT } from '../../../runtime/midnight/map-capability.mjs';
 import { encodeValue } from '../../../runtime/midnight/values.mjs';
 const entry = (sourceName='POST-MESSAGE',compactName='post_message') => ({sourceName,compactName,returnType:'[]',publicArgs:[]});
 const fixture = (entries=[entry()]) => ({format:'cabol-midnight-abi',version:1,abiSchemaVersion:3,contract:'BOARD',declarationAbi:{version:3,entries,witnessCallbacks:[],storage:[]}});
@@ -501,5 +501,331 @@ test('c1-map-bytes32-field-v1 rejects misshapen reads, writes and raw-data resul
     const capability = deriveMapCapability({ abi: cleanAbi, exec: cleanExec });
     await assert.rejects(loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability }),
       /Raw data fields are unsupported/);
+  }
+});
+
+const GUARDED_DOMAIN_HEX = '62626f6172643a706b3a';
+const GUARD_WIRES = [
+  { id: 'wire-g010', type: 'Bytes<10>', role: 'constant', storage: null, constant: { kind: 'bytes', hex: GUARDED_DOMAIN_HEX }, descriptor: 'd3' },
+  { id: 'wire-g011', type: 'Bytes<32>', role: 'witness', storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g012', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g013', type: 'Bytes<10>', role: null, storage: null, constant: null, descriptor: 'd3' },
+  { id: 'wire-g014', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g015', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g016', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g017', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+  { id: 'wire-g018', type: 'Boolean', role: null, storage: null, constant: null, descriptor: 'd4' },
+];
+function guardPrefix(keyWire) {
+  return [
+    { step: 'witness', target: 'GET-LOCAL-WITNESS', compactTarget: 'get_local_witness',
+      args: [], into: 'wire-g011', returnType: 'Bytes<32>', returnDescriptor: 'd0' },
+    { step: 'eval', into: 'wire-g012', expr: { kind: 'reference', wire: 'wire-g011' } },
+    { step: 'eval', into: 'wire-g013', expr: { kind: 'reference', wire: 'wire-g010' } },
+    { step: 'eval', into: 'wire-g014', expr: { kind: 'persistent-hash', inputs: [
+      { wire: 'wire-g013', descriptor: 'd3' }, { wire: 'wire-g012', descriptor: 'd0' }] } },
+    { step: 'assign', target: 'derived_key', targetWire: 'wire-g015',
+      valueWire: 'wire-g014', disclosure: false },
+    { step: 'eval', into: 'wire-g016', expr: { kind: 'reference', wire: 'wire-g015' } },
+    { step: 'eval', into: 'wire-g017', expr: { kind: 'reference', wire: keyWire } },
+    { step: 'eval', into: 'wire-g018', expr: { kind: 'binary-op', operatorKind: 'not-equal',
+      operator: '!=', left: { wire: 'wire-g016' }, right: { wire: 'wire-g017' } } },
+    { step: 'if', conditionWire: 'wire-g018', then: [
+      { step: 'fail', code: 'AUTH', reason: 'unauthorized' }], else: [] },
+  ];
+}
+function applyFieldGuard(suffixCircuit, keyWire) {
+  const prefix = guardPrefix(keyWire);
+  const shift = prefix.length;
+  const body = [...prefix, ...structuredClone(suffixCircuit.body)];
+  const inputs = suffixCircuit.transcriptOrder.filter((row) => row?.kind === 'input');
+  const rest = suffixCircuit.transcriptOrder.filter((row) => row?.kind !== 'input').map((row) => {
+    const match = /^body\[([0-9]+)\]$/.exec(row?.stepIndex ?? '');
+    if (!match) throw new Error('suffix transcript must carry body indexes');
+    return { ...row, seq: row.seq + 1, stepIndex: `body[${Number(match[1]) + shift}]` };
+  });
+  const transcriptOrder = [
+    ...structuredClone(inputs),
+    { seq: suffixCircuit.publicInputs.length, kind: 'witness',
+      compactTarget: 'get_local_witness', stepIndex: 'body[0]' },
+    ...rest,
+  ];
+  return { ...structuredClone(suffixCircuit),
+    wires: [...structuredClone(suffixCircuit.wires), ...structuredClone(GUARD_WIRES)],
+    body, transcriptOrder };
+}
+function withGuardedFieldDescriptors(execJson) {
+  const out = structuredClone(execJson);
+  if (!out.descriptors.some((d) => d?.id === 'd3')) {
+    const at = out.descriptors.findIndex((d) => d?.id === 'dcell');
+    out.descriptors.splice(at < 0 ? out.descriptors.length : at, 0,
+      { compactType: 'Bytes<10>', kind: 'bytes', id: 'd3', length: 10 },
+      { compactType: 'Boolean', kind: 'boolean', id: 'd4' });
+  }
+  return out;
+}
+function withGuardedWitness(abiJson) {
+  const out = structuredClone(abiJson);
+  out.declarationAbi.witnessCallbacks = [{ sourceName: 'GET-LOCAL-WITNESS',
+    compactName: 'get_local_witness', arguments: [], returnType: 'Bytes<32>' }];
+  return out;
+}
+function fieldInsertUnitKeyFirst() {
+  return {
+    sourceName: 'UPDATE-REGISTRY', compactName: 'update_registry',
+    returnType: '[]', returnDescriptor: null,
+    publicInputs: [
+      { name: 'ACCOUNT-KEY', compactName: 'account_key', descriptor: 'd0', wire: 'wire-0001', order: 0 },
+      { name: 'PAYLOAD', compactName: 'payload', descriptor: 'd1', wire: 'wire-0002', order: 1 },
+    ],
+    wires: [
+      { id: 'wire-0001', type: 'Bytes<32>', role: 'public-input', storage: 'linkage',
+        constant: null, name: 'account_key', descriptor: 'd0' },
+      { id: 'wire-0002', type: 'Field', role: 'public-input', storage: 'linkage',
+        constant: null, name: 'payload', descriptor: 'd1' },
+      { id: 'wire-0003', type: 'Map<Bytes<32>, Field>', role: 'ledger', storage: 'ledger',
+        constant: null, name: 'registry', descriptor: 'd2' },
+      { id: 'wire-0004', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+      { id: 'wire-0005', type: 'Field', role: null, storage: null, constant: null, descriptor: 'd1' },
+    ],
+    body: [
+      { step: 'eval', into: 'wire-0004', expr: { kind: 'reference', wire: 'wire-0001' } },
+      { step: 'eval', into: 'wire-0005', expr: { kind: 'reference', wire: 'wire-0002' } },
+      { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'wire-0004',
+        valueWire: 'wire-0005', mapWrite: { operation: 'insert', sourceOperation: 'assign',
+          operationSemantics: 'insert', readModifyWrite: false }, disclosure: true },
+      { step: 'return', wire: null },
+    ],
+    transcriptOrder: [
+      { seq: 0, kind: 'input', wire: 'wire-0001', descriptor: 'd0' },
+      { seq: 1, kind: 'input', wire: 'wire-0002', descriptor: 'd1' },
+      { seq: 2, kind: 'query-map-insert', cell: 0, stepIndex: 'body[2]' },
+      { seq: 3, kind: 'return', stepIndex: 'body[3]' },
+    ],
+    status: 'ready', unavailable: null,
+  };
+}
+async function guardedFieldSingletons() {
+  const { abiJson: baseAbi, execJson: baseExec, readExec } = await fieldBundle();
+  const keyArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[1]);
+  const valueArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[0]);
+  const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+  insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+  insertRead.compactName = 'insert_and_read_registry';
+  insertRead.publicInputs[1].name = 'PAYLOAD';
+  insertRead.publicInputs[1].compactName = 'payload';
+  const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+  readCircuit.sourceName = 'READ-REGISTRY';
+  readCircuit.compactName = 'read_registry';
+  return { baseAbi, baseExec, keyArg, valueArg, insertRead, readCircuit };
+}
+
+test('c3-map-guarded-bytes32-field-v1 single-entry guarded-insert-present-read returns Field', async () => {
+  const { baseAbi, baseExec, keyArg, valueArg, insertRead } = await guardedFieldSingletons();
+  const abiJson = withGuardedWitness(structuredClone(baseAbi));
+  abiJson.declarationAbi.entries = [{ sourceName: 'INSERT-AND-READ-REGISTRY',
+    compactName: 'insert_and_read_registry', returnType: 'Field', ...fieldReturn,
+    publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] }];
+  const guarded = applyFieldGuard(insertRead, 'wire-0001');
+  guarded.sourceName = 'INSERT-AND-READ-REGISTRY';
+  guarded.compactName = 'insert_and_read_registry';
+  const execJson = withGuardedFieldDescriptors(structuredClone(baseExec));
+  execJson.circuits = [guarded];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_GUARDED_FIELD_CAPABILITY_ID);
+  assert.equal(capability.cell, 0);
+  assert.equal(capability.keyWidth, 32);
+  assert.equal(capability.valueWidth, 32);
+  assert.deepEqual(capability.circuits,
+    [{ compactName: 'insert_and_read_registry', queryShape: 'guarded-insert-present-read' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'INSERT-AND-READ-REGISTRY' }).compactName, 'insert_and_read_registry');
+});
+
+test('c3-map-guarded-bytes32-field-v1 single-entry guarded-insert-unit returns unit on [key, value]', async () => {
+  const { baseAbi, baseExec, keyArg, valueArg } = await guardedFieldSingletons();
+  const abiJson = withGuardedWitness(structuredClone(baseAbi));
+  abiJson.declarationAbi.entries = [{ sourceName: 'UPDATE-REGISTRY', compactName: 'update_registry',
+    returnType: '[]', publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] }];
+  const suffix = fieldInsertUnitKeyFirst();
+  const guarded = applyFieldGuard(suffix, 'wire-0001');
+  const execJson = withGuardedFieldDescriptors(structuredClone(baseExec));
+  execJson.circuits = [guarded];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_GUARDED_FIELD_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits,
+    [{ compactName: 'update_registry', queryShape: 'guarded-insert-unit' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-REGISTRY' }).compactName, 'update_registry');
+});
+
+test('c3-map-guarded-bytes32-field-v1 single-entry guarded-present-read returns Field', async () => {
+  const { baseAbi, baseExec, keyArg, readCircuit } = await guardedFieldSingletons();
+  const abiJson = withGuardedWitness(structuredClone(baseAbi));
+  abiJson.declarationAbi.entries = [{ sourceName: 'READ-REGISTRY', compactName: 'read_registry',
+    returnType: 'Field', ...fieldReturn, publicArgs: [structuredClone(keyArg)] }];
+  const guarded = applyFieldGuard(readCircuit, 'wire-0001');
+  guarded.sourceName = 'READ-REGISTRY';
+  guarded.compactName = 'read_registry';
+  const execJson = withGuardedFieldDescriptors(structuredClone(baseExec));
+  execJson.circuits = [guarded];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_GUARDED_FIELD_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits,
+    [{ compactName: 'read_registry', queryShape: 'guarded-present-read' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'READ-REGISTRY' }).compactName, 'read_registry');
+});
+
+test('c3-map-guarded-bytes32-field-v1 multi-entry mixes guarded and unguarded shapes on one cell', async () => {
+  const { baseAbi, baseExec, keyArg, valueArg, insertRead, readCircuit } = await guardedFieldSingletons();
+  const abiJson = withGuardedWitness(structuredClone(baseAbi));
+  abiJson.declarationAbi.entries = [
+    abiJson.declarationAbi.entries[0],
+    { sourceName: 'INSERT-AND-READ-REGISTRY', compactName: 'insert_and_read_registry',
+      returnType: 'Field', ...fieldReturn,
+      publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] },
+    { sourceName: 'READ-REGISTRY', compactName: 'read_registry',
+      returnType: 'Field', ...fieldReturn, publicArgs: [structuredClone(keyArg)] },
+  ];
+  abiJson.declarationAbi.entries[0].sourceName = 'UPDATE-REGISTRY';
+  abiJson.declarationAbi.entries[0].compactName = 'update_registry';
+  const guardedInsertRead = applyFieldGuard(insertRead, 'wire-0001');
+  guardedInsertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+  guardedInsertRead.compactName = 'insert_and_read_registry';
+  const unguardedRead = structuredClone(readCircuit);
+  unguardedRead.sourceName = 'READ-REGISTRY';
+  unguardedRead.compactName = 'read_registry';
+  unguardedRead.wires.push(structuredClone(GUARD_WIRES[0]));
+  const unguardedInsert = structuredClone(toFieldCircuit(
+    (await mapBundle('map_data_insert')).execJson.circuits[0]));
+  unguardedInsert.sourceName = 'UPDATE-REGISTRY';
+  unguardedInsert.compactName = 'update_registry';
+  unguardedInsert.wires.push(structuredClone(GUARD_WIRES[0]));
+  const execJson = withGuardedFieldDescriptors(structuredClone(baseExec));
+  execJson.circuits = [guardedInsertRead, unguardedRead, unguardedInsert];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_GUARDED_FIELD_CAPABILITY_ID);
+  assert.equal(capability.cell, 0);
+  assert.equal(capability.keyWidth, 32);
+  assert.equal(capability.valueWidth, 32);
+  assert.deepEqual(capability.circuits, [
+    { compactName: 'insert_and_read_registry', queryShape: 'guarded-insert-present-read' },
+    { compactName: 'read_registry', queryShape: 'present-read' },
+    { compactName: 'update_registry', queryShape: 'insert-unit' },
+  ]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'INSERT-AND-READ-REGISTRY' }).compactName, 'insert_and_read_registry');
+  assert.equal(resolveEntry({ abi, name: 'READ-REGISTRY' }).compactName, 'read_registry');
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-REGISTRY' }).compactName, 'update_registry');
+});
+
+test('c3-map-guarded-bytes32-field-v1 refuses forged guards, keys and loader mismatches', async () => {
+  const { baseAbi, baseExec, keyArg, valueArg, insertRead } = await guardedFieldSingletons();
+  const validAbi = withGuardedWitness(structuredClone(baseAbi));
+  validAbi.declarationAbi.entries = [{ sourceName: 'INSERT-AND-READ-REGISTRY',
+    compactName: 'insert_and_read_registry', returnType: 'Field', ...fieldReturn,
+    publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] }];
+  const validGuarded = applyFieldGuard(insertRead, 'wire-0001');
+  validGuarded.sourceName = 'INSERT-AND-READ-REGISTRY';
+  validGuarded.compactName = 'insert_and_read_registry';
+  const validExec = withGuardedFieldDescriptors(structuredClone(baseExec));
+  validExec.circuits = [validGuarded];
+  assert.equal(deriveMapCapability({ abi: validAbi, exec: validExec }).id,
+    MAP_GUARDED_FIELD_CAPABILITY_ID);
+  // Wrong domain hex refuses.
+  {
+    const exec = structuredClone(validExec);
+    exec.circuits[0].wires.find((w) => w.id === 'wire-g010').constant.hex = '00'.repeat(10);
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec }), /Guarded/);
+  }
+  // Comparison against the wrong wire instead of publicInputs[0] refuses.
+  {
+    const exec = structuredClone(validExec);
+    exec.circuits[0].body.find((s) => s?.step === 'eval' && s?.into === 'wire-g018')
+      .expr.right.wire = 'wire-g012';
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec }), /Guarded/);
+  }
+  // Map insert key wire different from publicInputs[0] refuses.
+  {
+    const exec = structuredClone(validExec);
+    exec.circuits[0].wires.push({ id: 'wire-constant-key', type: 'Bytes<32>', role: null,
+      storage: null, constant: { kind: 'bytes', hex: 'ff'.repeat(32) }, descriptor: 'd0' });
+    exec.circuits[0].body.find((s) => s?.step === 'query-map-insert').keyWire = 'wire-constant-key';
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec }), /public key/);
+  }
+  // Map read key wire different from publicInputs[0] refuses.
+  {
+    const exec = structuredClone(validExec);
+    exec.circuits[0].wires.push({ id: 'wire-constant-key', type: 'Bytes<32>', role: null,
+      storage: null, constant: { kind: 'bytes', hex: 'ff'.repeat(32) }, descriptor: 'd0' });
+    exec.circuits[0].body.find((s) => s?.step === 'query-map-read').keyWire = 'wire-constant-key';
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec }), /public key/);
+  }
+  // Reversed [Field, Bytes<32>] args on guarded-insert-unit refuses.
+  {
+    const abiJson = withGuardedWitness(structuredClone(baseAbi));
+    abiJson.declarationAbi.entries = [{ sourceName: 'UPDATE-REGISTRY', compactName: 'update_registry',
+      returnType: '[]', publicArgs: [structuredClone(valueArg), structuredClone(keyArg)] }];
+    const suffix = fieldInsertUnitKeyFirst();
+    suffix.publicInputs = [
+      { ...suffix.publicInputs[1], order: 0 },
+      { ...suffix.publicInputs[0], order: 1 },
+    ];
+    const guarded = applyFieldGuard(suffix, 'wire-0001');
+    const exec = withGuardedFieldDescriptors(structuredClone(baseExec));
+    exec.circuits = [guarded];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec }), /Guarded|enrolled subset/);
+  }
+  // Map query before the if guard refuses.
+  {
+    const exec = structuredClone(validExec);
+    const body = exec.circuits[0].body;
+    const guardAt = body.findIndex((s) => s?.step === 'if');
+    const [guard] = body.splice(guardAt, 1);
+    body.push(guard);
+    exec.circuits[0].transcriptOrder.filter((r) => r.stepIndex !== undefined).forEach((row) => {
+      const at = Number(/^body\[([0-9]+)\]$/.exec(row.stepIndex)[1]);
+      if (at >= guardAt) row.stepIndex = `body[${at + 1}]`;
+    });
+    const moved = exec.circuits[0].transcriptOrder.find((r) => r.stepIndex === `body[${body.length - 1}]`);
+    if (moved) moved.stepIndex = `body[${body.length - 1}]`;
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec }), /guard must precede/);
+  }
+  // loadAbi with c3 but no guarded-* circuit refuses.
+  {
+    const capability = { id: MAP_GUARDED_FIELD_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 32,
+      circuits: [{ compactName: 'insert_and_read_registry', queryShape: 'present-read' }] };
+    await assert.rejects(loadAbi({ abi: validAbi, env: mapEnv, mapCapability: capability }), /Map shape/);
+  }
+  // loadAbi with c3 but missing witness callback refuses.
+  {
+    const capability = deriveMapCapability({ abi: validAbi, exec: validExec });
+    const abiNoWitness = structuredClone(validAbi);
+    abiNoWitness.declarationAbi.witnessCallbacks = [];
+    await assert.rejects(loadAbi({ abi: abiNoWitness, env: mapEnv, mapCapability: capability }), /Map shape/);
+  }
+  // Prefix-bound public-key copy threaded into suffix map queries (as emitted by Exec_ir_emit) succeeds,
+  // while threading derived_key (origin = hash, not publicInputs[0]) refuses.
+  {
+    const exec = structuredClone(validExec);
+    exec.circuits[0].body.find((s) => s?.step === 'query-map-insert').keyWire = 'wire-g017';
+    exec.circuits[0].body.find((s) => s?.step === 'query-map-read').keyWire = 'wire-g017';
+    assert.equal(deriveMapCapability({ abi: validAbi, exec }).id, MAP_GUARDED_FIELD_CAPABILITY_ID);
+    const forgedDerived = structuredClone(validExec);
+    forgedDerived.circuits[0].body.find((s) => s?.step === 'query-map-insert').keyWire = 'wire-g015';
+    assert.throws(() => deriveMapCapability({ abi: validAbi, exec: forgedDerived }), /unbound wire|public key/);
+  }
+  // loadAbi with c1 when witnessCallbacks is non-empty refuses.
+  {
+    const { abiJson: fieldAbi, execJson: fieldExec } = await mapBundle('map_data_insert');
+    const c1 = deriveMapCapability({ abi: fieldAbi, exec: fieldExec });
+    assert.equal(c1.id, MAP_FIELD_CAPABILITY_ID);
+    const abiWithWitness = withGuardedWitness(structuredClone(fieldAbi));
+    await assert.rejects(loadAbi({ abi: abiWithWitness, env: mapEnv, mapCapability: c1 }), /Map shape/);
   }
 });
