@@ -7153,6 +7153,25 @@ let cbl84_collect_body_occs ~kname ~results body =
         Hashtbl.remove last_write key
     | Some q -> Hashtbl.replace last_write key q
   in
+  (* Lane 69 r15 (review r14 B1a): what a call establishes — the
+     callee's stored result installations, largest-wins per name
+     (matching the final verdict's textually-last tie-break).
+     Touches only [last_write], so visiting an argument through it
+     cannot disturb use/write/search order. *)
+  let note_call_installs f =
+    match f with
+    | TVar g -> (
+        match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+        | None -> ()
+        | Some occs ->
+            List.iter
+              (fun (n, qs) ->
+                match List.rev (List.sort compare qs) with
+                | [] -> ()
+                | q :: _ -> note_write n (Some q))
+              occs.Utils.result_installs)
+    | _ -> ()
+  in
   (* Innermost tagged installation resolving [name]: transparent
      sharing conduits are looked past; a genuine unknown binder
      shadows (no installation). *)
@@ -7360,6 +7379,23 @@ let cbl84_collect_body_occs ~kname ~results body =
                        pairs)
              | _ -> ())
          | _ -> ());
+        (* Lane 69 r15 (review r14 B1a): a [build_call] site is a
+           TLet whose value is the call-continuation lambda (holding
+           this body's return point) and whose rest is the shared
+           call — the call runs before the lambda body, but the
+           walk visits the value first. Note the callee's installs
+           before descending into the value (see [last_write]).
+           Gated on the exact call-site shape (lambda value, direct
+           shared call): an ordinary value runs before its rest, so
+           its writes must keep overwriting the call's — the gate
+           keeps that order. Dead arms never execute. *)
+        (if live then
+         match strip_located_term e with
+         | TApp (TValue (VBuiltin "lambda"), _) -> (
+             match strip_located_term rest with
+             | TApp (f, _) -> note_call_installs f
+             | _ -> ())
+         | _ -> ());
         go scope lits live e;
         let lits' =
           match cbl84_eval_lit lits e with
@@ -7407,7 +7443,27 @@ let cbl84_collect_body_occs ~kname ~results body =
         (* Lane 69 r13 (review r12 B1): exactly like the walk — a
            loop at the argument's tail establishes the post-loop
            reaching installations for the body (the argument runs
-           first): parameters stay innermost, pushed pairs next. *)
+           first): parameters stay innermost, pushed pairs next.
+           Lane 69 r15 (review r14 B1a): the walk claims execution
+           order but visits the body (which holds the return point)
+           before the argument (often the shared call), so the
+           return-point resolve reads [last_write] before the
+           call's installs are noted. Note what the argument
+           establishes before descending into the body: the
+           callee's installs when the argument is a shared call,
+           and the argument-tail loop exits (the pairs the scope
+           push also establishes — [last_write] is consulted
+           first, so a stale caller write must not win over
+           them). Later visits overwrite these, as in execution.
+           The visit order itself is unchanged, preserving
+           first-error order. Dead arms never execute. *)
+        (if live then (
+           (match strip_located_term arg with
+           | TApp (f, _) -> note_call_installs f
+           | _ -> ());
+           List.iter
+             (fun (n, q) -> note_write n (Some q))
+             (Utils.cbl84_tail_loop_exits arg)));
         go
           (params_only
           @ Utils.cbl84_push_installs scope
@@ -7467,22 +7523,9 @@ let cbl84_collect_body_occs ~kname ~results body =
            The callee's stored result set can hold several installs
            (branchy bodies); take the largest, matching the final
            verdict's textually-last tie-break. Dead arms never
-           execute. *)
-        (if live then
-         match f with
-         | TVar g -> (
-             match
-               Hashtbl.find_opt Utils.cbl84_func_body_occs g
-             with
-             | None -> ()
-             | Some occs ->
-                 List.iter
-                   (fun (n, qs) ->
-                     match List.rev (List.sort compare qs) with
-                     | [] -> ()
-                     | q :: _ -> note_write n (Some q))
-                   occs.Utils.result_installs)
-         | _ -> ());
+           execute. Lane 69 r15: shared with the TLetCont
+           pre-note (see [note_call_installs]). *)
+        (if live then note_call_installs f else ());
         go scope lits live f;
         List.iter (go scope lits live) args
     | TContApp (_, args) -> List.iter (go scope lits live) args
