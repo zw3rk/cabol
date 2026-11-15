@@ -1406,10 +1406,14 @@ let f6_loop_nested3_after _ =
          \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
     ~needle:"[CBL-86]"
 
-(* Lane 86 r3: loop-nested-div0.cabol. Division by zero faults on
-   BASE and its three arms cannot yet be exported for an enclosing
-   rest on HEAD, so HEAD refuses with a located [CBL-86] diagnostic
-   instead of faulting. *)
+(* Lane 86 r6 (review r5 B1): loop-nested-div0.cabol. M holds Data
+   (MOVE FUNCTION I-DATA(7)) just before the nested loops and the
+   ON body stores a native over it on the zero-divisor arm, so the
+   take's arms disagree on M through a Data representation and the
+   enclosing loop's single rest/export pack cannot serve both; HEAD
+   refuses with a located [CBL-86] diagnostic. Division by zero
+   faults on BASE here, so the refusal is acceptable. The all-native
+   neighbours below lower. *)
 let f6_loop_nested_div0 _ =
   expect_transform_error ~label:"f6-loop-nested-div0"
     ~source:(prog
@@ -1440,6 +1444,118 @@ let f6_loop_div0_depth1 _ =
        "       MAIN.\n\
          \       PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE N = 5 / J ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
     ~expected:(data_result "(I 7)")
+
+(* Lane 86 r6 (review r5 B1): nested_div_nonzero_on_only.cabol. A
+   with-clause COMPUTE containing / inside two inline loops, divisor
+   a constant 2 (the ON body never runs): BASE ACCEPTs integer 500
+   and so must HEAD. All arm representations stay native, so the
+   take lowers like at depth 0/1. *)
+let f6_loop_nested_div_const _ =
+  check_value_budgets ~label:"f6-loop-nested-div-const"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100 + S * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "500")
+
+(* Lane 86 r6 (review r5 B1): nested_div_literal_nonzero_on_only.
+   A non-zero integer literal divisor needs no zero check at all;
+   same 500 as the constant-variable neighbour. *)
+let f6_loop_nested_div_literal _ =
+  check_value_budgets ~label:"f6-loop-nested-div-literal"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / 2 ON SIZE ERROR MOVE 7 TO F END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100 + S * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "500")
+
+(* Lane 86 r6 (review r5 B1): nested_div_nonzero_both.cabol. The
+   BOTH-clause neighbour: every iteration fits (10 / 2), so the NOT
+   body runs four times (S = 4), A = 5, F stays 0: 540. *)
+let f6_loop_nested_div_both _ =
+  check_value_budgets ~label:"f6-loop-nested-div-both"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100 + S * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "540")
+
+(* Lane 86 r6 (review r5 B1): nested_div_nonzero_not_only.cabol. The
+   NOT-only neighbour: same 540 (NOT body runs, F stays 0). *)
+let f6_loop_nested_div_notonly _ =
+  check_value_budgets ~label:"f6-loop-nested-div-notonly"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100 + S * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "540")
+
+(* Lane 86 r6 (review r5 B1): loop_div0_nested.cabol. The zero
+   divisor nested (Z = 0 throughout, all-native arms): division by
+   zero is a size error, so the ON body runs every iteration
+   (T = 2), A keeps 5, S stays 0: 5202. BASE faults Division by
+   zero here; HEAD applies the depth-0/1 div0 semantics. *)
+let f6_loop_nested_div_zero _ =
+  check_value_budgets ~label:"f6-loop-nested-div-zero"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 T PIC 9(3) VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 5.\n\
+         \       01 Z PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z ON SIZE ERROR MOVE I TO T NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 1000 + T * 100 + S * 10 + I. GOBACK RETURNING R.")
+    ~expected:(int_result "5202")
+
+(* Lane 86 r6 (review r5 B1): loop_div0_nested_nonzero_then_zero.
+   A runtime divisor crossing zero inside two inline loops, with a
+   second statement in the inner body: 10/2 = 5, 10/1 = 10 (S = 2),
+   then /0 (ON body, A stays 10, T = 2), then a bare SUBTRACT takes
+   Z negative (unbounded, no clause) so 10/-1 and 10/-2 are negative
+   quotients into the unsigned A (size error, ON body, A kept):
+   R = 10 * 1000 + 2 * 100 + 2 * 10 + 2 = 10222. BASE faults at the
+   /0 iteration. *)
+let f6_loop_nested_div_runtime _ =
+  check_value_budgets ~label:"f6-loop-nested-div-runtime"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 T PIC 9(3) VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 5.\n\
+         \       01 Z PIC 9 VALUE 2."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z ON SIZE ERROR MOVE I TO T NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE SUBTRACT 1 FROM Z END-PERFORM END-PERFORM. COMPUTE R = A * 1000 + T * 100 + S * 10 + I. GOBACK RETURNING R.")
+    ~expected:(int_result "10222")
 
 (* Lane 86 r3: loop-seq-two.cabol. *)
 let f6_loop_seq_two _ =
@@ -1921,6 +2037,12 @@ let suite =
   "cbl86-on-size-error"
   >::: [
          "f6-loop-div0-depth1" >:: f6_loop_div0_depth1;
+         "f6-loop-nested-div-const" >:: f6_loop_nested_div_const;
+         "f6-loop-nested-div-literal" >:: f6_loop_nested_div_literal;
+         "f6-loop-nested-div-both" >:: f6_loop_nested_div_both;
+         "f6-loop-nested-div-notonly" >:: f6_loop_nested_div_notonly;
+         "f6-loop-nested-div-zero" >:: f6_loop_nested_div_zero;
+         "f6-loop-nested-div-runtime" >:: f6_loop_nested_div_runtime;
          "f6-loop-seq-two" >:: f6_loop_seq_two;
          "f6-loop-nested-multi-inner" >:: f6_loop_nested_multi_inner;
          "f6-loop-nested-idata-handler" >:: f6_loop_nested_idata_handler;
@@ -1971,4 +2093,4 @@ let suite =
 let () = run_test_tt_main suite
 
 (* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
-let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_div0_depth1, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
