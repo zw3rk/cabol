@@ -1,3 +1,43 @@
+## 2026-11-15 CardaLog FAM-1 FC06 fee-hunt reshape — DONE (lane 91, session 2)
+
+- **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC06 dispatch
+  keeps its verdicts and shrinks from 1261B to 939B (twin-off,
+  default): the entry `htlc/1` destructures the script context and
+  `htlc_datum_v1` Just-datum once, reads the redeemer tag with
+  `redeemer_constr_tag/2`, and selects a semidet `dispatch/7` leg
+  over disjoint literal tag heads (0 claim, 1 refund; LD-D3-clean,
+  no tag facts). The tag tests stay load-bearing (redeemer-shape
+  strictness, phase-8 ADDENDUM 3). Honesty pins re-cut to the new
+  idiom (27/27, each mutation re-verified: swapped/retagged heads
+  compile or refuse via LD-D3 overlap, miswirings differ-or-refuse);
+  l4 trailing-garbage re-pinned to 56:1 (CLI-verified
+  CLOG-LC2-E-PARSE 56:1-56:1, same code moved span).
+- Cost table, claim accept (cpu / mem / witness bytes / fee):
+  default: old 18165512 / 69281 / 808B / 40859.2471152,
+  twin checks-on 18791886 / 77426 / 1347B / 65090.3751806,
+  twin checks-off 16063831 / 59204 / 939B / 45890.2730151;
+  -O1: old 47814032 / 182240 / 1893B / 97254.6397072,
+  twin checks-on 66843687 / 267780 / 3629B / 179946.3358327,
+  twin checks-off 33675637 / 133000 / 1728B / 86134.1134277.
+  Refund accept: default old 41522.98093, on 66247.1733612,
+  off 46399.639735; -O1 old 99176.6881189, on 182769.8055991,
+  off 86549.6060809. All four reject rows reject with kind `check`
+  on every build. Twin-on exceeds twin-off by the measured
+  ruling-18 ledger-context class (default claim +19200, refund
+  +19848; -O1 claim +93812, refund +96220).
+- Parity: twin-off <= old HOLDS at -O1 on both legs (claim -11121,
+  refund -12627). At default it misses by 5031 (claim) / 4877
+  (refund): 939B costs 41316 lovelace in bytes alone, above the
+  40859 cap at zero cpu/mem, so no source-level cut inside the
+  decided check set (envelope R2, datum-shape strictness, FAM-2
+  widths, tag/arity checks; lowerer bool-branch style) can close
+  it. Attribution probes: head+datum+tag alone 265B; claim leg
+  +352B; refund leg +322B (validity read alone +133B);
+  traversal_bound costs 0B; semidet literal heads lower
+  byte-identical to body integer tests. The retirement therefore
+  stays OFF; recorded under DECISIONS NEEDED as the fee-cap STOP
+  row for item 6.
+
 ## 2026-11-14 CardaLog FAM-1 Item-4 FC06 dispatch rewrite — DONE (lane 91)
 
 - **DONE 2026-11-14 (lane 91, item 4):**

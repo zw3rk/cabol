@@ -163,19 +163,29 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   md5-verified).
 
 - `FC06-htlc-hashlock/cardalog/dispatch.clog` — Item-4 rewrite: the
-  enrolled combined dispatch as a locked module (`htlc/1` over the
-  `htlc_datum_v1` Just-datum; claim leg G9b+G5+buyer signature,
-  refund leg seller signature + strict deadline; FAM-2 keys from the
-  datum, no baked keys). Verdicts preserved against the pre-rewrite
-  program (family vectors + frozen contract-context vectors + G9/G9b
-  twins). Cost table (claim accept, cpu/mem/bytes/fee): default old
+  enrolled combined dispatch as a locked module (entry `htlc/1`
+  destructures the script context and `htlc_datum_v1` Just-datum
+  once, reads the redeemer tag explicitly, and selects a semidet
+  `dispatch/7` leg over disjoint literal tag heads: 0 claim leg
+  G9b+G5+buyer signature, 1 refund leg seller signature + strict
+  deadline; FAM-2 keys from the datum, no baked keys). Verdicts
+  preserved against the pre-rewrite program (family vectors +
+  frozen contract-context vectors + G9/G9b twins + 27 honesty pins).
+  Cost table (claim accept, cpu/mem/bytes/fee): default old
   18165512/69281/808B/40859.2471152, twin-on
-  24182506/101303/1802B/86876.7417826, twin-off
-  20081191/76384/1261B/61339.2106711; -O1 old
+  18791886/77426/1347B/65090.3751806, twin-off
+  16063831/59204/939B/45890.2730151; -O1 old
   47814032/182240/1893B/97254.6397072, twin-on
-  71091335/284135/4977B/240508.2747535, twin-off
-  34940323/137355/2496B/120268.5807883. The parity fee condition
-  (twin-off <= old) does not yet hold, so the retirement stays OFF.
+  66843687/267780/3629B/179946.3358327, twin-off
+  33675637/133000/1728B/86134.1134277 (refund accept: default old
+  41522.98093 / on 66247.1733612 / off 46399.639735; -O1 old
+  99176.6881189 / on 182769.8055991 / off 86549.6060809; all four
+  reject rows reject with kind check on every build). The parity
+  fee condition (twin-off <= old) holds at -O1 on both legs and
+  misses at default by ~5k lovelace (939B vs 808B: bytes alone
+  cost 41316 > the 40859 cap at zero cpu/mem, so no source-level
+  cut within the decided check set can close it), so the
+  retirement stays OFF.
 
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 

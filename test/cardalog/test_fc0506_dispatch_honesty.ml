@@ -110,19 +110,24 @@ let test_fc05_equal_tags_refused _ =
   assert_differs_or_refused ~msg:"FC05 equal tags" ~name:"fc05-equal-tags.clog"
     ~canonical bad
 
+(* The FC06 dispatch selects legs by disjoint literal tag heads on
+   dispatch/7 (0 claim, 1 refund). Retagging one leg moves its body to
+   the other tag; giving both legs the same tag overlaps the semidet
+   heads, which LD-D3 refuses (CLOG-E3077). Either way no canonical
+   artifact is emitted. *)
 let test_fc06_swapped_tags_compile _ =
   let source = read_file fc06_port in
   let swapped =
     source
-    |> replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)."
-    |> replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(0)."
+    |> replace_once ~needle:", _Deadline, 0) :-" ~replacement:", _Deadline, 1) :-"
+    |> replace_once ~needle:", Deadline, 1) :-" ~replacement:", Deadline, 0) :-"
   in
   ignore (assert_compiles swapped)
 
 let test_fc06_source_refund_tag_three_compiles _ =
   let source = read_file fc06_port in
   let tagged =
-    replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(3)." source
+    replace_once ~needle:", Deadline, 1) :-" ~replacement:", Deadline, 3) :-" source
   in
   ignore (assert_compiles tagged)
 
@@ -130,7 +135,7 @@ let test_fc06_equal_tags_refused _ =
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
-    replace_once ~needle:"refund_tag(1)." ~replacement:"refund_tag(0)." source
+    replace_once ~needle:", Deadline, 1) :-" ~replacement:", Deadline, 0) :-" source
   in
   assert_differs_or_refused ~msg:"FC06 equal tags" ~name:"fc06-equal-tags.clog"
     ~canonical bad
@@ -260,25 +265,29 @@ let test_fc06_wrong_head_buyer_refused _ =
     ~name:"fc06-wrong-buyer.clog" ~canonical bad
 
 let test_fc06_wrong_head_seller_refused _ =
+  (* The datum is destructured once in the entry head, so the seller
+     mutant rewrites the shared head: the refund leg then checks the
+     buyer key where the seller belongs. *)
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
     replace_once
-      ~needle:"just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline))"
-      ~replacement:"just(htlc_datum(Seller, Seller, _Hashlock, Deadline))"
+      ~needle:"just(htlc_datum(Seller, Buyer, Hashlock, Deadline))"
+      ~replacement:"just(htlc_datum(Buyer, Buyer, Hashlock, Deadline))"
       source
   in
   assert_differs_or_refused ~msg:"FC06 wrong head seller"
     ~name:"fc06-wrong-seller.clog" ~canonical bad
 
 let test_fc06_wrong_selection_wiring_refused _ =
-  (* Wiring the refund selector into the claim leg compiles with changed
-     meaning (both legs fire on tag 1). *)
+  (* Wiring the claim leg onto the refund tag overlaps the semidet
+     dispatch heads (both legs fire on tag 1), which LD-D3 refuses. *)
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
-    replace_once ~needle:"claim_tag(Action),"
-      ~replacement:"refund_tag(Action)," source
+    replace_once
+      ~needle:"dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 0) :-"
+      ~replacement:"dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 1) :-" source
   in
   assert_differs_or_refused ~msg:"FC06 wrong selection wiring"
     ~name:"fc06-wrong-selection.clog" ~canonical bad
@@ -287,8 +296,9 @@ let test_fc06_claim_selection_aliases_deadline_refused _ =
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
-    replace_once ~needle:"claim_tag(Action),"
-      ~replacement:"claim_tag(Deadline)," source
+    replace_once
+      ~needle:"dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 0) :-"
+      ~replacement:"dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, Deadline, Deadline) :-" source
   in
   assert_differs_or_refused ~msg:"FC06 claim selection aliases Deadline"
     ~name:"fc06-sel-deadline.clog" ~canonical bad
@@ -319,12 +329,15 @@ let test_fc06_preimage_aliases_hashlock_refused _ =
     ~name:"fc06-preimage-hashlock.clog" ~canonical bad
 
 let test_fc06_refund_buyer_aliases_seller_refused _ =
+  (* The datum is destructured once in the entry head; the refund leg
+     takes the seller key through the dispatch head, so the alias
+     mutant rewrites the dispatch head instead. *)
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
     replace_once
-      ~needle:"just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline))"
-      ~replacement:"just(htlc_datum(Seller, Seller, _Hashlock, Deadline))"
+      ~needle:"dispatch(TxInfo, _Redeemer, Seller, _Buyer, _Hashlock, Deadline, 1) :-"
+      ~replacement:"dispatch(TxInfo, _Redeemer, Seller, Seller, _Hashlock, Deadline, 1) :-"
       source
   in
   assert_differs_or_refused ~msg:"FC06 refund Buyer aliases Seller"
@@ -334,8 +347,9 @@ let test_fc06_refund_selection_aliases_deadline_refused _ =
   let source = read_file fc06_port in
   let canonical = canonical_uplc source in
   let bad =
-    replace_once ~needle:"refund_tag(Action),"
-      ~replacement:"refund_tag(Deadline)," source
+    replace_once
+      ~needle:"dispatch(TxInfo, _Redeemer, Seller, _Buyer, _Hashlock, Deadline, 1) :-"
+      ~replacement:"dispatch(TxInfo, _Redeemer, Seller, _Buyer, _Hashlock, Deadline, Deadline) :-" source
   in
   assert_differs_or_refused ~msg:"FC06 refund selection aliases Deadline"
     ~name:"fc06-refund-sel-deadline.clog" ~canonical bad
@@ -386,10 +400,14 @@ let test_fc05_reordered_rules_byte_identical _ =
   ignore (uplc_twice ~name:"fc05-reordered-rules.clog" reordered)
 
 let test_fc06_reordered_facts_byte_identical _ =
+  (* The dispatch shape carries no tag facts; the reorderable
+     declaration block is the dispatch/7 directive row. Reordered
+     directives must still lower, deterministically. *)
   let source = read_file fc06_port in
   let reordered =
-    replace_once ~needle:"claim_tag(0).\nrefund_tag(1)."
-      ~replacement:"refund_tag(1).\nclaim_tag(0)." source
+    replace_once
+      ~needle:":- argument(dispatch/7, 7, integer, in).\n:- determinism(dispatch/7, semidet)."
+      ~replacement:":- determinism(dispatch/7, semidet).\n:- argument(dispatch/7, 7, integer, in)." source
   in
   (* Locked lowering is order-sensitive: the pin is determinism, as for
      the FC05 legs. *)
@@ -399,10 +417,10 @@ let test_fc06_reordered_facts_byte_identical _ =
 let test_fc06_reordered_rules_byte_identical _ =
   let source = read_file fc06_port in
   let claim_clause =
-    "htlc(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef, just(htlc_datum(Seller, Buyer, Hashlock, Deadline)))\n    )\n) :-\n    tx_redeemer_constr(Action),\n    claim_tag(Action),\n    redeemer_field_bytes(Redeemer, 0, Preimage),\n    sha256_eq(Preimage, Hashlock),\n    tx_signer(TxInfo, Buyer)."
+    "dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 0) :-\n    redeemer_field_bytes(Redeemer, 0, Preimage),\n    sha256_eq(Preimage, Hashlock),\n    tx_signer(TxInfo, Buyer)."
   in
   let refund_clause =
-    "htlc(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, just(htlc_datum(Seller, _Buyer, _Hashlock, Deadline)))\n    )\n) :-\n    tx_redeemer_constr(Action),\n    refund_tag(Action),\n    tx_signer(TxInfo, Seller),\n    tx_validity_start(TxInfo, From),\n    From > Deadline."
+    "dispatch(TxInfo, _Redeemer, Seller, _Buyer, _Hashlock, Deadline, 1) :-\n    tx_signer(TxInfo, Seller),\n    tx_validity_start(TxInfo, From),\n    From > Deadline."
   in
   let reordered =
     replace_once ~needle:(claim_clause ^ "\n\n" ^ refund_clause)
