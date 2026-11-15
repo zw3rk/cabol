@@ -3509,24 +3509,54 @@ constant. Close by a controller ruling or a follow-up: alias the two
 unbound sides in the static substitution instead of bailing, or keep
 the refusal. No BASE-correct verdict changes on this program.
 
-### DEBT-CARDALOG-COUNT-COST-RESIDUE: counter-fold lambda-parameter residue and direct-dedup minima (open)
+### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold-cost residue after the r6 per-output dedup (open)
 
-Lane 94 r4 removes every HEAD-only rowkey-construction builtin from
-the counter/marker folds (no-rowkey flag on the Count mode), but a
-residue stays above BASE on BASE-correct programs (pinned-pluc fees,
-accept paths; per-builtin delta is HEAD minus BASE at default, -O1 in
-parens): `not_output`/`not_output_absent` +5.1% (+2.2%) with an empty
-builtin delta — pure walk lambda-parameter/application threading;
-`input_count1` +3.3% (+1.2%) with +1 `unBData` (row validation, must
-stay) plus the same threading; `static_outer_bound` +2.5% (+0.4%)
-with +1 `addInteger` (the counter leaf, inherent). Reaching BASE
-needs the dead rowkey lambda parameter (and its per-walk/per-join
-application arguments) removed from the walk loops — walks generic
-over a state list, ~100 lines — a genuine follow-up recorded here,
-not in this round. Direct-dedup rows keep the honest Set minimum and
-are not targeted: `output_count1`/`outputs_count` +16.8%/+18.4%
-(+11.2%/+12.4%) = walk rows + `listData` + the `equalsData`
-membership loop + the length loop; `sum_accept5` +12.6% (+7.5%) =
-walk rows + the sum key + the sum loop. A per-relation key shrink
-(e.g. a bound map key adds no identity) needs a key-dependency
-analysis: follow-up, not this round.
+Lane 94 r5 removed the rowkey lambda-parameter residue (`not_output`/
+`not_output_absent` -0.6%/-0.3% with an empty builtin delta) and lane
+94 r6 replaced the per-asset-row full-rowkey direct-dedup fold (F9:
+121% of the V3 cpu budget at 64 rows, a BASE-success program failing
+on chain) with per-output dedup: one outputs walk, a seen-set of
+output identities, inner rows counted/summed by self-contained marker
+folds; `tx_mint` is a pure marker fold (canonical map, rows distinct
+by construction), `tx_signer` keeps its 28-byte key dedup. Identity is
+split per path by the r6 measure-first (both variants built and timed
+on the pinned pluc): counts use the raw output Data (cheaper at every
+fee-table and multi-asset scale; the only builtin set the in-tree
+reference evaluator runs), sums use the blake2b_256 digest of the
+serialised output (32-byte compares). Small-scale fees (accept paths;
+per-builtin delta HEAD minus BASE at default, -O1 in parens):
+`not_output` -0.6%/-0.3%; `input_count1`/`in_ma` +0.5%/+0.2% (+1
+`unBData` marker-walk row validation, must stay); `static_outer_bound`
++2.5%/+0.4% (+1 `addInteger` counter leaf, inherent); `sum_accept5`
++11.0%/+4.9% (derived-dedup scan); `output_count1`/`outputs_count`
++6.2%/+3.8%, +7.1%/+4.5%; `ma_count`/`tok` +11.0%/+7.1%, +7.1%/+4.4%
+(per-output dedup seen-set: cons + `equalsData` scan; counts carry no
+hash builtins by the r6 measure-first pick).
+Sums meet the r6 target at 64 rows: cpu 1.45x/1.22x BASE (plain,
+def/-O1), 0.93x/0.66x (multi-asset), fee <= 1.2x, growth exponents at
+parity with BASE's own curve. Counts do not: exact pairwise
+distinct-dedup is quadratic with a measured floor (the scan alone
+costs ~4.5x BASE cpu at 64 distinct outputs; whole-output compares
+and per-row work add more), giving 10-11.6x def / 6.4-8.2x -O1 at 64
+rows. Every 64-row cell stays inside the cpu budget (worst 86%), but
+-O1 with 64 plain outputs exceeds the 14M mem budget on HEAD (16.3M)
+where BASE sits at 4.0M; BASE's own -O1 sum at 64 plain outputs is
+likewise over (15.9M), so the corner is shared, the count regression
+across the line is not. Reaching 1.5x for exact distinct-count needs
+sub-linear lookup, which UPLC Data lists cannot give; the remaining
+choice (keep exact B3 and accept ~10x fee at 64 outputs, or relax
+count-dedup to BASE's bag semantics) is a controller decision
+recorded in the r6 lane report, not taken here.
+
+### DEBT-CARDALOG-COUNT-MALFORMED-CREDENTIAL: stricter fail-closed shape (disclosed, not a defect)
+
+Lane 94 r5 review found one shape where HEAD is stricter than BASE:
+`Constr 0 [I 5]` as a pubkey credential (integer where the ledger
+always emits bytes). BASE skips the row (pattern miss); HEAD faults
+(`unBData` in the ledger fold's `decode_unchecked`, identically at
+default and -O1, in every fold position). The shape is
+ledger-unreachable and HEAD fails closed (a fault rejects the script;
+nothing is accepted that BASE rejects — 0 cells in the 612-cell
+malformed sweep where BASE rejects and HEAD accepts). Pinned as
+Reject in `test_locked_count_distinct` (`r6/malcred/count`). No action;
+recorded so a future strictness audit can find it.
