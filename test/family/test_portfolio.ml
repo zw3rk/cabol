@@ -1569,9 +1569,15 @@ let test_cells_accepted_by_the_language_grammar _ =
     | "adabasic" -> (
         match Cabol_adabasic.Adabasic_canonical_cli.route_source ~filename:"<input>" src with
         | Narrowing -> (
+            (* FAM-1 (lane 89): the narrowing surface is retired — a retired
+               source diagnoses (Some outcome) but never produces an
+               artifact, so acceptance requires artifacts with no errors. *)
             match Cabol_adabasic.Residual_sc_surface.try_compile src with
-            | Some _ -> true
-            | None -> false)
+            | Some out
+              when out.Compile.artifacts <> None
+                   && not (Diagnostic.has_error out.Compile.diagnostics) ->
+                true
+            | _ -> false)
         | Canonical -> (
             match Cabol_adabasic.Adabasic_canonical_cli.check_source ~filename:"<input>" src with
             | Ok _ -> true

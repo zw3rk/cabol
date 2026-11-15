@@ -111,9 +111,14 @@ type measurement = {
 
 let parameter_error = "ABAS-A4H-FC01-PARAMETERS"
 let malformed_core = "ABAS-A4H-FC01-CORE"
-let canonical_envelope = "ABAS-A4H-FC01-ENVELOPE"
-let unsupported_validator = "ABAS-A4H-FC01-VALIDATOR"
-let bound_error = "ABAS-A4H-FC01-BOUND"
+
+(* Lane 89 r3: the canonical-envelope predicate lives in
+   [Basic_purpose_read] (shared with the LD-A2 factory-hint check);
+   these alias the single definitions. *)
+let canonical_envelope = Basic_purpose_read.fc01_canonical_envelope
+
+let unsupported_validator = Basic_purpose_read.fc01_unsupported_validator
+let bound_error = Basic_purpose_read.fc01_bound_error
 let backend_failure = "ABAS-A4H-FC01-BACKEND"
 let error_to_string = Syntax.error_to_string
 let ( let* ) = Result.bind
@@ -190,14 +195,6 @@ let parameter_at validator index name typ =
       error_at validator.Core.span parameter_error
         "FC01 validator requires exactly four parameters in canonical order"
 
-let author_max_int span max_size =
-  if Z.sign max_size < 0 then
-    error_at span bound_error "FC01 Signers list bound must be non-negative"
-  else if not (Z.fits_int max_size) then
-    error_at span bound_error
-      "FC01 Signers list bound is outside the supported integer range"
-  else Ok (Z.to_int max_size)
-
 let exact_parameters validator max_signatories =
   if List.length validator.Core.parameters <> 4 then
     error_at validator.Core.span parameter_error
@@ -213,42 +210,8 @@ let exact_parameters validator max_signatories =
     let* deadline = parameter_at validator 3 "Deadline" Core.PosixTime in
     Ok (signers, beneficiary, lower, deadline)
 
-let exact_type_declaration (contract : Core.contract) =
-  match contract.Core.type_declarations with
-  | [Core.List_declaration declaration]
-    when String.equal (key declaration.Core.list_name) "signers"
-         && declaration.Core.element_type = Core.PaymentKeyHash ->
-      let* max_signatories =
-        author_max_int declaration.Core.span declaration.Core.max_size
-      in
-      Ok (declaration.Core.list_name, max_signatories)
-  | [Core.List_declaration declaration] ->
-      error_at declaration.Core.span canonical_envelope
-        "FC01 admits only TYPE Signers AS LIST OF PaymentKeyHash MAX n"
-  | _ ->
-      error_at contract.Core.span canonical_envelope
-        "FC01 admits exactly one canonical Signers list type"
-
-let exact_envelope (contract : Core.contract) =
-  (* GEN-1: contract.name is not a compiler gate. Fc01Vesting remains the
-     example spelling; OtherContract with the same Claim body must compile. *)
-  if contract.Core.functions <> [] then
-    error_at (List.hd contract.Core.functions).Core.span canonical_envelope
-      "FC01 canonical envelope admits no FUNCTION declarations"
-  else
-    let* list_type_name, max_signatories = exact_type_declaration contract in
-    match contract.Core.validators with
-    | [validator] when String.equal (key validator.Core.name) "claim" ->
-        if validator.Core.purpose <> Some Core.Spending then
-          error_at validator.Core.span unsupported_validator
-            "FC01 Claim validator must have SPENDING purpose"
-        else Ok (list_type_name, max_signatories, validator)
-    | [validator] ->
-        error_at validator.Core.span canonical_envelope
-          "FC01 validator must be exactly Claim"
-    | _ ->
-        error_at contract.Core.span canonical_envelope
-          "FC01 canonical envelope requires exactly one Claim validator"
+(* Lane 89 r3: the envelope shape checks live in [Basic_purpose_read]. *)
+let exact_envelope = Basic_purpose_read.fc01_exact_envelope
 
 (* Beneficiary operand: either the canonical Beneficiary parameter name, or
    a source-stated 56-hex keyhash literal (which then must agree with the

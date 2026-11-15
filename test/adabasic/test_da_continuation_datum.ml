@@ -283,7 +283,7 @@ let test_int_literal_party_and_bound _ =
       (source
          (require_line
             (Printf.sprintf
-               "CONTINUATION_DATUM_INT_AT_LEAST(\"%s\", 0, 2, 1, 500)"
+               "CONTINUATION_DATUM_INT_AT_LEAST(PaymentKeyHash(\"%s\"), 0, 2, 1, 500)"
                beneficiary_hex)))
   in
   let ctx =

@@ -441,11 +441,11 @@
               USING WS-PAUSE-FLAG RETURNING WS-PAUSE-TAG
       *
            IF WS-PAUSE-TAG IS EQUAL TO 1
-      *
-      *    Pausing (133-146): not already paused; stamp the
-      *    pause start at the current time and keep every other
-      *    field.
-      *
+      *>
+      *>    Pausing (133-146): not already paused; stamp the
+      *>    pause start at the current time and keep every other
+      *>    field.
+      *>
                IF WS-PAUSED-TAG IS NOT EQUAL TO 0
                    REJECT BECAUSE "SUBSCRIPTION IS ALREADY PAUSED"
                END-IF

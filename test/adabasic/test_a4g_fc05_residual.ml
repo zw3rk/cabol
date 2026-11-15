@@ -1312,7 +1312,11 @@ let test_canonical_envelope _ =
   let wrong_purpose = Str.global_replace
       (Str.regexp_string "VALIDATOR Cancel SPENDING")
       "VALIDATOR Cancel MINTING" source in
-  assert_equal F.unsupported_validator (compile_claim_error wrong_purpose).code;
+  (* Lane 89 r3 (R2-B3): the name no longer waves catalog validators
+     through check, so a wrong-purpose Cancel is refused by the generic
+     purpose arm (ABAS-E2402 at the VALIDATOR line, check == compile)
+     before the module's ABAS-A4G-FC05-VALIDATOR is reachable. *)
+  assert_equal "ABAS-E2402" (compile_claim_error wrong_purpose).code;
   let wrong_parameter = Str.global_replace
       (Str.regexp_string "PARAMETER Beneficiary AS PaymentKeyHash")
       "PARAMETER Alias AS PaymentKeyHash" source in

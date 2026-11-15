@@ -251,12 +251,12 @@
       *    Claim (26-44). The BTC-framed message (65-81): the
       *    length, the one-byte size field, the 0x18-prefixed
       *    magic, then the double sha2_256.
-                   MOVE FUNCTION LENGTH-BYTES(CLAIM-PREIMAGE)
+                   MOVE FUNCTION LENGTH-BYTESTRING(CLAIM-PREIMAGE)
                        TO WS-PRE-LEN
                    CALL "cons-bytestring"
                       USING WS-PRE-LEN CLAIM-PREIMAGE
                          RETURNING WS-MSG-CORE
-                   MOVE FUNCTION APPEND-BYTES(WS-MAGIC-BTC,
+                   MOVE FUNCTION APPEND-BYTESTRING(WS-MAGIC-BTC,
                       WS-MSG-CORE) TO WS-FINALIZED
                    CALL "sha256"
                       USING WS-FINALIZED RETURNING WS-HASH-1

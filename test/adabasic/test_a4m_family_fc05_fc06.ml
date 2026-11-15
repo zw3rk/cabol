@@ -242,6 +242,11 @@ let test_fc05_claim _ =
   rejects "claim/underpaid" a
     (sc ~signatories:[ ben ] ~validity_lower:2000
        ~output_addrs:[ (ben, 5) ]);
+  (* Lane 89 r3 (R2-B4): the payee leg compares the exact payment
+     credential — an output paid to anyone else rejects. *)
+  rejects "claim/wrong-payee" a
+    (sc ~signatories:[ ben ] ~validity_lower:2000
+       ~output_addrs:[ (cust, 50) ]);
   rejects "claim/early" a
     (sc ~signatories:[ ben ] ~validity_lower:0 ~output_addrs:[ (ben, 50) ]);
   rejects "claim/unsigned" a

@@ -82,7 +82,7 @@
       *    Count how many of the 3 authorized signers actually signed.
            PERFORM VARYING WS-SIGNER-INDEX FROM 1 BY 1
                UNTIL WS-SIGNER-INDEX > 3
-      *
+      *>
                IF SCR-SIGNATORIES CONTAINS SIGNER-PKH(WS-SIGNER-INDEX)
                   ADD 1 TO WS-SIGNATURE-COUNT
                END-IF

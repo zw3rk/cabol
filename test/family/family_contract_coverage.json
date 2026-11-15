@@ -1098,8 +1098,8 @@
   [
    "source-002",
    "examples/adabasic/identity/recovery_vault_fc05.abas",
-   652,
-   "b43986006c0faaf41eb70fcae542aee41b6ce0c2821ef33157bfaffd8a09508e",
+   628,
+   "a2867589bdda927497a927564267360bd160d829c34523abe8e94df9db3895f1",
    "showcase",
    null,
    [],
@@ -1322,8 +1322,8 @@
   [
    "source-016",
    "examples/adabasic/shared_signer.abas",
-   274,
-   "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835",
+   290,
+   "88e49c9cdefcf8782719550951cbe4ff79b07b96138fa1ab96dffb512a2eef47",
    "frontend",
    null,
    [],
@@ -1771,8 +1771,8 @@
   [
    "source-043",
    "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
-   249,
-   "80bd55d60401dace2da7c4fabc9a368eb0b9de599fc7ab3b25a7cb8261a243ef",
+   265,
+   "691124b116e0a9ec94a103aa0ad0302816d855708dbd8a9926ebfd57e5e2c4f9",
    "frontend",
    "FC01",
    [
@@ -1969,8 +1969,8 @@
   [
    "source-054",
    "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
-   296,
-   "a942c0ff8350da7a3e1df977f7e5008468744d40734e61d2949a894f4f2fab05",
+   312,
+   "09dde33abdc50917230cf5a985513e131f869ca7784ece88e80cedcf5f81d11a",
    "frontend",
    "FC02",
    [
@@ -2059,8 +2059,8 @@
   [
    "source-059",
    "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
-   625,
-   "61a0875dbbecc2af0ea902aed23837804cd51f706204004bf6ef53b7acf5286e",
+   673,
+   "03dc576fbf424a8aa12d700222cc669b1aee0a8de378300f001876c5dc873c33",
    "frontend",
    "FC03",
    [
@@ -2257,8 +2257,8 @@
   [
    "source-070",
    "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
-   529,
-   "02116f5f172196ffc7aeee3b3786e1190ba513a71f5af8c74c076c107b61e027",
+   505,
+   "855eabf59660856b93f87304bf4c462638e12a0805042eca0d13dd24a1dc36d3",
    "frontend",
    "FC05",
    [

@@ -49,21 +49,30 @@ let assert_error_mentions name src needle =
    validator. After the fix the line survives filtering and produces a
    located error; REM<space>… and a bare REM still comment. *)
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. The remediation subject is the REM /
+   threshold handling, not the key. *)
+let woi_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
 let i01_typo_src =
-  "PROGRAM WO-I01-Typo\n\
-   REQUIRE HAS_SIGNER \"alice\"\n\
-   REMQIRE TX_LOWER_BOUND >= 1000\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I01-Typo\n\
+     REQUIRE HAS_SIGNER \"%s\"\n\
+     REMQIRE TX_LOWER_BOUND >= 1000\n\
+     ACCEPT\n"
+    woi_hex
 
 let test_i01_typo_remqire_is_an_error _ =
   assert_error_mentions "REMQIRE typo is refused" i01_typo_src "REMQIRE"
 
 let i01_rem_src =
-  "PROGRAM WO-I01-Rem\n\
-   REM deadline check is deferred\n\
-   REM\n\
-   REQUIRE HAS_SIGNER \"alice\"\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I01-Rem\n\
+     REM deadline check is deferred\n\
+     REM\n\
+     REQUIRE HAS_SIGNER \"%s\"\n\
+     ACCEPT\n"
+    woi_hex
 
 let test_i01_rem_spellings_still_comment _ =
   assert_compiles "REM / REM<space> still comments" i01_rem_src
@@ -112,23 +121,47 @@ let i02_record_positive_deadline =
    REQUIRE TX_LOWER_BOUND >= 1000\n\
    ACCEPT\n"
 
+(* PARITY GAP (lane 89 r2): the record route compiles as on main. The
+   negative-bound refusal ("must not be negative") is the D1 backlog
+   item: the forward CONTRACT surface accepts negative validity
+   deadlines while the record route refuses them. *)
 let test_i02_record_negative_deadline_is_an_error _ =
   assert_error_mentions "record-route negative TX_LOWER_BOUND is refused"
     i02_record_negative_deadline "must not be negative"
 
 let i02_positive_src =
-  "PROGRAM WO-I02-Positive\n\
-   REQUIRE HAS_SIGNER alice\n\
-   REQUIRE TX_LOWER_BOUND >= 1000\n\
-   REQUIRE VALUE_PAID_TO alice >= 40\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM WO-I02-Positive\n\
+     REQUIRE HAS_SIGNER %s\n\
+     REQUIRE TX_LOWER_BOUND >= 1000\n\
+     REQUIRE VALUE_PAID_TO %s >= 40\n\
+     ACCEPT\n"
+    woi_hex woi_hex
 
+(* Lane 89 r3 (R2-B4, FAM-2): the payee is a key slot - the source names
+   the 56-hex payee. *)
 let test_i02_nonnegative_literals_still_compile _ =
   assert_compiles "non-negative thresholds still compile" i02_positive_src
+
+(* The same non-negative bound on the forward CONTRACT surface, where the
+   [Ctx.ValidityStart] projection form compiles. *)
+let i02_forward_positive_deadline =
+  "CONTRACT T\n\
+   TARGET PlutusV3\n\
+   VALIDATOR V\n\
+   \032 SPENDING CONTEXT Ctx\n\
+   \032 REQUIRE Ctx.ValidityStart >= 1000\n\
+   \032 ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
 
 let test_i02_record_nonnegative_literal_still_compiles _ =
   assert_compiles "record-route literal deadline >= 0 still compiles"
     i02_record_positive_deadline
+
+let test_i02_forward_nonnegative_literal_still_compiles _ =
+  assert_compiles "forward literal deadline >= 0 still compiles"
+    i02_forward_positive_deadline
 
 (* ------------------------------------------------------------------ *)
 (* DEF-I-03 — parse_pluc_cost read the digit run after "cpu:" / "mem:"
@@ -388,6 +421,8 @@ let suite =
          >:: test_i02_nonnegative_literals_still_compile;
          "DEF-I-02: record route literal deadline >= 0 still compiles"
          >:: test_i02_record_nonnegative_literal_still_compiles;
+         "DEF-I-02: forward literal deadline >= 0 still compiles"
+         >:: test_i02_forward_nonnegative_literal_still_compiles;
          "DEF-I-03: overflowing pluc cost field parses as None, not raises"
          >:: test_i03_overflow_cost_field_is_none;
          "DEF-I-03: normal pluc cost line still parses"

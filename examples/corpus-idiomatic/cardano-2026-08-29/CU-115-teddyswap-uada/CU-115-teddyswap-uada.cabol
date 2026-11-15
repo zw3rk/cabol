@@ -407,14 +407,14 @@
                        RETURNING WS-UNLOCKED
                  COMPUTE WS-EXPECTED-DIFF =
                     WS-LOCKED - WS-UNLOCKED
-      *
-      *    4. The circulating-supply invariant (179-181;
-      *       util.py 144): the (own hash, b"uADA") mint must
-      *       equal the net lovelace delta, negative on burn.
-      *       The cardinality and key-existence legs of
-      *       check_mint_exactly_n_with_name are the recorded
-      *       gaps (banner).
-      *
+      *>
+      *>    4. The circulating-supply invariant (179-181;
+      *>       util.py 144): the (own hash, b"uADA") mint must
+      *>       equal the net lovelace delta, negative on burn.
+      *>       The cardinality and key-existence legs of
+      *>       check_mint_exactly_n_with_name are the recorded
+      *>       gaps (banner).
+      *>
                  CALL "value-of-mint-asset"
                     USING WS-OWN-HASH WS-UADA-NAME
                        RETURNING WS-MINTED
@@ -500,16 +500,16 @@
       *       them.
       *
                  IF WS-EXPECTED-FEE IS GREATER THAN OR EQUAL TO 1000000
-      *
-      *    9. The indexed payout output (111): reached by the
-      *       counted head/tail walk with the serialised
-      *       nil-tag sentinel (empty list = byte 0 == 128; the
-      *       CU-060 idiom). Negative indices reject — the
-      *       Python subscript would wrap to the end, the
-      *       recorded fail-closed deviation (banner). A list
-      *       shorter than the index leaves the walk unfound,
-      *       the source's IndexError verdict.
-      *
+      *>
+      *>    9. The indexed payout output (111): reached by the
+      *>       counted head/tail walk with the serialised
+      *>       nil-tag sentinel (empty list = byte 0 == 128; the
+      *>       CU-060 idiom). Negative indices reject — the
+      *>       Python subscript would wrap to the end, the
+      *>       recorded fail-closed deviation (banner). A list
+      *>       shorter than the index leaves the walk unfound,
+      *>       the source's IndexError verdict.
+      *>
                      IF WS-PAYOUT-IDX IS LESS THAN 0
                          REJECT BECAUSE "TREASURY PAYOUT INDEX IS NEGATIVE"
                      END-IF

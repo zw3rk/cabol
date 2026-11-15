@@ -685,9 +685,9 @@ let bool_cases =
       ws = ws_dummy ^ ws_hd;
       linkage = no_linkage;
       body =
-        "           IF FUNCTION EQ-BYTESTRING(\"A\", \"A\") GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
-      hook_op = "FUNCTION EQ-BYTESTRING(\"A\", \"A\")";
-      hook_src = hook_use "FUNCTION EQ-BYTESTRING(\"A\", \"A\")";
+        "           IF FUNCTION EQUALS-BYTES(\"A\", \"A\") GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
+      hook_op = "FUNCTION EQUALS-BYTES(\"A\", \"A\")";
+      hook_src = hook_use "FUNCTION EQUALS-BYTES(\"A\", \"A\")";
       datum = unused_datum_arg;
       expect = Bool;
     };

@@ -7295,9 +7295,19 @@ and transform_call_stmt ctx call =
       else Transform_expr.refuse_operand_element ctx op)
     call.using_params;
   let dispatch_table = [
-    (* Cryptographic hashes (1 arg). *)
+    (* Cryptographic hashes (1 arg). LD-C4: static CALLs use canonical
+       spellings only — "blake2b" is refused for static CALLs by the
+       alias check below (and the checker above). The retired "blake2b"
+       row below stays at its BASE position (between "sha3_256" and
+       "blake2b_256", byte-identical to BASE, including the builder
+       label) so runtime-valued dynamic targets dispatch exactly as on
+       BASE instead of faulting. *)
     ("sha256",            unary_primop PSha256       "sha256");
     ("sha3_256",          unary_primop PSha3_256     "sha3_256");
+    (* LD-C4 B2 (r3 revision of R1): retired alias row at its BASE
+       position — a genuinely runtime-valued target holding "blake2b"
+       dispatches to the canonical builder with BASE-identical UPLC
+       (row order and binder names) at every level. *)
     ("blake2b",           unary_primop PBlake2b_256  "blake2b");
     ("blake2b_256",       unary_primop PBlake2b_256  "blake2b_256");
     ("blake2b_224",       unary_primop PBlake2b_224  "blake2b_224");
@@ -7465,14 +7475,32 @@ and transform_call_stmt ctx call =
     ("choose-unit",       choose_unit_call);
     ("mk-nil-pair-data",  mk_nil_pair_data_call);
   ] in
+  (* LD-C4 B2 (r3 revision of R1): the retired "blake2b" row lives at
+     its BASE position inside [dispatch_table] above, so the dynamic
+     chain below is order- and binder-identical to BASE. The static
+     [CallLiteral] path never reaches it: [call_alias_target] refuses
+     the alias spelling before [resolve_name]. *)
+  (* LD-C4 (user decision 2026-11-13): CALL strings are exact values
+     — the table holds the one canonical spelling per builtin plus the
+     retired "blake2b" row at its BASE position for dynamic targets.
+     [resolve_name] lowercases only so the alias check below can name
+     the canonical spelling for letter-case variants; every accepted
+     name matches its key exactly. *)
   let resolve_name name =
     let lower = String.lowercase_ascii name in
     List.assoc_opt lower dispatch_table
   in
   match call.call_target with
-  | CallLiteral name ->
-      (match resolve_name name with
-       | Some builder -> builder ctx call
+  | CallLiteral name -> (
+      match Cabol_validation.Type_checker.call_alias_target name with
+      | Some canonical ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "CALL \"%s\" is not the canonical spelling; use CALL \"%s\""
+               name canonical)
+      | None -> (
+          match resolve_name name with
+          | Some builder -> builder ctx call
        | None -> (
            (* D-S (gap-closure 2026-10-03): the datum-schema product
               family rides the CALL surface. A "datum-schema-<module>"
@@ -7506,15 +7534,18 @@ and transform_call_stmt ctx call =
                     typed, located error instead of a runtime TError artifact. *)
                  Error.raise_located !Utils.current_stmt_loc
                    (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
-                      name)))
+                      name))))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
          implementation, falling through to TError for unknown names.
-         CBL-62 (checked by default): the target is one bytestring
-         value — an unsubscripted table field reads a list where one
-         value is expected. *)
+         The chain covers the canonical table plus the retired "blake2b"
+         row at its BASE position (LD-C4 B2): a genuinely runtime-valued
+         target holding a retired spelling dispatches to the canonical
+         builtin instead of faulting. CBL-62 (checked by default): the target is one
+         bytestring value — an unsubscripted table field reads a list
+         where one value is expected. *)
       (* CBL-62 decided from the kind the term call returns. *)
       let id_term, id_kind = Transform_expr.transform_identifier ctx id in
       Transform_expr.refuse_returned_kind ctx

@@ -47,7 +47,7 @@ let any_name_const_source =
     [ "CONTRACT AnyName";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -59,7 +59,7 @@ let any_name_literal_source =
     [ "CONTRACT AnyName";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex ^ "\"))";
       "ACCEPT";
       "END VALIDATOR";
       "END CONTRACT";
