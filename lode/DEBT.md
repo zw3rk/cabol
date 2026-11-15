@@ -3580,11 +3580,15 @@ signer-dups, seeded programs with helpers, tests, not, count/sum/not
 tops, bag oracle): 1288 + 1292 evals, 0 mismatches, both levels;
 fact-only differential 2 x 8 models (412 + 436 evals), 0 mismatches;
 oracle hand-check (`validate_oracle.py`, incl. aa:5/bb:5 and the 26
-multi-asset case) green. STOP-REPORTS (both reproduce identically on
-BASE/main, not lane-94 regressions): (1) an unused `paid/1` declaration
-immediately before `paid2/2` breaks a two-level helper + comparison
-(minimal repro in lane scratch, both Reject where oracle says Accept);
-(2) main undercounts multi-asset sums with recurring rows (above). The
+multi-asset case) green. STOP-REPORTS (not lane-94 regressions):
+(1) WITHDRAWN in lane-94 r9: the unused-`paid/1`-before-`paid2/2`
+breakage does not reproduce — review r6 rebuilt the program with full
+clauses in every declaration-order variant and all variants accept on
+both binaries at both levels, and r9 re-confirmed Accept on HEAD; the
+saved r8 repro file holds declarations only (no clauses or `go` rule)
+and cannot have produced the recorded Reject. No miscompile evidence
+remains. (2) main undercounts multi-asset sums with recurring rows
+(above). The
 382-row r5/r6 sweep scratch was lost in the 2026-11-14 reboot and is
 superseded by the differential; probes r2-r5 live on as in-tree cells.
 Closed r7: whole test/cardalog and test/family gates green on the final
