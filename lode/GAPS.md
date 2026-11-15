@@ -13,7 +13,9 @@
   matching output counts (one row per list element), including
   byte-identical outputs — the ledger's outputs form a list, not a set,
   and the family SPECs state the threshold over the paid total while
-  silent on byte-identity. Fixed in `src/backend/residual_sc_fragment.ml`
+  silent on byte-identity (user decision 2026-11-14: "every output
+  counts"; byte-identical outputs are distinct rows, identity includes
+  the output index; `[20,20]` sums to 40). Fixed in `src/backend/residual_sc_fragment.ml`
   (shared `bounded_value_paid_to_at_least` core: AdaBasic claim/port,
   Karda claim/port/FC01-live/FamilyPolicy, PasCard family claim, CardaLog
   family claim/dispatch/shared sum), `src/backend/residual_sc_pred.ml`
@@ -32,6 +34,26 @@
   demonstrates it; relayed to lane 94 (branch
   `family/cardalog-count-20261114`, ruling: sum over distinct bindings,
   direct tx_output rows by row identity).
+- **FIXED in lane 97 r2 (same branch):** the CardaLog reference model
+  (`src/cardalog/cardano_relations.ml` `materialize_typed`) admitted one
+  row per DISTINCT output tuple and the shipped `cardalog plan` JSON /
+  `explain` text claimed parity with the on-chain walk on that basis —
+  false after the r1 fix (model rejected, chain accepted `[3,3]` vs 5).
+  The `tx_output` tables (shared with the `tx_output_lovelace` view of
+  the same ledger outputs) now admit one row per fixture occurrence —
+  rows distinct by output index — so the model sums every output exactly
+  like the residual walk; status stays `Supported` with a truthful
+  reason. Other fixture tables keep Set materialization (declared
+  multiplicity stays Set everywhere).
+- **DISCLOSED (kept, not a defect on ledger contexts):** PasCard V2
+  `SpendsAssetAtLeast` (`input_sum_leg` in
+  `src/pascard/value_predicates.ml`) still dedups byte-identical
+  `TxInInfo` via a serialized seen-list. Two inputs sharing one
+  `TxOutRef` are not a valid ledger transaction, so the dedup is dead on
+  reachable contexts (verdicts identical); removing it would re-emit
+  every `SpendsAssetAtLeast` program's UPLC bytes (fingerprints, fees),
+  so it stays as dead code rather than churn. Outside the "every output"
+  decision's wording (inputs, not outputs).
 
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 

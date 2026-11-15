@@ -1044,7 +1044,7 @@ let test_runtime_matrix _ =
     (context ~redeemer_int:1
        ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[] ~lower:0) true;
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct values. *)
+  (* Lane 97: every output counts — these rows stay distinct (harmless). *)
   let eight_outputs = List.init 8 (fun i -> "ben", i + 1) in
   let nine_outputs = List.init 9 (fun i -> "ben", i + 1) in
   assert_result compiled "claim eight outputs accept"

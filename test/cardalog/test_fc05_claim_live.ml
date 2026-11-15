@@ -367,8 +367,9 @@ let test_same_compiled_artifact_live_matrix _ =
       ("equality validity",
        live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
       ("authorized-first malformed-later signer", authorized_first_malformed_later, true);
-      (* S1: byte-identical outputs dedup (Set semantics), so the
-         in-bounds rows are pairwise distinct to sum past the minimum. *)
+      (* Lane 97: every output counts, so these in-bounds rows need not
+         be pairwise distinct anymore; they stay distinct (harmless) and
+         still sum past the minimum. *)
       ("eight outputs",
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;

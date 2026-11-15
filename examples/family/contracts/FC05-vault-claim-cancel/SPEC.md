@@ -4,7 +4,8 @@
 **Claim:** beneficiary signed ∧ validity ≥ deadline ∧ valuePaidTo(ben) ≥ min,
 where valuePaidTo sums every output to the beneficiary — one row per
 transaction output, so two outputs paying the same amount (including
-byte-identical outputs) both count; outputs form a list, not a set.  
+byte-identical outputs) both count; outputs form a list, not a set
+(user decision 2026-11-14: "every output counts").  
 **Cancel:** custodian signed.
 ## Scenarios
 Composite residual claim −/+ and cancel −/+ (W9).
