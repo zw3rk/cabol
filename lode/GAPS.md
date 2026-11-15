@@ -75,9 +75,21 @@
   old 0). Backend o3 pv11case rewrites force(ifThenElse) to
   `case` only for statically-known-Bool conditions with
   Delay-safe branches; locked CPS let-chains (unknown-typed
-  links, nested TIfs, case-conditions) defeat it. Next:
-  locked-side condition inlining so pv11case fires; no shared
-  backend change. Retirement stays OFF.
+  links, nested TIfs, case-conditions) defeat it.
+- **F4 verdict (session 2):** dead-let census (binder-only
+  `ll_r_` vars) FC02 12 / FC04 9 / FC06 30, head-dominant
+  (10/5/24 heads, rest tails). Lowering binds head+tail with
+  both used at emission; o3 pv11pair/pv11list absorbs head
+  uses into case-lambdas, orphaning the head prim; deadbind
+  keeps it because headList/tailList fail on empty (probed
+  pluc 0.2.0: both error on `[]`). beta's strictness gate
+  refuses single-use inline of partial args used non-strictly
+  (under Delay). Backend verdict-safe and correct. No sound
+  locked-side-only win remains. Removal needs shared work
+  (case-aware orphan elimination in deadbind with
+  totality-lane coordination, or a CPS Case node), each with
+  the family-wide 5-language BASE/HEAD sweep. Retirement
+  stays OFF.
 
 ## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
 
