@@ -3665,14 +3665,6 @@ let cbl84_collect_dead_binders body =
     | TPrimApp (_, args, _) -> List.iter (go lits live) args
     | TIf (c, t, e) ->
         go lits live c;
-        (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEAD" with
-        | Some "1" ->
-            Printf.eprintf "TMP-DEADPASS live=%b lit=%s\n%!" live
-              (match cbl84_eval_lit lits c with
-              | None -> "none"
-              | Some (LInt n) -> Printf.sprintf "int %d" n
-              | Some (LBool b) -> Printf.sprintf "bool %b" b)
-        | _ -> ());
         (match cbl84_eval_lit lits c with
         | Some (LBool true) ->
             Utils.cbl84_record_dead_arm s false;
@@ -7092,12 +7084,6 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
     needs no call-site copy, and a result's installation set names
     the installations the body actually returns. *)
 let cbl84_collect_body_occs ~kname ~results body =
-  (match Sys.getenv_opt "CABOL_DEBUG_TMP_DUMP_BODY" with
-  | Some "1" ->
-      Printf.eprintf "TMP-BODY k=%s results=[%s]\n%s\n%!" kname
-        (String.concat "," results)
-        (Cps_pp.term_to_string body)
-  | _ -> ());
   let find_use q =
     List.find_opt (fun (_, _, _, qq) -> qq = q) !Utils.cbl84_unbound_uses
   in
@@ -7474,6 +7460,29 @@ let cbl84_collect_body_occs ~kname ~results body =
             if Hashtbl.mem Utils.cbl84_func_body_occs g then (
               if not (List.mem g !callees) then callees := g :: !callees)
         | _ -> ());
+        (* Lane 69 r13 (review r12 B1): a shared call establishes
+           its results' reaching installations at this point in
+           execution order (see [last_write]) — a later TLet or
+           call overwrites them, and they overwrite earlier ones.
+           The callee's stored result set can hold several installs
+           (branchy bodies); take the largest, matching the final
+           verdict's textually-last tie-break. Dead arms never
+           execute. *)
+        (if live then
+         match f with
+         | TVar g -> (
+             match
+               Hashtbl.find_opt Utils.cbl84_func_body_occs g
+             with
+             | None -> ()
+             | Some occs ->
+                 List.iter
+                   (fun (n, qs) ->
+                     match List.rev (List.sort compare qs) with
+                     | [] -> ()
+                     | q :: _ -> note_write n (Some q))
+                   occs.Utils.result_installs)
+         | _ -> ());
         go scope lits live f;
         List.iter (go scope lits live) args
     | TContApp (_, args) -> List.iter (go scope lits live) args

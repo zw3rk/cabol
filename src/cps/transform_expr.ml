@@ -2212,18 +2212,6 @@ let check_cbl84_flow_scope ctx body =
         else false
       in
       let consider occ_seq name op scope =
-        (match Sys.getenv_opt "CABOL_DEBUG_TMP_CONSIDER" with
-        | Some "1" ->
-            Printf.eprintf "TMP-CONSIDER seq=%d name=%s scope=[%s]\n%!" occ_seq
-              name
-              (String.concat ";"
-                 (List.map
-                    (fun (n, i, r) ->
-                      Printf.sprintf "%s:%s:%b" n
-                        (match i with None -> "_" | Some q -> string_of_int q)
-                        r)
-                    scope))
-        | _ -> ());
         (* Lane 69 r13: the innermost case-insensitive match wins
            (COBOL binding is case-insensitive — a nearer
            same-spelled-differing binder shadows an outer exact
@@ -2763,27 +2751,6 @@ let check_cbl84_flow_scope ctx body =
               | Some bscope ->
                   List.exists (fun (n, _, real) -> n = name && real) bscope
             in
-            (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEFERRED" with
-            | Some "1" ->
-                let show sc =
-                  String.concat ";"
-                    (List.map
-                       (fun (n, i, r) ->
-                         Printf.sprintf "%s:%s:%b" n
-                           (match i with
-                           | None -> "_"
-                           | Some q -> string_of_int q)
-                           r)
-                       sc)
-                in
-                Printf.eprintf
-                  "TMP-DEFERRED name=%s body_seq=%d settled=%b bscope=%s caller=%s\n%!"
-                  name body_seq body_settled
-                  (match bscope_opt with
-                  | None -> "NONE"
-                  | Some bscope -> show bscope)
-                  (show caller_scope)
-            | _ -> ());
             if body_settled then ()
             else
               match find_use body_seq with

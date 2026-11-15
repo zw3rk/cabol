@@ -663,9 +663,6 @@ let cbl84_is_loop_counter_intro q =
 let cbl84_dead_binder_installs : int list ref = ref []
 
 let cbl84_record_dead_binder q =
-  (match Sys.getenv_opt "CABOL_DEBUG_TMP_DEAD" with
-  | Some "1" -> Printf.eprintf "TMP-DEADREC q=%d\n%!" q
-  | _ -> ());
   if not (List.mem q !cbl84_dead_binder_installs) then
     cbl84_dead_binder_installs := q :: !cbl84_dead_binder_installs
 
@@ -769,36 +766,7 @@ let rec cbl84_tail_loop_exits node =
     match node with TLocated (_, t) -> strip t | _ -> node
   in
   let s = strip node in
-  (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-  | Some "1" ->
-      let tag =
-        match s with
-        | TLet _ -> "TLet"
-        | TLetCont _ -> "TLetCont"
-        | TApp _ -> "TApp"
-        | TIf _ -> "TIf"
-        | TVar _ -> "TVar"
-        | TValue _ -> "TValue"
-        | TContApp _ -> "TContApp"
-        | TPrimApp _ -> "TPrimApp"
-        | _ -> "other"
-      in
-      let txt =
-        try
-          let s = Cps_pp.term_to_string node in
-          if String.length s > 120 then String.sub s 0 120 else s
-        with _ -> "?"
-      in
-      Printf.eprintf "TMP-LOOPEXIT see %s %s\n%!" tag txt
-  | _ -> ());
-  let hit pairs =
-    (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-    | Some "1" ->
-        Printf.eprintf "TMP-LOOPEXIT hit pairs=%d\n%!"
-          (List.length pairs)
-    | _ -> ());
-    pairs
-  in
+  let hit pairs = pairs in
   match s with
   | TLet (lv, _, rest) -> (
       match strip rest with
@@ -815,11 +783,6 @@ let rec cbl84_tail_loop_exits node =
   | TApp (f, _) -> (
       match strip f with
       | TVar lv -> (
-          (match Sys.getenv_opt "CABOL_DEBUG_TMP_LOOPEXIT" with
-          | Some "1" ->
-              Printf.eprintf "TMP-LOOPEXIT app lv=%s known=%b\n%!" lv
-                (cbl84_loop_exit_var_of lv <> [])
-          | _ -> ());
           match cbl84_loop_exit_var_of lv with
           | [] -> []
           | pairs -> hit pairs)

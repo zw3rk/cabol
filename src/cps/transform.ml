@@ -9616,11 +9616,6 @@ let transform_procedure ctx proc_div =
           (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
              ruling 2026-11-12) — records only during this lowering
              (cleared below), so the diagnostic is in lowering order. *)
-          (match Sys.getenv_opt "CABOL_DEBUG_TMP_FINAL_BODY" with
-          | Some "1" ->
-              Printf.eprintf "TMP-FINAL-BODY\n%s\n%!"
-                (Cps_pp.term_to_string final_body)
-          | _ -> ());
           (* Lane 69 r13: literal-dead binders in the final
              (possibly pasted) body, before the walk reads them. *)
           Transform_perform.cbl84_collect_dead_binders final_body;
