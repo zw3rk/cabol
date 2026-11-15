@@ -1975,6 +1975,148 @@ let test_eval_mint_once_verdicts _ =
   assert_reject ~label:(label ^ "-wrong-purpose") arts
     (ctx ~tag_override:(Some 1) ())
 
+(* Extension H (lane 90 r3): governance purpose narrowing. [Certifying $],
+   [Voting $] and [Proposing $] mirror the spending/minting narrows: the
+   purpose tag plus the adapter's ScriptInfo shape (tag 3/4/5, exact
+   arity), with the subject cell left raw — the retired `purpose:`
+   header never constrained the certificate/voter/procedure, so each
+   narrow is a pure purpose gate. *)
+let gov_narrow_source ~purpose =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: " ^ purpose ^ " $ ctx`scriptInfo;";
+      "  require[\"governance gate\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_gov_narrow _ =
+  assert_check_positive_aux "form-gov-narrow-certifying"
+    (gov_narrow_source ~purpose:"Certifying");
+  assert_check_positive_aux "form-gov-narrow-voting"
+    (gov_narrow_source ~purpose:"Voting");
+  assert_check_positive_aux "form-gov-narrow-proposing"
+    (gov_narrow_source ~purpose:"Proposing")
+
+let test_diag_gov_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-gov-narrow-non-view" ~code:"KARD-E2903"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Certifying $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_gov_narrow_unknown_purpose _ =
+  assert_refusal_at ~label:"diag-gov-narrow-unknown-purpose" ~code:"KARD-E2801"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Rewarding $ ctx`scriptInfo;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(** A governance ScriptContext: the 16-field teaching TxInfo with empty
+    signatories (the narrow reads only the script info) and a caller
+    built ScriptInfo of the given tag and subject. *)
+let gov_ctx ~tag ~subject () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; i 0; constr tag subject ]
+
+let test_eval_gov_narrow_verdicts _ =
+  (* Extension H: each governance program accepts only its own purpose.
+     The subject cell stays raw — an exotic subject shape accepts —
+     while every other purpose, an unknown ScriptInfo tag, a short
+     subject arity, and a non-Constr script info all reject. *)
+  let compile_both ~label src =
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let check_program ~purpose ~tag ~subject ~alt_subject =
+    let label = "eval-gov-narrow-" ^ String.lowercase_ascii purpose in
+    let arts, arts_o1 = compile_both ~label (gov_narrow_source ~purpose) in
+    let own () = gov_ctx ~tag ~subject () in
+    let other ~tag ~subject () = gov_ctx ~tag ~subject () in
+    List.iter
+      (fun arts ->
+        assert_accept ~label:(label ^ "-own-accept") arts (own ());
+        assert_accept ~label:(label ^ "-subject-shape-free") arts
+          (gov_ctx ~tag ~subject:alt_subject ());
+        assert_reject ~label:(label ^ "-spending-reject") arts
+          (other ~tag:1
+             ~subject:[ constr 0 [ b "x"; i 0 ]; nothing ]
+             ());
+        assert_reject ~label:(label ^ "-unknown-tag-reject") arts
+          (other ~tag:9 ~subject:[] ());
+        assert_reject ~label:(label ^ "-short-arity-reject") arts
+          (other ~tag ~subject:[] ());
+        assert_reject ~label:(label ^ "-non-constr-reject") arts
+          (constr P.ScriptContext.constr_tag
+             [ txinfo
+                 ~valid_range:
+                   (interval_data ~lower_closed:true (Finite 0)
+                      ~upper_closed:true Pos_inf)
+                 ~signatories:[] ();
+               i 0;
+               b "not-constr" ]))
+      [ arts; arts_o1 ]
+  in
+  check_program ~purpose:"Certifying" ~tag:3
+    ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+    ~alt_subject:[ i 9; constr 7 [ i 1; b "exotic" ] ];
+  check_program ~purpose:"Voting" ~tag:4
+    ~subject:[ constr 0 [ b "voter-bytes" ] ]
+    ~alt_subject:[ constr 7 [ i 1; b "exotic" ] ];
+  check_program ~purpose:"Proposing" ~tag:5
+    ~subject:[ i 0; constr 0 [ i 0; b "procedure-bytes" ] ]
+    ~alt_subject:[ i 9; constr 7 [ i 1; b "exotic" ] ];
+  (* Cross-purpose rejection in every direction. *)
+  let cert_ctx () =
+    gov_ctx ~tag:3
+      ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+      ()
+  in
+  let vote_ctx () = gov_ctx ~tag:4 ~subject:[ constr 0 [ b "v" ] ] () in
+  let prop_ctx () =
+    gov_ctx ~tag:5 ~subject:[ i 0; constr 0 [ i 0; b "p" ] ] ()
+  in
+  let arts_cert, _ =
+    compile_both ~label:"eval-gov-narrow-Certifying"
+      (gov_narrow_source ~purpose:"Certifying")
+  in
+  let arts_vote, _ =
+    compile_both ~label:"eval-gov-narrow-Voting"
+      (gov_narrow_source ~purpose:"Voting")
+  in
+  let arts_prop, _ =
+    compile_both ~label:"eval-gov-narrow-Proposing"
+      (gov_narrow_source ~purpose:"Proposing")
+  in
+  assert_reject ~label:"cross-cert-rejects-voting" arts_cert (vote_ctx ());
+  assert_reject ~label:"cross-cert-rejects-proposing" arts_cert (prop_ctx ());
+  assert_reject ~label:"cross-vote-rejects-certifying" arts_vote (cert_ctx ());
+  assert_reject ~label:"cross-vote-rejects-proposing" arts_vote (prop_ctx ());
+  assert_reject ~label:"cross-prop-rejects-certifying" arts_prop (cert_ctx ());
+  assert_reject ~label:"cross-prop-rejects-voting" arts_prop (vote_ctx ())
+
 (* Extension G (lane 90 r2): positional subset projection field[cell;n].
    The cell must be raw data (an unwrapped datum cell; never the script
    info — R2 narrowing still gates purpose reads — and never a key list
@@ -2158,6 +2300,7 @@ let () =
              "spending-narrow-cast" >:: test_form_spending_narrow_cast;
              "vault-cast" >:: test_form_vault_cast;
              "mint-once" >:: test_form_mint_once;
+             "gov-narrow" >:: test_form_gov_narrow;
              "module-case-collision" >::
              test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
@@ -2203,6 +2346,8 @@ let () =
              "bad-txid-literal" >:: test_diag_bad_txid_literal;
              "near-txid-literal" >:: test_diag_near_txid_literal;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
+             "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
+             "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
              "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -2226,6 +2371,7 @@ let () =
              "field-verdicts" >:: test_eval_field_verdicts;
              "field-list-verdicts" >:: test_eval_field_list_verdicts;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
+             "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;

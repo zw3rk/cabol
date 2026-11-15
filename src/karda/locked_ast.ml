@@ -107,11 +107,16 @@ type mint_slot =
   | SlotBytes of string * S.span  (* a literal — refused *)
 
 (** Extension E (lane 90 r2): a `$` cast target — a spending purpose or a
-    declared datum type. Only Spending narrows on the locked surface; the
-    datum target resolves like a combinator's declared type (KRD-14). *)
+    declared datum type. Spending and Minting narrow on the locked
+    surface (extensions E/F); the governance purposes narrow since lane
+    90 r3 (extension H); the datum target resolves like a combinator's
+    declared type (KRD-14). *)
 type cast_target =
   | CastSpending of S.span (* Spending $ x — purpose narrowing *)
   | CastMinting of S.span (* Minting $ x — purpose narrowing (extension F) *)
+  | CastCertifying of S.span (* Certifying $ x — purpose narrowing (extension H) *)
+  | CastVoting of S.span (* Voting $ x — purpose narrowing (extension H) *)
+  | CastProposing of S.span (* Proposing $ x — purpose narrowing (extension H) *)
   | CastNominal of (string * S.span) * (string * S.span)
       (* M.T $ x — datum cast *)
 

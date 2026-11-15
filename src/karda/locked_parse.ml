@@ -830,12 +830,15 @@ and parse_cast_spending (p : parser_state) ~(name : string)
   let target =
     if String.equal purpose "Spending" then CastSpending purpose_span
     else if String.equal purpose "Minting" then CastMinting purpose_span
+    else if String.equal purpose "Certifying" then CastCertifying purpose_span
+    else if String.equal purpose "Voting" then CastVoting purpose_span
+    else if String.equal purpose "Proposing" then CastProposing purpose_span
     else
       pfail purpose_span
         (Printf.sprintf
            "purpose `%s` does not narrow on the locked surface: only \
-            Spending and Minting narrow (other purposes are a located \
-            refusal, not a fallback)" purpose)
+            Spending, Minting, Certifying, Voting and Proposing narrow \
+            (other purposes are a located refusal, not a fallback)" purpose)
   in
   stmts :=
     (SBind (name, ECast (target, subject, purpose_span), name_span), name_span)

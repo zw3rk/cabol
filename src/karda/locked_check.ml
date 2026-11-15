@@ -1205,6 +1205,91 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               nfields = [ ("currencySymbol", NFRaw) ] }
           in
           (cell_lx, TNominal view))
+      | CastCertifying pspan -> (
+          (* Extension H: the Certifying narrow mirrors the
+             certifyingValidator adapter: the purpose tag and the
+             CertifyingScript shape (tag 3, exact arity 2). Both subject
+             fields stay raw data — the certificate is user-chosen Data
+             the old route never constrained, so the narrow is a pure
+             purpose gate exactly like the retired `purpose:` header. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Certifying \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a certifying script"
+            (LCmpInt (IEq, LInt (Z.of_int 3), LConstrTag slx));
+          let certifying =
+            nominal_of_ref "PlutusV3" "CertifyingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~scope ~stack ~env certifying slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Certifying";
+              ntag = 3;
+              nnoun = Some "certifying";
+              nfields = [ ("index", NFRaw); ("certificate", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastVoting pspan -> (
+          (* Extension H: the Voting narrow mirrors the votingValidator
+             adapter: the purpose tag and the VotingScript shape (tag 4,
+             exact arity 1). The voter stays raw data — user-chosen Data
+             the old route never constrained, so the narrow is a pure
+             purpose gate exactly like the retired `purpose:` header. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Voting \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a voting script"
+            (LCmpInt (IEq, LInt (Z.of_int 4), LConstrTag slx));
+          let voting = nominal_of_ref "PlutusV3" "VotingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env voting slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Voting";
+              ntag = 4;
+              nnoun = Some "voting";
+              nfields = [ ("voter", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastProposing pspan -> (
+          (* Extension H: the Proposing narrow mirrors the proposingValidator
+             adapter: the purpose tag and the ProposingScript shape (tag 5,
+             exact arity 2). Both subject fields stay raw data — the
+             procedure is user-chosen Data the old route never
+             constrained, so the narrow is a pure purpose gate exactly
+             like the retired `purpose:` header. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Proposing \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a proposing script"
+            (LCmpInt (IEq, LInt (Z.of_int 5), LConstrTag slx));
+          let proposing =
+            nominal_of_ref "PlutusV3" "ProposingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~scope ~stack ~env proposing slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Proposing";
+              ntag = 5;
+              nnoun = Some "proposing";
+              nfields = [ ("index", NFRaw); ("procedure", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
       | CastNominal ((mname, mspan), (tname, tspan)) -> (
           (match sty with
           | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> ()
