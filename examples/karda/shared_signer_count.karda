@@ -5,12 +5,15 @@
 / text, and a quoted string is bytes, never a key (FAM-2). On every
 / ledger-shaped context (28-byte key-hash signatories) both the retired
 / and the locked route reject — ASCII labels never match key hashes —
-/ so verdicts are preserved. Contexts with short teaching signatories
+/ so verdicts are preserved. The Spending $ narrow keeps the retired
+/ `purpose: spending` gate (a non-Spending ScriptInfo rejects, as on the
+/ older envelope). Contexts with short teaching signatories
 / are refused by the locked route's named key-shape check (KRD-10);
 / the retired route's bytewise accepts there were holes, now closed.
 / Verdict twins (default and -O1) are recorded in the lane report.
 imports:`PlutusV3;
 signedLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
   authorized: ["a1"; "a2"; "a3"];
   signed: authorized in ctx`tx`signatories;
   flags: int[signed];

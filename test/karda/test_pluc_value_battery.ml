@@ -114,13 +114,16 @@ let with_validity_lower lower =
   txinfo_field 7 (fun _ ->
       Fixture.data_teaching_valid_range ~lower ~upper:(lower + 1000000) ())
 
-let ctx ?(redeemer = data_i 0) ~datum ~signatories ~lower ~outputs () =
+let ctx ?(redeemer = data_i 0) ?script_info ~datum ~signatories ~lower ~outputs () =
   base_spending
   |> with_outputs (List.map (fun (address, lovelace) -> output ~address ~lovelace) outputs)
   |> with_signatories signatories
   |> with_validity_lower lower
   |> with_redeemer_and_script_info ~redeemer
-       ~script_info:(spending_script_info datum)
+       ~script_info:
+         (match script_info with
+         | None -> spending_script_info datum
+         | Some si -> si)
 
 (* ------------------------------------------------------------------ *)
 (* Fixed-pluc execution. *)
@@ -267,6 +270,9 @@ let test_shared_valid_from =
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
+let minting_script_info =
+  data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
+
 let test_shared_paid_to =
   check ~label:"shared_paid_to"
     (read_file (port_path "examples/karda/shared_paid_to.karda"))
@@ -277,6 +283,14 @@ let test_shared_paid_to =
       ( "paid 5 rejects",
         ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 5) ] (),
+        `Reject );
+      (* B2 (lane 90 r4): the Spending $ purpose gate — a Minting context
+         rejects even when funded, as on the retired `purpose: spending`
+         envelope. *)
+      ( "minting purpose rejects when funded",
+        ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ]
+          ~script_info:minting_script_info (),
         `Reject ) ]
 
 let test_vault_s3_cancel =
@@ -293,9 +307,6 @@ let test_vault_s3_cancel =
 
 let fc00_src =
   read_file (port_path "examples/family/contracts/FC00-always-accept/karda/port.karda")
-
-let minting_script_info =
-  data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
 
 let fc00_minting_ctx =
   base_spending
