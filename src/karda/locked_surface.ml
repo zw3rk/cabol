@@ -189,6 +189,14 @@ let inspect ?(dir = ".") (src : string) : (string * kind * string option) option
 let compile_with ?requested_optimization ?(output_file : string option)
     ?(check_policy : Cabol_common.Check_policy.t option) ~(path : string)
     (src : string) : Compile.compile_outcome =
+  (* Lane 90 r4: reset fresh-name generation per locked compile, so the
+     emitted binders number deterministically from zero whether the
+     compiler runs fresh (CLI) or in-process after other compiles
+     (API/test). The pretty UPLC then matches byte-for-byte across
+     both paths (the public profile's CLI-vs-API identity); a fresh
+     CLI process starts at zero anyway, so published artifacts are
+     unchanged. *)
+  Cabol_cps.Transform_utils.reset_var_counter ();
   let policy =
     match check_policy with
     | Some policy -> policy

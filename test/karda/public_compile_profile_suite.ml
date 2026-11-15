@@ -1008,9 +1008,15 @@ let test_source_mutation_changes_public_artifact _ =
          9824c5ad3c29a5d20aa02d8d486a5f96 (scalar signatories walks
          restore the KRD-10 length-28 enforcement, so the public
          artifact carries the length checks; verdicts unchanged per
-         the accept/reject cells in this suite). *)
+         the accept/reject cells in this suite).
+         Lane 90 r4 narrowing, 2026-11-15: baseline
+         9824c5ad3c29a5d20aa02d8d486a5f96 ->
+         eeef51bfbddea268f771d8e48ef64636 (the Spending narrow
+         validates the retired subject shapes as ruling-18 requires;
+         verdicts unchanged per the pairs, the survey and the route
+         suites). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "9824c5ad3c29a5d20aa02d8d486a5f96"
+        ~printer:(fun s -> s) "eeef51bfbddea268f771d8e48ef64636"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1073,9 +1079,13 @@ let test_source_mutation_changes_public_artifact _ =
          Strict/vector split, 2026-11-14 (same session): mutant
          f58afb1a72af9b3fbe3ed6738c92afe9 ->
          3225aa91f4205e2b30023f02a9417b94 (same KRD-10 length-check
-         cause as the baseline above; verdicts per the route suites). *)
+         cause as the baseline above; verdicts per the route suites).
+         Lane 90 r4 narrowing, 2026-11-15: mutant
+         3225aa91f4205e2b30023f02a9417b94 ->
+         4b0437dabcb49e3ee0619a966c5e1e94 (same narrow-require cause
+         as the baseline above; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "3225aa91f4205e2b30023f02a9417b94"
+        ~printer:(fun s -> s) "4b0437dabcb49e3ee0619a966c5e1e94"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1442,11 +1452,19 @@ let unwrap_double_cbor_compiled_code hex =
     Lane 90 r2 item 4 (2026-11-14): the enrolled FC00 source is the
     locked rewrite (Spending narrow + require 1b), so the always-accept
     identity shrinks to 221 bytes (verdict unchanged per the family
-    matrix: own-ok accepts, wrong-purpose and malformed reject). *)
-let fc00_aiken_flat_byte_length = 221
+    matrix: own-ok accepts, wrong-purpose and malformed reject).
+    Lane 90 r4 narrowing (2026-11-15): the Spending narrow validates
+    the retired subject shapes (outref kind/arity/index, Maybe
+    kind/tag/arity, script arity 2) as ruling-18 requires, so the
+    always-accept identity grows to 1076 bytes and leaves the Aiken
+    221-byte bytes behind by design (verdicts agree with the retired
+    residual on the full ledgershape mutant space at default and -O1,
+    kinds agree at -O1 and everywhere but the 12 D2 envelope-kind
+    rows at default). *)
+let fc00_aiken_flat_byte_length = 1076
 
 let fc00_aiken_flat_sha256 =
-  "c7431215a4c26e458ba7ad0ae93a005285dcfd46953be9063c164d6a131fcba5"
+  "97b88eb43c7f860c0c74b9a384a1bffb16b10f17ceca0039484c29a983aa203f"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
@@ -1476,8 +1494,9 @@ let test_published_bytes_match_api_artifacts_exactly _ =
       in
       let result = run_compile ~source output in
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      let cli_pretty = read output.pretty in
       assert_equal ~msg:"published pretty equals API uplc_text"
-        artifacts.uplc_text (read output.pretty);
+        artifacts.uplc_text cli_pretty;
       assert_equal ~msg:"published compact equals API compact"
         compact (read output.compact);
       assert_equal ~msg:"published map equals API source_map_v3"
