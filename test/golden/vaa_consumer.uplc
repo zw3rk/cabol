@@ -1,121 +1,120 @@
 (program 1.1.0
-[(lam f_ifThenElse_17072
-   [(lam f_headList_17073
-      [(lam f_tailList_17074
-         [(lam f_nullList_17075
-            [(lam f_dropList_17076
-               [(lam f_chooseData_17077
-                  [(lam f_fstPair_17078
-                     [(lam f_sndPair_17079
-                        [(lam factor_17082
-                           [(lam factor_17080
-                              [(lam Z_17038
+[(lam f_ifThenElse_549133
+   [(lam f_headList_549134
+      [(lam f_tailList_549135
+         [(lam f_nullList_549136
+            [(lam f_dropList_549137
+               [(lam f_chooseData_549138
+                  [(lam f_fstPair_549139
+                     [(lam f_sndPair_549140
+                        [(lam factor_549143
+                           [(lam factor_549141
+                              [(lam Z_549099
                                  (lam ctx_0
-                                   [(lam k_shared_k_30_9880
-                                      (case
-                                        [factor_17080 ctx_0]
-                                        (error)
-                                        [(lam VAA_NULLIFIER_POLICY_16888
-                                           (case
-                                             [(builtin unConstrData) ctx_0]
-                                             (lam pv11_pair_a_17052
-                                               (lam pv11_pair_b_17053
-                                                 (case
-                                                   [(builtin equalsInteger)
-                                                     pv11_pair_a_17052
-                                                     (con integer 0)]
-                                                   (error)
-                                                   (case
-                                                     pv11_pair_b_17053
-                                                     (lam pv11_list_h_17070
-                                                       (lam pv11_list_t_17071
-                                                         (case
-                                                           pv11_list_t_17071
-                                                           (lam pv11_list_h_17068
-                                                             (lam pv11_list_t_17069
-                                                               (case
-                                                                 pv11_list_t_17069
-                                                                 (lam pv11_list_h_17066
-                                                                   (lam pv11_list_t_17067
-                                                                    (case
-                                                                    pv11_list_t_17067
-                                                                    (lam pv11_list_h_17064
-                                                                    (lam pv11_list_t_17065
+                                   (case
+                                     [factor_549141 ctx_0]
+                                     (error)
+                                     [(lam VAA_NULLIFIER_POLICY_541810
+                                        (case
+                                          [(builtin unConstrData) ctx_0]
+                                          (lam pv11_pair_a_549113
+                                            (lam pv11_pair_b_549114
+                                              (case
+                                                [(builtin equalsInteger)
+                                                  pv11_pair_a_549113
+                                                  (con integer 0)]
+                                                (error)
+                                                (case
+                                                  pv11_pair_b_549114
+                                                  (lam pv11_list_h_549131
+                                                    (lam pv11_list_t_549132
+                                                      (case
+                                                        pv11_list_t_549132
+                                                        (lam pv11_list_h_549129
+                                                          (lam pv11_list_t_549130
+                                                            (case
+                                                              pv11_list_t_549130
+                                                              (lam pv11_list_h_549127
+                                                                (lam pv11_list_t_549128
+                                                                  (case
+                                                                    pv11_list_t_549128
+                                                                    (lam pv11_list_h_549125
+                                                                    (lam pv11_list_t_549126
                                                                     (error)))
                                                                     (case
-                                                                    [factor_17080
-                                                                    pv11_list_h_17070]
+                                                                    [factor_549141
+                                                                    pv11_list_h_549131]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17070]
-                                                                    (lam pv11_pair_a_17050
-                                                                    (lam pv11_pair_b_17051
+                                                                    pv11_list_h_549131]
+                                                                    (lam pv11_pair_a_549111
+                                                                    (lam pv11_pair_b_549112
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_17050
+                                                                    pv11_pair_a_549111
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
-                                                                    [f_nullList_17075
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
+                                                                    [f_nullList_549136
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
                                                                     (con integer 15)
-                                                                    pv11_pair_b_17051]]]
+                                                                    pv11_pair_b_549112]]]
                                                                     (error)
                                                                     (case
-                                                                    [factor_17080
-                                                                    pv11_list_h_17066]
+                                                                    [factor_549141
+                                                                    pv11_list_h_549127]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17066]
-                                                                    (lam pv11_pair_a_17048
-                                                                    (lam pv11_pair_b_17049
+                                                                    pv11_list_h_549127]
+                                                                    (lam pv11_pair_a_549109
+                                                                    (lam pv11_pair_b_549110
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_17048
+                                                                    pv11_pair_a_549109
                                                                     (con integer 1)]
                                                                     (error)
                                                                     (case
-                                                                    pv11_pair_b_17049
-                                                                    (lam pv11_list_h_17062
-                                                                    (lam pv11_list_t_17063
+                                                                    pv11_pair_b_549110
+                                                                    (lam pv11_list_h_549123
+                                                                    (lam pv11_list_t_549124
                                                                     (case
-                                                                    pv11_list_t_17063
-                                                                    (lam pv11_list_h_17060
-                                                                    (lam pv11_list_t_17061
+                                                                    pv11_list_t_549124
+                                                                    (lam pv11_list_h_549121
+                                                                    (lam pv11_list_t_549122
                                                                     (case
-                                                                    pv11_list_t_17061
-                                                                    (lam pv11_list_h_17058
-                                                                    (lam pv11_list_t_17059
+                                                                    pv11_list_t_549122
+                                                                    (lam pv11_list_h_549119
+                                                                    (lam pv11_list_t_549120
                                                                     (error)))
                                                                     (case
-                                                                    [factor_17080
-                                                                    pv11_list_h_17062]
+                                                                    [factor_549141
+                                                                    pv11_list_h_549123]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17062]
-                                                                    (lam pv11_pair_a_17046
-                                                                    (lam pv11_pair_b_17047
+                                                                    pv11_list_h_549123]
+                                                                    (lam pv11_pair_a_549107
+                                                                    (lam pv11_pair_b_549108
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_17046
+                                                                    pv11_pair_a_549107
                                                                     (con integer 0)]
                                                                     (error)
-                                                                    [(lam v3_shape_tail_232_16971
-                                                                    [(lam v3_pay_txid_218_16972
-                                                                    [(lam v3_shape_tail_233_16973
-                                                                    [(lam v3_pay_idx_219_16974
+                                                                    [(lam v3_shape_tail_231_541893
+                                                                    [(lam v3_pay_txid_217_541894
+                                                                    [(lam v3_shape_tail_232_541895
+                                                                    [(lam v3_pay_idx_218_541896
                                                                     (case
-                                                                    v3_shape_tail_233_16973
-                                                                    (lam pv11_list_h_17056
-                                                                    (lam pv11_list_t_17057
+                                                                    v3_shape_tail_232_541895
+                                                                    (lam pv11_list_h_549117
+                                                                    (lam pv11_list_t_549118
                                                                     (error)))
                                                                     (case
-                                                                    [f_chooseData_17077
-                                                                    v3_pay_txid_218_16972
+                                                                    [f_chooseData_549138
+                                                                    v3_pay_txid_217_541894
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)
@@ -123,2327 +122,784 @@
                                                                     (con bool True)]
                                                                     (error)
                                                                     (case
-                                                                    [f_chooseData_17077
-                                                                    v3_pay_idx_219_16974
+                                                                    [f_chooseData_549138
+                                                                    v3_pay_idx_218_541896
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool False)
                                                                     (con bool True)
                                                                     (con bool False)]
                                                                     (error)
-                                                                    [(lam k_shared_k_l95_maybe_join_199_17021
-                                                                    (case
-                                                                    [factor_17080
-                                                                    pv11_list_h_17060]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_17060]
-                                                                    (lam pv11_pair_a_17044
-                                                                    (lam pv11_pair_b_17045
-                                                                    (case
-                                                                    pv11_pair_b_17045
-                                                                    (lam pv11_list_h_17054
-                                                                    (lam pv11_list_t_17055
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    pv11_list_t_17055]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_17044
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [k_shared_k_l95_maybe_join_199_17021
-                                                                    (con unit ())]))))
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_17044
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    [k_shared_k_l95_maybe_join_199_17021
-                                                                    (con unit ())])))))))
-                                                                    (lam v3_maybe_join_unit_200_16992
+                                                                    [(lam v3_maybe_ignore_unit_199_541930
                                                                     (force
-                                                                    [f_ifThenElse_17072
+                                                                    [f_ifThenElse_549133
                                                                     (force
-                                                                    [f_ifThenElse_17072
+                                                                    [f_ifThenElse_549133
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_sndPair_17079
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_sndPair_549140
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17068]]]]]
-                                                                    [factor_17082
-                                                                    pv11_list_h_17068]]
+                                                                    pv11_list_h_549129]]]]]
+                                                                    [factor_549143
+                                                                    pv11_list_h_549129]]
                                                                     [(builtin equalsInteger)
-                                                                    [factor_17082
-                                                                    pv11_list_h_17068]
+                                                                    [factor_549143
+                                                                    pv11_list_h_549129]
                                                                     [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
                                                                     (con integer 4)
-                                                                    [f_sndPair_17079
+                                                                    [f_sndPair_549140
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17068]]]]]]]
+                                                                    pv11_list_h_549129]]]]]]]
                                                                     (con bool True))
                                                                     (delay
                                                                     (con bool True))
                                                                     (delay
                                                                     [(builtin equalsInteger)
                                                                     [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_sndPair_17079
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_sndPair_549140
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17068]]]]]
+                                                                    pv11_list_h_549129]]]]]
                                                                     [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
                                                                     (con integer 4)
-                                                                    [f_sndPair_17079
+                                                                    [f_sndPair_549140
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17068]]]]]]])])
+                                                                    pv11_list_h_549129]]]]]]])])
                                                                     (delay
                                                                     (error))
                                                                     (delay
-                                                                    [(lam link_fields_cached_vaa_redeemer_47_16995
-                                                                    [(lam WS_LOOKUP_IDX_uw_56_16998
+                                                                    [(lam link_fields_cached_vaa_redeemer_47_541933
+                                                                    [(lam WS_LOOKUP_IDX_uw_56_541936
+                                                                    [(lam postshare_549145
+                                                                    [(lam postshare_549147
+                                                                    [(lam postshare_549149
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_56_16998
+                                                                    WS_LOOKUP_IDX_uw_56_541936
                                                                     (con integer 0)]
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_56_16998
+                                                                    WS_LOOKUP_IDX_uw_56_541936
                                                                     (con integer 1)]
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_56_16998
+                                                                    WS_LOOKUP_IDX_uw_56_541936
                                                                     (con integer 2)]
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_56_16998
+                                                                    WS_LOOKUP_IDX_uw_56_541936
                                                                     (con integer 3)]
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_56_16998
+                                                                    WS_LOOKUP_IDX_uw_56_541936
                                                                     (con integer 4)]
                                                                     (error)
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
-                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
-                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    VAA_NULLIFIER_POLICY_16888
-                                                                    (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    link_fields_cached_vaa_redeemer_47_16995
-                                                                    pv11_pair_b_17051])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
-                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [postshare_549149
+                                                                    (con unit ())]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549147
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
-                                                                    (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    VAA_NULLIFIER_POLICY_16888
-                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
-                                                                    link_fields_cached_vaa_redeemer_47_16995
-                                                                    pv11_pair_b_17051])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [postshare_549149
+                                                                    (con unit ())]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549147
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
-                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
-                                                                    (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    VAA_NULLIFIER_POLICY_16888
-                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
-                                                                    link_fields_cached_vaa_redeemer_47_16995
-                                                                    pv11_pair_b_17051])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [postshare_549149
+                                                                    (con unit ())]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549147
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
-                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
-                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
-                                                                    (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    VAA_NULLIFIER_POLICY_16888
-                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
-                                                                    link_fields_cached_vaa_redeemer_47_16995
-                                                                    pv11_pair_b_17051])
-                                                                    [k_shared_k_30_9880
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [postshare_549149
+                                                                    (con unit ())]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549147
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
-                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
-                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [postshare_549149
+                                                                    (con unit ())]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549147
+                                                                    (con unit ())])])))
+                                                                    (lam postshare_arg_549150
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_tailList_549135
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]])])
+                                                                    (lam postshare_arg_549148
+                                                                    [(lam WS_LOOKUP_IDX_uw_81_541941
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_541941
+                                                                    (con integer 0)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_541941
+                                                                    (con integer 1)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_541941
+                                                                    (con integer 2)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_541941
+                                                                    (con integer 3)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_81_541941
+                                                                    (con integer 4)]
+                                                                    (error)
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
-                                                                    VAA_NULLIFIER_POLICY_16888
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549145
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549145
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549145
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549145
+                                                                    (con unit ())])]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
                                                                     (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
-                                                                    link_fields_cached_vaa_redeemer_47_16995
-                                                                    pv11_pair_b_17051]))
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    [postshare_549145
+                                                                    (con unit ())])])))
                                                                     [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    link_fields_cached_vaa_redeemer_47_16995]]]])
-                                                                    [f_sndPair_17079
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 2)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]])])
+                                                                    (lam postshare_arg_549146
+                                                                    [(lam WS_LOOKUP_IDX_uw_114_541948
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_541948
+                                                                    (con integer 0)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_541948
+                                                                    (con integer 1)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_541948
+                                                                    (con integer 2)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_541948
+                                                                    (con integer 3)]
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_LOOKUP_IDX_uw_114_541948
+                                                                    (con integer 4)]
+                                                                    (error)
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 5)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_549099
+                                                                    (lam lookup_self_179_541956
+                                                                    (lam lookup_lst_180_541957
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_180_541957]
+                                                                    [(lam lookup_head_p_182_541959
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_182_541959]
+                                                                    VAA_NULLIFIER_POLICY_541810]
+                                                                    [lookup_self_179_541956
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_180_541957]]
+                                                                    [Z_549099
+                                                                    (lam lookup_self_164_541965
+                                                                    (lam lookup_lst_165_541966
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_165_541966]
+                                                                    [(lam lookup_head_p_167_541968
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_167_541968]
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [lookup_self_164_541965
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_165_541966]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_167_541968]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_165_541966]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_182_541959]]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_180_541957]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    pv11_pair_b_549112]]]]]
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 5)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_549099
+                                                                    (lam lookup_self_179_542009
+                                                                    (lam lookup_lst_180_542010
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_180_542010]
+                                                                    [(lam lookup_head_p_182_542012
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_182_542012]
+                                                                    VAA_NULLIFIER_POLICY_541810]
+                                                                    [lookup_self_179_542009
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_180_542010]]
+                                                                    [Z_549099
+                                                                    (lam lookup_self_164_542018
+                                                                    (lam lookup_lst_165_542019
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_165_542019]
+                                                                    [(lam lookup_head_p_167_542021
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_167_542021]
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [lookup_self_164_542018
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_165_542019]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_167_542021]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_165_542019]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_182_542012]]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_180_542010]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    pv11_pair_b_549112]]]]]
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 5)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_549099
+                                                                    (lam lookup_self_179_542062
+                                                                    (lam lookup_lst_180_542063
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_180_542063]
+                                                                    [(lam lookup_head_p_182_542065
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_182_542065]
+                                                                    VAA_NULLIFIER_POLICY_541810]
+                                                                    [lookup_self_179_542062
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_180_542063]]
+                                                                    [Z_549099
+                                                                    (lam lookup_self_164_542071
+                                                                    (lam lookup_lst_165_542072
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_165_542072]
+                                                                    [(lam lookup_head_p_167_542074
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_167_542074]
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [lookup_self_164_542071
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_165_542072]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_167_542074]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_165_542072]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_182_542065]]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_180_542063]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    pv11_pair_b_549112]]]]]
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 5)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_549099
+                                                                    (lam lookup_self_179_542115
+                                                                    (lam lookup_lst_180_542116
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_180_542116]
+                                                                    [(lam lookup_head_p_182_542118
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_182_542118]
+                                                                    VAA_NULLIFIER_POLICY_541810]
+                                                                    [lookup_self_179_542115
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_180_542116]]
+                                                                    [Z_549099
+                                                                    (lam lookup_self_164_542124
+                                                                    (lam lookup_lst_165_542125
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_165_542125]
+                                                                    [(lam lookup_head_p_167_542127
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_167_542127]
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [lookup_self_164_542124
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_165_542125]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_167_542127]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_165_542125]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_182_542118]]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_180_542116]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    pv11_pair_b_549112]]]]]
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))]))
+                                                                    (force
+                                                                    [f_ifThenElse_549133
+                                                                    (case
+                                                                    [(builtin verifyEd25519Signature)
+                                                                    (con bytestring #3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29)
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [(builtin unBData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 5)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]]
+                                                                    (con bool True)
+                                                                    (con bool False))
+                                                                    (delay
+                                                                    (error))
+                                                                    (delay
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    [Z_549099
+                                                                    (lam lookup_self_179_542168
+                                                                    (lam lookup_lst_180_542169
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_180_542169]
+                                                                    [(lam lookup_head_p_182_542171
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_182_542171]
+                                                                    VAA_NULLIFIER_POLICY_541810]
+                                                                    [lookup_self_179_542168
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_180_542169]]
+                                                                    [Z_549099
+                                                                    (lam lookup_self_164_542177
+                                                                    (lam lookup_lst_165_542178
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    lookup_lst_165_542178]
+                                                                    [(lam lookup_head_p_167_542180
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_549139
+                                                                    lookup_head_p_167_542180]
+                                                                    [f_headList_549134
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]
+                                                                    [lookup_self_164_542177
+                                                                    [f_tailList_549135
+                                                                    lookup_lst_165_542178]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_167_542180]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_165_542178]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_549140
+                                                                    lookup_head_p_182_542171]]]))
+                                                                    [f_headList_549134
+                                                                    lookup_lst_180_542169]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 3)
+                                                                    pv11_pair_b_549112]]]]]
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))])))
+                                                                    [(builtin unIData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    [f_dropList_549137
+                                                                    (con integer 4)
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]]])])
+                                                                    [(builtin unIData)
+                                                                    [f_headList_549134
+                                                                    [f_tailList_549135
+                                                                    link_fields_cached_vaa_redeemer_47_541933]]]])
+                                                                    [f_sndPair_549140
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_17068]]])]))]))))
-                                                                    [f_headList_17073
-                                                                    v3_shape_tail_232_16971]])
-                                                                    [f_tailList_17074
-                                                                    v3_shape_tail_232_16971]])
-                                                                    [f_headList_17073
-                                                                    pv11_pair_b_17047]])
-                                                                    [f_tailList_17074
-                                                                    pv11_pair_b_17047]]))))))))
+                                                                    pv11_list_h_549129]]])]))
+                                                                    (case
+                                                                    [factor_549141
+                                                                    pv11_list_h_549121]
+                                                                    (error)
+                                                                    (case
+                                                                    [(builtin unConstrData)
+                                                                    pv11_list_h_549121]
+                                                                    (lam pv11_pair_a_549105
+                                                                    (lam pv11_pair_b_549106
+                                                                    (case
+                                                                    pv11_pair_b_549106
+                                                                    (lam pv11_list_h_549115
+                                                                    (lam pv11_list_t_549116
+                                                                    (case
+                                                                    [f_nullList_549136
+                                                                    pv11_list_t_549116]
+                                                                    (error)
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    pv11_pair_a_549105
+                                                                    (con integer 0)]
+                                                                    (error)
+                                                                    (con unit ())))))
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    pv11_pair_a_549105
+                                                                    (con integer 1)]
+                                                                    (error)
+                                                                    (con unit ())))))))]))))
+                                                                    [f_headList_549134
+                                                                    v3_shape_tail_231_541893]])
+                                                                    [f_tailList_549135
+                                                                    v3_shape_tail_231_541893]])
+                                                                    [f_headList_549134
+                                                                    pv11_pair_b_549108]])
+                                                                    [f_tailList_549135
+                                                                    pv11_pair_b_549108]]))))))))
                                                                     (error))))
                                                                     (error))))))))))))))))
-                                                                 (error))))
-                                                           (error))))
-                                                     (error)))))))
-                                          [(builtin bData)
-                                            (con bytestring #facadefacadefacadefacadefacadefacadefacadefacadefacadefa)]]))
-                                     (lam G0_1
-                                       (lam G1_2
-                                         (lam G2_3
-                                           (lam G3_4
-                                             (lam G4_5
-                                               (lam VAA_NULLIFIER_POLICY_6
-                                                 (lam WS_CUR_PK_7
-                                                   (lam link_fields_cached_vaa_redeemer_47_8
-                                                     (lam v3_txinfo_fields_9
-                                                       (force
-                                                         [f_ifThenElse_17072
-                                                           (case
-                                                             [(builtin verifyEd25519Signature)
-                                                               WS_CUR_PK_7
-                                                               [(builtin unBData)
-                                                                 [f_headList_17073
-                                                                   link_fields_cached_vaa_redeemer_47_8]]
-                                                               [(builtin unBData)
-                                                                 [f_headList_17073
-                                                                   [f_tailList_17074
-                                                                    [f_tailList_17074
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                             (con bool True)
-                                                             (con bool False))
-                                                           (delay (error))
-                                                           (delay
-                                                             [(lam WS_LOOKUP_IDX_uw_81_8464
-                                                                (case
-                                                                  [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_81_8464
-                                                                    (con integer 0)]
-                                                                  (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_81_8464
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_81_8464
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_81_8464
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_81_8464
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_LOOKUP_IDX_uw_114_8471
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8471
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8471
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8471
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8471
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8471
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8479
-                                                                    (lam lookup_lst_180_8480
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8480]
-                                                                    [(lam lookup_head_p_182_8482
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8482]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8479
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8480]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8488
-                                                                    (lam lookup_lst_165_8489
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8489]
-                                                                    [(lam lookup_head_p_167_8491
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8491]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8488
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8489]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8491]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8489]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8482]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8480]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8532
-                                                                    (lam lookup_lst_180_8533
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8533]
-                                                                    [(lam lookup_head_p_182_8535
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8535]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8532
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8533]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8541
-                                                                    (lam lookup_lst_165_8542
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8542]
-                                                                    [(lam lookup_head_p_167_8544
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8544]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8541
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8542]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8544]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8542]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8535]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8533]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8585
-                                                                    (lam lookup_lst_180_8586
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8586]
-                                                                    [(lam lookup_head_p_182_8588
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8588]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8585
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8586]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8594
-                                                                    (lam lookup_lst_165_8595
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8595]
-                                                                    [(lam lookup_head_p_167_8597
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8597]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8594
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8595]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8597]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8595]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8588]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8586]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8638
-                                                                    (lam lookup_lst_180_8639
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8639]
-                                                                    [(lam lookup_head_p_182_8641
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8641]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8638
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8639]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8647
-                                                                    (lam lookup_lst_165_8648
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8648]
-                                                                    [(lam lookup_head_p_167_8650
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8650]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8647
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8648]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8650]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8648]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8641]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8639]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8691
-                                                                    (lam lookup_lst_180_8692
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8692]
-                                                                    [(lam lookup_head_p_182_8694
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8694]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8691
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8692]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8700
-                                                                    (lam lookup_lst_165_8701
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8701]
-                                                                    [(lam lookup_head_p_167_8703
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8703]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8700
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8701]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8703]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8701]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8694]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8692]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))])))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 4)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_LOOKUP_IDX_uw_114_8754
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8754
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8754
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8754
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8754
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_8754
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8762
-                                                                    (lam lookup_lst_180_8763
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8763]
-                                                                    [(lam lookup_head_p_182_8765
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8765]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8762
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8763]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8771
-                                                                    (lam lookup_lst_165_8772
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8772]
-                                                                    [(lam lookup_head_p_167_8774
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8774]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8771
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8772]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8774]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8772]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8765]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8763]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8815
-                                                                    (lam lookup_lst_180_8816
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8816]
-                                                                    [(lam lookup_head_p_182_8818
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8818]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8815
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8816]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8824
-                                                                    (lam lookup_lst_165_8825
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8825]
-                                                                    [(lam lookup_head_p_167_8827
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8827]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8824
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8825]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8827]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8825]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8818]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8816]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8868
-                                                                    (lam lookup_lst_180_8869
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8869]
-                                                                    [(lam lookup_head_p_182_8871
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8871]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8868
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8869]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8877
-                                                                    (lam lookup_lst_165_8878
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8878]
-                                                                    [(lam lookup_head_p_167_8880
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8880]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8877
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8878]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8880]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8878]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8871]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8869]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8921
-                                                                    (lam lookup_lst_180_8922
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8922]
-                                                                    [(lam lookup_head_p_182_8924
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8924]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8921
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8922]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8930
-                                                                    (lam lookup_lst_165_8931
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8931]
-                                                                    [(lam lookup_head_p_167_8933
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8933]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8930
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8931]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8933]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8931]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8924]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8922]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_8974
-                                                                    (lam lookup_lst_180_8975
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_8975]
-                                                                    [(lam lookup_head_p_182_8977
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_8977]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_8974
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_8975]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_8983
-                                                                    (lam lookup_lst_165_8984
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_8984]
-                                                                    [(lam lookup_head_p_167_8986
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_8986]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_8983
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_8984]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_8986]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_8984]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_8977]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_8975]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))])))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 4)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_LOOKUP_IDX_uw_114_9037
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9037
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9037
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9037
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9037
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9037
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9045
-                                                                    (lam lookup_lst_180_9046
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9046]
-                                                                    [(lam lookup_head_p_182_9048
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9048]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9045
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9046]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9054
-                                                                    (lam lookup_lst_165_9055
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9055]
-                                                                    [(lam lookup_head_p_167_9057
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9057]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9054
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9055]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9057]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9055]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9048]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9046]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9098
-                                                                    (lam lookup_lst_180_9099
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9099]
-                                                                    [(lam lookup_head_p_182_9101
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9101]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9098
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9099]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9107
-                                                                    (lam lookup_lst_165_9108
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9108]
-                                                                    [(lam lookup_head_p_167_9110
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9110]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9107
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9108]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9110]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9108]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9101]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9099]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9151
-                                                                    (lam lookup_lst_180_9152
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9152]
-                                                                    [(lam lookup_head_p_182_9154
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9154]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9151
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9152]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9160
-                                                                    (lam lookup_lst_165_9161
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9161]
-                                                                    [(lam lookup_head_p_167_9163
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9163]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9160
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9161]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9163]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9161]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9154]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9152]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9204
-                                                                    (lam lookup_lst_180_9205
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9205]
-                                                                    [(lam lookup_head_p_182_9207
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9207]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9204
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9205]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9213
-                                                                    (lam lookup_lst_165_9214
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9214]
-                                                                    [(lam lookup_head_p_167_9216
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9216]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9213
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9214]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9216]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9214]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9207]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9205]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9257
-                                                                    (lam lookup_lst_180_9258
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9258]
-                                                                    [(lam lookup_head_p_182_9260
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9260]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9257
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9258]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9266
-                                                                    (lam lookup_lst_165_9267
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9267]
-                                                                    [(lam lookup_head_p_167_9269
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9269]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9266
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9267]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9269]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9267]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9260]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9258]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))])))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 4)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_LOOKUP_IDX_uw_114_9320
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9320
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9320
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9320
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9320
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9320
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9328
-                                                                    (lam lookup_lst_180_9329
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9329]
-                                                                    [(lam lookup_head_p_182_9331
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9331]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9328
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9329]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9337
-                                                                    (lam lookup_lst_165_9338
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9338]
-                                                                    [(lam lookup_head_p_167_9340
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9340]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9337
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9338]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9340]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9338]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9331]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9329]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9381
-                                                                    (lam lookup_lst_180_9382
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9382]
-                                                                    [(lam lookup_head_p_182_9384
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9384]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9381
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9382]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9390
-                                                                    (lam lookup_lst_165_9391
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9391]
-                                                                    [(lam lookup_head_p_167_9393
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9393]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9390
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9391]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9393]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9391]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9384]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9382]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9434
-                                                                    (lam lookup_lst_180_9435
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9435]
-                                                                    [(lam lookup_head_p_182_9437
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9437]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9434
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9435]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9443
-                                                                    (lam lookup_lst_165_9444
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9444]
-                                                                    [(lam lookup_head_p_167_9446
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9446]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9443
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9444]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9446]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9444]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9437]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9435]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9487
-                                                                    (lam lookup_lst_180_9488
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9488]
-                                                                    [(lam lookup_head_p_182_9490
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9490]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9487
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9488]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9496
-                                                                    (lam lookup_lst_165_9497
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9497]
-                                                                    [(lam lookup_head_p_167_9499
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9499]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9496
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9497]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9499]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9497]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9490]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9488]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9540
-                                                                    (lam lookup_lst_180_9541
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9541]
-                                                                    [(lam lookup_head_p_182_9543
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9543]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9540
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9541]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9549
-                                                                    (lam lookup_lst_165_9550
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9550]
-                                                                    [(lam lookup_head_p_167_9552
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9552]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9549
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9550]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9552]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9550]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9543]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9541]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))])))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 4)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])]))
-                                                                  (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    [(lam WS_LOOKUP_IDX_uw_114_9603
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9603
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9603
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9603
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9603
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    WS_LOOKUP_IDX_uw_114_9603
-                                                                    (con integer 4)]
-                                                                    (error)
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G4_5
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9611
-                                                                    (lam lookup_lst_180_9612
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9612]
-                                                                    [(lam lookup_head_p_182_9614
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9614]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9611
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9612]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9620
-                                                                    (lam lookup_lst_165_9621
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9621]
-                                                                    [(lam lookup_head_p_167_9623
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9623]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9620
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9621]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9623]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9621]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9614]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9612]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G3_4
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9664
-                                                                    (lam lookup_lst_180_9665
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9665]
-                                                                    [(lam lookup_head_p_182_9667
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9667]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9664
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9665]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9673
-                                                                    (lam lookup_lst_165_9674
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9674]
-                                                                    [(lam lookup_head_p_167_9676
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9676]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9673
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9674]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9676]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9674]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9667]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9665]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G2_3
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9717
-                                                                    (lam lookup_lst_180_9718
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9718]
-                                                                    [(lam lookup_head_p_182_9720
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9720]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9717
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9718]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9726
-                                                                    (lam lookup_lst_165_9727
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9727]
-                                                                    [(lam lookup_head_p_167_9729
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9729]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9726
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9727]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9729]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9727]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9720]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9718]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G1_2
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9770
-                                                                    (lam lookup_lst_180_9771
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9771]
-                                                                    [(lam lookup_head_p_182_9773
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9773]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9770
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9771]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9779
-                                                                    (lam lookup_lst_165_9780
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9780]
-                                                                    [(lam lookup_head_p_167_9782
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9782]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9779
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9780]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9782]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9780]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9773]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9771]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (force
-                                                                    [f_ifThenElse_17072
-                                                                    (case
-                                                                    [(builtin verifyEd25519Signature)
-                                                                    G0_1
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [(builtin unBData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 5)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_17038
-                                                                    (lam lookup_self_179_9823
-                                                                    (lam lookup_lst_180_9824
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_180_9824]
-                                                                    [(lam lookup_head_p_182_9826
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_182_9826]
-                                                                    VAA_NULLIFIER_POLICY_6]
-                                                                    [lookup_self_179_9823
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_180_9824]]
-                                                                    [Z_17038
-                                                                    (lam lookup_self_164_9832
-                                                                    (lam lookup_lst_165_9833
-                                                                    (case
-                                                                    [f_nullList_17075
-                                                                    lookup_lst_165_9833]
-                                                                    [(lam lookup_head_p_167_9835
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_17078
-                                                                    lookup_head_p_167_9835]
-                                                                    [f_headList_17073
-                                                                    link_fields_cached_vaa_redeemer_47_8]]
-                                                                    [lookup_self_164_9832
-                                                                    [f_tailList_17074
-                                                                    lookup_lst_165_9833]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_167_9835]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_165_9833]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_17079
-                                                                    lookup_head_p_182_9826]]]))
-                                                                    [f_headList_17073
-                                                                    lookup_lst_180_9824]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 3)
-                                                                    v3_txinfo_fields_9]]]]]
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (con unit ())))])))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_17073
-                                                                    [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 4)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])])))
-                                                               [(builtin unIData)
-                                                                 [f_headList_17073
-                                                                   [f_tailList_17074
-                                                                    [f_dropList_17076
-                                                                    (con integer 2)
-                                                                    link_fields_cached_vaa_redeemer_47_8]]]]])]))))))))))]))
-                                (lam f_17039
-                                  [(lam x_17040
-                                     [f_17039
-                                       (lam v_17041 [x_17040 x_17040 v_17041])])
-                                    (lam x_17042
-                                      [f_17039
-                                        (lam v_17043 [x_17042 x_17042 v_17043])])])])
-                             (lam ctx_17081
-                               [f_chooseData_17077
-                                 ctx_17081
+                                                              (error))))
+                                                        (error))))
+                                                  (error)))))))
+                                       [(builtin bData)
+                                         (con bytestring #facadefacadefacadefacadefacadefacadefacadefacadefacadefa)]])))
+                                (lam f_549100
+                                  [(lam x_549101
+                                     [f_549100
+                                       (lam v_549102
+                                         [x_549101 x_549101 v_549102])])
+                                    (lam x_549103
+                                      [f_549100
+                                        (lam v_549104
+                                          [x_549103 x_549103 v_549104])])])])
+                             (lam ctx_549142
+                               [f_chooseData_549138
+                                 ctx_549142
                                  (con bool True)
                                  (con bool False)
                                  (con bool False)
                                  (con bool False)
                                  (con bool False)])])
-                          (lam pv11_list_h_17083
+                          (lam pv11_list_h_549144
                             [(builtin unIData)
-                              [f_headList_17073
-                                [f_tailList_17074
-                                  [f_dropList_17076
+                              [f_headList_549134
+                                [f_tailList_549135
+                                  [f_dropList_549137
                                     (con integer 2)
-                                    [f_sndPair_17079
+                                    [f_sndPair_549140
                                       [(builtin unConstrData)
-                                        pv11_list_h_17083]]]]]])])
+                                        pv11_list_h_549144]]]]]])])
                        (force (force (builtin sndPair)))])
                     (force (force (builtin fstPair)))])
                  (force (builtin chooseData))])
