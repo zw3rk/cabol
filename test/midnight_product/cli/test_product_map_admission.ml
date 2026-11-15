@@ -236,6 +236,69 @@ ENTRY-POINT UPDATE-REGISTRY USING PAYLOAD ACCOUNT-KEY.
 END CONTRACT MAP-DATA-TWICE.
 |}
 
+let map_field_read_only = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-READ-ONLY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-READ-ONLY.
+|}
+
+let map_field_insert_read = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-INSERT-READ.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-INSERT-READ.
+|}
+
+let map_field_multi_entry = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-MULTI-ENTRY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT STORE-REGISTRY USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK.
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-MULTI-ENTRY.
+|}
+
 let assert_refused contents =
   match check_contents contents with
   | Error e ->
@@ -292,6 +355,20 @@ let lower_abi_exec source =
 
 let policy_result abi exec =
   Cabol_midnight.Midnight_map_policy.validate_for_product ~abi ~exec
+
+let assert_field_capability label expected_shapes abi exec =
+  match policy_result abi exec with
+  | Ok (_, Some cap) ->
+      let open Yojson.Safe.Util in
+      assert_equal ~msg:(label ^ ": capability id") (`String "c1-map-bytes32-field-v1")
+        (member "id" cap);
+      assert_equal ~msg:(label ^ ": valueWidth") (`Int 32) (member "valueWidth" cap);
+      let rows = member "circuits" cap |> to_list in
+      assert_equal ~msg:(label ^ ": queryShapes")
+        expected_shapes
+        (List.map (fun r -> member "queryShape" r |> to_string) rows)
+  | Ok (_, None) -> assert_failure (label ^ ": field capability missing")
+  | Error e -> assert_failure (label ^ ": field policy refused: " ^ e.detail)
 
 let assert_policy_admits label abi exec =
   match policy_result abi exec with
@@ -656,6 +733,122 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
             (match validate_field_map_audit bad_abi2 exec with
             | Ok _ -> assert_failure "mutated mapBoundary admitted by field audit"
             | Error _ -> ())));
+    "field present-read admits with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused map_field_read_only))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_field_read_only;
+            let _, abi, exec = lower_abi_exec map_field_read_only in
+            assert_field_capability "field present-read" [ "present-read" ] abi exec;
+            let circuits = exec_circuits exec in
+            assert_equal 1 (List.length circuits);
+            (match List.hd circuits with
+            | `Assoc fields -> (
+                match List.assoc_opt "returnType" fields with
+                | Some (`String "Field") -> ()
+                | _ -> assert_failure "field present-read returnType is not Field")
+            | _ -> assert_failure "field circuit is not an object")));
+    "field insert-present-read admits with flag 1" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused map_field_insert_read))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_field_insert_read;
+            let _, abi, exec = lower_abi_exec map_field_insert_read in
+            assert_field_capability "field insert-present-read" [ "insert-present-read" ] abi exec));
+    "field multi-entry combines insert-unit, insert-present-read and present-read" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused map_field_multi_entry))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_field_multi_entry;
+            let _, abi, exec = lower_abi_exec map_field_multi_entry in
+            assert_field_capability "field multi-entry"
+              [ "insert-unit"; "insert-present-read"; "present-read" ] abi exec));
+    "field tampered returnType refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let bad_return = set_assoc "returnType" (`String "[]") first in
+            let mutated_exec = set_circuits exec (bad_return :: List.tl circuits) in
+            assert_policy_refuses "tampered Field returnType" abi mutated_exec;
+            let _, unit_abi, unit_exec = lower_abi_exec map_raw_data in
+            let unit_circuits = exec_circuits unit_exec in
+            let unit_first = List.hd unit_circuits in
+            let bad_unit = set_assoc "returnType" (`String "Field") unit_first in
+            let mutated_unit = set_circuits unit_exec (bad_unit :: List.tl unit_circuits) in
+            assert_policy_refuses "tampered Unit returnType" unit_abi mutated_unit));
+    "field mismatched insert/read key refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Point the read key at constant metadata: the broad audit
+               admits the bound constant wire, but the narrow policy
+               requires the read to share the disclosed insert key. *)
+            let read =
+              List.find
+                (fun s ->
+                  match s with
+                  | `Assoc fields -> (
+                      match List.assoc_opt "step" fields with
+                      | Some (`String "query-map-read") -> true
+                      | _ -> false)
+                  | _ -> false)
+                body
+            in
+            let rebound = set_step_field read "keyWire" (`String "wire-0008") in
+            let mutated_body =
+              List.map (fun s -> if s = read then rebound else s) body
+            in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
+            in
+            let mutated =
+              set_circuits exec (set_body with_wires (`List mutated_body) :: List.tl circuits)
+            in
+            (match Cabol_midnight.Direct_executor_template.validate_field_map_audit ~abi ~exec:mutated with
+            | Ok _ -> ()
+            | Error e -> assert_failure ("field audit refused key mutation: " ^ e.detail));
+            assert_policy_refuses "mismatched field read key" abi mutated));
+    "field readModifyWrite refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_field_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            let rmw_body =
+              List.map
+                (fun s ->
+                  match s with
+                  | `Assoc fields -> (
+                      match List.assoc_opt "step" fields with
+                      | Some (`String "query-map-insert") -> (
+                          match List.assoc_opt "mapWrite" fields with
+                          | Some (`Assoc kv) ->
+                              let kv =
+                                List.map
+                                  (fun (k, v) ->
+                                    if k = "operation" then (k, `String "add")
+                                    else if k = "readModifyWrite" then (k, `Bool true)
+                                    else (k, v))
+                                  kv
+                              in
+                              `Assoc
+                                (List.map
+                                   (fun (k, v) ->
+                                     if k = "mapWrite" then (k, `Assoc kv) else (k, v))
+                                   fields)
+                          | _ -> s)
+                      | _ -> s)
+                  | _ -> s)
+                body
+            in
+            let mutated = set_circuits exec (set_body first (`List rmw_body) :: List.tl circuits) in
+            assert_policy_refuses "field readModifyWrite" abi mutated));
 
     "non-canonical flag values stay fail-closed for C1" >:: (fun _ ->
         List.iter

@@ -5,7 +5,8 @@ import { loadAbi, resolveEntry, describeAbi } from '../../../runtime/midnight/ab
 import { checkedCall } from '../../../runtime/midnight/call.mjs';
 import { read } from '../../../runtime/midnight/read.mjs';
 import { deriveMapCapability, assertManifestCapability, encodeMapEntries,
-  MAP_FIELD_CAPABILITY_ID, MAP_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
+  MAP_FIELD_CAPABILITY_ID, MAP_CAPABILITY_ID, MAP_FIELD_VALUE_COMPACT } from '../../../runtime/midnight/map-capability.mjs';
+import { encodeValue } from '../../../runtime/midnight/values.mjs';
 const entry = (sourceName='POST-MESSAGE',compactName='post_message') => ({sourceName,compactName,returnType:'[]',publicArgs:[]});
 const fixture = (entries=[entry()]) => ({format:'cabol-midnight-abi',version:1,abiSchemaVersion:3,contract:'BOARD',declarationAbi:{version:3,entries,witnessCallbacks:[],storage:[]}});
 test('source, runtime, and mixed-case aliases bind the emitted property exactly', async () => {
@@ -233,4 +234,272 @@ test('c1-map-bytes32-uint64-v1 multi-entry admits insert-unit, insert-present-re
     arguments: [{ kind: 'bytes', hex: keyHex }] });
   assert.equal(readBalance.entry.compactName, 'read_balance');
   assert.deepEqual(readBalance.args, [keyBytes]);
+});
+
+const fieldReturn = {
+  returnExactByteLength: null, returnBoundaryKind: 'field', returnByteLengthPolicy: null,
+  returnMinimumInteger: null, returnFieldPayloadRequired: false,
+  returnVectorElementType: null, returnVectorElementKind: null,
+  returnFieldPayloadKind: 'canonical-field',
+};
+function toFieldCircuit(circuit) {
+  const out = JSON.parse(JSON.stringify(circuit)
+    .replaceAll('Uint<64>', 'Field')
+    .replaceAll('Map<Bytes<32>, Uint<64>>', 'Map<Bytes<32>, Field>'));
+  for (const wire of out.wires) {
+    if (wire.name === 'balances') wire.name = 'registry';
+  }
+  return out;
+}
+async function fieldBundle() {
+  const { abiJson, execJson } = await mapBundle('map_data_insert');
+  const readExec = JSON.parse(await readFile(
+    new URL(`../../../test/golden/midnight/map_read_js/contract.midnight-exec.json.golden`, import.meta.url), 'utf8'));
+  return { abiJson, execJson, readExec };
+}
+
+test('c1-map-bytes32-field-v1 single-entry present-read returns Field on one Bytes32 arg', async () => {
+  const { abiJson: baseAbi, execJson: baseExec, readExec } = await fieldBundle();
+  const keyArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[1]);
+  const abiJson = structuredClone(baseAbi);
+  abiJson.declarationAbi.entries = [{
+    sourceName: 'READ-REGISTRY', compactName: 'read_registry',
+    returnType: 'Field', ...fieldReturn, publicArgs: [keyArg],
+  }];
+  const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+  readCircuit.sourceName = 'READ-REGISTRY';
+  readCircuit.compactName = 'read_registry';
+  const execJson = structuredClone(baseExec);
+  execJson.circuits = [readCircuit];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_FIELD_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits, [{ compactName: 'read_registry', queryShape: 'present-read' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'READ-REGISTRY' }).compactName, 'read_registry');
+  const loaded = { abi, circuits: [{ compactName: 'read_registry', class: 'provable' }] };
+  const keyHex = 'cd'.repeat(32);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const readCall = checkedCall({ loaded, entrypoint: 'read_registry',
+    arguments: [{ kind: 'bytes', hex: keyHex }] });
+  assert.equal(readCall.entry.compactName, 'read_registry');
+  assert.deepEqual(readCall.args, [keyBytes]);
+  assert.deepEqual(encodeValue({
+    type: { compactType: 'Field', returnType: 'Field', returnBoundaryKind: 'field', returnFieldPayloadKind: 'canonical-field' },
+    value: 42n,
+  }), { kind: 'field', decimal: '42' });
+});
+
+test('c1-map-bytes32-field-v1 single-entry insert-present-read returns Field on [key, value]', async () => {
+  const { abiJson: baseAbi, execJson: baseExec, readExec } = await fieldBundle();
+  const keyArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[1]);
+  const valueArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[0]);
+  const abiJson = structuredClone(baseAbi);
+  abiJson.declarationAbi.entries = [{
+    sourceName: 'INSERT-AND-READ-REGISTRY', compactName: 'insert_and_read_registry',
+    returnType: 'Field', ...fieldReturn, publicArgs: [keyArg, valueArg],
+  }];
+  const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+  insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+  insertRead.compactName = 'insert_and_read_registry';
+  insertRead.publicInputs[1].name = 'PAYLOAD';
+  insertRead.publicInputs[1].compactName = 'payload';
+  const execJson = structuredClone(baseExec);
+  execJson.circuits = [insertRead];
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_FIELD_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits,
+    [{ compactName: 'insert_and_read_registry', queryShape: 'insert-present-read' }]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'INSERT-AND-READ-REGISTRY' }).compactName, 'insert_and_read_registry');
+  const loaded = { abi, circuits: [{ compactName: 'insert_and_read_registry', class: 'provable' }] };
+  const keyHex = 'ab'.repeat(32);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const call = checkedCall({ loaded, entrypoint: 'insert_and_read_registry',
+    arguments: [{ kind: 'bytes', hex: keyHex }, { kind: 'field', decimal: '7' }] });
+  assert.equal(call.entry.compactName, 'insert_and_read_registry');
+  assert.deepEqual(call.args, [keyBytes, 7n]);
+});
+
+test('c1-map-bytes32-field-v1 multi-entry admits insert-unit, insert-present-read and present-read on one cell', async () => {
+  const { abiJson: baseAbi, execJson: baseExec, readExec } = await fieldBundle();
+  const abiJson = structuredClone(baseAbi);
+  const keyArg = structuredClone(abiJson.declarationAbi.entries[0].publicArgs[1]);
+  const valueArg = structuredClone(abiJson.declarationAbi.entries[0].publicArgs[0]);
+  abiJson.declarationAbi.entries.push(
+    { sourceName: 'INSERT-AND-READ-REGISTRY', compactName: 'insert_and_read_registry',
+      returnType: 'Field', ...fieldReturn, publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] },
+    { sourceName: 'READ-REGISTRY', compactName: 'read_registry',
+      returnType: 'Field', ...fieldReturn, publicArgs: [structuredClone(keyArg)] },
+  );
+  const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+  insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+  insertRead.compactName = 'insert_and_read_registry';
+  insertRead.publicInputs[1].name = 'PAYLOAD';
+  insertRead.publicInputs[1].compactName = 'payload';
+  const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+  readCircuit.sourceName = 'READ-REGISTRY';
+  readCircuit.compactName = 'read_registry';
+  const execJson = structuredClone(baseExec);
+  execJson.circuits.push(insertRead, readCircuit);
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_FIELD_CAPABILITY_ID);
+  assert.equal(capability.cell, 0);
+  assert.equal(capability.keyWidth, 32);
+  assert.equal(capability.valueWidth, 32);
+  assert.deepEqual(capability.circuits, [
+    { compactName: 'update_registry', queryShape: 'insert-unit' },
+    { compactName: 'insert_and_read_registry', queryShape: 'insert-present-read' },
+    { compactName: 'read_registry', queryShape: 'present-read' },
+  ]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-REGISTRY' }).compactName, 'update_registry');
+  assert.equal(resolveEntry({ abi, name: 'INSERT-AND-READ-REGISTRY' }).compactName, 'insert_and_read_registry');
+  assert.equal(resolveEntry({ abi, name: 'READ-REGISTRY' }).compactName, 'read_registry');
+  const loaded = { abi, circuits: [
+    { compactName: 'update_registry', class: 'provable' },
+    { compactName: 'insert_and_read_registry', class: 'provable' },
+    { compactName: 'read_registry', class: 'provable' },
+  ] };
+  const keyHex = 'ef'.repeat(32);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const update = checkedCall({ loaded, entrypoint: 'update_registry',
+    arguments: [{ kind: 'field', decimal: '42' }, { kind: 'bytes', hex: keyHex }] });
+  assert.equal(update.entry.compactName, 'update_registry');
+  assert.deepEqual(update.args, [42n, keyBytes]);
+  const insertAndRead = checkedCall({ loaded, entrypoint: 'insert_and_read_registry',
+    arguments: [{ kind: 'bytes', hex: keyHex }, { kind: 'field', decimal: '43' }] });
+  assert.equal(insertAndRead.entry.compactName, 'insert_and_read_registry');
+  assert.deepEqual(insertAndRead.args, [keyBytes, 43n]);
+  const readCall = checkedCall({ loaded, entrypoint: 'read_registry',
+    arguments: [{ kind: 'bytes', hex: keyHex }] });
+  assert.equal(readCall.entry.compactName, 'read_registry');
+  assert.deepEqual(readCall.args, [keyBytes]);
+  assert.deepEqual(encodeValue({
+    type: { compactType: MAP_FIELD_VALUE_COMPACT, returnType: MAP_FIELD_VALUE_COMPACT,
+      returnBoundaryKind: 'field', returnFieldPayloadKind: 'canonical-field' },
+    value: 43n,
+  }), { kind: 'field', decimal: '43' });
+});
+
+test('c1-map-bytes32-field-v1 rejects misshapen reads, writes and raw-data results', async () => {
+  const { abiJson: baseAbi, execJson: baseExec, readExec } = await fieldBundle();
+  const keyArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[1]);
+  const valueArg = structuredClone(baseAbi.declarationAbi.entries[0].publicArgs[0]);
+  const fieldEntry = (compactName, sourceName, returnType, publicArgs, extra = {}) => ({
+    sourceName, compactName, returnType,
+    ...(returnType === 'Field' ? { ...fieldReturn } : {}),
+    ...extra, publicArgs,
+  });
+  // present-read with unit return refuses: shape returns Field but entry claims unit.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [fieldEntry('read_registry', 'READ-REGISTRY', '[]', [structuredClone(keyArg)])];
+    const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+    readCircuit.sourceName = 'READ-REGISTRY';
+    readCircuit.compactName = 'read_registry';
+    const execJson = structuredClone(baseExec);
+    execJson.circuits = [readCircuit];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec: execJson }),
+      /Map arguments and results are unsupported/);
+  }
+  // insert-present-read with mismatched read key wire refuses.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [fieldEntry('insert_and_read_registry', 'INSERT-AND-READ-REGISTRY',
+      'Field', [structuredClone(keyArg), structuredClone(valueArg)])];
+    const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+    insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+    insertRead.compactName = 'insert_and_read_registry';
+    insertRead.publicInputs[1].name = 'PAYLOAD';
+    insertRead.publicInputs[1].compactName = 'payload';
+    insertRead.wires.push({
+      id: 'wire-constant-key', type: 'Bytes<32>', role: null, storage: null,
+      constant: { kind: 'bytes', hex: 'ff'.repeat(32) }, descriptor: 'd0',
+    });
+    insertRead.body.find((step) => step.step === 'query-map-read').keyWire = 'wire-constant-key';
+    const execJson = structuredClone(baseExec);
+    execJson.circuits = [insertRead];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec: execJson }),
+      /Map query key is not the public key input/);
+  }
+  // insert-present-read with reversed [Field, Bytes<32>] arg order refuses.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [fieldEntry('insert_and_read_registry', 'INSERT-AND-READ-REGISTRY',
+      'Field', [structuredClone(valueArg), structuredClone(keyArg)])];
+    const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+    insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+    insertRead.compactName = 'insert_and_read_registry';
+    insertRead.publicInputs = [
+      { ...insertRead.publicInputs[1], order: 0, name: 'PAYLOAD', compactName: 'payload' },
+      { ...insertRead.publicInputs[0], order: 1 },
+    ];
+    insertRead.transcriptOrder = [
+      insertRead.transcriptOrder[1], insertRead.transcriptOrder[0],
+      ...insertRead.transcriptOrder.slice(2),
+    ];
+    insertRead.transcriptOrder.forEach((row, seq) => { row.seq = seq; });
+    const execJson = structuredClone(baseExec);
+    execJson.circuits = [insertRead];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec: execJson }),
+      /Map shape is outside the enrolled subset/);
+  }
+  // read-modify-write refuses on Map<Bytes<32>, Field>.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [fieldEntry('insert_and_read_registry', 'INSERT-AND-READ-REGISTRY',
+      'Field', [structuredClone(keyArg), structuredClone(valueArg)])];
+    const insertRead = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'insert_and_read'));
+    insertRead.sourceName = 'INSERT-AND-READ-REGISTRY';
+    insertRead.compactName = 'insert_and_read_registry';
+    insertRead.publicInputs[1].name = 'PAYLOAD';
+    insertRead.publicInputs[1].compactName = 'payload';
+    insertRead.body.find((step) => step.step === 'query-map-insert').mapWrite.readModifyWrite = true;
+    const execJson = structuredClone(baseExec);
+    execJson.circuits = [insertRead];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec: execJson }),
+      /Map audit admits insert operations only/);
+  }
+  // raw-data Field return refuses at loadAbi and at capability derivation.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [{
+      sourceName: 'READ-REGISTRY', compactName: 'read_registry',
+      returnType: 'Field', returnBoundaryKind: 'field', returnFieldPayloadKind: 'raw-data',
+      publicArgs: [structuredClone(keyArg)],
+    }];
+    await assert.rejects(loadAbi({ abi: abiJson, env: mapEnv }), /Raw data fields are unsupported/);
+    const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+    readCircuit.sourceName = 'READ-REGISTRY';
+    readCircuit.compactName = 'read_registry';
+    const execJson = structuredClone(baseExec);
+    execJson.circuits = [readCircuit];
+    assert.throws(() => deriveMapCapability({ abi: abiJson, exec: execJson }),
+      /Raw data boundaries are unsupported/);
+  }
+  // non-linkage scalar raw-data storage refuses even with a field-map capability.
+  {
+    const abiJson = structuredClone(baseAbi);
+    abiJson.declarationAbi.entries = [fieldEntry('read_registry', 'READ-REGISTRY',
+      'Field', [structuredClone(keyArg)])];
+    abiJson.declarationAbi.storage.push({
+      sourceName: 'EXTRA', compactName: 'extra', storage: 'ledger',
+      compactType: 'Field', boundaryKind: 'field', fieldPayloadKind: 'raw-data',
+      fieldPayloadShape: 'non-empty-data-payload',
+    });
+    const readCircuit = toFieldCircuit(readExec.circuits.find((c) => c.compactName === 'read_balance'));
+    readCircuit.sourceName = 'READ-REGISTRY';
+    readCircuit.compactName = 'read_registry';
+    const cleanAbi = structuredClone(baseAbi);
+    cleanAbi.declarationAbi.entries = [fieldEntry('read_registry', 'READ-REGISTRY',
+      'Field', [structuredClone(keyArg)])];
+    const cleanExec = structuredClone(baseExec);
+    cleanExec.circuits = [structuredClone(readCircuit)];
+    const capability = deriveMapCapability({ abi: cleanAbi, exec: cleanExec });
+    await assert.rejects(loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability }),
+      /Raw data fields are unsupported/);
+  }
 });

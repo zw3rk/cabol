@@ -148,10 +148,12 @@
   entry's inferred return type and emits `MIDNIGHT-GOBACK-001`); the
   emitter codes `official-irsource-data-boundary-semantics-not-lowered`
   and `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
-  inputs. Standalone disclosed `Field` map insert (`Map<Bytes<32>, Field>`,
-  capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
-  `Direct_executor_template.validate_field_map_audit` and
-  `Midnight_map_policy`) is supported end-to-end across all five languages
+  inputs. `Map<Bytes<32>, Field>` (capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`,
+  audited via `Direct_executor_template.validate_field_map_audit` and
+  `Midnight_map_policy`) now has full C1 query-shape parity (`insert-unit`,
+  `present-read` returning `Field`, `insert-present-read` returning `Field`,
+  including multi-entry contracts combining all three shapes on one cell)
+  supported end-to-end across all five languages
   (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
   `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
   (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust proof-adapter
@@ -160,16 +162,21 @@
   (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
   `read` map readback, `describe`). The scalar value codec stays closed on
-  `raw-data`. `c1-map-bytes32-uint64-v1` additionally admits the standalone
-  disclosed insert (`queryShape: "insert-unit"`, `MAP-INSERT-ABI` /
-  `update_balance`, return `[]`) alongside `"present-read"` and
-  `"insert-present-read"`, including multi-entry contracts combining all three
-  shapes on one cell. Both map capabilities are supported standalone and
+  `raw-data` (only public `Field` arguments for the enrolled field map decode
+  via the sanitized scalar; `valueFieldByteWidths: [32]` pinned by
+  `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready` and
+  `[]` blockers on v2 minor 0/1 and v3). RMW arithmetic/accounting (C2–C5/C7–C8)
+  remains `Uint<64>`-specific. Both `c1-map-bytes32-field-v1` and
+  `c1-map-bytes32-uint64-v1` admit `insert-unit`/`present-read`/`insert-present-read`,
+  including multi-entry contracts combining all three shapes on one cell,
+  supported standalone and
   multi-entry across all five frontends for ZKIR v2 and ZKIR v3; the product
   CLI hardens the `Map<Bytes<32>, Field>` storage-row invariant
   (`Midnight_product_values.encode_arguments`) and the JS runtime checks the
   enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
-  compilation covering both capabilities end to end. The 4 sibling frontends
+  compilation covering both capabilities end to end. `Mzkr_readiness_inventory`
+  is synced with October MRE map capabilities, scalar `USAGE DATA` (`Field`), and
+  opt-in ZKIR v3 / `ledger-v9`. The 4 sibling frontends
   (`AdaBasic`, `PasCard`, `Karda`, `CardaLog`) and `Frontend_cli` now have
   ZKIR v3 (`--ir-major 3` / `~ir_major:3`) test coverage under
   `test/midnight_family/`.

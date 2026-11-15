@@ -159,6 +159,8 @@ let lower checked =
               operation = M.Map_add; disclosure = true; loc = loc span } ]
       | Return_uint64 { value; span } ->
           [M.Return { value = render value; value_type = "Uint<64>"; loc = loc span }]
+      | Return_field { value; span } ->
+          [M.Return { value = render value; value_type = "Field"; loc = loc span }]
       | Exit_circuit { span } ->
           [M.ExitCircuit (loc span)]) entry.effects in
     let ends_with_exit = match List.rev entry.effects with
@@ -169,7 +171,7 @@ let lower checked =
       else body in
     { M.source_name = entry.name; compact_name = compact_name entry.name;
       public_args = List.map (fun id -> mdecl (decl id)) entry.arguments;
-      return_type = (if is_unit_entry then "[]" else "Uint<64>"); body; loc = loc entry.span }) c.entries in
+      return_type = (match entry.result_type with Unit -> "[]" | Field -> "Field" | _ -> "Uint<64>"); body; loc = loc entry.span }) c.entries in
   { M.contract_name = c.name; compact_name = compact_name c.name;
     declarations = List.map mdecl c.declarations @ !generated; synthetic_values = []; conditions = [];
     circuits; diagnostics = [] }

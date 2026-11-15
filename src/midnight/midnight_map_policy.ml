@@ -1022,7 +1022,7 @@ let classify_guarded_rmw_circuit ?(transfer = false) ?(cross_cell = false)
     else classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected in
   "guarded-" ^ shape
 
-let classify_field_circuit ~exec_table ~map_desc_id ~field_desc:_ ~circuit =
+let classify_field_circuit ~exec_table ~map_desc_id ~field_desc ~circuit =
   let wtable = wire_table circuit in
   List.iter
     (fun (_, t, _, _) ->
@@ -1030,19 +1030,20 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc:_ ~circuit =
       then fail (Printf.sprintf "Field circuit %s wire type %s is outside the promoted subset"
         (ss "compactName" circuit) t))
     wtable;
-  (match opt "returnDescriptor" circuit with
-  | None | Some `Null -> ()
-  | _ -> fail "Promoted field map returns no value descriptor");
-  if ss "returnType" circuit <> "[]" then fail "Promoted field map circuits return Unit";
+  let return_type = ss "returnType" circuit in
+  let return_desc_opt = opt "returnDescriptor" circuit in
+  let is_unit_return =
+    return_type = "[]"
+    && (match return_desc_opt with None | Some `Null -> true | _ -> false)
+  in
   let inputs = ls "publicInputs" circuit in
-  if List.length inputs <> 2 then fail "Promoted field map circuits carry key and value inputs only";
   let input_descs = List.map (fun p -> ss "descriptor" p) inputs in
   let input_compacts =
     List.map (fun d -> let c, _ = find_descriptor exec_table d in c) input_descs
   in
-  let sorted = List.sort String.compare input_compacts in
-  if sorted <> List.sort String.compare [enrolled_field_key; enrolled_field_value] then
-    fail "Promoted field map inputs must be one Bytes32 key and one Field value";
+  (match input_compacts with
+  | [_] | [_; _] -> ()
+  | _ -> fail "Promoted field map circuits carry key inputs only");
   let input_wires = List.map (fun p -> (ss "wire" p, ss "descriptor" p)) inputs in
   let body = ls "body" circuit in
   if body = [] then fail "Promoted field map circuit body is empty";
@@ -1074,58 +1075,137 @@ let classify_field_circuit ~exec_table ~map_desc_id ~field_desc:_ ~circuit =
           ignore (wire_type wtable into);
           claim_fresh "eval destination" into;
           alias_map := (into, src) :: !alias_map
-      | "query-map-insert" ->
+      | "query-map-insert" | "query-map-read" as kind ->
           let cell = nn "cell" step in
           if cell <> 0 then fail "Promoted field map cell index mismatch";
           if ss "descriptor" step <> map_desc_id then fail "Promoted field map descriptor mismatch";
           let key = ss "keyWire" step in
           if wire_type wtable key <> enrolled_field_key then fail "Promoted field map key width mismatch";
           let key_root = resolve_alias !alias_map key in
-          if not (is_public_input wtable key_root) then fail "Promoted field map key must trace to the entry's public Bytes32 input";
-          let value = ss "valueWire" step in
-          if wire_type wtable value <> enrolled_field_value
-          then fail "Promoted field map value width mismatch";
-          (match get "disclosure" step with
-          | `Bool true -> ()
-          | _ -> fail "Field map insert requires disclosure=true");
-          (match opt "mapWrite" step with
-          | Some (`Assoc kv) -> (
-              (match List.assoc_opt "operation" kv with
-              | Some (`String "insert") -> ()
-              | _ -> fail "Field promotion admits insert operations only");
-              match List.assoc_opt "readModifyWrite" kv with
-              | Some (`Bool false) -> ()
-              | _ -> fail "Field promotion admits plain inserts only")
-          | _ -> fail "Field map insert needs its write semantics");
-          let root = resolve_alias !alias_map value in
-          if not (is_public_input wtable root)
-          then fail "Inserted Field value must trace to the entry's public Field input";
-          if root = key_root then fail "Promoted field map key and value are distinct inputs";
-          if wire_type wtable root <> enrolled_field_value then fail "Promoted field map value width mismatch";
-          if wire_type wtable key_root <> enrolled_field_key then fail "Promoted field map key width mismatch";
-          queries := !queries @ [("query-map-insert", cell, index, key_root, root)]
-      | "return" -> returns := !returns @ [index]
-      | "query-map-read" | "query-read" | "query-write" -> fail "Field map circuits carry no reads"
+          if not (is_public_input wtable key_root) then fail "Promoted field map key is a public input";
+          let value_root =
+            match kind with
+            | "query-map-insert" ->
+                let value = ss "valueWire" step in
+                if wire_type wtable value <> enrolled_field_value
+                then fail "Promoted field map value width mismatch";
+                (match get "disclosure" step with
+                | `Bool true -> ()
+                | _ -> fail "Field map insert requires disclosure=true");
+                (match opt "mapWrite" step with
+                | Some (`Assoc kv) -> (
+                    (match List.assoc_opt "operation" kv with
+                    | Some (`String "insert") -> ()
+                    | _ -> fail "Field promotion admits insert operations only");
+                    match List.assoc_opt "readModifyWrite" kv with
+                    | Some (`Bool false) -> ()
+                    | _ -> fail "Field promotion admits plain inserts only")
+                | _ -> fail "Field map insert needs its write semantics");
+                let root = resolve_alias !alias_map value in
+                if not (is_public_input wtable root)
+                then fail "Promoted field map value is a public input";
+                if root = key_root then fail "Promoted field map key and value are distinct inputs";
+                Some root
+            | _ -> None
+          in
+          let into =
+            match kind with
+            | "query-map-read" ->
+                let into = ss "into" step in
+                if wire_type wtable into <> enrolled_field_value
+                then fail "Promoted field map value width mismatch";
+                claim_fresh "read destination" into;
+                Some into
+            | _ -> None
+          in
+          queries := !queries @ [ (kind, cell, index, key_root, value_root, into) ]
+      | "return" -> returns := !returns @ [ index ]
+      | "query-read" | "query-write" -> fail "Scalar ledger codecs cannot carry map state"
       | "witness" -> fail "Promoted field map circuits carry no witnesses"
       | "if" -> fail "Promoted field map circuits carry no branches"
       | "assign" -> fail "Field map cells move only through map operations"
       | "fail" -> fail "Promoted field map circuits carry no rejection"
       | _ -> fail "Unsupported field execution step")
     body;
-  (match !queries with
-  | [_] -> ()
-  | _ -> fail "Promoted field map circuits hold exactly one disclosed insert");
-  (match !returns with
-  | [index] when index = List.length body - 1 -> ()
-  | _ -> fail "Promoted field map circuit returns once at its body end");
-  let return_step = List.nth body (List.length body - 1) in
-  (match get "wire" return_step with
-  | `Null -> ()
-  | _ -> fail "Promoted field map circuit returns Unit");
-  check_transcript_order ~circuit ~public_inputs:input_wires
-    ~queries:(List.map (fun (k, c, i, _, _) -> (k, c, i)) !queries);
-  ignore (public_input_types ~exec_table circuit);
-  "insert-unit"
+  if is_unit_return then (
+    let sorted = List.sort String.compare input_compacts in
+    if sorted <> List.sort String.compare [ enrolled_field_key; enrolled_field_value ] then
+      fail "Promoted field map insert-unit circuits carry one Bytes32 key and one Field value";
+    let insert_key, value_root =
+      match !queries with
+      | [ ("query-map-insert", c0, _, key_root, Some value, None) ] ->
+          if c0 <> 0 then fail "Promoted field map cell index mismatch";
+          if wire_type wtable key_root <> enrolled_field_key then
+            fail "Promoted field map key width mismatch";
+          if wire_type wtable value <> enrolled_field_value then
+            fail "Promoted field map value width mismatch";
+          if key_root = value then fail "Promoted field map key and value are distinct inputs";
+          (key_root, value)
+      | _ -> fail "Promoted field map insert-unit holds one disclosed insert"
+    in
+    let param_compact wire =
+      match List.find_opt (fun (w, _) -> w = wire) input_wires with
+      | Some (_, desc) -> let c, _ = find_descriptor exec_table desc in Some c
+      | None -> None
+    in
+    (match param_compact insert_key, param_compact value_root with
+    | Some k, Some v ->
+        if k <> enrolled_field_key then fail "Promoted field map key width mismatch";
+        if v <> enrolled_field_value then fail "Promoted field map value width mismatch"
+    | _ -> fail "Promoted field map insert-unit inputs are public inputs");
+    (match !returns with
+    | [ index ] when index = List.length body - 1 -> ()
+    | _ -> fail "Promoted field map circuit returns once at its body end");
+    let return_step = List.nth body (List.length body - 1) in
+    (match get "wire" return_step with
+    | `Null -> ()
+    | _ -> fail "Promoted field map insert-unit returns Unit");
+    check_transcript_order ~circuit ~public_inputs:input_wires
+      ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
+    ignore (public_input_types ~exec_table circuit);
+    "insert-unit"
+  ) else (
+    if return_type <> enrolled_field_value then fail "Promoted field map circuits return the read value";
+    (match return_desc_opt with
+    | Some (`String s) when s = field_desc -> ()
+    | _ -> fail "Promoted field map return width mismatch");
+    let query_shape =
+      match List.map (fun (k, _, _, _, _, _) -> k) !queries with
+      | [ "query-map-read" ] -> "present-read"
+      | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
+      | _ -> fail "Promoted field map circuits hold one read or one insert then one read"
+    in
+    let expected_inputs =
+      if query_shape = "present-read" then [ enrolled_field_key ]
+      else [ enrolled_field_key; enrolled_field_value ]
+    in
+    if input_compacts <> expected_inputs then
+      fail "Promoted field map query shape requires exactly its consumed public inputs";
+    let read_key, read_into =
+      match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-read") !queries with
+      | Some (_, _, _, key, _, Some into) -> (key, into)
+      | _ -> fail "Promoted field map circuit has no present read"
+    in
+    (match query_shape with
+    | "insert-present-read" -> (
+        match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-insert") !queries with
+        | Some (_, _, _, insert_key, _, _) ->
+            if read_key <> insert_key then fail "Field insert and read share one disclosed key"
+        | None -> fail "Promoted field insert circuit has no insert")
+    | _ -> ());
+    (match !returns with
+    | [ index ] when index = List.length body - 1 -> ()
+    | _ -> fail "Promoted field map circuit returns once at its body end");
+    let return_step = List.nth body (List.length body - 1) in
+    let return_wire =
+      match get "wire" return_step with `String w -> w | _ -> fail "Promoted field map circuit returns its read result"
+    in
+    if resolve_alias !alias_map return_wire <> read_into then fail "Promoted field map circuit returns its read result";
+    check_transcript_order ~circuit ~public_inputs:input_wires
+      ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
+    ignore (public_input_types ~exec_table circuit);
+    query_shape
+  )
 
 let narrow_field_capability ~abi ~exec =
   let exec_table = descriptor_table exec in

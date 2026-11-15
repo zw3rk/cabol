@@ -1885,35 +1885,40 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
   documented for the helper).
   Map promotion stays opt-in with `CABOL_MIDNIGHT_MAP_READS=1`
-  (`src/midnight/midnight_map_policy.ml`). Standalone disclosed `Field`
-  map insert (`Map<Bytes<32>, Field>`, capability
-  `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
+  (`src/midnight/midnight_map_policy.ml`). `Map<Bytes<32>, Field>`
+  (capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
   `Direct_executor_template.validate_field_map_audit` and
-  `Midnight_map_policy`) is supported end-to-end across all five languages
+  `Midnight_map_policy`) now has full C1 query-shape parity — `insert-unit`
+  (standalone disclosed insert, return `[]`), `present-read` (same-key read
+  returning `Field`), and `insert-present-read` (disclosed insert + same-key
+  read returning `Field`), including multi-entry contracts combining all
+  three shapes on one cell — supported end-to-end across all five languages
   (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source
   checking, `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`)
-  and ZKIR v3 (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust
-  proof-adapter enrollment (`c1-bytes32-field-v1`), product CLI runtime
-  argument encoding (`Midnight_product_values.encode_arguments`), and the
-  JS runtime (`runtime/midnight/values.mjs` public-argument codec,
+  and ZKIR v3 (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission
+  (`valueFieldByteWidths: [32]`, pinned by
+  `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready`
+  and `[]` blockers on v2 minor 0/1 and v3), Rust proof-adapter enrollment
+  (`c1-bytes32-field-v1`), product CLI runtime argument encoding
+  (`Midnight_product_values.encode_arguments`), and the JS runtime
+  (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
   `read` map readback, `describe`). The scalar value codec
   (`toRuntimeValue` / `encodeValue` / `decodeValue`) stays closed on
   `raw-data`; only public `Field` arguments for the enrolled field map
-  decode via the sanitized scalar. `c1-map-bytes32-uint64-v1` additionally
-  admits the standalone disclosed insert (`queryShape: "insert-unit"`,
-  `MAP-INSERT-ABI` / `update_balance`, return `[]`) alongside
-  `"present-read"` and `"insert-present-read"`, including multi-entry
-  contracts combining all three shapes on one cell. Both map capabilities
-  are supported standalone and multi-entry across all five frontends
-  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for ZKIR v2
-  (`--ir-major 2`) and ZKIR v3 (`--ir-major 3`); the product CLI
+  decode via the sanitized scalar. RMW arithmetic/accounting (C2–C5/C7–C8)
+  remains `Uint<64>`-specific. Both map capabilities are supported
+  standalone and multi-entry across all five frontends (`CABOL`, `AdaBasic`,
+  `PasCard`, `Karda`, `CardaLog`) for ZKIR v2 (`--ir-major 2`) and ZKIR v3
+  (`--ir-major 3`); the product CLI
   (`Midnight_product_values.encode_arguments` with the hardened
   `Map<Bytes<32>, Field>` storage-row invariant) and the JS runtime
   (`map-capability.mjs` derivation, `abi.mjs` enrolled-capability loading,
-  `call` checkedCall) cover `c1-map-bytes32-field-v1` and
-  `c1-map-bytes32-uint64-v1` `insert-unit`, and `Frontend_cli` bundle
-  compilation covers both capabilities end to end.
+  `call` checkedCall, `read` map readback) cover `c1-map-bytes32-field-v1`
+  and `c1-map-bytes32-uint64-v1` `insert-unit`/`present-read`/`insert-present-read`,
+  and `Frontend_cli` bundle compilation covers both capabilities end to end.
+  `Mzkr_readiness_inventory` is synced with October MRE map capabilities,
+  scalar `USAGE DATA` (`Field`), and opt-in ZKIR v3 / `ledger-v9`.
 - Scalar `Field` (`ZK-FIELD-ELEMENT` and scalar `USAGE DATA`): both
   native `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA`
   (`Field`) public input, `identity<Field>`, `GOBACK RETURNING` (when

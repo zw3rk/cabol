@@ -115,3 +115,27 @@ test('c1-map-bytes32-field-v1 raw-data Field public arguments decode, other raw-
   bad(() => decodeValue({ type: { ...field, fieldPayloadKind: 'raw-data' }, value: { kind: 'field', decimal: '1' } }));
   bad(() => encodeValue({ type: { ...field, fieldPayloadKind: 'raw-data' }, value: 1n }));
 });
+
+test('c1-map-bytes32-field-v1 canonical-field Field results encode present-read values', () => {
+  const canonicalReturn = {
+    compactType: 'Field', returnType: 'Field',
+    returnBoundaryKind: 'field', returnFieldPayloadKind: 'canonical-field',
+  };
+  for (const value of [0n, 1n, 42n, FIELD_MODULUS - 1n]) {
+    const encoded = encodeValue({ type: canonicalReturn, value });
+    assert.deepEqual(encoded, { kind: 'field', decimal: value.toString() });
+    assert.equal(decodeValue({ type: canonicalReturn, value: encoded }), value);
+    assert.equal(toRuntimeValue({ type: canonicalReturn, value: value.toString() }), value);
+  }
+  bad(() => toRuntimeValue({ type: canonicalReturn, value: FIELD_MODULUS.toString() }));
+  bad(() => encodeValue({ type: canonicalReturn, value: FIELD_MODULUS }));
+  bad(() => encodeValue({ type: canonicalReturn, value: '42' }));
+  for (const rawReturn of [
+    { ...canonicalReturn, returnFieldPayloadKind: 'raw-data' },
+    { ...canonicalReturn, returnUsage: 'DATA' },
+  ]) {
+    bad(() => toRuntimeValue({ type: rawReturn, value: '1' }));
+    bad(() => decodeValue({ type: rawReturn, value: { kind: 'field', decimal: '1' } }));
+    bad(() => encodeValue({ type: rawReturn, value: 1n }));
+  }
+});

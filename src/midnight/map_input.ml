@@ -21,6 +21,7 @@ type statement =
   | Transfer_disclosed of { map : declaration_id; source_key : expression; target_key : expression; amount : expression; same_key_rejection : rejection; span : span }
   | Cross_cell_transfer_disclosed of { source_map : declaration_id; target_map : declaration_id; key : expression; amount : expression; span : span }
   | Return_uint64 of { value : expression; span : span }
+  | Return_field of { value : expression; span : span }
   | Exit_circuit of { span : span }
 type entry = { id : declaration_id; name : string; arguments : declaration_id list; effects : statement list; result_type : value_type; span : span }
 type contract = { frontend : string; name : string; target : target; map : declaration_id; additional_maps : declaration_id list; declarations : declaration list; entries : entry list; span : span }
@@ -190,33 +191,63 @@ let check c =
         | _ -> fail e.span "MIDNIGHT-ARGUMENT" "Entry arguments must be public inputs") e.arguments;
       if not (argument_names_unique e.arguments) then
         fail e.span "MIDNIGHT-ARGUMENT-NAME" "Entry arguments must have distinct normalized source names";
-      if e.result_type <> Unit then fail e.span "MAP-INPUT-RESULT-TYPE" "Map<Bytes<32>, Field> entries return Unit";
-      let check_field_insert map key value insert_span =
-        check_span insert_span;
-        check_id insert_span map;
-        if map <> c.map then
-          fail insert_span "MAP-INPUT-LEDGER-TYPE" "Standalone disclosed insert must target the declared Map<Bytes<32>, Field> cell";
-        check_expr Bytes32 key;
-        check_expr Field value;
-        (match key_ref key, key_ref value with
-        | Some key_id, Some value_id when key_id <> value_id ->
-            (match find key_id, find value_id with
-            | Some kd, Some vd when kd.value_type = Bytes32 && vd.value_type = Field -> ()
-            | _ -> fail insert_span "MIDNIGHT-REFERENCE" "Insert key must be Bytes<32> and value must be Field");
-            let sorted_args = List.sort compare e.arguments in
-            let sorted_expected = List.sort compare [key_id; value_id] in
-            if sorted_args <> sorted_expected || List.length e.arguments <> 2 then
-              fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order"
-        | _ -> fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order")
-      in
-      match e.effects with
-      | [Insert_disclosed { map; key; value; span = insert_span }] ->
-          check_field_insert map key value insert_span
-      | [Insert_disclosed { map; key; value; span = insert_span };
-         Exit_circuit { span = exit_span }] ->
-          check_span exit_span;
-          check_field_insert map key value insert_span
-      | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a standalone disclosed Field insert is admitted on Map<Bytes<32>, Field>") c.entries
+      if e.result_type = Unit then begin
+        let check_field_insert map key value insert_span =
+          check_span insert_span;
+          check_id insert_span map;
+          if map <> c.map then
+            fail insert_span "MAP-INPUT-LEDGER-TYPE" "Standalone disclosed insert must target the declared Map<Bytes<32>, Field> cell";
+          check_expr Bytes32 key;
+          check_expr Field value;
+          (match key_ref key, key_ref value with
+          | Some key_id, Some value_id when key_id <> value_id ->
+              (match find key_id, find value_id with
+              | Some kd, Some vd when kd.value_type = Bytes32 && vd.value_type = Field -> ()
+              | _ -> fail insert_span "MIDNIGHT-REFERENCE" "Insert key must be Bytes<32> and value must be Field");
+              let sorted_args = List.sort compare e.arguments in
+              let sorted_expected = List.sort compare [key_id; value_id] in
+              if sorted_args <> sorted_expected || List.length e.arguments <> 2 then
+                fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order"
+          | _ -> fail insert_span "MIDNIGHT-ARGUMENT" "Field insert entry takes exactly its Bytes<32> key and Field value in either order")
+        in
+        match e.effects with
+        | [Insert_disclosed { map; key; value; span = insert_span }] ->
+            check_field_insert map key value insert_span
+        | [Insert_disclosed { map; key; value; span = insert_span };
+           Exit_circuit { span = exit_span }] ->
+            check_span exit_span;
+            check_field_insert map key value insert_span
+        | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a standalone disclosed Field insert is admitted on Map<Bytes<32>, Field>"
+      end else if e.result_type = Field then begin
+        match e.effects with
+        | [Return_field { value = Map_read { map; key; span = read_span }; span = return_span }] ->
+          check_span return_span;
+          check_span read_span;
+          if map <> c.map then
+            fail return_span "MAP-INPUT-LEDGER-TYPE" "Field read must target the declared Map<Bytes<32>, Field> cell";
+          check_expr Field (Map_read { map; key; span = read_span });
+          (match key_ref key with Some k when e.arguments = [k] -> ()
+          | _ -> fail return_span "MIDNIGHT-ARGUMENT" "Field read entry accepts exactly its public key argument")
+        | [Insert_disclosed { map; key; value; span = insert_span };
+           Return_field { value = Map_read { map = read_map; key = read_key; span = read_span }; span = return_span }] ->
+          check_span insert_span;
+          check_span read_span;
+          check_span return_span;
+          check_id insert_span map;
+          check_id insert_span read_map;
+          if map <> c.map || read_map <> c.map then
+            fail insert_span "MAP-INPUT-LEDGER-TYPE" "Field insert and read must target the declared Map<Bytes<32>, Field> cell";
+          check_expr Bytes32 key;
+          check_expr Field value;
+          (match key_ref key, key_ref read_key, key_ref value with
+          | Some inserted_key, Some returned_key, Some value_id
+            when inserted_key = returned_key && e.arguments = [inserted_key; value_id] ->
+              (match find value_id with Some d when d.value_type = Field -> ()
+              | _ -> fail insert_span "MIDNIGHT-MAP-VALUE" "Inserted Field value must be a public Field argument")
+          | _ -> fail insert_span "MIDNIGHT-MAP-KEY" "Field insert and read entry arguments must be its public key and Field value");
+          check_expr Bytes32 read_key
+        | _ -> fail e.span "MIDNIGHT-OPERATIONS" "Only a Field map read, disclosed insert/read, or standalone disclosed insert is admitted on Map<Bytes<32>, Field>"
+      end else fail e.span "MIDNIGHT-RESULT" "Map<Bytes<32>, Field> entries return Unit or Field") c.entries
   else
   List.iter (fun (e : entry) ->
     check_span e.span;
@@ -423,6 +454,7 @@ let provenance (Checked c) =
           "sourceMap", id source_map; "targetMap", id target_map;
           "key", expr key; "amount", expr amount; "span", span s]
     | Return_uint64 {value; span=s} -> `Assoc ["kind", `String "return-uint64"; "value", expr value; "span", span s]
+    | Return_field {value; span=s} -> `Assoc ["kind", `String "return-field"; "value", expr value; "span", span s]
     | Exit_circuit {span=s} -> `Assoc ["kind", `String "exit-circuit"; "span", span s] in
   `Assoc ["format", `String map_type_format_id; "frontend", `String c.frontend;
     "contract", `String c.name; "target", `String (match c.target with Midnight_zkir_v1 -> "MIDNIGHT-ZKIR-V1" | Unsupported_target t -> t);

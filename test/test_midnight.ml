@@ -46616,6 +46616,170 @@ let test_midnight_standalone_map_insert_goldens_sync _ =
     ~zkir_golden:"zkir.update_registry.zkir.golden"
     ~bzkir_golden:"zkir.update_registry.bzkir.golden"
 
+(* Worker 1C: end-to-end CABOL -> Midnight IR -> Direct ZKIR v2/v3 + .bzkir
+   for a 3-entry Map<Bytes<32>, Field> contract. Entry 1 is standalone
+   disclosed insert (insert-unit), entry 2 is disclosed insert + same-key
+   read (insert-present-read), entry 3 is a present read returning Field
+   (present-read). All three circuits must be ir_source_ready with zero
+   blockers on v2 (minor 0 and 1) and v3, and the map-lookup evidence for
+   the two read circuits must carry keyFieldByteWidths [1; 31] and
+   valueFieldByteWidths [32]. *)
+let field_map_three_entry_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-FIELD-THREE-ENTRY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ENTRY-KEY OCTET-VECTOR LENGTH 32.
+    05  ENTRY-VAL USAGE DATA.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-REGISTRY USING ENTRY-KEY ENTRY-VAL.
+    MOVE ENTRY-VAL TO REGISTRY(ENTRY-KEY) WITH DISCLOSURE.
+    GOBACK.
+
+ENTRY-POINT INSERT-AND-READ-REGISTRY USING ENTRY-KEY ENTRY-VAL.
+    MOVE ENTRY-VAL TO REGISTRY(ENTRY-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ENTRY-KEY).
+
+ENTRY-POINT READ-REGISTRY USING ENTRY-KEY.
+    GOBACK RETURNING REGISTRY(ENTRY-KEY).
+
+END CONTRACT MAP-FIELD-THREE-ENTRY.
+|}
+
+let test_midnight_field_map_three_entry_end_to_end _ =
+  let program =
+    parse_source ~filename:"map_field_three_entry.cabol"
+      field_map_three_entry_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"field 3-entry lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  assert_equal ~msg:"field 3-entry has three circuits" 3
+    (List.length ir.Cabol_midnight.Midnight_ir.circuits);
+  (* Backend route: the official-direct ABI renders without diagnostics. *)
+  let _abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let check_official ~label ~ir_major ~ir_minor =
+    let official_text =
+      Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major ~ir_minor
+        ir
+    in
+    let json = Yojson.Safe.from_string official_text in
+    let circuits = json_list_field "circuits" json in
+    assert_equal ~msg:(label ^ ": three official-text circuits") 3
+      (List.length circuits);
+    List.iter
+      (fun row ->
+        let circuit =
+          match json_string_field_opt "compactName" row with
+          | Some name -> name
+          | None -> "<unknown>"
+        in
+        assert_equal
+          ~msg:(label ^ "/" ^ circuit ^ ": ir source ready")
+          true
+          (json_bool_field "officialIrSourceJsonCandidateReady" row);
+        assert_equal
+          ~msg:(label ^ "/" ^ circuit ^ ": no ir source blockers")
+          []
+          (json_list_field "officialIrSourceJsonCandidateBlockers" row))
+      circuits;
+    (* Map-lookup evidence: the two read circuits bind transcript reads
+       with exact Bytes<32> key and Field value widths. *)
+    assert_contains (label ^ ": key widths are Bytes<32> split")
+      {|"keyFieldByteWidths": [ 1, 31 ]|} official_text;
+    assert_contains (label ^ ": value widths are Field 32")
+      {|"valueFieldByteWidths": [ 32 ]|} official_text;
+    assert_not_contains
+      (label ^ ": Field value widths are not null")
+      {|"valueFieldByteWidths": null|} official_text;
+    (* Every ready candidate serializes through the .bzkir writer. *)
+    List.iter
+      (fun row ->
+        let circuit =
+          match json_string_field_opt "compactName" row with
+          | Some name -> name
+          | None -> "<unknown>"
+        in
+        let candidate =
+          match json_field "officialIrSourceJsonCandidate" row with
+          | `Assoc _ as candidate ->
+              Cabol_midnight.Midnight_ir.pp_json candidate
+          | `Null -> (
+              match json_field "officialIrSourceJsonCandidateText" row with
+              | `String text -> text
+              | _ ->
+                  assert_failure
+                    (label ^ "/" ^ circuit
+                   ^ ": candidate has neither JSON nor text"))
+          | _ ->
+              assert_failure
+                (label ^ "/" ^ circuit ^ ": candidate is not an object")
+        in
+        match Cabol_midnight.Zkir_binary_emit.serialize_json_text candidate
+        with
+        | Ok _ -> ()
+        | Error err ->
+            assert_failure
+              (label ^ "/" ^ circuit ^ ": candidate serializes: "
+              ^ Cabol_midnight.Zkir_binary_emit.error_to_string err))
+      circuits;
+    official_text
+  in
+  let _v2_minor1 = check_official ~label:"v2m1" ~ir_major:2 ~ir_minor:1 in
+  let _v2_minor0 = check_official ~label:"v2m0" ~ir_major:2 ~ir_minor:0 in
+  let official_v3 = check_official ~label:"v3m0" ~ir_major:3 ~ir_minor:0 in
+  assert_contains "v3 uses v3-generic envelope" "ir-source[v3-generic]"
+    official_v3;
+  assert_contains "v3 types inputs as BLS12-381 scalars" "Scalar<BLS12-381>"
+    official_v3;
+  (* v3 .bzkir header: the tagged envelope magic for ir-source[v3-generic]
+     (version u8 0) followed by the typed input/output legs. *)
+  let json_v3 = Yojson.Safe.from_string official_v3 in
+  let circuits_v3 = json_list_field "circuits" json_v3 in
+  List.iter
+    (fun row ->
+      let circuit =
+        match json_string_field_opt "compactName" row with
+        | Some name -> name
+        | None -> "<unknown>"
+      in
+      let candidate =
+        match json_field "officialIrSourceJsonCandidate" row with
+        | `Assoc _ as candidate ->
+            Cabol_midnight.Midnight_ir.pp_json candidate
+        | _ -> assert_failure (circuit ^ ": v3 candidate missing")
+      in
+      let bytes =
+        match Cabol_midnight.Zkir_binary_emit.serialize_json_text candidate
+        with
+        | Ok bytes -> bytes
+        | Error err ->
+            assert_failure
+              (circuit ^ ": v3 candidate serializes: "
+              ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+      in
+      assert_bool
+        (circuit ^ ": v3 bzkir carries ir-source[v3-generic] magic")
+        (let prefix = "midnight:ir-source[v3-generic]:" in
+         String.length bytes >= String.length prefix
+         && String.sub bytes 0 (String.length prefix) = prefix))
+    circuits_v3
+
 (* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
    M2a executor. The executor sources are materialized from the PINNED
    embedded strings (not the stale build/ copy the r7 driver reuses), with
@@ -76762,6 +76926,8 @@ let suite =
          >:: test_midnight_map_data_insert_field_widening;
          "standalone map insert goldens sync (N1)"
          >:: test_midnight_standalone_map_insert_goldens_sync;
+         "field map three-entry end-to-end v2+v3+bzkir (Worker 1C)"
+         >:: test_midnight_field_map_three_entry_end_to_end;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"

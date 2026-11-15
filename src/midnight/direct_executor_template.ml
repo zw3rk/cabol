@@ -385,7 +385,6 @@ let validate_inner ~map_audit ~map_rmw ~field_map_audit ~abi ~exec = try
         same (dtype s) active_map_compact;
         same (wt (ss "keyWire" s)) active_map_key;
         if op="query-map-read" then (
-          if field_map_audit then fail "Field map audit admits only standalone disclosed inserts";
           same (wt (ss "into" s)) active_map_value)
         else (
           same (wt (ss "valueWire" s)) active_map_value;

@@ -53,6 +53,26 @@ let raw_field_arg = row "PAYLOAD" "payload" [("compactType", `String "Field");
 let bytes32_arg = row "ACCOUNT-KEY" "account_key" [("compactType", `String "Bytes<32>");
   ("boundaryKind", `String "bytes"); ("storage", `String "linkage");
   ("exactByteLength", `Int 32); ("byteLengthPolicy", `String "exact")]
+let canonical_field_arg = row "PAYLOAD" "payload" [("compactType", `String "Field");
+  ("boundaryKind", `String "field"); ("storage", `String "linkage")]
+let abi_3way field_arg = `Assoc [("declarationAbi", `Assoc [
+  ("entries", `List [
+    row "UPDATE-REGISTRY" "update_registry"
+      [("publicArgs", `List [bytes32_arg; field_arg])];
+    row "INSERT-AND-READ-REGISTRY" "insert_and_read_registry"
+      [("publicArgs", `List [bytes32_arg; field_arg])];
+    row "READ-REGISTRY" "read_registry"
+      [("publicArgs", `List [bytes32_arg])]]);
+  ("storage", `List field_map_storage)])]
+let encode_3way field_arg entrypoint input =
+  encode_arguments ~abi:(abi_3way field_arg) ~entrypoint input
+let valid_3way field_arg entrypoint expected_name input expected =
+  match encode_3way field_arg entrypoint input with
+  | Ok (name, values) -> assert_equal expected_name name; assert_equal expected values
+  | Error _ -> assert_failure ("expected valid 3-entry arguments for " ^ entrypoint)
+let invalid_3way field_arg entrypoint input =
+  match encode_3way field_arg entrypoint input with
+  | Error {exit_code = 2; _} -> () | _ -> assert_failure ("expected 3-entry refusal for " ^ entrypoint)
 let encode args input = encode_arguments ~abi:(abi args) ~entrypoint:"post-message" input
 let encode_with_storage args storage input =
   encode_arguments ~abi:(abi_with_storage args storage) ~entrypoint:"update-registry" input
@@ -166,5 +186,48 @@ let () = run_test_tt_main ("typed bridge arguments" >::: [
        (field_map_storage @ [extra_ledger])
        (Text ["42"; "hex:" ^ key_hex]) with
      | Error {exit_code = 2; _} -> ()
-     | _ -> assert_failure "raw-data field admitted with a second ledger row"))
+     | _ -> assert_failure "raw-data field admitted with a second ledger row"));
+  "3-entry field map encodes update, insert-and-read and read with raw-data field" >:: (fun _ ->
+    let key_hex = String.make 64 '0' in
+    let key_json = hex key_hex in
+    List.iter (fun field_arg ->
+      valid_3way field_arg "update-registry" "update_registry"
+        (Text ["hex:" ^ key_hex; "42"]) [key_json; decimal "field" "42"];
+      valid_3way field_arg "insert-and-read-registry" "insert_and_read_registry"
+        (Text ["hex:" ^ key_hex; "43"]) [key_json; decimal "field" "43"];
+      valid_3way field_arg "read-registry" "read_registry"
+        (Text ["hex:" ^ key_hex]) [key_json];
+      valid_3way field_arg "update-registry" "update_registry"
+        (Json (`List [key_json; decimal "field" "7"])) [key_json; decimal "field" "7"];
+      valid_3way field_arg "insert-and-read-registry" "insert_and_read_registry"
+        (Json (`Assoc [("account_key", key_json); ("payload", decimal "field" "8")]))
+        [key_json; decimal "field" "8"];
+      valid_3way field_arg "read-registry" "read_registry"
+        (Json (`Assoc [("ACCOUNT-KEY", key_json)])) [key_json];
+      invalid_3way field_arg "update-registry" (Text ["hex:" ^ key_hex]);
+      invalid_3way field_arg "update-registry" (Text ["hex:" ^ key_hex; "42"; "extra"]);
+      invalid_3way field_arg "insert-and-read-registry" (Text ["hex:" ^ key_hex]);
+      invalid_3way field_arg "read-registry" (Text ["hex:" ^ key_hex; "42"]);
+      invalid_3way field_arg "read-registry" (Text ["hex:00"]);
+      invalid_3way field_arg "read-registry" (Text [Cabol_midnight.Field_policy.modulus]);
+      invalid_3way field_arg "update-registry"
+        (Text ["hex:" ^ key_hex; Cabol_midnight.Field_policy.modulus]);
+      invalid_3way field_arg "update-registry"
+        (Json (`Assoc [("unknown", key_json); ("payload", decimal "field" "1")]));
+      invalid_3way field_arg "missing" (Text ["hex:" ^ key_hex])
+    ) [raw_field_arg; canonical_field_arg]);
+  "3-entry field map encodes canonical field alongside raw-data linkage" >:: (fun _ ->
+    let key_hex = String.make 64 'a' in
+    let key_json = hex key_hex in
+    valid_3way canonical_field_arg "update-registry" "update_registry"
+      (Text ["hex:" ^ key_hex; Cabol_midnight.Field_policy.maximum_value])
+      [key_json; decimal "field" Cabol_midnight.Field_policy.maximum_value];
+    valid_3way raw_field_arg "update-registry" "update_registry"
+      (Text ["hex:" ^ key_hex; Cabol_midnight.Field_policy.maximum_value])
+      [key_json; decimal "field" Cabol_midnight.Field_policy.maximum_value];
+    invalid_3way canonical_field_arg "update-registry"
+      (Text ["hex:" ^ key_hex; Cabol_midnight.Field_policy.modulus]);
+    invalid_3way canonical_field_arg "read-registry" (Text []);
+    invalid_3way canonical_field_arg "read-registry"
+      (Json (`List [key_json; decimal "field" "1"])))
 ])

@@ -641,9 +641,277 @@ let test_uint64_multi_entry_combined () =
       files)
     [2; 3]
 
+let field_decls span =
+  let module I = Cabol_midnight.Map_input in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = { I.id = id 0; name = "REGISTRY"; value_type = I.Map_bytes32_field;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let key = { I.id = id 1; name = "KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let value = { I.id = id 2; name = "VALUE"; value_type = I.Field;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  (map, key, value)
+
+let test_field_present_read_insert_read_and_combined () =
+  let module I = Cabol_midnight.Map_input in
+  let span = { I.filename = "field-shapes.cabol"; line_start = 1; col_start = 0; line_end = 1; col_end = 10 } in
+  let (map, key, value) = field_decls span in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let read = I.Map_read { map = map.I.id; key = ref_ key; span } in
+  let store = { I.id = { I.frontend = "test"; ordinal = 3 }; name = "STORE-REGISTRY";
+    arguments = [key.I.id; value.I.id];
+    effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ value; span }];
+    result_type = I.Unit; span } in
+  let insert_and_read = { I.id = { I.frontend = "test"; ordinal = 4 }; name = "INSERT-AND-READ";
+    arguments = [key.I.id; value.I.id];
+    effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ value; span };
+      I.Return_field { value = read; span }];
+    result_type = I.Field; span } in
+  let read_entry = { I.id = { I.frontend = "test"; ordinal = 5 }; name = "READ-REGISTRY";
+    arguments = [key.I.id];
+    effects = [I.Return_field { value = read; span }];
+    result_type = I.Field; span } in
+  let contract_of decls entries = { I.frontend = "test"; name = "FIELD-SHAPES"; target = I.Midnight_zkir_v1;
+    map = map.I.id; additional_maps = []; declarations = decls;
+    entries; span } in
+  let check_shapes label decls entries expected =
+    match I.check (contract_of decls entries) with
+    | Error diagnostics -> fail (label ^ " rejected: " ^
+        String.concat "; " (List.map (fun d -> d.I.code) diagnostics))
+    | Ok input ->
+        let prepared = match Cabol_midnight.Product_service.prepare_map input with
+          | Ok prepared -> prepared
+          | Error diagnostics -> fail (label ^ " preparation failed: " ^
+              String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+        (match Cabol_midnight.Product_service.map_capability prepared with
+         | Some cap ->
+             check (member "id" cap = Some (`String "c1-map-bytes32-field-v1")) (label ^ ": capability id mismatch");
+             check (member "valueWidth" cap = Some (`Int 32)) (label ^ ": valueWidth must be 32");
+             let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+             let shapes = List.sort String.compare (List.filter_map (fun row ->
+               match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+             check (shapes = expected) (label ^ ": queryShapes mismatch: " ^ String.concat "," shapes)
+         | None -> fail (label ^ ": field capability missing"));
+        let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+        let cs = circuits exec in
+        check (List.length cs = List.length expected) (label ^ ": exec circuit count mismatch");
+        List.iter (fun circuit ->
+          match member "sourceName" circuit with
+          | Some (`String "READ-REGISTRY") | Some (`String "INSERT-AND-READ") ->
+              check (member "returnType" circuit = Some (`String "Field")) (label ^ ": Field returnType lost");
+              (match member "returnDescriptor" circuit with
+               | Some (`String _) -> ()
+               | _ -> fail (label ^ ": Field returnDescriptor missing"))
+          | _ ->
+              check (member "returnType" circuit = Some (`String "[]")) (label ^ ": Unit returnType lost")) cs in
+  check_shapes "field present-read" [map; key] [read_entry] ["present-read"];
+  check_shapes "field insert-present-read" [map; key; value] [insert_and_read] ["insert-present-read"];
+  check_shapes "field insert-unit" [map; key; value] [store] ["insert-unit"];
+  check_shapes "field combined" [map; key; value] [store; insert_and_read; read_entry]
+    ["insert-present-read"; "insert-unit"; "present-read"]
+
+let test_field_cabol_three_shapes_roundtrip () =
+  let parse source name =
+    match Cabol_parser.Parse.parse_string ~filename:(name ^ ".cabol") source with
+    | Error error -> fail (Cabol_parser.Parse.format_error error)
+    | Ok program -> Cabol_midnight.Midnight_ir.lower_program program in
+  let field_contract label source expected_entries =
+    let ir = parse source label in
+    match Cabol_midnight.Cabol_map_adapter.of_ir
+        ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+    | Cabol_midnight.Cabol_map_adapter.Checked checked ->
+        let contract = Cabol_midnight.Map_input.contract checked in
+        check (List.length contract.entries = List.length expected_entries)
+          (label ^ ": entry count mismatch");
+        List.iter (fun (name, result_type, ops) ->
+          let entry = List.find (fun (e : Cabol_midnight.Map_input.entry) -> e.name = name)
+            contract.entries in
+          check (entry.result_type = result_type) (label ^ " " ^ name ^ ": result type mismatch");
+          check (List.length entry.effects = ops) (label ^ " " ^ name ^ ": effect count mismatch"))
+          expected_entries;
+        checked
+    | Cabol_midnight.Cabol_map_adapter.Invalid diagnostics ->
+        fail (label ^ " rejected: " ^ String.concat "; "
+          (List.map (fun d -> d.Cabol_midnight.Map_input.code) diagnostics))
+    | Cabol_midnight.Cabol_map_adapter.Outside_subset -> fail (label ^ " fell outside map subset") in
+  let read_only = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-READ-ONLY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-READ-ONLY.
+|} in
+  let insert_and_read = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-INSERT-READ.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-INSERT-READ.
+|} in
+  let multi = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-MULTI.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+PROCEDURE DIVISION.
+ENTRY-POINT STORE-REGISTRY USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK.
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY PAYLOAD.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+ENTRY-POINT READ-REGISTRY USING ACCOUNT-KEY.
+    GOBACK RETURNING REGISTRY(ACCOUNT-KEY).
+END CONTRACT FIELD-MULTI.
+|} in
+  let via_move = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-MOVE-READ.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  RESULT USAGE DATA.
+PROCEDURE DIVISION.
+ENTRY-POINT READ-VIA-MOVE USING ACCOUNT-KEY.
+    MOVE REGISTRY(ACCOUNT-KEY) TO RESULT.
+    GOBACK RETURNING RESULT.
+END CONTRACT FIELD-MOVE-READ.
+|} in
+  let module I = Cabol_midnight.Map_input in
+  ignore (field_contract "field present-read" read_only
+    ["READ-REGISTRY", I.Field, 1]);
+  ignore (field_contract "field insert-present-read" insert_and_read
+    ["INSERT-AND-READ", I.Field, 2]);
+  ignore (field_contract "field multi" multi
+    ["STORE-REGISTRY", I.Unit, 2; "INSERT-AND-READ", I.Field, 2; "READ-REGISTRY", I.Field, 1]);
+  (* MOVE-to-local followed by GOBACK RETURNING the local stays outside the
+     subset, exactly like the C1 Map<Bytes<32>, Uint<64>> path. *)
+  (match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 (parse via_move "via-move") with
+  | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+  | _ -> fail "field MOVE-to-local read was admitted")
+
+let test_field_shape_rejections () =
+  let module I = Cabol_midnight.Map_input in
+  let span = { I.filename = "field-negative.cabol"; line_start = 1; col_start = 0; line_end = 1; col_end = 10 } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let field_map = { I.id = id 0; name = "REGISTRY"; value_type = I.Map_bytes32_field;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let uint_map = { I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let key = { I.id = id 1; name = "KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let key2 = { I.id = id 5; name = "OTHER-KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let field_value = { I.id = id 2; name = "VALUE"; value_type = I.Field;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let uint_value = { I.id = id 2; name = "VALUE"; value_type = I.Uint64;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let refuses label contract =
+    match I.check contract with
+    | Error _ -> ()
+    | Ok _ -> fail (label ^ " was admitted") in
+  (* Return_uint64 on a Map<Bytes<32>, Field> ledger. *)
+  refuses "Return_uint64 on Field ledger"
+    { I.frontend = "test"; name = "FIELD-U64"; target = I.Midnight_zkir_v1;
+      map = field_map.I.id; additional_maps = [];
+      declarations = [field_map; key; field_value];
+      entries = [{ I.id = id 3; name = "READ"; arguments = [key.I.id];
+        effects = [I.Return_uint64 { value = I.Map_read { map = field_map.I.id;
+          key = ref_ key; span }; span }];
+        result_type = I.Uint64; span }]; span };
+  (* Return_field on a Map<Bytes<32>, Uint<64>> ledger. *)
+  refuses "Return_field on Uint64 ledger"
+    { I.frontend = "test"; name = "UINT-FIELD"; target = I.Midnight_zkir_v1;
+      map = uint_map.I.id; additional_maps = [];
+      declarations = [uint_map; key; uint_value];
+      entries = [{ I.id = id 3; name = "READ"; arguments = [key.I.id];
+        effects = [I.Insert_disclosed { map = uint_map.I.id; key = ref_ key;
+          value = ref_ uint_value; span };
+          I.Return_field { value = I.Map_read { map = uint_map.I.id;
+            key = ref_ key; span }; span }];
+        result_type = I.Uint64; span }]; span };
+  (* insert-present-read with a mismatched read key. *)
+  refuses "Field insert-present-read with mismatched read key"
+    { I.frontend = "test"; name = "FIELD-MISMATCH"; target = I.Midnight_zkir_v1;
+      map = field_map.I.id; additional_maps = [];
+      declarations = [field_map; key; key2; field_value];
+      entries = [{ I.id = id 3; name = "INSERT-AND-READ";
+        arguments = [key.I.id; field_value.I.id; key2.I.id];
+        effects = [I.Insert_disclosed { map = field_map.I.id; key = ref_ key;
+          value = ref_ field_value; span };
+          I.Return_field { value = I.Map_read { map = field_map.I.id;
+            key = ref_ key2; span }; span }];
+        result_type = I.Field; span }]; span };
+  (* insert-present-read with reversed [Field; Bytes32] argument order. *)
+  refuses "Field insert-present-read with reversed argument order"
+    { I.frontend = "test"; name = "FIELD-REVERSED"; target = I.Midnight_zkir_v1;
+      map = field_map.I.id; additional_maps = [];
+      declarations = [field_map; key; field_value];
+      entries = [{ I.id = id 3; name = "INSERT-AND-READ";
+        arguments = [field_value.I.id; key.I.id];
+        effects = [I.Insert_disclosed { map = field_map.I.id; key = ref_ key;
+          value = ref_ field_value; span };
+          I.Return_field { value = I.Map_read { map = field_map.I.id;
+            key = ref_ key; span }; span }];
+        result_type = I.Field; span }]; span };
+  (* Checked arithmetic (read-modify-write) on a Map<Bytes<32>, Field> ledger. *)
+  refuses "Adjust_disclosed on Field ledger"
+    { I.frontend = "test"; name = "FIELD-RMW"; target = I.Midnight_zkir_v1;
+      map = field_map.I.id; additional_maps = [];
+      declarations = [field_map; key; field_value];
+      entries = [{ I.id = id 3; name = "CREDIT";
+        arguments = [key.I.id; field_value.I.id];
+        effects = [I.Adjust_disclosed { map = field_map.I.id; key = ref_ key;
+          amount = ref_ field_value; operation = I.Credit; span };
+          I.Return_field { value = I.Map_read { map = field_map.I.id;
+            key = ref_ key; span }; span }];
+        result_type = I.Field; span }]; span }
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_uint64_multi_entry_combined ();
+  test_field_present_read_insert_read_and_combined ();
+  test_field_cabol_three_shapes_roundtrip ();
+  test_field_shape_rejections ();
   test_authentic_cabol_roundtrip ();
   test_invalid_nested_expression_span_is_reported ();
   test_refuses_discarded_legacy_metadata ();

@@ -12055,8 +12055,14 @@ let map_lookup_static_blockers circuit instruction =
            @ (if transcript_eligible then []
               else [ map_lookup_transcript_unbound_blocker ])))
 
+(* Lane M2b/E3 amendment (2026-11-15, Worker 1C): evidence widths use the
+   identity width path so Map<Bytes<32>, Field> lookups report
+   valueFieldByteWidths [32] instead of null. field_byte_widths_for_identity_type
+   is an exact superset of field_byte_widths_for_type (the only delta is
+   Some "Field" -> Ok [32]), so key/value/returning width checks for all
+   existing callers are preserved while Field evidence becomes exact. *)
 let field_widths_json typ =
-  match field_byte_widths_for_type typ with
+  match field_byte_widths_for_identity_type typ with
   | Ok widths -> json_int_list widths
   | Error _ -> `Null
 

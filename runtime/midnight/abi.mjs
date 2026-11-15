@@ -86,7 +86,7 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
   if (hasFieldMap && mapCapability !== undefined && mapCapability !== null) {
     if (mapCapability.id !== 'c1-map-bytes32-field-v1' ||
         !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0 ||
-        !mapCapability.circuits.every((c) => c?.queryShape === 'insert-unit')) {
+        !mapCapability.circuits.every((c) => ['insert-unit', 'present-read', 'insert-present-read'].includes(c?.queryShape))) {
       fail('Map shape is outside the enrolled subset');
     }
   }
@@ -105,6 +105,9 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
   }
   const isRawDataField = (row) => row?.compactType === 'Field' &&
     (row.fieldPayloadKind === 'raw-data' || row.usage === 'DATA');
+  if (storage.some((row) => row?.storage !== 'linkage' && !isMapStorageRow(row) && isRawDataField(row))) {
+    fail('Raw data fields are unsupported');
+  }
   if (!hasFieldMap) {
     if (storage.some((row) => !isMapStorageRow(row) && isRawDataField(row))) {
       fail('Raw data fields are unsupported');
