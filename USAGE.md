@@ -330,7 +330,12 @@ name the route; all refusals are located `file:line:col` diagnostics):
   structural honour `ledger-context` off exactly as the general route
   does (raw projection, tag-only purpose gate, no spent-reference
   check; the datum, redeemer, parameters and the program's own
-  `REQUIRE` checks always stay). Every other off class still refuses
+  `REQUIRE` checks always stay) — except the core `IF` and enrolled
+  `REQUIRE` shapes, which have no projected lowering and refuse with
+  located `[ABAS-CHECK-ROUTE] route core refuses unchecked check
+  classes: ledger-context ...` instead of compiling (never the
+  misleading `E2401`/`CTX-CORE` of routes that never owned those
+  bodies). Every other off class still refuses
   on those routes, naming only the unhonoured classes
   (`[ABAS-CHECK-ROUTE] route ...`, located).
   Pure, value, datum, validity-end, rewarding,

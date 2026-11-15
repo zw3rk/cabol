@@ -506,6 +506,17 @@ diagnostics.
   and `test/family` green; q2 matrices show check==compile on every
   in-scope cell; the q4 sweep shows 0 BASE-ok -> HEAD-fail outside the
   twinned factory-owned stems.
+  **Lane l98 follow-up (2026-11-15, Fable r3 N2/N5):** the ruling-18
+  spent-TxOutRef check now covers every forward Spending arm; measured
+  ON deltas, default / -O1 (accept cell fees,
+  `T/l98-adabasic/probe/n2-{pre,post}.json`): structural accept
+  +3389.73/+9448.77, deadline +3463.89/+9492.77, shared signer-present
+  +3412.97/+9448.77, shared valid-from +3463.89/+9492.77, FC05 Cancel
+  +3345.73/+9448.77, FC05 Claim +2880.05/+9492.77, FC06 Refund
+  +3450.03/+9492.77, core IF +3389.74/+9492.77. The FC05 Claim plan
+  replaces the stale combo pin: ON 32754.93 / 68057.32, OFF 28154.91 /
+  57641.68 at lane-96 HEAD (OFF unchanged by lane l98; the N2 fused
+  check raised the ON figure to 35634.98 / 77550.09).
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
