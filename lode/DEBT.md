@@ -1149,6 +1149,22 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    `lode/STATE.md` therefore scope the check==compile guarantee to the
    factory-hint and row-5 shapes.
 
+### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
+
+Found by the same probe as lane 96 r4 item 3 (which fixed the
+structural `Signer_key` arm, `9d8149077`, and confirmed the count arm
+already rejects): the structural Validity arm
+(`adabasic_canonical_cli.ml` `Ok (`Validity deadline)` arm) and, by
+code reading, the structural Accept arm never record a
+`with_spent_ref_checked` intent, so a deadline twin accepts all six
+malformed-TxOutRef contexts at default (evidence:
+`T/l96-adabasic/r4/gapsurvey.py` — deadline row all-`accept`, count
+row all-named-reject; the accept arm is unprobed). Same
+`Fragment.with_spent_ref_checked` wrap as item 3 applies, measured the
+same way; the r4 order scoped item 3 to the signer twin, so this is
+left for the controller to scope (fee impact lands on the deadline
+row, which is outside the r4 cap row list).
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions

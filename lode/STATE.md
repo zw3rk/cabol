@@ -215,6 +215,17 @@ splits outside the hint/row-5 shapes are listed in
 DEBT-ABAS-LD-A2-RESIDUAL. Full `test/adabasic` (95 runners) and
 `test/family` green; q4 sweep 268 byte-identical, 0 BASE-ok ->
 HEAD-fail.
+Lane l96 r4 (2026-11-14, branch `family/adabasic-parity-flip-20261114`):
+ledger-context opt-out honoured on structural/core/context/parameterized
+routes (item 1); spent-ref check nested then fused into the gate walk on
+the flat context route (item 2, paid twin default 28740.02 -> 27477.40);
+spent-ref check added on the structural signer route (item 3, signer
+twin default 10877.86 -> 14267.60, all six malformed-ref contexts now
+named-reject); cap table per row (OFF <= old, ON = old + measured cost;
+count -O1 under old even checks-on). Final examples sweep (186 tracked
+`.abas`, HEAD vs main): 122 byte-identical, 63 fail-identical on both,
+1 intended diff (FC01 `refund.abas`, the signer route). Sibling gap
+(deadline/accept arms skip the ref check) in DEBT-ABAS-SPENT-SIBLING.
 
 ### 2026-08-21/22 — adversarial-review fix wave (branch `fix/adv0821`)
 
