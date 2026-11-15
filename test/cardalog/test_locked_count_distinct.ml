@@ -1076,6 +1076,20 @@ let r6_dup_rej2 =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output_value(_, _, _, _), N), N >= 2.\n")
 
+(* Lane 94 r7 ("Every output counts", kept cells; also the lane-97
+   lockedmod confirm: HEAD sums every output, identical or not — main's
+   cons_value dedups sums by integer VALUE, so [5,5] totals 5 there).
+   Exact bounds discriminate: old collapse gives count 1 / sum 5. *)
+let r7_count_identical_exact2 =
+  probe_module "r7_count_identical_exact2"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      count(tx_output(_, _), N), N >= 2, N <= 2.\n")
+
+let r7_sum_identical_exact10 =
+  probe_module "r7_sum_identical_exact10"
+    ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
+      sum(tx_output(_, A), A, N), N >= 10, N <= 10.\n")
+
 (* N6: `Constr 0 [I 5]` as a pubkey credential faults on HEAD (fail-closed)
    where BASE skips the row. Ledger-unreachable shape; pinned as Reject. *)
 let r6_malcred_count =
@@ -1405,5 +1419,9 @@ let () =
                run_cell_raw "r6_dup-exact1" r6_dup_exact1 ctx_r6_dup2 Reject);
              ("r6/dup/rej2") >:: (fun _ ->
                run_cell_raw "r6_dup-rej2" r6_dup_rej2 ctx_r6_dup2 Accept);
+             ("r7/count-identical/exact2") >:: (fun _ ->
+               run_cell_raw "r7_count-identical-exact2" r7_count_identical_exact2 ctx_duplicate Accept);
+             ("r7/sum-identical/exact10") >:: (fun _ ->
+               run_cell_raw "r7_sum-identical-exact10" r7_sum_identical_exact10 ctx_duplicate Accept);
              ("r6/malcred/count") >:: (fun _ ->
                run_cell_raw "r6_malcred-count" r6_malcred_count ctx_r6_malcred Reject); ]))
