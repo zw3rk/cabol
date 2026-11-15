@@ -163,7 +163,13 @@
   `raw-data`. `c1-map-bytes32-uint64-v1` additionally admits the standalone
   disclosed insert (`queryShape: "insert-unit"`, `MAP-INSERT-ABI` /
   `update_balance`, return `[]`) alongside `"present-read"` and
-  `"insert-present-read"`. The 4 sibling frontends
+  `"insert-present-read"`, including multi-entry contracts combining all three
+  shapes on one cell. Both map capabilities are supported standalone and
+  multi-entry across all five frontends for ZKIR v2 and ZKIR v3; the product
+  CLI hardens the `Map<Bytes<32>, Field>` storage-row invariant
+  (`Midnight_product_values.encode_arguments`) and the JS runtime checks the
+  enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
+  compilation covering both capabilities end to end. The 4 sibling frontends
   (`AdaBasic`, `PasCard`, `Karda`, `CardaLog`) and `Frontend_cli` now have
   ZKIR v3 (`--ir-major 3` / `~ir_major:3`) test coverage under
   `test/midnight_family/`.

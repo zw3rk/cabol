@@ -109,6 +109,34 @@ ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
 END CONTRACT MAP-INSERT-ABI.
 |}
 
+(* C1 multi-entry: standalone disclosed insert (insert-unit), disclosed
+   insert followed by a same-key read (insert-present-read) and a bare
+   present read on the same single Map<Bytes<32>, Uint<64>> cell. *)
+let map_multi_entry = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-MULTI-ENTRY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK.
+ENTRY-POINT INSERT-AND-READ USING ACCOUNT-KEY NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+ENTRY-POINT READ-BALANCE USING ACCOUNT-KEY.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+END CONTRACT MAP-MULTI-ENTRY.
+|}
+
 let map_insert_twice = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. MAP-INSERT-TWICE.
@@ -527,6 +555,22 @@ ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY DELTA-AMOUNT.
 END CONTRACT MAP-RMW-AND-INSERT-UNIT.
 |} in
             assert_refused map_rmw_and_insert_unit));
+    "multi-entry C1 combines insert-unit, insert-present-read, and present-read on one cell" >:: (fun _ ->
+        List.iter
+          (fun value -> with_map_flag value (fun () -> assert_refused map_multi_entry))
+          [ ""; "0"; "yes"; "2"; "true" ];
+        with_map_flag "1" (fun () ->
+            assert_admitted map_multi_entry;
+            let _, abi, exec = lower_abi_exec map_multi_entry in
+            (match policy_result abi exec with
+            | Ok (_, Some cap) ->
+                let open Yojson.Safe.Util in
+                assert_equal (`String "c1-map-bytes32-uint64-v1") (member "id" cap);
+                let rows = member "circuits" cap |> to_list in
+                assert_equal 3 (List.length rows);
+                assert_equal [ "insert-unit"; "insert-present-read"; "present-read" ]
+                  (List.map (fun r -> member "queryShape" r |> to_string) rows)
+            | _ -> assert_failure "multi-entry capability missing")));
     "raw-data field map admits with flag 1 and double-insert refuses" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_raw_data))
@@ -989,5 +1033,24 @@ END CONTRACT MAP-RMW-AND-INSERT-UNIT.
             | Ok _ -> assert_failure "conflicting metadata admitted"
             | Error _ -> ())));
   ]
+
+(* Deterministic defaults: clear ambient CABOL_MIDNIGHT_* admission and
+   era/profile overrides so running this exe directly from a shell where
+   e.g. CABOL_MIDNIGHT_MAP_READS=1 was exported still passes the
+   "default off" tests without needing env -i. with_map_flag restores
+   per-test values around each case. *)
+let () =
+  List.iter
+    (fun key -> try Unix.putenv key "" with _ -> ())
+    [
+      "CABOL_MIDNIGHT_MAP_READS";
+      "CABOL_MIDNIGHT_IR_MAJOR";
+      "CABOL_MIDNIGHT_IR_MAJOR_VERSION";
+      "CABOL_MIDNIGHT_IR_MINOR";
+      "CABOL_MIDNIGHT_ZKIR_VERSION";
+      "CABOL_MIDNIGHT_ZKIR_VERSION_OVERRIDE";
+      "CABOL_MIDNIGHT_LEDGER_VERSION";
+      "CABOL_MIDNIGHT_LEDGER_VERSION_OVERRIDE";
+    ]
 
 let () = run_test_tt_main tests

@@ -210,7 +210,13 @@ enrollment (`c1-bytes32-field-v1`), product CLI runtime argument encoding
 via the sanitized scalar. `c1-map-bytes32-uint64-v1` additionally admits the
 standalone disclosed insert (`queryShape: "insert-unit"`, `MAP-INSERT-ABI` /
 `update_balance`, return `[]`) alongside `"present-read"` and
-`"insert-present-read"`.
+`"insert-present-read"`, including multi-entry contracts combining all three
+shapes on one cell. Both map capabilities are supported standalone and
+multi-entry across all five frontends for ZKIR v2 and ZKIR v3; the product
+CLI hardens the `Map<Bytes<32>, Field>` storage-row invariant
+(`Midnight_product_values.encode_arguments`) and the JS runtime checks the
+enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
+compilation covering both capabilities end to end.
 Still open in §1: in the Rust proof adapter under
 `src/midnight_audit/proof_adapter/src/`, `enrolled_map_boundaries()`
 (`map_registry.rs`) enrolls four boundaries — `MAP-READ-JS`

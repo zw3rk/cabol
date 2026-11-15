@@ -121,6 +121,15 @@ test('c1-map-bytes32-field-v1 update_registry admits Field args, calls and reads
   });
   assert.equal(result.ledger[0].compactName, 'registry');
   assert.deepEqual(result.ledger[0].value, ledgerValue);
+  const rangedFieldAbi = structuredClone(abiJson);
+  rangedFieldAbi.declarationAbi.storage
+    .find((row) => row.compactType === 'Map<Bytes<32>, Field>')
+    .mapBoundary.value.fieldRangePolicy = 'range';
+  await assert.rejects(loadAbi({ abi: rangedFieldAbi, env: mapEnv, mapCapability: capability }),
+    /Unsupported map value boundary/);
+  const mismatchedCapability = { ...capability, id: 'c1-map-bytes32-uint64-v1' };
+  await assert.rejects(loadAbi({ abi: abiJson, env: mapEnv, mapCapability: mismatchedCapability }),
+    /Map shape is outside the enrolled subset/);
   const standaloneRawFieldAbi = fixture([{
     sourceName: 'POST-RAW',
     compactName: 'post_raw',
@@ -172,4 +181,56 @@ test('c1-map-bytes32-uint64-v1 insert-unit update_balance calls unit and reads u
   });
   assert.equal(result.ledger[0].compactName, 'balances');
   assert.deepEqual(result.ledger[0].value, ledgerValue);
+});
+
+test('c1-map-bytes32-uint64-v1 multi-entry admits insert-unit, insert-present-read and present-read on one cell', async () => {
+  const { abiJson: insertAbi, execJson: insertExec } = await mapBundle('map_insert_abi');
+  const readExec = JSON.parse(await readFile(
+    new URL(`../../../test/golden/midnight/map_read_js/contract.midnight-exec.json.golden`, import.meta.url), 'utf8'));
+  const abiJson = structuredClone(insertAbi);
+  const [keyArg, valueArg] = abiJson.declarationAbi.entries[0].publicArgs;
+  const uintReturn = {
+    returnExactByteLength: null, returnBoundaryKind: 'uint', returnByteLengthPolicy: null,
+    returnMinimumInteger: 0, returnFieldPayloadRequired: false,
+    returnVectorElementType: null, returnVectorElementKind: null,
+  };
+  abiJson.declarationAbi.entries.push(
+    { sourceName: 'INSERT-AND-READ', compactName: 'insert_and_read', returnType: 'Uint<64>',
+      ...uintReturn, publicArgs: [structuredClone(keyArg), structuredClone(valueArg)] },
+    { sourceName: 'READ-BALANCE', compactName: 'read_balance', returnType: 'Uint<64>',
+      ...uintReturn, publicArgs: [structuredClone(keyArg)] },
+  );
+  const execJson = structuredClone(insertExec);
+  execJson.circuits.push(...structuredClone(readExec.circuits));
+  const capability = deriveMapCapability({ abi: abiJson, exec: execJson });
+  assert.equal(capability.id, MAP_CAPABILITY_ID);
+  assert.deepEqual(capability.circuits, [
+    { compactName: 'update_balance', queryShape: 'insert-unit' },
+    { compactName: 'insert_and_read', queryShape: 'insert-present-read' },
+    { compactName: 'read_balance', queryShape: 'present-read' },
+  ]);
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: { mapCapability: capability }, capability }));
+  const abi = await loadAbi({ abi: abiJson, env: mapEnv, mapCapability: capability });
+  assert.equal(resolveEntry({ abi, name: 'UPDATE-BALANCE' }).compactName, 'update_balance');
+  assert.equal(resolveEntry({ abi, name: 'INSERT-AND-READ' }).compactName, 'insert_and_read');
+  assert.equal(resolveEntry({ abi, name: 'READ-BALANCE' }).compactName, 'read_balance');
+  const loaded = { abi, circuits: [
+    { compactName: 'update_balance', class: 'provable' },
+    { compactName: 'insert_and_read', class: 'provable' },
+    { compactName: 'read_balance', class: 'provable' },
+  ] };
+  const keyHex = 'cd'.repeat(32);
+  const keyBytes = Uint8Array.from(Buffer.from(keyHex, 'hex'));
+  const update = checkedCall({ loaded, entrypoint: 'update_balance',
+    arguments: [{ kind: 'bytes', hex: keyHex }, { kind: 'uint', decimal: '17' }] });
+  assert.equal(update.entry.compactName, 'update_balance');
+  assert.deepEqual(update.args, [keyBytes, 17n]);
+  const insertAndRead = checkedCall({ loaded, entrypoint: 'insert_and_read',
+    arguments: [{ kind: 'bytes', hex: keyHex }, { kind: 'uint', decimal: '18' }] });
+  assert.equal(insertAndRead.entry.compactName, 'insert_and_read');
+  assert.deepEqual(insertAndRead.args, [keyBytes, 18n]);
+  const readBalance = checkedCall({ loaded, entrypoint: 'read_balance',
+    arguments: [{ kind: 'bytes', hex: keyHex }] });
+  assert.equal(readBalance.entry.compactName, 'read_balance');
+  assert.deepEqual(readBalance.args, [keyBytes]);
 });

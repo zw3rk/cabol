@@ -96,7 +96,34 @@ let has_field_map abi =
       List.filter (fun row -> get "storage" row = `String "ledger") storage
     in
     match ledger_rows with
-    | [ row ] -> get "compactType" row = `String "Map<Bytes<32>, Field>"
+    | [ row ] ->
+        get "compactType" row = `String "Map<Bytes<32>, Field>"
+        && get "storage" row = `String "ledger"
+        && get "boundaryKind" row = `String "map"
+        && get "occursCount" row = `Null
+        && (let map_of = get "mapOf" row in
+            get "key_type" map_of = `String "BYTESTRING"
+            && get "value_type" map_of = `String "DATA")
+        && (let boundary = get "mapBoundary" row in
+            let key = get "key" boundary in
+            get "mapType" key = `String "BYTESTRING"
+            && get "compactType" key = `String "Bytes<32>"
+            && get "exactByteLength" key = `Int 32
+            && get "boundaryKind" key = `String "bytes"
+            && get "byteLengthPolicy" key = `String "exact"
+            && (let value = get "value" boundary in
+                get "mapType" value = `String "DATA"
+                && get "compactType" value = `String "Field"
+                && get "boundaryKind" value = `String "field"
+                && get "exactByteLength" value = `Null
+                && get "byteLengthPolicy" value = `Null
+                && get "minimumInteger" value = `Null
+                && get "fieldPayloadKind" value = `String "raw-data"
+                && get "fieldPayloadShape" value = `String "non-empty-data-payload"
+                && get "fieldRangePolicy" value = `Null
+                && get "fieldMinimumInteger" value = `Null
+                && get "fieldMaximumInteger" value = `Null
+                && get "fieldModulus" value = `Null))
     | _ -> false
   with Invalid -> false
 let is_raw_field_linkage row =

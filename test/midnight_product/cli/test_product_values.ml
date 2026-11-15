@@ -17,9 +17,35 @@ let abi args = `Assoc [("declarationAbi", `Assoc [("entries", `List [
 let abi_with_storage args storage = `Assoc [("declarationAbi", `Assoc [
   ("entries", `List [row "UPDATE-REGISTRY" "update_registry" [("publicArgs", `List args)]]);
   ("storage", `List storage)])]
+let field_map_key_boundary = `Assoc [
+  ("mapType", `String "BYTESTRING"); ("compactType", `String "Bytes<32>");
+  ("exactByteLength", `Int 32); ("boundaryKind", `String "bytes");
+  ("byteLengthPolicy", `String "exact")]
+let field_map_value_boundary = `Assoc [
+  ("mapType", `String "DATA"); ("compactType", `String "Field");
+  ("exactByteLength", `Null); ("boundaryKind", `String "field");
+  ("byteLengthPolicy", `Null); ("minimumInteger", `Null);
+  ("fieldPayloadKind", `String "raw-data");
+  ("fieldPayloadShape", `String "non-empty-data-payload");
+  ("fieldRangePolicy", `Null); ("fieldMinimumInteger", `Null);
+  ("fieldMaximumInteger", `Null); ("fieldModulus", `Null)]
 let field_map_storage = [
   row "REGISTRY" "registry" [("compactType", `String "Map<Bytes<32>, Field>");
-    ("storage", `String "ledger")]]
+    ("storage", `String "ledger"); ("boundaryKind", `String "map");
+    ("occursCount", `Null);
+    ("mapOf", `Assoc [("key_type", `String "BYTESTRING");
+      ("value_type", `String "DATA")]);
+    ("mapBoundary", `Assoc [("key", field_map_key_boundary);
+      ("value", field_map_value_boundary)])]]
+let assoc_set key value = function
+  | `Assoc fields ->
+      `Assoc (List.map (fun (k, v) -> if k = key then (k, value) else (k, v)) fields)
+  | _ -> assert_failure "expected assoc row"
+let field_map_row_with key value =
+  match field_map_storage with
+  | [`Assoc fields] ->
+      `Assoc (List.map (fun (k, v) -> if k = key then (k, value) else (k, v)) fields)
+  | _ -> assert_failure "field map storage shape"
 let raw_field_arg = row "PAYLOAD" "payload" [("compactType", `String "Field");
   ("boundaryKind", `String "field"); ("storage", `String "linkage");
   ("fieldPayloadKind", `String "raw-data");
@@ -103,5 +129,42 @@ let () = run_test_tt_main ("typed bridge arguments" >::: [
     (match encode_with_storage [ranged; bytes32_arg] field_map_storage
       (Text ["42"; "hex:" ^ key_hex]) with
     | Error {exit_code = 2; _} -> ()
-    | _ -> assert_failure "ranged raw-data field admitted"))
+    | _ -> assert_failure "ranged raw-data field admitted");
+    (let bad_map_of = field_map_row_with "mapOf"
+       (`Assoc [("key_type", `String "BYTESTRING");
+         ("value_type", `String "INTEGER")]) in
+     match encode_with_storage [raw_field_arg; bytes32_arg] [bad_map_of]
+       (Text ["42"; "hex:" ^ key_hex]) with
+     | Error {exit_code = 2; _} -> ()
+     | _ -> assert_failure "INTEGER mapOf admitted for field map");
+    (let bad_key = assoc_set "exactByteLength" (`Int 16) field_map_key_boundary in
+     let bad_row = field_map_row_with "mapBoundary"
+       (`Assoc [("key", bad_key); ("value", field_map_value_boundary)]) in
+     match encode_with_storage [raw_field_arg; bytes32_arg] [bad_row]
+       (Text ["42"; "hex:" ^ key_hex]) with
+     | Error {exit_code = 2; _} -> ()
+     | _ -> assert_failure "16-byte map key admitted for field map");
+    (let bad_value = assoc_set "fieldPayloadKind"
+       (`String "bounded-integer") field_map_value_boundary in
+     let bad_row = field_map_row_with "mapBoundary"
+       (`Assoc [("key", field_map_key_boundary); ("value", bad_value)]) in
+     match encode_with_storage [raw_field_arg; bytes32_arg] [bad_row]
+       (Text ["42"; "hex:" ^ key_hex]) with
+     | Error {exit_code = 2; _} -> ()
+     | _ -> assert_failure "bounded-integer field payload admitted for field map");
+    (let bad_value = assoc_set "fieldRangePolicy"
+       (`String "range") field_map_value_boundary in
+     let bad_row = field_map_row_with "mapBoundary"
+       (`Assoc [("key", field_map_key_boundary); ("value", bad_value)]) in
+     match encode_with_storage [raw_field_arg; bytes32_arg] [bad_row]
+       (Text ["42"; "hex:" ^ key_hex]) with
+     | Error {exit_code = 2; _} -> ()
+     | _ -> assert_failure "ranged field value admitted for field map");
+    (let extra_ledger = row "EXTRA" "extra" [("compactType", `String "Uint<64>");
+       ("storage", `String "ledger"); ("boundaryKind", `String "uint")] in
+     match encode_with_storage [raw_field_arg; bytes32_arg]
+       (field_map_storage @ [extra_ledger])
+       (Text ["42"; "hex:" ^ key_hex]) with
+     | Error {exit_code = 2; _} -> ()
+     | _ -> assert_failure "raw-data field admitted with a second ledger row"))
 ])

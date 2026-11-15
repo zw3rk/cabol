@@ -83,6 +83,13 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
     }
   }
   const hasFieldMap = mapRows.length === 1 && mapRows[0]?.compactType === 'Map<Bytes<32>, Field>';
+  if (hasFieldMap && mapCapability !== undefined && mapCapability !== null) {
+    if (mapCapability.id !== 'c1-map-bytes32-field-v1' ||
+        !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0 ||
+        !mapCapability.circuits.every((c) => c?.queryShape === 'insert-unit')) {
+      fail('Map shape is outside the enrolled subset');
+    }
+  }
   const isRawDataField = (row) => row?.compactType === 'Field' &&
     (row.fieldPayloadKind === 'raw-data' || row.usage === 'DATA');
   if (!hasFieldMap) {
