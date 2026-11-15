@@ -1879,8 +1879,8 @@
   [
    "source-049",
    "examples/family/contracts/FC01-vesting/karda/refund.karda",
-   768,
-   "0a5fefb081f456797cde5c16746374e026e2860ef200cb989b76f1327a0f5a97",
+   1303,
+   "c3e2dfee0b41c7225a4fc9bb32403520294df70c21cc0399e147417ebe2c0a81",
    "frontend",
    "FC01",
    [
@@ -2726,8 +2726,8 @@
   [
    "source-096",
    "examples/karda/legacy/array_showcase.karda",
-   1462,
-   "d204a60b49feae59242a7ac5ec47130dd183c0b9388af40c787842e8c9bbede7",
+   1626,
+   "be30f1c0f3f598d822ea29691e62f6348c0abc27bc6f57b578d79c948b5f5a54",
    "showcase",
    null,
    [],
@@ -2742,8 +2742,8 @@
   [
    "source-097",
    "examples/karda/legacy/vault_fixture_residual.karda",
-   886,
-   "fc7b4e1159ea0c3478574476ac4503b669dc898bfb669f0c40efa2273eae4d09",
+   1050,
+   "9eb51a54b48ce1450bb4e9193d1df2df4b0733dd41822586783848e9e017c375",
    "showcase",
    null,
    [],
@@ -2758,8 +2758,8 @@
   [
    "source-098",
    "examples/karda/legacy/vault_s3_residual_sc.karda",
-   1239,
-   "36f2316dac433717c5c2a16698da8386eb0f8fdc523c9bb7b77621733fe20c49",
+   1403,
+   "0c98402cdb4fc65016b67fc4c34d0259d2113b903e0430dce4e1c9942e5fecfd",
    "showcase",
    null,
    [],
@@ -2774,8 +2774,8 @@
   [
    "source-099",
    "examples/karda/legacy/vector_paid_to.karda",
-   872,
-   "849aea9c2b637098d52e4873b92cbf725876f46590bf84eba3cafaeb85f1e83a",
+   1036,
+   "308b8d4e77e932341c25a444556deee9914c02c425d4a4ad055b4a1bd745f6e2",
    "showcase",
    null,
    [],
@@ -2790,8 +2790,8 @@
   [
    "source-100",
    "examples/karda/shared_paid_to.karda",
-   952,
-   "ef186a10726252363e891f2ac20eaa24b2b0cd8fed3195b6c7d2ce710fec9ec7",
+   1116,
+   "c2d75a7f2ae0b586ccfb452be1425e82e805a2b159a400cf0401641f572d93d0",
    "frontend",
    null,
    [],
@@ -2822,8 +2822,8 @@
   [
    "source-102",
    "examples/karda/shared_signer_count.karda",
-   1185,
-   "87becf0fdc15269b9c0f700e4ed72b1aa7120ab65a7495a86e99915e1ba98a9f",
+   1349,
+   "311a339a4f456764d65ed6a8da591304cafb2c57c248c4ee099f0cbffc122ce5",
    "frontend",
    null,
    [],
