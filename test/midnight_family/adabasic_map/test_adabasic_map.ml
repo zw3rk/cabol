@@ -969,7 +969,127 @@ let test_field_store_negative _ =
   assert_bool "Field wrong value refused"
     (has_code "ABAS-MAP-TYPE" (check_error ~filename:"field_store.abas" wrong_value))
 
+
+let uint64_standalone_source = {|CONTRACT BalanceMap
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR UpdateBalance
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewBalance AS UINT64
+    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_uint64_standalone_insert _ =
+  let checked = check_ok ~filename:"update_balance.abas" uint64_standalone_source in
+  let entry = find_entry checked "UpdateBalance" in
+  assert_equal M.Unit entry.M.result_type;
+  (match entry.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> assert_failure "Uint64 standalone insert did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match PS.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics ->
+          assert_failure ("Uint64 standalone preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+            String.concat "; " (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+    (match PS.map_capability prepared with
+     | Some cap ->
+         assert_equal ~msg:("Uint64 capability ir_major=" ^ string_of_int ir_major)
+           (Some (`String "c1-map-bytes32-uint64-v1")) (member "id" cap);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         assert_equal ~msg:("Uint64 capability circuits ir_major=" ^ string_of_int ir_major)
+           1 (List.length rows);
+         assert_equal ~msg:("Uint64 queryShape ir_major=" ^ string_of_int ir_major)
+           (Some (`String "insert-unit")) (member "queryShape" (List.hd rows))
+     | None -> assert_failure "Uint64 standalone route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (PS.ir prepared) in
+    let cs = circuits exec in
+    assert_equal ~msg:"Uint64 standalone exec single circuit" 1 (List.length cs);
+    assert_equal ~msg:("Uint64 returnType ir_major=" ^ string_of_int ir_major)
+      (Some (`String "[]")) (member "returnType" (List.hd cs));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (PS.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_bool ("Uint64 zkir circuits ir_major=" ^ string_of_int ir_major) (rows <> []);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_bool ("Uint64 zkir candidates ir_major=" ^ string_of_int ir_major) (candidates <> []);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_equal ~msg:("Uint64 zkir major ir_major=" ^ string_of_int ir_major)
+             (Some (`Int ir_major)) (List.assoc_opt "major" fields)
+       | _ -> assert_failure "Uint64 zkir version envelope");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_bool "Uint64 zkir impact"
+              (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major (PS.ir prepared) in
+    assert_bool ("Uint64 candidate files ir_major=" ^ string_of_int ir_major) (files <> []);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_bool ("Uint64 bzkir header ir_major=" ^ string_of_int ir_major)
+            (String.length bytes >= String.length header &&
+             String.sub bytes 0 (String.length header) = header)
+      | Error error -> assert_failure ("Uint64 bzkir serialize: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let uint64_multi_entry_source = {|CONTRACT BalanceMap
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR UpdateBalance
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewBalance AS UINT64
+    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE
+END VALIDATOR
+VALIDATOR InsertAndRead
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewBalance AS UINT64
+    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR ReadBalance
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Balances(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_uint64_multi_entry_combined _ =
+  let checked = check_ok ~filename:"combined.abas" uint64_multi_entry_source in
+  let contract = M.contract checked in
+  assert_equal 3 (List.length contract.M.entries);
+  let update = find_entry checked "UpdateBalance" in
+  assert_equal M.Unit update.M.result_type;
+  (match update.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> assert_failure "UpdateBalance did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match PS.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics ->
+          assert_failure ("combined preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+            String.concat "; " (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+    (match PS.map_capability prepared with
+     | Some cap ->
+         assert_equal ~msg:("combined capability ir_major=" ^ string_of_int ir_major)
+           (Some (`String "c1-map-bytes32-uint64-v1")) (member "id" cap);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_equal ~msg:("combined queryShapes ir_major=" ^ string_of_int ir_major)
+           ["insert-present-read"; "insert-unit"; "present-read"] shapes
+     | None -> assert_failure "combined route omitted capability"))
+    [2; 3]
+
 let suite = "adabasic-map" >::: [
+  "uint64-standalone-insert" >:: test_uint64_standalone_insert;
+  "uint64-multi-entry-combined" >:: test_uint64_multi_entry_combined;
   "field-store" >:: test_field_store;
   "field-store-negative" >:: test_field_store_negative;
   "fixture-insert-read-complete" >:: test_fixture_complete;

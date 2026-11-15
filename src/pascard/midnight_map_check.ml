@@ -495,6 +495,45 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 None)
           else
           match circuit.S.body with
+          | [ S.Call insert ]
+            when not allow_composition_prelude && lower insert.S.func_name = "insert" -> (
+              match check_insert_stmt insert with
+              | Some (Some insert_map, _insert_key, _value_id, key_expr, value_expr, insert_span) ->
+                  if insert_map <> map_id then (
+                    fail insert_span "PASCARD-MAP-TARGET"
+                      ("Insert entry " ^ circuit.S.circuit_name ^ " must target the declared map cell");
+                    None)
+                  else if List.length circuit.S.params <> 2 then (
+                    fail insert_span "PASCARD-MAP-ARGUMENT"
+                      ("Insert entry " ^ circuit.S.circuit_name
+                     ^ " accepts exactly its public key and Uint64 value arguments");
+                    None)
+                  else
+                    (* Arguments preserve source declaration order so the
+                       shared boundary refuses unsupported shapes. *)
+                    Some (List.rev !param_order,
+                      [M.Insert_disclosed { map = insert_map; key = key_expr;
+                        value = value_expr; span = insert_span }])
+              | _ -> None)
+          | [ S.Call insert; S.Return (S.Ref (unit_name, unit_span), _) ]
+            when not allow_composition_prelude && lower unit_name = "unit"
+                 && lower insert.S.func_name = "insert" -> (
+              match check_insert_stmt insert with
+              | Some (Some insert_map, _, _, key_expr, value_expr, insert_span) ->
+                  if insert_map <> map_id then (
+                    fail insert_span "PASCARD-MAP-TARGET"
+                      ("Insert entry " ^ circuit.S.circuit_name ^ " must target the declared map cell");
+                    None)
+                  else if List.length circuit.S.params <> 2 then (
+                    fail (to_map_span unit_span) "PASCARD-MAP-ARGUMENT"
+                      ("Insert entry " ^ circuit.S.circuit_name
+                     ^ " accepts exactly its public key and Uint64 value arguments");
+                    None)
+                  else
+                    Some (List.rev !param_order,
+                      [M.Insert_disclosed { map = insert_map; key = key_expr;
+                        value = value_expr; span = insert_span }])
+              | _ -> None)
           | [ S.Return (value, span) ] -> (
               let return_span = to_map_span span in
               match check_read_call value with
@@ -643,12 +682,20 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 "Map reads must be returned by their entry";
               None
           | [ S.Call stmt ] -> (
-              match check_insert_stmt stmt with
-              | Some _ ->
-                  fail entry_span "PASCARD-MAP-OPERATIONS"
-                    "A disclosed insert or adjustment must be followed by a same-key read in the same entry";
-                  None
-              | None -> None)
+              let name = lower stmt.S.func_name in
+              if name = "insert" then (
+                match check_insert_stmt stmt with
+                | Some _ ->
+                    fail entry_span "PASCARD-MAP-OPERATIONS"
+                      "A disclosed insert or adjustment must be followed by a same-key read in the same entry";
+                    None
+                | None -> None)
+              else if name = "credit" || name = "debit" then (
+                ignore (check_adjust_stmt stmt);
+                fail entry_span "PASCARD-MAP-OPERATIONS"
+                  "A disclosed insert or adjustment must be followed by a same-key read in the same entry";
+                None)
+              else None)
           | [ S.Assign assign ] ->
               fail (to_map_span assign.S.span) "PASCARD-MAP-STATEMENT"
                 "Map entries admit only insert/adjust and return-read statements";
@@ -674,7 +721,10 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 name = circuit.S.circuit_name;
                 arguments;
                 effects;
-                result_type = (if primary_is_field then M.Unit else M.Uint64);
+                result_type = (let is_unit_insert = match effects with
+                  | [M.Insert_disclosed _] -> true
+                  | _ -> false in
+                  if primary_is_field || is_unit_insert then M.Unit else M.Uint64);
                 span = entry_span;
               }
       in

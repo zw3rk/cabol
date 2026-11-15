@@ -1052,6 +1052,9 @@ store(Key, Value).
 |}
 
 let test_field_store () =
+  assert_true
+    (S.claims_source ~filename:"field_store.clog" ~source:field_store_source)
+    "the map selector missed the standalone Field store source";
   let checked_result = checked field_store_source in
   let contract = M.contract checked_result in
   let ledger = List.find (fun (d : M.declaration) -> d.storage = M.Public_ledger) contract.declarations in
@@ -1115,8 +1118,148 @@ let test_field_store_negative () =
     ":- argument(store/2, 2, uint64, in)." in
   assert_code "CARDALOG-MIDNIGHT-MAP-TYPE" wrong_value "Field wrong value refused"
 
+
+let uint64_standalone_source = {|:- module(balances_map, [update_balance/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(update_balance/2).
+:- argument(update_balance/2, 1, bytes32, in).
+:- argument(update_balance/2, 2, uint64, in).
+:- determinism(update_balance/2, det).
+:- public_input(update_balance/2, 1, key, bytes32).
+:- public_input(update_balance/2, 2, amount, uint64).
+:- write_after_success(update_balance/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- entry(update_balance/2, unit).
+
+update_balance(Key, Value).
+|}
+
+let test_uint64_standalone_insert () =
+  assert_true
+    (S.claims_source ~filename:"update_balance.clog" ~source:uint64_standalone_source)
+    "the map selector missed the standalone Uint64 insert source";
+  let checked_result = checked uint64_standalone_source in
+  let contract = M.contract checked_result in
+  let entry = List.find (fun (e : M.entry) -> e.M.name = "update_balance") contract.M.entries in
+  assert_true (entry.M.result_type = M.Unit) "Uint64 standalone entry must return Unit";
+  (match entry.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "Uint64 standalone insert did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked_result with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Uint64 standalone preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("Uint64 capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         assert_true (List.length rows = 1) ("Uint64 capability circuits ir_major=" ^ string_of_int ir_major);
+         assert_true (member "queryShape" (List.hd rows) = Some (`String "insert-unit"))
+           ("Uint64 queryShape ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Uint64 standalone route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    assert_true (List.length cs = 1) "Uint64 standalone exec single circuit";
+    assert_true (member "returnType" (List.hd cs) = Some (`String "[]"))
+      ("Uint64 returnType ir_major=" ^ string_of_int ir_major);
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) "Uint64 zkir circuits";
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) "Uint64 zkir candidates";
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major)) "Uint64 zkir major"
+       | _ -> fail "Uint64 zkir version");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              "Uint64 zkir impact"
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) "Uint64 candidate files";
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header) "Uint64 bzkir header"
+      | Error error -> fail ("Uint64 bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let uint64_multi_entry_source = {|:- module(balances_map, [read_balance/1, insert_and_read/2, update_balance/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, uint64, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, amount, uint64).
+:- write_after_success(insert_and_read/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, balances, key(argument(1)), once).
+:- entry(insert_and_read/2, uint64).
+
+:- predicate(update_balance/2).
+:- argument(update_balance/2, 1, bytes32, in).
+:- argument(update_balance/2, 2, uint64, in).
+:- determinism(update_balance/2, det).
+:- public_input(update_balance/2, 1, key, bytes32).
+:- public_input(update_balance/2, 2, amount, uint64).
+:- write_after_success(update_balance/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- entry(update_balance/2, unit).
+
+read_balance(Key).
+insert_and_read(Key, Value).
+update_balance(Key, Value).
+|}
+
+let test_uint64_multi_entry_combined () =
+  let checked_result = checked uint64_multi_entry_source in
+  let contract = M.contract checked_result in
+  assert_true (List.length contract.M.entries = 3) "combined contract must hold three entries";
+  let update = List.find (fun (e : M.entry) -> e.M.name = "update_balance") contract.M.entries in
+  assert_true (update.M.result_type = M.Unit) "update_balance must return Unit";
+  (match update.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "update_balance did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked_result with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("combined preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("combined capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_true (shapes = ["insert-present-read"; "insert-unit"; "present-read"])
+           ("combined queryShapes ir_major=" ^ string_of_int ir_major)
+     | None -> fail "combined route omitted capability"))
+    [2; 3]
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_uint64_standalone_insert ();
+  test_uint64_multi_entry_combined ();
   test_field_store ();
   test_field_store_negative ();
   test_claims ();

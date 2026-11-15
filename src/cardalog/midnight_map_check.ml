@@ -483,15 +483,6 @@ let check_source ~filename ~source =
             ( lower_atom (List.nth directive.arguments 2),
               (List.nth directive.arguments 2).span )
           in
-          let entry_directive = exactly_once "entry" "entry/2" in
-          expect_arity entry_directive.span "entry/2"
-            entry_directive.arguments 2;
-          if is_field_ledger && entry.arity = 2 then
-            expect_atom (List.nth entry_directive.arguments 1) "unit"
-              "entry/2 result"
-          else
-            expect_atom (List.nth entry_directive.arguments 1) "uint64"
-              "entry/2 result";
         let check_write (directive : S.directive) =
             expect_arity directive.span "write_after_success/5"
               directive.arguments 5;
@@ -560,6 +551,19 @@ let check_source ~filename ~source =
             then unique else unique @ [directive]) [] writes in
           let transfer_candidate = entry.arity = 3
             || (List.length ledger_names = 2 && entry.arity = 2 && List.length writes = 2) in
+          let entry_directive = exactly_once "entry" "entry/2" in
+          expect_arity entry_directive.span "entry/2"
+            entry_directive.arguments 2;
+          if is_field_ledger && entry.arity = 2 then
+            expect_atom (List.nth entry_directive.arguments 1) "unit"
+              "entry/2 result"
+          else if (not is_field_ledger) && entry.arity = 2 && not transfer_candidate
+                  && String.equal (lower_atom (List.nth entry_directive.arguments 1)) "unit" then
+            expect_atom (List.nth entry_directive.arguments 1) "unit"
+              "entry/2 result"
+          else
+            expect_atom (List.nth entry_directive.arguments 1) "uint64"
+              "entry/2 result";
           let check_read (directive : S.directive) ~cell ~key_position =
             expect_arity directive.span "read_after_success/4"
               directive.arguments 4;
@@ -684,6 +688,36 @@ let check_source ~filename ~source =
               if reads <> [] then refuse (List.hd reads).span "CARDALOG-MIDNIGHT-MAP-READ"
                 ("Entry " ^ entry.name ^ " is a standalone Field insert with no read");
               (None, write, None))
+            else if (not is_field_ledger) && entry.arity = 2 && not transfer_candidate
+                    && String.equal (lower_atom (List.nth entry_directive.arguments 1)) "unit" then (
+              (match find "require_after_success" with
+               | guard :: _ -> refuse guard.span "CARDALOG-MIDNIGHT-MAP-GUARD"
+                   "A successful map guard is admitted only as the typed C4 key-inequality transfer guard"
+               | [] -> ());
+              List.iter (fun directive -> ignore (check_write directive)) writes;
+              let write = match writes with
+                | [] -> refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                    ("Entry " ^ entry.name ^ " stages one disclosed insert")
+                | [ single ] ->
+                    let op = check_write single in
+                    (match op with
+                     | None -> (single, None)
+                     | Some _ -> refuse single.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                         "Standalone inserts use insert(argument(1), argument(2))")
+                | first :: _ ->
+                    let identity = write_identity first in
+                    if List.exists (fun directive ->
+                        not (same_write_identity (write_identity directive) identity)) writes then
+                      refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                        "An entry's repeated writes must name the same cell and exact key, value, and operation";
+                    let op = check_write first in
+                    (match op with
+                     | None -> (first, None)
+                     | Some _ -> refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                         "Standalone inserts use insert(argument(1), argument(2))") in
+              if reads <> [] then refuse (List.hd reads).span "CARDALOG-MIDNIGHT-MAP-READ"
+                ("Entry " ^ entry.name ^ " is a standalone insert with no read");
+              (None, Some write, None))
             else (
               (match find "require_after_success" with
                | guard :: _ -> refuse guard.span "CARDALOG-MIDNIGHT-MAP-GUARD"
@@ -881,6 +915,31 @@ let check_source ~filename ~source =
                   arguments = argument_ids;
                   effects;
                   result_type;
+                  span = to_map_span entry_directive.span;
+                })
+              else if read = None then (
+                let reference position term =
+                  let span = match node term with T.Call (_, [position]) -> position.span | _ -> term.span in
+                  Map.Reference (argument_id position, to_map_span span) in
+                let write_directive = match write with
+                  | Some (directive, None) -> directive
+                  | _ -> refuse entry_directive.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                      ("Entry " ^ entry.name ^ " stages one disclosed insert") in
+                let source = List.nth write_directive.arguments 2 in
+                let key_term, value_term = match node source with
+                  | T.Call (_, [k; v]) -> k, v | _ -> source, source in
+                let key_position, _ = argument_reference key_term in
+                let value_position, _ = argument_reference value_term in
+                let key = reference (Z.to_int key_position) key_term
+                and value = reference (Z.to_int value_position) value_term in
+                let cell_id = map_id_for (lower_atom (List.nth write_directive.arguments 1)) in
+                {
+                  Map.id = entry_id;
+                  name = entry.name;
+                  arguments = argument_ids;
+                  effects = [Map.Insert_disclosed { map = cell_id; key; value;
+                    span = to_map_span write_directive.span }];
+                  result_type = Map.Unit;
                   span = to_map_span entry_directive.span;
                 })
               else (

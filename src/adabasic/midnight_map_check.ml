@@ -435,6 +435,20 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                    "Read entry holds a single map read returning Uint64")
           | [(key_decl, TBytes32, _); (value_decl, TUint64, _)] ->
               (match elaborated with
+               | [E_insert { key; value; statement = insert_statement; stmt_span; _ }]
+                 when not allow_composition_prelude ->
+                   let insert_map = match insert_statement with
+                     | M.Insert_disclosed { map; _ } -> map | _ -> assert false in
+                   if key <> key_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-KEY"
+                       "Insert uses the entry's BYTES32 key argument";
+                   if value <> value_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-VALUE"
+                       "Insert stores the entry's UINT64 value argument";
+                   if insert_map <> map_id then
+                     fail filename stmt_span "ABAS-MAP-CELL"
+                       "Insert must use the declared map cell";
+                   [insert_statement]
                | [E_insert { key; value; statement = insert_statement; stmt_span = insert_span; _ };
                   E_read { key = read_key; statement = read_statement; stmt_span; _ }] ->
                    let insert_map = match insert_statement with
@@ -574,8 +588,12 @@ let check_source_internal ~allow_composition_prelude ~filename ~source =
                 "Map entries take one BYTES32 key argument or a BYTES32 key and UINT64 value pair"
         in
         let effects = entry_arguments validator.MS.span in
+        let is_unit_insert = match effects with
+          | [M.Insert_disclosed _] -> true
+          | _ -> false
+        in
         ({ M.id = entry_id; name = validator.MS.name.MS.spelling;
-           arguments; effects; result_type = (if primary_is_field then M.Unit else M.Uint64);
+           arguments; effects; result_type = (if primary_is_field || is_unit_insert then M.Unit else M.Uint64);
            span = entry_span } : M.entry)) program.MS.validators
       in
       let contract_span = map_span filename program.MS.span in

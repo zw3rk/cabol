@@ -577,8 +577,73 @@ let test_uint64_standalone_insert_roundtrip () =
       files)
     [2; 3]
 
+
+let test_uint64_multi_entry_combined () =
+  let module I = Cabol_midnight.Map_input in
+  let span = { I.filename = "combined.cabol"; line_start = 1; col_start = 0; line_end = 1; col_end = 10 } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = { I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let key = { I.id = id 1; name = "KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let value = { I.id = id 2; name = "VALUE"; value_type = I.Uint64;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let update = { I.id = id 3; name = "UPDATE-BALANCE"; arguments = [key.I.id; value.I.id];
+    effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ value; span }];
+    result_type = I.Unit; span } in
+  let insert_and_read = { I.id = id 4; name = "INSERT-AND-READ"; arguments = [key.I.id; value.I.id];
+    effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ value; span };
+      I.Return_uint64 { value = I.Map_read { map = map.I.id; key = ref_ key; span }; span }];
+    result_type = I.Uint64; span } in
+  let read = { I.id = id 5; name = "READ-BALANCE"; arguments = [key.I.id];
+    effects = [I.Return_uint64 { value = I.Map_read { map = map.I.id; key = ref_ key; span }; span }];
+    result_type = I.Uint64; span } in
+  let contract = { I.frontend = "test"; name = "COMBINED"; target = I.Midnight_zkir_v1;
+    map = map.I.id; additional_maps = []; declarations = [map; key; value];
+    entries = [update; insert_and_read; read]; span } in
+  let input = match I.check contract with
+    | Ok input -> input
+    | Error diagnostics -> fail ("combined contract rejected: " ^
+        String.concat "; " (List.map (fun d -> d.I.code) diagnostics)) in
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major input with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("combined preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> check (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("combined capability mismatch for ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         check (shapes = ["insert-present-read"; "insert-unit"; "present-read"])
+           ("combined queryShapes mismatch for ir_major=" ^ string_of_int ir_major)
+     | None -> fail "combined route omitted its c1-map-bytes32-uint64-v1 capability");
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    check (rows <> []) ("combined zkir circuits missing for ir_major=" ^ string_of_int ir_major);
+    check (List.length rows = 3) ("combined zkir must hold three circuits for ir_major=" ^ string_of_int ir_major);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    check (List.length candidates = 3) ("combined zkir candidates missing for ir_major=" ^ string_of_int ir_major);
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    check (List.length files = 3) ("combined zkir candidate files missing for ir_major=" ^ string_of_int ir_major);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          check (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            ("combined bzkir header mismatch for ir_major=" ^ string_of_int ir_major)
+      | Error error -> fail ("combined bzkir serialize failed: " ^ error.Cabol_midnight.Zkir_binary_emit.code ^ ":" ^ error.detail))
+      files)
+    [2; 3]
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_uint64_multi_entry_combined ();
   test_authentic_cabol_roundtrip ();
   test_invalid_nested_expression_span_is_reported ();
   test_refuses_discarded_legacy_metadata ();

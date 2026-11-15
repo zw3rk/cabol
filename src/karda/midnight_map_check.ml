@@ -340,10 +340,65 @@ let check (program : S.program) =
                     "disclosedInsert needs exactly the cell, the key, and the value";
                   None
             end
+        | S.Apply { module_name; combinator; args; span = tail_span }
+          when module_name = "MidnightV1" && combinator = "disclosedStore" && not !is_field_ledger ->
+            if List.length params <> 2 then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                ("Lambda " ^ lambda.S.name ^ " must take exactly a key and a value parameter");
+              None
+            end else if lambda.S.statements <> [] then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXTRA"
+                ("Lambda " ^ lambda.S.name ^
+                 " is a standalone Uint64 store with no action bindings");
+              None
+            end else begin
+              let key_name = fst (List.nth params 0) in
+              let value_name = fst (List.nth params 1) in
+              match args with
+              | [S.Backtick (target, target_span); key; value] ->
+                  check_cell target target_span;
+                  let bad = ref false in
+                  if reject_non_reference "The action key" key then bad := true;
+                  if reject_non_reference "The action value" value then bad := true;
+                  let key_ok = match key with
+                    | S.Name (name, span) ->
+                        if name <> key_name then begin
+                          fail span "KARDA-MIDNIGHT-MAP-KEY"
+                            "The action key must be the lambda key parameter";
+                          false
+                        end else true
+                    | _ -> false in
+                  let value_ok = match value with
+                    | S.Name (name, span) ->
+                        if name <> value_name then begin
+                          fail span "KARDA-MIDNIGHT-MAP-VALUE"
+                            "The action value must be the lambda value parameter";
+                          false
+                        end else true
+                    | _ -> false in
+                  if !bad || not key_ok || not value_ok then None
+                  else
+                    Some { lambda; kind = StoreUnit; key_param = key_name;
+                           value_param = Some value_name; action = None;
+                           action_spans = Some { action_span = tail_span;
+                             key_span = expr_span key;
+                             value_span = expr_span value };
+                           tail_read_key_span = expr_span key;
+                           tail_span }
+              | _ ->
+                  fail tail_span "KARDA-MIDNIGHT-MAP-ARITY"
+                    "disclosedStore needs exactly the cell, the key, and the value";
+                  None
+            end
         | S.Apply { module_name; combinator; span = tail_span; _ }
           when module_name = "MidnightV1" && combinator = "insert" && !is_field_ledger ->
             fail tail_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
               "Standalone Field inserts use disclosedInsert";
+            None
+        | S.Apply { module_name; combinator; span = tail_span; _ }
+          when module_name = "MidnightV1" && combinator = "store" && not !is_field_ledger ->
+            fail tail_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
+              "Standalone map stores use disclosedStore";
             None
         | S.Apply { module_name; combinator; span = tail_span; _ } ->
             if module_name <> "MidnightV1" then
@@ -469,13 +524,20 @@ let check (program : S.program) =
                       let arity_ok = match resolved_lambda.kind with
                         | Store | Adjust _ -> got = [M.Bytes32; M.Uint64]
                         | StoreUnit ->
-                            got = [M.Bytes32; M.Field] || got = [M.Field; M.Bytes32]
+                            if !is_field_ledger then
+                              got = [M.Bytes32; M.Field] || got = [M.Field; M.Bytes32]
+                            else
+                              got = [M.Bytes32; M.Uint64]
                         | Read -> got = [M.Bytes32] in
                       if not arity_ok then
                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                           (match resolved_lambda.kind with
                            | Store -> "A store entry takes exactly a Bytes32 key and a Uint64 value"
-                           | StoreUnit -> "A Field store entry takes exactly a Bytes32 key and a Field value"
+                           | StoreUnit ->
+                               if !is_field_ledger then
+                                 "A Field store entry takes exactly a Bytes32 key and a Field value"
+                               else
+                                 "A standalone store entry takes exactly a Bytes32 key and a Uint64 value"
                            | Adjust _ -> "An adjustment entry takes exactly a Bytes32 key and a Uint64 amount"
                            | Read -> "A read entry takes exactly a Bytes32 key")
                       else begin

@@ -77,8 +77,9 @@ let point filename line column =
 exception Parse_error of diagnostic
 
 let map_combinator name =
-  name = "ledgerMap" || name = "emptyMap"
-  || name = "disclosedInsert" || name = "disclosedCredit"
+  name = "ledgerMap" || name = "ledgerFieldMap" || name = "emptyMap"
+  || name = "disclosedInsert" || name = "disclosedStore"
+  || name = "disclosedCredit"
   || name = "disclosedDebit" || name = "insertThenRead"
   || name = "mapRead" || name = "mapEntry"
 

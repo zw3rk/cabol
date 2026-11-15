@@ -1033,7 +1033,138 @@ let test_uint64_tail_insert_still_read () =
       "  MidnightV1.insert[`balances;k;v]" in
   rejected_with "KARDA-MIDNIGHT-MAP-READ" "map_balance.karda" insert_tail
 
+
+let uint64_standalone_store_source = {|imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+
+updateBalance:{[k;v]
+  MidnightV1.disclosedStore[`balances;k;v]
+};
+
+updateEntry:MidnightV1.mapEntry[`updateBalance;updateBalance;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+MidnightV1.export[`updateBalance;updateEntry];
+|}
+
+let test_uint64_standalone_store () =
+  assert_true
+    (K.claims_source ~filename:"update_balance.karda" ~source:uint64_standalone_store_source)
+    "the map selector missed the standalone disclosedStore source";
+  let checked = checked_of "update_balance.karda" uint64_standalone_store_source in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 1) "standalone store must hold one entry";
+  let entry = List.find (fun (e : M.entry) -> e.M.name = "updateBalance") contract.M.entries in
+  assert_true (entry.M.result_type = M.Unit) "Uint64 standalone store entry must return Unit";
+  (match entry.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "Uint64 standalone store did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = with_map_flag "1" (fun () ->
+      match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Uint64 standalone preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics))) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("Uint64 capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         assert_true (List.length rows = 1) ("Uint64 capability circuits ir_major=" ^ string_of_int ir_major);
+         assert_true (member "queryShape" (List.hd rows) = Some (`String "insert-unit"))
+           ("Uint64 queryShape ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Uint64 standalone route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = member "circuits" exec |> Option.fold ~none:[] ~some:list in
+    assert_true (List.length cs = 1) "Uint64 standalone exec single circuit";
+    assert_true (member "returnType" (List.hd cs) = Some (`String "[]"))
+      ("Uint64 returnType ir_major=" ^ string_of_int ir_major);
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) "Uint64 zkir circuits";
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) "Uint64 zkir candidates";
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major)) "Uint64 zkir major"
+       | _ -> fail "Uint64 zkir version");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              "Uint64 zkir impact"
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) "Uint64 candidate files";
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header) "Uint64 bzkir header"
+      | Error error -> fail ("Uint64 bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3];
+  let undisclosed = replace_once uint64_standalone_store_source
+    "MidnightV1.disclosedStore[`balances;k;v]"
+    "MidnightV1.store[`balances;k;v]" in
+  rejected_with "KARDA-MIDNIGHT-MAP-DISCLOSURE" "update_balance.karda" undisclosed
+
+let uint64_multi_entry_source = {|imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+
+updateBalance:{[k;v]
+  MidnightV1.disclosedStore[`balances;k;v]
+};
+
+storeAndRead:{[k;v]
+  ins:MidnightV1.disclosedInsert[`balances;k;v];
+  MidnightV1.insertThenRead[ins;`balances;k]
+};
+
+readBalance:{[k]
+  MidnightV1.mapRead[`balances;k]
+};
+
+updateEntry:MidnightV1.mapEntry[`updateBalance;updateBalance;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+storeEntry:MidnightV1.mapEntry[`store;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`updateBalance;updateEntry];
+MidnightV1.export[`store;storeEntry];
+MidnightV1.export[`read;readEntry];
+|}
+
+let test_uint64_multi_entry_combined () =
+  let checked = checked_of "combined.karda" uint64_multi_entry_source in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 3) "combined contract must hold three entries";
+  let update = List.find (fun (e : M.entry) -> e.M.name = "updateBalance") contract.M.entries in
+  assert_true (update.M.result_type = M.Unit) "updateBalance must return Unit";
+  (match update.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "updateBalance did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = with_map_flag "1" (fun () ->
+      match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("combined preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics))) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("combined capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_true (shapes = ["insert-present-read"; "insert-unit"; "present-read"])
+           ("combined queryShapes ir_major=" ^ string_of_int ir_major)
+     | None -> fail "combined route omitted capability"))
+    [2; 3]
+
 let () =
+  test_uint64_standalone_store ();
+  test_uint64_multi_entry_combined ();
   test_field_store ();
   test_field_store_negative ();
   test_uint64_tail_insert_still_read ();

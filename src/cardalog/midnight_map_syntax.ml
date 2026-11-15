@@ -46,18 +46,34 @@ let claims_source ~filename ~source =
       in
       (* C3 is selected from its actual privacy declarations. A generic map
          write is never a route marker; every C1/C2/C4/C5 source continues to
-         enter the map checker through read_after_success. *)
+         enter the map checker through read_after_success. A standalone
+         insert-unit contract stages no read, so its map ledger declaration
+         also selects the map checker. *)
       let has_privacy = scan true false tokens in
       if has_privacy || has_vector then false
       else
-        let rec has_map_read at_statement_start = function
+        let rec directive_has_map = function
+          | [] -> false
+          | token :: rest ->
+              (match token.Syntax.kind with
+               | Syntax.Dot -> false
+               | Syntax.Ident "map" | Syntax.Ident "empty_map" -> true
+               | _ -> directive_has_map rest)
+        in
+        let rec has_map_entry at_statement_start = function
           | [] -> false
           | token :: rest ->
               (match token.Syntax.kind, at_statement_start, rest with
-               | Syntax.Dot, _, _ -> has_map_read true rest
+               | Syntax.Dot, _, _ -> has_map_entry true rest
                | Syntax.Neck, true, name :: opening :: _
                  when name.Syntax.kind = Syntax.Ident "read_after_success"
                       && opening.Syntax.kind = Syntax.Left_paren -> true
-               | _ -> has_map_read false rest)
+               | Syntax.Neck, true, name :: opening :: _
+                 when (name.Syntax.kind = Syntax.Ident "new_ledger"
+                       || name.Syntax.kind = Syntax.Ident "ledger_state")
+                      && opening.Syntax.kind = Syntax.Left_paren ->
+                   if directive_has_map rest then true
+                   else has_map_entry false rest
+               | _ -> has_map_entry false rest)
         in
-        has_map_read true tokens
+        has_map_entry true tokens

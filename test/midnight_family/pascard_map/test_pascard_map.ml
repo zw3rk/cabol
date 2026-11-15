@@ -810,8 +810,118 @@ let test_field_store_negative () =
   assert_true (List.mem "PASCARD-MAP-TYPE" (check_codes wrong_value))
     "Field wrong value refused"
 
+
+let uint64_standalone_source = {|program BalanceLedger;
+target MidnightZkirV1;
+ledger balances: Map<Bytes32, Uint64>;
+circuit updateBalance;
+params accountKey: Bytes32; newBalance: Uint64;
+begin
+  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;
+end.
+|}
+
+let test_uint64_standalone_insert () =
+  let checked = check_source_named ~filename:"update_balance.pas" uint64_standalone_source in
+  let contract = Map.contract checked in
+  let entry = List.find (fun (e : Map.entry) -> e.name = "updateBalance") contract.entries in
+  assert_true (entry.result_type = Map.Unit) "Uint64 standalone entry must return Unit";
+  (match entry.effects with
+   | [Map.Insert_disclosed _] -> ()
+   | _ -> fail "Uint64 standalone insert did not lower to a single disclosed insert");
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("Uint64 standalone preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("Uint64 capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         assert_true (List.length rows = 1) ("Uint64 capability circuits ir_major=" ^ string_of_int ir_major);
+         assert_true (member "queryShape" (List.hd rows) = Some (`String "insert-unit"))
+           ("Uint64 queryShape ir_major=" ^ string_of_int ir_major)
+     | None -> fail "Uint64 standalone route omitted capability");
+    let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+    let cs = circuits exec in
+    assert_true (List.length cs = 1) "Uint64 standalone exec single circuit";
+    assert_true (member "returnType" (List.hd cs) = Some (`String "[]"))
+      ("Uint64 returnType ir_major=" ^ string_of_int ir_major);
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) "Uint64 zkir circuits";
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) "Uint64 zkir candidates";
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major)) "Uint64 zkir major"
+       | _ -> fail "Uint64 zkir version");
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              "Uint64 zkir impact"
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) "Uint64 candidate files";
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header) "Uint64 bzkir header"
+      | Error error -> fail ("Uint64 bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let uint64_multi_entry_source = {|program BalanceLedger;
+target MidnightZkirV1;
+ledger balances: Map<Bytes32, Uint64>;
+circuit updateBalance;
+params accountKey: Bytes32; newBalance: Uint64;
+begin
+  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;
+end;
+circuit insertAndRead;
+params accountKey: Bytes32; newBalance: Uint64;
+begin
+  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;
+  return MidnightV1.read(balances, accountKey)
+end;
+circuit readBalance;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(balances, accountKey)
+end.
+|}
+
+let test_uint64_multi_entry_combined () =
+  let checked = check_source_named ~filename:"combined.pas" uint64_multi_entry_source in
+  let contract = Map.contract checked in
+  assert_true (List.length contract.entries = 3) "combined contract must hold three entries";
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail ("combined preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         ("combined capability ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let shapes = List.sort String.compare (List.filter_map (fun row ->
+           match member "queryShape" row with Some (`String s) -> Some s | _ -> None) rows) in
+         assert_true (shapes = ["insert-present-read"; "insert-unit"; "present-read"])
+           ("combined queryShapes ir_major=" ^ string_of_int ir_major)
+     | None -> fail "combined route omitted capability"))
+    [2; 3]
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_uint64_standalone_insert ();
+  test_uint64_multi_entry_combined ();
   test_field_store ();
   test_field_store_negative ();
   test_reference_and_spans ();
