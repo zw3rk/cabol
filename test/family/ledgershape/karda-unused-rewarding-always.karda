@@ -10,11 +10,11 @@
 / r2 form used rewardingValidator[GiftDatumV1.GiftDatum; ...], whose
 / credential cast rejected every ScriptCredential context the retired
 / route accepted; the narrow leaves the credential raw Data (an ignorer,
-/ like the spending-always twin). Verdict twin (base residual vs locked
-/ rewrite, default and -O1): the full survey mutant space agrees on
-/ every ledger-shaped row; ill-shaped credential-tag rows (neither tag 0
-/ nor tag 1) reject on the locked route where the retired route's
-/ tag-blind read accepted — listed, not narrowed.
+/ like the spending-always twin and the governance twins, whose
+/ subject-shape freedom the review accepted). Verdict twin (base
+/ residual vs locked rewrite, default and -O1): the full survey mutant
+/ space agrees on every ledger-shaped row; credential-node mutants
+/ accept on both routes (neither route reads the credential).
 imports:`PlutusV3;
 p:{[ctx]
   r: Rewarding $ ctx`scriptInfo;
