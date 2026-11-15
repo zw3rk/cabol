@@ -5735,15 +5735,27 @@ let test_cli_compile_all_examples _ =
     (List.length files >= 3);
   List.iter
     (fun path ->
-      assert_bool ("CLI example is canonical v2: " ^ path)
-        (is_canonical_v2_example path);
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s >/dev/null 2>&1"
-             (Filename.quote pascard_exe) (Filename.quote path))
-      in
-      assert_equal ~printer:string_of_int
-        ~msg:("pascard compile " ^ path) 0 status)
+      (* r4 cap-12: the recovery vault is rewritten to the locked
+         surface (integer-tag case); it compiles through the locked
+         route, not the v2 route. *)
+      if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
+        let status =
+          Sys.command
+            (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+               (Filename.quote pascard_exe) (Filename.quote path))
+        in
+        assert_equal ~printer:string_of_int
+          ~msg:("pascard compile locked vault " ^ path) 0 status
+      else (
+        assert_bool ("CLI example is canonical v2: " ^ path)
+          (is_canonical_v2_example path);
+        let status =
+          Sys.command
+            (Printf.sprintf "%s compile %s >/dev/null 2>&1"
+               (Filename.quote pascard_exe) (Filename.quote path))
+        in
+        assert_equal ~printer:string_of_int
+          ~msg:("pascard compile " ^ path) 0 status))
     files
 
 let test_cli_rejects_retired_language_version_flag _ =
@@ -5786,11 +5798,19 @@ let test_compile_program_all_examples _ =
     (List.length files >= 3);
   List.iter
     (fun path ->
-      assert_bool ("product example is canonical v2: " ^ path)
-        (is_canonical_v2_example path);
-      assert_artifacts_ok
-        ~label:("examples canonical-v2 " ^ Filename.basename path)
-        (Pascard.compile_file path))
+      (* r4 cap-12: the recovery vault is rewritten to the locked
+         surface (integer-tag case); [compile_file] routes it to the
+         locked compiler, not the v2 route. *)
+      if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
+        assert_artifacts_ok
+          ~label:("examples locked-vault " ^ Filename.basename path)
+          (Pascard.compile_file path)
+      else (
+        assert_bool ("product example is canonical v2: " ^ path)
+          (is_canonical_v2_example path);
+        assert_artifacts_ok
+          ~label:("examples canonical-v2 " ^ Filename.basename path)
+          (Pascard.compile_file path)))
     files
 
 (* -------------------------------------------------------------------------- *)
@@ -10815,14 +10835,16 @@ let test_adv0821w2c_general_route_first_refusal _ =
     (List.exists
        (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PC-RESIDUAL-SC")
        out.diagnostics);
-  (* The FC05 recovery vault still compiles — via the current v2 route.
-     FAM-2 (user decision 2026-11-03): the tracked vault file is a v2
-     source with declared consts, and the retired v1 stack's
-     contract-specific post-refusal route (which re-checks through the
-     V2 surface) now refuses undeclared key-hash names instead of
-     teaching them — so the v1 stack refuses the vault shape on every
-     leg while the v2 route compiles it. *)
-  assert_artifacts_ok ~label:"FC05 vault still compiles (v2 route)"
+  (* The recovery vault still compiles — via the locked route since the
+     r4 cap-12 rewrite (integer-tag case arms; the frozen FC05 int
+     dispatch is now a locked spelling). FAM-2 (user decision
+     2026-11-03): the tracked vault file declares its consts, and the
+     retired v1 stack's contract-specific post-refusal route (which
+     re-checks through the V2 surface) refuses undeclared key-hash
+     names instead of teaching them — so the v1 stack refuses the old
+     vault shape on every leg while the locked route compiles the
+     rewrite. *)
+  assert_artifacts_ok ~label:"vault still compiles (locked route)"
     (Pascard.compile_file
        (Filename.concat examples_dir "canonical_recovery_vault.pascard"));
   let vault_src =

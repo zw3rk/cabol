@@ -1017,6 +1017,22 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Integer-tag redeemer dispatch on the locked route (capability 12).
+(test
+ (name test_ep_int_dispatch)
+ (modules test_ep_int_dispatch)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/pascard/canonical_recovery_vault.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Bytes equality on the locked route (capability 2).
 (test
  (name test_ep_bytes_equality)
