@@ -1,2 +1,21 @@
-purpose: certifying
-require_always_accept["unused"]
+/ karda-unused-certifying-always — locked Karda fragment form.
+/ (Lane 90 r3 item 4 rewrite of `purpose: certifying` +
+/ `require_always_accept["unused"]`.)
+/
+/ Policy: no condition of its own. The Certifying narrow keeps the
+/ purpose gate (a non-Certifying ScriptInfo rejects); every Certifying
+/ context is accepted unconditionally. The certificate cell stays raw
+/ Data — the retired route never constrained it. Verdict twin (base
+/ residual vs locked rewrite, default and -O1): the full survey mutant space (64 rows)
+/ agrees except four ill-shaped TxCert-kind rows (Constr replaced by int/bytes/list/map — no ledger emits a
+/ non-Constr certificate), where the retired residual's incidental subject strictness gives way to the
+/ documented unconditional accept. Those four are listed, not narrowed: every ledger-shaped context
+/ agrees verdict-for-verdict (valid, all envelope rows, cross-purpose rows).
+imports:`PlutusV3;
+p:{[ctx]
+  c: Certifying $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

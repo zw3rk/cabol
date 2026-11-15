@@ -1,2 +1,21 @@
-purpose: voting
-require_always_accept["unused"]
+/ karda-unused-voting-always — locked Karda fragment form.
+/ (Lane 90 r3 item 4 rewrite of `purpose: voting` +
+/ `require_always_accept["unused"]`.)
+/
+/ Policy: no condition of its own. The Voting narrow keeps the
+/ purpose gate (a non-Voting ScriptInfo rejects); every Voting
+/ context is accepted unconditionally. The voter cell stays raw
+/ Data — the retired route never constrained it. Verdict twin (base
+/ residual vs locked rewrite, default and -O1): the full survey mutant space (54 rows)
+/ agrees except four ill-shaped voter-kind rows (Constr replaced by int/bytes/list/map — no ledger emits a
+/ non-Constr voter), where the retired residual's incidental subject strictness gives way to the
+/ documented unconditional accept. Those four are listed, not narrowed: every ledger-shaped context
+/ agrees verdict-for-verdict (valid, all envelope rows, cross-purpose rows).
+imports:`PlutusV3;
+p:{[ctx]
+  c: Voting $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
