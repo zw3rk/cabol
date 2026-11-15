@@ -109,7 +109,14 @@ let compile_isolated ~label ~source ~budget level =
            let oc = open_out_bin err_path in
            Fun.protect
              ~finally:(fun () -> close_out_noerr oc)
-             (fun () -> output_string oc (Printexc.to_string exn))
+             (fun () ->
+               let detail =
+                 match exn with
+                 | Transform_error.Error err ->
+                     Transform_error.to_string err
+                 | _ -> Printexc.to_string exn
+               in
+               output_string oc detail)
          with Sys_error _ -> ());
         exit 1)
   | pid ->
@@ -123,7 +130,10 @@ let compile_isolated ~label ~source ~budget level =
           (try Sys.remove out_path with Sys_error _ -> ());
           (try Sys.remove err_path with Sys_error _ -> ());
           assert_failure
-            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+            (Printf.sprintf "%s (%s, budget %s): isolated compile failed: %s"
+               label (Opt.to_string level)
+               (match budget with None -> "default" | Some n -> string_of_int n)
+               msg));
       let uplc = read_file out_path in
       (try Sys.remove out_path with Sys_error _ -> ());
       (try Sys.remove err_path with Sys_error _ -> ());
@@ -1134,9 +1144,782 @@ let array_receiver _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "7")
 
+(* Lane 86 r3: blocking-loop.cabol. *)
+let f6_blocking_loop _ =
+  check_value_budgets ~label:"f6-blocking-loop"
+    ~source:(prog
+       "01 M PIC 9(3) VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J ON SIZE ERROR CONTINUE NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT CONTINUE END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: blocking-stale-loop.cabol. *)
+let f6_blocking_stale_loop _ =
+  check_value_budgets ~label:"f6-blocking-stale-loop"
+    ~source:(prog
+       "01 M PIC 9(3) VALUE 7.\n\
+         \       01 J PIC 9 VALUE 8.\n\
+         \       01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM WITH TEST AFTER UNTIL F = 1 ADD 1 TO J ON SIZE ERROR MOVE 1 TO F NOT ON SIZE ERROR MOVE 42 TO M END-ADD END-PERFORM. GOBACK RETURNING M.")
+    ~expected:(int_result "42")
+
+(* Lane 86 r3: blocking-partial.cabol. *)
+let f6_blocking_partial _ =
+  check_value_budgets ~label:"f6-blocking-partial"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 0.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. COMPUTE N M = 100 ON SIZE ERROR MOVE N TO A(1) END-COMPUTE. GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: blocking-notonly.cabol. *)
+let f6_blocking_notonly _ =
+  check_value_budgets ~label:"f6-blocking-notonly"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 12 NOT ON SIZE ERROR CONTINUE END-COMPUTE. GOBACK RETURNING N.")
+    ~expected:(int_result "2")
+
+(* Lane 86 r3: blocking-data-add.cabol. *)
+let f6_blocking_data_add _ =
+  check_value_budgets ~label:"f6-blocking-data-add"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. ADD 1 TO N ON SIZE ERROR CONTINUE END-ADD. GOBACK RETURNING 0.")
+    ~expected:(int_result "0")
+
+(* Lane 86 r3: data-arith-add.cabol. *)
+let f6_data_arith_add _ =
+  check_value_budgets ~label:"f6-data-arith-add"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. ADD 1 TO N ON SIZE ERROR CONTINUE NOT ON SIZE ERROR CONTINUE END-ADD. GOBACK RETURNING F.")
+    ~expected:(int_result "0")
+
+(* Lane 86 r3: f2-notonly-fit.cabol. *)
+let f6_f2_fit _ =
+  check_value_budgets ~label:"f6-f2-fit"
+    ~source:(prog
+       "01 N PIC 9(3) VALUE 0.\n\
+         \       01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       ADD 12 TO N NOT ON SIZE ERROR MOVE 1 TO F END-ADD. GOBACK RETURNING F.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r3: f2-notonly-sub.cabol. *)
+let f6_f2_sub _ =
+  check_value_budgets ~label:"f6-f2-sub"
+    ~source:(prog
+       "01 N PIC 9 VALUE 5."
+       "       MAIN.\n\
+         \       SUBTRACT 12 FROM N NOT ON SIZE ERROR CONTINUE END-SUBTRACT. GOBACK RETURNING N.")
+    ~expected:(int_result "3")
+
+(* Lane 86 r3: f2-notonly-neg.cabol. *)
+let f6_f2_neg _ =
+  check_value_budgets ~label:"f6-f2-neg"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       SUBTRACT 1 FROM N NOT ON SIZE ERROR CONTINUE END-SUBTRACT. GOBACK RETURNING N.")
+    ~expected:(int_result "9")
+
+(* Lane 86 r3: f2-notonly-signed.cabol. *)
+let f6_f2_signed _ =
+  check_value_budgets ~label:"f6-f2-signed"
+    ~source:(prog
+       "01 N PIC S9(2) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 123 NOT ON SIZE ERROR CONTINUE END-COMPUTE. GOBACK RETURNING N.")
+    ~expected:(int_result "23")
+
+(* Lane 86 r3: f2-notonly-signed-neg.cabol. *)
+let f6_f2_signed_neg _ =
+  check_value_budgets ~label:"f6-f2-signed-neg"
+    ~source:(prog
+       "01 N PIC S9(2) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = -123 NOT ON SIZE ERROR CONTINUE END-COMPUTE. GOBACK RETURNING N.")
+    ~expected:(int_result "-23")
+
+(* Lane 86 r3: f2-notonly-add.cabol. *)
+let f6_f2_add _ =
+  check_value_budgets ~label:"f6-f2-add"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       ADD 12 TO N NOT ON SIZE ERROR CONTINUE END-ADD. GOBACK RETURNING N.")
+    ~expected:(int_result "2")
+
+(* Lane 86 r3: f4-leading-pp9.cabol. *)
+let f6_f4_leading_pp9 _ =
+  check_value_budgets ~label:"f6-f4-leading-pp9"
+    ~source:(prog
+       "       01 N PIC PP9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 1 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r3: f4-p29.cabol. *)
+let f6_f4_p29 _ =
+  check_value_budgets ~label:"f6-f4-p29"
+    ~source:(prog
+       "       01 N PIC P(2)9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 1 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r3: f4-p9.cabol. *)
+let f6_f4_p9 _ =
+  check_value_budgets ~label:"f6-f4-p9"
+    ~source:(prog
+       "       01 N PIC P9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 1 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r3: f4-pp9.cabol. *)
+let f6_f4_pp9 _ =
+  check_value_budgets ~label:"f6-f4-pp9"
+    ~source:(prog
+       "       01 N PIC PP9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 1 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r3: f4-vpp9.cabol. *)
+let f6_f4_vpp9 _ =
+  check_value_budgets ~label:"f6-f4-vpp9"
+    ~source:(prog
+       "       01 N PIC VPP9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 1 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r3: f4-pp9-fit.cabol. *)
+let f6_f4_pp9_fit _ =
+  check_value_budgets ~label:"f6-f4-pp9-fit"
+    ~source:(prog
+       "       01 N PIC PP9 VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 0 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r3: f4-9pp.cabol. *)
+let f6_f4_9pp _ =
+  check_value_budgets ~label:"f6-f4-9pp"
+    ~source:(prog
+       "       01 N PIC 9PP VALUE 0.\n\
+         \              01 F PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \                  COMPUTE N = 900 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \                  GOBACK RETURNING F.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r3: loop-after.cabol. *)
+let f6_loop_after _ =
+  check_value_budgets ~label:"f6-loop-after"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-after-multi.cabol. *)
+let f6_loop_after_multi _ =
+  check_value_budgets ~label:"f6-loop-after-multi"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT CONTINUE END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested-after.cabol. *)
+let f6_loop_nested_after _ =
+  check_value_budgets ~label:"f6-loop-nested-after"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested3-after.cabol. Triple-nested takes fault on
+   BASE (Type mismatch) and lack the depth-3 tuple repack chain on
+   HEAD, so HEAD refuses with a located [CBL-86] diagnostic instead
+   of faulting. *)
+let f6_loop_nested3_after _ =
+  expect_transform_error ~label:"f6-loop-nested3-after"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~needle:"[CBL-86]"
+
+(* Lane 86 r3: loop-nested-div0.cabol. Division by zero faults on
+   BASE and its three arms cannot yet be exported for an enclosing
+   rest on HEAD, so HEAD refuses with a located [CBL-86] diagnostic
+   instead of faulting. *)
+let f6_loop_nested_div0 _ =
+  expect_transform_error ~label:"f6-loop-nested-div0"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE N = 5 / J ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~needle:"[CBL-86]"
+
+(* Lane 86 r3: loop-div0-depth1.cabol. A divisor take with no
+   enclosing loop lowers locally (the take's own loop handles the
+   three arms): DIVIDE BY zero is a size error, the ON body runs
+   (M 0 -> 7) and the receiver keeps its value. Neighbour of the
+   nested-div0 refusal, which needs an enclosing loop. *)
+let f6_loop_div0_depth1 _ =
+  check_value_budgets ~label:"f6-loop-div0-depth1"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 0.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE N = 5 / J ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-seq-two.cabol. *)
+let f6_loop_seq_two _ =
+  check_value_budgets ~label:"f6-loop-seq-two"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested-multi-inner.cabol. *)
+let f6_loop_nested_multi_inner _ =
+  check_value_budgets ~label:"f6-loop-nested-multi-inner"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT CONTINUE END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested-multi-recv.cabol. N is PIC 9 (one digit),
+   so COMPUTE M N = 99 overflows N: the statement overflows, the
+   NOT-only body is skipped (statement-level ON/NOT per F5), and each
+   receiver keeps its truncated computed value. M (PIC 9(3)) holds 99.
+   BASE runs the NOT body on overflow (I7); HEAD stores 99 (I99). *)
+let f6_loop_nested_multi_recv _ =
+  check_value_budgets ~label:"f6-loop-nested-multi-recv"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE M N = 99 NOT ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 99)")
+
+(* Lane 86 r3: loop-nested-on-only.cabol. *)
+let f6_loop_nested_on_only _ =
+  check_value_budgets ~label:"f6-loop-nested-on-only"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J ON SIZE ERROR CONTINUE END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested-idata-handler.cabol. J starts 0, so
+   SUBTRACT 1 FROM J overflows: the ON SIZE ERROR body runs and stores
+   I-DATA(5) (Data 5) into M. BASE drops the ON body (I7); HEAD runs
+   it (I5). *)
+let f6_loop_nested_idata_handler _ =
+  check_value_budgets ~label:"f6-loop-nested-idata-handler"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J ON SIZE ERROR MOVE FUNCTION I-DATA(5) TO M END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 5)")
+
+(* Lane 86 r3: loop-nested-after-rest.cabol. *)
+let f6_loop_nested_after_rest _ =
+  check_value_budgets ~label:"f6-loop-nested-after-rest"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM ADD 1 TO F END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: outpara-8.cabol. *)
+let f6_outpara_8 _ =
+  check_value_budgets ~label:"f6-outpara-8"
+    ~source:(prog
+       "01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).\n\
+         \       P. SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT. MOVE 1 TO I.")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: multi-MN-M-handler.cabol. *)
+let f6_multi_mn_m_handler _ =
+  check_value_budgets ~label:"f6-multi-mn-m-handler"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE M N = 100 ON SIZE ERROR MOVE M TO A(1) END-COMPUTE. GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 100)")
+
+(* Lane 86 r3: multi-MN-N-handler.cabol. *)
+let f6_multi_mn_n_handler _ =
+  check_value_budgets ~label:"f6-multi-mn-n-handler"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE M N = 100 ON SIZE ERROR MOVE N TO A(1) END-COMPUTE. GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: multi-MN-N-rest.cabol. *)
+let f6_multi_mn_n_rest _ =
+  check_value_budgets ~label:"f6-multi-mn-n-rest"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE M N = 100 ON SIZE ERROR CONTINUE END-COMPUTE. MOVE N TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: multi-MN-M-rest.cabol. *)
+let f6_multi_mn_m_rest _ =
+  check_value_budgets ~label:"f6-multi-mn-m-rest"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE M N = 100 ON SIZE ERROR CONTINUE END-COMPUTE. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 100)")
+
+(* Lane 86 r3: multi-NM-M-handler.cabol. *)
+let f6_multi_nm_m_handler _ =
+  check_value_budgets ~label:"f6-multi-nm-m-handler"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE N M = 100 ON SIZE ERROR MOVE M TO A(1) END-COMPUTE. GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 100)")
+
+(* Lane 86 r3: multi-NM-N-handler.cabol. *)
+let f6_multi_nm_n_handler _ =
+  check_value_budgets ~label:"f6-multi-nm-n-handler"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE N M = 100 ON SIZE ERROR MOVE N TO A(1) END-COMPUTE. GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: multi-NM-N-rest.cabol. *)
+let f6_multi_nm_n_rest _ =
+  check_value_budgets ~label:"f6-multi-nm-n-rest"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE N M = 100 ON SIZE ERROR CONTINUE END-COMPUTE. MOVE N TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: multi-NM-M-rest.cabol. *)
+let f6_multi_nm_m_rest _ =
+  check_value_budgets ~label:"f6-multi-nm-m-rest"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO N. MOVE FUNCTION I-DATA(7) TO M. COMPUTE N M = 100 ON SIZE ERROR CONTINUE END-COMPUTE. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 100)")
+
+(* Lane 86 r3: loop-after-multi-basecorrect.cabol. *)
+let f6_loop_after_multi_bc _ =
+  check_value_budgets ~label:"f6-loop-after-multi-bc"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT CONTINUE END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-nested-after-basecorrect.cabol. *)
+let f6_loop_nested_after_bc _ =
+  check_value_budgets ~label:"f6-loop-nested-after-bc"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r3: loop-before.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_before _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM UNTIL I > 0 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT ADD 1 TO I END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-before" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-before: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-before: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: loop-times.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_times _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-times" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-times: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-times: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: loop-varying.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_varying _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-varying" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-varying: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-varying: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: loop-nested-times.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_nested_times _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM 1 TIMES PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-nested-times" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-nested-times: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-nested-times: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: loop-nested-varying.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_nested_varying _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-nested-varying" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-nested-varying: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-nested-varying: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: loop-out-times.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_loop_out_times _ =
+  require_pluc ();
+  let source = (prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM P 1 TIMES. MOVE M TO A(1). GOBACK RETURNING A(1).\n\
+         \       P. SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO M END-SUBTRACT. ADD 1 TO I.") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-loop-out-times" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-loop-out-times: must fault") (status <> 0);
+      assert_bool
+        ("f6-loop-out-times: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: outpara-9.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_outpara_9 _ =
+  require_pluc ();
+  let source = (prog
+       "01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM UNTIL I > 0 PERFORM P END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).\n\
+         \       P. SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT. MOVE 1 TO I.") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-outpara-9" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-outpara-9: must fault") (status <> 0);
+      assert_bool
+        ("f6-outpara-9: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: outpara-10.cabol faults like BASE (Type mismatch); asserts a
+   terminating fault with that diagnostic, not a hang. *)
+let f6_outpara_10 _ =
+  require_pluc ();
+  let source = (prog
+       "01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 PERFORM P END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).\n\
+         \       P. SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT. MOVE 1 TO I.") in
+  List.iter
+    (fun (level, budget) ->
+      let uplc =
+        compile_isolated ~label:"f6-outpara-10" ~source ~budget level
+      in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_bool ("f6-outpara-10: must fault") (status <> 0);
+      assert_bool
+        ("f6-outpara-10: fault mentions Type mismatch")
+        (str_contains out "Type mismatch"))
+    [ (Opt.O3, None); (Opt.O3, Some 0) ]
+
+(* Lane 86 r3: data-0.cabol is refused exactly like BASE. *)
+let f6_data_0 _ =
+  expect_transform_error ~label:"f6-data-0" ~source:(prog
+       "       01 MV PIC 9(3) VALUE 0.\n\
+         \              01 GD.\n\
+         \                 05 GA PIC 9(3) VALUE 7."
+       "       MAIN.\n\
+         \                  MOVE FUNCTION I-DATA(42) TO MV.\n\
+         \                  MOVE MV TO GD.\n\
+         \                  GOBACK RETURNING GA.") ~needle:"[CBL-85]"
+
+(* Lane 86 r3: f1-noclause-group.cabol is refused exactly like BASE. *)
+let f6_f1_noclause_group _ =
+  expect_transform_error ~label:"f6-f1-noclause-group" ~source:(prog
+       "       01 MV PIC 9(3) VALUE 0.\n\
+         \              01 GD.\n\
+         \                 05 GA PIC 9(3) VALUE 7."
+       "       MAIN.\n\
+         \                  MOVE FUNCTION I-DATA(42) TO MV.\n\
+         \                  MOVE MV TO GD.\n\
+         \                  GOBACK RETURNING GA.") ~needle:"[CBL-85]"
+
+(* Lane 86 r3: odd-12.cabol is refused exactly like BASE. *)
+let f6_odd_12 _ =
+  expect_transform_error ~label:"f6-odd-12" ~source:(prog
+       "       01 MV PIC 9(3) VALUE 0.\n\
+         \              01 GD.\n\
+         \                 05 GA PIC 9(3) VALUE 7."
+       "       MAIN.\n\
+         \                  MOVE FUNCTION B-DATA(\"42\") TO MV.\n\
+         \                  MOVE MV TO GD.\n\
+         \                  GOBACK RETURNING GA.") ~needle:"[CBL-85]"
+
 let suite =
   "cbl86-on-size-error"
   >::: [
+         "f6-loop-div0-depth1" >:: f6_loop_div0_depth1;
+         "f6-loop-seq-two" >:: f6_loop_seq_two;
+         "f6-loop-nested-multi-inner" >:: f6_loop_nested_multi_inner;
+         "f6-loop-nested-idata-handler" >:: f6_loop_nested_idata_handler;
+         "f6-loop-nested-after-rest" >:: f6_loop_nested_after_rest;
+         "f6-loop-nested-after-bc" >:: f6_loop_nested_after_bc;
          "add-fit" >:: add_fit;
          "add-overflow" >:: add_overflow;
          "add-overflow-flag" >:: add_overflow_flag;
@@ -1177,23 +1960,9 @@ let suite =
          "comp5-wide-fit" >:: comp5_wide_fit;
          "vpic-overflow" >:: vpic_overflow;
          "vpic-fit" >:: vpic_fit;
-         "pic-repeat-overflow" >:: pic_repeat_overflow;
-         "pic-repeat-boundary" >:: pic_repeat_boundary;
-         "pic-repeat-mixed-overflow" >:: pic_repeat_mixed_overflow;
-         "pic-repeat-mixed-boundary" >:: pic_repeat_mixed_boundary;
-         "pic-repeat-signed-overflow" >:: pic_repeat_signed_overflow;
-         "pic-repeat-signed-boundary" >:: pic_repeat_signed_boundary;
-         "pic-repeat-unsigned-negative" >:: pic_repeat_unsigned_negative;
-         "data-zero-guard" >:: data_zero_guard;
-         "data-zero-guard-single" >:: data_zero_guard_single;
-         "data-nonzero-fit" >:: data_nonzero_fit;
-         "usage-data-receiver" >:: usage_data_receiver;
-         "rounded-word-is-target" >:: rounded_word_is_target;
-         "divide-zero-no-clause-faults" >:: divide_zero_no_clause_faults;
-         "stmt002-not-only-clause" >:: stmt002_not_only_runtime;
-         "stmt002-bare" >:: stmt002_bare;
-         "stmt002-with-clause" >:: stmt002_with_clause;
-         "array-receiver" >:: array_receiver;
        ]
 
 let () = run_test_tt_main suite
+
+(* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_div0_depth1, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)

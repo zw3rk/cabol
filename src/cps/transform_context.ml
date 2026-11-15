@@ -674,13 +674,21 @@ type context = {
     [arm_stmt] is the checked statement (physical identity, kept
     to the loop body's top level: takes nested in handlers or
     IF/EVALUATE arms record too, and the loop only selects on a
-    record whose statement is its own top-level body). *)
+    record whose statement is its own top-level body).
+    [arm_nesting] is the number of loops enclosing the take at
+    lowering time (the [LoopSink] entries below the sink-stack top
+    then; paragraph sinks are not loops and do not count). A take
+    nested two loops deep needs the depth-3 tuple repack chain the
+    loop exits do not build, so a real split at [arm_nesting >= 2]
+    is refused with a located diagnostic instead of faulting; a
+    take with one enclosing loop (or none) forwards as today. *)
 and lane86_arm_record = {
   arm_flag : string;
   arm_ovf_end : (lane76_repr_key * lane76_value_repr) list;
   arm_fit_end : (lane76_repr_key * lane76_value_repr) list;
   arm_stmt : statement node;
   arm_exports : string list;
+  arm_nesting : int;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split.
@@ -761,6 +769,20 @@ and lane86_ovf_tree = {
       state (mask 0 included when present); the fit arm uses
       [rest_fit]. *)
 }
+
+(** Lane 86 r3: loops enclosing the statement currently lowering:
+    the [LoopSink] entries below the sink-stack top. At take-lowering
+    time the top is the take's own sink (a loop lowering its body) or
+    a paragraph sink (a take directly in a paragraph); either way
+    everything below the top encloses the take. Paragraph sinks are
+    not loops and do not count. *)
+let lane86_enclosing_loop_count ctx =
+  match !(ctx.lane86_arm_sinks) with
+  | _ :: rest ->
+      List.fold_left
+        (fun n -> function LoopSink _ -> n + 1 | ParaSink _ -> n)
+        0 rest
+  | [] -> 0
 
 (** Lane 86 r2 (review r1 B2): normalise a representation snapshot
     for comparison (newest install per key wins, then sort): two

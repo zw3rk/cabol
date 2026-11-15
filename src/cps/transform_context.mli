@@ -323,6 +323,7 @@ and lane86_arm_record = {
   arm_stmt :
     Cabol_common.Ast.statement Cabol_common.Ast.node;
   arm_exports : string list;
+  arm_nesting : int;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split —
@@ -359,6 +360,11 @@ and lane86_ovf_tree = {
     Cps_ast.term ->
     Cps_ast.term;
 }
+
+val lane86_enclosing_loop_count : context -> int
+(** Lane 86 r3: loops enclosing the statement currently lowering:
+    the [LoopSink] entries below the sink-stack top. See the [.ml]
+    comment. *)
 
 val lane86_norm_state :
   (lane76_repr_key * lane76_value_repr) list ->

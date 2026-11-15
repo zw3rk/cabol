@@ -2719,14 +2719,32 @@ and stmt_has_exit_cycle (s : statement node) =
     scope). No-op with fewer than two sinks (nothing enclosing can
     use it: keep the historical exit byte-identical). *)
 let lane86_reexport_enclosing ctx record =
-  match !(ctx.lane86_arm_sinks) with
-  | _ :: (LoopSink cell :: _) ->
-      cell := record :: !cell;
-      true
-  | _ :: (ParaSink (_, cell) :: _) ->
-      cell := record :: !cell;
-      true
-  | _ -> false
+  (* A take nested two loops deep ([arm_nesting >= 2]) carries a real
+     split the loop exits cannot propagate (the depth-3 tuple
+     repack/unpack chain is not built; its BASE result is a fault, so
+     a located refusal is acceptable). Takes with one enclosing loop
+     (or none) forward to the enclosing sink as today; agreed splits
+     and tokens forward unchanged. The nesting count is stored on the
+     record at lowering time: the sink stack also holds paragraph
+     sinks, so stack depth alone over-refuses single and doubly
+     nested loops. *)
+  if record.arm_nesting >= 2
+     && record.arm_ovf_end != record.arm_fit_end
+     && record.arm_ovf_end <> record.arm_fit_end
+  then
+    Error.raise_located !Utils.current_stmt_loc
+      "error: [CBL-86] cannot lower a SIZE ERROR take nested \
+       inside two loops (three-deep propagation of overflow/fit \
+       states is not yet implemented)"
+  else
+    match !(ctx.lane86_arm_sinks) with
+    | _ :: (LoopSink cell :: _) ->
+        cell := record :: !cell;
+        true
+    | _ :: (ParaSink (_, cell) :: _) ->
+        cell := record :: !cell;
+        true
+    | _ -> false
 
 (** Lane 86 r2 (review r1 B2): loop cooperation for a single-statement
     loop body that is an ambiguous checked statement. The checked
@@ -2785,6 +2803,8 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
                                arm_fit_end = p.pending_fit;
                                arm_stmt = s;
                                arm_exports = [];
+                               arm_nesting =
+                                 lane86_enclosing_loop_count ctx;
                              });
                       let ro = lower_rest p.pending_ovf
                       and rf = lower_rest p.pending_fit in
@@ -2839,16 +2859,36 @@ let lane86_top_records body records =
     enclosing sink (the new top after this loop's pop), for an
     enclosing TEST AFTER loop exit (or paragraph table) to select
     on. Returns false with an empty enclosing stack (nothing can
-    use it: keep the default exit). *)
+    use it: keep the default exit). Refusal is by the record's
+    stored [arm_nesting] (see [lane86_reexport_enclosing]): a real
+    split (physically distinct overflow/fit ends) at two enclosing
+    loops is refused with a located diagnostic — the tuple
+    repack/unpack chain for depth-3 propagation is not built (its
+    BASE result is a fault, so a refusal is acceptable). Agreed
+    splits and tokens forward unchanged. *)
 let lane86_reexport ctx record =
-  match !(ctx.lane86_arm_sinks) with
-  | LoopSink cell :: _ ->
-      cell := record :: !cell;
-      true
-  | ParaSink (_, cell) :: _ ->
-      cell := record :: !cell;
-      true
-  | [] -> false
+  (* As in [lane86_reexport_enclosing]: a real split at [arm_nesting
+     >= 2] is refused; shallower takes forward to the new top sink
+     (the enclosing context: the take's own sink was already popped,
+     or — from [lane86_take_stranded_stash] — the take's own sink).
+     See the nesting note there: stack depth alone over-refuses. *)
+  if record.arm_nesting >= 2
+     && record.arm_ovf_end != record.arm_fit_end
+     && record.arm_ovf_end <> record.arm_fit_end
+  then
+    Error.raise_located !Utils.current_stmt_loc
+      "error: [CBL-86] cannot lower a SIZE ERROR take nested \
+       inside two loops (three-deep propagation of overflow/fit \
+       states is not yet implemented)"
+  else
+    match !(ctx.lane86_arm_sinks) with
+    | LoopSink cell :: _ ->
+        cell := record :: !cell;
+        true
+    | ParaSink (_, cell) :: _ ->
+        cell := record :: !cell;
+        true
+    | [] -> false
 
 (** Lane 86 r3 (review r2 F6): build the loop-exit per-arm rest
     selection for one recorded split: lower the post-loop rest
@@ -2976,6 +3016,8 @@ let lane86_take_stranded_stash ctx ~body ~entry ~has_rest ~captured
                         p.pending_fit;
                     arm_stmt = s;
                     arm_exports = [];
+                    arm_nesting =
+                      lane86_enclosing_loop_count ctx;
                   }
               in
               ctx.lane86_loop_flag := None;
@@ -3184,6 +3226,10 @@ let lane86_body_end_export body_end accumulators stmt =
               arm_fit_end = body_end;
               arm_stmt = stmt;
               arm_exports = accumulators;
+              (* Single-end records never refuse (the split guard
+                 needs physically distinct ends), so the nesting
+                 count is moot; 0 keeps them always forwarding. *)
+              arm_nesting = 0;
             },
             tup )
 

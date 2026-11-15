@@ -2841,6 +2841,8 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_fit_end = end_of p.pending_fit;
               arm_stmt = p.pending_stmt;
               arm_exports = [];
+              arm_nesting =
+                Transform_context.lane86_enclosing_loop_count ctx;
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
@@ -2865,6 +2867,8 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_fit_end = end_of p.pending_fit;
               arm_stmt = p.pending_stmt;
               arm_exports = [];
+              arm_nesting =
+                Transform_context.lane86_enclosing_loop_count ctx;
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
@@ -4709,6 +4713,27 @@ and transform_stmt_body ctx stmt =
             let div0_state =
               match divisors with [] -> None | _ -> Some s_on
             in
+            (* Lane 86 r3 (review r2 F6): a divisor take with an
+               enclosing loop is refused with a located diagnostic.
+               Its three arms cannot yet be exported for an enclosing
+               rest (the tree/div0 gates skip export), so an outer
+               rest would lower once under Unknown and fault; its
+               BASE result is a fault, so a refusal is acceptable. A
+               divisor take with no enclosing loop lowers locally and
+               is kept. The count excludes paragraph sinks, so a take
+               directly in a paragraph (or in a single loop) keeps
+               working. *)
+            (match div0_state with
+            | Some _ ->
+                if Transform_context.lane86_enclosing_loop_count ctx
+                   >= 1
+                then
+                  Error.raise_located !Utils.current_stmt_loc
+                    "error: [CBL-86] cannot lower division-by-zero \
+                     SIZE ERROR inside a nested loop (per-arm \
+                     post-loop rests for divisor takes are not yet \
+                     implemented)"
+            | None -> ());
             let arm_states =
               match div0_state with
               | None -> [ s_ovf_end; s_fit_end ]
