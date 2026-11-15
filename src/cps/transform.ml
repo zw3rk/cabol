@@ -2348,14 +2348,17 @@ let bind_size_modulus digits m_var body =
         let acc_var = fresh_var "sizeacc" in
         TLet (acc_var, mk_value (VInt (int_pow10 c)), chain acc_var rest)
 
-(** Lane 86 r3 (review r2 F2): bind the COBOL truncated value of
+(** Lane 86 r6 (review r5 B2): bind the COBOL truncated value of
     [TVar result_var] for [bound] and pass its variable to [body]: the
-    low-order digits that fit. An unsigned picture wraps modulo
-    10^digits (Euclidean: [PMod] then shift a negative remainder up
-    once, so SUBTRACT 1 FROM 0 into PIC 9 stores 9); a signed
-    picture keeps the sign of the low-order digits ([PRemainder]).
-    [digits] 0 (a below-1 P picture, review r2 F4) truncates
-    everything to 0. *)
+    low-order digits that fit. Arithmetic results store per the COBOL
+    MOVE rules (ISO/IEC 1989: results are stored "according to the
+    rules of the MOVE statement"; when the receiving item is unsigned
+    "the absolute value of the sending operand is moved"), so a
+    negative result into an unsigned picture stores the low-order
+    digits of its absolute value ([PMod] of the absolute value, so
+    SUBTRACT 1 FROM 0 into PIC 9 stores 1); a signed picture keeps
+    the sign of the low-order digits ([PRemainder]). [digits] 0 (a
+    below-1 P picture, review r2 F4) truncates everything to 0. *)
 let bind_size_trunc bound result_var body =
   let m_var = fresh_var "sizemod" in
   let t_var = fresh_var "sizetrunc" in
@@ -2364,18 +2367,18 @@ let bind_size_trunc bound result_var body =
        bind_primop PRemainder [ mk_var result_var; mk_var m_var ] t_var
          (body t_var)
      else
-       let raw_var = fresh_var "sizetruncraw" in
        let neg_var = fresh_var "sizetruncneg" in
-       let shift_var = fresh_var "sizetruncshift" in
-       let pick = fresh_cont "sizetruncpick" in
-       bind_primop PMod [ mk_var result_var; mk_var m_var ] raw_var
-         (bind_primop PLt [ mk_var raw_var; mk_value (VInt 0) ] neg_var
-            (TLetCont (pick, [ t_var ], body t_var,
-               TIf (mk_var neg_var,
-                 bind_primop PAdd [ mk_var raw_var; mk_var m_var ]
-                   shift_var
-                   (TContApp (pick, [ mk_var shift_var ])),
-                 TContApp (pick, [ mk_var raw_var ]))))))
+       let negval_var = fresh_var "sizetruncnegv" in
+       let abs_var = fresh_var "sizetruncabs" in
+       bind_primop PLt [ mk_var result_var; mk_value (VInt 0) ] neg_var
+         (bind_primop PSub [ mk_value (VInt 0); mk_var result_var ]
+            negval_var
+            (TLet
+               ( abs_var,
+                 TIf
+                   (mk_var neg_var, mk_var negval_var, mk_var result_var),
+                 bind_primop PMod [ mk_var abs_var; mk_var m_var ] t_var
+                   (body t_var)))))
 
 (** Lane 86: bind [ovf_var] to the overflow boolean for [TVar result_var]
     against [bound]: result > max OR result < min, where min is

@@ -1393,7 +1393,8 @@ field:
   ERROR`, the `NOT` body is skipped and the field stores the
   truncated value (the low-order digits that fit: `COMPUTE N = 12`
   into `PIC 9` stores `2`; a negative result into an unsigned field
-  wraps modulo `10^digits`).
+  stores the low-order digits of its absolute value per the `MOVE`
+  rules, so `SUBTRACT 1 FROM N` with `N = 0` into `PIC 9` stores `1`).
 
 The semantics of a statement change only when that statement itself
 carries `ON SIZE ERROR` or `NOT ON SIZE ERROR`. A statement with no

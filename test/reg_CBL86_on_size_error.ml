@@ -1219,23 +1219,29 @@ let f6_f2_fit _ =
          \       ADD 12 TO N NOT ON SIZE ERROR MOVE 1 TO F END-ADD. GOBACK RETURNING F.")
     ~expected:(int_result "1")
 
-(* Lane 86 r3: f2-notonly-sub.cabol. *)
+(* Lane 86 r6 (review r5 B2): f2-notonly-sub.cabol. NOT-only
+   overflow of a negative result (-7) into an unsigned picture stores
+   the COBOL truncation: per the MOVE rules the absolute value is
+   moved and high-order digits are dropped, so N stores 7. *)
 let f6_f2_sub _ =
   check_value_budgets ~label:"f6-f2-sub"
     ~source:(prog
        "01 N PIC 9 VALUE 5."
        "       MAIN.\n\
          \       SUBTRACT 12 FROM N NOT ON SIZE ERROR CONTINUE END-SUBTRACT. GOBACK RETURNING N.")
-    ~expected:(int_result "3")
+    ~expected:(int_result "7")
 
-(* Lane 86 r3: f2-notonly-neg.cabol. *)
+(* Lane 86 r6 (review r5 B2): f2-notonly-neg.cabol. NOT-only
+   overflow of a negative result (-1) into an unsigned picture stores
+   the COBOL truncation: per the MOVE rules the absolute value is
+   moved, so N stores 1. *)
 let f6_f2_neg _ =
   check_value_budgets ~label:"f6-f2-neg"
     ~source:(prog
        "01 N PIC 9 VALUE 0."
        "       MAIN.\n\
          \       SUBTRACT 1 FROM N NOT ON SIZE ERROR CONTINUE END-SUBTRACT. GOBACK RETURNING N.")
-    ~expected:(int_result "9")
+    ~expected:(int_result "1")
 
 (* Lane 86 r3: f2-notonly-signed.cabol. *)
 let f6_f2_signed _ =
