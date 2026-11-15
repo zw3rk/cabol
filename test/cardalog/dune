@@ -544,6 +544,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; LD-D3 (lane 91): det/semidet user predicates with clauses that can
+; both succeed are located refusals (CLOG-E3077); disjoint heads and
+; multi/nondet overlap stay accepted.
+(test
+ (name test_locked_determinism)
+ (modules test_locked_determinism)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; G6 (lane 91): locked `Left = Right` equality goals (bytes, integer,
 ; Data-carried bytes) at default and -O1 through pinned pluc, with the
 ; shipped FC02 port and the enrolled FC06 dispatch as older-route twins

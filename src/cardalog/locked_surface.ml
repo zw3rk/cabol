@@ -2057,6 +2057,149 @@ let check_deferred_param_names (st : check_state) items : (unit, locked_error) r
       | Ok (), _ -> Ok ())
     (Ok ()) items
 
+(* LD-D3 (lane 91): a det/semidet user predicate whose clauses can both
+   succeed is a located refusal. Two clauses can both succeed unless
+   their heads are provably disjoint: different constructors, different
+   arities, or a differing ground value (integer, string, or atom) at
+   some argument position, recursed structurally. Variables and
+   cross-kind patterns may overlap, so they never prove disjointness.
+   Library relations are trusted (the library's own overlapping
+   semidet predicates, e.g. own_script_hash/1 over the three
+   purposes, are reviewed with the schema); only module clauses are
+   checked. A single clause with a disjunctive body stays the author's
+   duty: the check fires on clause overlap, not body solutions.
+   Negation-complementary pairs are provably exclusive (see
+   exclusive_by_negation): identical heads plus a goal one clause
+   requires positively and the other requires negated. Comparisons,
+   `=` goals and aggregates are not analysed, and alpha-variants
+   (same shape, renamed variables) still refuse: rename to identical
+   heads or declare multi/nondet. *)
+let rec patterns_disjoint (t1 : Syntax.term) (t2 : Syntax.term) : bool =
+  match (t1, t2) with
+  | Syntax.Compound c1, Syntax.Compound c2 ->
+      (not (String.equal c1.name.node c2.name.node))
+      || List.length c1.arguments <> List.length c2.arguments
+      || List.exists2
+           (fun (a1 : Syntax.term Syntax.located)
+                (a2 : Syntax.term Syntax.located) ->
+             patterns_disjoint a1.node a2.node)
+           c1.arguments c2.arguments
+  | Syntax.Integer_literal i1, Syntax.Integer_literal i2 -> Z.compare i1 i2 <> 0
+  | Syntax.String_literal s1, Syntax.String_literal s2 -> not (String.equal s1 s2)
+  | Syntax.Atom a1, Syntax.Atom a2 -> not (String.equal a1 a2)
+  | Syntax.Variable _, _ | _, Syntax.Variable _ -> false
+  | _ -> false
+
+let heads_disjoint (h1 : Syntax.atom) (h2 : Syntax.atom) : bool =
+  let args1 = h1.arguments in
+  let args2 = h2.arguments in
+  List.length args1 <> List.length args2
+  || List.exists2
+       (fun (a1 : Syntax.term Syntax.located)
+            (a2 : Syntax.term Syntax.located) ->
+         patterns_disjoint a1.node a2.node)
+       args1 args2
+
+(* Structural equality on terms/atoms, ignoring spans. Variables
+   compare by name, so clauses that spell the same variables compare
+   equal; alpha-variants do not. *)
+let rec terms_equal (t1 : Syntax.term) (t2 : Syntax.term) : bool =
+  match (t1, t2) with
+  | Syntax.Atom a1, Syntax.Atom a2 -> String.equal a1 a2
+  | Syntax.Variable v1, Syntax.Variable v2 -> String.equal v1 v2
+  | Syntax.Integer_literal i1, Syntax.Integer_literal i2 ->
+      Z.compare i1 i2 = 0
+  | Syntax.String_literal s1, Syntax.String_literal s2 ->
+      String.equal s1 s2
+  | Syntax.Compound c1, Syntax.Compound c2 ->
+      String.equal c1.name.node c2.name.node
+      && List.length c1.arguments = List.length c2.arguments
+      && List.for_all2
+           (fun (a1 : Syntax.term Syntax.located)
+                (a2 : Syntax.term Syntax.located) ->
+             terms_equal a1.node a2.node)
+           c1.arguments c2.arguments
+  | _ -> false
+
+let atoms_equal (a1 : Syntax.atom) (a2 : Syntax.atom) : bool =
+  String.equal a1.predicate.node a2.predicate.node
+  && List.length a1.arguments = List.length a2.arguments
+  && List.for_all2
+       (fun (x1 : Syntax.term Syntax.located)
+            (x2 : Syntax.term Syntax.located) -> terms_equal x1.node x2.node)
+       a1.arguments a2.arguments
+
+(* LD-D3 exemption (lane 91, r3): a pair with identical heads is still
+   exclusive when some goal occurs positively in one clause body and
+   negated in the other (structurally equal atoms). Under identical
+   head bindings the goal cannot both succeed and fail, so the two
+   clauses cannot both succeed — e.g. `ok(Tx,K) :- tx_signer(Tx,K).`
+   against `ok(Tx,K) :- not(tx_signer(Tx,K)).`. Identical heads are
+   required: with different head patterns the same variable names
+   could bind different values in each clause, and the two
+   occurrences would not evaluate identically. Only direct call /
+   negation pairs qualify. *)
+let exclusive_by_negation (c1 : locked_clause) (c2 : locked_clause) : bool =
+  if not (atoms_equal c1.head.node c2.head.node) then false
+  else
+    let positives body =
+      List.filter_map
+        (fun goal ->
+          match goal with G_call atom -> Some atom.node | _ -> None)
+        body
+    in
+    let negatives body =
+      List.filter_map
+        (fun goal ->
+          match goal with
+          | G_not negation -> Some negation.inner.node
+          | _ -> None)
+        body
+    in
+    let pos1 = positives c1.body in
+    let neg1 = negatives c1.body in
+    let pos2 = positives c2.body in
+    let neg2 = negatives c2.body in
+    List.exists (fun p -> List.exists (atoms_equal p) neg2) pos1
+    || List.exists (fun p -> List.exists (atoms_equal p) neg1) pos2
+
+let check_determinism_overlap (st : check_state) : (unit, locked_error) result =
+  let check_one (name, arity) (clauses : locked_clause list) =
+    match IndicatorMap.find_opt (name, arity) st.declarations with
+    | Some declaration -> (
+        match declaration.d_det with
+        | Some ((LDet | LSemidet), _) -> (
+            let rec pairs = function
+              | [] -> Ok ()
+              | first :: rest -> (
+                  match
+                    List.find_opt
+                      (fun other ->
+                        (not
+                           (heads_disjoint first.head.node
+                              other.head.node))
+                        && not (exclusive_by_negation first other))
+                      rest
+                  with
+                  | None -> pairs rest
+                  | Some other ->
+                      Error
+                        (err "CLOG-E3077" other.head.span
+                           (Printf.sprintf
+                              "det/semidet relation `%s/%d` has clauses that can both succeed (LD-D3: overlapping heads); split the heads into disjoint constructors, merge into one clause, or declare multi/nondet"
+                              name arity)))
+            in
+            pairs clauses)
+        | _ -> Ok ())
+    | None -> Ok ()
+  in
+  Hashtbl.fold
+    (fun key clauses acc ->
+      match acc with
+      | Error _ -> acc
+      | Ok () -> if List.length clauses < 2 then Ok () else check_one key clauses)
+    st.defined (Ok ())
+
 let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let used = Hashtbl.create 16 in
   Hashtbl.iter
@@ -2516,6 +2659,7 @@ let check ~filename (source : string) :
         let* () = check_exports_defined st in
         let* () = check_traversal_bounds st in
         let* () = check_no_recursion st in
+        let* () = check_determinism_overlap st in
         let* () = check_facts st in
         let entry_clauses =
           match Hashtbl.find_opt st.defined (entry.iname, entry.iarity) with

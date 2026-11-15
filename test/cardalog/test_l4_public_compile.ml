@@ -200,8 +200,8 @@ let invalid_route_expectations =
   [ ("FC00/always-accept", ("CLOG-RESIDUAL-SC", (4, 1, 4, 1)));
     (* Rewritten (locked-module) ports own trailing garbage at their own
        length: the probe appends "\n@@@\n" after the file's trailing
-       newline, so @@@ lands on line count + 2. FC02/FC04/FC06 still ship
-       the older route, so their spans are unchanged. *)
+       newline, so @@@ lands on line count + 2. FC06 still ships
+       the older route, so its span is unchanged. *)
     ("FC01/claim", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     ("FC01/port", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     ("FC01/refund", ("CLOG-LC2-E-PARSE", (27, 1, 27, 1)));
@@ -209,7 +209,10 @@ let invalid_route_expectations =
        "@@@" mutant now lexes at 26:1 (same code, moved span). *)
     ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
     ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (43, 1, 43, 1)));
-    ("FC04/nft-mint-one-shot", ("CLOG-RESIDUAL-SC", (6, 1, 6, 1)));
+    (* Item-4 rewrite (lane 91, r2/r3): the FC04 locked module is 17
+       lines, so the appended "@@@" mutant lexes at 19:1 (same code,
+       moved span; CLI probe 2026-11-14: CLOG-LC2-E-PARSE 19:1-19:1). *)
+    ("FC04/nft-mint-one-shot", ("CLOG-LC2-E-PARSE", (19, 1, 19, 1)));
     ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
     ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
     ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (21, 1, 21, 1))) ]
