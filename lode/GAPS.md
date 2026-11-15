@@ -55,6 +55,65 @@
   so it stays as dead code rather than churn. Outside the "every output"
   decision's wording (inputs, not outputs).
 
+## 2026-11-14 CABOL datum role sharp edges (lane 95 r2 N3)
+
+- **OPEN (pre-existing, not introduced by lane 95).**
+  `Linkage_role.payload_name` resolves the datum role of an untagged
+  script-info group positionally (one named child is the payload; two
+  named children are leading Constr field then payload). Two sharp
+  edges, confirmed by reviewer probes on BASE and HEAD alike:
+  (a) a REDEFINES alias counted as a child — FIXED in lane 95 r2
+  (aliases occupy no position and are now skipped, so a datum group
+  followed by its own REDEFINES alias resolves to the base group;
+  pinned by `test_v3_preamble_spending_redefines_datum` — reads
+  through the base group then take the real datum (well-formed Just
+  accepts), while reads through the alias keep generic REDEFINES
+  storage semantics (alias picture over base storage), so a base
+  group and an alias whose pictures disagree (e.g. 1-field Constr
+  group vs bare int) read different Data shapes: no tracked corpus
+  source declares either shape, and the reviewer probes cover both);
+  (b) a datum group declared before a named SPENDING-REF
+  (`rd-datum-first`): positionally the declaration reads as
+  leading-field-then-payload, so the TxOutRef bytes are bound as the
+  datum (always-fault on Just; on HEAD the reader path rejects
+  Nothing named). Names are arbitrary — no checkable rule
+  distinguishes intent here — so the compiler follows the contract
+  and this shape stays a user error, not a silent rebind. Refusing
+  it at compile time would need name-based heuristics (larger than
+  the helper, fragile, and a new rejection of BASE-compiling
+  programs); no tracked corpus source declares either shape
+  (surveyed all 696), so nothing in the corpus depends on them.
+  `T/l95-datumnone/review-r1/probes/rd-redef-root-base.cabol`,
+  `rd-datum-first.cabol`.
+
+## 2026-11-14 CABOL datum-less spends — slice limitation closed (lane 95)
+
+- **RESOLVED (lane 95, commit `3678856c9`; user decision 2026-11-13
+  "ignorers accept, readers reject").** `generate_v3_preamble`'s
+  Spending arm ran `validate_constr` over the V3 `Maybe Datum`
+  against `Just` for every SPENDING program whose LINKAGE
+  script-info group is untagged — added in `bd5981404` as a slice
+  limitation ("keeps Nothing unsupported in this slice"), pinned by
+  `test/test_v3_preamble.ml` "Nothing datum" `assert_reject` — so a
+  datum-ignoring program (CABOL range fixture,
+  `test/contracts/blaster_range_accepts_theorem_test.cabol`; CABOL
+  FC00 port with `SPEND-DATUM FILLER`) rejected a ledger-valid
+  datum-less spend (`SpendingScript TxOutRef (Maybe Datum)`,
+  `Constr 1 []`, CIP-69) that PasCard, AdaBasic, Karda, and CardaLog
+  all accept. Now: an untagged SPENDING program that never reads its
+  datum (no datum LINKAGE reference in the lowered body on any path,
+  no datum-root presence probe; a FILLER-only datum group is not a
+  read) accepts both Just and Nothing, while a program that reads a
+  datum field still rejects Nothing fail-closed with the named check
+  (`S-02A: Spending datum is not Just` kept). Malformed Maybe shapes
+  still reject with the named `S-02A` checks at every level; the
+  tagged M4 walker path is unchanged. Pinned by the converted
+  "Nothing datum" `assert_accept` plus a reader twin that keeps
+  `assert_reject`, both at default and `-O1`.
+- Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
+  ignorers accept) and the lane 93 survey
+  (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use

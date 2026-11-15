@@ -34,13 +34,21 @@ let base_exe =
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
-let compile_with exe ~source ~opt ~hook =
+(** Lane 95 r3 B1: the datum-none dispatch for spending ignorers
+    (TLet-unit shape) changes HEAD bytes vs BASE. The byte-identity leg
+    below pins names behavior, not the preamble, so the HEAD side
+    compiles with [CABOL_DEBUG_DATUMNONE_DISABLE=1] (pre-95 bytes;
+    lane 95 r2 CBL62/CBL66-68 precedent). Refusal/hook legs always run
+    on the gate-on dispatch. *)
+let compile_with ?(no_datumnone = false) exe ~source ~opt ~hook =
   let path = Filename.temp_file ~temp_dir:raw_tmp "cbl38r4" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
   let env_prefix =
+    (if no_datumnone then "CABOL_DEBUG_DATUMNONE_DISABLE=1 " else "")
+    ^
     match hook with
     | None -> ""
     | Some h -> Printf.sprintf "CABOL_DEBUG_OPERAND_KIND=%s " (Filename.quote h)
@@ -141,7 +149,7 @@ let assert_same_outcome ~label source =
   List.iter
     (fun opt ->
       let rc_h, out_h, bytes_h =
-        compile_with head_exe ~source ~opt ~hook:None
+        compile_with ~no_datumnone:true head_exe ~source ~opt ~hook:None
       in
       let rc_b, out_b, bytes_b =
         compile_with base_exe ~source ~opt ~hook:None

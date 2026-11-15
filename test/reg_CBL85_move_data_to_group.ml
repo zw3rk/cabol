@@ -209,8 +209,16 @@ let eval_uplc uplc_text arg =
    under focused and full-suite runs (fresh names reset per
    compilation). Fault and diagnostic cells are value-only with byte
    identity per matrix. *)
+(** UPLC md5 pins track the current compiler output for these
+    datum-ignoring spending programs (re-pinned at lane 95 r2 N2 for
+    the list-case-first Maybe dispatch, and at lane 95 r3 B1 for the
+    TLet-unit dispatch); the value checks below each pin still prove
+    the verdicts. The actual md5 rides in the failure message so a
+    dispatch-shape change is re-pinnable from the test output. *)
 let check_accept_hash ~label ~uplc ~md5 =
-  assert_equal ~msg:(label ^ ": UPLC md5 (BASE byte identity)")
+  assert_equal
+    ~msg:(label ^ ": UPLC md5 (BASE byte identity), actual "
+          ^ Digest.to_hex (Digest.string uplc))
     md5
     (Digest.to_hex (Digest.string uplc))
 
@@ -6629,7 +6637,7 @@ let test_r4_extra_q2_sel_rewrite _ =
     | `Child_failed msg ->
         assert_failure ("r4-extra-q2-sel-rewrite: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"2362b0169c8977cbbf456117f1fcb164";
+  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"4d6d265958d2f36c5c761118d5cfb039";
   check_accept_value ~label:"r4-extra-q2-sel-rewrite" ~uplc ~arg:(spending_arg d_constr)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7585,7 +7593,7 @@ let test_r4_new_never_called _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"dab98ccfe7a1adb1c4a116fc35f50550";
+  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"3c3ad5e446dc64df736b6d9d756f9941";
   check_accept_value ~label:"r4-new-never-called" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7633,7 +7641,7 @@ let test_r4_new_never_called_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"a6cbe15b99460b126be626af608015e1";
+  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"e86dcfe718574797930cce8001809df5";
   check_accept_value ~label:"r4-new-never-called-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8681,7 +8689,7 @@ let test_r6_counter_data _ =
     | `Child_failed msg ->
         assert_failure ("r6-counter-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"a831cadc870112bfaa6da42b5a4cd53d";
+  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"21f00aa2db1976558ffc36f0e3a1f3e7";
   check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9436,7 +9444,7 @@ let test_r6_occurs_element_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-element-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"013ded90ba265229322eb82d5f4f4463";
+  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"cea21c13e190d52797019647cc43507a";
   check_accept_value ~label:"r6-occurs-element-bytes" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9481,7 +9489,7 @@ let test_r6_occurs_picx_numeric_init _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-picx-numeric-init: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"25e824d6b78b03b15dccb3c27503178f";
+  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"edea97508cdd6a39802b771d8cd064e2";
   check_accept_value ~label:"r6-occurs-picx-numeric-init" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
