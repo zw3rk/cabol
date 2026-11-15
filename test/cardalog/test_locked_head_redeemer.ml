@@ -246,8 +246,12 @@ let twin_ctx ~redeemer ~signatories =
 
 (* The twin runs through the reference evaluator exactly as the family
    suites do; the older route tests the message in the body while the
-   locked route matches it in the head — verdicts identical on the
-   same vectors, mechanisms documented. *)
+   shipped locked route reads it explicitly (redeemer_as_bytes + string
+   equality) — verdicts identical on the same vectors, mechanisms
+   documented. The head-literal spelling stays a pinned language
+   capability (cells above); the shipped port uses the explicit form
+   because it lowers leaner under -O1 and keeps the older route's
+   rejection kinds on non-bytes redeemers. *)
 let test_twin_accept _ =
   let arts = compile_older ~label:"twin" legacy_fc02_port in
   assert_bool "older twin FC02 accept"

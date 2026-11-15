@@ -1,3 +1,32 @@
+## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
+
+- **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC02 port
+  reads the hello message explicitly (`redeemer_as_bytes/2` + string
+  `=` over G1/G6) instead of head-spelling it (G2): the explicit
+  form lowers leaner under -O1 (534B vs 554B old, cpu/mem also
+  below old) and keeps the older route's rejection kinds on
+  non-bytes redeemers (evaluator fault, as on the typed route;
+  the head-literal form checks there instead — pinned G2
+  behavior in `test_locked_head_redeemer.ml`). Verdicts identical
+  on all seven hello vectors (ok/padded/bad/unsigned/datum-owner/
+  constr/padded-constr) at default, -O1, and checks-off.
+- Cost table (hello_ok accept, cpu / mem / witness bytes / fee):
+  default old 6554648 / 24937 / 285B / 14451.4550, twin
+  checks-on 14061821 / 58313 / 650B / 32978.5174, twin
+  checks-off 11301766 / 39891 / 414B / 21332.57; -O1 old
+  15584404 / 60409 / 554B / 28985.2348, twin checks-on
+  48678336 / 193172 / 1744B / 91391.7324, twin checks-off
+  15510286 / 58392 / 534B / 27983.51. All three reject vectors
+  reject with kind check on every build; Constr redeemers fault
+  with kind evaluator, as on the older route (the head-literal
+  form checks there instead). Twin-on exceeds twin-off by the
+  measured ruling-18 ledger-context class (default +11646, -O1
+  +63408). Parity: twin-off <= old HOLDS at -O1 (27983.51 <
+  28985.23, all of cpu/mem/bytes below old); default still
+  misses (+47%). l4 trailing-garbage pin unchanged (24 lines,
+  26:1). G2 stays a pinned language capability; the shipped
+  port uses the explicit form.
+
 ## 2026-11-15 CardaLog FAM-1 FC06 fee-hunt reshape — DONE (lane 91, session 2)
 
 - **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC06 dispatch
