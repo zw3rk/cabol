@@ -462,6 +462,37 @@ diagnostics.
   the locked surface with a 21-context verdict-kind battery agreeing at
   default and -O1 (lane l88 r4 report). Retirement still OFF pending the
   cost-cap round.
+  PasCard status 2026-11-15 (lane l88 r6, ADDENDUM 5 decided-check
+  allowance, user decision 2026-11-15): per-pair twin(ledger-context
+  off)-old breakdown measured in witness bytes and lovelace at default
+  and -O1, every byte attributed to a named decided check or `uncaused`
+  (table T/l88-pascard/r6/allowance.tsv; probes: same-program
+  check-class toggles, artifact-subterm FAM-2 surgery with accept-row
+  verification, leg drops; old-side verdict probes plus BASE refusal
+  probes). PASS (residue fully covered by the measured eligible cost):
+  CU-170 (+310/+4238B; enforced value legs x5, 607/5201B, old refuses
+  E022), CU-172 (+732/+1670B; legs x2, 918/2083B), CU-174 (+814/+3212B;
+  legs x4, 1059/4160B), CU-175 (+1286/+3407B; legs x4, 1531/4160B),
+  CU-182 (+732/+1670B; legs x2, 918/2083B), CU-205 (+830/+1693B; legs
+  x2, 976/2047B), CU-201 (+29B, O1 holds; authority leg as-spelled with
+  short txid, 183/372B, old refuses E010). Eligible rules: FAM-2 key
+  checks (old accepts short-key datum while the twin rejects —
+  verdict-proven skip; CU-117/vault 29B over 3 length-28 sites) and
+  enforced legs absent from the baseline (Class B; E022/E010-verified).
+  Purpose, datum/redeemer shape and overflow gates duplicate old-route
+  gates (old enforces each — verdict-proven on purpose-swap, tag-5
+  datum and fielded redeemer — so those twin costs are excluded). STOP
+  with uncaused residue (no safe shrink; the r5 lowering attempt
+  reverted byte-identical): CU-053 (+15B default, O1 holds; FAM-2
+  sites 0), canonical_claim_v2 (+38/+119B; const key, FAM-2 0), CU-117
+  (+103/+688B; FAM-2 29B eligible, U 74B), vault (+103/+684B; FAM-2 29B
+  eligible, U 74B). STOP-1..5 (CU-019, CU-022, CU-024, CU-141, CU-142)
+  stand as in r4: refused on the older route at compile time, no twin,
+  non-blocking per the controller ruling 2026-11-14. The cap-12 vault
+  (canonical_recovery_vault) stands rewritten with the 21-context
+  battery agreeing (r4); the FC05 vault pair row above is the
+  family-contract vault unit. Retirement stays OFF: 4 of 11 pairs carry
+  uncaused residue, so the item-3 conversion condition fails.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
