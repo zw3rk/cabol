@@ -219,6 +219,18 @@ let fail_term mode (span : Builder.span) =
   | Fold { fail; _ } -> fail
   | Count { fail; _ } -> fail
 
+(* A miss at a terminal Bool point is the script reject: no untried
+   alternative remains on any path (the terminal cell is inherited
+   only by the last entry clause and the last alternative tried).
+   Abort with an error term instead of returning false. The reject
+   kind is unchanged (an error term rejects with kind check either
+   way), and the verdict is unchanged (miss means reject). Fold and
+   Count modes keep their accumulator failure. *)
+let terminal_miss scope mode (span : Builder.span) =
+  match mode with
+  | Bool when !(scope.terminal) -> Builder.error span "rejected"
+  | _ -> fail_term mode span
+
 (* Read or replace the running accumulator of a fold mode. *)
 let acc_of_mode loc mode =
   match mode with
@@ -310,7 +322,7 @@ let unify_var scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
              (string_of_rep previous_rep) (string_of_rep rep))
       else
         let* then_ = k bound in
-        if_eq scope span rep value previous_term ~then_ ~else_:(fail_term mode span)
+        if_eq scope span rep value previous_term ~then_ ~else_:(terminal_miss scope mode span)
 
 (* {1 Patterns} *)
 
@@ -512,7 +524,7 @@ let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee 
     && (not (checks_fault scope) || CP.d2_on scope.policy)
   then with_prim scope span (forced_unwrap_op want) [ scrutinee ] k
   else if fault then
-    let fail = fail_term mode span in
+    let fail = terminal_miss scope mode span in
     with_prim scope span C.PChooseData
       [
         scrutinee;
@@ -528,7 +540,7 @@ let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee 
             let* yes = with_prim scope span (forced_unwrap_op want) [ scrutinee ] k in
             Ok (Builder.if_ span ok yes fail)))
   else
-    let fail = fail_term mode span in
+    let fail = terminal_miss scope mode span in
     with_prim scope span C.PChooseData
       [
         scrutinee;
@@ -550,7 +562,7 @@ let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee 
    fold or a count. It is not a builtin fault and not the script
    error. The one [unConstrData] runs only on a constructor. *)
 let expect_constructor scope (span : Builder.span) mode scrutinee k =
-  let fail = fail_term mode span in
+  let fail = terminal_miss scope mode span in
   with_prim scope span C.PChooseData
     [
       scrutinee;
@@ -569,7 +581,7 @@ let expect_constructor scope (span : Builder.span) mode scrutinee k =
    kind. Short and long field lists reject before a head projection.
    The byte length and the integer's sign are not checked. *)
 let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds k =
-  let fail = fail_term mode span in
+  let fail = terminal_miss scope mode span in
   let kind_tag = function Sk_bytes -> data_tag_bytes | Sk_int -> data_tag_int in
   let rec check_kinds terms kinds_left =
     match (terms, kinds_left) with
@@ -766,7 +778,7 @@ let decode_to scope ?(mode = Bool) ?(user_data = false) ?width (span : Builder.s
   | (Fold _ | Count _) when not user_data ->
       decode_unchecked scope span rep scrutinee f
   | Bool | Fold _ | Count _ ->
-      let fail = fail_term mode span in
+      let fail = terminal_miss scope mode span in
       let with_width bytes k =
         match width with
         | None -> k bytes
@@ -840,7 +852,7 @@ let constr_skips scope mode type_head =
    arity-checking ([take]) path still walks the full width. *)
 let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
     (span : Builder.span) ~scrutinee ~index ~arity ?(walk_arity = arity) k =
-  let fail = fail_term mode span in
+  let fail = terminal_miss scope mode span in
   let cache_key =
     match (mode, term_var scrutinee) with
     | Bool, Some name -> Some (name, index, arity, walk_arity)
@@ -996,7 +1008,7 @@ let owned_endpoint_reader name =
   String.equal name "lower_endpoint" || String.equal name "upper_endpoint"
 
 let decode_closure_endpoint scope mode (span : Builder.span) ~scrutinee ~index k =
-  let miss = fail_term mode span in
+  let miss = terminal_miss scope mode span in
   let malformed = Builder.error span closure_not_bool in
   let other = if index = 0 then 1 else 0 in
   with_prim scope span C.PChooseData
@@ -1284,7 +1296,7 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
       decode_to scope ~mode ~user_data ?width loc rep scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc rep decoded (Builder.integer loc value) ~then_
-            ~else_:(fail_term mode loc))
+            ~else_:(terminal_miss scope mode loc))
   | T.P_string { value; span } ->
       let loc = loc_of_span span in
       let* rep, width =
@@ -1294,7 +1306,7 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
           let* then_ = k bound in
           if_eq scope loc rep decoded
             (Builder.value loc (C.VByteString (Bytes.of_string value)))
-            ~then_ ~else_:(fail_term mode loc))
+            ~then_ ~else_:(terminal_miss scope mode loc))
   | T.P_atom { value; span } ->
       lower_error span
         (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
@@ -1312,7 +1324,7 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
               let* then_ = k bound in
               if_eq scope loc rep decoded
                 (Builder.value loc (C.VByteString bytes))
-                ~then_ ~else_:(fail_term mode loc)))
+                ~then_ ~else_:(terminal_miss scope mode loc)))
   | T.P_unresolved { ctor; fields; span } ->
       ignore fields;
       lower_error span
@@ -1361,7 +1373,7 @@ let out_unify scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
       else
         let* then_ = k bound in
         if_eq scope span RInt value (Builder.integer span literal) ~then_
-          ~else_:(fail_term mode span)
+          ~else_:(terminal_miss scope mode span)
   | T.A_string literal ->
       if rep <> RBytes then
         lower_error loc "cannot lower: string literal unified with non-bytes"
@@ -1369,7 +1381,7 @@ let out_unify scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
         let* then_ = k bound in
         if_eq scope span RBytes value
           (Builder.value span (C.VByteString (Bytes.of_string literal)))
-          ~then_ ~else_:(fail_term mode span)
+          ~then_ ~else_:(terminal_miss scope mode span)
   | T.A_atom value ->
       lower_error loc
         (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
@@ -1385,7 +1397,7 @@ let out_unify scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
             let* then_ = k bound in
             if_eq scope span RBytes value
               (Builder.value span (C.VByteString bytes))
-              ~then_ ~else_:(fail_term mode span))
+              ~then_ ~else_:(terminal_miss scope mode span))
 
 (* The context parameter. Primitives that read the redeemer, the
    script info, or the transaction (rather than a head-bound variable)
@@ -1436,7 +1448,7 @@ let lower_bytes_is_empty scope ?(mode = Bool) (span : Builder.span) (loc : Synta
           [ term; Builder.value span (C.VByteString Bytes.empty) ]
           (fun holds ->
             let* then_ = k bound in
-            Ok (Builder.if_ span holds then_ (fail_term mode span)))
+            Ok (Builder.if_ span holds then_ (terminal_miss scope mode span)))
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
@@ -1478,7 +1490,7 @@ let lower_sha256_eq scope ?(mode = Bool) (span : Builder.span)
           with_prim scope span C.PSha256 [ pre_term ] (fun computed ->
               let* then_ = k bound in
               if_eq scope span RBytes computed digest_term ~then_
-                ~else_:(fail_term mode span))
+                ~else_:(terminal_miss scope mode span))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -1597,7 +1609,7 @@ let lower_input_authority_spent scope ?(mode = Bool) (span : Builder.span)
                   let* then_ = k bound in
                   if_eq scope span RInt (Builder.var span count)
                     (Builder.int span 1) ~then_
-                    ~else_:(fail_term mode span)
+                    ~else_:(terminal_miss scope mode span)
                 in
                 Ok (Builder.if_ span is_null at_end nonempty))
             in
@@ -1649,7 +1661,7 @@ let lower_mints_exactly_one scope ?(mode = Bool) (span : Builder.span)
           let self = fresh scope "mint_self" in
           let rows = fresh scope "mint_rows" in
           let seen = fresh scope "mint_seen" in
-          let fail = fail_term mode span in
+          let fail = terminal_miss scope mode span in
           let match_one head tail seen_term =
             let recurse flag = Builder.app span (C.TVar self) [ tail; flag ] in
             (* A mint entry is a pair, not a constructor (like every map
@@ -1865,7 +1877,7 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
             | _ -> Locked_core.LInteger
           in
           let val_rep = rep_of_typ scope.env val_typ in
-          let fail = fail_term mode span in
+          let fail = terminal_miss scope mode span in
           let loop = fresh scope "loop" in
           let self = fresh scope "self" in
           let rest = fresh scope "rest" in
@@ -1949,7 +1961,7 @@ let lower_compare scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
   in
   with_prim scope span op args (fun holds ->
       let* then_ = k bound in
-      Ok (Builder.if_ span holds then_ (fail_term mode span)))
+      Ok (Builder.if_ span holds then_ (terminal_miss scope mode span)))
 (* EP-F1 M3: the redeemer and minting lowerings moved into library
    clauses; the M2 arms are deleted. (The M2 redeemer arm decoded the
    tag twice — `unIData` over the integer `unConstrData` already
@@ -2037,7 +2049,7 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
           let test rep lterm rterm =
             let* then_ = k bound in
             if_eq scope span rep lterm rterm ~then_
-              ~else_:(fail_term mode span)
+              ~else_:(terminal_miss scope mode span)
           in
           match (left_rep, right_rep) with
           | (RBytes, RBytes) | (RInt, RInt) -> test left_rep left_term right_term
@@ -2348,14 +2360,14 @@ let apply_suffix scope (span : Builder.span) (loc : Syntax.span) mode
             lower_error loc "cannot lower: aggregate result has the wrong shape"
           else
             if_eq scope span rep binding_term lit_term ~then_:rest
-              ~else_:(fail_term mode span))
+              ~else_:(terminal_miss scope mode span))
     (k bound') suffix
 
 let wrap_prefix scope (span : Builder.span) mode prefix body =
   List.fold_left
     (fun result (rep, left, right) ->
       let* rest = result in
-      if_eq scope span rep left right ~then_:rest ~else_:(fail_term mode span))
+      if_eq scope span rep left right ~then_:rest ~else_:(terminal_miss scope mode span))
     (Ok body) prefix
 
 (* Lower one goal, then continue. *)
