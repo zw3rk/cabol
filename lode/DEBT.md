@@ -3551,44 +3551,43 @@ constant. Close by a controller ruling or a follow-up: alias the two
 unbound sides in the static substitution instead of bailing, or keep
 the refusal. No BASE-correct verdict changes on this program.
 
-### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold-cost residue after the r6 per-output dedup (open)
+### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold cost after the r7 no-dedup rewrite (open, suites pending)
 
-Lane 94 r5 removed the rowkey lambda-parameter residue (`not_output`/
-`not_output_absent` -0.6%/-0.3% with an empty builtin delta) and lane
-94 r6 replaced the per-asset-row full-rowkey direct-dedup fold (F9:
-121% of the V3 cpu budget at 64 rows, a BASE-success program failing
-on chain) with per-output dedup: one outputs walk, a seen-set of
-output identities, inner rows counted/summed by self-contained marker
-folds; `tx_mint` is a pure marker fold (canonical map, rows distinct
-by construction), `tx_signer` keeps its 28-byte key dedup. Identity is
-split per path by the r6 measure-first (both variants built and timed
-on the pinned pluc): counts use the raw output Data (cheaper at every
-fee-table and multi-asset scale; the only builtin set the in-tree
-reference evaluator runs), sums use the blake2b_256 digest of the
-serialised output (32-byte compares). Small-scale fees (accept paths;
-per-builtin delta HEAD minus BASE at default, -O1 in parens):
-`not_output` -0.6%/-0.3%; `input_count1`/`in_ma` +0.5%/+0.2% (+1
-`unBData` marker-walk row validation, must stay); `static_outer_bound`
-+2.5%/+0.4% (+1 `addInteger` counter leaf, inherent); `sum_accept5`
-+11.0%/+4.9% (derived-dedup scan); `output_count1`/`outputs_count`
-+6.2%/+3.8%, +7.1%/+4.5%; `ma_count`/`tok` +11.0%/+7.1%, +7.1%/+4.4%
-(per-output dedup seen-set: cons + `equalsData` scan; counts carry no
-hash builtins by the r6 measure-first pick).
-Sums meet the r6 target at 64 rows: cpu 1.45x/1.22x BASE (plain,
-def/-O1), 0.93x/0.66x (multi-asset), fee <= 1.2x, growth exponents at
-parity with BASE's own curve. Counts do not: exact pairwise
-distinct-dedup is quadratic with a measured floor (the scan alone
-costs ~4.5x BASE cpu at 64 distinct outputs; whole-output compares
-and per-row work add more), giving 10-11.6x def / 6.4-8.2x -O1 at 64
-rows. Every 64-row cell stays inside the cpu budget (worst 86%), but
--O1 with 64 plain outputs exceeds the 14M mem budget on HEAD (16.3M)
-where BASE sits at 4.0M; BASE's own -O1 sum at 64 plain outputs is
-likewise over (15.9M), so the corner is shared, the count regression
-across the line is not. Reaching 1.5x for exact distinct-count needs
-sub-linear lookup, which UPLC Data lists cannot give; the remaining
-choice (keep exact B3 and accept ~10x fee at 64 outputs, or relax
-count-dedup to BASE's bag semantics) is a controller decision
-recorded in the r6 lane report, not taken here.
+Lane 94 r7 implements the 2026-11-14 USER DECISION "Every output counts"
+(ledger multiplicity family-wide): direct imported ledger walks
+(`tx_output`, `tx_output_value`, `tx_input_value`, `tx_mint`, Value map
+walks) use the marker counter / plain `Key_marker` sum — each walk row is
+its own derivation (outputs by index, inputs by TxOutRef, maps by unique
+keys). The r6 per-output dedup fold (seen-set, membership loop, lifted
+scan key, raw-vs-digest identity split) is removed; `locked_fold.ml`
+shrinks by ~340 lines. Derived relations keep head-tuple dedup;
+`tx_signer` keeps its 28-byte key dedup; fact relations keep Set
+semantics. Counts are 1.00-1.01x BASE cpu at every scale (1/4/16/64
+rows, plain and 4-asset multi, default and -O1; exclusive 64-row
+measurement): the F9 <= 1.5x BASE at 64 rows target is met with margin.
+Sums are 0.17x/0.21x BASE (plain, def/-O1) and 0.08x/0.10x (multi) at 64
+rows, exclusive — the old fold was quadratic (BASE sum multi at 64 rows
+blows both budgets: 169%/216% cpu, 246%/395% mem). Fee table (24
+exclusive 64-row cells): 22 Accept with costs; the 2 ERROR rows are
+BASE-only exact-value multi-sum cells (main undercounts recurring asset
+rows: 32 vs oracle 50 at 4 outputs — pre-existing wrong value on main,
+fixed by HEAD; BASE multi costs taken at N>=0, exclusive). All 12 HEAD
+64-row cells sit inside the V3 budget (worst: sum multi -O1, cpu 22%,
+mem 64%, fee 777k lovelace; counts worst 16% cpu / 47% mem).
+Correctness: rebuilt ledger differential (`ledger_diff.py`: seeded
+contexts with duplicates/byte-identical outputs/scripts/mint/
+signer-dups, seeded programs with helpers, tests, not, count/sum/not
+tops, bag oracle): 1288 + 1292 evals, 0 mismatches, both levels;
+fact-only differential 2 x 8 models (412 + 436 evals), 0 mismatches;
+oracle hand-check (`validate_oracle.py`, incl. aa:5/bb:5 and the 26
+multi-asset case) green. STOP-REPORTS (both reproduce identically on
+BASE/main, not lane-94 regressions): (1) an unused `paid/1` declaration
+immediately before `paid2/2` breaks a two-level helper + comparison
+(minimal repro in lane scratch, both Reject where oracle says Accept);
+(2) main undercounts multi-asset sums with recurring rows (above). The
+382-row r5/r6 sweep scratch was lost in the 2026-11-14 reboot and is
+superseded by the differential; probes r2-r5 live on as in-tree cells.
+Close when the whole test/cardalog + test/family gates land.
 
 ### DEBT-CARDALOG-COUNT-MALFORMED-CREDENTIAL: stricter fail-closed shape (disclosed, not a defect)
 
