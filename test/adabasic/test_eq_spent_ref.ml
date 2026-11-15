@@ -282,6 +282,137 @@ let test_narrowing_ref_id _ =
 let test_record_surface _ =
   assert_retired "record surface" ~filename:"record.abas" record_source
 
+(* Lane 98 (Fable r3 N2): the fused spent-reference check on the other
+   forward Spending arms. Each program below accepts its well-formed
+   context and rejects every malformed TxOutRef by name at default and
+   -O1 (the lane-96 item-2b machinery); with ledger-context off the
+   check is dropped and the well-formed context still accepts. *)
+let ab_key = String.make 28 '\171'
+let ss_key = String.make 28 '\023'
+
+let hex_of key =
+  String.concat "" (List.init (String.length key) (fun i -> Printf.sprintf "%02x" (Char.code key.[i])))
+
+let arm_accept_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING"; "ACCEPT";
+      "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_deadline_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)"; "ACCEPT";
+      "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_signer_present_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3";
+      "TYPE S AS LIST OF PaymentKeyHash MAX 8"; "VALIDATOR V SPENDING";
+      "PARAMETER L AS S";
+      Printf.sprintf "REQUIRE SIGNER_PRESENT(L, PaymentKeyHash(\"%s\"))"
+        (hex_of ss_key);
+      "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_if_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      Printf.sprintf "IF TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) THEN"
+        (hex_of ab_key);
+      "ACCEPT"; "ELSE"; "REJECT \"unsigned\""; "END IF"; "END VALIDATOR";
+      "END CONTRACT"; "" ]
+
+let spending_with_signers signatories =
+  match Ctx.spending_data ~signatories () with
+  | U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ]) ->
+      let range = constr 0 [ bound (finite deadline);
+                             bound (finite 9_999_999_999) ] in
+      let fields = replace_at Cabol_common.Plutus_v3.TxInfo.valid_range range fields in
+      let script_info =
+        match script_info with
+        | U.Constr (si_tag, [ outref; _ ]) ->
+            U.Constr
+              ( si_tag,
+                [ outref;
+                  constr 0 [ constr 0 [ bytes beneficiary; int deadline ] ] ] )
+        | _ -> assert_failure "expected Spending ScriptInfo"
+      in
+      U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let compile_ok label ~filename source =
+  Ctx.compile_ok label ~filename source
+
+let compile_off label ~filename source =
+  let policy =
+    match Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
+            "ledger-context" with
+    | Error msg -> assert_failure msg
+    | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+  in
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with ~check_policy:policy
+      ~filename source
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact
+    when not (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics) ->
+      artifact
+  | _ ->
+      assert_failure
+        (label ^ " unchecked did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+(* Fable's six malformed-TxOutRef mutants, as file rows. *)
+let n2_mutants =
+  List.filter
+    (fun (name, _) ->
+      List.mem name
+        [ "reference_tag_1"; "reference_missing_field";
+          "reference_extra_field"; "reference_id_not_bytes";
+          "reference_index_not_integer"; "reference_integer" ])
+    malformed_refs
+
+let test_n2_arm label ~filename source accept_ctx =
+  let arts = compile_ok (label ^ " on") ~filename source in
+  let arts_o1 = compile_o1 (label ^ " on") ~filename source in
+  assert_accepts arts (label ^ " accepts well-formed") accept_ctx;
+  List.iter
+    (fun ((name, _) as row) ->
+      assert_reject_both label arts arts_o1 (label ^ " rejects " ^ name) row
+        accept_ctx)
+    n2_mutants
+
+let test_n2_off_accepts label ~filename source accept_ctx =
+  let arts = compile_off (label ^ " off") ~filename source in
+  assert_accepts arts (label ^ " unchecked accepts well-formed") accept_ctx
+
+let test_n2_accept_arm _ =
+  test_n2_arm "accept arm" ~filename:"n2-accept.abas" arm_accept_source
+    vesting_context;
+  test_n2_off_accepts "accept arm" ~filename:"n2-accept.abas" arm_accept_source
+    vesting_context
+
+let test_n2_deadline_arm _ =
+  test_n2_arm "validity arm" ~filename:"n2-deadline.abas" arm_deadline_source
+    vesting_context;
+  test_n2_off_accepts "validity arm" ~filename:"n2-deadline.abas"
+    arm_deadline_source vesting_context
+
+let test_n2_signer_present_arm _ =
+  let accept_ctx = spending_with_signers [ ss_key ] in
+  test_n2_arm "signer-present arm" ~filename:"n2-signer-present.abas"
+    arm_signer_present_source accept_ctx;
+  test_n2_off_accepts "signer-present arm" ~filename:"n2-signer-present.abas"
+    arm_signer_present_source accept_ctx
+
+let test_n2_if_arm _ =
+  (* The core IF arm refuses the opt-out outright (lane 98 N1, pinned in
+     test_check_policy); only the checked behaviour is pinned here. *)
+  test_n2_arm "core IF arm" ~filename:"n2-if.abas" arm_if_source
+    (spending_with_signers [ ab_key ])
+
 let suite =
   "EQ spent output reference"
   >::: [ "fixture accepts well-formed" >:: test_fixture_accepts_well_formed;
@@ -290,6 +421,10 @@ let suite =
          "second program is general" >:: test_second_program_is_general;
          "narrowing surface, reference unread" >:: test_narrowing_unread;
          "narrowing surface, REF.ID bound" >:: test_narrowing_ref_id;
-         "record surface" >:: test_record_surface ]
+         "record surface" >:: test_record_surface;
+         "n2 accept arm" >:: test_n2_accept_arm;
+         "n2 validity arm" >:: test_n2_deadline_arm;
+         "n2 signer-present arm" >:: test_n2_signer_present_arm;
+         "n2 core IF arm" >:: test_n2_if_arm ]
 
 let () = run_test_tt_main suite

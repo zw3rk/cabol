@@ -69,8 +69,8 @@ let backend_config () =
     residual_mode = Some Artifacts.Residual }
 
 let compile_fragment_with ?requested_optimization ?(payload_gate = false)
-    ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) fragment =
+    ?(spent_fused = false) ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator) fragment =
   let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
@@ -83,9 +83,12 @@ let compile_fragment_with ?requested_optimization ?(payload_gate = false)
   (* Spending boundary: a SPENDING CONTEXT validator checks the spent
      output reference explicitly (Basic_spent_ref). The fault guards
      match the payload gate: explicit where the fused checks used to run
-     outside this prefix, legacy faults elsewhere. *)
+     outside this prefix, legacy faults elsewhere. Lane 98 (Fable r3
+     N2): when the intent is fused into the gate walk ([~spent_fused])
+     the outer guard is redundant and skipped. *)
   let body =
     if validator.purpose = Some Core.Spending && validator.context <> None
+       && not spent_fused
     then Basic_spent_ref.guard ~fault_guards:payload_gate ~context_var:"ctx" body
     else body
   in
@@ -1331,7 +1334,18 @@ let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (c
     lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
       if_statement condition then_fragment
   in
-  compile_fragment_with ?requested_optimization ~output_file ~filename ~source contract validator fragment
+  (* Lane 98 (Fable r3 N2, ruling 18): the core IF arm checks the spent
+     output reference too. The intent is recorded around the enrolled
+     legs and discharged fused into the gate walk (the lane-96 item-2b
+     machinery), replacing the outer CONTEXT guard ([~spent_fused]). *)
+  let* fragment =
+    fragment_result if_statement.span
+      (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+         ~site:(site "spent-ref" if_statement.span)
+         ~reject:Basic_spent_ref.reject_message ~success:fragment)
+  in
+  compile_fragment_with ?requested_optimization ~spent_fused:true ~output_file
+    ~filename ~source contract validator fragment
 
 let lower_if_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7 =
   lower_if_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7
