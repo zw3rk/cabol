@@ -51,6 +51,11 @@ module Structured_refuse = Typed_schema.Structured_refuse
     boundary only. *)
 let refuse (error : Typed.error) = raise (Typed.Refuse error)
 
+let refuse_parse (parse_error : Syntax.parse_error) =
+  refuse
+    { Typed.code = "KARD-E2000";
+      span = parse_error.Syntax.span;
+      message = parse_error.message }
 
 (** Exact 56-hex PaymentKeyHash literals → 28 bytes on family-policy
     authorized lists (shared_signer, FC02/FC06 signer legs, N-of-M). Teaching
@@ -339,6 +344,18 @@ let decode_vector_txid ~line tx_id =
   | Ok decoded -> decoded
   | Error error -> raise_typed ~origin:Diagnostic.Lowering error
 
+(** Native [span] for [compile_located]; [legacy_span] drives the historical
+    [compile_auto] / [Invalid_argument] text via [Typed.string_of_error]. *)
+let raise_typed_with_legacy ~(origin : Diagnostic.origin)
+    ~(native_span : Structured_refuse.span)
+    ~(legacy_span : Syntax.span) (error : Typed.error) =
+  let legacy_error = { error with Typed.span = legacy_span } in
+  raise
+    (Structured_refuse.Controlled
+       (Structured_refuse.make ~code:error.Typed.code ~span:native_span
+          ~legacy_span:(sr_span legacy_span) ~message:error.Typed.message
+          ~origin
+          ~legacy_invalid_argument:(Typed.string_of_error legacy_error) ()))
 
 let raise_legacy ~(code : string) ~(span : Structured_refuse.span)
     ~(message : string) ~(origin : Diagnostic.origin) ~(legacy : string) =
@@ -1189,6 +1206,110 @@ let compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~resid
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
+(** Compile sha256' wrapped with a datum-field validity bound.
+
+    Constr 0 index is the first unique [datum.<name>] in [legs.datum_fields]
+    ([unlock] is field 0 when it is the only datum field). Bindings sit
+    outermost ([with_datum_field]); [redeemer_hash_is] wraps
+    [validity_starts_at_or_after_bound] so both enrolled legs stay
+    load-bearing. No FC06 catalog names. *)
+let compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~output_file ~residual_mode
+    ~digest_hex ?(signers = []) (legs : Family_policy.legs) :
+    Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda sha256 datum validity: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let validity_name =
+    match legs.Family_policy.validity_datum_field with
+    | Some name -> name
+    | None -> fail "missing datum validity field"
+  in
+  let fields =
+    match legs.Family_policy.datum_fields with
+    | _ :: _ as named -> named
+    | [] -> [ validity_name ]
+  in
+  let index_of name =
+    let rec loop i = function
+      | [] ->
+          fail (Printf.sprintf "no Constr 0 index for datum.%s" name)
+      | field :: rest ->
+          if String.equal field name then i else loop (i + 1) rest
+    in
+    loop 0 fields
+  in
+  let index = index_of validity_name in
+  let digest =
+    match decode_hex digest_hex with
+    | Some value -> value
+    | None -> fail "sha256 digest is not valid hex"
+  in
+  let scope = get (Fragment.scope "karda-sha256-datum-validity") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "sha256-datum-accept" 1))
+  in
+  let with_signers inner =
+    List.fold_left
+      (fun (acc, signer_index) pkh ->
+        ( get
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+               ~context_var:"ctx"
+               ~overflow_site:
+                 (site
+                    (Printf.sprintf "sha256-datum-signer-overflow-%d" signer_index)
+                    (signer_index + 1))
+               ~overflow_reject:
+                 "tx.signatories length exceeds the enrolled bound"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:
+                 (site
+                    (Printf.sprintf "sha256-datum-signer-%d" signer_index)
+                    (signer_index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          signer_index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.with_datum_field ~scope ~context_var:"ctx" ~index
+         ~element:Fragment.Datum_int
+         ~site:(site ("datum-" ^ validity_name) 1)
+         ~reject:(Printf.sprintf "karda: datum %s unreadable" validity_name)
+         ~body:(fun deadline_var ->
+           let after_validity =
+             get
+               (Fragment.validity_starts_at_or_after_bound ~scope
+                  ~context_var:"ctx" ~deadline_var
+                  ~site:(site ("datum-validity-" ^ validity_name) 1)
+                  ~reject:
+                    (Printf.sprintf
+                       "karda: validity lower bound is before the datum %s"
+                       validity_name)
+                  ~success)
+           in
+           Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+             ~site:(site "sha256-digest" 1)
+             ~reject:"karda: preimage does not match the digest"
+             ~success:(with_signers after_validity)))
+  in
+  compile_owned_fragment ?requested_optimization ~path ~output_file
+    ~program_name:"karda-sha256-datum-validity"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
 (** Compile the FC01 datum-projected deadline leg, conjoined with the signer
     legs. The deadline comes from the Spending datum, not from this source. *)
@@ -1243,10 +1364,326 @@ let compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file 
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
+(** Compile signer ∧ optional validity ∧ optional paid with an owning map. *)
+let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~residual_mode ~signers
+    ?deadline ?paid () : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda family sc legs: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  if signers = [] && deadline = None && paid = None then
+    fail "empty legs (need signer(s)|validity|paid)";
+  let scope = get (Fragment.scope "karda-family-sc-legs") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "family-sc-accept" 1))
+  in
+  (* One decoded context per multi-leg conjunction: the baseline called the
+     scope/context-var readers once per leg, and each call re-decoded
+     ScriptContext on its way to TxInfo. The legs now read the decoded
+     signatories, validity range and outputs instead of re-walking
+     ScriptContext per read. Order is unchanged — the purpose gate and the
+     ScriptContext/TxInfo shape checks run once up front, then signers,
+     then validity, then paid, then accept — and every leg's own check stays
+     on the path. The shared decode rejects with the outermost leg's message,
+     so a malformed context reports exactly what the baseline reported.
+     A single context read keeps the baseline's direct per-leg readers: the
+     full decode costs more than one direct read (fc01 refund_custodian). *)
+  let leg_count =
+    List.length signers
+    + (match deadline with None -> 0 | Some _ -> 1)
+    + (match paid with None -> 0 | Some _ -> 1)
+  in
+  let shared_reject =
+    if signers <> [] then "karda: required signer is absent"
+    else
+      match deadline with
+      | Some _ -> "karda: validity lower bound is before the deadline"
+      | None -> "karda: value paid to beneficiary is below the required minimum"
+  in
+  let projection_site = site "family-sc-projection" 1 in
+  let with_paid_shared context inner =
+    match paid with
+    | None -> inner
+    | Some (addr, need) ->
+        (* Owning Fragment map path for value-paid-to ≥ need (same builder as
+           FC05 claim / family ports). [need] remains [int] on the family-policy
+           surface; the Fragment fold still walks arbitrary-precision lovelace.
+           56-hex payment credentials decode like SIGNER; teaching labels stay. *)
+        let addr = decode_paid_address addr in
+        get
+          (Enrolled.bounded_value_paid_to_at_least_in_context ~bounds:Enrolled.bounds ~context
+             ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
 
+             ~loop_site:(site "family-sc-paid-loop" 1)
+             ~projection_site:(site "family-sc-paid-projection" 1)
+             ~filter_site:(site "family-sc-paid-filter" 1)
+             ~sum_site:(site "family-sc-paid-sum" 1)
+             ~threshold_site:(site "family-sc-paid-threshold" 1)
+             ~overflow_site:(site "family-sc-paid-overflow" 1)
+             ~reject:
+               "karda: value paid to beneficiary is below the required minimum"
+             ~overflow_reject:"tx.outputs length exceeds the checked bound"
+             ~success:inner)
+  in
+  let with_valid_shared context inner =
+    match deadline with
+    | None -> inner
+    | Some deadline ->
+        get
+          (Fragment.validity_starts_at_or_after_in_context ~context
+             ~deadline ~site:(site "family-sc-validity" 1)
+             ~reject:"karda: validity lower bound is before the deadline"
+             ~success:inner)
+  in
+  let with_signers_shared context inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context
+               ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "family-sc-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc ()),
+          index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  (* Baseline direct per-leg readers, kept byte-identical for the single-leg
+     route. Only reached when [leg_count <= 1]; multi-leg conjunctions use
+     the shared decoded context below. *)
+  let with_paid_direct inner =
+    match paid with
+    | None -> inner
+    | Some (addr, need) ->
+        (* Owning Fragment map path for value-paid-to ≥ need (same builder as
+           FC05 claim / family ports). [need] remains [int] on the family-policy
+           surface; the Fragment fold still walks arbitrary-precision lovelace.
+           56-hex payment credentials decode like SIGNER; teaching labels stay. *)
+        let addr = decode_paid_address addr in
+        get
+          (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+             ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
 
+             ~loop_site:(site "family-sc-paid-loop" 1)
+             ~projection_site:(site "family-sc-paid-projection" 1)
+             ~filter_site:(site "family-sc-paid-filter" 1)
+             ~sum_site:(site "family-sc-paid-sum" 1)
+             ~threshold_site:(site "family-sc-paid-threshold" 1)
+             ~overflow_site:(site "family-sc-paid-overflow" 1)
+             ~reject:
+               "karda: value paid to beneficiary is below the required minimum"
+             ~overflow_reject:"tx.outputs length exceeds the checked bound"
+             ~success:inner)
+  in
+  let with_valid_direct inner =
+    match deadline with
+    | None -> inner
+    | Some deadline ->
+        get
+          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+             ~deadline ~site:(site "family-sc-validity" 1)
+             ~reject:"karda: validity lower bound is before the deadline"
+             ~success:inner)
+  in
+  let with_signers_direct inner =
+    List.fold_left
+      (fun (acc, index) pkh ->
+        ( get
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+               ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
+               ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+               ~pkh:(Bytes.of_string pkh)
+               ~site:(site (Printf.sprintf "family-sc-signer-%d" index) (index + 1))
+               ~reject:"karda: required signer is absent" ~success:acc),
+          index + 1 ))
+      (inner, 0) signers
+    |> fst
+  in
+  let fragment =
+    if leg_count <= 1 then
+      with_signers_direct (with_valid_direct (with_paid_direct success))
+    else
+      get
+        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+           ~context_var:"ctx" ~decoder_use_site:projection_site
+           ~stable_projection_site:(Some projection_site) ~reject:shared_reject
+           ~body:(fun context ->
+             Ok
+               (with_signers_shared context
+                  (with_valid_shared context (with_paid_shared context success)))))
+  in
+  compile_owned_fragment ?requested_optimization ~path ~output_file
+    ~program_name:"karda-family-sc-legs"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
 
+(** Genuine N-of-M conjoined with a literal validity lower bound.
 
+    [compile_signer_count_ge] alone would drop the bound. Compose
+    [Enrolled.bounded_authorized_signer_count_at_least] with
+    [Fragment.validity_starts_at_or_after] so both legs stay load-bearing. *)
+let compile_threshold_with_validity_impl ?requested_optimization ~path ~output_file ~residual_mode
+    ~signers ~threshold ~deadline () : Compile.compile_outcome =
+  let fail message =
+    let legacy = "karda family threshold validity: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let loc line =
+    { Cabol_common.Ast.filename = path; line_start = line; line_end = line;
+      col_start = 0; col_end = 0 }
+  in
+  let site name line : Fragment.site =
+    { Fragment.stable_name = name; loc = loc line }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-family-threshold-validity") in
+  let success =
+    get
+      (Fragment.unit_success ~scope ~site:(site "family-threshold-accept" 1))
+  in
+  let with_valid =
+    get
+      (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+         ~site:(site "family-threshold-validity" 1)
+         ~reject:"karda: validity lower bound is before the deadline"
+         ~success)
+  in
+  let fragment =
+    get
+      (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+         ~scope ~context_var:"ctx"
+         ~authorized:(List.map Bytes.of_string signers) ~threshold
+         ~loop_site:(site "family-threshold-loop" 1)
+         ~membership_site:(site "family-threshold-membership" 1)
+         ~sum_site:(site "family-threshold-sum" 1)
+         ~threshold_site:(site "family-threshold-enough" 1)
+         ~overflow_site:(site "family-threshold-overflow" 1)
+         ~reject:"karda: authorized signer count is below the threshold"
+         ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
+         ~success:with_valid)
+  in
+  compile_owned_fragment ?requested_optimization ~path ~output_file
+    ~program_name:"karda-family-threshold-validity"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
+
+let guard_of_purpose = function
+  | Cabol_kernel.Script_context.Spending -> Fragment.Guard_spending
+  | Minting -> Fragment.Guard_minting
+  | Rewarding -> Fragment.Guard_rewarding
+  | Certifying -> Fragment.Guard_certifying
+  | Voting -> Fragment.Guard_voting
+  | Proposing -> Fragment.Guard_proposing
+
+(** Compile the enrolled always-accept policy with a genuine Source Map v3.
+
+    Headerless (and [purpose: spending]) still purpose-gates Spending via
+    the shared decoded-context residual (FC00 / S-02). GEN-10 remaining
+    purposes wrap unit success in [declare_purpose] — matching ScriptInfo
+    accepts, every other purpose rejects. [emit_source_map=true] plus
+    fragment locs own the map for the public compile profile. *)
+let compile_family_always_accept_impl ?requested_optimization
+    ?(residual_mode = Backend_artifacts.Residual) ~path ~output_file
+    ~(purpose : Cabol_kernel.Script_context.purpose)
+    ~(purpose_span : Syntax.span) ~(accept_span : Syntax.span) () :
+    Compile.compile_outcome =
+  Compile_stage_probe.emit Lower_family;
+  let fail message =
+    let legacy = "karda family always accept: " ^ message in
+    raise_legacy ~code:"KARD-E2400" ~span:(sr_span accept_span) ~message:legacy
+      ~origin:Diagnostic.Lowering ~legacy
+  in
+  let ast_loc (span : Syntax.span) : Cabol_common.Ast.loc =
+    { filename = path;
+      line_start = span.Syntax.start_pos.line;
+      line_end = span.Syntax.end_pos.line;
+      col_start = max 0 (span.Syntax.start_pos.column - 1);
+      col_end = max 0 (span.Syntax.end_pos.column - 1) }
+  in
+  let site name span : Fragment.site =
+    { Fragment.stable_name = name; loc = ast_loc span }
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  let scope = get (Fragment.scope "karda-fc00-accept") in
+  let success =
+    get (Fragment.unit_success ~scope ~site:(site "fc00-accept" accept_span))
+  in
+  let fragment =
+    match purpose with
+    | Cabol_kernel.Script_context.Spending ->
+        get
+          (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+             ~context_var:"ctx"
+             ~decoder_use_site:(site "fc00-purpose" purpose_span)
+             ~stable_projection_site:None
+             ~reject:"S-02: script purpose is not Spending"
+             ~body:(fun _ -> Ok success))
+    | _ ->
+        get
+          (Fragment.declare_purpose ~purpose:(guard_of_purpose purpose) ~scope
+             ~context_var:"ctx"
+             ~site:(site "family-purpose" purpose_span)
+             ~reject:"karda: the script does not run for this purpose"
+             ~success)
+  in
+  let locs =
+    get (Fragment.to_source_map_locs ~output_file fragment)
+  in
+  (* Lane 63: the discharged guard proves the TxInfo envelope (tag 0, 16
+     fields) and the ScriptInfo payload shapes in its own walk,
+     identically on both branches. The non-spending branch otherwise
+     checks neither; the spending decoded-context branch checks no
+     payload shapes itself. *)
+  let term1 = Fragment.term ~payload:true fragment in
+  let program =
+    Cps_builder.program ~name:"karda-fc00-accept" ~params:[ "ctx" ]
+      ~body:term1 ()
+  in
+  let config =
+    let c = Backend_config.default () in
+    { c with language_id = "karda"; language_version = "0.0.0"; pretty = true;
+      emit_source_map = true;
+      optimization = Cabol_common.Optimization_level.O3;
+      residual_mode = Some residual_mode }
+  in
+  let input : Backend_input.t =
+    { program;
+      source_files = [ { path; content = None } ];
+      field_strategy = No_fields;
+      language_id = "karda";
+      language_version = "0.0.0";
+      purpose = Some purpose;
+      source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
+  in
+  Compile.compile_from_cps ?requested_optimization config input
+
+let compile_family_always_accept ?requested_optimization ?residual_mode ~path ~output_file ~purpose
+    ~purpose_span ~accept_span () =
+  try
+    compile_family_always_accept_impl ?requested_optimization ?residual_mode ~path ~output_file
+      ~purpose ~purpose_span ~accept_span ()
+  with Structured_refuse.Controlled error ->
+    Structured_refuse.raise_invalid_argument error
 
 (** Compile the datum-bound vesting shape: a signer field (and, when stated,
     a validity field) is read from the Spending datum at run time, so one
@@ -1522,7 +1959,172 @@ let compile_family_datum_bound_with ?requested_optimization ?residual_mode ~path
 let compile_family_datum_bound ?residual_mode ~path __p1 =
   compile_family_datum_bound_with ?residual_mode ~path __p1
 
+let compile_family_fc05_dispatch ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
+    ~path ~output_file ~message ?claim_tag_literal_span ?cancel_tag_literal_span
+    (claim : Family_policy.action_branch) (cancel : Family_policy.action_branch)
+    : Compile.compile_outcome =
+  let fail what =
+    let legacy = "karda family FC05 dispatch: " ^ what in
+    raise_legacy ~code:"KARD-E2400"
+      ~span:(sr_span claim.Family_policy.tag_span)
+      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+  in
+  let get = function
+    | Ok value -> value
+    | Error error -> fail (Fragment.error_message error)
+  in
+  (* The selectors must state the canonical association: the teaching ABI
+     fixes CLAIM=1 and CANCEL=2, so any other literal would compile to a tag
+     the artifact never compares against a name the source never enrolled.
+     Refused at the selector's own span, which [recognise] carried for
+     exactly this. *)
+  let canonical_tag expected (branch : Family_policy.action_branch)
+      native_tag_span =
+    if String.equal branch.Family_policy.tag expected then ()
+    else
+      let message =
+        Printf.sprintf
+          "the FC05 action dispatch selects its first arm with \"CLAIM\" \
+           and its second with \"CANCEL\"; this selector states %S"
+          branch.Family_policy.tag
+      in
+      let error : Typed.error =
+        { code = "KARD-E2217"; span = branch.Family_policy.tag_span; message }
+      in
+      (match native_tag_span with
+       | Some native ->
+           raise_typed_with_legacy ~origin:Diagnostic.Lowering
+             ~native_span:(sr_span native)
+             ~legacy_span:branch.Family_policy.tag_span error
+       | None -> raise_typed ~origin:Diagnostic.Lowering error)
+  in
+  canonical_tag "CLAIM" claim claim_tag_literal_span;
+  canonical_tag "CANCEL" cancel cancel_tag_literal_span;
+  let span_loc (span : Syntax.span) =
+    { Cabol_common.Ast.filename = path;
+      line_start = span.Syntax.start_pos.Syntax.line;
+      line_end = span.Syntax.end_pos.Syntax.line;
+      col_start = span.Syntax.start_pos.Syntax.column - 1;
+      col_end = span.Syntax.end_pos.Syntax.column - 1 }
+  in
+  let fuse left right =
+    let earlier = left.Family_policy.tag_span in
+    let later = right.Family_policy.tag_span in
+    let position (a : Syntax.position) (b : Syntax.position) pick =
+      if pick (a.line, a.column) (b.line, b.column) then a else b
+    in
+    { Syntax.start_pos =
+        position earlier.Syntax.start_pos later.Syntax.start_pos (fun a b -> a <= b);
+      end_pos =
+        position earlier.Syntax.end_pos later.Syntax.end_pos (fun a b -> a >= b) }
+  in
+  let site name span : Fragment.site =
+    { Fragment.stable_name = name; loc = span_loc span }
+  in
+  let line_site name : Fragment.site =
+    { Fragment.stable_name = name;
+      loc = { Cabol_common.Ast.filename = path; line_start = 1; line_end = 1;
+              col_start = 0; col_end = 0 } }
+  in
+  let claim_action_site =
+    site "claim-action-branch" claim.Family_policy.tag_span
+  in
+  let cancel_action_site =
+    site "cancel-action-branch" cancel.Family_policy.tag_span
+  in
+  let dispatch_span = fuse claim cancel in
+  let dispatch_site = site "dispatch" dispatch_span in
+  (* The decoded-context route retains a stable projection site for the
+     in-context legs; the dispatcher requires one to exist. It must be its
+     own name: the dispatch site is already "dispatch", and two generated
+     names cannot collide in one artifact. *)
+  let redeemer_projection_site = site "redeemer-projection" dispatch_span in
+  let scope = get (Fragment.scope "karda-fc05-dispatch") in
+  (* Both branches are peers in one artifact, so every generated name must be
+     distinct across them: the signer legs are namespaced per branch or the
+     fragment builder refuses the duplicate. *)
+  let signer_legs context prefix inner keys =
+    List.fold_left
+      (fun (acc, index) key ->
+        ( get
+            (Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context
+               ~pkh:(Bytes.of_string key)
+               ~site:(line_site (Printf.sprintf "%s-signer-%d" prefix index))
+               ~reject:message ~success:acc ()),
+          index + 1 ))
+      (inner, 0) keys
+    |> fst
+  in
+  let fragment =
+    get
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+         ~context_var:"ctx" ~decoder_use_site:redeemer_projection_site
+         ~stable_projection_site:(Some redeemer_projection_site) ~reject:message
+         ~body:(fun context ->
+           let claim_finish =
+             get (Fragment.unit_success ~scope ~site:(line_site "claim-finish"))
+           in
+           let validity =
+             match claim.Family_policy.deadline with
+             | None -> claim_finish
+             | Some deadline ->
+                 get
+                   (Fragment.validity_starts_at_or_after_in_context ~context
+                      ~deadline ~site:(line_site "fc05-validity") ~reject:message
+                      ~success:claim_finish)
+           in
+           let after_signers =
+             signer_legs context "fc05-claim" validity
+               (decode_family_authorized_keys claim.Family_policy.authorized)
+           in
+           let claim_branch =
+             match claim.Family_policy.paid with
+             | None -> after_signers
+             | Some (addr, need) ->
+                 let addr = decode_paid_address addr in
+                 get
+                   (Enrolled.bounded_value_paid_to_at_least_in_context ~bounds:Enrolled.bounds ~context
 
+                      ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
+                      ~loop_site:(line_site "fc05-output-loop")
+                      ~projection_site:(line_site "fc05-output-projection")
+                      ~filter_site:(line_site "fc05-output-filter")
+                      ~sum_site:(line_site "fc05-paid-sum")
+                      ~threshold_site:(line_site "fc05-paid-enough")
+                      ~overflow_site:(line_site "fc05-output-overflow")
+                      ~reject:message
+                      ~overflow_reject:"tx.outputs length exceeds the checked bound"
+                      ~success:after_signers)
+           in
+           let cancel_finish =
+             get (Fragment.unit_success ~scope ~site:(line_site "cancel-finish"))
+           in
+           let cancel_branch =
+             signer_legs context "fc05-cancel" cancel_finish
+               (decode_family_authorized_keys cancel.Family_policy.authorized)
+           in
+           Fragment.dispatch_redeemer_int_in_context ~context ~first_tag:1
+             ~first_branch_site:claim_action_site ~first_branch:claim_branch
+             ~second_tag:2 ~second_branch_site:cancel_action_site
+             ~second_branch:cancel_branch ~dispatch_site:dispatch_site
+             ~reject:message))
+  in
+  compile_owned_fragment ?requested_optimization ~path ~output_file
+    ~program_name:"karda-fc05-dispatch"
+    ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    fragment
+
+(** The [require] message of a family program, for reject strings that name
+    the policy the source stated. *)
+let family_require_message (program : Syntax.program) =
+  let rec loop = function
+    | [] -> "vault action unauthorized"
+    | statement :: rest -> (
+        match statement.Syntax.node with
+        | Syntax.Require { message; _ } -> message.Syntax.node
+        | _ -> loop rest)
+  in
+  loop program
 
 let compile_vector_sc_legs_impl ?requested_optimization ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
@@ -1671,8 +2273,74 @@ let family_policy_of (program : Syntax.program) : Family_policy.legs option =
   Option.map (fun (r : family_policy_located) -> r.legs)
     (family_policy_recognition_of program)
 
+(** GEN-10: a declared [purpose:] must match the legs being lowered.
+    Always-accept uses the declared purpose instead of this check. *)
+let refuse_declared_purpose_mismatch
+    ~(inferred : Cabol_kernel.Script_context.purpose) program =
+  match Syntax.declared_purpose program with
+  | None -> ()
+  | Some (declared, _)
+    when Cabol_kernel.Script_context.purpose_equal declared inferred -> ()
+  | Some (declared, span) ->
+      let message =
+        Printf.sprintf
+          "declared purpose `%s` cannot lower %s legs; refusing rather than \
+           dropping a purpose or a leg"
+          (Syntax.source_purpose_name declared)
+          (Syntax.source_purpose_name inferred)
+      in
+      refuse { Typed.code = "KARD-E2216"; span; message }
 
+let selected_leg_span (span : Syntax.span option) : Structured_refuse.span =
+  match span with
+  | Some s -> sr_span s
+  | None -> Structured_refuse.eof_span
 
+let refuse_family_signer_count_args ~span ~authorized_spans ~authorized
+    ~threshold =
+  let fail ?at message =
+    let use =
+      match at with
+      | Some source_span -> sr_span source_span
+      | None -> selected_leg_span span
+    in
+    raise_legacy ~code:"KARD-E2218" ~span:use ~message
+      ~origin:Diagnostic.Lowering ~legacy:message
+  in
+  if threshold <= 0 then
+    fail
+      (Printf.sprintf
+         "signer count threshold must be greater than 0 (got %d)" threshold);
+  if authorized = [] then fail "authorized signer list must not be empty";
+  List.iteri
+    (fun index signer ->
+      if String.trim signer = "" then
+        let at = Option.bind authorized_spans (fun spans -> List.nth_opt spans index) in
+        fail ?at
+          (Printf.sprintf
+             "authorized signer at index %d must not be empty or whitespace-only"
+             index))
+    authorized;
+  let rec check_duplicates seen index = function
+    | [] -> ()
+    | signer :: rest ->
+        if List.mem signer seen then
+          let at =
+            Option.bind authorized_spans (fun spans -> List.nth_opt spans index)
+          in
+          fail ?at
+            (Printf.sprintf
+               "authorized signer at index %d duplicates an earlier signer: %S"
+               index signer)
+        else check_duplicates (signer :: seen) (index + 1) rest
+  in
+  check_duplicates [] 0 authorized;
+  let count = List.length authorized in
+  if threshold > count then
+    fail
+      (Printf.sprintf
+         "signer count threshold %d exceeds number of authorized signers M=%d"
+         threshold count)
 
 (** Projections that exist only on {!Typed.minting_array_schema}, not on
     {!Typed.default_schema}. Mentions claim Array_live ownership so minting-
@@ -1719,7 +2387,27 @@ let program_mentions_minting_array (program : Syntax.program) =
           false)
     program
 
+(** M37: the located route carries the result of its one Array semantic pass
+    from classification into compilation as an explicit value — there is no
+    process-global staged carrier left to leak across compiles. *)
+let array_route_staged ~path ~source (program : Syntax.program) :
+    [ `Array_live_staged of Array_live_impl.staged_result | `Not_mine ] =
+  if program_mentions_minting_array program then
+    `Array_live_staged
+      (Array_live_impl.lower_program_staged ~path ~source
+         ~guard_id:"karda-array-live" program)
+  else
+    match Array_live_impl.classify_program_staged program with
+    | Ok classified ->
+        `Array_live_staged
+          (Ok
+             (Array_live_impl.plan_of_classify ~path ~source
+                ~guard_id:"karda-array-live" classified))
+    | Error _ -> `Not_mine
 
+type canonical_route_located =
+  [ canonical_route
+  | `Array_live_staged of Array_live_impl.staged_result ]
 
 (** G2 (class 5): first [Boolean_and]/[Boolean_or] node in required positions,
     if any. Conjunctions/disjunctions that no route owns (family, value-view,
@@ -1804,6 +2492,44 @@ let boolean_combinator_message (name : string) : string =
      legs as separate require[\"msg\"; cond] guards ending 1b (KRD-07)"
     name
 
+let canonical_route_unguarded ?(path = "") ?(source = "")
+    (program : Syntax.program) : canonical_route_located =
+  (* KRD-29 ownership law: a parameter block lowers ONLY through the
+     parameter-aware route. Without this, a params program shaped like a
+     flagship/family/minting program could be owned by a route that cannot
+     carry the declaration and would compile with the parameters silently
+     dropped — the FL-W2 "silently ignored" defect class. *)
+  if Syntax.declared_params program <> None then `Value_view
+  else
+  match Semantic_specialization.classify program with
+  | Some Semantic_specialization.Fc01 -> `Fc01
+  | Some Semantic_specialization.Fc03 -> `Fc03
+  | Some Semantic_specialization.Fc05 -> `Fc05
+  | None -> (
+      match array_route_staged ~path ~source program with
+      | `Array_live_staged staged -> `Array_live_staged staged
+      | `Not_mine -> (
+          (* WO-VK: the checked value-view route owns the tx[...] idiom
+             (by mention, so malformed views reach the view diagnostics). *)
+          if Value_view.mentions program then `Value_view
+          else
+            match Typed.check_program program with
+            | Ok _ -> `Unsupported
+            | Error default_error -> (
+                (* A family-classified program misses on configuration or
+                   ownership (a missing specialization, a dispatch mismatch),
+                   never on its `&`/`|` alone: keep the owning route's
+                   diagnostic for those. Only an unclassified program's
+                   combination genuinely has no owner. *)
+                match find_boolean_combinator_span program with
+                | Some (span, name)
+                  when String.equal default_error.Typed.code "KARD-E2001"
+                       && Semantic_specialization.classify program = None ->
+                    raise_typed ~origin:Diagnostic.Lowering
+                      { Typed.code = "KARD-E2213";
+                        span;
+                        message = boolean_combinator_message name }
+                | Some _ | None -> raise_typed default_error)))
 
 let canonical_route_raw (program : Syntax.program) : canonical_route =
   (* KRD-29 ownership law, as {!canonical_route_unguarded}: a parameter
@@ -1856,134 +2582,40 @@ type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
 type route_control = Auto | Expected of expected_route
 
+(** Shared headerless compilation. [route_control] is the internal prepared-route
+    control used by {!compile_expected_route}: parse once, then force the matching
+    {!compile_owned_fc01} / FC03 / {!compile_owned_fc05} path. Only [Expected]
+    suppresses vector fallback. Not part of the public {!compile_without_header}
+    signature. *)
+(* M42: the three vector-leg MODE-conflict call sites share one span and
+   one message so a conflict reports identically at every public entry. *)
+let mode_conflict_span line =
+  { Syntax.start_pos = { line; column = 1 }; end_pos = { line; column = 1 } }
 
+let mode_conflict_message ~declared ~line ~requested =
+  Printf.sprintf
+    "the source declares MODE %s (line %d) but the caller requested mode %s; remove one of them"
+    (Backend_artifacts.string_of_residual_mode declared) line
+    (Backend_artifacts.string_of_residual_mode requested)
 
+let resolve_vector_mode ~refuse ?residual_mode
+    (declared : (Backend_artifacts.residual_mode * int) option) :
+    Backend_artifacts.residual_mode =
+  match (residual_mode, declared) with
+  | (None, None) -> Backend_artifacts.Residual
+  | (Some mode, None) -> mode
+  | (None, Some (mode, _)) -> mode
+  | (Some mode, Some (declared_mode, _)) when mode = declared_mode -> mode
+  | (Some mode, Some (declared_mode, line)) ->
+      refuse
+        { Typed.code = "KARD-E2470";
+          span = mode_conflict_span line;
+          message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
 (** Installed-API contract (gate r88): the legacy [Invalid_argument] strings on
     the public routes keep their exact historical rendering with no filename
     prefix. Filenames travel in the structured diagnostics
     ([compile_located]) and the pre-existing [Typed.Refuse] G2 rendering. *)
-
-(** FAM-1 retirement: the locked module form is the one forward surface.
-    Narrowing, constr-case, script-argument, vector and canonical routes
-    (including [purpose:] headers) are retired: they never produce an
-    artifact. {!retired_surface_error} recognizes each retired shape in the
-    old dispatch order and reports the located KARD-SURFACE-RETIRED
-    diagnostic naming the forward form with rewrite guidance; a source
-    matching no retired shape is not the locked module form either and
-    reports the generic guidance. The old splitters stay as recognition
-    readers only. *)
-let retired_code = "KARD-SURFACE-RETIRED"
-
-let retired_line_span (line : int) : Syntax.span =
-  { Syntax.start_pos = { line; column = 1 }; end_pos = { line; column = 1 } }
-
-let locked_forward_guidance =
-  "Karda's one forward surface is the locked module form: an imports: \
-   header (imports:`PlutusV3 plus the datum module), a policy lambda over \
-   checked values ({[tx;datum]}), the purpose combinator for the script's \
-   purpose (PlutusV3.spendingValidator / mintingValidator / \
-   certifyingValidator / rewardingValidator / votingValidator / \
-   proposingValidator, or validator / anyValidator), and a \
-   PlutusV3.exportValidator entry. The locked FC01 fixture \
-   (test/family/locked_fc01/family_vesting_claim.karda) shows the shape. \
-   Rewrite the policy on the locked surface, keeping the accept/reject \
-   verdicts; a payment key hash spells 0x followed by 56 hex characters \
-   (FAM-2)."
-
-let retired_surface_error (src : string) : Typed.error =
-  let generic span =
-    { Typed.code = retired_code; span;
-      message =
-        "this source is not the locked module form. " ^ locked_forward_guidance
-    }
-  in
-  match Narrowing.split src with
-  | Error error ->
-      { error with Typed.code = retired_code;
-        message =
-          Printf.sprintf
-            "this source opens with the retired narrowing surface, and its \
-             header is malformed (%s). %s" error.Typed.message
-            locked_forward_guidance }
-  | Ok (Some split) ->
-      let span = retired_line_span split.Narrowing.first_line in
-      if Constr_case.owns split then
-        { Typed.code = retired_code; span;
-          message =
-            "this source uses the retired constr-case surface (the plutus: \
-             header with on Claim:/on Mint: legs). " ^ locked_forward_guidance
-        }
-      else
-        { Typed.code = retired_code; span;
-          message =
-            "this source uses the retired narrowing surface (argument \
-             declaration with narrowing lines). " ^ locked_forward_guidance }
-  | Ok None -> (
-      match Script_argument.split src with
-      | Error error ->
-          { error with Typed.code = retired_code;
-            message =
-              Printf.sprintf
-                "this source opens with the retired script-argument \
-                 surface, and its header is malformed (%s). %s"
-                error.Typed.message locked_forward_guidance }
-      | Ok (Some split) ->
-          { Typed.code = retired_code;
-            span = retired_line_span split.Script_argument.first_line;
-            message =
-              "this source uses the retired script-argument surface (one \
-               declared argument with paths from it). " ^ locked_forward_guidance
-          }
-      | Ok None -> (
-          match Syntax.parse src with
-          | Ok program -> (
-              match Syntax.declared_purpose program with
-              | Some (purpose, span) ->
-                  let combinator =
-                    match purpose with
-                    | Cabol_kernel.Script_context.Spending ->
-                        "PlutusV3.spendingValidator"
-                    | Cabol_kernel.Script_context.Minting ->
-                        "PlutusV3.mintingValidator"
-                    | Cabol_kernel.Script_context.Rewarding ->
-                        "PlutusV3.rewardingValidator"
-                    | Cabol_kernel.Script_context.Certifying ->
-                        "PlutusV3.certifyingValidator"
-                    | Cabol_kernel.Script_context.Voting ->
-                        "PlutusV3.votingValidator"
-                    | Cabol_kernel.Script_context.Proposing ->
-                        "PlutusV3.proposingValidator"
-                  in
-                  { Typed.code = retired_code; span;
-                    message =
-                      Printf.sprintf
-                        "the purpose: header is retired: purpose comes from \
-                         the combinator, not a header line — this policy's \
-                         purpose selects %s. %s" combinator
-                        locked_forward_guidance }
-              | None -> (
-                  match program with
-                  | [] -> generic (retired_line_span 1)
-                  | first :: _ ->
-                      { Typed.code = retired_code; span = first.Syntax.span;
-                        message =
-                          "this source uses the retired canonical array \
-                           route (bindings, projections, reductions, \
-                           require guards). " ^ locked_forward_guidance }))
-          | Error _ -> (
-              match
-                List.find_opt
-                  (fun (vl : vector_line) -> is_vector_candidate_line vl.text)
-                  (vector_noncomment_lines_numbered src)
-              with
-              | Some vl ->
-                  { Typed.code = retired_code;
-                    span = retired_line_span vl.lineno;
-                    message =
-                      "this source uses the retired residual-vector route \
-                       (datalog-style legs). " ^ locked_forward_guidance }
-              | None -> generic (retired_line_span 1))))
 
 let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
@@ -1991,24 +2623,762 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
     ?(located_diagnostics = false) ?output_file
     ?(params_sidecar : (string * string) option) ?program (src : string) :
     Compile.compile_outcome =
-  (* FAM-1: the headerless canonical/vector routes are retired — they never
-     produce an artifact. (Locked sources never reach this entry: both
-     internal callers gate on ownership first.) *)
-  ignore
-    ( requested_optimization,
-      name,
-      path,
-      fc01_specialization,
-      fc05_specialization,
-      residual_mode,
-      route_control,
-      located_diagnostics,
-      output_file,
-      params_sidecar,
-      program );
-  if located_diagnostics then
-    raise_typed ~origin:Diagnostic.Parser (retired_surface_error src)
-  else refuse (retired_surface_error src)
+  let output_file = Option.value output_file ~default:(path ^ ".uplc") in
+  let core_spec_fc01 (specialization : Fc01_live.specialization) :
+      Fc01_live_core.specialization =
+    { beneficiary = specialization.Fc01_live.beneficiary;
+      minimum = specialization.Fc01_live.minimum;
+      deadline = specialization.Fc01_live.deadline }
+  in
+  let core_spec_fc05 (specialization : Fc05_live.specialization) :
+      Fc05_live_core.specialization =
+    { beneficiary = specialization.Fc05_live.beneficiary;
+      custodian = specialization.Fc05_live.custodian;
+      minimum = specialization.Fc05_live.minimum;
+      deadline = specialization.Fc05_live.deadline }
+  in
+  let route_miss ~(first_statement : Syntax.statement Syntax.located)
+      ~(program : Syntax.program) =
+    match route_control with
+    | Expected route ->
+        let label =
+          match route with
+          | `Fc01 -> "FC01"
+          | `Fc03 -> "FC03"
+          | `Fc05 -> "FC05"
+        in
+        { Typed.code = "KARD-E2400";
+          span = first_statement.Syntax.span;
+          message =
+            Printf.sprintf "checked program is not the canonical %s plan" label
+        }
+    | Auto ->
+        (* G2 (class 5, M36 pattern): the blanket "not yet supported" is
+           unactionable. Name the distinguishable shapes: a program with no
+           require guard, and a guard-leg conjunction/disjunction no route
+           owns. Anything else keeps the generic text. *)
+        let has_require =
+          List.exists
+            (fun (statement : Syntax.statement Syntax.located) ->
+              match statement.Syntax.node with
+              | Syntax.Require _ | Syntax.Require_always_accept _ -> true
+              | Syntax.Purpose _ | Syntax.Params _ | Syntax.Binding _ -> false)
+            program
+        in
+        if not has_require then
+          { Typed.code = "KARD-E2213";
+            span = first_statement.Syntax.span;
+            message =
+              "no require guard: the policy states bindings but no condition \
+               to enforce; end the policy with require[\"msg\"; cond] and 1b \
+               (KRD-07)"
+          }
+        else
+          (match find_boolean_combinator_span program with
+           | Some (span, name)
+             when Semantic_specialization.classify program = None ->
+               { Typed.code = "KARD-E2213";
+                 span;
+                 message = boolean_combinator_message name }
+           | Some _ | None ->
+               { Typed.code = "KARD-E2213";
+                 span = first_statement.Syntax.span;
+                 message =
+                   "canonical lowering through Surface.compile_auto is not yet \
+                    supported"
+               })
+  in
+  (* After exact checked recognition succeeds, lower/compile failure is final.
+     Pass the original checked program into lower_checked: those cores save the
+     argument as source_checked before normalizing internally. normalize_checked
+     is recognition proof only — never feed its result as source_checked. *)
+  let finish_owned_fc01 ~program specialization checked =
+    let core_spec = core_spec_fc01 specialization in
+    match
+      Fc01_live_core.lower_checked ~path ~guard_id:public_fc01_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc01_live_core.compile_with ?requested_optimization ~output_file plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc01_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  let finish_owned_fc05 ~program specialization checked =
+    let core_spec = core_spec_fc05 specialization in
+    match
+      Fc05_live_core.lower_checked ~path
+        ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~specialization:core_spec ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc05_live_core.compile_with ?requested_optimization ~output_file plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc05_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  let finish_owned_fc03 ~program checked =
+    match
+      (* No author maximum: the signatory walk reads the whole list.
+         Limit removal, 2026-10-14. *)
+      Fc03_live_core.lower_checked ~path ~guard_id:public_fc03_guard_id
+        ~source:src program checked
+    with
+    | Error error -> refuse error
+    | Ok plan ->
+        (match Fc03_live_core.compile_with ?requested_optimization ~output_file plan with
+         | Error error -> refuse error
+         | Ok compiled ->
+             ({ artifacts = Some (Fc03_live_core.artifact compiled);
+                diagnostics = [] } : Compile.compile_outcome))
+  in
+  (* Exact-route ownership after {!canonical_route_raw}: refuse on any miss. *)
+  let compile_owned_fc01 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None -> refuse (route_miss ~first_statement ~program)
+              | Some _ ->
+                  finish_owned_fc01 ~program specialization checked))
+  in
+  let compile_owned_fc05 ~(first_statement : Syntax.statement Syntax.located)
+      program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None -> refuse (route_miss ~first_statement ~program)
+              | Some _ ->
+                  finish_owned_fc05 ~program specialization checked))
+  in
+  let compile_owned_fc03 ~(first_statement : Syntax.statement Syntax.located)
+      program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ()
+    with
+    | Error schema ->
+        refuse
+          { Typed.code = schema.code;
+            span = first_statement.Syntax.span;
+            message = schema.message }
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error error -> refuse error
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> refuse (route_miss ~first_statement ~program)
+              | Some _ -> finish_owned_fc03 ~program checked))
+  in
+  (* Coarse hint only: schema/check/exact recognition miss → None (fall through). *)
+  let attempt_hinted_fc01 program specialization =
+    match
+      Typed.fc01_scalar_schema ~guard_id:public_fc01_guard_id
+        ~source:"tx.outputs length" ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc01 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc01 ~program specialization checked)))
+  in
+  let attempt_hinted_fc05 program specialization =
+    match
+      Typed.fc05_schema ~output_guard_id:public_fc05_output_guard_id
+        ~signer_guard_id:public_fc05_signer_guard_id
+        ~output_source:"tx.outputs length" ~signer_source:"tx.signatories length"
+        ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc05 checked
+              with
+              | None -> None
+              | Some _ ->
+                  Some (finish_owned_fc05 ~program specialization checked)))
+  in
+  let attempt_hinted_fc03 program =
+    match
+      Typed.fc03_schema ~guard_id:public_fc03_guard_id
+        ~source:"tx.signatories length" ()
+    with
+    | Error _ -> None
+    | Ok schema ->
+        (match Typed.check_program ~schema program with
+         | Error _ -> None
+         | Ok checked ->
+             (match
+                Semantic_specialization.normalize_checked
+                  Semantic_specialization.Fc03 checked
+              with
+              | None -> None
+              | Some _ -> Some (finish_owned_fc03 ~program checked)))
+  in
+  let parse_result =
+    match program with
+    | Some prepared -> Ok prepared
+    | None -> Syntax.parse src
+  in
+  match parse_result with
+  | Ok ((_ :: _) as program) ->
+      let first_statement = List.hd program in
+      let compile_fallback () =
+        (* Family-policy structure owns Auto fallback even when a coarse
+           FC01/FC03/FC05 binding-count hint fired. Those hints are not
+           ownership: exact classifiers still get the first attempt via
+           [attempt_hinted_*], and exact FC01/FC05 graphs are not family
+           (datum paid-fold / datum dispatch). Skipping family here used
+           to turn a renamed signer threshold into KARD-E2213. *)
+        (* KRD-29: a parameter block is never a family policy — the family
+           recogniser cannot carry the declaration, so recognizing one would
+           compile with the parameters silently dropped. Params programs fall
+           straight to the canonical dispatch below, whose route law sends
+           them to the parameter-aware value-view route. *)
+        let recognized_family =
+          if Syntax.declared_params program <> None then None
+          else family_policy_recognition_of program
+        in
+        match recognized_family with
+         | Some ({ legs; _ } as family) when legs.Family_policy.dispatch <> None -> (
+             (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
+                this shape alone (every other leg field is empty when the
+                dispatch is set), so this case cannot half-capture another
+                policy. The legs are the source's own literals; the selectors
+                must state CLAIM/CANCEL and the lowering refuses anything else
+                at the selector's span. *)
+             match legs.Family_policy.dispatch with
+             | Some (claim, cancel) ->
+                 refuse_declared_purpose_mismatch
+                   ~inferred:Cabol_kernel.Script_context.Spending program;
+                 compile_family_fc05_dispatch ?requested_optimization ~path ~output_file
+                   ~residual_mode:
+                     (Option.value ~default:Backend_artifacts.Residual residual_mode)
+                   ~message:(family_require_message program)
+                   ?claim_tag_literal_span:family.claim_tag_literal_span
+                   ?cancel_tag_literal_span:family.cancel_tag_literal_span
+                   claim cancel
+             (* M37: the guard proves dispatch is [Some _]; if a future
+                recogniser change breaks that invariant, refuse with a typed
+                internal error at the program instead of crashing with
+                [assert false]. *)
+             | None ->
+                 raise_typed ~origin:Diagnostic.Lowering
+                   { Typed.code = "KARD-E2019";
+                     Typed.span = first_statement.Syntax.span;
+                     Typed.message =
+                       "internal: dispatch recognition matched without \
+                        CLAIM/CANCEL arms" })
+         | Some { legs; _ } when legs.Family_policy.always ->
+             (* FC00 / GEN-10: the enrolled unconditional policy. The
+                recogniser accepts [require_always_accept["..."]] as the whole
+                program, optionally with a leading [purpose:] header. Remaining
+                purposes use [declare_purpose]; Spending keeps the shared
+                decoded-context residual. *)
+             let accept_span =
+               List.find_map
+                 (function
+                   | { Syntax.node = Syntax.Require_always_accept message; _ } ->
+                       Some message.span
+                   | _ -> None)
+                 program
+               |> Option.value ~default:
+                    (match program with
+                     | { Syntax.span; _ } :: _ -> span
+                     | [] ->
+                         { Syntax.start_pos = { line = 1; column = 1 };
+                           end_pos = { line = 1; column = 1 } })
+             in
+             let purpose, purpose_span =
+               match Syntax.declared_purpose program with
+               | Some (p, span) -> (p, span)
+               | None -> (Cabol_kernel.Script_context.Spending, accept_span)
+             in
+             compile_family_always_accept ?requested_optimization ~path ~output_file
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               ~purpose ~purpose_span ~accept_span ()
+         | Some { legs; _ } when legs.Family_policy.signer_datum_field <> None ->
+             (* Datum-bound vesting: a datum field (and a validity field, when
+                stated) is read from the datum, not baked into the artifact.
+                Constr 0 indices follow first unique [datum.<name>] use. The
+                recogniser refuses every other combination, so this case owns
+                the shape alone. *)
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
+             compile_family_datum_bound_impl ?requested_optimization
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               ~path ~output_file legs
+         | Some { legs; _ } when legs.Family_policy.authority <> None
+                          || legs.Family_policy.mints_one ->
+             (* Minting residual: GEN-5 mint-exactly-one and GEN-7
+                authority-spent (with or without mint-one). Binding names
+                stay free; no FC04 English catalog is required. The
+                ScriptInfo purpose gate is Minting, not Spending.
+                GEN-10: [purpose: minting] is allowed; [purpose: spending]
+                beside mint/authority fail-closes rather than dropping a
+                leg. *)
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Minting program;
+             (* Verified blocker (WO-FC03-FC04-KARDA §4): the typed schema only
+                exposes [tx.mint.quantity]; there is no general typed projection
+                for mint policy / token-name / ScriptInfo CurrencySymbol, and
+                [Mask_where] is Output-only. This route still lowers via the
+                shared ScriptInfo-dynamic residual for the recognised proxy
+                shape — it does not qualify L2 exact mint-by-current-policy. *)
+             let authority =
+               match legs.Family_policy.authority with
+               | None -> None
+               | Some (tx_id, index, span) -> (
+                   match Hex_literal.decode_txid ~span tx_id with
+                   | Error error ->
+                       refuse error
+                   | Ok decoded -> Some (decoded, index))
+             in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             let authority_leg =
+               match authority with
+               | None -> None
+               | Some (tx_id, index) ->
+                   Some (1, "authority", tx_id, index)
+             in
+             compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
+               {
+                 signers = [];
+                 valid = None;
+                 paid = None;
+                 signer_count = None;
+                 redeemer_message = None;
+                 redeemer_sha256 = None;
+                 valid_from_datum = false;
+                 mint_one =
+                   (if legs.Family_policy.mints_one then Some (1, "mint-one")
+                    else None);
+                 authority = authority_leg;
+                 vacuous = false;
+                 mode = None;
+               }
+         | Some { legs; signer_threshold_span; authorized_spans; validity_span;
+                  sha256_span; _ }
+           when legs.Family_policy.message <> None
+                          || legs.Family_policy.sha256 <> None ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
+             (* Redeemer policy (exact message / enrolled sha256 hashlock).
+                GEN leftover: a literal validity lower bound composes through
+                the same shared builder as family signer+validity. A datum-
+                projected deadline beside sha256 wraps the hashlock with
+                with_datum_field rather than dropping a stated leg. Exact
+                message + datum validity, or sha256 + a genuine N-of-M
+                threshold, stay KARD-E2216. No FC06 catalog names. *)
+             let digest_hex =
+               Option.map
+                 (fun (hex, public_span) ->
+                   (* A sha256 digest is exactly 32 bytes, so anything that is
+                      not 64 hex characters can never equal the digest of any
+                      preimage: compiling it would silently produce a
+                      never-true comparison. Refuse it here, located at the
+                      conjunct that stated it, instead of crashing out of
+                      [int_of_string] (or compiling a dead check). *)
+                   match decode_hex hex with
+                   | Some bytes when Bytes.length bytes = 32 -> hex
+                   | Some _ | None ->
+                       let error : Typed.error =
+                         { code = "KARD-E2215";
+                           span = public_span;
+                           message =
+                             Printf.sprintf
+                               "sha256' digest must be 64 hex characters \
+                                (32 bytes), got %S"
+                               hex }
+                       in
+                       let native_span =
+                         Option.value sha256_span ~default:public_span
+                       in
+                       raise_typed_with_legacy ~origin:Diagnostic.Lowering
+                         ~native_span:(sr_span native_span)
+                         ~legacy_span:public_span error)
+                 legs.Family_policy.sha256
+             in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             let authorized_len = List.length legs.Family_policy.authorized in
+             if legs.Family_policy.validity_datum_field <> None then
+               (match digest_hex with
+                | Some hex when legs.Family_policy.threshold = authorized_len ->
+                    compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~output_file
+                      ~residual_mode ~digest_hex:hex
+                      ~signers:
+                        (decode_family_authorized_keys ?authorized_spans
+                           legs.Family_policy.authorized)
+                      legs
+                | Some _ ->
+                    (* M43 hole, named: sha256' + datum deadline + N-of-M. *)
+                    let legacy =
+                      "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                       this program composes sha256' + a datum-projected deadline + an \
+                       N-of-M threshold, which has no lowering - lower sha256' with the \
+                       datum deadline and the all-authorized threshold, or lower the \
+                       threshold alone"
+                    in
+                    raise_legacy ~code:"KARD-E2216"
+                      ~span:(selected_leg_span signer_threshold_span)
+                      ~message:legacy ~origin:Diagnostic.Lowering ~legacy
+                | None ->
+                    (* M43 hole, named: exact redeemer message + datum deadline. *)
+                    let legacy =
+                      "karda: a redeemer leg with a datum validity field is not yet lowered; \
+                       this program composes an exact redeemer message + a datum-projected \
+                       deadline, which has no lowering - pair the datum deadline with \
+                       sha256' instead, or state the message leg alone"
+                    in
+                    raise_legacy ~code:"KARD-E2216"
+                      ~span:(selected_leg_span validity_span) ~message:legacy
+                      ~origin:Diagnostic.Lowering ~legacy)
+             else if legs.Family_policy.threshold <> authorized_len then
+               (* M43 hole, named: redeemer message/sha256' + N-of-M threshold. *)
+               let legacy =
+                 "karda: a redeemer leg with a signer threshold is not yet lowered; \
+                  this program composes a redeemer message or sha256' leg with an N-of-M \
+                  threshold, which has no lowering - the threshold lowers alone (or with \
+                  a literal validity bound), without a redeemer leg beside it"
+               in
+               raise_legacy ~code:"KARD-E2216"
+                 ~span:(selected_leg_span signer_threshold_span) ~message:legacy
+                 ~origin:Diagnostic.Lowering ~legacy
+             else
+               compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
+                 {
+                   signers =
+                     decode_family_authorized_keys ?authorized_spans
+                       legs.Family_policy.authorized;
+                   valid = legs.Family_policy.deadline;
+                   paid = None;
+                   signer_count = None;
+                   redeemer_message = legs.Family_policy.message;
+                   redeemer_sha256 = digest_hex;
+                   valid_from_datum = false;
+                   mint_one = None;
+                   authority = None;
+                   vacuous = false;
+                   mode = None;
+                 }
+         | Some { legs; authorized_spans; _ }
+           when legs.Family_policy.validity_datum_field <> None ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
+             compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file
+               ~residual_mode:
+                 (Option.value ~default:Backend_artifacts.Residual residual_mode)
+               {
+                 signers =
+                   decode_family_authorized_keys ?authorized_spans
+                     legs.Family_policy.authorized;
+                 valid = None;
+                 paid = None;
+                 signer_count = None;
+                 redeemer_message = None;
+                 redeemer_sha256 = None;
+                 valid_from_datum = true;
+                 mint_one = None;
+                 authority = None;
+                 vacuous = false;
+                 mode = None;
+               }
+         | Some { legs; signer_threshold_span; authorized_spans; _ } ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
+             let signers =
+               decode_family_authorized_keys ?authorized_spans
+                 legs.Family_policy.authorized
+             in
+             let deadline = legs.Family_policy.deadline in
+             let paid = legs.Family_policy.paid in
+             let residual_mode =
+               Option.value ~default:Backend_artifacts.Residual residual_mode
+             in
+             if legs.Family_policy.threshold = List.length signers then
+               (* Every enrolled conjunctive family-policy route (signer /
+                  validity / paid, including paid-only) lowers through the
+                  owning Fragment map path so public-profile Source Map v3
+                  names the emitted --out. *)
+               compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
+                 ~signers ?deadline ?paid ()
+             else (
+               refuse_family_signer_count_args
+                 ~span:signer_threshold_span ~authorized_spans
+                 ~authorized:signers ~threshold:legs.Family_policy.threshold;
+               match deadline with
+               | Some deadline ->
+                   (* Genuine N-of-M plus a literal validity bound: compose
+                      both enrolled legs. Do not call compile_signer_count_ge
+                      alone — that drops the bound. *)
+                   compile_threshold_with_validity_impl ?requested_optimization ~path ~output_file
+                     ~residual_mode ~signers
+                     ~threshold:legs.Family_policy.threshold ~deadline ()
+               | None ->
+                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge_with ?requested_optimization
+                     ~authorized:signers
+                     ~threshold:legs.Family_policy.threshold ())
+         | None ->
+        (* Canonical FC01/FC03/FC05 / Array_live / unsupported path. *)
+        (* The enrolled always-accept policy reached this arm, so the family
+           recogniser declined the program: something sits beside the policy
+           statement. Dead code or a second policy next to "no condition" says
+           something different from "no condition" -- refuse it where it was
+           written rather than lowering a program only partly understood. *)
+        let () =
+          List.iter
+            (fun (statement : Syntax.statement Syntax.located) ->
+              match statement.Syntax.node with
+              | Syntax.Require_always_accept _ ->
+                  let error : Typed.error =
+                    { code = "KARD-E2216";
+                      span = statement.Syntax.span;
+                      message =
+                        "the enrolled always-accept policy is the whole program: \
+                         no binding or further require may sit beside it" }
+                  in
+                  raise_typed ~origin:Diagnostic.Lowering error
+              | _ -> ())
+            program
+        in
+        (match
+           if located_diagnostics then
+             canonical_route_unguarded ~path ~source:src program
+           else (canonical_route_raw program :> canonical_route_located)
+         with
+         | `Fc01 ->
+             (match fc01_specialization with
+              | None -> refuse (route_miss ~first_statement ~program)
+              | Some specialization ->
+                  refuse_declared_purpose_mismatch
+                    ~inferred:Cabol_kernel.Script_context.Spending program;
+                  compile_owned_fc01 ~first_statement:first_statement program specialization)
+
+         | `Fc03 ->
+             refuse_declared_purpose_mismatch
+               ~inferred:Cabol_kernel.Script_context.Spending program;
+             compile_owned_fc03 ~first_statement:first_statement program
+         | `Fc05 ->
+             (match fc05_specialization with
+              | None ->
+                  refuse (route_miss ~first_statement ~program)
+              | Some specialization ->
+                  refuse_declared_purpose_mismatch
+                    ~inferred:Cabol_kernel.Script_context.Spending program;
+                  compile_owned_fc05 ~first_statement:first_statement program specialization)
+
+         | `Array_live_staged staged ->
+          (* Generic Array-IR fusion: typed Input/Asset idioms via
+             Residual_sc_fragment. Owns well-typed minting-array programs and
+             malformed uses of minting-only projections; preserve located
+             Typed.error from Array_live. M37: the staged carrier arrives in
+             the route value itself, so the compile arm reads exactly the
+             classification that selected this route — no process-global to
+             go stale and no [assert false] on a missing carrier. *)
+          refuse_declared_purpose_mismatch
+            ~inferred:
+              (if program_mentions_minting_array program then
+                 Cabol_kernel.Script_context.Minting
+               else Cabol_kernel.Script_context.Spending)
+            program;
+          (match staged with
+           | Ok plan -> (
+               match Array_live_impl.compile_with ?requested_optimization ~output_file plan with
+               | Error error -> raise_typed ~origin:Diagnostic.Lowering error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error (error, `Parser) -> raise_typed ~origin:Diagnostic.Parser error
+           | Error (error, `Typing) -> raise_typed error
+           | Error (error, `Lowering) ->
+               raise_typed ~origin:Diagnostic.Lowering error)
+         | `Array_live ->
+          (* Raw (non-located-diagnostics) route: lower here and erase the
+             error, same observable string as the located path. *)
+          refuse_declared_purpose_mismatch
+            ~inferred:
+              (if program_mentions_minting_array program then
+                 Cabol_kernel.Script_context.Minting
+               else Cabol_kernel.Script_context.Spending)
+            program;
+          (match
+               Array_live_impl.lower_source ~path ~guard_id:"karda-array-live"
+                 src
+             with
+           | Ok plan -> (
+               match Array_live_impl.compile_with ?requested_optimization ~output_file plan with
+               | Error error -> refuse error
+               | Ok compiled ->
+                   { artifacts = Some (Array_live_impl.artifact compiled);
+                     diagnostics = [] })
+           | Error error -> refuse error)
+         | `Value_view ->
+          (* WO-VK: checked TxInfo value views fuse to one residual of
+             no-cap ledger walks. Views read TxInfo only, so there is no
+             declared-purpose leg to mismatch here. KRD-29: the parameter
+             block (when present) becomes the program's leading entry
+             binders, valued from the deployment sidecar per SUB-PARAM-1. *)
+          (match Value_view.compile_with ?requested_optimization ?params_sidecar ~path ~source:src program with
+           | Error error ->
+               if located_diagnostics then
+                 raise_typed ~origin:Diagnostic.Lowering error
+               else refuse error
+           | Ok outcome -> outcome)
+         | `Unsupported ->
+          let error = route_miss ~first_statement ~program in
+          if located_diagnostics then
+            raise_typed ~origin:Diagnostic.Lowering error
+          else refuse error)
+
+      in
+      (* Expected-route ownership: one check/lower via compile_owned_*.
+         Otherwise coarse hint only for one-pass FC01/FC03/FC05; exact
+         classify miss falls through to family-policy structure then the
+         canonical route. Schema/check/normalize miss must not become route
+         ownership. *)
+      (match route_control with
+       | Expected `Fc01 ->
+           if Syntax.declared_params program <> None then
+             (* KRD-29: the flagship plans cannot carry a parameter block —
+                refuse rather than lower one with the declaration dropped. *)
+             refuse (route_miss ~first_statement ~program)
+           else
+           (match fc01_specialization with
+            | None -> refuse (route_miss ~first_statement ~program)
+            | Some specialization ->
+                compile_owned_fc01 ~first_statement:first_statement program
+                  specialization)
+       | Expected `Fc03 ->
+           if Syntax.declared_params program <> None then
+             refuse (route_miss ~first_statement ~program)
+           else compile_owned_fc03 ~first_statement:first_statement program
+       | Expected `Fc05 ->
+           if Syntax.declared_params program <> None then
+             refuse (route_miss ~first_statement ~program)
+           else
+           (match fc05_specialization with
+            | None -> refuse (route_miss ~first_statement ~program)
+            | Some specialization ->
+                compile_owned_fc05 ~first_statement:first_statement program
+                  specialization)
+       | Auto ->
+           if Syntax.declared_params program <> None then
+             (* KRD-29: the coarse flagship hints cannot carry a parameter
+                block either; the fallback's route law sends the program to
+                the parameter-aware route. *)
+             compile_fallback ()
+           else
+           (match Semantic_specialization.classify_coarse program with
+            | Some Semantic_specialization.Fc01 ->
+                (match fc01_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc01 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc05 ->
+                (match fc05_specialization with
+                 | None -> compile_fallback ()
+                 | Some specialization ->
+                     (match attempt_hinted_fc05 program specialization with
+                      | Some outcome -> outcome
+                      | None -> compile_fallback ()))
+            | Some Semantic_specialization.Fc03 ->
+                (match attempt_hinted_fc03 program with
+                 | Some outcome -> outcome
+                 | None -> compile_fallback ())
+            | None -> compile_fallback ()))
+
+  | Error parse_error ->
+      (match route_control with
+       | Expected _ ->
+           (* Only Expected suppresses vector fallback; keep the first error. *)
+           refuse_parse parse_error
+       | Auto ->
+           (match parse_vector_sc_legs src with
+            | Ok legs ->
+                let residual_mode =
+                  resolve_vector_mode ~refuse ?residual_mode legs.mode
+                in
+                compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
+            | Error vec_err ->
+                (* Keep the first canonical parse error; do not reparse. *)
+                if vec_err = vector_shape_error then refuse_parse parse_error
+                else raise (Invalid_argument vec_err)))
+
+  | Ok [] ->
+      (match route_control with
+       | Expected _ ->
+           refuse
+             { Typed.code = "KARD-E2000";
+               span =
+                 { Syntax.start_pos = { line = 1; column = 1 };
+                   end_pos = { line = 1; column = 1 } };
+               message = "empty program" }
+       | Auto ->
+           (match parse_vector_sc_legs src with
+      | Ok legs ->
+          let residual_mode =
+            resolve_vector_mode ~refuse ?residual_mode legs.mode
+          in
+          compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
+      | Error vec_err -> raise (Invalid_argument vec_err)))
+
 
 (** Public headerless compile — unchanged signature. *)
 let compile_without_header_with ?requested_optimization ?(name = "Karda-surface-residual")
@@ -2019,6 +3389,16 @@ let compile_without_header_with ?requested_optimization ?(name = "Karda-surface-
   compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
     ?fc05_specialization ?residual_mode ?params_sidecar ~route_control:Auto src
 
+(** Shared compilation body. Owned parse/check/lowering failures raise
+    {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
+    that to the legacy [Invalid_argument] string; [compile_located] keeps the
+    structure. Migration is handled at the public entry points so
+    [compile_auto] can emit [Migration.located ~path] while [compile_located]
+    keeps a structured [Migration.error].
+
+    Narrowing / Script_argument public [compile] calls are wrapped in
+    {!Typed_refusal_boundary.with_structured} so Surface keeps {!Typed.Refuse}
+    while installed clients still see [Invalid_argument]. *)
 let compile_without_header ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1 =
   compile_without_header_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1
 
@@ -2125,35 +3505,54 @@ let prepare_check_policy ~path src : Cabol_common.Check_policy.t =
                  (refusal_span policy) message);
           policy)
 
-(** Shared compilation body. Locked sources compile through the locked
-    route; every other source reports the FAM-1 KARD-SURFACE-RETIRED
-    diagnostic. Owned parse/check/lowering failures raise {!Typed.Refuse}
-    with a structural {!Typed.error}. [compile_auto] rewrites that to the
-    legacy [Invalid_argument] string; [compile_located] keeps the structure.
-    Migration is handled at the public entry points so [compile_auto] can
-    emit [Migration.located ~path] while [compile_located] keeps a
-    structured [Migration.error]. *)
 let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
     ?params_sidecar (src : string) : Compile.compile_outcome =
-  (* FAM-1: the retired headerless options stay in the signature (public
-     entry points keep their types) but no longer affect compilation. *)
-  ignore (name, fc01_specialization, fc05_specialization, residual_mode, output_file, params_sidecar);
   let check_policy = prepare_check_policy ~path src in
   let expected = match route_control with Expected _ -> true | Auto -> false in
-  (* FAM-1: the locked module form owns the one forward route (the gate is
-     per-form and comment-aware). Expected (flagship) control selected a
-     canonical flagship plan, which is a retired route: it retires with the
-     rest below. *)
+  (* WO-QR-karda route landing: a source using the locked-surface spellings
+     (the q-shaped module form) owns the locked route.  The gate is per-form
+     and comment-aware, so every program that parsed before keeps its exact
+     route; Expected (flagship) control is never rerouted. *)
   if (not expected) && Locked_surface.owns src then
     Locked_surface.compile_with ?requested_optimization ?output_file ~path
       ~check_policy src
   else
-    (* FAM-1: narrowing, constr-case, script-argument, vector and canonical
-       routes (including purpose: headers) are retired — they never produce
-       an artifact. *)
-    refuse (retired_surface_error src)
+  match Narrowing.split src with
+  | Error error -> refuse error
+  | Ok (Some _) when expected ->
+      refuse
+        { Typed.code = "KARD-E2400";
+          span =
+            { Syntax.start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } };
+          message = "checked program is not the canonical flagship plan" }
+  | Ok (Some split) when Constr_case.owns split -> (
+      match output_file with
+      | Some output_file ->
+          Constr_case_impl.compile_for_output_with ?requested_optimization ~path ~output_file split
+      | None -> Constr_case.compile_with ?requested_optimization ~path split)
+  | Ok (Some split) ->
+      Typed_refusal_boundary.with_structured (fun () ->
+          Narrowing.compile_with ?requested_optimization ~path split)
+  | Ok None -> (
+      match Script_argument.split src with
+      | Error error -> refuse error
+      | Ok (Some _) when expected ->
+          refuse
+            { Typed.code = "KARD-E2400";
+              span =
+                { Syntax.start_pos = { line = 1; column = 1 };
+                  end_pos = { line = 1; column = 1 } };
+              message = "checked program is not the canonical flagship plan" }
+      | Ok (Some split) ->
+          Typed_refusal_boundary.with_structured (fun () ->
+              Script_argument.compile_with ?requested_optimization ~path split)
+      | Ok None ->
+          compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
+            ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+            ~route_control src)
 
 let compile_auto_with ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
@@ -2196,8 +3595,119 @@ let source_declares_params (src : string) : bool =
   | Ok program -> Syntax.declared_params program <> None
   | Error _ -> false
 
+(** Bridge the private located narrowing value into Constr_case's public API. *)
+let narrowing_split_of_impl (split : Narrowing_impl.split) : Narrowing.split =
+  let target : Narrowing.target =
+    match split.Narrowing_impl.target with
+    | Narrowing_impl.Decl_v1 -> Narrowing.Decl_v1
+    | Narrowing_impl.Decl_v2 -> Narrowing.Decl_v2
+    | Narrowing_impl.Decl_v3 -> Narrowing.Decl_v3
+  in
+  let rfield (field : Narrowing_impl.rfield) : Narrowing.rfield =
+    { Narrowing.name = field.Narrowing_impl.name;
+      element = field.Narrowing_impl.element;
+      line = field.Narrowing_impl.line;
+      column = field.Narrowing_impl.column }
+  in
+  let record_decl (record : Narrowing_impl.record_decl) :
+      Narrowing.record_decl =
+    { Narrowing.record_name = record.Narrowing_impl.record_name;
+      fields = List.map rfield record.Narrowing_impl.fields;
+      line = record.Narrowing_impl.line }
+  in
+  let constr_decl (constr : Narrowing_impl.constr_decl) :
+      Narrowing.constr_decl =
+    { Narrowing.constr_name = constr.Narrowing_impl.constr_name;
+      tag = constr.Narrowing_impl.tag;
+      constr_fields = List.map rfield constr.Narrowing_impl.constr_fields;
+      line = constr.Narrowing_impl.line }
+  in
+  let arg_narrowing (narrowing : Narrowing_impl.arg_narrowing) :
+      Narrowing.arg_narrowing =
+    { Narrowing.bound = narrowing.Narrowing_impl.bound;
+      record = record_decl narrowing.Narrowing_impl.record;
+      subject = narrowing.Narrowing_impl.subject;
+      line = narrowing.Narrowing_impl.line }
+  in
+  { Narrowing.target;
+    arg_name = split.Narrowing_impl.arg_name;
+    arg_line = split.Narrowing_impl.arg_line;
+    records = List.map record_decl split.Narrowing_impl.records;
+    constrs = List.map constr_decl split.Narrowing_impl.constrs;
+    script_variant = split.Narrowing_impl.script_variant;
+    script_bind = split.Narrowing_impl.script_bind;
+    script_line = split.Narrowing_impl.script_line;
+    arg_narrowings = List.map arg_narrowing split.Narrowing_impl.arg_narrowings;
+    body = split.Narrowing_impl.body;
+    first_line = split.Narrowing_impl.first_line }
 
+let located_typed_outcome ~path ?(origin = Diagnostic.Typing)
+    (error : Typed.error) =
+  Structured_refuse.outcome ~path (of_typed ~origin error)
 
+(** Structured headerless fallback over the source-truth route. Vector errors
+    stay native; canonical refusals retain their structural Typed error. *)
+let compile_without_header_located ?requested_optimization ?(name = "Karda-surface-residual")
+    ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
+    ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
+    (src : string) : Compile.compile_outcome =
+  let canonical program =
+    try
+      compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
+        ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+        ~route_control:Auto ~located_diagnostics:true ~program src
+    with
+    | Typed.Refuse error -> located_typed_outcome ~path error
+    | Structured_refuse.Controlled error ->
+        Structured_refuse.outcome ~path error
+  in
+  match Syntax.parse src with
+  | Ok ((_ :: _) as program) -> canonical program
+  | parse_result -> (
+      match parse_vector_sc_legs_unguarded src with
+      | Vector_legs (legs, builder_span) ->
+          let residual_mode =
+            match residual_mode, legs.mode with
+            | None, None -> Backend_artifacts.Residual
+            | Some mode, None -> mode
+            | None, Some (mode, _) -> mode
+            | Some mode, Some (declared, _) when mode = declared -> mode
+            | Some mode, Some (declared, line) ->
+                (* M42: the conflict span and message come from the shared
+                   helpers, as at the other two call sites. *)
+                let raw =
+                  Option.value
+                    (List.nth_opt (String.split_on_char '\n' src) (line - 1))
+                    ~default:""
+                in
+                let native = token_span_on_raw ~lineno:line
+                    ~raw:(strip_line_comment raw) ~token:"MODE" in
+                let legacy_span = mode_conflict_span line in
+                let message =
+                  mode_conflict_message ~declared ~line ~requested:mode
+                in
+                raise_typed_with_legacy ~origin:Diagnostic.Lowering
+                  ~native_span:native ~legacy_span
+                  { Typed.code = "KARD-E2470"; span = legacy_span; message }
+          in
+          (try
+             compile_vector_sc_legs_impl ?requested_optimization ~name ~residual_mode ~path
+               ~builder_span legs
+           with Structured_refuse.Controlled error ->
+             Structured_refuse.outcome ~path error)
+      | Vector_refuse error -> Structured_refuse.outcome ~path error
+      | Vector_not_mine ->
+          (match parse_result with
+           | Error parse_error ->
+               Structured_refuse.outcome ~path
+                 (Structured_refuse.make ~code:"KARD-E2001"
+                    ~span:(sr_span parse_error.Syntax.span)
+                    ~message:parse_error.message ~origin:Diagnostic.Parser ())
+           | Ok _ ->
+               Structured_refuse.outcome ~path
+                 (Structured_refuse.make ~code:"KARD-E2400"
+                    ~span:Structured_refuse.eof_span
+                    ~message:vector_shape_error ~origin:Diagnostic.Parser ())))
 
 (** True only when the migration hit is the empty ASSERT vector itself. *)
 let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
@@ -2230,9 +3740,6 @@ let compile_located_common ?requested_optimization ?(name = "Karda-surface-resid
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
     (src : string) : Compile.compile_outcome =
-  (* FAM-1: the retired headerless options stay in the signature (public
-     entry points keep their types) but no longer affect compilation. *)
-  ignore (name, fc01_specialization, fc05_specialization, residual_mode, output_file, params_sidecar);
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -2242,13 +3749,40 @@ let compile_located_common ?requested_optimization ?(name = "Karda-surface-resid
            ~message:(Migration.message hit) ~origin:Diagnostic.Parser
            ~legacy:(Migration.located ~path hit)
      | None -> ());
-    (* FAM-1: the locked module form owns the one forward route (per-form
-       ownership, see [compile_body]). Every other route is retired. *)
+    (* WO-QR-karda route landing: the locked q-surface route (per-form
+       ownership, see [compile_body]). *)
     let check_policy = prepare_check_policy ~path src in
     if Locked_surface.owns src then
       Locked_surface.compile_with ?requested_optimization ?output_file ~path
         ~check_policy src
-    else raise_typed ~origin:Diagnostic.Parser (retired_surface_error src)
+    else
+    match Narrowing_impl.split_structured src with
+    | Some located_split ->
+        let public_split = narrowing_split_of_impl located_split.split in
+        let outcome =
+          match output_file with
+          | Some output_file ->
+              if Constr_case.owns public_split then
+                Constr_case_impl.compile_for_output_with ?requested_optimization ~path ~output_file
+                  public_split
+              else
+                Narrowing_impl.compile_from_located_with ?requested_optimization ~path ~output_file
+                  located_split
+          | None ->
+              if Constr_case.owns public_split then
+                Constr_case.compile_with ?requested_optimization ~path public_split
+              else Narrowing_impl.compile_from_located_with ?requested_optimization ~path located_split
+        in
+        Narrowing_impl.enrich_be_e011 ~path
+          ~plutus_span:located_split.plutus_span outcome
+    | None -> (
+        match Script_argument_impl.split_structured src with
+        | Some structured ->
+            Script_argument_impl.compile_from_structured_with ?requested_optimization ~path structured
+        | None ->
+            compile_without_header_located ?requested_optimization ~name ~path ?fc01_specialization
+              ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+              src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 
