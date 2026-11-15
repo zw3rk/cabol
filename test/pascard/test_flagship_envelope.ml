@@ -306,9 +306,13 @@ let test_native_artifact_and_sizes _ =
          Merge 5230762c5 (lane 48r6): pretty 31,987 -> 32,087 — the FAM-2
          declared ben const on top of the lane-48 gate prefix; compact below
          moves by the same const cost, flat/double-CBOR re-measured below.
-         Pinned, not relaxed. *)
+         Pinned, not relaxed.
+         Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list/dup-walk
+         removal shrinks the ValuePaidToAtLeast fold, so FC01 pretty
+         32,087 -> 28,119, back within the historical 30,000 probe.
+         Pinned (within), not relaxed: the ceiling itself is unchanged. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 32087; ceiling = 30000 } -> ()
+       | E.Within_ceiling -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -327,8 +331,10 @@ let test_native_artifact_and_sizes _ =
          declared ben const adds the same 100 chars main measured ungated
          (24,385 -> 24,485) on top of the lane-48 gate prefix. Pinned, not
          relaxed. *)
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): compact 25,083 -> 21,627,
+         still over the historical 5,000 probe. Pinned, not relaxed. *)
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 25083; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 21627; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -348,8 +354,10 @@ let test_native_artifact_and_sizes _ =
       (* Merge 5230762c5 (lane 48r6): flat 636 -> 686 — the FAM-2 declared
          ben const on top of the lane-48 gate prefix (main measured 647
          ungated). Pinned, not relaxed. *)
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): flat 686 -> 632, still
+         over the historical 600 probe. Pinned, not relaxed. *)
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 686; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 632; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -367,8 +375,10 @@ let test_native_artifact_and_sizes _ =
       (* Merge 5230762c5 (lane 48r6): double-CBOR 642 -> 692 — the FAM-2
          declared ben const on top of the lane-48 gate prefix (main measured
          653 ungated). Pinned, not relaxed. *)
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): double-CBOR 692 -> 638,
+         still over the historical 620 probe. Pinned, not relaxed. *)
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 692; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 638; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

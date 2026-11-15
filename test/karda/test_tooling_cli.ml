@@ -390,21 +390,28 @@ let assert_json_report label stdout expected_flagship expected_config_keys =
     (required_int label "name_count" source_map_status);
   assert_positive_int (label ^ " source-map mapping segments")
     (required_int label "mapping_segment_count" source_map_status);
-  let expected_granularity =
-    if String.equal expected_flagship "fc01" then "named-language"
-    else "named-residual-sites"
-  in
+  (* Lane 97 (paid-sum dedup fix, 2026-11-14): fc01 no longer reports
+     named-language. The single language-row-named mapped site was the
+     "matches" entry — but that entry named the dup walk's list
+     parameter, renamed by label_source_loop, not the filter output.
+     The dedup walk is removed, so no language-row-named site remains
+     mapped; the filter output stays mapped under its generated
+     paid_filter_matches name (pinned by the FC01 live generated-site
+     names and the mapped-site counts). All three flagships now report
+     named-residual-sites. Follow-up for the controller: restore stable
+     language-row naming by extending label_source_loop to the
+     continuation-parameter filter binding. *)
+  let expected_granularity = "named-residual-sites" in
   let actual_granularity = required_string label "granularity" source_map in
   assert_equal ~printer:(fun value -> value)
     ~msg:(Printf.sprintf "%s flagship=%s expected=%S actual=%S"
             (label ^ " granularity") expected_flagship expected_granularity
             actual_granularity)
     expected_granularity actual_granularity;
+  (* Lane 97: same granularity change as above — all flagships now
+     report the residual-sites basis. *)
   let expected_basis =
-    if String.equal expected_flagship "fc01" then
-      "retained source_map_locs.loc_map sites include Array IR language binding sites"
-    else
-      "retained source_map_locs.loc_map sites are backend residual sites"
+    "retained source_map_locs.loc_map sites are backend residual sites"
   in
   let actual_basis = required_string label "granularity_basis" source_map in
   assert_equal ~printer:(fun value -> value)
