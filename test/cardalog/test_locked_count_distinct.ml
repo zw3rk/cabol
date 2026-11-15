@@ -552,9 +552,10 @@ let r2_walk3 = r2_walk 3
 let r2_walk4 = r2_walk 4
 
 let r2_outputs_count_matrix =
+  (* Lane 94 r7 ("Every output counts"): two byte-identical outputs count 2. *)
   [ ("one", ctx_one_output, Reject);
     ("two", ctx_two_payees, Accept);
-    ("duplicate", ctx_duplicate, Reject) ]
+    ("duplicate", ctx_duplicate, Accept) ]
 
 let r2_output_count1_matrix =
   [ ("empty", sig_empty, Reject);
@@ -574,12 +575,13 @@ let r2_sum_items11 = r2_sum_items "N >= 11"
 let r2_sum_paid10 = r2_sum_paid "N >= 10"
 
 (* Review locked_paid_sum matrix (K=f1): same payee 5+5=10 accepts,
-   byte-identical outputs collapse to 5, other-payee value ignored. *)
+   byte-identical outputs count twice (5+5=10) under "Every output counts",
+   other-payee value ignored. *)
 let r2_sum_paid10_matrix =
   [ ("empty", sig_empty, Reject);
     ("one", ctx_one_output, Reject);
     ("two-samepay", ctx_two_distinct_equal_outputs, Accept);
-    ("two-identical", ctx_duplicate, Reject);
+    ("two-identical", ctx_duplicate, Accept);
     ("two-diffpay", ctx_two_payees, Reject);
     ("two-5-6", ctx_two_5_6, Accept) ]
 
@@ -589,7 +591,7 @@ let r2_sum_outputs5 = r2_sum_outputs "N >= 5"
 let r2_outputs_sum_matrix =
   [ ("one", ctx_one_output, Reject);
     ("two", ctx_two_payees, Accept);
-    ("duplicate", ctx_duplicate, Reject) ]
+    ("duplicate", ctx_duplicate, Accept) ]
 
 (* Direct signer walk: duplicates collapse, malformed tails fail closed. *)
 let r2_signer_validation =
@@ -1062,7 +1064,8 @@ let r6_f9_val_sum296 =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       sum(tx_output_value(_, _, _, Q), Q, N), N >= 296, N <= 296.\n")
 
-(* B3: two byte-identical outputs collapse (1, not 2). *)
+(* Lane 94 r7 ("Every output counts", supersedes B3): two byte-identical
+   outputs count 2, not 1. *)
 let r6_dup_exact1 =
   probe_module "r6_dup_exact1"
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
@@ -1222,8 +1225,8 @@ let () =
                run_matrix_raw "r2-sum-paid-10" r2_sum_paid10 r2_sum_paid10_matrix);
              ("r2/sum-outputs/matrix") >:: (fun _ ->
                run_matrix_raw "r2-sum-outputs" r2_sum_outputs10 r2_outputs_sum_matrix);
-             ("r2/sum-identical/reject-10") >:: (fun _ ->
-               run_cell_raw "r2-sum-identical-reject-10" r2_sum_outputs10 ctx_duplicate Reject);
+             ("r2/sum-identical/accept-10") >:: (fun _ ->
+               run_cell_raw "r2-sum-identical-accept-10" r2_sum_outputs10 ctx_duplicate Accept);
              ("r2/sum-identical/accept-5") >:: (fun _ ->
                run_cell_raw "r2-sum-identical-accept-5" r2_sum_outputs5 ctx_duplicate Accept);
              ("r2/not-disjunction/accepts") >:: (fun _ ->
@@ -1399,8 +1402,8 @@ let () =
              ("r6/f9_val_sum/multi16") >:: (fun _ ->
                run_cell_raw "r6_f9_val_sum-multi16" r6_f9_val_sum296 ctx_r6_multi16 Accept);
              ("r6/dup/exact1") >:: (fun _ ->
-               run_cell_raw "r6_dup-exact1" r6_dup_exact1 ctx_r6_dup2 Accept);
+               run_cell_raw "r6_dup-exact1" r6_dup_exact1 ctx_r6_dup2 Reject);
              ("r6/dup/rej2") >:: (fun _ ->
-               run_cell_raw "r6_dup-rej2" r6_dup_rej2 ctx_r6_dup2 Reject);
+               run_cell_raw "r6_dup-rej2" r6_dup_rej2 ctx_r6_dup2 Accept);
              ("r6/malcred/count") >:: (fun _ ->
                run_cell_raw "r6_malcred-count" r6_malcred_count ctx_r6_malcred Reject); ]))

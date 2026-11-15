@@ -174,13 +174,14 @@ let test_count_outputs _ =
     "count(tx_output(Pkh, Amt), N), N >= 4" Reject
 
 let test_count_set_semantics _ =
-  (* Lane 94 B1: count is the number of DISTINCT head-projection tuples
-     (the typed route's multiplicity=Set verdict), so two byte-identical
-     rows collapse to one. This supersedes the M4.1 bag pin. *)
-  count_case "twin rows collapse to one" twin_world
-    "count(tx_output(Pkh, Amt), N), N >= 1" Accept;
+  (* Lane 94 r7 (USER DECISION 2026-11-14 "Every output counts", supersedes
+     the B1 collapse): each ledger walk row is its own derivation, so two
+     byte-identical outputs count two. Derived relations still dedup by
+     head tuple (see has_signer above). *)
+  count_case "twin rows count two" twin_world
+    "count(tx_output(Pkh, Amt), N), N >= 2" Accept;
   count_case "twin rows count no more" twin_world
-    "count(tx_output(Pkh, Amt), N), N >= 2" Reject
+    "count(tx_output(Pkh, Amt), N), N >= 3" Reject
 
 let test_count_absent_zero _ =
   count_case "absent rows count zero" empty_world
@@ -359,10 +360,13 @@ module Schema = Cabol_cardalog.Locked_schema
 
 let test_library_fingerprint_pinned _ =
   (* Any library edit changes this (that is the point). Re-pinned in lane
-     94 r6 (N5) to the framed-text MD5 after the sum-semantics comment fix
-     in cardano_plutus_v3.clog. Value evidence: the r6 diff of the library
-     is comment-only (no clause added, removed, or altered); the full m4
-     suite and the 112-cell distinct suite pass on the new digest. *)
+     94 r7 to the framed-text MD5 after the "Every output counts" comment
+     fix on sum_output_asset in cardano_plutus_v3.clog. Value evidence:
+     the r7 diff of the library is comment-only (the 4 changed lines all
+     start with `%`; no clause added, removed, or altered — verified by
+     replicating the framed MD5 in Python: d05b725e9's text gives the old
+     b687... pin exactly, HEAD's text gives the new digest below); the
+     full m4 suite and the distinct suite pass on the new digest. *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
     match LS.check_program ~filename:"epf1-m4.clog" source with
@@ -370,14 +374,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "b687d933e7f8281c7b2afce19d98fbb5"
+  assert_equal ~msg:"library fingerprint" "b858420cf28a698ec7fb421df4143fa2"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"b687d933e7f8281c7b2afce19d98fbb5\"")
+            (Str.regexp_string "\"library_fingerprint\":\"b858420cf28a698ec7fb421df4143fa2\"")
             manifest 0);
        true
      with Not_found -> false)
@@ -401,7 +405,7 @@ let suite =
   "epf1-m4" >::: [
       "count signers" >:: test_count_signers;
       "count outputs" >:: test_count_outputs;
-      "count set semantics" >:: test_count_set_semantics;
+      "count ledger multiplicity" >:: test_count_set_semantics;
       "count absent zero" >:: test_count_absent_zero;
       "count over sum refused" >:: test_count_over_sum_refused;
       "sum over count refused" >:: test_sum_over_count_refused;
