@@ -516,7 +516,12 @@ diagnostics.
   +3450.03/+9492.77, core IF +3389.74/+9492.77. The FC05 Claim plan
   replaces the stale combo pin: ON 32754.93 / 68057.32, OFF 28154.91 /
   57641.68 at lane-96 HEAD (OFF unchanged by lane l98; the N2 fused
-  check raised the ON figure to 35634.98 / 77550.09).
+  check raised the ON figure to 35634.98 / 77550.09). FC01 `refund.abas`
+  (lane-96 item 3, N5): BASE default flat 214 / fee 10877.86, -O1 flat
+  476 / fee 25009.72; HEAD default flat 278 / fee 14267.60, -O1 flat
+  655 / fee 34502.49 — deltas +3389.74 / +9492.77, exactly the item-3
+  fused spent-ref cost (identical pre/post flats to the signer twin),
+  nothing else; HEAD OFF flat 161 / fee 8145.63.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
