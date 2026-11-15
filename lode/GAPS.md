@@ -1,3 +1,64 @@
+## 2026-11-15 CardaLog FAM-1 r5 item-1 attribution + prefix-walk fix — IN PROGRESS (lane 91, session 1)
+
+- **Attribution (measured, ledger-context off, witness bytes).**
+  Sequential peels (one check class/leg removed at a time, exact
+  telescoping sums) plus full-context one-removal variants:
+  - FC02 (old 285B, twin-off 351B, residue +66): purpose 96 /
+    message-eq 19-20 / message-read 5 / signature 186-217 /
+    min-scaffold 14. Old-route removals refused
+    (CLOG-LC2-E-SHAPE: authorization rule must contain exactly one
+    negated deny goal), so no old-side marginals exist. Purpose is
+    same-check: old rejects a rewarding purpose with correct message
+    and owner signature (also with inputs present) while the
+    purpose-free twin accepts. FAM-2 key validation is static
+    (checker refuses non-56-hex, CLOG-E3011) with ~0 runtime bytes
+    (G2-form+Key-equality twin measures byte-identical to enrolled
+    at default, 351B). Allowance 0; uncaused 66B.
+  - FC04 (old 360B, twin-off 505B, residue +145; -O1 old 651B vs
+    721B, residue +70): authority 197 (old 138) / mint-check 121 /
+    mint-read 56 (old mint leg total 132) / head+purpose 117 /
+    min-scaffold 14. Purpose pair: purpose-carrying 346 vs
+    purpose-free 251 (95B) and 401 vs 309 (92B). Old route already
+    has Guard_minting purpose gate, own-policy projection, and both
+    legs (`Residual_sc_pred.compile_minting_legs_with`,
+    `Fragment.minting_exactly_one_token` /
+    `minting_authority_input_spent`), so every twin check is a
+    same-check. Allowance 0; uncaused all (145/70).
+  - FC06 (old 808B, twin-off 883B, residue +75): refund leg 383 /
+    claim leg 249 (preimage 67 + sha 7 + sign/head rest) /
+    tag+dispatch-call 20 / head+datum+purpose 218 / min-scaffold
+    14. Full-context: validity pair 339, both-sigs 282, sha 7.
+    Old FC06 port (`Fc06_dispatch_family`: "purpose gate ->
+    datum envelope -> context") already gates purpose, checks the
+    strict Constr-0/4 datum envelope, and dispatches both legs, so
+    every twin check is a same-check. Old-route removals refused
+    (CLOG-E2792 exact-shape port, CLOG-E2011). Allowance 0;
+    uncaused 75B.
+  Verdicts identical on all accept/reject vectors for every variant
+  that keeps the checked leg; old-route purpose enforcement
+  re-verified by rewarding-purpose probes (old rejects, nopurp twin
+  accepts).
+- **Size fix F1 (this session): prefix walk for skip-arity ledger
+  patterns** (`src/cardalog/locked_lower_common.ml`,
+  `decode_constr` + P_constr site): with ledger-context off, a
+  ledger-shape pattern now walks only to the last field the pattern
+  reads instead of the full width (arity checks stay on the checks-on
+  `take` path; tag/kind handling unchanged; cache key gains the walked
+  prefix). Effect on twin-off bytes: FC02 414->351, FC06 939->883,
+  FC04 757->505 (default); FC04 -O1 994->721, FC02 -O1 534->466
+  (now passes with margin), FC06 -O1 1728->1670. Checks-on (`on`)
+  bytes unchanged everywhere (848/1985 FC04 etc.), verdicts
+  unchanged. Durable test:
+  `test_locked_mint_once.ml` prefix-probe verdicts + 340B bound
+  (pre-fix 407B).
+- **Remaining uncaused residues (next):** FC04 145/70 (authority
+  197 vs 138; mint 177 vs 132; head 117), FC06 75 (validity
+  interval decode 339; claim/refund sign walks), FC02 66
+  (signature walk 186). Suspects: per-row rep-conversion layers in
+  the locked G4/G8 lowerings vs the older fragments' flat prim
+  nesting; interval-decode density for validity. Retirement stays
+  OFF.
+
 ## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
 
 - **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC02 port

@@ -464,6 +464,82 @@ let test_wrong_arity_refused _ =
   in
   assert_equal ~msg:"wrong arity" "CLOG-E3017" (refusal_code ~label:"arity" source)
 
+(** {1 Ledger-context-off prefix projection (lane 91 r5)} *)
+
+(* With ledger-context off, a constructor pattern that reads only an
+   early field of a wide ledger record must not walk the full width:
+   trailing ignored fields bind nothing, so the skip-arity walk stops
+   at the last field the pattern reads (here TxInfo field 4, mint, of
+   16). Verdicts match the older residual route's mint-only
+   specialization: the leg alone accepts a one-shot mint and rejects
+   zero/two quantities. *)
+let prefix_probe_source =
+  {|:- module(mint_prefix_probe, [go/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+:- unchecked(ledger_context).
+
+go(script_context(Tx, _, minting_script(Policy))) :-
+    tx_info_mint(Tx, Mint),
+    mints_exactly_one(Policy, Mint).
+|}
+
+let flat_bytes ~label program =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"clog_prefix_probe_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> (
+                match result.Pluc.status with
+                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                    Ok result.stdout
+                | Pluc.Exited code ->
+                    Error (Printf.sprintf "pluc flat encoding exited %d" code)
+                | Pluc.Signaled signal ->
+                    Error (Printf.sprintf "pluc flat encoding signal %d" signal))))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok flat -> flat
+
+let witness_bytes ~label program =
+  let flat = flat_bytes ~label program in
+  String.length (Cabol_common.Cip57.double_cbor_wrap_hex flat) / 2
+
+let test_prefix_probe_verdicts _ =
+  let program = compile_locked ~label:"prefix probe" prefix_probe_source in
+  assert_accept ~label:"prefix probe one-shot accepts"
+    program (mint_ctx decoy_entries);
+  assert_accept ~label:"prefix probe one-shot accepts, no decoys"
+    program (mint_ctx good_entries);
+  assert_reject ~label:"prefix probe zero quantity rejects"
+    program (mint_ctx zero_entries);
+  assert_reject ~label:"prefix probe quantity two rejects"
+    program (mint_ctx two_entries)
+
+let test_prefix_probe_bytes _ =
+  let program = compile_locked ~label:"prefix probe" prefix_probe_source in
+  let bytes = witness_bytes ~label:"prefix probe" program in
+  (* Pre-fix the walk covered all 16 TxInfo fields (407 witness
+     bytes); the prefix walk stops at the mint field (308). The bound
+     keeps headroom for unrelated lowering shifts while failing on a
+     full-width regression. *)
+  assert_bool
+    (Printf.sprintf "prefix walk must skip trailing tx_info fields: %d bytes" bytes)
+    (bytes <= 340)
+
 let suite =
   "locked-mint-once"
   >::: [
@@ -502,6 +578,8 @@ let suite =
          "integer mint refused E3010" >:: test_integer_mint_refused;
          "atom policy refused E3103" >:: test_atom_policy_refused_on_lowering;
          "wrong arity refused E3017" >:: test_wrong_arity_refused;
+         "prefix probe verdicts" >:: test_prefix_probe_verdicts;
+         "prefix probe bytes" >:: test_prefix_probe_bytes;
        ]
 
 let () = run_test_tt_main suite

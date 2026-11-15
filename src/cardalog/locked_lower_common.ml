@@ -98,10 +98,12 @@ type scope = {
   user_primitives : ((string * int) * string) list;
   filename : string;
   (* Constructor fields of a variable already decoded on this success
-     path, keyed by variable, tag, and arity. The entry exists only
-     while that success continuation is generated, so a later match of
-     the same value reuses the fields and a sibling alternative does not. *)
-  decoded : (string * int * int, C.term list) Hashtbl.t;
+     path, keyed by variable, tag, arity, and walked prefix. The entry
+     exists only while that success continuation is generated, so a
+     later match of the same value reuses the fields and a sibling
+     alternative does not. The walked prefix is part of the key: a
+     prefix walk binds fewer fields than a full one. *)
+  decoded : (string * int * int * int, C.term list) Hashtbl.t;
   (* Lane 77r5, narrowed lane 77r6 (review r5 B1): context variables
      whose ScriptInfo field is Constr-kind proven on this success path,
      keyed by CPS variable name. An entry is added when Bool-mode
@@ -829,12 +831,19 @@ let constr_skips scope mode type_head =
    [unConstrData], and the field list is tested for its end before
    every head or tail. A mismatch is the mode's failure. Ledger-built
    Data in a fold keeps the historic unwrap. *)
+(* A constructor pattern binds only a prefix of the fields when the
+   trailing fields are all ignored ([T.P_ignore] or a wildcard
+   variable): walking them would emit dead lets for values nothing
+   reads. [walk_arity] is that needed prefix; [arity] stays the
+   declared width for the tag/arity checks and the cache key's shape
+   part. The skip-arity ([project]) path is the only consumer: the
+   arity-checking ([take]) path still walks the full width. *)
 let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
-    (span : Builder.span) ~scrutinee ~index ~arity k =
+    (span : Builder.span) ~scrutinee ~index ~arity ?(walk_arity = arity) k =
   let fail = fail_term mode span in
   let cache_key =
     match (mode, term_var scrutinee) with
-    | Bool, Some name -> Some (name, index, arity)
+    | Bool, Some name -> Some (name, index, arity, walk_arity)
     | Bool, None | Fold _, _ | Count _, _ -> None
   in
   let reuse =
@@ -900,7 +909,8 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
                   project (n - 1) tail (head :: acc)))
       in
       let fields_of current =
-        if skip_arity then project arity current [] else take arity current []
+        if skip_arity then project walk_arity current []
+        else take arity current []
       in
       let unwrap_pair pair =
         if skip_tag then
@@ -1090,8 +1100,42 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
         | Some (file, types) -> (Some file, types)
         | None -> (None, [])
       in
+      (* Trailing ignored fields bind nothing: the skip-arity walk
+         stops at the last field the pattern reads instead of walking
+         the full width for values nothing consumes. Positions that
+         refuse ([P_atom], [P_unresolved]) still count as read so
+         their located refusal survives. *)
+      let needed_prefix =
+        let rec go i last = function
+          | [] -> last
+          | T.P_ignore :: rest | T.P_var { name = "_"; _ } :: rest ->
+              go (i + 1) last rest
+          | _ :: rest -> go (i + 1) (i + 1) rest
+        in
+        go 0 0 fields
+      in
+      let rec take_fields n acc = function
+        | [] -> List.rev acc
+        | _ when n = 0 -> List.rev acc
+        | x :: rest -> take_fields (n - 1) (x :: acc) rest
+      in
+      let prefix_fields = take_fields needed_prefix [] fields in
+      let prefix_declared = take_fields needed_prefix [] declared in
+      (* The prefix walk runs only on the skip-arity path (ledger
+         shapes with ledger-context off); the arity-checking path
+         still walks and binds the full width. *)
+      let _, _, skip_arity_here =
+        constr_skips scope mode (Some type_head)
+      in
+      let walk_arity_here =
+        if skip_arity_here then needed_prefix else List.length fields
+      in
+      let use_fields = if skip_arity_here then prefix_fields else fields in
+      let use_declared =
+        if skip_arity_here then prefix_declared else declared
+      in
       decode_constr scope ~mode ~user_data ~type_head loc ~scrutinee ~index
-        ~arity:(List.length fields)
+        ~arity:(List.length fields) ~walk_arity:walk_arity_here
         (fun field_terms ->
           let rec nest bound pairs types =
             match pairs with
@@ -1229,7 +1273,9 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                         ~tag:record_tag ~kinds:record_kinds lower
                     else lower ()
           in
-          nest bound (List.combine fields field_terms) declared)
+          nest bound
+            (List.combine use_fields field_terms)
+            use_declared)
   | T.P_int { value; span } ->
       let loc = loc_of_span span in
       let* rep, width =
