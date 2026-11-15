@@ -1409,10 +1409,27 @@ before, and a literal `/ 0` without the clause is still refused
 error — only the integer part is checked. `USAGE DATA` receivers are
 not `PIC`-bounded, so no check applies to them. With several
 receiving fields, each stores iff it fits and the `ON SIZE ERROR`
-body runs iff any one of them overflows. `ROUNDED` is not a CABOL
-phrase: `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a second
-receiving field. Statements without the clause compile exactly as
-before (byte-identical UPLC at default, `-O1` and `-O0`).
+body runs iff any one of them overflows. CABOL has no `MULTIPLY` or
+`DIVIDE` statements, no `GIVING` and no `ROUNDED` phrase: `*` and `/`
+are only the `COMPUTE` operators, `ADD`/`SUBTRACT` take a single
+receiver, and `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a
+second receiving field. Statements without the clause compile exactly
+as before (byte-identical UPLC at default, `-O1` and `-O0`).
+
+Boundaries carried over from the base compiler: a checked statement
+that reads or writes a scalar currently holding a `USAGE DATA` value
+faults at run time inside an inline loop exactly as the same read
+faults in straight-line code (`Type mismatch`); a receiver preserved
+on overflow keeps its `Data` representation and is readable only
+where a `Data`-holding scalar was readable before. `PIC` pictures
+with `P` scaling check capacity but store the raw value (no scaled
+storage; a bare statement behaves the same), and `COMP-5` fields are
+bounded by their `PIC` digits (no binary storage). A with-clause
+division nested inside inline loops lowers whenever every arm
+representation stays native; a take whose arms disagree on a name
+that held `Data` (or a bytestring) just before the loop is refused
+with a located `[CBL-86]` diagnostic instead of faulting at run
+time.
 
 ```cobol
            ADD 100 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.

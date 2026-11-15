@@ -1621,6 +1621,79 @@ historical unbounded behaviour (no truncation), also inside a
 handler body and in a program that carries the clause elsewhere;
 bare statements do not truncate.
 
+Note 2026-11-15 (lane 86 r6, review r5 B1/B2): two corrections to the
+note above. (a) A NOT-only overflow of a NEGATIVE result into an
+unsigned picture stores the low-order digits of its ABSOLUTE value
+per the COBOL MOVE rules (`SUBTRACT 1 FROM N`, `N = 0`, into `PIC
+9` stores `1`, not `9`); the signed branch was already right. (b)
+Handler-body writes inside loops are loop-carried values like any
+other write (review r2 F3), not iteration-local. (c) A with-clause
+division nested inside inline loops lowers whenever every arm
+representation stays native (constant, literal, zero and runtime
+divisors; live zero divisors run the ON body as at depth 0/1) and is
+refused with a located `[CBL-86]` diagnostic only when its arms
+disagree on a name that held `Data` (or a bytestring) just before
+the loop. Regression: test/reg_CBL86_on_size_error.ml (52 tests).
+
+### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
+
+Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked
+ADD/SUBTRACT whose scalar PIC receiver or operand currently holds
+`Data` unwraps only in straight-line code — inside any inline loop
+it faults at run time (`Type mismatch`) exactly as the base
+compiler does — and a receiver preserved on overflow keeps its
+`Data` representation, readable only where a `Data`-holding scalar
+was readable before (a later bare read faults on both). Disclosed
+in USAGE.md (CBL-86 boundaries). Fix direction: thread the F7
+scalar unwrap through the loop-body lowering and the takeless
+export pack (the pack refines `Unknown` with the pre-loop fact even
+on arms that stored a native over it — see the r6 B1 gate), or make
+the preserved representation universally readable. The assertions
+stay: no new accept may turn a `Type mismatch` into a silent wrong
+value.
+
+### DEBT-CABOL-ROUNDED-DIAGNOSTIC: silent second receiver for the ROUNDED word
+
+Seen 2026-11-15 (lane 86 r6, review r5 N5): `COMPUTE N ROUNDED =
+10 ...` compiles on base and head alike, silently treating the
+undeclared `ROUNDED` as a second receiver. Disclosed in USAGE.md
+(CBL-86) and the CBL-86 register entry. Fix direction: refuse the
+reserved word `ROUNDED` in receiver position with a located
+diagnostic naming the cause (a field actually named `ROUNDED`
+would need an escape hatch; ask first, since a refusal where the
+base compiler accepts is a public-contract change). Pre-existing,
+outside lane 86.
+
+### DEBT-CABOL-PARA-AFTER-ORACLE: no-clause oracle gap behind six CBL85 re-pins
+
+Seen 2026-11-15 (lane 86 r6, review r5 N7): the six re-pinned CBL85
+probes of the `*_para_after_*` / `*_extra_para1_after_*` shape
+cannot be confirmed by a no-clause oracle (the oracle program
+returns `bytestring #` on base and head, byte-identical — a
+pre-existing lost write: `MOVE MV TO RES` after nested TEST AFTER
+loops in a performed paragraph). Their pins (integer 42 / integer
+7 / `data (I 42)`) are hand-derived COBOL values under the existing
+MOVE conventions. Fix direction: a lane-76 follow-up for the lost
+no-clause write; then re-confirm these six pins against the fixed
+oracle.
+
+### DEBT-CABOL-NESTED-DIV-BOUNDARIES: residual edges of the nested divisor-take gate
+
+Seen 2026-11-15 (lane 86 r6, review r5 B1): the r6 gate refuses a
+nested divisor take only when its arms disagree on a name whose
+pre-loop representation (innermost enclosing `UNTIL`/`VARYING`
+loop) is `Data`/`Bytes`. Residue, each without a probe: (a) a
+`TIMES`/`MAP` loop pushes no arm sink, so a take inside one sees
+the outer sinked loop's entry — a stale-Data over-refusal is
+possible where the base compiler succeeds; (b) a name whose arm
+and entry keys use different spellings (REDEFINES bases) can miss
+the entry check and fault as before; (c) a provably-dead `Data`
+arm (e.g. a never-zero variable divisor over a `Data` holder) is
+refused although the base compiler succeeds. Fix direction: push
+entries for all loop forms, align the check with the splice-write
+key normalisation, or prove dead arms — each only with a probe
+that faults today and a base-compiler oracle.
+
 ### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
 
 Seen 2026-10-14 in two implementer environments (not in the controller's
