@@ -58,6 +58,26 @@
   the locked G4/G8 lowerings vs the older fragments' flat prim
   nesting; interval-decode density for validity. Retirement stays
   OFF.
+- **Size fix F2 (session 2, committed 1a6e77873 signed):**
+  terminal-miss error at terminal Bool points
+  (`locked_lower_common.ml` `terminal_miss` + 12 call-site
+  swaps; Fold/Count keep accumulator failure; `locked_fold.ml`
+  untouched per lane 94). Twin-off bytes now FC02 347, FC04
+  498 / 713 (-O1), FC06 864; residues 62 / 138+62 / 56.
+  Checks-on bytes and all verdicts unchanged; whole
+  test/cardalog + test/family green.
+- **F3 dead (session 2):** `lower_endpoint` dispatch shares
+  (sharing probe FORK2-OK); the tx_info miss is single-pattern
+  lib inlines, not the endpoint.
+- **Residue mechanism (session 2, measured):** old FC06 uses 84
+  delay-free `case`s and zero ifThenElse; twin keeps 12
+  force+ifThenElse+2delay sites (FC04 10 vs old 4; FC02 3 vs
+  old 0). Backend o3 pv11case rewrites force(ifThenElse) to
+  `case` only for statically-known-Bool conditions with
+  Delay-safe branches; locked CPS let-chains (unknown-typed
+  links, nested TIfs, case-conditions) defeat it. Next:
+  locked-side condition inlining so pv11case fires; no shared
+  backend change. Retirement stays OFF.
 
 ## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
 
