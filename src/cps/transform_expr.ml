@@ -1012,6 +1012,21 @@ let refuse_case_mismatch loc ref_spelling decl_spelling decl_at =
                           Names are case-sensitive."
            ref_spelling decl_spelling decl_at ))
 
+(** Lane 69 r15 (review r14 B2): an exact-spelled reference whose only
+    same-spelled declaration does not reach the use (a loop counter
+    introduction on the shared route). The reference is genuinely
+    unbound in the lowered term — hence still a located refusal, not
+    a backend crash — but it is never framed as a misspelling of
+    itself. *)
+let refuse_case_unreached loc ref_spelling decl_spelling decl_at =
+  Error.raise
+    (Error.StringRule
+       ( loc,
+         "CBL-84",
+         Printf.sprintf "%s is not declared in this scope; %s (declared at %s) \
+                         does not reach this use. Names are case-sensitive."
+           ref_spelling decl_spelling decl_at ))
+
 let refuse_case_mismatch_at loc ref_spelling (d : cbl77_decl) =
   refuse_case_mismatch loc ref_spelling d.c77_spelling
     (cbl84_decl_at loc.filename d.c77_loc)
@@ -2709,7 +2724,12 @@ let check_cbl84_flow_scope ctx body =
                never the caller scope's outward binder. Fires only
                when the occurrence belongs to the introduction's own
                loop statement (statement identity, never spelling or
-               containment), so body reads keep today's resolution. *)
+               containment), so body reads keep today's resolution.
+               Lane 69 r15 (review r14 B2): never fires on an
+               exact-spelled occurrence (same string as the
+               introduction) — an exact spelling is never refused
+               as a misspelling of itself; it falls through to the
+               existing path below (BASE compiles it). *)
             (* A generated loop's introduction is plumbing, never a
                verdict: fall through to the existing path below
                instead of going silent. *)
@@ -2719,7 +2739,8 @@ let check_cbl84_flow_scope ctx body =
               | Some q
                 when not (Utils.cbl84_is_plumbing_seq q) -> (
                   match find_install q with
-                  | Some (iname, def, stmt, _) when stmt = body_stmt ->
+                  | Some (iname, def, stmt, _)
+                    when stmt = body_stmt && iname <> name ->
                       Some (q, iname, def)
                   | _ -> None)
               | _ -> None
@@ -2915,7 +2936,13 @@ let check_cbl84_flow_scope ctx body =
       with
       | [] -> ()
       | (_, _, x, at, b, def_at) :: _ ->
-          refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
+          (* Lane 69 r15 (review r14 B2): an exact spelling is never
+             refused as a misspelling of itself — a same-spelled
+             declaration that does not reach the use refuses without
+             a "did you mean" suggestion. *)
+          if x = b then
+            refuse_case_unreached at x b (cbl84_decl_at at.filename def_at)
+          else refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
     end
 
 (** CBL-84 for a case-only mismatch against an INDEXED BY index
