@@ -1302,12 +1302,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastCertifying pspan -> (
           (* Extension H: the Certifying narrow mirrors the
              certifyingValidator adapter: the purpose tag and the
-             CertifyingScript shape (tag 3, exact arity 2). Lane 90 r4:
+             CertifyingScript shape (tag 3, exact arity 2). Lane 90 r5:
              the subject fields are validated as on the older route
              (ruling 18 ledger-context class) — the index is an integer,
-             the certificate a constructor of any tag and arity; deeper
-             certificate fields stay raw, as on the older route. The
-             adapter requires drop under --unchecked=ledger-context. *)
+             the certificate a constructor with tag < 11 (TxCert 0..10,
+             as the older route's tag bound); deeper certificate fields
+             stay raw, as on the older route. The adapter requires drop
+             under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1325,10 +1326,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             "karda locked surface: certifying index is not an integer"
             (LCmpInt
                (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 3)));
+          let raw_cert = LField (slx, 1) in
           require_adapter
             "karda locked surface: certifying certificate is not a constructor"
-            (LCmpInt
-               (IEq, LDataKind (LField (slx, 1)), LInt (Z.of_int 0)));
+            (LCmpInt (IEq, LDataKind raw_cert, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: certifying certificate has an unexpected tag"
+            (LCmpInt (ILt, LConstrTag raw_cert, LInt (Z.of_int 11)));
           let certifying =
             nominal_of_ref "PlutusV3" "CertifyingScript" pspan pspan
           in
@@ -1346,11 +1350,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastVoting pspan -> (
           (* Extension H: the Voting narrow mirrors the votingValidator
              adapter: the purpose tag and the VotingScript shape (tag 4,
-             exact arity 1). Lane 90 r4: the voter is validated as on the
+             exact arity 1). Lane 90 r5: the voter is validated as on the
              older route (ruling 18 ledger-context class) — a constructor
-             of any tag and arity; deeper voter fields stay raw, as on the
-             older route. The adapter requires drop under
-             --unchecked=ledger-context. *)
+             with tag < 3 (Voter 0..2, as the older route's tag bound);
+             deeper voter fields stay raw, as on the older route. The
+             adapter requires drop under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1364,10 +1368,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             "karda locked surface: voting script arity is not 1"
             (LCmpInt
                (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          let raw_voter = LField (slx, 0) in
           require_adapter
             "karda locked surface: voting voter is not a constructor"
-            (LCmpInt
-               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 0)));
+            (LCmpInt (IEq, LDataKind raw_voter, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: voting voter has an unexpected tag"
+            (LCmpInt (ILt, LConstrTag raw_voter, LInt (Z.of_int 3)));
           let voting = nominal_of_ref "PlutusV3" "VotingScript" pspan pspan in
           let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env voting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
@@ -1381,14 +1388,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastProposing pspan -> (
           (* Extension H: the Proposing narrow mirrors the proposingValidator
              adapter: the purpose tag and the ProposingScript shape (tag 5,
-             exact arity 2). Lane 90 r4: the procedure is validated as on
+             exact arity 2). Lane 90 r5: the procedure is validated as on
              the older route (ruling 18 ledger-context class) — Constr
              tag 0 with exact arity 3, an integer deposit, a Constr
-             credential of exact arity 1 with a bytes key hash, and a
-             Constr action of tag 6 (any credential tag, any action
-             arity); deeper action fields stay raw, as on the older
-             route. The adapter requires drop under
-             --unchecked=ledger-context. *)
+             credential of exact arity 1 with tag in {0,1} and a bytes key
+             hash, and a Constr action with tag < 7 (GovernanceAction
+             0..6, as the older route's tag bound); deeper action fields
+             stay raw, as on the older route. The adapter requires drop
+             under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1426,6 +1433,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             "karda locked surface: proposing credential is not a constructor"
             (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
           require_adapter
+            "karda locked surface: proposing credential has an unexpected tag"
+            (LOr
+               ( LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 0)),
+                 LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 1)) ));
+          require_adapter
             "karda locked surface: proposing credential arity is not 1"
             (LCmpInt
                (IEq, LCount (LConstrFields raw_cred), LInt (Z.of_int 1)));
@@ -1439,7 +1451,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             (LCmpInt (IEq, LDataKind raw_action, LInt (Z.of_int 0)));
           require_adapter
             "karda locked surface: proposing action has an unexpected tag"
-            (LCmpInt (IEq, LConstrTag raw_action, LInt (Z.of_int 6)));
+            (LCmpInt (ILt, LConstrTag raw_action, LInt (Z.of_int 7)));
           let proposing =
             nominal_of_ref "PlutusV3" "ProposingScript" pspan pspan
           in
@@ -1455,14 +1467,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           in
           (cell_lx, TNominal view))
       | CastRewarding pspan -> (
-          (* Extension I (lane 90 r4, relay B1): the Rewarding narrow
-             mirrors the rewardingValidator adapter: the purpose tag and
-             the RewardingScript shape (tag 2, exact arity 1). Lane 90 r4:
-             the credential is validated as on the older route (ruling 18
-             ledger-context class) — Constr kind, exact arity 1, bytes
-             key hash; the credential tag stays free (a ScriptCredential
-             (tag 1) still accepts), as on the older route. The adapter
-             requires drop under --unchecked=ledger-context. *)
+          (* Extension I (lane 90 r4, relay B1; lane 90 r5 F2): the
+             Rewarding narrow mirrors the rewardingValidator adapter: the
+             purpose tag and the RewardingScript shape (tag 2, exact arity
+             1). The credential is validated as on the older route
+             (ruling 18 ledger-context class) — Constr kind, tag in {0,1}
+             (PubKeyCredential/ScriptCredential, as the older route's tag
+             set), exact arity 1, bytes key hash. The adapter requires
+             drop under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1480,6 +1492,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           require_adapter
             "karda locked surface: rewarding credential is not a constructor"
             (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: rewarding credential has an unexpected tag"
+            (LOr
+               ( LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 0)),
+                 LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 1)) ));
           require_adapter
             "karda locked surface: rewarding credential arity is not 1"
             (LCmpInt

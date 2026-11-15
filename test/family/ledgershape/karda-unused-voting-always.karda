@@ -8,8 +8,9 @@
 / The narrow validates the unread voter cell as on the older route
 / (ruling 18 ledger-context class, dropped under
 / --unchecked=ledger-context): the script node has exact arity 1; the
-/ voter is a constructor of any tag and arity (deeper voter fields stay
-/ raw). Verdict twin (base residual vs locked rewrite, default and -O1):
+/ voter is a constructor with tag < 3 (Voter 0..2, as the older route;
+/ deeper voter fields stay raw). Verdict twin (base residual vs locked
+/ rewrite, default and -O1):
 / verdicts agree on every survey row; rejection kinds agree at -O1 and
 / on every default row but the 12 envelope-kind rows, which are named
 / at -O1 and fault at default (D2).

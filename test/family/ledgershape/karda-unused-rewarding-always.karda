@@ -13,8 +13,9 @@
 / The narrow validates the unread credential as on the older route
 / (ruling 18 ledger-context class, dropped under
 / --unchecked=ledger-context): the script node has exact arity 1; the
-/ credential is a Constr of exact arity 1 with a bytes key hash, of any
-/ tag. Verdict twin (base residual vs locked rewrite, default and -O1):
+/ credential is a Constr with tag in {0,1} (as the older route), exact
+/ arity 1, with a bytes key hash. Verdict twin (base residual vs locked
+/ rewrite, default and -O1):
 / verdicts agree on every survey row; rejection kinds agree at -O1 and
 / on every default row but the 12 envelope-kind rows, which are named
 / at -O1 and fault at default (D2).

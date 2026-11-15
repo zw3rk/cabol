@@ -9,8 +9,8 @@
 / (ruling 18 ledger-context class, dropped under
 / --unchecked=ledger-context): the script node has exact arity 2; the
 / index is an integer; the procedure is Constr tag 0 with exact arity 3
-/ (integer deposit, Constr exact-arity-1 credential with a bytes key
-/ hash of any tag, Constr tag-6 action of any arity); deeper action
+/ (integer deposit, Constr exact-arity-1 credential with tag in {0,1}
+/ and a bytes key hash, Constr action with tag < 7); deeper action
 / fields stay raw. Verdict twin (base residual vs locked rewrite,
 / default and -O1): verdicts agree on every survey row; rejection kinds
 / agree at -O1 and on every default row but the 12 envelope-kind rows,

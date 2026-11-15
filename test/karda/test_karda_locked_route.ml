@@ -2109,14 +2109,15 @@ let gov_ctx ~tag ~subject () =
     [ txinfo_data; i 0; constr tag subject ]
 
 let test_eval_gov_narrow_verdicts _ =
-  (* Extension H: each governance program accepts only its own purpose.
-     The subject shape is validated as on the older route (ruling 18):
-     the index is an integer; the certificate/voter is a constructor of
-     any tag and arity; the procedure is Constr tag 0 with exact arity
-     3 (integer deposit, Constr arity-1 credential with a bytes key,
-     Constr tag-6 action of any arity); exotic-but-well-formed subjects
-     accept. Every other purpose, an unknown ScriptInfo tag, a short
-     subject arity, and a non-Constr script info all reject. *)
+  (* Extension H + lane 90 r5 F1/F2: each governance program accepts only
+     its own purpose. The subject shape is validated as on the older
+     route (ruling 18): the index is an integer; the certificate tag is
+     < 11, the voter tag < 3, the proposing credential tag in {0,1} and
+     the GovernanceAction tag < 7; the procedure is Constr tag 0 with
+     exact arity 3 (integer deposit, Constr arity-1 credential with a
+     bytes key). Exotic-but-well-formed subjects (valid tags, unusual
+     arities/values) accept. Every other purpose, an unknown ScriptInfo
+     tag, a short subject arity, and a non-Constr script info reject. *)
   let compile_both ~label src =
     ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
       compile_o1 ~label src )
@@ -2155,14 +2156,14 @@ let test_eval_gov_narrow_verdicts _ =
     ~alt_subject:[ i 9; constr 7 [ i 1; b "exotic" ] ];
   check_program ~purpose:"Voting" ~tag:4
     ~subject:[ constr 0 [ b "voter-bytes" ] ]
-    ~alt_subject:[ constr 7 [ i 1; b "exotic" ] ];
+    ~alt_subject:[ constr 2 [ b "exotic"; i 1 ] ];
   check_program ~purpose:"Proposing" ~tag:5
     ~subject:
       [ i 0; constr 0 [ i 0; constr 0 [ b "cred-bytes" ]; constr 6 [ i 1 ] ] ]
     ~alt_subject:
       [ i 9
       ; constr 0
-          [ i 9; constr 9 [ b "exotic-key" ]; constr 6 [ i 1; b "exotic" ] ]
+          [ i 9; constr 1 [ b "exotic-key" ]; constr 0 [ i 1; b "exotic" ] ]
       ];
   (* Cross-purpose rejection in every direction. *)
   let cert_ctx () =
@@ -2196,9 +2197,10 @@ let test_eval_gov_narrow_verdicts _ =
   assert_reject ~label:"cross-prop-rejects-certifying" arts_prop (cert_ctx ());
   assert_reject ~label:"cross-prop-rejects-voting" arts_prop (vote_ctx ())
 
-(** Lane 90 r4: the governance subject shapes the older route rejects.
-    Each cell is a named reject at default and -O1 (the survey pairs
-    prove the full mutant space verdict-for-verdict). *)
+(** Lane 90 r4 + r5 F1/F2: the governance subject shapes. Each cell runs at
+    default and -O1 (the survey pairs prove the full mutant space
+    verdict-for-verdict). Tag domains match the older route exactly:
+    TxCert < 11, Voter < 3, Credential in {0,1}, GovernanceAction < 7. *)
 let test_eval_gov_narrow_subject_shapes _ =
   let compile_both ~label src =
     ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
@@ -2226,12 +2228,22 @@ let test_eval_gov_narrow_subject_shapes _ =
            ~subject:[ b "not-an-int"; constr 0 [ b "c" ] ]
            ());
       assert_reject ~label:"cert-cert-int-reject" arts
-        (gov_ctx ~tag:3 ~subject:[ i 0; i 1 ] ()))
+        (gov_ctx ~tag:3 ~subject:[ i 0; i 1 ] ());
+      (* F2: TxCert domain 0..10 accepts, 11 rejects, as the older route. *)
+      assert_accept ~label:"cert-tag10-accept" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; constr 10 [] ] ());
+      assert_reject ~label:"cert-tag11-reject" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; constr 11 [] ] ()))
     [ arts_cert; arts_cert_o1 ];
   List.iter
     (fun arts ->
       assert_reject ~label:"vote-voter-int-reject" arts
-        (gov_ctx ~tag:4 ~subject:[ i 1 ] ()))
+        (gov_ctx ~tag:4 ~subject:[ i 1 ] ());
+      (* F2: Voter domain 0..2 accepts, 3 rejects, as the older route. *)
+      assert_accept ~label:"vote-tag2-accept" arts
+        (gov_ctx ~tag:4 ~subject:[ constr 2 [ b "pool-key" ] ] ());
+      assert_reject ~label:"vote-tag3-reject" arts
+        (gov_ctx ~tag:4 ~subject:[ constr 3 [ constr 0 [ b "c" ] ] ] ()))
     [ arts_vote; arts_vote_o1 ];
   List.iter
     (fun arts ->
@@ -2265,18 +2277,40 @@ let test_eval_gov_narrow_subject_shapes _ =
         (gov_ctx ~tag:5
            ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 7 [ i 1 ] ] ]
            ());
+      (* F1: every ledger GovernanceAction tag 0..6 accepts, 7 rejects. *)
+      assert_accept ~label:"prop-action-tag0-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 0 [] ] ]
+           ());
+      assert_accept ~label:"prop-action-tag5-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 5 [] ] ]
+           ());
+      (* F2: proposing credential tag in {0,1} accepts, 2 rejects. *)
+      assert_reject ~label:"prop-cred-tag2-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0; constr 0 [ i 0; constr 2 [ b "cred" ]; constr 6 [ i 1 ] ] ]
+           ());
+      assert_accept ~label:"prop-cred-tag1-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0
+             ; constr 0 [ i 0; constr 1 [ b "cred" ]; constr 6 [ i 1 ] ]
+             ]
+           ());
       assert_accept ~label:"prop-wellformed-accept" arts
         (gov_ctx ~tag:5 ~subject:[ i 0; well_proc ] ()))
     [ arts_prop; arts_prop_o1 ]
 
-(** Extension I (lane 90 r4, relay B1): the Rewarding narrow. Tag 2 plus
-    the RewardingScript shape, and the credential validated as on the
-    older route (ruling 18): Constr kind, exact arity 1, bytes key hash,
-    any credential tag — both ledger credential shapes accept (the
-    Constr-0 PubKeyCredential and the Constr-1 ScriptCredential the
-    rewardingValidator credential cast rejected); every other purpose,
-    an unknown tag, a short subject arity, a non-singular or non-bytes
-    credential, and a non-Constr script info reject. *)
+(** Extension I (lane 90 r4, relay B1; lane 90 r5 F2): the Rewarding narrow.
+    Tag 2 plus the RewardingScript shape, and the credential validated as
+    on the older route (ruling 18): Constr kind, tag in {0,1}, exact
+    arity 1, bytes key hash — both ledger credential shapes accept (the
+    Constr-0 PubKeyCredential and the Constr-1 ScriptCredential); tags
+    2/3 reject. Every other purpose, an unknown tag, a short subject
+    arity, a non-singular or non-bytes credential, and a non-Constr
+    script info reject. *)
 let rewarding_narrow_source =
   String.concat "\n"
     [ "/ provenance header, one slash per line.";
@@ -2315,13 +2349,15 @@ let test_eval_rewarding_narrow_verdicts _ =
   let script_cred = constr 1 [ b "script-hash-bytes" ] in
   List.iter
     (fun arts ->
-      (* Both ledger credential shapes accept; the credential is raw. *)
+      (* Both ledger credential shapes accept; tags 2/3 reject (F2). *)
       assert_accept ~label:(label ^ "-pubkey-accept") arts
         (gov_ctx ~tag:2 ~subject:[ pubkey_cred ] ());
       assert_accept ~label:(label ^ "-script-accept") arts
         (gov_ctx ~tag:2 ~subject:[ script_cred ] ());
-      assert_accept ~label:(label ^ "-subject-shape-free") arts
-        (gov_ctx ~tag:2 ~subject:[ constr 7 [ b "exotic-key" ] ] ());
+      assert_reject ~label:(label ^ "-cred-tag2-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 2 [ b "exotic-key" ] ] ());
+      assert_reject ~label:(label ^ "-cred-tag3-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 3 [ b "exotic-key" ] ] ());
       assert_reject ~label:(label ^ "-cred-arity-reject") arts
         (gov_ctx ~tag:2 ~subject:[ constr 0 [ b "a"; b "b" ] ] ());
       assert_reject ~label:(label ^ "-cred-intkey-reject") arts
