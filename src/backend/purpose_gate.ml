@@ -96,7 +96,20 @@ type ledger_checks =
     sites pass [~payload:true] to the term finalizer instead of wrapping
     the discharged program in the removed pre-walk. *)
 let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
-    ~(body : C.term) =
+    ~spent_ref ~(body : C.term) =
+  (* Lane 96 r4 item 2b: the fused spent-reference check only exists on the
+     Spending gate's plain walk. Anything else is a programming error, failed
+     here rather than silently discharging without the recorded check. *)
+  (match spent_ref with
+   | None -> ()
+   | Some _ ->
+       if payload then
+         invalid_arg
+           "Purpose_gate.gate_term_core: spent_ref with payload (the plain \
+            walk only)";
+       if purpose <> Spending then
+         invalid_arg
+           "Purpose_gate.gate_term_core: spent_ref requires Spending");
   let reject_term = Cps_builder.error sp reject in
   (* Lane 63r2 N3: the tag legs (the old outer tag gate's check set) reject
      with [reject_tag]; the payload legs (the old pre-walk's set) with
@@ -129,7 +142,7 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
   (* Kind test: [chooseData] with [true] only in the wanted branch.
      [next] is a thunk: the continuation term is built once, when the
      kind test passes during gate construction. *)
-  let expect_kind cell want next =
+  let expect_kind reject_term cell want next =
     let k = fresh () and ok = fresh () in
     let branch i = Cps_builder.bool sp (i = want) in
     Cps_builder.letcont sp k [ ok ]
@@ -168,7 +181,7 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
   in
   (* Tag test on an already-unwrapped pair ([next] is the built
      continuation term). *)
-  let expect_tag_on tagv want next =
+  let expect_tag_on reject_term tagv want next =
     let eq_k = fresh () and eq = fresh () in
     Cps_builder.letcont sp eq_k [ eq ]
       (Cps_builder.if_ sp (pv eq) next reject_term)
@@ -180,7 +193,7 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
      continuation and cont-applied from every matching tag, so a
      multi-tag disjunction does not splice the whole program body once
      per tag. *)
-  let expect_tag_in_on tagv tags next =
+  let expect_tag_in_on reject_term tagv tags next =
     let join_k = fresh () in
     let join_app = Cps_builder.cont_app sp join_k [] in
     let rec check = function
@@ -194,52 +207,53 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
     in
     Cps_builder.letcont sp join_k [] next (check tags)
   in
-  let expect_tag_lt_on tagv bound next =
+  let expect_tag_lt_on reject_term tagv bound next =
     let lt_k = fresh () and ok = fresh () in
     Cps_builder.letcont sp lt_k [ ok ]
       (Cps_builder.if_ sp (pv ok) (next ()) reject_term)
       (Cps_builder.prim sp C.PLt [ pv tagv; Cps_builder.int sp bound ] lt_k)
   in
   (* One nested shape against its Data value. *)
-  let rec check_nested (nested : PP.nested) cell next =
+  let rec check_nested reject_term (nested : PP.nested) cell next =
     match nested with
     | PP.Txoutref ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 let fields_k = fresh () and fields = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
-                     (expect_tag_on tagv PP.txoutref_tag
+                     (expect_tag_on reject_term tagv PP.txoutref_tag
                         (take_fields reject_term fields PP.txoutref_arity
                            (function
                              | [ txid; idx ] ->
-                                 expect_kind txid
+                                 expect_kind reject_term txid
                                    (kind_code PP.Data_bytes) (fun () ->
-                                   expect_kind idx (kind_code PP.Data_int)
+                                   expect_kind reject_term idx
+                                     (kind_code PP.Data_int)
                                      (fun () -> next ()))
                              | _ -> reject_term)))
                      (Cps_builder.prim sp C.PSndPair [ pv pair ] fields_k))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Credential ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 let fields_k = fresh () and fields = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
-                     (expect_tag_in_on tagv PP.credential_tags
+                     (expect_tag_in_on reject_term tagv PP.credential_tags
                         (take_fields reject_term fields PP.credential_arity
                            (function
                              | [ hash ] ->
-                                 expect_kind hash
+                                 expect_kind reject_term hash
                                    (kind_code PP.credential_field_kind)
                                    (fun () -> next ())
                              | _ -> reject_term)))
                      (Cps_builder.prim sp C.PSndPair [ pv pair ] fields_k))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Maybe_datum ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 let fields_k = fresh () and fields = fresh () in
@@ -267,56 +281,58 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
                      (Cps_builder.prim sp C.PSndPair [ pv pair ] fields_k))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Txcert ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
-                  (expect_tag_lt_on tagv PP.txcert_tag_bound (fun () ->
-                       next ()))
+                  (expect_tag_lt_on reject_term tagv PP.txcert_tag_bound
+                     (fun () -> next ()))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Voter ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
-                  (expect_tag_lt_on tagv PP.voter_tag_bound (fun () ->
-                       next ()))
+                  (expect_tag_lt_on reject_term tagv PP.voter_tag_bound
+                     (fun () -> next ()))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Gov_action ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
-                  (expect_tag_lt_on tagv PP.gov_action_tag_bound (fun () ->
-                       next ()))
+                  (expect_tag_lt_on reject_term tagv PP.gov_action_tag_bound
+                     (fun () -> next ()))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
     | PP.Proposal_procedure ->
-        expect_kind cell 0 (fun () ->
+        expect_kind reject_term cell 0 (fun () ->
             with_pair cell (fun pair ->
                 let tag_k = fresh () and tagv = fresh () in
                 let fields_k = fresh () and fields = fresh () in
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
-                     (expect_tag_on tagv PP.proposal_procedure_tag
+                     (expect_tag_on reject_term tagv PP.proposal_procedure_tag
                         (take_fields reject_term fields PP.proposal_procedure_arity
                            (function
                              | [ deposit; return_addr; action ] ->
-                                 expect_kind deposit
+                                 expect_kind reject_term deposit
                                    (kind_code PP.proposal_deposit_kind)
                                    (fun () ->
-                                     check_nested PP.Credential return_addr
+                                     check_nested reject_term PP.Credential
+                                       return_addr
                                        (fun () ->
-                                         check_nested PP.Gov_action action
+                                         check_nested reject_term PP.Gov_action
+                                           action
                                            (fun () -> next ())))
                              | _ -> reject_term)))
                      (Cps_builder.prim sp C.PSndPair [ pv pair ] fields_k))
                   (Cps_builder.prim sp C.PFstPair [ pv pair ] tag_k)))
   in
   (* One spec field against its value. *)
-  let check_field (field : PP.field) cell next =
+  let check_field reject_term (field : PP.field) cell next =
     match field.PP.nested with
     | None ->
-        expect_kind cell
+        expect_kind reject_term cell
           (kind_code field.PP.kind)
           next
     | Some nested ->
@@ -324,14 +340,14 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
            nested handler kind-tests [cell] itself, so the field-level
            test would only re-prove the same property. The handler's own
            test stays the single check. *)
-        check_nested nested cell (fun () -> next ())
+        check_nested reject_term nested cell (fun () -> next ())
   in
   (* Lane 63: all payload fields against the table, ending in [body]. *)
-  let rec check_all fs vs =
+  let rec check_all reject_term fs vs =
     match (fs, vs) with
     | ([], []) -> body
     | (f :: frest, v :: vrest) ->
-        check_field f v (fun () -> check_all frest vrest)
+        check_field reject_term f v (fun () -> check_all reject_term frest vrest)
     | (_, _) -> reject_term
   in
   (* Lane 63: the context tag (0) and exact triple arity, restoring the
@@ -340,7 +356,7 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
   let check_ctx_tag c_pair next =
     let tag_k = fresh () and tagv = fresh () in
     Cps_builder.letcont sp tag_k [ tagv ]
-      (expect_tag_on tagv 0 next)
+      (expect_tag_on reject_term tagv 0 next)
       (Cps_builder.prim sp C.PFstPair [ pv c_pair ] tag_k)
   in
   let check_ctx_arity c_t2 next =
@@ -356,13 +372,13 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
      as CardaLog checks) is validated here; TxInfo field contents stay
      readers' business, as in the CardaLog gate. *)
   let check_tx_info tx_info next =
-    expect_kind tx_info 0 (fun () ->
+    expect_kind reject_term tx_info 0 (fun () ->
         with_pair tx_info (fun tx_pair ->
             let tag_k = fresh () and tagv = fresh () in
             let fields_k = fresh () and fields = fresh () in
             Cps_builder.letcont sp tag_k [ tagv ]
               (Cps_builder.letcont sp fields_k [ fields ]
-                 (expect_tag_on tagv PP.txinfo_tag
+                 (expect_tag_on reject_term tagv PP.txinfo_tag
                     (take_fields reject_term fields PP.txinfo_arity (fun _ -> next ())))
                  (Cps_builder.prim sp C.PSndPair [ pv tx_pair ] fields_k))
               (Cps_builder.prim sp C.PFstPair [ pv tx_pair ] tag_k)))
@@ -405,7 +421,31 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
              (fun index _ -> index < expected_fields)
              [ (si_n1_k, si_n1, si_t1_k, si_t1);
                (si_n2_k, si_n2, si_t2_k, si_t2) ])
-          si_fields body
+          si_fields
+          (match spent_ref with
+           | None -> body
+           | Some (spent_sp, spent_reject) ->
+               (* Lane 96 r4 item 2b: [si_fields] is proven exactly
+                  [expected_fields] (2 for Spending) above, so its head is
+                  the spent TxOutRef and cannot fault. Prove it a
+                  well-formed reference in this same walk instead of
+                  re-decoding ScriptContext/ScriptInfo around the gate.
+                  Failures reject with the spent message at the spent
+                  site; the check set is [check_nested PP.Txoutref]'s. *)
+               let spent_reject_term =
+                 Cps_builder.error spent_sp spent_reject
+               in
+               let ref_null_k = fresh () and ref_null = fresh () in
+               let ref_k = fresh () and ref_value = fresh () in
+               Cps_builder.letcont spent_sp ref_null_k [ ref_null ]
+                 (Cps_builder.if_ spent_sp (pv ref_null) spent_reject_term
+                    (Cps_builder.letcont spent_sp ref_k [ ref_value ]
+                       (check_nested spent_reject_term PP.Txoutref
+                          ref_value (fun () -> body))
+                       (Cps_builder.prim spent_sp C.PHeadList [ pv si_fields ]
+                          ref_k)))
+                 (Cps_builder.prim spent_sp C.PNullList [ pv si_fields ]
+                    ref_null_k))
       in
       (* Lane 63: with [payload] the arity walk above is replaced by a
          binding walk over the same already-unpacked [si_fields] list,
@@ -415,7 +455,8 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
         if payload then
           take_fields reject_tag_term si_fields
             (List.length table.PP.fields)
-            (fun si_values -> check_all table.PP.fields si_values)
+            (fun si_values ->
+              check_all reject_term table.PP.fields si_values)
         else si_tails_plain
       in
       let si_snd =
@@ -580,7 +621,7 @@ let gate_term_tag_only ~sp ~context_var ~reject ~reject_tag ~purpose
     delegates to the core with [[payload]] fixed to [false]. *)
 let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   gate_term_core ~sp ~context_var ~reject ~reject_tag:reject ~purpose
-    ~payload:false ~body
+    ~payload:false ~spent_ref:None ~body
 
 let gate_program ~reject ~purpose (program : C.program) : C.program =
   match program.params with

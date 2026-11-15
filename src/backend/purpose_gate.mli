@@ -81,6 +81,7 @@ val gate_term_core :
   reject_tag:string ->
   purpose:purpose ->
   payload:bool ->
+  spent_ref:(Cps_builder.span * string) option ->
   body:Cabol_cps.Cps_ast.term ->
   Cabol_cps.Cps_ast.term
 (** Lane 63: [gate_term] with an explicit payload switch. [payload] is
@@ -91,7 +92,15 @@ val gate_term_core :
     set: context tag/arity, TxInfo envelope, payload fields);
     [reject_tag] is the tag-leg error text (the old outer tag gate's
     set: context kind/walk, ScriptInfo kind/tag/arity). Pass the same
-    text twice for a single-message gate. *)
+    text twice for a single-message gate. Lane 96 r4 item 2b: [spent_ref]
+    is required for the same reason. [None] is the established gate.
+    [Some (sp, message)] fuses the spent-output-reference check into the
+    plain walk: after the ScriptInfo arity is proven, the head of the
+    ScriptInfo fields (the spent TxOutRef) is proven well-formed with the
+    [PP.Txoutref] check set, failing in [message] at [sp], instead of a
+    separate fragment re-decoding ScriptContext/ScriptInfo around the
+    gate. Spending only, and never with [payload]: anything else is
+    [invalid_arg]. *)
 
 val gate_program :
   reject:string ->

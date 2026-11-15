@@ -1196,11 +1196,13 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     in
     Ok (fragment, [], true)
   else
-    (* Lane 96 r4 item 2: the spent-reference check nests INSIDE the
-       purpose gate (~gated:true): malformed envelopes reach the gate's
-       named checks first (restoring named rejects on ctx:arity2 and
-       si:kind_int, where the outer guard faulted), and the duplicate
-       ScriptInfo tag test is gone. *)
+    (* Lane 96 r4 item 2: the spent-reference intent is recorded around
+       the legs and discharged FUSED into the purpose gate walk (the
+       gate proves ScriptInfo tag and arity first, then proves the head
+       reference well-formed in the same walk): malformed envelopes
+       reach the gate's named checks first (restoring named rejects on
+       ctx:arity2 and si:kind_int, where the outer guard faulted), and
+       the duplicate ScriptContext/ScriptInfo decode is gone. *)
     let* inner =
       lower_requires operands scope [] ~leg_prefix:"flat" success legs
     in
@@ -1437,9 +1439,9 @@ let compile_contract ?requested_optimization
         if projected then Fragment.term ~ledger_checks fragment
         else Fragment.term fragment
       in
-      (* Lane 96 r4 item 2: the flat route nests the spent check inside
-         the gate, so no outer guard; the nested route keeps the outer
-         guard; the projected route drops it (item 1). *)
+      (* Lane 96 r4 item 2: the flat route fuses the spent check into
+         the discharged gate walk, so no outer guard; the nested route
+         keeps the outer guard; the projected route drops it (item 1). *)
       let guarded =
         if projected || spent_nested then term
         else spent_ref_guard validator term

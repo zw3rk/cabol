@@ -86,6 +86,12 @@ type fragment = {
   generated_names : string list;
   owner : unit ref option;
   spending_guard : spending_guard option;
+  (* Lane 96 r4 item 2b: a recorded spent-output-reference intent. [None]
+     everywhere except a fragment wrapped in [with_spent_ref_checked],
+     which records [Some (site, reject)]; [term] discharges it fused into
+     the purpose gate's ScriptInfo walk instead of a separate fragment
+     re-decoding ScriptContext/ScriptInfo around the gate. *)
+  spent_ref : (site * string) option;
   (* S-02: the context variable this fragment decoded, if it decoded one.
      [term] uses it to tell a program that deliberately reads no context
      (which needs no purpose gate) from one that reads a context and forgot
@@ -452,7 +458,8 @@ let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
     in
     add_sites sites
 
-let finish ?(owner = None) ?spending_guard b body =
+let finish ?(owner = None) ?spending_guard
+    ?(spent_ref : (site * string) option = None) b body =
   {
     scope = b.scope;
     body;
@@ -465,6 +472,13 @@ let finish ?(owner = None) ?spending_guard b body =
       (match spending_guard with
        | Some _ as g -> g
        | None -> b.downstream.spending_guard);
+    (* A recorded spent-reference intent belongs to the wrapping entry
+       point; otherwise inherit, so composing through a success
+       continuation keeps the outermost intent. *)
+    spent_ref =
+      (match spent_ref with
+       | Some _ as s -> s
+       | None -> b.downstream.spent_ref);
     decoded_context = b.downstream.decoded_context;
   }
 
@@ -794,6 +808,7 @@ let unit_success ~scope ~site =
       owner = None;
       spending_guard = None;
       (* A bare unit halt reads no context, so it needs no purpose gate. *)
+      spent_ref = None;
       decoded_context = None }
 
 (* Whether a supplied term mentions [name] at all. [reserve_term_names]
@@ -844,6 +859,7 @@ let leaf_term ~scope ~context_var ~site ~(term : C.term) =
       generated_names = [];
       owner = None;
       spending_guard = None;
+      spent_ref = None;
       decoded_context =
         (if term_mentions_var context_var term then Some context_var else None) }
 
@@ -1337,6 +1353,7 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
                           @ second_branch.generated_names;
         owner = Some context.owner;
         spending_guard = None;
+        spent_ref = None;
         (* Owned, so it can never be finalized directly; the enclosing
            with_decoded_context carries the decoded-context record. *)
         decoded_context = None }
@@ -1364,7 +1381,7 @@ let with_decoded_context ~purpose ~scope ~context_var
       body = Cps_builder.halt (span decoder_use_site)
         (Cps_builder.unit (span decoder_use_site));
       evidence = []; generated_names = []; owner = None;
-      spending_guard = None; decoded_context = None }
+      spending_guard = None; spent_ref = None; decoded_context = None }
   in
   (* This builder is deliberately created before the callback.  Every name
      used by the outer decoder is allocated from it before [body] runs. *)
@@ -1532,6 +1549,9 @@ let with_decoded_context ~purpose ~scope ~context_var
                      guard_reject = reject;
                      guard_purpose = purpose;
                      map_generated_names = false };
+            (* The callback's spent intent, if any, rides along: the
+               decoded entry point wraps but does not replace it. *)
+            spent_ref = callback.spent_ref;
             decoded_context = Some context_var }
 
 (** Project the ScriptContext/TxInfo fields without proving any envelope
@@ -1559,7 +1579,7 @@ let with_projected_context ~purpose ~scope ~context_var ~decoder_use_site
       body = Cps_builder.halt (span decoder_use_site)
         (Cps_builder.unit (span decoder_use_site));
       evidence = []; generated_names = []; owner = None;
-      spending_guard = None; decoded_context = None }
+      spending_guard = None; spent_ref = None; decoded_context = None }
   in
   let* b =
     builder ~scope ~context_var ~success:dummy
@@ -1689,6 +1709,9 @@ let with_projected_context ~purpose ~scope ~context_var ~decoder_use_site
                      guard_reject = reject;
                      guard_purpose = purpose;
                      map_generated_names = false };
+            (* The callback's spent intent, if any, rides along: the
+               projected entry point wraps but does not replace it. *)
+            spent_ref = callback.spent_ref;
             decoded_context = Some context_var }
 
 (** Dispatch a constructor-valued redeemer after the shared outer decoder has
@@ -1823,6 +1846,7 @@ let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
           evidence = b.local_evidence @ all_evidence;
           generated_names = b.local_generated @ all_generated;
           owner = Some context.owner; spending_guard = None;
+          spent_ref = None;
           decoded_context = None })
 
 let dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
@@ -2867,7 +2891,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
       { scope = context.scope;
         body = Cps_builder.halt (span site) (Cps_builder.unit (span site));
         evidence = []; generated_names = []; owner = Some context.owner;
-        spending_guard = None; decoded_context = None }
+        spending_guard = None; spent_ref = None; decoded_context = None }
     in
     (* Allocate every envelope binder before invoking [body].  The callback
        can then build projections that refer to [datum_fields], while the
@@ -3013,6 +3037,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
               generated_names =
                 b.local_generated @ callback.generated_names;
               owner = Some context.owner; spending_guard = None;
+              spent_ref = None;
               decoded_context = None }
 
 let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
@@ -3420,7 +3445,7 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
               Cps_builder.halt (span envelope_site)
                 (Cps_builder.unit (span envelope_site));
             evidence = []; generated_names = []; owner = Some context.owner;
-            spending_guard = None; decoded_context = None }
+            spending_guard = None; spent_ref = None; decoded_context = None }
         in
         (* Allocate every envelope binder before invoking [body].  The
            callback can then build projections that refer to [datum_fields],
@@ -3590,6 +3615,7 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
                   generated_names =
                     b.local_generated @ callback.generated_names;
                   owner = Some context.owner; spending_guard = None;
+                  spent_ref = None;
                   decoded_context = None }))
 
 (** Decode the Spending datum walk once, without checking its constructor
@@ -3815,179 +3841,24 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = true })
 
-(** The spent-output-reference check, nested inside the purpose gate
-    (lane 96 r4 item 2). This is [Basic_spent_ref.guard ~gated:true] as a
-    fragment combinator: the ScriptContext field-2 walk and the TxOutRef
-    field checks run around [success], but the ScriptInfo tag test is
-    skipped — the caller nests this inside the discharged purpose gate,
-    which proves the tag (and arity) first. Unwraps are raw (a
-    non-constructor faults, exactly like the ungated outer guard); only
-    the reference field checks reject explicitly, with [reject]. *)
+(** The spent-output-reference intent, discharged fused into the purpose
+    gate (lane 96 r4 item 2). This records [Some (site, reject)] and emits
+    no walk itself: [term] discharges the recorded Spending guard with the
+    reference check spliced into the gate's own ScriptInfo walk (the gate
+    proves the ScriptInfo tag and arity first, then proves the head of the
+    ScriptInfo fields — the spent TxOutRef — well-formed with the
+    [PP.Txoutref] check set), instead of a separate fragment re-decoding
+    ScriptContext/ScriptInfo around the gate. Composes inside or outside
+    [declare_purpose] (the intent is inherited through [success]); the
+    discharged program must carry a Spending guard, else [term] refuses
+    with [invalid_arg] rather than emitting an unchecked program. *)
 let with_spent_ref_checked ~scope ~context_var ~site ~reject ~success =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
-  let sp = span site in
-  let* ctx_pair_k = fresh b ~role:"spent_ctx_uncons_k" ~index:0 site in
-  let* ctx_pair = fresh b ~role:"spent_ctx_pair" ~index:0 site in
-  let* fields_k = fresh b ~role:"spent_ctx_fields_k" ~index:0 site in
-  let* fields = fresh b ~role:"spent_ctx_fields" ~index:0 site in
-  let* t1_k = fresh b ~role:"spent_ctx_tail1_k" ~index:0 site in
-  let* t1 = fresh b ~role:"spent_ctx_tail1" ~index:0 site in
-  let* t2_k = fresh b ~role:"spent_ctx_tail2_k" ~index:0 site in
-  let* t2 = fresh b ~role:"spent_ctx_tail2" ~index:0 site in
-  let* si_k = fresh b ~role:"spent_si_head_k" ~index:0 site in
-  let* si = fresh b ~role:"spent_si" ~index:0 site in
-  let* si_pair_k = fresh b ~role:"spent_si_uncons_k" ~index:0 site in
-  let* si_pair = fresh b ~role:"spent_si_pair" ~index:0 site in
-  let* si_fields_k = fresh b ~role:"spent_si_fields_k" ~index:0 site in
-  let* si_fields = fresh b ~role:"spent_si_fields" ~index:0 site in
-  let* ref_k = fresh b ~role:"spent_ref_head_k" ~index:0 site in
-  let* ref = fresh b ~role:"spent_ref" ~index:0 site in
-  let* ref_kind_k = fresh b ~role:"spent_ref_kind_k" ~index:0 site in
-  let* ref_is_constr = fresh b ~role:"spent_ref_is_constr" ~index:0 site in
-  let* ref_pair_k = fresh b ~role:"spent_ref_uncons_k" ~index:0 site in
-  let* ref_pair = fresh b ~role:"spent_ref_pair" ~index:0 site in
-  let* ref_tag_k = fresh b ~role:"spent_ref_tag_k" ~index:0 site in
-  let* ref_tag = fresh b ~role:"spent_ref_tag" ~index:0 site in
-  let* ref_tag_eq_k = fresh b ~role:"spent_ref_tag_eq_k" ~index:0 site in
-  let* ref_tag_eq = fresh b ~role:"spent_ref_tag_eq" ~index:0 site in
-  let* ref_fields_k = fresh b ~role:"spent_ref_fields_k" ~index:0 site in
-  let* ref_fields = fresh b ~role:"spent_ref_fields" ~index:0 site in
-  let* ref_nonempty_k = fresh b ~role:"spent_ref_nonempty_k" ~index:0 site in
-  let* ref_nonempty = fresh b ~role:"spent_ref_nonempty" ~index:0 site in
-  let* ref_t1_k = fresh b ~role:"spent_ref_tail1_k" ~index:0 site in
-  let* ref_t1 = fresh b ~role:"spent_ref_tail1" ~index:0 site in
-  let* ref_t1_nonempty_k =
-    fresh b ~role:"spent_ref_tail1_nonempty_k" ~index:0 site
-  in
-  let* ref_t1_nonempty =
-    fresh b ~role:"spent_ref_tail1_nonempty" ~index:0 site
-  in
-  let* ref_t2_k = fresh b ~role:"spent_ref_tail2_k" ~index:0 site in
-  let* ref_t2 = fresh b ~role:"spent_ref_tail2" ~index:0 site in
-  let* ref_t2_null_k = fresh b ~role:"spent_ref_tail2_null_k" ~index:0 site in
-  let* ref_t2_null = fresh b ~role:"spent_ref_tail2_null" ~index:0 site in
-  let* id_k = fresh b ~role:"spent_ref_id_head_k" ~index:0 site in
-  let* id = fresh b ~role:"spent_ref_id" ~index:0 site in
-  let* id_kind_k = fresh b ~role:"spent_ref_id_kind_k" ~index:0 site in
-  let* id_is_bytes = fresh b ~role:"spent_ref_id_is_bytes" ~index:0 site in
-  let* idx_k = fresh b ~role:"spent_ref_idx_head_k" ~index:0 site in
-  let* idx = fresh b ~role:"spent_ref_idx" ~index:0 site in
-  let* idx_kind_k = fresh b ~role:"spent_ref_idx_kind_k" ~index:0 site in
-  let* idx_is_int = fresh b ~role:"spent_ref_idx_is_int" ~index:0 site in
-  let reject_term = Cps_builder.error sp reject in
-  (* Data-constructor kind probe: [ok] is true only for [want]
-     (ChooseData branch order constr, map, list, integer, bytes). *)
-  let when_data_kind d want ok_k ok continue =
-    let branch j = Cps_builder.bool sp (j = want) in
-    Cps_builder.letcont sp ok_k [ ok ]
-      (Cps_builder.if_ sp (v sp ok) continue reject_term)
-      (Cps_builder.prim sp C.PChooseData
-         [ v sp d; branch 0; branch 1; branch 2; branch 3; branch 4;
-           branch 5 ]
-         ok_k)
-  in
-  (* Null probe: [is_null] runs [on_null], else [on_element]. *)
-  let when_null xs null_k is_null on_null on_element =
-    Cps_builder.letcont sp null_k [ is_null ]
-      (Cps_builder.if_ sp (v sp is_null) on_null on_element)
-      (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
-  in
-  (* TxOutRef = Constr [id bytes; index integer], exactly two fields
-     (the tag test is skipped: the enclosing purpose gate proves it).
-     The reference itself is kind-tested (it sits immediately before its
-     unwrap); the id and idx kind tests are kept: nothing unwraps those
-     fields, so dropping them would accept a bad reference. The list
-     steps stay raw, exactly like the outer guard. *)
-  (* The reference tag is tested (Constr 0 here): only the ScriptInfo
-     tag test is skipped (gated — the enclosing purpose gate proves it),
-     never the reference's own. *)
-  (* Flat inside-out assembly: each level is one balanced line, so a
-     paren slip points at its own line. Mirrors with_reference exactly:
-     the reference tag (Constr 0) is tested; only the ScriptInfo tag
-     test is skipped (gated). *)
-  let check_idx = when_data_kind idx 3 idx_kind_k idx_is_int success.body in
-  let t_idx =
-    Cps_builder.letcont sp idx_k [ idx ] check_idx
-      (Cps_builder.prim sp C.PHeadList [ v sp ref_t1 ] idx_k)
-  in
-  let check_id = when_data_kind id 4 id_kind_k id_is_bytes t_idx in
-  let t_id =
-    Cps_builder.letcont sp id_k [ id ] check_id
-      (Cps_builder.prim sp C.PHeadList [ v sp ref_fields ] id_k)
-  in
-  let check_t2 = when_null ref_t2 ref_t2_null_k ref_t2_null t_id reject_term in
-  let t_t2 =
-    Cps_builder.letcont sp ref_t2_k [ ref_t2 ] check_t2
-      (Cps_builder.prim sp C.PTailList [ v sp ref_t1 ] ref_t2_k)
-  in
-  let check_t1 =
-    when_null ref_t1 ref_t1_nonempty_k ref_t1_nonempty reject_term t_t2
-  in
-  let t_t1 =
-    Cps_builder.letcont sp ref_t1_k [ ref_t1 ] check_t1
-      (Cps_builder.prim sp C.PTailList [ v sp ref_fields ] ref_t1_k)
-  in
-  let check_fields =
-    when_null ref_fields ref_nonempty_k ref_nonempty reject_term t_t1
-  in
-  let t_fields =
-    Cps_builder.letcont sp ref_fields_k [ ref_fields ] check_fields
-      (Cps_builder.prim sp C.PSndPair [ v sp ref_pair ] ref_fields_k)
-  in
-  let check_tag_eq =
-    Cps_builder.if_ sp (v sp ref_tag_eq) t_fields reject_term
-  in
-  let t_tag_eq =
-    Cps_builder.letcont sp ref_tag_eq_k [ ref_tag_eq ] check_tag_eq
-      (Cps_builder.prim sp C.PEq
-         [ v sp ref_tag; Cps_builder.int sp 0 ] ref_tag_eq_k)
-  in
-  let t_tag =
-    Cps_builder.letcont sp ref_tag_k [ ref_tag ] t_tag_eq
-      (Cps_builder.prim sp C.PFstPair [ v sp ref_pair ] ref_tag_k)
-  in
-  let ref_ok =
-    Cps_builder.letcont sp ref_pair_k [ ref_pair ] t_tag
-      (Cps_builder.prim sp C.PUnConstrData [ v sp ref ] ref_pair_k)
-  in
-  let ref_head =
-    when_data_kind ref 0 ref_kind_k ref_is_constr ref_ok
-  in
-  let si_fields_body =
-    Cps_builder.letcont sp si_fields_k [ si_fields ]
-      (Cps_builder.letcont sp ref_k [ ref ] ref_head
-         (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] ref_k))
-      (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_fields_k)
-  in
-  let si_body =
-    Cps_builder.letcont sp si_pair_k [ si_pair ] si_fields_body
-      (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_pair_k)
-  in
-  let si_head =
-    Cps_builder.letcont sp si_k [ si ] si_body
-      (Cps_builder.prim sp C.PHeadList [ v sp t2 ] si_k)
-  in
-  let t2_body =
-    Cps_builder.letcont sp t2_k [ t2 ] si_head
-      (Cps_builder.prim sp C.PTailList [ v sp t1 ] t2_k)
-  in
-  let t1_body =
-    Cps_builder.letcont sp t1_k [ t1 ] t2_body
-      (Cps_builder.prim sp C.PTailList [ v sp fields ] t1_k)
-  in
-  let fields_body =
-    Cps_builder.letcont sp fields_k [ fields ] t1_body
-      (Cps_builder.prim sp C.PSndPair [ v sp ctx_pair ] fields_k)
-  in
-  let body =
-    Cps_builder.letcont sp ctx_pair_k [ ctx_pair ] fields_body
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] ctx_pair_k)
-  in
-  Ok (finish b body)
+  Ok (finish b success.body ~spent_ref:(Some (site, reject)))
 
 (** {1 Comparing bound values}
 
@@ -4962,6 +4833,10 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
                  guard_reject = reject;
                  guard_purpose = Guard_spending;
                  map_generated_names = false };
+        (* No branch carries a spent intent today (no dispatch route wraps
+           [with_spent_ref_checked]); the first branch's rides along so a
+           future one is not silently dropped by the join. *)
+        spent_ref = first_branch.spent_ref;
         decoded_context = Some context_var }
 
 let validate_authorized authorized =
@@ -8100,9 +7975,13 @@ let purpose_of_guard = function
   | Guard_voting -> Purpose_gate.Voting
   | Guard_proposing -> Purpose_gate.Proposing
 
-let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
+let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~spent_ref
+    ~(body : C.term) =
   Purpose_gate.gate_term_core ~sp ~context_var ~reject ~reject_tag:reject
-    ~payload ~purpose:(purpose_of_guard purpose) ~body
+    ~payload ~purpose:(purpose_of_guard purpose)
+    ~spent_ref:
+      (Option.map (fun (site, message) -> (span site, message)) spent_ref)
+    ~body
 
 (* Lane 63: [~payload:true] discharges the recorded guard with the
    ScriptInfo payload checks fused into the same walk (the lane-61
@@ -8136,15 +8015,43 @@ let term ?(payload = false) ?(skip_guard = false)
              decodes a context and forgets the gate from a silently
              permissive validator into a build failure. *)
           invalid_arg "A4G-E-UNGATED-CONTEXT"
+      | None when fragment.spent_ref <> None ->
+          (* S-02 fail-closed twin of the guard backstop above: a recorded
+             spent-reference intent with no purpose gate to fuse into is a
+             programming error, not an unchecked program. *)
+          invalid_arg "A4G-E-UNGATED-CONTEXT"
       | None -> fragment.body
-      | Some _ when skip_guard -> fragment.body
+      | Some _ when skip_guard ->
+          if fragment.spent_ref <> None then
+            invalid_arg
+              "Residual_sc_fragment.term: spent_ref needs the gate \
+               (skip_guard drops the discharge it fuses into)";
+          fragment.body
       | Some guard -> (
+          (* Lane 96 r4 item 2b: a recorded spent-reference intent is
+             discharged fused into the gate walk. It needs the Spending
+             gate itself (never skipped, never tag-only): anything else
+             is a programming error, failed here rather than silently
+             discharging without the recorded check. *)
+          (match fragment.spent_ref with
+           | None -> ()
+           | Some _ -> (
+               (match ledger_checks with
+                | `Purpose_tag_only ->
+                    invalid_arg
+                      "Residual_sc_fragment.term: spent_ref with \
+                       Purpose_tag_only";
+                | `All -> ());
+               if guard.guard_purpose <> Guard_spending then
+                 invalid_arg
+                   "Residual_sc_fragment.term: spent_ref requires a \
+                    Spending guard"));
           match ledger_checks with
           | `All ->
               spending_gate ~sp:(span guard.guard_site)
                 ~context_var:guard.guard_context_var
                 ~reject:guard.guard_reject ~purpose:guard.guard_purpose
-                ~payload ~body:fragment.body
+                ~payload ~spent_ref:fragment.spent_ref ~body:fragment.body
           | `Purpose_tag_only ->
               if payload then
                 invalid_arg
