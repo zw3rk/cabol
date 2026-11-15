@@ -747,29 +747,36 @@ let test_explicit_tables_win_and_are_retained _ =
       assert_equal ~msg:"explicit loc_map keeps one loc per name"
         (List.length unique) (List.length explicit_names)
 
+(* R2 (lane 97 r2): the "matches" language row no longer has node origins
+   (the renamed dup-walk binder is gone), so the precedence differential is
+   re-targeted to the selected-row paid-loop list binder, which keeps node
+   origins at every opt level. Decoded name:
+   a4g:karda-fc01-live/selected/paid_loop_xs/0. The stale-"matches"
+   absence stays pinned by the repeated-use test above. *)
+let precedence_probe_name =
+  "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6cx6fx6fx70x5fx78x73_0"
+
 let test_missing_derived_and_explicit_precedence_differential _ =
   let _, compiled = compile_fc01_live () in
   let input = Fc01_live.input compiled in
   let locs = Option.get input.source_map_locs in
   assert_equal [] locs.use_locs;
   assert_equal [] locs.use_site_names;
-  let original = List.assoc "matches" locs.loc_map in
+  let original = List.assoc precedence_probe_name locs.loc_map in
   let declaration = {original with Cabol_common.Ast.line_start = 99; line_end = 99} in
-  let locs = {locs with loc_map = ("matches", declaration) ::
-    List.remove_assoc "matches" locs.loc_map} in
+  let locs = {locs with loc_map = (precedence_probe_name, declaration) ::
+    List.remove_assoc precedence_probe_name locs.loc_map} in
   List.iter (fun level ->
     let arts = artifacts_of "explicit declaration" (compile_input level
       {input with source_map_locs = Some locs}) in
-    let uses = uplc_origins "matches" arts.uplc_program.term in
+    let uses = uplc_origins precedence_probe_name arts.uplc_program.term in
+    assert_bool "precedence check is nonvacuous: the probe row keeps node uses"
+      (uses <> []);
     assert_bool "uses keep node coordinates, not the declaration fallback"
       (List.for_all (fun loc -> not (loc_equal declaration loc)) uses);
     let decoded = decode_map "explicit declaration" (Option.get arts.source_map_v3) in
-    (* Lane 97: no "matches" node origins exist anymore (see the
-       repeated-use test): the uses check above is vacuous, and the map
-       must carry no "matches" entries at all — no stale renamed-dedup
-       mappings may linger, explicit or otherwise. *)
-    assert_equal ~msg:"no matches node origins remain, explicit or otherwise" []
-      (mapping_coords decoded.named_mappings "matches")) opt_levels
+    assert_equal (v3_coords declaration :: List.map v3_coords uses)
+      (mapping_coords decoded.named_mappings precedence_probe_name)) opt_levels
 
 let test_no_new_wrapped_cps_helper_unit _ =
   let dune_path = Filename.concat project_root "src/karda/dune" in
