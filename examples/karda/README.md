@@ -42,6 +42,7 @@ exactly:
 | Disjunction / conjunction | `a \| b`, `a & b` | `\|` binds loosest; `&` above comparisons |
 | Comparison / membership | `=`, `<>`, `<`, `<=`, `>`, `>=`, `x in list` | `==` is refused (`unexpected '=='; use single '='`) |
 | Addition | `a + b` | Integer domain |
+| Multiplication | `a * b` | integers only (PosixTime never multiplies, like the older WO-M-K rule); binds tighter than `+` |
 | Reduction | `+/ xs`, `&/ xs` | over the comparison-level operand |
 | Application | `f x` (M2 prefix) | one argument |
 | Postfix | `r`key`, `r[k]`, `r[i;j]` | key lookup / index-at-depth |

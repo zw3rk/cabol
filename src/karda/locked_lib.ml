@@ -355,7 +355,7 @@ let check_lib_names ~(typenames : string list)
     | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EPaidTo (key, _) -> names_of key
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
-    | EAdd (l, r, _) | EWhere (l, r, _) ->
+    | EAdd (l, r, _) | EMul (l, r, _) | EWhere (l, r, _) ->
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e

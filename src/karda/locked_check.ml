@@ -43,7 +43,8 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
       then Ledger
       else User
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
-  | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
+  | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LMul _
+  | LSumVec _
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LDataKind _ | LByteLen _
   | LByteAt _
   | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
@@ -73,9 +74,11 @@ let is_bytes_lowerable = function
   | _ -> false
 
 let is_int_lowerable = function
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LInt _ | LAdd _ | LMul _ | LSumVec _ | LInVec _ | LMintAsset _
+  | LMintCountAt
   | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
-  | LCount _ | LByteLen _ | LByteAt _ | LByteInt _ | LName _ | LNominalField _ ->
+  | LCount _ | LDataKind _ | LByteLen _ | LByteAt _ | LByteInt _ | LName _
+  | LNominalField _ ->
       true
   | _ -> false
 
@@ -862,6 +865,31 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  (shape_note bad))
         | None ->
             (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt)))
+  | EMul (left, right, span) ->
+      (* B4: integer multiplication (the KRD-42 view-arithmetic twin).
+         Like the older WO-M-K rule: both operands are integers;
+         PosixTime never multiplies. *)
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
+      let mulable ty = ty = TInt || ty = TUnknown in
+      if not (mulable lty && mulable rty) then
+        refuse code_cmp_types span
+          "multiplication holds between integers (PosixTime never \
+           multiplies, like the older WO-M-K rule); these operands are \
+           not integers"
+      else
+        (* Shape mirror of emit_as_int (DEBT-RC-KARDA-RAW-INTERNAL): a
+           multiplication operand that types as an integer width must
+           also lower as one. *)
+        (match List.find_opt (fun e -> not (is_int_lowerable e)) [ le; re ] with
+        | Some bad ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "multiplication holds between integers; this operand reads \
+                  %s, not an integer width: bind the integer first, or \
+                  read it through a declared integer field (KRD-09)"
+                 (shape_note bad))
+        | None -> (LMul (le, re), TInt))
   | EReduce (rop, operand, span) ->
       let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl operand in
       (* Fuse through bound vectors transitively (see check_expr's env law

@@ -194,7 +194,7 @@ let rec calls_of (e : expr) acc =
       acc
   | EKey (s, _, _) | EIndex (s, _, _) | EReduce (_, s, _) -> calls_of s acc
   | EIn (a, b, _) | ECmp (_, a, b, _) | EAnd (a, b, _) | EOr (a, b, _)
-  | EAdd (a, b, _) ->
+  | EAdd (a, b, _) | EMul (a, b, _) ->
       calls_of b (calls_of a acc)
   | EByteView (_, args, _) ->
       List.fold_left (fun acc e -> calls_of e acc) acc args

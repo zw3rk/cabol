@@ -44,7 +44,7 @@ let expect_ident (p : parser_state) what =
   | None -> pfail (point_span ~line:1 ~col:1) ("expected " ^ what)
 
 (* Expression precedence (low → high): | ; & ; comparisons + in ; + ;
-   reductions; atoms with postfix key lookup / index-at-depth. *)
+   * ; reductions; atoms with postfix key lookup / index-at-depth. *)
 let rec parse_expr p = parse_or p
 and parse_or p =
   let rec loop left =
@@ -102,8 +102,21 @@ and parse_add p =
     | Some TPlus ->
         let t = Option.get (pcurrent p) in
         ignore (ptake p);
-        let right = parse_reduce p in
+        let right = parse_mul p in
         loop (EAdd (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_mul p)
+and parse_mul p =
+  (* B4: `*` binds tighter than `+`, mirroring the older route's
+     precedence (WO-M-K product over sum). *)
+  let rec loop left =
+    match ppeek p with
+    | Some TStar ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_reduce p in
+        loop (EMul (left, right, tok_span t))
     | _ -> left
   in
   loop (parse_reduce p)
@@ -722,7 +735,8 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EPaidTo (_, sp) | EList (_, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
-            | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | EOr (_, _, sp) | EAdd (_, _, sp) | EMul (_, _, sp)
+            | EReduce (_, _, sp)
             | EByteView (_, _, sp)
             | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
             | ETypeRef ((_, sp), _) -> sp
@@ -756,7 +770,8 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EPaidTo (_, sp) | EList (_, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
-          | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | EOr (_, _, sp) | EAdd (_, _, sp) | EMul (_, _, sp)
+          | EReduce (_, _, sp)
           | EByteView (_, _, sp)
           | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
           | ETypeRef ((_, sp), _) -> sp

@@ -184,6 +184,7 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
       expr_tx_fields a acc
   | LCast { csubject = a; _ } | LNominalField (a, _) | LDataKind a ->
       expr_tx_fields a acc
+  | LMul (a, b) -> expr_tx_fields b (expr_tx_fields a acc)
   | LBytesList (elems, _) ->
       List.fold_left (fun a e -> expr_tx_fields e a) acc elems
   | LByteSlice (a, b, c) ->
@@ -1925,6 +1926,12 @@ let rec emit_expr ~(path : string) ~(env : lenv)
       emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           emit_as_int ~path ~env ~txinfo ~own_policy right
             ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
+  | LMul (left, right) ->
+      (* B4: integer multiplication lowers through the multiplyInteger
+         builtin, like addition through addInteger. *)
+      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~txinfo ~own_policy right
+            ~k:(fun rv -> prim_k C.PMul [ C.TVar lv; C.TVar rv ] ~k))
   | LCmpInt (op, left, right) ->
       emit_cmp_int ~path ~env ~txinfo ~own_policy op left right ~k
   | LConstrTag subject ->
@@ -2126,7 +2133,8 @@ and emit_as_int ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LInt _ | LAdd _ | LMul _ | LSumVec _ | LInVec _ | LMintAsset _
+  | LMintCountAt
   | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
   | LCount _ | LDataKind _ | LByteLen _ | LByteAt _ | LByteInt _ ->
       (* the byte views' integer results materialize as RAW integers

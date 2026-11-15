@@ -164,6 +164,9 @@ type expr =
   | EAnd of expr * expr * S.span
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
+  | EMul of expr * expr * S.span
+      (* B4 (lane 90 r4): integer multiplication, mirroring EAdd one
+         precedence level up (`*` binds tighter than `+`) *)
   | EReduce of red_op * expr * S.span
   | EByteView of string * expr list * S.span
       (* R4BS re-base: bytes[`key(args)] — the checked byte views:
@@ -438,6 +441,7 @@ type lexpr =
   | LAnd of lexpr * lexpr
   | LOr of lexpr * lexpr
   | LAdd of lexpr * lexpr
+  | LMul of lexpr * lexpr                (* B4: integer multiplication *)
   | LSumVec of lexpr                    (* +/ — an integer count/sum *)
   | LAllVec of lexpr                    (* &/ — all-nonzero *)
   | LNot of lexpr                       (* negation (the Ne lowerings) *)
@@ -547,7 +551,8 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
+  | LInt _ | LAdd _ | LMul _ | LSumVec _ | LMintAsset _ | LMintCountAt
+  | LMintCount
   | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ | LDataKind _ ->
       RInt
   | LPaidTo _ -> RInt
@@ -695,7 +700,7 @@ let span_of_expr = function
   | EList (_, sp) -> sp
   | ECast (_, _, sp) -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp) -> sp
-  | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
+  | EOr (_, _, sp) | EAdd (_, _, sp) | EMul (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
   | ECall (_, _, sp) | EProj (_, _, sp) -> sp
   | ETypeRef ((_, sp), _) -> sp
@@ -724,7 +729,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
     | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EPaidTo (key, _) -> names_of key
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
-    | EAdd (l, r, _) | EWhere (l, r, _) ->
+    | EAdd (l, r, _) | EMul (l, r, _) | EWhere (l, r, _) ->
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
@@ -764,8 +769,8 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       false
   | LIn (a, b, _) | LInVec (a, b, _) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
-  | LOr (a, b) | LAdd (a, b) | LEqVec (a, b, _, _) | LAndVec (a, b)
-  | LWhere (a, b) ->
+  | LOr (a, b) | LAdd (a, b) | LMul (a, b) | LEqVec (a, b, _, _)
+  | LAndVec (a, b) | LWhere (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b
   | LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity -> false
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a

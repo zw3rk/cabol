@@ -558,43 +558,77 @@ let party_b = 0x62
 let party_hex b =
   String.concat "" (List.init 28 (fun _ -> Printf.sprintf "%02x" b))
 
-(** FAM-1 item 5: the KRD-20 view-disjunction and KRD-42 view-arithmetic
-    idioms drive the retired canonical route (plus a retired [purpose:]
-    header) -- the public route refuses with KARD-SURFACE-RETIRED, so the
-    accept/reject vectors below never run. Locked-surface ports of view
-    disjunction/arithmetic are future work (GAPS). *)
-let assert_retired_canonical ~label src _ =
-  (match
-     try Ok (M.compile_auto src) with
-     | Invalid_argument msg -> Error msg
-   with
-  | Ok _ -> assert_failure (label ^ ": retired route must not compile")
-  | Error msg ->
-      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED")
-        (contains ~needle:"KARD-SURFACE-RETIRED" msg))
+(** B4 (lane 90 r4): the KRD-20 view-disjunction and KRD-42 view-arithmetic
+    twins on the locked surface. The retired `lovelace_at("hex")` view
+    filters outputs by 28-byte credential; `paid_to(0x...)` is the same
+    bytewise filter. `|` is the locked or; `*` is the locked product
+    (lane 90 r4 extension, mirroring addition). Both keep the Spending $
+    purpose gate. *)
+let disj_a = String.make 28 'a'
+let disj_b = String.make 28 'b'
+
+let view_disjunction_src =
+  Printf.sprintf
+    "/ KRD-20 twin.\n\
+     imports:`PlutusV3;\n\
+     disjLogic:{[ctx]\n\
+     \  s: Spending $ ctx`scriptInfo;\n\
+     \  paid: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  locked: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  ok: (paid >= 2000000) | (locked >= 1);\n\
+     \  require[\"funded\"; ok];\n\
+     \  1b\n\
+     \ };\n\
+     compiledValidator:PlutusV3.anyValidator[disjLogic];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+    (party_hex party_a) (party_hex party_b)
 
 let test_view_disjunction =
-  let src =
-    Printf.sprintf
-      "purpose: spending\n\
-       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       locked: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       require[\"funded\"] (paid >= 2000000) | (locked >= 1)\n"
-      (party_hex party_a) (party_hex party_b)
-  in
-  assert_retired_canonical ~label:"view_disjunction" src
+  check ~label:"view_disjunction" view_disjunction_src
+    [ ( "left arm funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000000) ] (),
+        `Accept );
+      ( "right arm funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_b, 5) ] (),
+        `Accept );
+      ( "both arms funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000000); (disj_b, 5) ] (),
+        `Accept );
+      ( "neither funded rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Reject ) ]
+
+let view_arithmetic_src =
+  Printf.sprintf
+    "/ KRD-42 twin.\n\
+     imports:`PlutusV3;\n\
+     arithLogic:{[ctx]\n\
+     \  s: Spending $ ctx`scriptInfo;\n\
+     \  paid: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  price: 1000;\n\
+     \  qty: 2;\n\
+     \  ok: paid >= price * qty;\n\
+     \  require[\"fee short\"; ok];\n\
+     \  1b\n\
+     \ };\n\
+     compiledValidator:PlutusV3.anyValidator[arithLogic];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+    (party_hex party_a)
 
 let test_view_arithmetic =
-  let src =
-    Printf.sprintf
-      "purpose: spending\n\
-       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       price: 1000\n\
-       qty: 2\n\
-       require[\"fee short\"] paid >= price * qty\n"
-      (party_hex party_a)
-  in
-  assert_retired_canonical ~label:"view_arithmetic" src
+  check ~label:"view_arithmetic" view_arithmetic_src
+    [ ( "exact fee accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000) ] (),
+        `Accept );
+      ( "short fee rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 1999) ] (),
+        `Reject ) ]
 
 (** FAM-2: the locked 0x PubKeyHash literal denotes 28 key bytes (never
     56 ASCII bytes). The literal key signs: accept. A different key

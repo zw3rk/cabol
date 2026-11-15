@@ -473,6 +473,36 @@ let test_form_integer_addition_fence _ =
          "  require[\"window\";tx[`validity;`from]>=(datum`deadline)+1000];\n  1b\n"
        ())
 
+(** B4 (lane 90 r4): integer multiplication, mirroring addition one
+    precedence level up (`*` binds tighter than `+`). *)
+let multiply_source ~body =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      body;
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_integer_multiplication _ =
+  (* KRD-42: the fee-short product over literals; `*` binds tighter *)
+  assert_check_positive_aux "form-integer-multiplication"
+    (multiply_source
+       ~body:
+         "  s: Spending $ ctx`scriptInfo;\n  require[\"fee short\";2+3*4>=14];\n  1b\n")
+
+let test_diag_multiplication_non_integer _ =
+  assert_refusal_at ~label:"diag-multiplication-string" ~code:"KARD-E2823"
+    ~line:4
+    (multiply_source ~body:"  m: \"a\" * 2;\n  1b\n")
+
+let test_diag_multiplication_posix _ =
+  assert_refusal_at ~label:"diag-multiplication-posix" ~code:"KARD-E2823"
+    ~line:4
+    (multiply_source
+       ~body:"  m: ctx[`tx;`validity;`from] * 2;\n  1b\n")
+
 let test_form_threshold_count _ =
   (* CU-144's idiom: list-left membership vector reduced with +/, compared
      against a datum integer field *)
@@ -2373,6 +2403,41 @@ let test_eval_minting_narrow_payload_verdicts _ =
   assert_accept ~label:(label ^ "-off-int-accept") arts_off
     (minting_currency_ctx ~currency:(i 5) ())
 
+let test_eval_multiplication_verdicts _ =
+  (* B4: products over literals evaluate (3*4=12); `*` binds tighter
+     than `+` (2+3*4=14, not 20); parentheses override ((2+3)*4=20). *)
+  let compile_case ~label ~threshold =
+    let src =
+      multiply_source
+        ~body:
+          (Printf.sprintf
+             "  s: Spending $ ctx`scriptInfo;\n  require[\"product\";%s];\n  1b\n"
+             threshold)
+    in
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let ctx () =
+    spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+      ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ()
+  in
+  let check ~label ~threshold ~expected =
+    let arts, arts_o1 = compile_case ~label ~threshold in
+    (match expected with
+    | `Accept ->
+        assert_accept ~label:(label ^ "-accept") arts (ctx ());
+        assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ())
+    | `Reject ->
+        assert_reject ~label:(label ^ "-reject") arts (ctx ());
+        assert_reject ~label:(label ^ "-reject-O1") arts_o1 (ctx ()))
+  in
+  check ~label:"eval-mul-basic" ~threshold:"3 * 4 >= 12" ~expected:`Accept;
+  check ~label:"eval-mul-short" ~threshold:"3 * 4 >= 13" ~expected:`Reject;
+  check ~label:"eval-mul-precedence" ~threshold:"2 + 3 * 4 >= 14"
+    ~expected:`Accept;
+  check ~label:"eval-mul-parens" ~threshold:"(2 + 3) * 4 >= 20"
+    ~expected:`Accept
+
 (* Extension G (lane 90 r2): positional subset projection field[cell;n].
    The cell must be raw data (an unwrapped datum cell; never the script
    info — R2 narrowing still gates purpose reads — and never a key list
@@ -2552,6 +2617,7 @@ let () =
              "field-projection" >:: test_form_field_projection;
              "field-list-compose" >:: test_form_field_list_compose;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
+             "integer-multiplication" >:: test_form_integer_multiplication;
              "threshold-count" >:: test_form_threshold_count;
              "spending-narrow-cast" >:: test_form_spending_narrow_cast;
              "vault-cast" >:: test_form_vault_cast;
@@ -2606,6 +2672,8 @@ let () =
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
              "rewarding-narrow-non-view" >:: test_diag_rewarding_narrow_non_view;
+             "multiplication-non-integer" >:: test_diag_multiplication_non_integer;
+             "multiplication-posix" >:: test_diag_multiplication_posix;
              "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -2620,6 +2688,7 @@ let () =
              "datum-presence-fail-closed" >::
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
+             "multiplication-verdicts" >:: test_eval_multiplication_verdicts;
              "sha256-digest" >:: test_eval_sha256_digest;
              "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
              "list-threshold" >:: test_eval_list_threshold;
