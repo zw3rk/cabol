@@ -121,10 +121,19 @@ type stmt =
 
 and case_arm = {
   arm_tag : int;
+  arm_kind : case_arm_kind;
   arm_fields : (ident * ident) list;
   arm_body : stmt list;
   at : span;
 }
+
+(* Capability 12: a [case] over the context redeemer dispatches either
+   on Constr tags ([constr <tag>] arms, capabilities 1/10) or on bare
+   integer tags ([<tag>] arms, exactly two, no fields). The parser
+   records which form each arm used; the checker refuses mixed forms. *)
+and case_arm_kind =
+  | ConstrArm
+  | IntArm
 
 (* M3 routines: inlined at AST level before checking ([Ep_routine]).
    Procedures hold policy statements; functions hold exactly one

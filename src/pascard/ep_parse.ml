@@ -457,8 +457,10 @@ and stmt_end : stmt -> span = function
   | ResultAssign r -> r.at
 
 (* Redeemer dispatch: [case ctx.Redeemer of constr <tag>: <stmts>; …
-   end;]. Arm tags are plain ints here; the checker places the
-   located refusal for negative or duplicate tags. *)
+   end;] or [case ctx.Redeemer of <tag>: <stmts>; … end;] (capability
+   12 integer tags, exactly two bare-int arms, no fields). Arm tags
+   are plain ints here; the checker places the located refusal for
+   negative or duplicate tags. *)
 and parse_case ~in_routine c =
   let _ = in_routine in
   let case_tok = advance c in
@@ -469,7 +471,7 @@ and parse_case ~in_routine c =
   let arms = ref [] in
   let rec arm_body () =
     match (peek c).kind with
-    | K_constr | K_end | K_eof -> []
+    | K_constr | K_int _ | K_end | K_eof -> []
     | _ ->
         let s = parse_stmt ~in_routine c in
         s :: arm_body ()
@@ -540,12 +542,35 @@ and parse_case ~in_routine c =
             | [] -> (peek c).span.end_p
             | last :: _ -> (stmt_end last).end_p)
         in
-        arms := !arms @ [ { arm_tag = tag; arm_fields = fields; arm_body = body; at } ];
+        arms := !arms @ [ { arm_tag = tag; arm_kind = ConstrArm; arm_fields = fields; arm_body = body; at } ];
         arm_loop ()
+    | K_int _ ->
+        let tag_tok_span = (peek c).span in
+        let value, _ = read_int c "integer tag" in
+        if not (Z.fits_int value) then
+          fail (peek c) "integer tag out of range"
+        else
+          let tag = Z.to_int value in
+          (match (peek c).kind with
+          | K_lparen ->
+              fail (peek c) "integer-tag arms bind no fields"
+          | _ -> ());
+          (match (peek c).kind with
+          | K_colon -> ignore (advance c)
+          | _ -> fail (peek c) "expected ':' after the integer tag");
+          let body = arm_body () in
+          let at =
+            span tag_tok_span.file tag_tok_span.start_p
+              (match List.rev body with
+              | [] -> (peek c).span.end_p
+              | last :: _ -> (stmt_end last).end_p)
+          in
+          arms := !arms @ [ { arm_tag = tag; arm_kind = IntArm; arm_fields = []; arm_body = body; at } ];
+          arm_loop ()
     | _ -> ()
   in
   arm_loop ();
-  if !arms = [] then fail (peek c) "a case needs at least one constr arm";
+  if !arms = [] then fail (peek c) "a case needs at least one arm";
   let end_tok = expect c "'end' to close 'case'" (function K_end -> true | _ -> false) in
   ignore (accept_kind c K_semi);
   Case

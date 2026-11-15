@@ -742,7 +742,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               | Some else_p -> with_single ~stmt:else_p
               | None -> next ())
             ~top:false
-      | Chk.P_case { redeemer_field; redeemer_name = _; arms; at } ->
+      | Chk.P_case { redeemer_field; redeemer_name = _; arms; int_case; at } ->
           (* Redeemer dispatch over the context: project the redeemer
              field, unConstrData it, compare the tag arm by arm in
              ascending order, gate each matching arm on the empty field
@@ -752,6 +752,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              PTailList-free null check) and the same fault/reject shape
              as the older route's constr dispatch walk. *)
           let fail_unknown = rej at "pascard locked: unknown redeemer" in
+          (* Capability 12: integer-tag dispatch. Same shape as the
+             backend integer walk ([dispatch_redeemer_int_core]: unIData
+             the raw redeemer, compare each tag in ascending order,
+             reject unmatched): a non-integer redeemer faults in the
+             bare unIData exactly like the older route, and a matched
+             arm runs with no field gate (the arm binds no fields). *)
           let with_exact_empty ~fields body =
             let nk = D.fresh b "ren" and nv = D.fresh b "re" in
             C.TLetCont
@@ -766,6 +772,26 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             | s :: rest ->
                 with_policy_stmt ~stmt:s (fun () ->
                     with_arm_body ~stmts:rest next_outer)
+          in
+          (* Capability 12: integer-tag dispatch. Same shape as the
+             backend integer walk ([dispatch_redeemer_int_core]: unIData
+             the raw redeemer, compare each tag in ascending order,
+             reject unmatched): a non-integer redeemer faults in the
+             bare unIData exactly like the older route, and a matched
+             arm runs with no field gate (the arm binds no fields). *)
+          let rec dispatch_int redeemer_n = function
+            | [] -> fail_unknown
+            | (arm : Chk.case_arm) :: rest ->
+                let enter = with_arm_body ~stmts:arm.Chk.arm_body next in
+                let eq_k = D.fresh b "rik" and eq = D.fresh b "rie" in
+                C.TLetCont
+                  ( eq_k,
+                    [ eq ],
+                    C.TIf (D.v b eq, enter, dispatch_int redeemer_n rest),
+                    C.TPrimApp
+                      ( C.PEq,
+                        [ D.v b redeemer_n; D.i b arm.Chk.arm_tag ],
+                        eq_k ) )
           in
           let rec dispatch redeemer_d tag fields = function
             | [] -> fail_unknown
@@ -804,8 +830,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           D.un_constr b ~scrut:c.ctx_var (fun _ctx_tag ctx_fields ->
               D.proj_field b ~fields:ctx_fields ~index:redeemer_field
                 (fun redeemer_d ->
-                D.un_constr b ~scrut:redeemer_d (fun tag fields ->
-                    dispatch redeemer_d tag fields ordered)))
+                if int_case then
+                  D.un_int b ~d:redeemer_d (fun redeemer_n ->
+                      dispatch_int redeemer_n ordered)
+                else
+                  D.un_constr b ~scrut:redeemer_d (fun tag fields ->
+                      dispatch redeemer_d tag fields ordered)))
       | Chk.P_accept at -> located at (B.Cps_builder.halt b.sp (D.unit_t b))
       | Chk.P_reject at -> rej at "pascard locked: reject"
     and with_single ~stmt : C.term =

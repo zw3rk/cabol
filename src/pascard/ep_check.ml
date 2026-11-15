@@ -108,6 +108,7 @@ type policy_stmt =
       redeemer_field : int;
       redeemer_name : string;
       arms : case_arm list;
+      int_case : bool;
       at : span;
     }
   | P_accept of span
@@ -1268,8 +1269,78 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
                      && String.equal (canon sel.text)
                           (canon
                              scope.schema.Ep_schema.re_field_name) -> (
-                  let seen = ref [] in
-                  let rec go checked = function
+                  let kinds =
+                    List.map
+                      (fun (arm : Ep_syntax.case_arm) -> arm.Ep_syntax.arm_kind)
+                      arms
+                  in
+                  let has_int =
+                    List.mem Ep_syntax.IntArm kinds
+                  in
+                  let has_constr =
+                    List.mem Ep_syntax.ConstrArm kinds
+                  in
+                  if has_int && has_constr then
+                    err "PASC-EP-E008" at
+                      "a case mixes 'constr' and integer-tag arms: use one \
+                       form"
+                  else if has_int then (
+                    (* Capability 12: integer-tag dispatch. Exactly two
+                       bare-int arms lower through the backend integer
+                       dispatch walk, so the count, tag and shape rules
+                       are fixed here: two arms, non-negative distinct
+                       tags, no fields (the parser already refuses a
+                       field list on an integer arm), each arm holding
+                       at least one statement. *)
+                    if List.length arms <> 2 then
+                      err "PASC-EP-E008" at
+                        "an integer-tag case needs exactly two arms"
+                    else
+                      let seen = ref [] in
+                      let rec go checked = function
+                        | [] ->
+                            Ok
+                              (Some
+                                 (P_case
+                                    {
+                                      redeemer_field =
+                                        scope.schema.Ep_schema.re_field;
+                                      redeemer_name =
+                                        scope.schema.Ep_schema.re_field_name;
+                                      arms = List.rev checked;
+                                      int_case = true;
+                                      at;
+                                    }))
+                        | (arm : Ep_syntax.case_arm) :: rest ->
+                            if arm.arm_tag < 0 then
+                              err "PASC-EP-E008" arm.at
+                                "redeemer tags are non-negative"
+                            else if List.mem arm.arm_tag !seen then
+                              err "PASC-EP-E008" arm.at
+                                (Printf.sprintf "duplicate redeemer tag %d"
+                                   arm.arm_tag)
+                            else if arm.arm_body = [] then
+                              err "PASC-EP-E007" arm.at
+                                "a case arm holds at least one statement"
+                            else
+                              (match check_arm_body scope arm.arm_body with
+                              | Error _ as e -> e
+                              | Ok body ->
+                                  seen := arm.arm_tag :: !seen;
+                                  go
+                                    ({
+                                       arm_tag = arm.arm_tag;
+                                       arm_arity = 0;
+                                       arm_body = body;
+                                       at = arm.at;
+                                     }
+                                      :: checked)
+                                    rest)
+                      in
+                      go [] arms)
+                  else (
+                    let seen = ref [] in
+                    let rec go checked = function
                     | [] ->
                         Ok
                           (Some
@@ -1280,6 +1351,7 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
                                   redeemer_name =
                                     scope.schema.Ep_schema.re_field_name;
                                   arms = List.rev checked;
+                                  int_case = false;
                                   at;
                                 }))
                     | (arm : Ep_syntax.case_arm) :: rest ->
@@ -1370,7 +1442,7 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
                                       :: checked)
                                     rest)
                   in
-                  go [] arms)
+                  go [] arms))
               | _ ->
                   err "PASC-EP-E008" sat
                     (Printf.sprintf
