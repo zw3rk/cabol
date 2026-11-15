@@ -1039,8 +1039,8 @@ let r6_f9_val_count16 =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output_value(_, _, _, _), N), N >= 16, N <= 16.\n")
 
-let r6_f9_val_count64 =
-  probe_module "r6_f9_val_count64"
+let r6_f9_val_count16_multi =
+  probe_module "r6_f9_val_count16_multi"
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output_value(_, _, _, _), N), N >= 64, N <= 64.\n")
 
@@ -1049,8 +1049,8 @@ let r6_f9_out_count16 =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output(_, _), N), N >= 16, N <= 16.\n")
 
-let r6_f9_out_count64 =
-  probe_module "r6_f9_out_count64"
+let r6_f9_out_count16_multi =
+  probe_module "r6_f9_out_count16_multi"
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output(_, _), N), N >= 16, N <= 16.\n")
 
@@ -1071,8 +1071,8 @@ let r6_dup_exact1 =
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output_value(_, _, _, _), N), N >= 1, N <= 1.\n")
 
-let r6_dup_rej2 =
-  probe_module "r6_dup_rej2"
+let r6_dup_acc2 =
+  probe_module "r6_dup_acc2"
     ("go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- \
       count(tx_output_value(_, _, _, _), N), N >= 2.\n")
 
@@ -1406,19 +1406,19 @@ let () =
              ("r6/f9_val_count/plain16") >:: (fun _ ->
                run_cell_raw "r6_f9_val_count-plain16" r6_f9_val_count16 ctx_r6_plain16 Accept);
              ("r6/f9_val_count/multi16") >:: (fun _ ->
-               run_cell_raw "r6_f9_val_count-multi16" r6_f9_val_count64 ctx_r6_multi16 Accept);
+               run_cell_raw "r6_f9_val_count16_multi-multi16" r6_f9_val_count16_multi ctx_r6_multi16 Accept);
              ("r6/f9_out_count/plain16") >:: (fun _ ->
                run_cell_raw "r6_f9_out_count-plain16" r6_f9_out_count16 ctx_r6_plain16 Accept);
              ("r6/f9_out_count/multi16") >:: (fun _ ->
-               run_cell_raw "r6_f9_out_count-multi16" r6_f9_out_count64 ctx_r6_multi16 Accept);
+               run_cell_raw "r6_f9_out_count16_multi-multi16" r6_f9_out_count16_multi ctx_r6_multi16 Accept);
              ("r6/f9_val_sum/plain16") >:: (fun _ ->
                run_cell_raw "r6_f9_val_sum-plain16" r6_f9_val_sum200 ctx_r6_plain16 Accept);
              ("r6/f9_val_sum/multi16") >:: (fun _ ->
                run_cell_raw "r6_f9_val_sum-multi16" r6_f9_val_sum296 ctx_r6_multi16 Accept);
              ("r6/dup/exact1") >:: (fun _ ->
                run_cell_raw "r6_dup-exact1" r6_dup_exact1 ctx_r6_dup2 Reject);
-             ("r6/dup/rej2") >:: (fun _ ->
-               run_cell_raw "r6_dup-rej2" r6_dup_rej2 ctx_r6_dup2 Accept);
+             ("r6/dup/acc2") >:: (fun _ ->
+               run_cell_raw "r6_dup-acc2" r6_dup_acc2 ctx_r6_dup2 Accept);
              ("r7/count-identical/exact2") >:: (fun _ ->
                run_cell_raw "r7_count-identical-exact2" r7_count_identical_exact2 ctx_duplicate Accept);
              ("r7/sum-identical/exact10") >:: (fun _ ->
