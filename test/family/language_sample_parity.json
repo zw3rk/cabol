@@ -454,8 +454,8 @@
      "id": "adabasic-human-source",
      "source": "examples/adabasic/shared_signer.abas",
      "source_facts": {
-      "length": 274,
-      "sha256": "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835"
+      "length": 290,
+      "sha256": "88e49c9cdefcf8782719550951cbe4ff79b07b96138fa1ab96dffb512a2eef47"
      },
      "compile_command": {
       "argv": [
@@ -514,8 +514,8 @@
      "id": "adabasic-human-source-o1",
      "source": "examples/adabasic/shared_signer.abas",
      "source_facts": {
-      "length": 274,
-      "sha256": "0ce1beaf81724fa416e7f9ebd3e3076026726ce34cb5eaebc32a11e7ea1f7835"
+      "length": 290,
+      "sha256": "88e49c9cdefcf8782719550951cbe4ff79b07b96138fa1ab96dffb512a2eef47"
      },
      "compile_command": {
       "argv": [
@@ -1835,8 +1835,8 @@
        "status": "present",
        "value": {
         "path": "examples/adabasic/identity/recovery_vault_fc05.abas",
-        "bytes": 652,
-        "sha256": "b43986006c0faaf41eb70fcae542aee41b6ce0c2821ef33157bfaffd8a09508e"
+        "bytes": 628,
+        "sha256": "a2867589bdda927497a927564267360bd160d829c34523abe8e94df9db3895f1"
        }
       },
       "pretty_uplc": {

@@ -279,8 +279,17 @@ let ordinary_artifacts () =
    change; these pins make the ordinary-name byte-identity contract
    explicit and enforce it from now on. *)
 let pinned_ordinary_digests =
-  [ ("lean_source", "fdd7945f1a9bcefa0ca1ab22c8e930b8");
-    (* lean_source pin updated after Wave-H pass-3 (commit 5da5f524c8):
+  [ ("lean_source", "3d3e28bb7246042904d4faa79e748261");
+    (* lean_source pin updated at gate r90 for two reviewed generator
+       changes: lane 81 (6b5a50337) replaced the datum-spine
+       `try cases X <;> ... try rename_i` with constructor-exact
+       `cases X with | Constr .. | Map .. | List .. | I .. | B ..` and
+       `| nil | cons` arms; lane 93 (ace6c8179) made the theorem tail
+       tolerate dsimp (`try dsimp`, a split `all_goals`, three comment
+       lines). The 9c1331932 generator over the same fixture still
+       reproduces all seven old pins; the lean_source diff is exactly
+       those two changes and the other six artifacts are unchanged.
+       Earlier: lean_source pin updated after Wave-H pass-3 (commit 5da5f524c8):
        the Theorems header's reviewed perf fix raised set_option
        maxHeartbeats 40000000 -> 80000000 (D2b Option-totalling made
        the generated matches heavier; bank-11/12/13 hit the 40M whnf

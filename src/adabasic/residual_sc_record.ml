@@ -233,10 +233,13 @@ let parse_record_program (lines : (int * string) list) :
         let unquoted = strip_q token in
         if unquoted = "" then fail line "HAS_SIGNER needs a key"
         else
-          (* Keyhash parity with the CLI route: 56 hex characters decode to
-             the 28 real bytes; a 56-character non-hex literal is a located
-             refusal. *)
-          match Dsl.normalize_source_keyhash ~line unquoted with
+          (* Lane 89 B4 (FAM-2): 56 hex characters decode to the 28
+             real bytes; bare labels and short strings are located
+             refusals, not raw bytes. *)
+          match
+            Dsl.normalize_source_keyhash_strict ~line ~what:"HAS_SIGNER"
+              unquoted
+          with
           | Ok key -> push (Record_signer key) line
           | Error (msg, err_line) -> fail err_line msg
   in
@@ -1048,4 +1051,36 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
 
 let compile_record_program ?residual_mode __p1 =
   compile_record_program_with ?residual_mode __p1
+
+(* PARITY-GATED ROUTE ARM (lane 89 r2, FAM-1 parity rule): the record
+   lowering above is shared by the compiling route (gate off, as on main)
+   and the retirement diagnostic (gate armed at parity). The facade owns
+   the gate and the message so every route names the same forward
+   surface; this arm only executes the branch. *)
+let route_record_source ~retire ~retired_message ?requested_optimization
+    ~residual_mode ?filename ~lines () =
+  if retire then
+    let line =
+      match lines with
+      | (first, _) :: _ -> Some first
+      | [] -> None
+    in
+    Some
+      (Dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED" ~language_id:"adabasic"
+         ?line ?filename retired_message)
+  else
+    (* PARITY GAP: the record route compiles as on main: its declarations
+       (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines) are unknown lines
+       on the legacy scanner below. *)
+    match parse_record_program lines with
+    | Error (msg, line) ->
+        Some
+          (Dsl.error_outcome ~code:"ABAS-SC-RECORD" ~language_id:"adabasic"
+             ?line msg)
+    | Ok program ->
+        Some
+          (Dsl.guarding_route ~code:"ABAS-SC-RECORD"
+             ~language_id:"adabasic" (fun () ->
+                  compile_record_program_with ?requested_optimization
+                    ~residual_mode program))
 

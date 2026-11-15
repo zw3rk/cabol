@@ -38,7 +38,8 @@ let test_a3c_calls_and_trace _ =
      FUNCTION Twice(value AS Integer) AS Integer\n\
      RETURN add(value, value)\n\
      END FUNCTION\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      REQUIRE tWiCe(3) = 6\n\
      ACCEPT\n\
      END VALIDATOR\n\
@@ -91,7 +92,8 @@ let test_arithmetic_and_division_error _ =
      FUNCTION Calc() AS Integer\n\
      RETURN -7 + +3 * 4 / 2\n\
      END FUNCTION\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      REQUIRE Calc() = -1\n\
      ACCEPT\n\
      END VALIDATOR\n\
@@ -107,7 +109,7 @@ let test_arithmetic_and_division_error _ =
     String.concat "\n"
       [ "CONTRACT C"; "TARGET Cardano.PlutusV3";
         "FUNCTION Bad(n AS Integer) AS Integer"; "RETURN 1 / n"; "END FUNCTION";
-        "VALIDATOR V SPENDING"; "REQUIRE Bad(0) = 0"; "ACCEPT";
+        "VALIDATOR V"; "SPENDING CONTEXT Ctx"; "REQUIRE Bad(0) = 0"; "ACCEPT";
         "END VALIDATOR"; "END CONTRACT"; "" ]
   in
   assert_error_code Basic_eval.divide_by_zero (eval runtime_division_by_zero [])

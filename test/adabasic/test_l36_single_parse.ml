@@ -19,11 +19,16 @@ open OUnit2
 open Cabol_adabasic
 open Cabol_backend
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. *)
+let policy_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
 let test_legacy_cardano_policy_route _ =
   (* A cardano-policy legacy source: the policy projection compiles it, so
      the single parse must yield the same residual artifact. *)
   let src =
-    "PROGRAM Policy\nREQUIRE HAS_SIGNER \"aabb\"\nACCEPT\n"
+    Printf.sprintf "PROGRAM Policy\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
+      policy_hex
   in
   let out = Surface.parse_and_compile src in
   (match out.artifacts with

@@ -20,6 +20,15 @@ val legacy_retire_message : command:string -> string
 
 val not_adabasic_message : command:string -> string
 
+(** FAM-1 (lane 89): located retirement diagnostic for the narrowing
+    surface, naming the forward CONTRACT surface. [narrowing_retire_outcome]
+    carries it as a Parser-origin [ABAS-SURFACE-RETIRED] error with no
+    artifacts; narrowing sources never compile on any route. *)
+val narrowing_retire_message : command:string -> string
+
+val narrowing_retire_outcome :
+  ?command:string -> filename:string -> string -> Compile.compile_outcome
+
 val parse_summary : Syntax_ast.program -> string
 
 val check_source :

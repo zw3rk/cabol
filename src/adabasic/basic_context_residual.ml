@@ -97,7 +97,8 @@ let parse_nest ~(allow_direct_datum : bool) (contract : Core.contract)
        _ } ] -> (
       match find_record_in_contract contract ref with
       | None ->
-          error_at contract.span malformed_core
+          (* LD-A2 (lane 89): the datum reference carries the position. *)
+          error_at ref.span malformed_core
             (Printf.sprintf "unknown datum record %S" ref.name)
       | Some record -> (
           match inner with
@@ -110,11 +111,19 @@ let parse_nest ~(allow_direct_datum : bool) (contract : Core.contract)
     when allow_direct_datum -> (
       match find_record_in_contract contract ref with
       | None ->
-          error_at contract.span malformed_core
+          (* LD-A2 (lane 89): the datum reference carries the position. *)
+          error_at ref.span malformed_core
             (Printf.sprintf "unknown datum record %S" ref.name)
       | Some record -> Ok (Direct_datum { record; body = inner }))
   | _ ->
-      error_at contract.span malformed_core
+      (* LD-A2 (lane 89): the shape refusal lands on the first body
+         statement — never 1:1. *)
+      let span =
+        match body with
+        | statement :: _ -> statement.Core.span
+        | [] -> contract.span
+      in
+      error_at span malformed_core
         "CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH REDEEMER"
 
 let arm_prefix (statements : Core.statement list) span =
@@ -276,11 +285,9 @@ let lower_requires operands scope binders ~leg_prefix success statements =
           else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
         let* inner = walk (role :: seen) rest in
         lower_require operands scope binders ~leg_prefix:prefix expr.Core.span inner expr
-    | _ :: _ ->
-        error_at
-          { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
-            stop = { filename = "<context>"; line = 1; column = 0 } }
-          malformed_core
+    | offender :: _ ->
+        (* LD-A2 (lane 89): the offending statement carries the position. *)
+        error_at offender.Core.span malformed_core
           "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
   in
   walk [] statements
@@ -497,11 +504,9 @@ let lower_requires_in_context operands scope binders ~leg_prefix success
           | _ -> true
         in
         Ok ((owned, here) :: tail)
-    | _ :: _ ->
-        error_at
-          { Syntax.start = { filename = "<context>"; line = 1; column = 0 };
-            stop = { filename = "<context>"; line = 1; column = 0 } }
-          malformed_core
+    | offender :: _ ->
+        (* LD-A2 (lane 89): the offending statement carries the position. *)
+        error_at offender.Core.span malformed_core
           "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
   in
   let* steps = walk [] statements in
@@ -1249,8 +1254,15 @@ let compile_contract ?requested_optimization ~output_file ~filename ~source
            error_at validator.span backend_failure
              (if detail = "" then "CONTEXT backend produced no artifact"
               else "CONTEXT backend produced no artifact: " ^ detail))
-  | _ ->
-      error_at contract.span malformed_core
+  | validators ->
+      (* LD-A2 (lane 89): blame the extra validator, not 1:1. *)
+      let span =
+        match validators with
+        | _ :: second :: _ -> second.Core.span
+        | first :: _ -> first.Core.span
+        | [] -> contract.span
+      in
+      error_at span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
 let compile_source_for_output_with ?requested_optimization ?(script_params : Config.script_param list = [])

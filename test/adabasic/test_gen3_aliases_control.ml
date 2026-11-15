@@ -45,7 +45,7 @@ let if_signer_source =
     [ "CONTRACT AnyIf";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "IF TRANSACTION_SIGNED_BY(Ben) THEN";
       "  ACCEPT";
       "ELSE";
@@ -60,7 +60,7 @@ let if_then_require_validity_source =
     [ "CONTRACT AnyIfValidity";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "IF TRANSACTION_SIGNED_BY(Ben) THEN";
       "  REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
       "  ACCEPT";
@@ -76,7 +76,7 @@ let gen1_const_signer_source =
     [ "CONTRACT AnyName";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";

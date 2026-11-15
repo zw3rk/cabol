@@ -1356,6 +1356,27 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
     | LValidityFrom | LValidityTo -> true
     | _ -> false
   in
+  (* A [count = 1] test needs no fixpoint walk: a list is a singleton iff
+     it is non-empty with an empty tail. The verdict matches the general
+     count on every list (empty and multi-element both fail the equality;
+     a non-list faults the nullList probe either way), and the enclosing
+     require keeps its message, so the named check where it is kept is
+     unchanged. Only the equality with the literal one fuses; every other
+     count comparison keeps the general walk. The fusion fires only where
+     the O3 backend realizes its saving (the D2 bit is set exactly at
+     O3): below O3 the general walk is byte-stable, so -O0/-O1/-O2
+     artifacts — and their fees — cannot move. *)
+  let fuse_singleton_count () =
+    Cabol_common.Check_policy.d2_on !active_policy
+  in
+  let singleton_subject =
+    if not (fuse_singleton_count ()) then None
+    else
+      match op, left, right with
+      | IEq, LCount subject, LInt one when Z.equal one Z.one -> Some subject
+      | IEq, LInt one, LCount subject when Z.equal one Z.one -> Some subject
+      | _ -> None
+  in
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
@@ -1371,10 +1392,38 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
             ~infinite:(fun () -> fence_infinite ~upper ~k))
-  | false, false ->
-      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_int ~path ~env ~txinfo ~own_policy right
-            ~k:(fun rv -> int_cmp_k op lv rv ~k))
+  | false, false -> (
+      match singleton_subject with
+      | Some subject ->
+          (* A single join continuation carries the result: the rest of the
+             program is bound once, not once per branch (the unjoined shape
+             tripled the continuation and grew -O1 artifacts). *)
+          emit_as_list ~path ~env ~txinfo ~own_policy subject
+            ~k:(fun lst ->
+              let is_empty = H.fresh_var "lk_sg_empty" in
+              let tail = H.fresh_var "lk_sg_tail" in
+              let tail_empty = H.fresh_var "lk_sg_tail_empty" in
+              let result = H.fresh_var "lk_sg_result" in
+              let k_join = H.fresh_cont "lk_sg_join" in
+              C.TLetCont (k_join, [ result ], k result,
+                H.bind_primop C.PNullList [ C.TVar lst ] is_empty
+                  (C.TIf
+                     ( C.TVar is_empty,
+                       C.TContApp (k_join, [ C.TValue (C.VBool false) ]),
+                       H.bind_primop C.PTailList [ C.TVar lst ] tail
+                         (H.bind_primop C.PNullList [ C.TVar tail ]
+                            tail_empty
+                            (C.TIf
+                               ( C.TVar tail_empty,
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool true) ]),
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool false) ])
+                               )))))))
+      | None ->
+          emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+              emit_as_int ~path ~env ~txinfo ~own_policy right
+                ~k:(fun rv -> int_cmp_k op lv rv ~k)))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
@@ -1765,12 +1814,37 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
         continue ())
   else continue ()
 
+(** Source-map validity (DEBT-RC-SOURCE-MAPS-LOCKED): the line inventory of
+    the compiled user source. Positions are 1-based lines and columns; a
+    column one past the line length is the end-exclusive edge and still
+    names the line. *)
+let source_line_lengths (source : string) : int array =
+  Array.of_list (List.map String.length (String.split_on_char '\n' source))
+
+let position_in_source (lines : int array) ~line ~col =
+  line >= 1
+  && line <= Array.length lines
+  && col >= 1
+  && col <= lines.(line - 1) + 1
+
+let span_in_source (lines : int array) (span : S.span) =
+  position_in_source lines ~line:span.S.start_pos.S.line
+    ~col:span.S.start_pos.S.column
+  && position_in_source lines ~line:span.S.end_pos.S.line
+       ~col:span.S.end_pos.S.column
+
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
     (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
     the context-derived own policy id when (and only when) the policy body
-    reads a mint view — programs without one lower exactly as before. *)
-let rec emit_stmts ~(path : string) ~(env : lenv)
+    reads a mint view — programs without one lower exactly as before.
+    [source_lines] is the compiled source's line inventory and
+    [anchor_span] the user's combinator span: a require's CPS provenance
+    must name a real position of the compiled source, so an inlined library
+    guard (a library-text span) is attributed to the combinator application
+    that fixed it (see the CRequire arm). *)
+let rec emit_stmts ~(path : string) ~(source_lines : int array)
+    ~(anchor_span : S.span) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(is_r2 : bool)
     (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
@@ -1789,19 +1863,32 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         && origin = Adapter_require
         && purpose_require message
       then
-        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else
+        (* DEBT-RC-SOURCE-MAPS-LOCKED: CPS provenance must name a real
+           position of the compiled source. An inlined library guard carries
+           a library-text span, so it is attributed to the user's combinator
+           application that fixed it; a user guard keeps its own span (the
+           existence check is belt and braces). Locations are provenance
+           only: the emitted UPLC is unchanged. *)
+        let map_span =
+          match origin with
+          | Adapter_require -> anchor_span
+          | User_require ->
+              if span_in_source source_lines span then span else anchor_span
+        in
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
-            located ~path span
+            located ~path map_span
               (C.TIf (C.TVar b,
-                 emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest
-                   final ~k_result,
+                 emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo
+                   ~own_policy ~is_r2 rest final ~k_result,
                  C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
-          emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
-            ~k_result)
+          emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+            ~is_r2 rest final ~k_result)
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
       (* A cast whose target carries the checked TxInfo (the
          ScriptContext): after the cell check, that field is checked and
@@ -1826,11 +1913,13 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
                     | Some si when body_mentions_mint rest final ->
                         derive_own_policy ~txinfo:tx ~scriptinfo:si
                           ~found:(fun own ->
-                            emit_stmts ~path ~env ~txinfo:tx ~is_r2
-                              ~own_policy:(Some own) rest final ~k_result)
+                            emit_stmts ~path ~source_lines ~anchor_span ~env
+                              ~txinfo:tx ~is_r2 ~own_policy:(Some own) rest
+                              final ~k_result)
                     | _ ->
-                        emit_stmts ~path ~env ~txinfo:tx ~is_r2
-                          ~own_policy:None rest final ~k_result
+                        emit_stmts ~path ~source_lines ~anchor_span ~env
+                          ~txinfo:tx ~is_r2 ~own_policy:None rest final
+                          ~k_result
                   in
                   match cx.si_idx with
                   | Some idx when is_r2 && ledger_on () ->
@@ -1869,8 +1958,8 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
-        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
-          ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else begin
         let repr =
           match value with
@@ -1878,6 +1967,7 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           | other -> preferred_repr other
         in
         emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun v ->
-            emit_stmts ~path ~env:((name, v, repr) :: env)
+            emit_stmts ~path ~source_lines ~anchor_span
+              ~env:((name, v, repr) :: env)
               ~txinfo ~own_policy ~is_r2 rest final ~k_result)
       end

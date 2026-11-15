@@ -33,7 +33,7 @@ let gen1_const_signer_source =
     [ "CONTRACT AnyName";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";

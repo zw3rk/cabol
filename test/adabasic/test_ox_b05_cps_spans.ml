@@ -46,7 +46,7 @@ let source =
     [ "CONTRACT RepeatUse";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ ben_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ ben_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -491,9 +491,13 @@ let test_route_inventory _ =
          (Ir.purpose_accept ~name:"inv"
             ~purpose:Cabol_kernel.Script_context.Spending))
         .artifacts);
+  (* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+     hex decodes to 28 0xab bytes. *)
   classify "residual_sc_surface-fixture" `Disabled (fun () ->
       match
-        RSS.try_compile "REQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+        RSS.try_compile
+          (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
+             (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')))
       with
       | None -> assert_failure "residual_sc_surface fixture did not compile"
       | Some outcome -> outcome.artifacts);
@@ -511,6 +515,8 @@ let test_route_inventory _ =
         "END WITH";
         "" ]
   in
+  (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on main,
+     so its artifact carries a real source map. *)
   classify "residual_sc_surface-narrowing" `Real (fun () ->
       match
         RSS.try_compile ~filename:"narrow.abas" ~output_file:"narrow.abas.uplc"

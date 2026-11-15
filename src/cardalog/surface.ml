@@ -1949,9 +1949,25 @@ let compile_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?
     | Ok prog -> (
         match cardano_policy_legs prog with
         | Some [ Clog_always_accept ] ->
+            (* The leg's site is the statement's own source line (not file
+               top): the emitted map must point at the [always_accept.]
+               construct that produced the code. This branch matches
+               exactly one always-accept statement, so the lookup below
+               always finds it; [1] is unreachable self-consistency. *)
+            let accept_line =
+              match
+                List.find_map
+                  (function
+                    | Cardano { predicate = Clog_always_accept; line } -> Some line
+                    | _ -> None)
+                  prog
+              with
+              | Some line -> line
+              | None -> 1
+            in
             Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
               ~filename:name ~source:src ~output_file:(name ^ ".uplc")
-              [ Cardalog_public_private.Always_accept, 1 ]
+              [ Cardalog_public_private.Always_accept, accept_line ]
         | Some legs -> compile_cardano_policy_with ?requested_optimization legs
         | None -> None)
     | Error _ -> None

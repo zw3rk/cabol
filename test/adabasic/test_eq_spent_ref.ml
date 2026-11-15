@@ -217,6 +217,7 @@ let test_second_program_is_general _ =
 (* the narrowing surface (PLUTUS V3 WITH ... AS SPENDING) and the record *)
 (* surface (PURPOSE SPENDING). Both check the reference before any body, *)
 (* also when the program never reads it.                                 *)
+(* PARITY GAP (lane 89 r2): restored — both compile as on main. *)
 
 let narrow_unread_source =
   String.concat "\n"
