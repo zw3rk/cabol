@@ -377,6 +377,48 @@ let test_fc01_port =
           ~outputs:[ other10 ] (),
         `Accept ) ]
 
+(** B7 (lane 90 r4): the FC01 refund is a datum ignorer — the Spending $
+    purpose gate stays, but there is no datum cast. A datum-less spend by
+    the custodian accepts (the reader form rejected it); a present datum
+    is ignored; a malformed Maybe node still rejects via the narrow. *)
+let fc01_custodian =
+  unhex "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let nothing_maybe = data_constr P.Maybe.nothing_tag []
+
+let refund_ctx ~maybe ~signatories () =
+  base_spending
+  |> with_outputs [ output ~address:"other" ~lovelace:10 ]
+  |> with_signatories signatories
+  |> with_validity_lower 2000
+  |> with_redeemer_and_script_info ~redeemer:(data_i 0)
+       ~script_info:
+         (data_constr P.ScriptInfo.spending_tag
+            [ data_constr 0 [ data_b (String.make 32 't'); data_i 0 ];
+              maybe ])
+
+let test_fc01_refund =
+  check ~label:"FC01 refund"
+    (read_file
+       (port_path
+          "examples/family/contracts/FC01-vesting/karda/refund.karda"))
+    [ ( "datum-less spend by custodian accepts",
+        refund_ctx ~maybe:nothing_maybe ~signatories:[ fc01_custodian ] (),
+        `Accept );
+      ( "datum-less spend by stranger rejects",
+        refund_ctx ~maybe:nothing_maybe ~signatories:[ other28 ] (),
+        `Reject );
+      ( "present datum ignored accepts",
+        refund_ctx
+          ~maybe:(just_datum fc01_datum)
+          ~signatories:[ fc01_custodian ] (),
+        `Accept );
+      ( "malformed datum rejects",
+        refund_ctx
+          ~maybe:(data_constr 5 [ data_b "x" ])
+          ~signatories:[ fc01_custodian ] (),
+        `Reject ) ]
+
 let k1 = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let k2 = unhex "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 let k3 = unhex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
@@ -596,6 +638,7 @@ let () =
            "FC00 port" >:: test_fc00;
            "FC01 claim" >:: test_fc01_claim;
            "FC01 port" >:: test_fc01_port;
+           "FC01 refund" >:: test_fc01_refund;
            "FC03 port" >:: test_fc03;
            "FC05 claim" >:: test_fc05_claim;
            "FC05 port" >:: test_fc05_port;
