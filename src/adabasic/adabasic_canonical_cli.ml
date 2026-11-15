@@ -1277,13 +1277,27 @@ let compile_structural_validator ?requested_optimization
                                    "AdaBasic shared signer REQUIRE failed"
                                  ~success ()))
                       else
+                        let* legs =
+                          fragment_result_string require.span
+                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                               ~overflow_site:(fragment_site "signer-overflow" require.span)
+                               ~overflow_reject:"AdaBasic signatory overflow"
+                               ~site:(fragment_site "signer" require.span)
+                               ~reject:"AdaBasic shared signer REQUIRE failed"
+                               ~success)
+                        in
+                        (* Lane 96 r4 item 3: the structural signer route
+                           checks the spent output reference too (ruling
+                           18): the intent is recorded around the legs and
+                           discharged fused into the gate walk, exactly
+                           like the flat context route. The opt-out path
+                           above keeps no intent (the check is dropped). *)
                         fragment_result_string require.span
-                          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
-                             ~overflow_site:(fragment_site "signer-overflow" require.span)
-                             ~overflow_reject:"AdaBasic signatory overflow"
-                             ~site:(fragment_site "signer" require.span)
-                             ~reject:"AdaBasic shared signer REQUIRE failed"
-                             ~success)
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:legs)
                     in
                     compile_from_fragment_with_purpose ?requested_optimization
                       ~ledger_checks ~output_file ~filename
