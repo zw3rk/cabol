@@ -151,6 +151,7 @@ let parse ~filename source =
             (Call { module_name = ""; func_name = name; args; span = join token closing }
              : expression)
         | Ep_lex.K_ident name -> Ref (name, zero_span token.Ep_lex.span)
+        | Ep_lex.K_unit -> Ref ("unit", zero_span token.Ep_lex.span)
         | Ep_lex.K_int digits -> Int_lit (digits, zero_span token.Ep_lex.span)
         | _ -> fail token "Expected a key or value argument"
       and parse_call_args () =

@@ -90,6 +90,19 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
       fail('Map shape is outside the enrolled subset');
     }
   }
+  if (!hasFieldMap && mapRows.length === 1 && mapCapability !== undefined && mapCapability !== null) {
+    const singleCellUint64Ids = [
+      'c1-map-bytes32-uint64-v1',
+      'c2-map-accounting-bytes32-uint64-v1',
+      'c3-map-private-accounting-bytes32-uint64-v1',
+      'c4-map-transfer-bytes32-uint64-v1',
+      'c7-map-guarded-transfer-bytes32-uint64-v1',
+    ];
+    if (!singleCellUint64Ids.includes(mapCapability.id) ||
+        !Array.isArray(mapCapability.circuits) || mapCapability.circuits.length === 0) {
+      fail('Map shape is outside the enrolled subset');
+    }
+  }
   const isRawDataField = (row) => row?.compactType === 'Field' &&
     (row.fieldPayloadKind === 'raw-data' || row.usage === 'DATA');
   if (!hasFieldMap) {

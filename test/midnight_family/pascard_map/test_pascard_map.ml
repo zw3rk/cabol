@@ -829,6 +829,17 @@ let test_uint64_standalone_insert () =
   (match entry.effects with
    | [Map.Insert_disclosed _] -> ()
    | _ -> fail "Uint64 standalone insert did not lower to a single disclosed insert");
+  let with_return_unit =
+    replace_once uint64_standalone_source "end." "  return unit\nend." in
+  let checked_return_unit = check_source_named ~filename:"update_balance_unit.pas" with_return_unit in
+  let entry_return_unit =
+    List.find (fun (e : Map.entry) -> e.name = "updateBalance")
+      (Map.contract checked_return_unit).entries in
+  assert_true (entry_return_unit.result_type = Map.Unit)
+    "Uint64 standalone entry with explicit return unit must return Unit";
+  (match entry_return_unit.effects with
+   | [Map.Insert_disclosed _] -> ()
+   | _ -> fail "Uint64 standalone insert with return unit did not lower to a single disclosed insert");
   List.iter (fun ir_major ->
     let prepared = match Cabol_midnight.Product_service.prepare_map ~ir_major checked with
       | Ok prepared -> prepared
