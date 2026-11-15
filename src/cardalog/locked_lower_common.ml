@@ -198,13 +198,15 @@ let true_term (span : Builder.span) = Builder.bool span true
    and the emptiness counter: no identity, no membership test) sets
    [no_rowkey]: the walks thread the rowkey through untouched instead
    of consing row identities onto it, and the fold entry needs no
-   rowkey value. *)
+   rowkey value. A sum fold over a marker leaf takes the same path:
+   the plain cons-list leaf drops the rowkey. *)
 type mode =
   | Bool
   | Fold of {
       acc : C.term;
       value : string;
       fail : C.term;
+      no_rowkey : bool;
     }
   | Count of {
       acc : C.term;
@@ -227,7 +229,8 @@ let acc_of_mode loc mode =
 let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
+  | Fold { value; no_rowkey; _ } ->
+      Ok (Fold { acc; value; fail = acc; no_rowkey })
   | Count count -> Ok (Count { count with acc; fail = acc })
 
 let with_fail mode fail =

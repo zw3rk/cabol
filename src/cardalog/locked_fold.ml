@@ -530,6 +530,7 @@ let tuples_need_no_dedup tuples =
    and the loop continues with it: every row is visited and validated. *)
 let mode_drops_rowkey = function
   | Count { no_rowkey = true; _ } -> true
+  | Fold { no_rowkey = true; _ } -> true
   | _ -> false
 
 let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_rep
@@ -718,7 +719,8 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
               elem_rep element ~fail:seen_in (fun bound1 ->
                 let mode_row = repoint mode seen_in seen_in in
                 match mode with
-                | Count { no_rowkey = true; _ } ->
+                | Count { no_rowkey = true; _ }
+                | Fold { no_rowkey = true; _ } ->
                     rest bound1 mode_row seen_in rowkey_in clause_leaf
                 | _ ->
                     encode_seen_key scope span elem_rep element (fun row_data ->
@@ -755,7 +757,8 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
                   val_rep val_term ~fail:seen_in (fun bound2 ->
                     let mode_row = repoint mode seen_in seen_in in
                     match mode with
-                    | Count { no_rowkey = true; _ } ->
+                    | Count { no_rowkey = true; _ }
+                    | Fold { no_rowkey = true; _ } ->
                         rest bound2 mode_row seen_in rowkey_in clause_leaf
                     | _ ->
                         (* F9 direction (2): a ledger map has unique keys
@@ -1756,10 +1759,17 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
             (fun bound' -> k bound')
       | None ->
           let key = choose_leaf_key scope kind name arity args in
+          (* Marker sums drop the rowkey: no leaf reads it. Only the
+             marker leaf provably drops it; other keys keep the walk
+             identities for the per-path rule. *)
+          let no_rowkey = match key with Key_marker -> true | _ -> false in
           let* seen0 = mk_nil_data scope span in
-          let* rowkey0 = mk_nil_data scope span in
+          let* rowkey0 =
+            if no_rowkey then Ok (Builder.unit span)
+            else mk_nil_data scope span
+          in
           let mode0 =
-            Fold { acc = seen0; value = value_name; fail = seen0 }
+            Fold { acc = seen0; value = value_name; fail = seen0; no_rowkey }
           in
           let leaf bound1 seen rowkey =
             sum_leaf scope span loc bound key value_name args bound1
