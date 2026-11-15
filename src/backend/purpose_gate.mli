@@ -35,6 +35,16 @@ val of_kernel_purpose :
     [Backend_input.purpose]. Use it so the gate checks exactly the purpose
     the frontend declared — one translation, no drift. *)
 
+(** Ledger-context opt-out for the purpose gate (lane 96 r4, ruling 18).
+    [All] is the established gate: the context envelope, the TxInfo
+    envelope, the purpose tag and arity, and (with [payload]) the
+    per-purpose payload. [Purpose_tag_only] proves only the ScriptInfo
+    purpose tag. *)
+type ledger_checks =
+  [ `All
+  | `Purpose_tag_only
+  ]
+
 val gate_term :
   sp:Cps_builder.span ->
   context_var:string ->
@@ -47,6 +57,22 @@ val gate_term :
     Lane 48r3 N1: the context and the ScriptInfo head are null-proven and
     kind-tested before their unwraps, so a non-constructor there ends in
     the error term instead of faulting a builtin. *)
+
+val gate_term_tag_only :
+  sp:Cps_builder.span ->
+  context_var:string ->
+  reject:string ->
+  reject_tag:string ->
+  purpose:purpose ->
+  body:Cabol_cps.Cps_ast.term ->
+  Cabol_cps.Cps_ast.term
+(** The purpose-tag-only gate: the context is unwrapped raw,
+    ScriptContext field 2 is projected raw, the ScriptInfo is unwrapped
+    raw, and its tag must equal the purpose tag — every other envelope,
+    arity, payload and spent-reference check is dropped, so a malformed
+    envelope faults a builtin or runs the body instead of ending in an
+    error term, exactly like the general route's unchecked projection.
+    The tag mismatch itself still ends in [reject_tag], at every level. *)
 
 val gate_term_core :
   sp:Cps_builder.span ->

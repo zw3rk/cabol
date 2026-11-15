@@ -600,8 +600,17 @@ let chain_equivalent_outcome ~filename ~contract_name validator_name
   else lowering_error_outcome ~span:error.Syntax.span ~inner:error.Syntax.code
     ~message:error.Syntax.message
 
-let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source ~version
-    ~residual_mode ~program_name ~purpose fragment =
+let ledger_projected (policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let ledger_checks_of (policy : Cabol_common.Check_policy.t) :
+    Fragment.ledger_checks =
+  if ledger_projected policy then `Purpose_tag_only else `All
+
+let compile_from_fragment_with_purpose ?requested_optimization
+    ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
+    ~source ~version ~residual_mode ~program_name ~purpose fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
       stop = { filename; line = 1; column = 1 } }
@@ -610,7 +619,8 @@ let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~fil
     fragment_result span (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
-    Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+    Builder.program ~name:program_name ~params:[ "ctx" ]
+      ~body:(Fragment.term ~ledger_checks fragment) ()
   in
   let program, locs =
     Runtime.Cps_spans.attach_program
@@ -637,8 +647,10 @@ let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~fil
     program parameter as the context, which is true for ordinary validators
     but false for a parameterized validator before its policy arguments have
     been applied. *)
-let compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source ~version
-    ~program_name ~parameter_vars ~parameter_bindings ~operands fragment =
+let compile_parameterized_fragment ?requested_optimization
+    ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
+    ~source ~version ~program_name ~parameter_vars ~parameter_bindings
+    ~operands fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
       stop = { filename; line = 1; column = 1 } }
@@ -656,7 +668,7 @@ let compile_parameterized_fragment ?requested_optimization ~output_file ~filenam
   in
   let program =
     Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
-      ~body:(Fragment.term fragment) ()
+      ~body:(Fragment.term ~ledger_checks fragment) ()
   in
   let program, locs =
     Runtime.Cps_spans.attach_program
@@ -692,13 +704,24 @@ let parameter_var = Basic_purpose_read.parameter_var
 let parameterized_structural_plan =
   Basic_purpose_read.parameterized_structural_plan
 
-let compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
-    (contract : Core.contract) (validator : Core.validator) plan =
+let compile_parameterized_structural ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) plan =
   let operands = ref [] in
   let use role binding span =
     let operand = Runtime.Cps_spans.operand ~role ~binding ~span in
     operands := operand :: !operands;
     operand.use_name
+  in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
+     envelope decode projects raw and the gate discharges tag-only; the
+     datum, redeemer, parameters and the program's own REQUIRE checks
+     always stay. *)
+  let projected = ledger_projected check_policy in
+  let ledger_checks = ledger_checks_of check_policy in
+  let decode_context =
+    if projected then Fragment.with_projected_context
+    else Fragment.with_decoded_context
   in
   let result =
     match plan with
@@ -714,7 +737,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string signer_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -731,7 +754,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
                    ~success ()))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
           ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
@@ -749,7 +772,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string validity_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -775,7 +798,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                      "AdaBasic parameterized Refund validity REQUIRE failed"
                    ~success:signed))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
           ~program_name:(contract.name ^ "-parameterized-refund")
           ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
@@ -795,7 +818,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string signer_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -840,7 +863,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
                    ~success:valid ()))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-claim"
           ~program_name:(contract.name ^ "-parameterized-claim")
           ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
@@ -1102,12 +1125,22 @@ let compile_parameterized_arithmetic ?requested_optimization ~output_file ~filen
     the sole [Z.to_int]). Supported route purpose remains Spending.
     Lane M-A adds the parameterized arithmetic plan ahead of the legacy
     structural shapes. *)
-let compile_structural_validator ?requested_optimization ~output_file ~filename source
-    (contract : Core.contract) (validator : Core.validator) =
+let compile_structural_validator ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    source (contract : Core.contract) (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
     match statements with
     | stmt :: _ -> e2401_outcome ~span:stmt.span
     | [] -> e2401_outcome ~span:validator.span
+  in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
+     envelope decode projects raw and the gate discharges tag-only; the
+     program's own signer/validity checks always stay. *)
+  let projected = ledger_projected check_policy in
+  let ledger_checks = ledger_checks_of check_policy in
+  let decode_context =
+    if projected then Fragment.with_projected_context
+    else Fragment.with_decoded_context
   in
   match validator.purpose with
   | Some
@@ -1119,8 +1152,9 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
   | Some Core.Spending -> (
       match parameterized_structural_plan validator with
       | Some plan ->
-          compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
-            contract validator plan
+          compile_parameterized_structural ?requested_optimization
+            ~check_policy ~output_file ~filename ~source contract validator
+            plan
       | None -> (
         match parameterized_arithmetic_plan validator with
         | Some parameters ->
@@ -1141,14 +1175,15 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
             in
             let* fragment =
               fragment_result_string validator.span
-                (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                (decode_context ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx"
                    ~decoder_use_site:(fragment_site "purpose" validator.span)
                    ~stable_projection_site:None
                    ~reject:"AdaBasic accept: script purpose mismatch"
                    ~body:(fun _ -> Ok success))
             in
-            compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source
+            compile_from_fragment_with_purpose ?requested_optimization
+              ~ledger_checks ~output_file ~filename ~source
               ~version:"adabasic-structural-accept"
               ~residual_mode:Artifacts.Residual ~program_name:contract.name
               ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -1175,7 +1210,7 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                     in
                     let* fragment =
                       fragment_result_string require.span
-                        (Fragment.with_decoded_context
+                        (decode_context
                            ~purpose:Fragment.Guard_spending ~scope
                            ~context_var:"ctx"
                            ~decoder_use_site:
@@ -1195,7 +1230,8 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                                  "AdaBasic shared signer REQUIRE failed"
                                ~success ()))
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1218,16 +1254,39 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                         (Fragment.unit_success ~scope
                            ~site:(fragment_site "accept" accept_span))
                     in
+                    (* Lane 96 r4 (ruling 18 opt-out): with ledger-context
+                       off the signatories project raw (no envelope walk);
+                       the membership check and its rejects always stay. *)
                     let* fragment =
-                      fragment_result_string require.span
-                        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
-                           ~overflow_site:(fragment_site "signer-overflow" require.span)
-                           ~overflow_reject:"AdaBasic signatory overflow"
-                           ~site:(fragment_site "signer" require.span)
-                           ~reject:"AdaBasic shared signer REQUIRE failed"
-                           ~success)
+                      if projected then
+                        fragment_result_string require.span
+                          (decode_context ~purpose:Fragment.Guard_spending
+                             ~scope ~context_var:"ctx"
+                             ~decoder_use_site:
+                               (fragment_site "purpose" validator.span)
+                             ~stable_projection_site:None
+                             ~reject:
+                               "AdaBasic shared signer: script purpose \
+                                mismatch"
+                             ~body:(fun context ->
+                               Fragment.signer_present_in_context ~context
+                                 ~pkh
+                                 ~site:
+                                   (fragment_site "signer" require.span)
+                                 ~reject:
+                                   "AdaBasic shared signer REQUIRE failed"
+                                 ~success ()))
+                      else
+                        fragment_result_string require.span
+                          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                             ~overflow_site:(fragment_site "signer-overflow" require.span)
+                             ~overflow_reject:"AdaBasic signatory overflow"
+                             ~site:(fragment_site "signer" require.span)
+                             ~reject:"AdaBasic shared signer REQUIRE failed"
+                             ~success)
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1252,15 +1311,38 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                         (Fragment.unit_success ~scope
                            ~site:(fragment_site "accept" accept_span))
                     in
+                    (* Lane 96 r4 (ruling 18 opt-out): with ledger-context
+                       off the range projects raw (no envelope walk); the
+                       bound check and its rejects always stay. *)
                     let* fragment =
-                      fragment_result_string require.span
-                        (Fragment.validity_starts_at_or_after ~scope
-                           ~context_var:"ctx" ~deadline:(Z.to_int bound)
-                           ~site:(fragment_site "validity" require.span)
-                           ~reject:"AdaBasic shared valid-from REQUIRE failed"
-                           ~success)
+                      if projected then
+                        fragment_result_string require.span
+                          (decode_context ~purpose:Fragment.Guard_spending
+                             ~scope ~context_var:"ctx"
+                             ~decoder_use_site:
+                               (fragment_site "purpose" validator.span)
+                             ~stable_projection_site:None
+                             ~reject:
+                               "AdaBasic shared valid-from: script purpose \
+                                mismatch"
+                             ~body:(fun context ->
+                               Fragment.validity_starts_at_or_after_in_context
+                                 ~context ~deadline:(Z.to_int bound)
+                                 ~site:(fragment_site "validity" require.span)
+                                 ~reject:
+                                   "AdaBasic shared valid-from REQUIRE \
+                                    failed"
+                                 ~success))
+                      else
+                        fragment_result_string require.span
+                          (Fragment.validity_starts_at_or_after ~scope
+                             ~context_var:"ctx" ~deadline:(Z.to_int bound)
+                             ~site:(fragment_site "validity" require.span)
+                             ~reject:"AdaBasic shared valid-from REQUIRE failed"
+                             ~success)
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-valid-from"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1354,16 +1436,16 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
     | None -> Cabol_common.Check_policy.all_on
     | Some policy -> policy
   in
-  (* A class that is off is implemented on the general route only. Another
-     route that would have compiled refuses, naming itself. With every class
-     on, [keep] returns the route's own outcome. *)
-  let keep ~route ~span outcome =
-    if not (Cabol_common.Check_policy.any_off policy) then outcome
-    else
-      match Cabol_common.Check_policy.refusal ~route policy with
-      | Some message ->
-          lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
-      | None -> outcome
+  (* A class that is off is implemented on the general route and, for
+     [Ledger_context], on the forward routes that project it (structural,
+     core, context, parameterized structural). Another route that would
+     have compiled refuses, naming itself and the unhonoured classes.
+     With every class on, [keep] returns the route's own outcome. *)
+  let keep ~route ~span ?(honoured = []) outcome =
+    match Cabol_common.Check_policy.refusal_for ~route honoured policy with
+    | Some message ->
+        lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
+    | None -> outcome
   in
   let contract = Basic_core_residual.normalize_contract contract in
   let contract = Basic_core_residual.inline_helpers contract in
@@ -1446,11 +1528,14 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
                 e2401_outcome ~span:validator.span)
         | _ -> (
         match
-          Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
+          Basic_core_residual.try_compile_with ?requested_optimization
+            ~check_policy:policy ~output_file ~filename ~source contract
             validator
         with
         | Basic_core_residual.Compiled outcome ->
-            keep ~route:"core" ~span:validator.span outcome
+            keep ~route:"core" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_core_residual.Lowering_error error ->
             context_lowering_outcome error
         | Basic_core_residual.Not_applicable -> (
@@ -1599,19 +1684,24 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
                     context_lowering_outcome error
                 | Basic_general_cps.Not_applicable -> (
                     match
-                      Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
+                      Ctx.compile_source_for_output_with ?requested_optimization
+                        ~check_policy:policy ~output_file ~filename
                         ~source contract
                     with
                     | Ok outcome ->
-                        keep ~route:"context" ~span:validator.span outcome
+                        keep ~route:"context" ~span:validator.span
+                          ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+                          outcome
                     | Error error -> context_lowering_outcome error))
             | None ->
-                if Cabol_common.Check_policy.any_off policy then
-                  keep ~route:"structural" ~span:validator.span
-                    (e2402_outcome ~span:validator.span)
-                else
-                  compile_structural_validator ?requested_optimization
-                    ~output_file ~filename source contract validator))))
+                (* Lane 96 r4 (ruling 18 opt-out): with only
+                   ledger-context off the structural route projects it;
+                   any other off class keeps the located refusal. *)
+                keep ~route:"structural" ~span:validator.span
+                  ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+                  (compile_structural_validator ?requested_optimization
+                     ~check_policy:policy ~output_file ~filename source
+                     contract validator)))))
         in
         (* --params with no PARAMETER section to bind (every parameterized
            shape was dispatched above): an entry-bearing sidecar is a hard

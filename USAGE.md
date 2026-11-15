@@ -326,8 +326,15 @@ name the route; all refusals are located `file:line:col` diagnostics):
   refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive
   position when that class is also suppressed in-source; an in-source
   suppression alone still compiles; behaviour otherwise unchanged).
-  Pure, core, value, datum, validity-end, rewarding,
-  minting, governance, context, structural, parameters, narrowing:
+  The forward routes structural, core, context and parameterized
+  structural honour `ledger-context` off exactly as the general route
+  does (raw projection, tag-only purpose gate, no spent-reference
+  check; the datum, redeemer, parameters and the program's own
+  `REQUIRE` checks always stay). Every other off class still refuses
+  on those routes, naming only the unhonoured classes
+  (`[ABAS-CHECK-ROUTE] route ...`, located).
+  Pure, value, datum, validity-end, rewarding,
+  minting, governance, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
 - AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
   (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs

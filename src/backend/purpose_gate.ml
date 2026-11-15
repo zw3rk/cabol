@@ -69,6 +69,13 @@ let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
   | Cabol_kernel.Script_context.Voting -> Voting
   | Cabol_kernel.Script_context.Proposing -> Proposing
 
+(** Ledger-context opt-out for the purpose gate (lane 96 r4, ruling 18).
+    See the interface for the contract. *)
+type ledger_checks =
+  [ `All
+  | `Purpose_tag_only
+  ]
+
 (** Validate ScriptContext field 2 and then run [body] unchanged.
 
     Extracts the ScriptInfo, requires the constructor tag and field count of
@@ -511,6 +518,63 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
      names — but the fallback must fail closed, not run the body ungated:
      an internal bookkeeping bug must not turn into a purpose bypass. *)
   | _ -> reject_term
+
+(** Lane 96 r4 (ruling 18 opt-out): the purpose-tag-only gate. Proves
+    only the ScriptInfo purpose tag: the context is unwrapped raw,
+    ScriptContext field 2 is projected raw, the ScriptInfo is unwrapped
+    raw, and its tag must equal the purpose tag — every other envelope,
+    arity, payload and spent-reference check is dropped, so a malformed
+    envelope faults a builtin or runs the body instead of ending in an
+    error term, exactly like the general route's unchecked projection.
+    The tag mismatch itself still ends in [reject_tag], at every level.
+    Wrapper names are the tag walk's names in order, so they cannot
+    collide with anything already bound in [body]. *)
+let gate_term_tag_only ~sp ~context_var ~reject ~reject_tag ~purpose
+    ~(body : C.term) =
+  let reject_tag_term =
+    if reject_tag = reject then Cps_builder.error sp reject
+    else Cps_builder.error sp reject_tag
+  in
+  let expected_tag, _ = guard_shape purpose in
+  let pv name = Cps_builder.var sp name in
+  match Purpose_gate_names.for_body ~body with
+  | c_uc_k :: c_pair :: c_snd_k :: c_fields :: _c_n1_k :: _c_n1 :: c_t1_k
+    :: c_t1 :: _c_n2_k :: _c_n2 :: c_t2_k :: c_t2 :: si_k :: si
+    :: si_uc_k :: si_pair :: si_tag_k :: si_tag :: tag_eq_k :: tag_eq :: _
+    ->
+      let tag_check =
+        Cps_builder.letcont sp tag_eq_k [ tag_eq ]
+          (Cps_builder.if_ sp (pv tag_eq) body reject_tag_term)
+          (Cps_builder.prim sp C.PEq
+             [ pv si_tag; Cps_builder.int sp expected_tag ] tag_eq_k)
+      in
+      let si_tag_body =
+        Cps_builder.letcont sp si_tag_k [ si_tag ] tag_check
+          (Cps_builder.prim sp C.PFstPair [ pv si_pair ] si_tag_k)
+      in
+      let si_uncons_body =
+        Cps_builder.letcont sp si_uc_k [ si_pair ] si_tag_body
+          (Cps_builder.prim sp C.PUnConstrData [ pv si ] si_uc_k)
+      in
+      let si_head =
+        Cps_builder.letcont sp si_k [ si ] si_uncons_body
+          (Cps_builder.prim sp C.PHeadList [ pv c_t2 ] si_k)
+      in
+      let c_t2_body =
+        Cps_builder.letcont sp c_t2_k [ c_t2 ] si_head
+          (Cps_builder.prim sp C.PTailList [ pv c_t1 ] c_t2_k)
+      in
+      let c_t1_body =
+        Cps_builder.letcont sp c_t1_k [ c_t1 ] c_t2_body
+          (Cps_builder.prim sp C.PTailList [ pv c_fields ] c_t1_k)
+      in
+      let c_snd_body =
+        Cps_builder.letcont sp c_snd_k [ c_fields ] c_t1_body
+          (Cps_builder.prim sp C.PSndPair [ pv c_pair ] c_snd_k)
+      in
+      Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd_body
+        (Cps_builder.prim sp C.PUnConstrData [ pv context_var ] c_uc_k)
+  | _ -> reject_tag_term
 
 (** Lane 63: the tag-and-arity-only gate. Same signature as before;
     delegates to the core with [[payload]] fixed to [false]. *)

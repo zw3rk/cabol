@@ -723,6 +723,80 @@ let checked_field supply span ~shape_label ~field_label ~from_var ~expected
   in
   walk tails_names from_var
 
+(** Raw ScriptContext/TxInfo projection for the ledger-context opt-out
+    (lane 96 r4, ruling 18): binds [signers_var] to the live signatories
+    without proving any envelope shape. Malformed shapes fault a
+    builtin instead of ending in an error term — exactly the general
+    route's unchecked projection. *)
+let decode_signatories_projected supply span ~context_var ~signers_var body =
+  let sp = Runtime.builder_span span in
+  let sc_pair_k = fresh supply "projected_context_unconstr_k" span in
+  let sc_pair = fresh supply "projected_context_pair" span in
+  let sc_fields_k = fresh supply "projected_context_fields_k" span in
+  let sc_fields = fresh supply "projected_context_fields" span in
+  let txinfo_k = fresh supply "projected_txinfo_k" span in
+  let txinfo = fresh supply "projected_txinfo" span in
+  let tx_pair_k = fresh supply "projected_txinfo_unconstr_k" span in
+  let tx_pair = fresh supply "projected_txinfo_pair" span in
+  let tx_fields_k = fresh supply "projected_txinfo_fields_k" span in
+  let tx_fields = fresh supply "projected_txinfo_fields" span in
+  let signers_data_k = fresh supply "projected_signatories_head_k" span in
+  let signers_data = fresh supply "projected_signatories_data" span in
+  let signers_k = fresh supply "projected_signatories_list_k" span in
+  let rec tails remaining current continue =
+    match remaining with
+    | [] -> continue current
+    | _ :: rest ->
+        let step_k = fresh supply "projected_signatories_step_k" span in
+        let step = fresh supply "projected_signatories_step" span in
+        Builder.letcont sp step_k [ step ]
+          (tails rest step continue)
+          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+             [ Builder.var sp current ] step_k)
+  in
+  let after_signers =
+    Builder.letcont sp signers_k [ signers_var ] body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
+         [ Builder.var sp signers_data ] signers_k)
+  in
+  let head_signers tail_var =
+    Builder.letcont sp signers_data_k [ signers_data ] after_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp tail_var ] signers_data_k)
+  in
+  (* Raw eighth-field projection: eight tails then the head (the
+     signatories index), faulting on a short list like the general
+     route's unchecked projection. *)
+  let to_signers =
+    tails
+      (List.init Cabol_kernel.Script_context.Layout.TxInfo.signatories
+         (fun _ -> ()))
+      tx_fields head_signers
+  in
+  let tx_fields_body =
+    Builder.letcont sp tx_fields_k [ tx_fields ] to_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp tx_pair ] tx_fields_k)
+  in
+  let tx_body =
+    Builder.letcont sp tx_pair_k [ tx_pair ] tx_fields_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+         [ Builder.var sp txinfo ] tx_pair_k)
+  in
+  let txinfo_body =
+    Builder.letcont sp txinfo_k [ txinfo ] tx_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp sc_fields ] txinfo_k)
+  in
+  let sc_fields_body =
+    Builder.letcont sp sc_fields_k [ sc_fields ] txinfo_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp sc_pair ] sc_fields_k)
+  in
+  Builder.letcont sp sc_pair_k [ sc_pair ] sc_fields_body
+    (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+       [ Builder.var sp context_var ] sc_pair_k)
+
 let decode_signatories supply span ~context_var ~signers_var body =
   let sp = Runtime.builder_span span in
   let sc_pair_k = fresh supply "context_unconstr_k" span in
@@ -800,8 +874,14 @@ let decode_signatories supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let compile_boolean_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) condition require_span accept_span =
+let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on check_policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let compile_boolean_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) condition
+    require_span accept_span =
   let supply = { next = 0; locations = [] } in
   let context_var = "ctx" in
   let signers_var = fresh supply "signatories" require_span in
@@ -845,15 +925,34 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
       (contains_function supply require_span)
       with_shared
   in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the
+     signatories project raw (no envelope checks), the gate proves only
+     the purpose tag, and the spent-reference check is dropped. The
+     program's own signer-membership checks always stay. *)
+  let projected = ledger_projected check_policy in
   let decoded =
-    decode_signatories supply require_span ~context_var ~signers_var checked
+    if projected then
+      decode_signatories_projected supply require_span ~context_var
+        ~signers_var checked
+    else decode_signatories supply require_span ~context_var ~signers_var
+      checked
+  in
+  let gated =
+    if projected then decoded
+    else Basic_spent_ref.guard ~gated:true ~context_var decoded
   in
   let body =
-    Cabol_backend.Purpose_gate.gate_term
-      ~sp:(Runtime.builder_span validator.span) ~context_var
-      ~reject:"AdaBasic validator purpose mismatch"
-      ~purpose:Cabol_backend.Purpose_gate.Spending
-      ~body:(Basic_spent_ref.guard ~gated:true ~context_var decoded)
+    if projected then
+      Cabol_backend.Purpose_gate.gate_term_tag_only
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~reject_tag:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
+    else
+      Cabol_backend.Purpose_gate.gate_term
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
   in
   let program =
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
@@ -881,8 +980,10 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
   in
   Compile.compile_from_cps ?requested_optimization (backend_config ()) input
 
-let compile_boolean ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
-  compile_boolean_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
+let compile_boolean ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5 =
+  compile_boolean_with ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5
 
 type enrolled_leg =
   | Signer of bytes
@@ -1544,11 +1645,18 @@ let normalize_validator (validator : Core.validator) =
 let normalize_contract (contract : Core.contract) =
   { contract with validators = List.map normalize_validator contract.validators }
 
-let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) =
   let validator = inline_validator contract.functions validator in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off only the
+     Boolean signer path lowers here (raw projection, tag-only gate, no
+     spent reference). Every other shape falls through to the later
+     routes — the general route honours the policy — instead of
+     compiling a checked artifact the policy says to drop. *)
+  let projected = ledger_projected check_policy in
   match if_body validator with
-  | Some (if_statement, condition, then_body, else_body) -> (
+  | Some (if_statement, condition, then_body, else_body) when not projected -> (
       match
         enrolled_leg condition, accept_arm then_body, reject_only else_body
       with
@@ -1560,12 +1668,14 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
           | Ok outcome -> Compiled outcome
           | Error error -> Lowering_error error)
       | _ -> Not_applicable)
+  | Some _ -> Not_applicable
   | None -> (
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
-        (compile_boolean_with ?requested_optimization ~output_file ~filename ~source contract validator
+        (compile_boolean_with ?requested_optimization ~check_policy ~output_file ~filename ~source contract validator
            condition require_span accept_span)
+  | None when projected -> Not_applicable
   | None -> (
   match enrolled_requirement_body validator with
   | Some (requirements, signer, accept_span) -> (

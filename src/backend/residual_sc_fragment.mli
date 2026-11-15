@@ -837,6 +837,24 @@ val with_decoded_context :
   body:(decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
+(** Project the ScriptContext/TxInfo fields without proving any envelope
+    shape (lane 96 r4, ruling 18 opt-out). The callback receives the same
+    [decoded_context] record [with_decoded_context] hands out, so every
+    [in_context] leg runs unchanged; the projections are raw walks, so a
+    malformed envelope faults a builtin or runs the legs instead of
+    ending in an error term — exactly the general route's unchecked
+    projection. The purpose gate is still recorded; [term] discharges it
+    tag-only when the frontend passes [`Purpose_tag_only]. *)
+val with_projected_context :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  reject:string ->
+  body:(decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** First-match signer membership using an already decoded context.  When
     [max_signatories] is supplied, the complete list cardinality is checked
     before membership, so an early match cannot hide an over-bound suffix.
@@ -1115,13 +1133,27 @@ val bounded_value_paid_to_at_least_bound_in_context :
   success:fragment ->
   (fragment, error) result
 
+(** Ledger-context opt-out for the envelope decodes and the discharged
+    purpose gate (lane 96 r4, ruling 18). Every entry point below
+    defaults to [`All], so the checked artifacts are unchanged; a
+    frontend proving the same verdicts without the ledger-context
+    class passes [`Purpose_tag_only]. *)
+type ledger_checks = Purpose_gate.ledger_checks
+
 (** The CPS body, with the frontend-supplied context variable expected as its
     sole parameter. Lane 63: [~payload:true] (default [false]) fuses the
     ScriptInfo payload checks into the discharged guard's own walk;
     [~skip_guard:true] (default [false]) discharges nothing, for callers
-    whose outer policy gate already covers tag, arity and payload. *)
+    whose outer policy gate already covers tag, arity and payload. Lane
+    96 r4: [~ledger_checks:`Purpose_tag_only] (default [`All])
+    discharges the recorded guard with only the purpose tag proven;
+    [~payload:true] with [`Purpose_tag_only] is a programming error. *)
 val term :
-  ?payload:bool -> ?skip_guard:bool -> fragment -> Cabol_cps.Cps_ast.term
+  ?payload:bool ->
+  ?skip_guard:bool ->
+  ?ledger_checks:ledger_checks ->
+  fragment ->
+  Cabol_cps.Cps_ast.term
 
 (** Convert the retained evidence to the backend input shape.  This validates
     [output_file] and never synthesizes or overwrites mappings. *)

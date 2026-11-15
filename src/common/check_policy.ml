@@ -346,3 +346,29 @@ let refusal ~route policy =
       Some
         (Printf.sprintf "route %s refuses unchecked check classes: %s" route
            detail)
+
+let suppressed_classes policy =
+  List.filter_map
+    (fun k ->
+      if List.exists (fun (klass, _) -> klass = k) policy.suppressed then
+        Some k
+      else None)
+    all
+
+let refusal_for ~route honoured policy =
+  match
+    List.filter
+      (fun (klass, _) -> not (List.exists (( = ) klass) honoured))
+      policy.suppressed
+  with
+  | [] -> None
+  | items ->
+      let detail =
+        items
+        |> List.map (fun (klass, origin) ->
+               Printf.sprintf "%s (%s)" (name klass) (origin_text origin))
+        |> String.concat ", "
+      in
+      Some
+        (Printf.sprintf "route %s refuses unchecked check classes: %s" route
+           detail)

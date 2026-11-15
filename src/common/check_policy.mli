@@ -174,3 +174,10 @@ val annotate_json : string -> t -> string
 
 (** Located refusal for a route that does not implement the classes. *)
 val refusal : route:string -> t -> string option
+
+(** The off classes, in canonical order. A route that honours a subset of
+    classes refuses only the remainder: [refusal_for ~route classes policy]
+    names the off classes of [policy] outside [classes]. *)
+val suppressed_classes : t -> klass list
+
+val refusal_for : route:string -> klass list -> t -> string option

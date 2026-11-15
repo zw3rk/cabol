@@ -70,6 +70,15 @@ type spending_guard = {
   map_generated_names : bool;
 }
 
+(** Ledger-context opt-out for the envelope decodes and the discharged
+    purpose gate (lane 96 r4, ruling 18). Every entry point below
+    defaults to [`All], so the checked artifacts are unchanged; a
+    frontend proving the same verdicts without the ledger-context
+    class passes [`Purpose_tag_only], and the decode proves raw
+    projections (faulting builtins on malformed shapes) while the gate
+    proves only the purpose tag. *)
+type ledger_checks = Purpose_gate.ledger_checks
+
 type fragment = {
   scope : scope;
   body : C.term;
@@ -1517,6 +1526,163 @@ let with_decoded_context ~purpose ~scope ~context_var
                This entry point decodes the ScriptContext, so the finalized
                program must carry a gate; [purpose] is required, so there is
                always one to record. *)
+            spending_guard =
+              Some { guard_context_var = context_var;
+                     guard_site = decoder_use_site;
+                     guard_reject = reject;
+                     guard_purpose = purpose;
+                     map_generated_names = false };
+            decoded_context = Some context_var }
+
+(** Project the ScriptContext/TxInfo fields without proving any envelope
+    shape (lane 96 r4, ruling 18 opt-out). The callback receives the same
+    [decoded_context] record [with_decoded_context] hands out, so every
+    [in_context] leg runs unchanged; the projections are raw walks, so a
+    malformed envelope faults a builtin or runs the legs instead of
+    ending in an error term — exactly the general route's unchecked
+    projection. The purpose gate is still recorded (a finalized program
+    must carry one); {!term} discharges it tag-only when the frontend
+    passes [`Purpose_tag_only]. *)
+let with_projected_context ~purpose ~scope ~context_var ~decoder_use_site
+    ~stable_projection_site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site decoder_use_site in
+  let* () = validate_message "reject" reject in
+  let* () =
+    match stable_projection_site with
+    | None -> Ok ()
+    | Some site -> validate_site site
+  in
+  let dummy =
+    { scope;
+      body = Cps_builder.halt (span decoder_use_site)
+        (Cps_builder.unit (span decoder_use_site));
+      evidence = []; generated_names = []; owner = None;
+      spending_guard = None; decoded_context = None }
+  in
+  let* b =
+    builder ~scope ~context_var ~success:dummy
+      (Option.to_list stable_projection_site)
+  in
+  let site = decoder_use_site in
+  let* cn = context_names b site in
+  let* redeemer_t_k = fresh b ~role:"projected_redeemer_tail_k" ~index:0 site in
+  let* redeemer_t = fresh b ~role:"projected_redeemer_tail" ~index:0 site in
+  let* redeemer_k = fresh b ~role:"projected_redeemer_head_k" ~index:0 site in
+  let* redeemer = fresh b ~role:"projected_redeemer" ~index:0 site in
+  let* outputs_at_k = fresh b ~role:"projected_outputs_tail_k" ~index:0 site in
+  let* outputs_at = fresh b ~role:"projected_outputs_tail" ~index:0 site in
+  let* outputs_k = fresh b ~role:"projected_outputs_head_k" ~index:0 site in
+  let* outputs = fresh b ~role:"projected_outputs" ~index:0 site in
+  let* range_at_k =
+    fresh b ~role:"projected_range_tail_k" ~index:0 site
+  in
+  let* range_at = fresh b ~role:"projected_range_tail" ~index:0 site in
+  let* range_k = fresh b ~role:"projected_range_head_k" ~index:0 site in
+  let* valid_range = fresh b ~role:"projected_valid_range" ~index:0 site in
+  let* sigs_at_k = fresh b ~role:"projected_signatories_tail_k" ~index:0 site in
+  let* sigs_at = fresh b ~role:"projected_signatories_tail" ~index:0 site in
+  let* sigs_k = fresh b ~role:"projected_signatories_head_k" ~index:0 site in
+  let* signatories = fresh b ~role:"projected_signatories" ~index:0 site in
+  let owner = ref () in
+  let context =
+    { owner; purpose; scope; context_var;
+      projection_site = stable_projection_site;
+      raw_context_fields = cn.sc_fields;
+      raw_redeemer = redeemer; raw_outputs = outputs;
+      raw_valid_range = valid_range; raw_signatories = signatories }
+  in
+  let* callback = body context in
+  let* () = accept_callback ~owner callback in
+  let* () = validate_fragment_metadata callback in
+  if callback.scope.stable_name <> scope.stable_name then
+    scope_mismatch scope callback.scope
+  else
+    let callback_collision =
+      List.find_opt (fun evidence -> Hashtbl.mem b.used evidence.name)
+        callback.evidence
+    in
+    match callback_collision with
+    | Some evidence -> duplicate_name evidence.name
+    | None ->
+        let sp = span site in
+        (* Raw head projection: [head_var] is the head of the [n]-times
+           tail of [from_var]. Short lists fault the tail/head builtin
+           (the general route's unchecked projection does the same);
+           extra fields stay ignored. Each projection walks under its own
+           sub-site: the shared [tails] helper names its binders per
+           site, so overlapping walks (outputs/range/signatories) from
+           one site would collide. *)
+        let project_field suffix tail_k tail_var head_k head_var ~from_var
+            ~n body =
+          let sub =
+            { site with stable_name = site.stable_name ^ "-" ^ suffix }
+          in
+          let sub_sp = span sub in
+          let* tail_term = tails b sub ~from_var ~n ~k:tail_k in
+          Ok
+            (Cps_builder.letcont sub_sp tail_k [ tail_var ]
+               (Cps_builder.letcont sub_sp head_k [ head_var ] body
+                  (Cps_builder.prim sub_sp C.PHeadList [ v sub_sp tail_var ]
+                     head_k))
+               tail_term)
+        in
+        let* with_signatories =
+          project_field "signatories" sigs_at_k sigs_at sigs_k signatories
+            ~from_var:cn.ti_fields ~n:P.TxInfo.signatories callback.body
+        in
+        let* with_range =
+          project_field "range" range_at_k range_at range_k valid_range
+            ~from_var:cn.ti_fields ~n:P.TxInfo.valid_range with_signatories
+        in
+        let* with_outputs =
+          project_field "outputs" outputs_at_k outputs_at outputs_k outputs
+            ~from_var:cn.ti_fields ~n:P.TxInfo.outputs with_range
+        in
+        let* with_redeemer =
+          project_field "redeemer" redeemer_t_k redeemer_t redeemer_k
+            redeemer ~from_var:cn.sc_fields ~n:1 with_outputs
+        in
+        let ti_fields_body =
+          Cps_builder.letcont sp cn.ti_snd_k [ cn.ti_fields ] with_redeemer
+            (Cps_builder.prim sp C.PSndPair [ v sp cn.ti_pair ] cn.ti_snd_k)
+        in
+        let ti_body =
+          Cps_builder.letcont sp cn.ti_uc_k [ cn.ti_pair ] ti_fields_body
+            (Cps_builder.prim sp C.PUnConstrData
+               [ v sp cn.txinfo ] cn.ti_uc_k)
+        in
+        let txinfo_body =
+          Cps_builder.letcont sp cn.txinfo_k [ cn.txinfo ] ti_body
+            (Cps_builder.prim sp C.PHeadList [ v sp cn.sc_fields ]
+               cn.txinfo_k)
+        in
+        let sc_fields_body =
+          Cps_builder.letcont sp cn.sc_snd_k [ cn.sc_fields ] txinfo_body
+            (Cps_builder.prim sp C.PSndPair [ v sp cn.sc_pair ] cn.sc_snd_k)
+        in
+        let decoded_body =
+          Cps_builder.letcont sp cn.sc_uc_k [ cn.sc_pair ] sc_fields_body
+            (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ]
+               cn.sc_uc_k)
+        in
+        let stable_evidence =
+          List.filter (fun e -> not e.use_site) b.local_evidence
+        in
+        let outer_generated_evidence =
+          List.filter (fun e -> e.use_site) b.local_evidence
+        in
+        Ok
+          { scope; body = decoded_body;
+            evidence = stable_evidence @ callback.evidence
+                       @ outer_generated_evidence;
+            generated_names = callback.generated_names
+                              @ b.local_generated;
+            owner = None;
+            (* Same S-02 obligation as [with_decoded_context]: this entry
+               point projects the ScriptContext, so the finalized program
+               must carry the declared purpose gate. *)
             spending_guard =
               Some { guard_context_var = context_var;
                      guard_site = decoder_use_site;
@@ -7771,8 +7937,14 @@ let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
    nothing: the caller proves the purpose through an outer policy gate
    that already covers tag, arity and payload (CardaLog FC05/FC06), so
    the inner walk would be dead code. Both default to the established
-   single-gate discharge. *)
-let term ?(payload = false) ?(skip_guard = false) (fragment : fragment) =
+   single-gate discharge. Lane 96 r4 (ruling 18 opt-out):
+   [~ledger_checks:`Purpose_tag_only] discharges the recorded guard
+   with only the purpose tag proven (raw context/ScriptInfo projection
+   plus the tag equality); every other envelope, arity, payload and
+   spent-reference check is dropped. [~payload:true] with
+   [`Purpose_tag_only] is a programming error. *)
+let term ?(payload = false) ?(skip_guard = false)
+    ?(ledger_checks : ledger_checks = `All) (fragment : fragment) =
   match fragment.owner with
   | None -> (
       (* S-02: discharge the recorded Spending guard exactly once, here, where
@@ -7784,17 +7956,32 @@ let term ?(payload = false) ?(skip_guard = false) (fragment : fragment) =
              that accepts any script purpose.
 
              Unreachable through the public API today, because
-             with_decoded_context — the only way to set decoded_context —
-             always records a guard. It is kept as a backstop: it converts a
-             future entry point that decodes a context and forgets the gate
-             from a silently permissive validator into a build failure. *)
+             with_decoded_context and with_projected_context — the only
+             ways to set decoded_context — always record a guard. It is
+             kept as a backstop: it converts a future entry point that
+             decodes a context and forgets the gate from a silently
+             permissive validator into a build failure. *)
           invalid_arg "A4G-E-UNGATED-CONTEXT"
       | None -> fragment.body
       | Some _ when skip_guard -> fragment.body
-      | Some guard ->
-          spending_gate ~sp:(span guard.guard_site)
-            ~context_var:guard.guard_context_var ~reject:guard.guard_reject
-            ~purpose:guard.guard_purpose ~payload ~body:fragment.body)
+      | Some guard -> (
+          match ledger_checks with
+          | `All ->
+              spending_gate ~sp:(span guard.guard_site)
+                ~context_var:guard.guard_context_var
+                ~reject:guard.guard_reject ~purpose:guard.guard_purpose
+                ~payload ~body:fragment.body
+          | `Purpose_tag_only ->
+              if payload then
+                invalid_arg
+                  "Residual_sc_fragment.term: payload with \
+                   Purpose_tag_only";
+              Purpose_gate.gate_term_tag_only ~sp:(span guard.guard_site)
+                ~context_var:guard.guard_context_var
+                ~reject:guard.guard_reject
+                ~reject_tag:guard.guard_reject
+                ~purpose:(purpose_of_guard guard.guard_purpose)
+                ~body:fragment.body))
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =
