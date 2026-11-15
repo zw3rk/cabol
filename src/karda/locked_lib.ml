@@ -684,6 +684,7 @@ let embedded =
     ("GiftDatumV1", Locked_lib_text.gift_datum_v1);
     ("VaultDatumV1", Locked_lib_text.vault_datum_v1);
     ("HtlcDatumV1", Locked_lib_text.htlc_datum_v1);
+    ("FoundationHtlcV1", Locked_lib_text.foundation_htlc_v1);
     ("PlutusV3", Locked_lib_text.plutus_v3) ]
 
 let read_sibling ~(dir : string) (name : string) : (string * string) option =

@@ -1,0 +1,20 @@
+/ FoundationHtlcV1.q
+module FoundationHtlcV1;
+imports:`PlutusV3;
+
+/ The Cardano Foundation HTLC-template datum (CU-021 and its Scalus
+/ twin CU-022): the agreement expiry first, the owner second. This is
+/ deliberately NOT HtlcDatumV1 (the FC06-style hash-lock datum with
+/ seller/buyer/hashlock/deadline): the two contracts share the "htlc"
+/ name but fix different datum layouts, and each keeps its own shape
+/ (KRD-14: datum types come from imported modules; colliding names
+/ keep their own shapes). The source ignores its datum layout beyond
+/ these two guards, so the field order follows the source's Aiken
+/ datum (expiration, owner).
+FoundationHtlc:PlutusV3.constrType[
+  0;
+  `expiration`owner!(
+    PlutusV3.POSIXTime;
+    PlutusV3.PubKeyHash
+   )
+ ];

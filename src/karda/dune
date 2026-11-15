@@ -38,7 +38,7 @@
 (rule
  (targets locked_lib_text.ml)
  (deps lib/PlutusV3.karda lib/VestingDatumV1.karda lib/GiftDatumV1.karda
-   lib/VaultDatumV1.karda lib/HtlcDatumV1.karda)
+   lib/VaultDatumV1.karda lib/HtlcDatumV1.karda lib/FoundationHtlcV1.karda)
  (action
   (with-stdout-to
    locked_lib_text.ml
@@ -58,6 +58,9 @@
     (echo "|karda}\n")
     (echo "let htlc_datum_v1 = {karda|")
     (cat lib/HtlcDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let foundation_htlc_v1 = {karda|")
+    (cat lib/FoundationHtlcV1.karda)
     (echo "|karda}\n")))))
 
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
