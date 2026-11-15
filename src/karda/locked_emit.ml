@@ -1232,19 +1232,22 @@ let mint_quantity_list ~txinfo ~k_out =
       H.bind_primop C.PUnIData [ C.TVar qty_v ] raw (k (C.TVar qty_v)))
     ~k_out
 
-(** Extension A (r2 lane 90): the outputs paid-to sum. The S1 Set-parity
-    law mirrors Residual_sc_pred.residual_value_paid_to_ge: a fix over the
-    outputs Data list threading an integer accumulator and a seen-list of
-    full output Data cells; a byte-identical repeat advances with acc/seen
-    unchanged (a PEqualsData scan). Per distinct output: TxOut must be
-    Constr 0 (else a located-shaped error); its Address must be Constr 0;
-    credential tag 0 yields the hash bytes, tag 1 (script) yields empty
-    bytes, anything else errors — so a script output never matches (the
-    canonical None-semantics, bytewise). The lovelace walk sums the
-    ("","") entries and skips native assets; absent reads 0 (the KRD-20
-    value law). No arity is checked on TxOut/Address — the older walk
-    heads fields 0/1 without one, and the same contexts must read the
-    same way. *)
+(** Extension A (r2 lane 90; r3 B6 per-output fix under user decision
+    2026-11-14 "Every output counts"): the outputs paid-to sum. The
+    outputs form a list, not a set: identical outputs are distinct UTxOs
+    and both pay, so every matching output contributes (the lane-97
+    paid-sum fix to the shared walks; the locked fold is Karda-local and
+    is fixed the same way — the old seen-list + PEqualsData dedup is
+    gone). A fix over the outputs Data list threads an integer
+    accumulator only. Per output: TxOut must be Constr 0 (else a
+    located-shaped error); its Address must be Constr 0; credential tag
+    0 yields the hash bytes, tag 1 (script) yields empty bytes, anything
+    else errors — so a script output never matches (the canonical
+    None-semantics, bytewise). The lovelace walk sums the ("","")
+    entries and skips native assets; absent reads 0 (the KRD-20 value
+    law). No arity is checked on TxOut/Address — the older walk heads
+    fields 0/1 without one, and the same contexts must read the same
+    way. *)
 let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
     ~(k_out : C.var -> C.term) : C.term =
   let r_out =
@@ -1261,32 +1264,18 @@ let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
   let walker = H.fresh_var "lk_paid_walker" in
   let xs = H.fresh_var "lk_paid_xs" in
   let acc = H.fresh_var "lk_paid_acc" in
-  let seen = H.fresh_var "lk_paid_seen" in
   let k_result = H.fresh_cont "lk_paid_k_result" in
   let result = H.fresh_var "lk_paid_result" in
   let hd = H.fresh_var "lk_paid_hd" in
   let tl = H.fresh_var "lk_paid_tl" in
   let k_null = H.fresh_cont "lk_paid_k_null" in
   let is_empty = H.fresh_var "lk_paid_empty" in
-  let k_dup = H.fresh_cont "lk_paid_k_dup" in
-  let dup = H.fresh_var "lk_paid_dup" in
   let cred_b = H.fresh_var "lk_paid_cred" in
   let lov = H.fresh_var "lk_paid_lov" in
   let matched = H.fresh_var "lk_paid_match" in
   let acc2 = H.fresh_var "lk_paid_acc2" in
-  let seen2 = H.fresh_var "lk_paid_seen2" in
   let empty_bs = H.fresh_var "lk_paid_empty_bs" in
   let ed = H.fresh_var "lk_paid_ed" in
-  (* Duplicate scan: a self-contained fix over the seen-list; a
-     PEqualsData hit advances the outer fold with acc/seen unchanged. *)
-  let d_self = H.fresh_var "lk_paid_dself" in
-  let d_walker = H.fresh_var "lk_paid_dwalker" in
-  let d_ys = H.fresh_var "lk_paid_dys" in
-  let d_hd = H.fresh_var "lk_paid_dhd" in
-  let d_tl = H.fresh_var "lk_paid_dtl" in
-  let d_eq = H.fresh_var "lk_paid_deq" in
-  let k_d_null = H.fresh_cont "lk_paid_k_dnull" in
-  let d_empty = H.fresh_var "lk_paid_dempty" in
   (* The lovelace of one output value: the ("","") entry, native assets
      skipped, absent reading 0. *)
   let lovelace_of val_var k_lov_term =
@@ -1348,44 +1337,22 @@ let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
                               C.TError r_addr)))))))),
              C.TError r_out))))
   in
-  let dup_scan_term =
-    let d_body =
-      C.TLetCont (k_d_null, [ d_empty ],
-        C.TIf (C.TVar d_empty, C.TContApp (k_dup, [ C.TValue (C.VBool false) ]),
-          H.bind_primop C.PHeadList [ C.TVar d_ys ] d_hd
-            (H.bind_primop C.PTailList [ C.TVar d_ys ] d_tl
-              (H.bind_primop C.PEqualsData [ C.TVar hd; C.TVar d_hd ] d_eq
-                (C.TIf (C.TVar d_eq, C.TContApp (k_dup, [ C.TValue (C.VBool true) ]),
-                   C.TApp (C.TVar d_self, [ C.TVar d_tl ])))))),
-        C.TPrimApp (C.PNullList, [ C.TVar d_ys ], k_d_null))
-    in
-    let d_fix =
-      C.TApp (C.TValue (C.VBuiltin "fix"),
-        [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-            [ C.TVar d_self;
-              C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar d_ys; d_body ]) ]) ])
-    in
-    C.TLet (d_walker, d_fix, C.TApp (C.TVar d_walker, [ C.TVar seen ]))
-  in
+  (* Every output counts (user decision 2026-11-14): no dedup — each
+     head output is projected and, on credential match, added. Skip
+     paths (non-matching credential) advance with acc unchanged. *)
   let step =
-    C.TIf (C.TVar dup,
-      C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc; C.TVar seen ]),
-      project hd
-        (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar key_b ] matched
-          (C.TIf (C.TVar matched,
-             H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
-               (H.bind_primop C.PMkCons [ C.TVar hd; C.TVar seen ] seen2
-                 (C.TApp (C.TVar self,
-                    [ C.TVar tl; C.TVar acc2; C.TVar seen2 ]))),
-             H.bind_primop C.PMkCons [ C.TVar hd; C.TVar seen ] seen2
-               (C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc; C.TVar seen2 ]))))))
+    project hd
+      (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar key_b ] matched
+        (C.TIf (C.TVar matched,
+           H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
+             (C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc2 ])),
+           C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc ]))))
   in
   let walker_body =
     C.TLetCont (k_null, [ is_empty ],
       C.TIf (C.TVar is_empty, C.TContApp (k_result, [ C.TVar acc ]),
         H.bind_primop C.PHeadList [ C.TVar xs ] hd
-          (H.bind_primop C.PTailList [ C.TVar xs ] tl
-            (C.TLetCont (k_dup, [ dup ], step, dup_scan_term)))),
+          (H.bind_primop C.PTailList [ C.TVar xs ] tl step)),
       C.TPrimApp (C.PNullList, [ C.TVar xs ], k_null))
   in
   let fix =
@@ -1395,11 +1362,8 @@ let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
             C.TApp (C.TValue (C.VBuiltin "lambda"),
               [ C.TVar xs;
                 C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar acc;
-                    C.TApp (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar seen; walker_body ]) ]) ]) ]) ])
+                  [ C.TVar acc; walker_body ]) ]) ]) ])
   in
-  let seen0 = H.fresh_var "lk_paid_seen0" in
   let outs = H.fresh_var "lk_paid_outs" in
   C.TLetCont (k_result, [ result ], k_out result,
     H.bind_primop C.PBData
@@ -1411,10 +1375,9 @@ let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
                   ~unwrapped:outs
               else fun body ->
                 H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
-               (H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] seen0
-                  (C.TLet (walker, fix,
-                     C.TApp (C.TVar walker,
-                       [ C.TVar outs; C.TValue (C.VInt 0); C.TVar seen0 ]))))))))
+               (C.TLet (walker, fix,
+                  C.TApp (C.TVar walker,
+                    [ C.TVar outs; C.TValue (C.VInt 0) ])))))))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)

@@ -143,15 +143,24 @@ let txout address value =
 let txin address value =
   constr 0 [ constr 0 [ b "in_tx"; i 0 ]; txout address value ]
 
-(** The 16-field teaching TxInfo with caller-built validity/signatories. *)
-let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
+(** The 16-field teaching TxInfo with caller-built validity/signatories.
+    [~outputs] overrides field 2 (default: one output paying pkh_b 5
+    lovelace); pass two byte-identical outputs to prove every output
+    counts (user decision 2026-11-14 "Every output counts"). *)
+let txinfo ~(valid_range : U.data) ~(signatories : U.data list)
+    ?(outputs : U.data list option = None) () =
   let empty_list = dlist [] in
   let empty_map = U.Map [] in
+  let outs =
+    match outputs with
+    | None -> [ txout pkh_b (value_map 5) ]
+    | Some os -> os
+  in
   constr P.TxInfo.constr_tag
     [ dlist [ txin pkh_b (value_map 10) ];
       (* 0 inputs *)
       empty_list; (* 1 ref inputs *)
-      dlist [ txout pkh_b (value_map 5) ];
+      dlist outs;
       (* 2 outputs *)
       i 0; (* 3 fee *)
       empty_map; (* 4 mint *)
@@ -175,11 +184,13 @@ let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
     variants (Extension C, lane 90 r2). *)
 let spending_ctx ?(redeemer = i 0) ~(datum : U.data option)
     ~(tag_override : int option) ~(signatories : U.data list)
-    ~(lower_closed : bool) (lower : extended) () =
+    ?(outputs : U.data list option = None)
+    ~(lower_closed : bool) (lower : extended)
+    () =
   let txinfo_data =
     txinfo ~valid_range:(interval_data ~lower_closed lower ~upper_closed:true
                            Pos_inf)
-      ~signatories ()
+      ~signatories ~outputs ()
   in
   let script_info =
     let maybe = match datum with Some d -> just d | None -> nothing in
@@ -1759,6 +1770,20 @@ let test_eval_vault_claim_verdicts _ =
     spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories
       ~lower_closed:true lower ()
   in
+  let ctx_outputs ~datum ~signatories ~lower ~outputs () =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories
+      ~outputs:(Some outputs) ~lower_closed:true lower ()
+  in
+  (* Every output counts (user decision 2026-11-14): two byte-identical
+     outputs paying pkh_b 5 each sum to 10. Under the old Set dedup the
+     sum read 5 and the minimum-10 row rejected. *)
+  let twin_fives = [ txout pkh_b (value_map 5); txout pkh_b (value_map 5) ] in
+  let datum_min10 =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:10
+  in
+  let datum_min11 =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:11
+  in
   assert_accept ~label:(label ^ "-accept") arts
     (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
   assert_accept ~label:(label ^ "-accept-O1") arts_o1
@@ -1772,7 +1797,16 @@ let test_eval_vault_claim_verdicts _ =
        ~datum:
          (vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000
             ~minimum:6)
-       ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ())
+       ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_accept ~label:(label ^ "-twin-outputs-sum") arts
+    (ctx_outputs ~datum:datum_min10 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ());
+  assert_accept ~label:(label ^ "-twin-outputs-sum-O1") arts_o1
+    (ctx_outputs ~datum:datum_min10 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ());
+  assert_reject ~label:(label ^ "-twin-outputs-short") arts
+    (ctx_outputs ~datum:datum_min11 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ())
 
 (* Extension F (lane 90 r2): inputs/mint traversal. [Minting $ CELL]
    narrows to the Minting purpose (tag + currencySymbol); the
