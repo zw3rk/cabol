@@ -307,10 +307,11 @@ let test_live_same_artifact_matrix _ =
     (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
   reject "wrong address"
     (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct values
-     so eight in-bounds rows sum. *)
+  (* Lane 97: every output counts — including byte-identical ones. *)
   let eight = List.init 8 (fun i -> ("beneficiary", i + 5)) in
   accept "eight outputs" (claim eight [ "beneficiary" ] 1000);
+  accept "eight identical outputs"
+    (claim (List.init 8 (fun _ -> ("beneficiary", 5))) [ "beneficiary" ] 1000);
   accept "nine outputs" (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
   let eight_signers =
     "beneficiary" :: List.init 7 (fun index -> "claim-signer-" ^ string_of_int index)
@@ -662,13 +663,9 @@ let test_shared_context_decoder_shape _ =
           "paid_threshold_result"; "paid_threshold_ok" ]
     @ names_at "fc05.claim.paid.loop"
         [ "paid_loop"; "paid_loop_self"; "paid_loop_xs";
-          "paid_loop_acc"; "paid_loop_seen"; "paid_loop_null_k";
-          "paid_loop_is_nil" ]
+          "paid_loop_acc"; "paid_loop_null_k"; "paid_loop_is_nil" ]
     @ names_at "fc05.claim.paid.loop"
-        [ "paid_seen_init_k"; "paid_seen_init" ]
-    @ names_at "fc05.claim.paid.sum"
-        [ "paid_state_k"; "paid_next_acc_k"; "paid_next_acc";
-          "paid_next_seen" ]
+        [ "paid_advance_k"; "paid_advance_acc" ]
     @ names_at "fc05.claim.paid.loop"
         [ "paid_loop_tail_k"; "paid_loop_tail" ]
     @ names_at "fc05.claim.paid.projection"
@@ -699,12 +696,6 @@ let test_shared_context_decoder_shape _ =
           "paid_projection_pkh_k"; "paid_projection_pkh" ]
     @ names_at "fc05.claim.paid.filter"
         [ "paid_filter_equals_k"; "paid_filter_matches" ]
-    @ names_at "fc05.claim.paid.filter"
-        [ "paid_dup_loop"; "paid_dup_self"; "paid_dup_xs";
-          "paid_dup_null_k"; "paid_dup_nil"; "paid_dup_head_k";
-          "paid_dup_head"; "paid_dup_eq_k"; "paid_dup_eq";
-          "paid_dup_tail_k"; "paid_dup_tail"; "paid_seen_cons_k";
-          "paid_seen_cons" ]
     @ names_at "fc05.claim.paid.sum"
         [ "paid_value_outer_k"; "paid_value_outer"; "paid_value_sym_loop"; "paid_value_sym_self"; "paid_value_sym_xs"; "paid_value_sym_acc"; "paid_value_sym_null_k"; "paid_value_sym_nil"; "paid_value_sym_head_k"; "paid_value_sym_head"; "paid_value_outer_tail_k"; "paid_value_outer_tail"; "paid_value_sym_data_k"; "paid_value_sym_data"; "paid_value_inner_map_k"; "paid_value_inner_map"; "paid_value_sym_k"; "paid_value_sym"; "paid_value_sym_ok_k"; "paid_value_sym_ok"; "paid_value_inner_k"; "paid_value_inner"; "paid_value_tn_loop"; "paid_value_tn_self"; "paid_value_tn_xs"; "paid_value_tn_acc"; "paid_value_tn_null_k"; "paid_value_tn_nil"; "paid_value_tn_head_k"; "paid_value_tn_head"; "paid_value_inner_tail_k"; "paid_value_inner_tail"; "paid_value_tn_data_k"; "paid_value_tn_data"; "paid_value_qty_data_k"; "paid_value_qty_data"; "paid_value_tn_k"; "paid_value_tn"; "paid_value_tn_ok_k"; "paid_value_tn_ok"; "paid_value_qty_k"; "paid_value_qty"; "paid_value_inner_add_k"; "paid_value_inner_acc2"; "paid_value_inner_resume_k"; "paid_value_inner_total"; "paid_value_outer_add_k"; "paid_value_outer_acc2"; "paid_value_total_k"; "paid_value_total" ]
     @ names_at "fc05.claim.paid.sum"

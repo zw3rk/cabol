@@ -35,10 +35,11 @@
     - List walks are bounded by the approved enrolled profile (8 outputs,
       64 inputs) and the mint policy walk by 64 policies; exceeding a bound
       errors (reject) rather than truncating. Inner token-name maps are
-      walked unbounded, mirroring the enrolled Value walk. Unlike the
-      enrolled lovelace leg's Set-semantics dedup, these walks sum every
-      listed element: two distinct-but-identical change outputs are two
-      payments, and collapsing them would undercount a real transaction.
+      walked unbounded, mirroring the enrolled Value walk. These walks sum
+      every listed element, as does the enrolled lovelace leg since lane 97
+      (user decision 2026-11-14, "every output counts"): two
+      distinct-but-identical change outputs are two payments, and
+      collapsing them would undercount a real transaction.
     - The running script's own outputs are not addressable: an own-script
       credential would need ScriptInfo reference resolution (lane I-*
       substrate), so only the pubkey variants ship (WO-VA constraint 2).
