@@ -487,11 +487,15 @@ let test_fc05_port =
           ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10; (ben28, 50) ] (),
         `Accept );
-      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
+      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts.
+         The port reads the beneficiary from the datum (ben28), so the
+         signatories must carry that key (as in "claim arm accepts" above);
+         the short "ben" teaching literal never signs for it on any route
+         (old and locked alike reject that mismatch). *)
       ( "claim arm equal payments accept",
         ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 20); ("ben", 20) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 20); (ben28, 20) ] (),
         `Accept );
       ( "cancel arm accepts",
         ctx ~redeemer:(data_constr 1 []) ~datum:fc05_datum
