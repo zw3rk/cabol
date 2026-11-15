@@ -450,6 +450,18 @@ diagnostics.
   branch per Addendum 4 + UPDATE (no twin-less retirement; cost cap with
   checks off) — older routes compile as on main; the 6 listed programs
   are STOP rows under DECISIONS NEEDED in the lane r3 report.
+  PasCard status 2026-11-14 (lane l88 r4, controller rulings 2026-11-14):
+  STOP-1..5 (CU-019, CU-022, CU-024, CU-141, CU-142) are refused on the
+  older route at compile time (PASC-E2330 / PASC-P5-E022, no artifact),
+  so they need no twin and do not block retirement; the locked surface
+  keeps today's fail-closed behaviour (cap-4 mint-under-spending rejects
+  every context, cap-5 fail-closed datum digest — both pinned in
+  test/pascard; the cap-5 and E2330 rules are unchanged). STOP-6
+  (canonical_recovery_vault) is closed by capability 12 (integer-tag
+  case arms, same verdicts by construction): the vault is rewritten on
+  the locked surface with a 21-context verdict-kind battery agreeing at
+  default and -O1 (lane l88 r4 report). Retirement still OFF pending the
+  cost-cap round.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
