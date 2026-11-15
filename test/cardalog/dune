@@ -544,6 +544,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G9 (lane 91): locked htlc_datum/4 typed datum match (seller/buyer
+; payment_key_hash, hashlock string, deadline integer) at default and
+; -O1 through pinned pluc, with the older typed route
+; (htlc_datum/4 served by the FC06 dispatch family) as the twin and
+; check-time refusal cells.
+(test
+ (name test_locked_htlc_datum)
+ (modules test_locked_htlc_datum)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; LD-D3 (lane 91): det/semidet user predicates with clauses that can
 ; both succeed are located refusals (CLOG-E3077); disjoint heads and
 ; multi/nondet overlap stay accepted.

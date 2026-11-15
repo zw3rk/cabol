@@ -735,6 +735,7 @@ let embedded_text = function
   | "vesting_datum_v1" -> Some Locked_library_data.vesting_datum_v1
   | "gift_datum_v1" -> Some Locked_library_data.gift_datum_v1
   | "vault_datum_v1" -> Some Locked_library_data.vault_datum_v1
+  | "htlc_datum_v1" -> Some Locked_library_data.htlc_datum_v1
   | _ -> None
 
 let embedded name =

@@ -7,7 +7,7 @@
 ; from any directory and when installed.
 (rule
  (targets locked_library_data.ml)
- (deps lib/cardano_plutus_v3.clog lib/vesting_datum_v1.clog lib/gift_datum_v1.clog lib/vault_datum_v1.clog)
+ (deps lib/cardano_plutus_v3.clog lib/vesting_datum_v1.clog lib/gift_datum_v1.clog lib/vault_datum_v1.clog lib/htlc_datum_v1.clog)
  (action
   (with-stdout-to %{targets}
    (progn
@@ -24,6 +24,9 @@
     (echo "|}")
     (echo "let vault_datum_v1 = {|")
     (cat lib/vault_datum_v1.clog)
+    (echo "|}")
+    (echo "let htlc_datum_v1 = {|")
+    (cat lib/htlc_datum_v1.clog)
     (echo "|}")))))
 
 (library

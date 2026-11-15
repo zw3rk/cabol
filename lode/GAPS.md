@@ -1,3 +1,20 @@
+## 2026-11-14 CardaLog FAM-1 G9 htlc-datum gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G9):** the locked schema gains
+  `htlc_datum/4` over the new `htlc_datum_v1` schema module (`:- use_module(htlc_datum_v1).`):
+  Constr 0 with exactly four fields — seller/buyer
+  `payment_key_hash` (FAM-2 validated keys), hashlock digest `string`
+  bytes, deadline `integer` — the family's FC06 datum shape. A wrong
+  tag or field count fails the match fail-closed (datum-shape
+  strictness, phase-8 ADDENDUM 2). Cells in
+  `test/cardalog/test_locked_htlc_datum.ml`
+  (14/14: locked accept/reject at default and -O1 through pinned
+  pluc, enrolled FC06 dispatch as the older-route twin with identical
+  verdicts on the same contexts, E3010 field conflict, E3103
+  wrong-arity refusal). No library change, so the fingerprint stands.
+  The full claim leg (sha256 over the redeemer preimage) needs G9b;
+  the refund leg lands with the FC06 dispatch rewrite.
+
 ## 2026-11-14 CardaLog FAM-1 G8 mint-exactly-one gap — RESOLVED (lane 91)
 
 - **RESOLVED 2026-11-14 (lane 91, item 3 G8):** the locked schema gains

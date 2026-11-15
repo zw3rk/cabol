@@ -131,6 +131,19 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   check refusals, E3103 atom). Library fingerprint re-pinned
   (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
 
+- `htlc_datum(Seller, Buyer, Hashlock, Deadline)` via
+  `:- use_module(htlc_datum_v1).` — G9: the FC06 HTLC datum on the
+  locked route. The schema constructor takes exactly four fields at
+  Constr 0 (seller/buyer `payment_key_hash`, hashlock `string` bytes,
+  deadline `integer`); a wrong tag or field count fails the match
+  fail-closed (datum-shape strictness, ADDENDUM 2). FAM-2: the key
+  fields take validated keys. Cells:
+  `test/cardalog/test_locked_htlc_datum.ml` (14/14: locked
+  accept/reject at default and `-O1` through pinned pluc, enrolled
+  FC06 dispatch as the older-route twin with identical verdicts on
+  the same contexts, E3010 field conflict, E3103 wrong-arity
+  refusal). No library change, so the fingerprint stands.
+
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
 ## CLI
