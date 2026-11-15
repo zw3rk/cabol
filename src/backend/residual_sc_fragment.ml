@@ -7572,10 +7572,19 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
+(** Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the walk projects outputs off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
-    ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
-    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+    ~beneficiary_var ~minimum_var ?max_outputs ?ti_fields_var ~loop_site
+    ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
+    ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -7605,7 +7614,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
   in
   let* cn = context_names b loop_site in
   let* output_tail =
-    tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k
+    tails b loop_site
+      ~from_var:(match ti_fields_var with Some v -> v | None -> cn.ti_fields)
+      ~n:P.TxInfo.outputs ~k:at2_k
   in
   let wrap_outputs body =
     Cps_builder.letcont (span loop_site) at2_k [ at2 ]
@@ -7626,7 +7637,11 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
   in
   let* body =
-    wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:guarded
+    match ti_fields_var with
+    | Some _ -> Ok guarded
+    | None ->
+        wrap_context b loop_site cn ~reject ~txinfo_validation:None
+          ~body:guarded
   in
   Ok
     (finish b body

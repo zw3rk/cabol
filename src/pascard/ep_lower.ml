@@ -586,6 +586,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                   Frag.bounded_value_paid_to_at_least_bound ~scope
                     ~context_var:c.ctx_var ~beneficiary_var:bvar
                     ~minimum_var:mvar ?max_outputs:None
+                    ~ti_fields_var:ti_fields_var
                     ~loop_site:(site "paid-loop")
                     ~projection_site:(site "paid-projection")
                     ~filter_site:(site "paid-filter")

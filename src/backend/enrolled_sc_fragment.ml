@@ -65,9 +65,13 @@ let bounded_value_paid_to_at_least ~bounds:_ ~scope ~context_var
 let bounded_value_paid_to_at_least_bound ~bounds:_ ~scope ~context_var
     ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  (* Envelope sharing stays off on the enrolled path: pin the optional so
+     this wrapper keeps its interface and every existing caller is
+     bit-identical. *)
   F.bounded_value_paid_to_at_least_bound ~scope ~context_var ~beneficiary_var
-    ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
+    ~minimum_var ?max_outputs:None ?ti_fields_var:None ~loop_site
+    ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
+    ~reject ~overflow_reject ~success
 
 let bounded_value_paid_to_at_least_in_context ~bounds:_ ~context
     ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site

@@ -1061,13 +1061,22 @@ val bounded_value_paid_to_at_least :
   (fragment, error) result
 
 (** {!bounded_value_paid_to_at_least} with both policy operands read from
-    bound variables. A negative live minimum rejects. *)
+    bound variables. A negative live minimum rejects.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the walk projects
+    outputs off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    Omitted, the envelopes decode as before. *)
 val bounded_value_paid_to_at_least_bound :
   scope:scope ->
   context_var:string ->
   beneficiary_var:string ->
   minimum_var:string ->
   ?max_outputs:int ->
+  ?ti_fields_var:string ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
