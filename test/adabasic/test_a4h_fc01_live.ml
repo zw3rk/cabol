@@ -564,7 +564,7 @@ PARAMETER TxSigners AS Signers
 PARAMETER Beneficiary AS PaymentKeyHash
 PARAMETER TxValidityLower AS PosixTime
 PARAMETER Deadline AS PosixTime
-REQUIRE SIGNER_PRESENT(TxSigners, "|} ^ ben_hex_bs ^ {|")
+REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash("|} ^ ben_hex_bs ^ {|"))
 REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000)
 ACCEPT
 END VALIDATOR
@@ -621,7 +621,7 @@ let test_source_specialization_mismatch_refuses _ =
         "PARAMETER Beneficiary AS PaymentKeyHash";
         "PARAMETER TxValidityLower AS PosixTime";
         "PARAMETER Deadline AS PosixTime";
-        "REQUIRE SIGNER_PRESENT(TxSigners, \"notahexkeyhash\")";
+        "REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"notahexkeyhash\"))";
         "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)";
         "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
   in

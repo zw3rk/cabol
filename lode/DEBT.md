@@ -1076,6 +1076,48 @@ Revival gate: eager validation on every BASE-validated path, exact
 `--unchecked` accept sets, no fee rise on any accepting row, and the
 reviewer's full differential matrix green.
 
+### DEBT-ABAS-LD-A2-RESIDUAL: pre-existing check-0 / compile-refuse gaps (2026-11-14)
+
+Recorded for lane 89 r3 (review r2 Q2; unchanged by the lane — byte- and
+verdict-identical on BASE and HEAD). The LD-A2 post-pass
+(`Basic_purpose_read.refuse_unlowered`) deliberately does not close
+these: each needs its route's own lowering or a new check rule, and the
+name work (R2-B3) must not change what compiles. None is name-dependent
+(the r3 name matrix agrees on every name here).
+
+1. `PARAMETER` + `SPENDING CONTEXT Ctx` + `ACCEPT`: check 0, compile
+   refuses `ABAS-LOWER` + `ABAS-CTX-CORE` (the parameter-aware CONTEXT
+   route binds sidecar values; a bare `ACCEPT` with declared-but-unvalued
+   parameters has no lowering).
+2. `MINTING CONTEXT Ctx` + `REQUIRE TRANSACTION_SIGNED_BY(k)`: check 0,
+   compile refuses `ABAS-LOWER` + `ABAS-E2402` (the shape the lowering
+   phase pins as its own diagnostic; a signer leg never enrolls under
+   MINTING).
+3. The five SPC `ABAS-CTX-CORE` gaps (SPENDING with CONTEXT; the general
+   route declines, the context route has no reader): the check passes
+   and compile refuses with the construct's position —
+   `TRANSACTION_SIGNED_BY(PaymentKeyHash(...))`,
+   `VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(...), n)`, a FUNCTION
+   returning a key, and the `validity_after` / `validity_at_or_after` /
+   `bool_combo` matrix shapes.
+4. `REQUIRE Ctx.Redeemer IN Ctx.Signers` together with
+   `REQUIRE Ctx.ValidityStart >= Ctx.Redeemer`: each view is well-typed
+   in its own position, so the combination compiles — but it always
+   faults at runtime (raw `unBData` and `unIData` on the same value). A
+   check-time refusal naming the clash would be friendlier; until then
+   the fault is fail-closed, never a wrong verdict.
+5. Parameterized no-CONTEXT SPENDING bodies owned by no plan (review r3
+   Q1; pre-existing on BASE and r2/r3 HEAD, every name including `V`):
+   `PARAMETER X AS Integer` + `REJECT "no"`, and
+   `PARAMETER K AS PaymentKeyHash` +
+   `REQUIRE TRANSACTION_SIGNED_BY(K)` + `REQUIRE 1 = 1` + `ACCEPT`, are
+   check 0 while compile refuses `ABAS-LOWER` + `ABAS-E2401` at the
+   first statement (`basic_purpose_read.ml` assumes the Claim/Cancel/
+   Refund/arithmetic plans and the factory hint own every other
+   parameterized shape). Preferred later fix: check emits the factory
+   hint there, so `adabasic check` never passes a program `compile`
+   refuses for any name.
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions

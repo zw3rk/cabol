@@ -1,9 +1,9 @@
 (* F4 of the optimization-flag review (round 2): the explicit optimization
-   request must reach the backend on the narrowing and the legacy library
-   paths too. Each entry is called with the request O0, O1, O2 and O3 and the
-   effective level stamped on the artifact must equal the request; a call
-   without a request keeps the default outcome (the old value and its
-   [_with] sibling agree). *)
+   request must reach the backend on the legacy library paths too. Each entry
+   is called with the request O0, O1, O2 and O3 and the effective level
+   stamped on the artifact must equal the request; a call without a request
+   keeps the default outcome (the old value and its [_with] sibling agree).
+   PARITY GAP (lane 89 r2): the narrowing entries compile as on main. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -22,7 +22,14 @@ let narrowing_source =
    END WITH\n"
 
 let legacy_always = "PROGRAM Fwd-Always\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
-let legacy_signer = "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. The forwarding subject is the
+   optimization level, not the key. *)
+let fwd_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
+let legacy_signer =
+  Printf.sprintf "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
+    fwd_hex
 let legacy_host = "PROGRAM Fwd-Host\nACCEPT\n"
 
 let levels = [ Level.O0; Level.O1; Level.O2; Level.O3 ]
@@ -100,7 +107,8 @@ let test_cardano_policy _ =
       ("signer", [ Basic_ir.Ada_has_signer "ben" ]) ]
 
 (* No request: the old value and its sibling agree, and the narrowing source
-   keeps its default level (O1, as before the flag existed). *)
+   keeps its default level (O1, as before the flag existed).
+   PARITY GAP (lane 89 r2): restored — the narrowing source compiles. *)
 let test_default_unchanged _ =
   assert_equal ~msg:"parse_and_compile = parse_and_compile_with (narrowing)"
     (Surface.parse_and_compile narrowing_source)

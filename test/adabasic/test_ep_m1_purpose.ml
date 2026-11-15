@@ -3,9 +3,11 @@
    - R1 (no purpose line): pure programs check and compile; the script
      ignores its argument (accepts under all six purposes and a
      malformed script info). Every context read is a located error.
-   - R2 (ANY CONTEXT): transaction and redeemer reads check;
-     purpose-specific reads and narrowing are located errors. (Lowering
-     lands in M2; here compile is honestly E2401.)
+   - R2 (ANY CONTEXT): transaction and redeemer reads are refused at
+     check (LD-A2, lane 89: ABAS-E2401 at the construct's span — only
+     validity reads lower); purpose-specific reads and narrowing are
+     located errors. (Lowering lands in M2; compile surfaces the same
+     check-time E2401.)
    - Named purposes: the read table is enforced at check. The two
      recorded defects flip: a wrong narrowing in an IF arm is refused,
      and REWARD_WITHDRAWN_PRESENT() in a SPENDING validator is refused.
@@ -136,7 +138,8 @@ let test_r1_refuses_transaction_read _ =
   expect_check_error ~label:"R1 tx read" ~code:"ABAS-E2310" ~line:5
     (r1_with_context
        [
-         "REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+         "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
+         ^ "\"))";
          "ACCEPT";
        ])
 
@@ -182,7 +185,8 @@ let test_r1_refuses_function_call_read _ =
          "  RETURN TRANSACTION_SIGNED_BY(Who)";
          "END FUNCTION";
          "VALIDATOR Main";
-         "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+         "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex
+        ^ "\")";
          "REQUIRE Signed(Ben)";
          "ACCEPT";
          "END VALIDATOR";
@@ -233,7 +237,7 @@ let r2_body =
       "TARGET PlutusV3";
       "VALIDATOR V";
       "  ANY CONTEXT Ctx";
-      "  REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+      "  REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex ^ "\"))";
       "  REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")";
       "  ACCEPT";
       "END VALIDATOR";
@@ -247,10 +251,18 @@ let test_r2_parses _ =
   assert_equal (Some Ast.Any) validator.Ast.purpose;
   (match validator.Ast.context with
   | Some context -> assert_equal "Ctx" context.spelling
-  | None -> assert_failure "ANY CONTEXT lost the context name");
-  let contract = check_ok ~filename:"m1.abas" r2_body in
-  let checked = List.hd contract.Core.validators in
-  assert_equal (Some Core.Any) checked.Core.purpose
+  | None -> assert_failure "ANY CONTEXT lost the context name")
+
+let test_r2_tx_reads_refused_at_check _ =
+  (* LD-A2 (lane 89): the R2 transaction reads have no lowering, so check
+     refuses the first one at its span — compile never runs. *)
+  let error = check_error ~filename:"m1.abas" r2_body in
+  assert_equal ~msg:"R2 tx read refusal code" "ABAS-E2401" error.code;
+  assert_equal ~msg:"R2 tx read refusal line" 5 error.span.start.line;
+  assert_bool "refusal names the construct"
+    (contains ~needle:"TRANSACTION_SIGNED_BY" error.message);
+  assert_bool "refusal names the replacement"
+    (contains ~needle:"Ctx.Signers" error.message)
 
 let test_r2_refuses_purpose_read _ =
   expect_check_error ~label:"R2 reward read" ~code:"ABAS-E2311" ~line:5
@@ -301,7 +313,8 @@ let test_r2_refuses_datum_dim _ =
        ])
 
 let test_r2_compile_is_e2401_in_m1 _ =
-  (* M1 honesty pin: R2 checks but has no lowering yet (M2 wires it). *)
+  (* LD-A2 (lane 89): R2 transaction reads are refused at check, so compile
+     surfaces the same check-time E2401 (no artifacts). *)
   let out =
     Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename:"m1.abas"
       r2_body
@@ -332,7 +345,8 @@ let test_named_tx_reads_allowed_everywhere _ =
     (check_ok ~filename:"m1.abas"
        (named_source "MINTING"
           [
-            "REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+            "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
+            ^ "\"))";
             "ACCEPT";
           ]));
   ignore
@@ -407,12 +421,26 @@ let test_format_new_forms _ =
   assert_equal (Some Ast.Any)
     (List.hd reparsed_r2.validators).Ast.purpose
 
+let r2_validity_body =
+  String.concat "\n"
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "  ANY CONTEXT Ctx";
+      "  REQUIRE Ctx.ValidityStart >= 10";
+      "  ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "";
+    ]
+
 let test_explain_new_forms _ =
   let r1 = Explain.render (check_ok ~filename:"m1.abas" r1_accept) in
   assert_bool ("explain names the missing purpose: " ^ r1)
     (contains ~needle:"no purpose" (String.lowercase_ascii r1)
     || contains ~needle:"NONE" r1);
-  let r2 = Explain.render (check_ok ~filename:"m1.abas" r2_body) in
+  let r2 = Explain.render (check_ok ~filename:"m1.abas" r2_validity_body) in
   assert_bool ("explain names ANY: " ^ r2) (contains ~needle:"ANY" r2)
 
 (* ------------------------------------------------------------------ *)
@@ -432,7 +460,9 @@ let suite =
          "R1 logic matrix" >:: test_r1_logic_matrix;
          "R1 REJECT matrix" >:: test_r1_reject_matrix;
          "migrated always_accept matrix" >:: test_migrated_always_accept;
-         "R2 parses and tx/redeemer reads check" >:: test_r2_parses;
+         "R2 parses" >:: test_r2_parses;
+         "R2 tx reads refused at check (LD-A2)"
+         >:: test_r2_tx_reads_refused_at_check;
          "R2 refuses purpose reads" >:: test_r2_refuses_purpose_read;
          "R2 refuses narrowing" >:: test_r2_refuses_narrowing;
          "R2 refuses datum DIM" >:: test_r2_refuses_datum_dim;

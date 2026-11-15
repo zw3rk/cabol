@@ -72,7 +72,10 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
   | Context_validity_end | Context_signers | Context_validity_start
-  | Redeemer_constr_tag | Validity_ends_at_or_before _
+  | Redeemer_constr_tag
+  | Redeemer_int | Redeemer_time | Redeemer_key
+  | Script_ref | Script_ref_id | Script_policy
+  | Validity_ends_at_or_before _
   | Validity_ends_before _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
@@ -155,6 +158,14 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Context_signers -> "Ctx.Signers"
     | Context_validity_start -> "Ctx.ValidityStart"
     | Redeemer_constr_tag -> "REDEEMER CONSTR TAG"
+    (* Lane 89 r2: the redeemer/script-field value views render as the
+       surface spelling they elaborate from. *)
+    | Redeemer_int -> "Ctx.Redeemer AS Integer"
+    | Redeemer_time -> "Ctx.Redeemer AS PosixTime"
+    | Redeemer_key -> "Ctx.Redeemer AS PaymentKeyHash"
+    | Script_ref -> "Ctx.Script.Ref"
+    | Script_ref_id -> "Ctx.Script.Ref.Id"
+    | Script_policy -> "Ctx.Script.Policy"
     | Validity_ends_at_or_before { bound } ->
         Printf.sprintf "VALIDITY_ENDS_AT_OR_BEFORE(%s)" (expression bound)
     | Validity_ends_before { bound } ->

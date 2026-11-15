@@ -92,7 +92,7 @@
                 WITH DATUM-FIELD 0 EQUAL TO
                      NEGATIVE-BALANCE OF BANK-REDEEMER
                 COUNT AT LEAST 1
-             AND FUNCTION LT-INTEGER(
+             AND FUNCTION LESS-THAN-INTEGER(
                     NEGATIVE-BALANCE OF BANK-REDEEMER,
                     0)
                 IS TRUE

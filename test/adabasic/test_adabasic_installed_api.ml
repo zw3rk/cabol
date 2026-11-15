@@ -144,8 +144,11 @@ let baseline_interfaces =
        Additive only; digest re-pinned.
        Guard-flags 2026-10-13 lane: compile_source_with and
        compile_source_for_output_with gain the optional check-policy
-       argument (?check_policy). Additive only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "0f12b1fea781119e6284100a269a0058");
+       argument (?check_policy). Additive only; digest re-pinned.
+       FAM-1 2026-11-13 lane l89: narrowing retirement diagnostics
+       ([narrowing_retire_message], [narrowing_retire_outcome]) join the
+       interface. Additive only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "36e2cc3c15f480e076f031e716ea2cd5");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -188,9 +191,15 @@ let baseline_interfaces =
     (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
        SELECT CASE dispatch over the synthesized tag). Additive only;
        digest re-pinned on purpose. *)
+    (* Lane 89 r2 (FAM-1 parity): the redeemer value views
+       (Redeemer_int/Redeemer_time/Redeemer_key) and the script field
+       views (Script_ref/Script_ref_id/Script_policy) join expr_node
+       (the forward CONTRACT reads of the older routes' bare redeemer,
+       REF.ID, and POLICY). Additive only; digest re-pinned on
+       purpose. *)
     (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
-    ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
+    ("basic_core.mli", "e399cd9b23384b80950c4e81d7bb527f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
        exact_envelope joins the interface for the plain-compile

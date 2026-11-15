@@ -32,9 +32,14 @@ let not_adabasic_message ~command =
   "[ABAS-CLI-NOT-ADABASIC] adabasic " ^ command
   ^ ": source is not AdaBasic (expected CONTRACT … END CONTRACT, model: "
     ^ "examples/adabasic/identity/vesting_fc01.abas"
-    ^ ", or PLUTUS V3 WITH … END WITH); the legacy PROGRAM surface is "
+    ^ "); the legacy PROGRAM surface is "
       ^ "retired
 "
+
+(* FAM-1 (lane 89): the narrowing surface (PLUTUS V3 / CONTEXT ... AS
+   SCRIPTCONTEXT / WITH ...) is retired. Narrowing sources are recognized
+   only to issue this located retirement diagnostic naming the forward
+   CONTRACT surface; they never produce an artifact. *)
 
 let line_is_noise line =
   let trimmed = String.trim line in
@@ -343,6 +348,71 @@ let legacy_program_outcome ~filename source =
       ];
   }
 
+let narrowing_retired_bare =
+  "the narrowing surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / \
+   WITH ...) is retired; rewrite on the forward surface CONTRACT ... \
+   TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
+   examples/adabasic/identity/vesting_fc01.abas)"
+
+let narrowing_retire_message ~command =
+  Printf.sprintf "adabasic %s: %s\n" command narrowing_retired_bare
+
+(* The retirement diagnostic is located at the leading narrowing token
+   (the first non-noise physical line's first word): FAM-1 requires a
+   located retirement diagnostic naming the forward form. *)
+let narrowing_span ~filename source =
+  source |> String.split_on_char '\n'
+  |> List.mapi (fun index line -> (index + 1, line))
+  |> List.find_map (fun (line_number, line) ->
+         if line_is_noise line then None
+         else
+           let length = String.length line in
+           let rec first_nonspace column =
+             if column >= length then None
+             else
+               match line.[column] with
+               | ' ' | '\t' | '\r' -> first_nonspace (column + 1)
+               | _ -> Some column
+           in
+           (match first_nonspace 0 with
+           | None -> None
+           | Some column ->
+               let remaining = String.sub line column (length - column) in
+               let width =
+                 match String.index_opt remaining ' ' with
+                 | None -> String.length remaining
+                 | Some space -> space
+               in
+               let start =
+                 { Syntax.filename; line = line_number; column = column + 1 }
+               in
+               let stop =
+                 { start with Syntax.column = column + 1 + width }
+               in
+               Some { Syntax.start; stop }))
+
+let narrowing_retire_outcome ?(command = "compile") ~filename source =
+  let primary =
+    (match narrowing_span ~filename source with
+    | Some span -> span
+    | None ->
+        {
+          Syntax.start = { filename; line = 1; column = 1 };
+          stop = { filename; line = 1; column = 1 };
+        })
+    |> Runtime.builder_span
+  in
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-SURFACE-RETIRED"
+          ~message:(String.trim (narrowing_retire_message ~command))
+          ~primary ~origin:Cabol_backend.Diagnostic.Parser
+          ~language_id:"adabasic" ();
+      ];
+  }
+
 let fragment_site name span : Fragment.site =
   { stable_name = name; loc = Runtime.backend_loc span }
 
@@ -468,39 +538,13 @@ let catalog_policy_flags = function
   | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
   | _ -> ""
 
-let is_catalog_validator name =
-  match String.lowercase_ascii name with
-  | "claim" | "cancel" | "authorize" | "vesting" -> true
-  | _ -> false
+(* Lane 89 r3 (R2-B3): the factory catalog predicate and the overlay
+   envelope check live in [Basic_purpose_read] — the single shared home
+   the LD-A2 check exemption and this file's hint substitution both use.
+   Aliased here so the call sites below read unchanged. *)
+let is_catalog_validator = Basic_purpose_read.is_catalog_validator
 
-(** Lane 50 (r2 R2): the named overlay's envelope check, run against the
-    checked contract before any hint is emitted. A lone [Cancel] never
-    satisfies the FC05 Claim-then-Cancel envelope, and a lone validator
-    named [Vesting] never satisfies the FC01 exactly-Claim envelope — so
-    those shapes keep the old body refusal instead of a command that fails
-    fast on its own envelope. Reuses the A4G (FC05), A4H (FC01) and FC03
-    envelope predicates; parameters and bodies are the contract route's own
-    located errors, not the hint's business. *)
-let overlay_envelope_admits ~contract_name validator_name
-    (contract : Core.contract) =
-  let frozen_factory =
-    String.equal (String.lowercase_ascii contract_name) "familyvaultclaim"
-  in
-  match String.lowercase_ascii validator_name with
-  | "claim" when frozen_factory ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "claim" ->
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | "cancel" ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "authorize" ->
-      Result.is_ok (Basic_fc03_residual.exact_validator contract)
-  | "vesting" ->
-      (* The [--validator Vesting] overlay is the FC01 envelope, which admits
-         exactly one validator named Claim: a lone validator literally named
-         Vesting can never satisfy it. *)
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | _ -> false
+let overlay_envelope_admits = Basic_purpose_read.overlay_envelope_admits
 
 let contract_command ~filename ~contract_name ~single validator_name =
   let key = String.lowercase_ascii validator_name in
@@ -1522,301 +1566,6 @@ let explain_source ~filename source = Basic_core_explain.explain_source ~filenam
     nodes must not hide the structure from a residual route. This pass is
     private to compilation: it substitutes only an exact checked binding
     identity and never performs a case-folded name lookup. *)
-let normalize_compile_constants (contract : Core.contract) =
-  let rec literal (expression : Core.expr) =
-    match expression.node with
-    | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
-    | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _ -> true
-    | Core.Parenthesized inner -> literal inner
-    | Core.Name _ | Core.Signer_present _
-    | Core.Validity_starts_at_or_after _ | Core.Output_paid_to _
-    | Core.Transaction_signed_by _
-    | Core.Transaction_redeemer_message _
-    | Core.Transaction_authority_spent _
-    | Core.Transaction_mints_exactly_one
-    | Core.Transaction_validity_starts_at_or_after _
-    | Core.Transaction_validity_starts_after _
-    | Core.Context_validity_end | Core.Context_signers
-    | Core.Context_validity_start | Core.Redeemer_constr_tag
-    | Core.Validity_ends_at_or_before _
-    | Core.Validity_ends_before _
-    | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
-    | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
-    | Core.Mints_asset_at_least _ | Core.Mints_asset_exactly _
-    | Core.Output_paid_any_asset _
-    | Core.Continuation_datum_int_at_least _
-    | Core.Continuation_datum_bytes_equal _
-    | Core.Own_script_credential_eq _
-    | Core.Outputs_pay_asset_at_least_own_script _
-    | Core.Output_paid_any_asset_own_script _
-    | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
-    | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
-    | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
-    | Core.Mints_own_assets_exactly _
-    | Core.Cert_at_index _ | Core.Cert_credential_is _
-    | Core.Voter_is_committee | Core.Voter_is_drep
-    | Core.Voter_is_stake_pool | Core.Voter_credential_is _
-    | Core.Proposal_deposit_at_least _ | Core.Proposal_action_is _
-    | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
-    | Core.Unary _ | Core.Binary _ -> false
-  in
-  let find_constant
-      (constants : (Core.binding * Core.expr) list)
-      (binding : Core.binding) =
-    List.find_map
-      (fun (candidate, value) ->
-        if same_binding candidate binding then Some value else None)
-      constants
-  in
-  let rec expression constants (source : Core.expr) =
-    let node =
-      match source.node with
-      | Core.Name binding -> (
-          match find_constant constants binding with
-          | Some value -> value.Core.node
-          | None -> source.node)
-      | Core.Signer_present { signers; signer } ->
-          Core.Signer_present
-            { signers = expression constants signers;
-              signer = expression constants signer }
-      | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
-          Core.Validity_starts_at_or_after
-            { validity_lower = expression constants validity_lower;
-              deadline = expression constants deadline }
-      | Core.Output_paid_to { output; beneficiary } ->
-          Core.Output_paid_to
-            { output = expression constants output;
-              beneficiary = expression constants beneficiary }
-      | Core.Transaction_signed_by { signer } ->
-          Core.Transaction_signed_by { signer = expression constants signer }
-      | Core.Transaction_redeemer_message { message } ->
-          Core.Transaction_redeemer_message
-            { message = expression constants message }
-      | Core.Transaction_authority_spent { tx_id; index } ->
-          Core.Transaction_authority_spent
-            { tx_id = expression constants tx_id;
-              index = expression constants index }
-      | Core.Transaction_mints_exactly_one ->
-          Core.Transaction_mints_exactly_one
-      | Core.Transaction_validity_starts_at_or_after { deadline } ->
-          Core.Transaction_validity_starts_at_or_after
-            { deadline = expression constants deadline }
-      | Core.Transaction_validity_starts_after { deadline } ->
-          Core.Transaction_validity_starts_after
-            { deadline = expression constants deadline }
-      (* Gap-closure 2026-10-03 lane T-A: a fence bound may name a checked
-         CONST; the projection is a leaf. *)
-      | Core.Validity_ends_at_or_before { bound } ->
-          Core.Validity_ends_at_or_before
-            { bound = expression constants bound }
-      | Core.Validity_ends_before { bound } ->
-          Core.Validity_ends_before { bound = expression constants bound }
-      | Core.Context_validity_end -> Core.Context_validity_end
-      | Core.Context_signers -> Core.Context_signers
-      | Core.Context_validity_start -> Core.Context_validity_start
-      | Core.Redeemer_constr_tag -> Core.Redeemer_constr_tag
-      | Core.Value_paid_to_at_least { beneficiary; minimum } ->
-          Core.Value_paid_to_at_least
-            { beneficiary = expression constants beneficiary;
-              minimum = expression constants minimum }
-      | Core.Sha2_256_equals { preimage; digest } ->
-          Core.Sha2_256_equals
-            { preimage = expression constants preimage;
-              digest = expression constants digest }
-      | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
-          Core.Outputs_pay_asset_at_least
-            { beneficiary = expression constants beneficiary;
-              policy = expression constants policy;
-              name = expression constants name;
-              bound = expression constants bound }
-      | Core.Inputs_pay_asset_at_least { policy; name; bound } ->
-          Core.Inputs_pay_asset_at_least
-            { policy = expression constants policy;
-              name = expression constants name;
-              bound = expression constants bound }
-      | Core.Mints_asset_at_least { policy; name; bound } ->
-          Core.Mints_asset_at_least
-            { policy = expression constants policy;
-              name = expression constants name;
-              bound = expression constants bound }
-      | Core.Mints_asset_exactly { policy; name; quantity } ->
-          Core.Mints_asset_exactly
-            { policy = expression constants policy;
-              name = expression constants name;
-              quantity = expression constants quantity }
-      | Core.Output_paid_any_asset { beneficiary; policy; name } ->
-          Core.Output_paid_any_asset
-            { beneficiary = expression constants beneficiary;
-              policy = expression constants policy;
-              name = expression constants name }
-      | Core.Continuation_datum_int_at_least { party; tag; arity; field; bound }
-        ->
-          Core.Continuation_datum_int_at_least
-            { party = expression constants party; tag; arity; field;
-              bound = expression constants bound }
-      | Core.Continuation_datum_bytes_equal { party; tag; arity; field; own }
-        ->
-          Core.Continuation_datum_bytes_equal
-            { party = expression constants party; tag; arity; field;
-              own = expression constants own }
-      | Core.Own_script_credential_eq { credential } ->
-          Core.Own_script_credential_eq
-            { credential = expression constants credential }
-      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
-          Core.Outputs_pay_asset_at_least_own_script
-            { policy = expression constants policy;
-              name = expression constants name;
-              bound = expression constants bound }
-      | Core.Output_paid_any_asset_own_script { policy; name } ->
-          Core.Output_paid_any_asset_own_script
-            { policy = expression constants policy;
-              name = expression constants name }
-      | Core.Reward_credential_eq { credential } ->
-          Core.Reward_credential_eq
-            { credential = expression constants credential }
-      | Core.Reward_pays_to_key { key } ->
-          Core.Reward_pays_to_key { key = expression constants key }
-      | Core.Reward_withdrawn_present -> Core.Reward_withdrawn_present
-      | Core.Reward_withdrawn_at_least { bound } ->
-          Core.Reward_withdrawn_at_least
-            { bound = expression constants bound }
-      | Core.Mints_own_asset_at_least { name; bound } ->
-          Core.Mints_own_asset_at_least
-            { name = expression constants name;
-              bound = expression constants bound }
-      | Core.Mints_own_asset_present { name } ->
-          Core.Mints_own_asset_present
-            { name = expression constants name }
-      | Core.Mints_own_assets_exactly { count } ->
-          Core.Mints_own_assets_exactly
-            { count = expression constants count }
-      | Core.Cert_at_index { index } ->
-          Core.Cert_at_index { index = expression constants index }
-      | Core.Cert_credential_is { credential } ->
-          Core.Cert_credential_is
-            { credential = expression constants credential }
-      | Core.Voter_is_committee -> Core.Voter_is_committee
-      | Core.Voter_is_drep -> Core.Voter_is_drep
-      | Core.Voter_is_stake_pool -> Core.Voter_is_stake_pool
-      | Core.Voter_credential_is { credential } ->
-          Core.Voter_credential_is
-            { credential = expression constants credential }
-      | Core.Proposal_deposit_at_least { bound } ->
-          Core.Proposal_deposit_at_least
-            { bound = expression constants bound }
-      | Core.Proposal_action_is { kind } ->
-          Core.Proposal_action_is { kind }
-      | Core.Call (signature, arguments) ->
-          Core.Call (signature, List.map (expression constants) arguments)
-      | Core.Field_projection (receiver, field) ->
-          Core.Field_projection (expression constants receiver, field)
-      | Core.Parenthesized inner ->
-          Core.Parenthesized (expression constants inner)
-      | Core.Unary (operator, inner) ->
-          Core.Unary (operator, expression constants inner)
-      | Core.Binary (operator, left, right) ->
-          Core.Binary
-            ( operator,
-              expression constants left,
-              expression constants right )
-      | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
-      | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
-      | Core.Transaction_outputs _ -> source.node
-    in
-    match source.node, node with
-    | Core.Name binding, _ -> (
-        match find_constant constants binding with
-        | Some value -> value
-        | None -> { source with node })
-    | _ -> { source with node }
-  in
-  let rec statement_list constants statements =
-    match statements with
-    | [] -> ([], constants)
-    | (source : Core.statement) :: rest ->
-        let keep node constants =
-          let tail, constants = statement_list constants rest in
-          ({ source with node } :: tail, constants)
-        in
-        (match source.node with
-         | Core.Bind (binding, value) ->
-             let value = expression constants value in
-             if binding.kind = Core.Const && literal value then
-               statement_list ((binding, value) :: constants) rest
-             else keep (Core.Bind (binding, value)) constants
-         | Core.Assign (binding, value) ->
-             keep (Core.Assign (binding, expression constants value)) constants
-         | Core.If (test, then_body, else_body) ->
-             let then_body, _ = statement_list constants then_body in
-             let else_body, _ = statement_list constants else_body in
-             keep
-               (Core.If
-                  (expression constants test, then_body, else_body))
-               constants
-         | Core.Select (scrutinee, cases, default_body) ->
-             let cases =
-               List.map
-                 (fun (case : Core.case) ->
-                   let body, _ = statement_list constants case.body in
-                   { case with
-                     pattern = expression constants case.pattern;
-                     body })
-                 cases
-             in
-             let default_body =
-               Option.map
-                 (fun body -> fst (statement_list constants body))
-                 default_body
-             in
-             keep
-               (Core.Select
-                  (expression constants scrutinee, cases, default_body))
-               constants
-         | Core.For_each (binding, iterable, body) ->
-             let body, _ = statement_list constants body in
-             keep
-               (Core.For_each
-                  (binding, expression constants iterable, body))
-               constants
-         | Core.Reduce_transaction_outputs reduction ->
-             keep
-               (Core.Reduce_transaction_outputs
-                  { reduction with
-                    predicate = expression constants reduction.predicate;
-                    contribution =
-                      expression constants reduction.contribution })
-               constants
-         | Core.Require condition ->
-             keep (Core.Require (expression constants condition)) constants
-         | Core.With_as (path, typ, body) ->
-             let body, _ = statement_list constants body in
-             keep
-               (Core.With_as (expression constants path, typ, body))
-               constants
-         | Core.Match_as (path, arms, default_body) ->
-             let arms =
-               List.map
-                 (fun (arm : Core.match_arm) ->
-                   let body, _ = statement_list constants arm.body in
-                   { arm with body })
-                 arms
-             in
-             let default_body, _ = statement_list constants default_body in
-             keep
-               (Core.Match_as
-                  (expression constants path, arms, default_body))
-               constants
-         | Core.Declare _ | Core.Accept | Core.Reject _ ->
-             keep source.node constants)
-  in
-  let validators =
-    List.map
-      (fun (validator : Core.validator) ->
-        let body, _ = statement_list [] validator.body in
-        { validator with body })
-      contract.validators
-  in
-  { contract with validators }
 
 (* Review A-1: the general lowering is the fallback for every named
    purpose, not just SPENDING. A shape the enrolled routes refuse but
@@ -1859,7 +1608,7 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
           lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
       | None -> outcome
   in
-  let contract = normalize_compile_constants contract in
+  let contract = Basic_core_residual.normalize_contract contract in
   let contract = Basic_core_residual.inline_helpers contract in
   let outcome =
     match contract.validators with
@@ -2232,6 +1981,9 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
+      (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on
+         main; the retirement inside [Residual_sc_surface] (reached via
+         [RSS.try_compile_with]) is gated off until forward parity. *)
       if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
       else if script_params_path <> None then
         sidecar_scope_error_outcome

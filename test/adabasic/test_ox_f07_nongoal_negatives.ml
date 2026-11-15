@@ -52,6 +52,22 @@ let wrap_validator_with_types types body =
     @ types
     @ [ "VALIDATOR Check SPENDING"; body; "END VALIDATOR"; "END CONTRACT"; "" ])
 
+(* LD-A2 (lane 89): adjacent accepted neighborhoods need a lowering that
+   owns them. Context-free SPENDING bodies outside the structural Accept /
+   signer / validity-REQUIRE shapes have no lowering, so check refuses
+   them (ABAS-E2401); the same bodies with a SPENDING CONTEXT lower
+   through the general route and stay green. *)
+let wrap_context_validator body =
+  String.concat "\n"
+    [ "CONTRACT OxF07";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Check";
+      "SPENDING CONTEXT Ctx";
+      body;
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
 type expect = {
   code : string;
   line : int;
@@ -260,7 +276,7 @@ let test_implicit_dim_variant _ =
 
 let test_adjacent_integer_literal _ =
   let source =
-    wrap_validator
+    wrap_context_validator
       "DIM Label AS Integer\nLabel = 10\nREQUIRE Label = 10\nACCEPT\n"
   in
   assert_library_accept ~msg:"integer literal + nominal Label" source
@@ -284,7 +300,7 @@ let test_adjacent_if_for _ =
 
 let test_adjacent_explicit_type _ =
   let source =
-    wrap_validator
+    wrap_context_validator
       "DIM Amount AS Integer\nAmount = 1\nREQUIRE Amount = 1\nACCEPT\n"
   in
   assert_library_accept ~msg:"explicit Integer DIM" source
@@ -298,7 +314,7 @@ let test_adjacent_display_free_policy _ =
 (** Identifier prefixes must not trip whole-word non-goal heads. *)
 let test_identifier_prefix_non_triggers _ =
   let source =
-    wrap_validator
+    wrap_context_validator
       "DIM PRINTABLE AS Integer\n\
        DIM INPUT_HASH AS Integer\n\
        DIM LOOP_COUNT AS Integer\n\
@@ -317,8 +333,9 @@ let test_identifier_prefix_non_triggers _ =
         ("prefix parse: " ^ A.Syntax.error_to_string error)
   | Ok _ ->
       let out = A.Surface.parse_and_compile source in
-      (* Teaching residual may not lower this arithmetic CONTRACT; the
-         non-goal is that the prefix names are not classified as E2305/E2306. *)
+      (* With a SPENDING CONTEXT the arithmetic body lowers through the
+         general route; the non-goal is that the prefix names are not
+         classified as E2305/E2306. *)
       let joined =
         String.concat "\n"
           (List.map Diagnostic.to_string out.diagnostics)

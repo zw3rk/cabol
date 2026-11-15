@@ -2,6 +2,8 @@
    route (the public [adabasic compile] route for WITH programs), plus
    lane 61r2 B3 regressions for the general route (the public fallback
    for every named purpose).
+   PARITY GAP (lane 89 r2): restored — the narrowing WITH suite compiles
+   as on main.
 
    Every case compiles a purpose-specific validator whose body reads
    nothing from the ScriptInfo payload, then evaluates it with the real
@@ -191,6 +193,9 @@ let voting_info = constr 4 [ constr 0 [ credential ] ]
 let proposing_info =
   constr 5 [ i 0; constr 0 [ i 1000; credential; constr 6 [] ] ]
 
+(* The purpose-specific WITH sources below are the older-route spellings
+   of the six test/family/ledgershape/adabasic-unused-*.abas fixtures.
+   PARITY GAP (lane 89 r2): restored — they compile as on main. *)
 let source_of_purpose purpose =
   Printf.sprintf
     "PLUTUS V3\nCONTEXT CTX AS SCRIPTCONTEXT\nWITH CTX.SCRIPT AS %s\n  ACCEPT\nEND WITH\n"
@@ -242,6 +247,10 @@ let cases =
               credential; constr 7 [] ] ]) ctx ) ] );
   ]
 
+(* Every case compiles a purpose-specific validator whose body reads
+   nothing from the ScriptInfo payload, then evaluates it with the real
+   [pluc] against a ledger-valid context (must accept) and against
+   single-node payload mutations (must reject). *)
 let test_case (purpose, base, mutated) =
   let label = "adabasic/" ^ String.lowercase_ascii purpose in
   let source = source_of_purpose purpose in

@@ -810,12 +810,12 @@ MAIN.
 END CONTRACT BAD-LE-BYTESTRING-ARITY.
 |}
 
-let test_append_bytes_function_alias_arity_rejected _ =
+let test_append_bytestring_function_arity_rejected _ =
   assert_compile_fails
-    ~msg:"Expected APPEND-BYTES arity failure"
+    ~msg:"Expected APPEND-BYTESTRING arity failure"
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. BAD-APPEND-BYTES-ARITY.
+CONTRACT-ID. BAD-APPEND-BYTESTRING-ARITY.
 SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -836,9 +836,9 @@ LINKAGE SECTION.
    15 FILLER PIC X(1).
 PROCEDURE DIVISION.
 MAIN.
-    MOVE FUNCTION APPEND-BYTES(WS-LEFT) TO WS-OUT.
+    MOVE FUNCTION APPEND-BYTESTRING(WS-LEFT) TO WS-OUT.
     ACCEPT.
-END CONTRACT BAD-APPEND-BYTES-ARITY.
+END CONTRACT BAD-APPEND-BYTESTRING-ARITY.
 |}
 
 let test_integer_arithmetic_function_arity_rejected _ =
@@ -965,7 +965,7 @@ END CONTRACT BAD-DATA-WRAPPER-FUNCTION-ARITY.
 
 let test_data_equality_function_arity_rejected _ =
   assert_compile_fails
-    ~msg:"Expected EQUALS-DATA arity failure"
+    ~msg:"Expected EQ-DATA arity failure"
     {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BAD-DATA-EQUALITY-FUNCTION-ARITY.
@@ -989,7 +989,7 @@ LINKAGE SECTION.
    15 FILLER PIC X(1).
 PROCEDURE DIVISION.
 MAIN.
-    COMPUTE WS-OK = FUNCTION EQUALS-DATA(WS-DATA).
+    COMPUTE WS-OK = FUNCTION EQ-DATA(WS-DATA).
     ACCEPT.
 END CONTRACT BAD-DATA-EQUALITY-FUNCTION-ARITY.
 |}
@@ -1654,7 +1654,7 @@ let suite =
     "LESS-THAN-EQUALS-BYTESTRING arity rejected" >::
       test_less_than_equals_bytestring_function_arity_rejected;
     "APPEND-BYTES alias arity rejected" >::
-      test_append_bytes_function_alias_arity_rejected;
+      test_append_bytestring_function_arity_rejected;
     "integer arithmetic FUNCTION arity rejected" >::
       test_integer_arithmetic_function_arity_rejected;
     "integer comparison FUNCTION arity rejected" >::

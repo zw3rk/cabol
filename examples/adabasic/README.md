@@ -77,9 +77,7 @@ DIM Paid AS Lovelace                            ' local accumulator
 FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8  ' bounded iteration
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
-  ELSE
-    REQUIRE TRUE
-  END IF                                        ' END IF is mandatory
+  END IF                                        ' ELSE is optional; END IF is mandatory
 NEXT Output
 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
@@ -91,9 +89,41 @@ END CONTRACT
 
 `REQUIRE` carries the policy predicates (`SIGNER_PRESENT`,
 `VALIDITY_STARTS_AT_OR_AFTER`, `OUTPUT_PAID_TO`, `TX_OUTPUT_SUM`, …); the
-body owns the semantics. `IF` requires `END IF` — the historically optional
-form was retired together with the legacy surface. `'` starts a line comment
+body owns the semantics. `IF` requires `END IF`; `ELSE` is optional — omitting it means execution
+continues after `END IF`. `'` starts a line comment
 (COBOL/BASIC style); `REM …` is also a comment.
+
+`check` refuses a body no lowering owns with `ABAS-E2401` at the
+construct's span (e.g. transaction reads under `ANY CONTEXT`, or anything
+but `ACCEPT` / signer-validity `REQUIRE`s in a `SPENDING` validator without
+`CONTEXT`). Give such a body a `SPENDING CONTEXT Ctx` line and the general
+route lowers it.
+
+### `Ctx` value views and their positions
+
+A `SPENDING CONTEXT Ctx` (or `MINTING CONTEXT Ctx`) validator can read the
+script context through value views. Each view elaborates only in the
+operand positions its lowering owns; every other position is a located
+check-time refusal:
+
+- `Ctx.ValidityStart >= Ctx.Redeemer` (time view: the redeemer as
+  `PosixTime`/`Integer`; the other side of an ordering comparison
+  `<`, `<=`, `>`, `>=` decides which). A bytes redeemer faults
+  fail-closed at runtime, as on the older routes.
+- `REQUIRE Ctx.Redeemer IN Ctx.Signers` (key view: the redeemer as a
+  28-byte `PaymentKeyHash`). An integer or constructor redeemer faults
+  fail-closed at runtime, as on the older routes.
+- `Ctx.Script.Ref.Id` is a `TxId` (the 32-byte spent-output transaction
+  id), not a key: `IN Ctx.Signers` and `= PaymentKeyHash(...)` on it are
+  located type errors. The older narrowing route keeps comparing `REF.ID`
+  raw bytes.
+- `Ctx.Script.Policy` is the minting `PaymentKeyHash` (MINTING only);
+  `Ctx.Script.Ref` bare is a namespace, not a value.
+
+Refused positions (all located, `check` and `compile` agree): `DIM K AS
+PaymentKeyHash = Ctx.Redeemer`, arithmetic or equality on the bare
+redeemer, `TRANSACTION_SIGNED_BY(Ctx.Redeemer)`, and any of the views
+inside `WITH`/`MATCH` blocks (hoist the read to a plain `REQUIRE`).
 
 ### Retired `PROGRAM` surface
 

@@ -581,17 +581,17 @@ type stop =
 let unexpected_structural (token : Syntax.token) =
   { code = malformed; message = "unexpected block terminator"; span = token.span }
 
-(** Lane 50 (A2, W1): an unreachable statement inside an IF/ELSE arm usually
-    means the arm was never closed — the missing END IF (and the mandatory
-    ELSE on this route) reads as dead code after the arm's terminal. The
-    generic message names the symptom; in an IF arm it must name the likely
-    missing terminator too. All other stops keep the generic message. *)
+(** Lane 50 (A2, W1): an unreachable statement inside an IF arm usually
+    means the arm was never closed — the missing END IF reads as dead code
+    after the arm's terminal. The generic message names the symptom; in an
+    IF arm it must name the likely missing terminator too. All other stops
+    keep the generic message. *)
 let unreachable_after_terminal stop span =
   match stop with
   | Stop_else ->
       error_at span unreachable_statement
         "unreachable statement after terminal in IF arm; the IF block may be \
-         missing ELSE ... END IF before this statement"
+         missing END IF before this statement"
   | Stop_if_or_else ->
       error_at span unreachable_statement
         "unreachable statement after terminal in ELSE arm; the block may be \
@@ -716,11 +716,35 @@ and parse_if lines index : (statement * int, error) result =
            if else_index >= Array.length lines then
              error_at (eof_span (filename_of_lines (Array.to_list lines))
                          (Array.to_list lines)) malformed
-               "IF requires ELSE and END IF"
+               "IF requires END IF"
+           else if is_end_if (line_tokens lines.(else_index)) then
+             (* LD-A4 (lane 89): ELSE is optional; END IF stays mandatory.
+                An omitted ELSE is an empty else arm — execution continues
+                after END IF (block_terminal [] is false). *)
+             if then_items = [] then
+               error_at if_token.span malformed
+                 "IF THEN requires a non-empty block"
+             else
+               (match block_of_items ~fallback:if_token.span then_items with
+                | Error error -> Error error
+                | Ok then_block ->
+                    let end_tokens = line_tokens lines.(else_index) in
+                    let end_token =
+                      match last_token end_tokens with
+                      | Some token -> token
+                      | None -> if_token
+                    in
+                    let else_block =
+                      { items = []; span = then_block.span }
+                    in
+                    Ok
+                      (({ leading = []; trailing = None; node = If (condition, then_block, else_block);
+                         span = span_of_tokens if_token end_token } : statement),
+                       else_index + 1))
            else if not (is_else (line_tokens lines.(else_index))) then
              error_at
                (first_token_span (line_tokens lines.(else_index)))
-               malformed "IF requires ELSE before END IF"
+               malformed "IF requires END IF (ELSE is optional)"
            else
              (match parse_block lines (else_index + 1) Stop_if_or_else with
               | Error error -> Error error

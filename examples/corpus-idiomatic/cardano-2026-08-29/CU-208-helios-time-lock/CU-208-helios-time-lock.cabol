@@ -134,7 +134,7 @@
                CALL "tx-valid-from" RETURNING WS-FENCE-START
                IF WS-FENCE-START IS GREATER THAN
                        LOCK-UNTIL OF TIME-LOCK-DATUM
-      *        Beneficiary path: fence passed.
+      *>        Beneficiary path: fence passed.
                    VALIDATE SIGNATURE OF BENEFICIARY OF TIME-LOCK-DATUM
                        USING TX-INFO OF SCRIPT-CONTEXT
                ELSE

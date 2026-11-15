@@ -59,10 +59,12 @@ let definition_count path name =
    header). *)
 let size_budget = 1400
 
-(** +: one compile per sub-surface still routes through the facade names —
-    legacy residual-SC legs, the record route and the narrowing route
-    (fixtures reuse the shapes pinned by test_ox_b05_cps_spans,
-    test_a4k_scriptcontext_record and test_a4l_narrowing). *)
+(** PARITY GAP (lane 89 r2): one compile per sub-surface still routes
+    through the facade names — legacy residual-SC legs, the record route
+    and the narrowing route (fixtures reuse the shapes pinned by
+    test_ox_b05_cps_spans, test_a4k_scriptcontext_record and
+    test_a4l_narrowing). The legs key discipline (FAM-2 bare-label
+    refusal) lands here with item B4. *)
 let test_facade_routes_every_sub_surface _ =
   let assert_artifacts ~route = function
     | Some out when out.Compile.artifacts <> None -> ()
@@ -74,9 +76,12 @@ let test_facade_routes_every_sub_surface _ =
          ^ ")")
     | None -> assert_failure (route ^ " route: try_compile returned None")
   in
-  (* Legacy residual-SC legs route. *)
+  (* Legacy residual-SC legs route (lane 89 B4, FAM-2: exact 56-hex
+     key; the "ab" hex decodes to 28 0xab bytes). *)
   assert_artifacts ~route:"legs"
-    (Residual_sc_surface.try_compile "REQUIRE HAS_SIGNER beneficiary\nACCEPT\n");
+    (Residual_sc_surface.try_compile
+       (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
+          (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b'))));
   (* Record route (PLUTUS / PURPOSE / DATUM TYPE / CONTEXT / REDEEMER). *)
   let record_src =
     "PLUTUS V3\n\
