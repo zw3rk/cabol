@@ -724,15 +724,21 @@ let test_sum_output_asset _ =
     Reject
 
 let test_sum_set_semantics _ =
-  (* Two identical rows contribute once: the total is 5, not 10. *)
-  sum_case "twin rows count once" twin_world
+  (* Lane 94 r7 ("Every output counts", supersedes the collapse): two
+     byte-identical rows contribute twice — the total is 10, not 5. *)
+  sum_case "twin rows count twice" twin_world
     (Printf.sprintf
        "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 5" alice_hex
        cs_a_hex tn_x_hex)
     Accept;
+  sum_case "twin rows total exact" twin_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 10, Total <= 10"
+       alice_hex cs_a_hex tn_x_hex)
+    Accept;
   sum_case "twin rows total no more" twin_world
     (Printf.sprintf
-       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 6" alice_hex
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 11" alice_hex
        cs_a_hex tn_x_hex)
     Reject
 
