@@ -1129,25 +1129,39 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    their route's own lowering).
 6. Residual parameterized no-CONTEXT SPENDING check-pass /
    compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
-   BASE, verdict-identical on BASE and r3 HEAD — the B1 ownership gate
-   deliberately does not close them, so the check-and-evaluate pins
-   below keep working): `PARAMETER X AS Integer` + `REQUIRE X > 1` +
-   `ACCEPT`; + `LET Y = X` + `REQUIRE Y > 1`; + `REQUIRE X = 1` +
-   `REJECT`; `PARAMETER K AS PaymentKeyHash` + two
-   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1 `probe/head/v-*.abas`,
-   all BASE-identical); `lode/critical-review/.../adabasic_demoA.abas`
-   (`IF`/`ELSE` over an enum parameter); the `test_a2_properties`
-   parser fixture `test/adabasic/fixtures/structured_property_gate.abas`
-   (check-accept pinned); the membership `structured_let_if` family
-   (`LET`/`IF` `IN`; check-accept and `Basic_eval` verdicts pinned by
-   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
-   `test_structured_let_if_else_reject`). Each is check 0 while bare
-   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement.
-   A catch-all check refusal was tried and reverted: it flips those pins
-   (membership 3 failures) and removes evaluation coverage of live
-   `LET`/`IF` semantics. USAGE.md, `examples/adabasic/README.md` and
+   BASE — the B1 ownership gate deliberately does not close them, so
+   the check-and-evaluate pins below keep working). A catch-all check
+   refusal was tried and reverted: it flips those pins (membership 3
+   failures) and removes evaluation coverage of live `LET`/`IF`
+   semantics. USAGE.md, `examples/adabasic/README.md` and
    `lode/STATE.md` therefore scope the check==compile guarantee to the
-   factory-hint and row-5 shapes.
+   factory-hint, row-5 and (lane l98) legs-shaped bodies.
+   **CLOSED by lane l98 (Fable r3 N3, 2026-11-15):** bare `check` now
+   refuses every unowned legs-shaped body — REQUIRE legs only before a
+   terminal `ACCEPT`, except a lone `IN`-membership leg — with the
+   compile code/text at the first leg, under every validator name:
+   `PARAMETER X AS Integer` + `REQUIRE X > 1` + `ACCEPT`;
+   `PARAMETER K AS PaymentKeyHash` + two `TRANSACTION_SIGNED_BY(K)` +
+   `ACCEPT` (review-r1 `probe/head/v-*.abas` legs-shaped rows); the
+   FC03 triple-signer body; the FC01 Signers-TYPE body (Fable r3 review
+   N3: check-pass under non-catalog names, compile-refuse under every
+   name). Name-verdicts uniform and check==compile on all 18x8 q2
+   matrix cells (`T/l98-adabasic/probe/matrix.json`). The catalog-name
+   dependence is gone: the hint text still appears only where the
+   envelope admits a catalog name, exactly as `compile` emits it.
+   **Still open (all check 0 while bare compile refuses
+   `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
+   with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
+   `REQUIRE Y > 1`; `lode/critical-review/.../adabasic_demoA.abas`
+   `IF`/`ELSE` over an enum parameter;
+   `test/adabasic/fixtures/structured_property_gate.abas`
+   check-accept pinned; the membership `structured_let_if` family with
+   check-accept and `Basic_eval` verdicts pinned by
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`); lone `IN`-membership legs
+   (pinned by `test_structured_eval_in` /
+   `test_max9_structured_does_not_die`); `REQUIRE`-only bodies with a
+   non-`ACCEPT` terminal (`REQUIRE X = 1` + `REJECT`).
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 

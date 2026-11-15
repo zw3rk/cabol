@@ -27,12 +27,16 @@ body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
 `Claim`/`Cancel`, vesting names) gets the contract-route hint
 (`ABAS-E2401` at the validator span naming the exact
 `adabasic contract compile --validator ...` command); any other
-unowned single-validator body gets `ABAS-E2401` at the first
-construct. Refusal is selected by body ownership, never by validator
-name: bodies a route owns — the FC05 `Claim`/`Cancel` structural
-plans, the FC01 `WITH` port, literal single-leg shapes,
-enrolled/boolean/`IF` bodies — check and compile on the bare route
-for every validator name. Bind policy at compile time through the
+unowned single-validator body made only of `REQUIRE` legs before a
+terminal `ACCEPT` (except a lone `IN`-membership leg) gets
+`ABAS-E2401` at the first leg. Refusal is selected by body ownership,
+never by validator name: bodies a route owns — the FC05
+`Claim`/`Cancel` structural plans, the FC01 `WITH` port, literal
+single-leg shapes, enrolled/boolean/`IF` bodies — check and compile
+on the bare route for every validator name; unowned legs-shaped
+bodies refuse under every name too (the hint text appears only where
+the envelope admits a catalog name, exactly as `compile` emits it).
+Bind policy at compile time through the
 enrolled route instead (the route the hint names):
 
 ```bash
@@ -43,10 +47,12 @@ dune exec -- adabasic contract compile \
 ```
 
 Bare `check` never passes a program `compile` refuses for the
-factory-hint and row-5 shapes: refusals carry the compile code, text
-and span (compile wraps them in `ABAS-LOWER` with command notes). The
-residual check-pass/compile-refuse splits outside those shapes are
-listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
+factory-hint, row-5 and legs-shaped bodies: refusals carry the compile
+code, text and span (compile wraps them in `ABAS-LOWER` with command
+notes). The residual check-pass/compile-refuse splits outside those
+shapes — bodies with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH`, lone
+`IN`-membership legs, and `REQUIRE`-only bodies with a non-`ACCEPT`
+terminal — are listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 ## CLI
 

@@ -1056,6 +1056,39 @@ let is_signed_by_requirement (statement : Core.statement) =
   | Core.Require { Core.node = Core.Transaction_signed_by _; _ } -> true
   | _ -> false
 
+(* Lane 98 (Fable r3 N3): legs-shaped bodies. A body made only of REQUIRE
+   legs before a terminal ACCEPT refuses in check exactly where bare
+   compile refuses it ([Adabasic_canonical_cli] structural
+   [unsupported_at]: the first body statement, ABAS-E2401) — under every
+   validator name, not just the catalog names the factory hint matches.
+   The single-leg IN-membership body keeps passing: it is the pinned
+   list-membership test spelling (test_structured_eval_in,
+   test_max9_structured_does_not_die), evaluated live by [Basic_eval].
+   Bodies with Bind/IF/FOR_EACH/WITH/MATCH stay a documented residual
+   split (DEBT-ABAS-LD-A2-RESIDUAL row 6), as do REQUIRE-only bodies
+   with a non-ACCEPT terminal. *)
+let is_require_statement (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require _ -> true
+  | _ -> false
+
+let is_signer_present_leg (statement : Core.statement) =
+  match statement.Core.node with
+  | Core.Require expression -> (
+      match (strip_parens expression).Core.node with
+      | Core.Signer_present _ -> true
+      | _ -> false)
+  | _ -> false
+
+let legs_shaped_refusal (body : Core.statement list) =
+  match List.rev body with
+  | { Core.node = Core.Accept; _ } :: requires ->
+      requires <> []
+      && List.for_all is_require_statement requires
+      && (List.length requires >= 2
+          || not (is_signer_present_leg (List.hd requires)))
+  | _ -> false
+
 let is_literal_int_equality_guard (statement : Core.statement) =
   match statement.Core.node with
   | Core.Require
@@ -1491,6 +1524,13 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                          when is_signed_by_requirement require
                               && is_literal_int_equality_guard guard ->
                            fail require.Core.span unlowered_body_message
+                       | first :: _ when legs_shaped_refusal inlined.Core.body ->
+                           (* Lane 98 (Fable r3 N3): unowned legs-shaped
+                              bodies refuse under every name (the catalog
+                              hint above already owns its names); the span
+                              is the first leg, where bare compile refuses
+                              them too, so check == compile holds. *)
+                           fail first.Core.span unlowered_body_message
                        | _ -> ()
                  else if
                    (not (structural_ok body))
