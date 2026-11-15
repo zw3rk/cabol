@@ -3551,7 +3551,7 @@ constant. Close by a controller ruling or a follow-up: alias the two
 unbound sides in the static substitution instead of bailing, or keep
 the refusal. No BASE-correct verdict changes on this program.
 
-### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold cost after the r7 no-dedup rewrite (open, suites pending)
+### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold cost after the r7 no-dedup rewrite (closed r7)
 
 Lane 94 r7 implements the 2026-11-14 USER DECISION "Every output counts"
 (ledger multiplicity family-wide): direct imported ledger walks
@@ -3587,7 +3587,10 @@ immediately before `paid2/2` breaks a two-level helper + comparison
 (2) main undercounts multi-asset sums with recurring rows (above). The
 382-row r5/r6 sweep scratch was lost in the 2026-11-14 reboot and is
 superseded by the differential; probes r2-r5 live on as in-tree cells.
-Close when the whole test/cardalog + test/family gates land.
+Closed r7: whole test/cardalog and test/family gates green on the final
+tree (dune runtest, both exit 0), on top of the focused suites (m4 17,
+distinct 118, m3 47, user_data 7, purpose 11, value_relations 24,
+locked_library 39).
 
 ### DEBT-CARDALOG-COUNT-MALFORMED-CREDENTIAL: stricter fail-closed shape (disclosed, not a defect)
 
