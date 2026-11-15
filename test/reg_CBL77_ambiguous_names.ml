@@ -1717,8 +1717,11 @@ let test_r3_88toplevel _ =
    datum still accepts (check_accept_cli below). *)
 (* Lane 95 r2 N2: datum-ignoring spending programs carry the
    list-case-first Maybe dispatch (was the tag-first dispatch);
-   the program is unchanged and still ACCEPTs (checked below). *)
-let r4_singleparent_golden = "7f376ca0e0191010bc6168433f6244d8"
+   the program is unchanged and still ACCEPTs (checked below).
+   Lane 95 r3 B1: the dispatch is the TLet-unit shape (was the
+   join-continuation shape); the program is unchanged and still
+   ACCEPTs (checked below). *)
+let r4_singleparent_golden = "c6aa6208dd3dd676ace69f2565a02e22"
 
 let test_r4_singleparent_term _ =
   let source, _ =
