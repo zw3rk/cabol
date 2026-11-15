@@ -113,6 +113,19 @@ let purpose_require (message : string) =
       true
   | _ -> false
 
+(** B3 (lane 90 r4): the unread-payload-node validations the purpose
+    narrows desugar to (the Maybe node under Spending, the currency
+    bytes under Minting). They are ruling-18 ledger-context checks, so
+    they drop under ledger-context off exactly like the adapter's own
+    decode steps — datum, redeemer, parameter and program checks stay. *)
+let ledger_payload_require (message : string) =
+  match message with
+  | "karda locked surface: spending datum is not a Maybe node"
+  | "karda locked surface: spending datum arity is not the Maybe arity"
+  | "karda locked surface: minting currency is not bytes" ->
+      true
+  | _ -> false
+
 (** A TxInfo field already headed by the arity walk, or a fresh extract. *)
 let with_tx_field ~(txinfo : C.var) ~(idx : int) (k : C.var -> C.term) : C.term
     =
@@ -169,7 +182,8 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LByteInt a
   | LSha256 a ->
       expr_tx_fields a acc
-  | LCast { csubject = a; _ } | LNominalField (a, _) -> expr_tx_fields a acc
+  | LCast { csubject = a; _ } | LNominalField (a, _) | LDataKind a ->
+      expr_tx_fields a acc
   | LBytesList (elems, _) ->
       List.fold_left (fun a e -> expr_tx_fields e a) acc elems
   | LByteSlice (a, b, c) ->
@@ -1919,6 +1933,21 @@ let rec emit_expr ~(path : string) ~(env : lenv)
           open_cell ~cell:d ~guard:true
             ~reject:"karda locked surface: constrTag expects a constructor"
             (fun o -> k o.o_tag))
+  | LDataKind subject ->
+      (* B3: the chooseData kind code (0 constr, 1 map, 2 list, 3 int,
+         4 bytes), as a raw integer for [LCmpInt]. The probe stays
+         wherever the enclosing (ledger-context-gated) require stays. *)
+      emit_as_data ~path ~env ~txinfo ~own_policy subject
+        ~k:(fun d ->
+          prim_k C.PChooseData
+            [ C.TVar d;
+              C.TValue (C.VInt 0);
+              C.TValue (C.VInt 1);
+              C.TValue (C.VInt 2);
+              C.TValue (C.VInt 3);
+              C.TValue (C.VInt 4);
+              C.TValue (C.VInt 5) ]
+            ~k)
   | LConstrFields subject ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
@@ -2099,7 +2128,7 @@ and emit_as_int ~(path : string) ~(env : lenv)
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
   | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
-  | LCount _ | LByteLen _ | LByteAt _ | LByteInt _ ->
+  | LCount _ | LDataKind _ | LByteLen _ | LByteAt _ | LByteInt _ ->
       (* the byte views' integer results materialize as RAW integers
          (R4BS re-base) *)
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
@@ -2589,12 +2618,20 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
       | None -> invalid_arg "locked_surface: policy without a Boolean result")
   | CRequire (message, cond, span, origin) :: rest ->
       (* A trusted purpose require is the declared-purpose test. Off, the
-         statement is not emitted. Every user require stays, whatever its
-         message. *)
+         statement is not emitted. The trusted payload requires are the
+         ruling-18 ledger-context checks: off, they are not emitted.
+         Every user require stays, whatever its message. *)
       if
         (not (purpose_on () && purpose_tag_on ()))
         && origin = Adapter_require
         && purpose_require message
+      then
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
+      else if
+        (not (ledger_on ()))
+        && origin = Adapter_require
+        && ledger_payload_require message
       then
         emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
           ~is_r2 rest final ~k_result

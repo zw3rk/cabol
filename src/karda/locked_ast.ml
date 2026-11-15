@@ -444,6 +444,9 @@ type lexpr =
   | LConstrTag of lexpr                 (* M4: constrTag[x] — the Constr tag *)
   | LConstrFields of lexpr              (* M4: constrFields[x] — the field list *)
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
+  | LDataKind of lexpr                  (* B3 (lane 90 r4): chooseData[x] —
+                                           the Data kind code (0 constr,
+                                           1 map, 2 list, 3 int, 4 bytes) *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
   | LField of lexpr * int               (* 3G: field[xs; n] — positional projection *)
   | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
@@ -545,7 +548,7 @@ let preferred_repr (e : lexpr) : repr =
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
   | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
-  | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ ->
+  | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ | LDataKind _ ->
       RInt
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
@@ -766,7 +769,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       expr_mentions_mint a || expr_mentions_mint b
   | LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity -> false
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
-  | LConstrTag a | LConstrFields a | LCount a | LFirst a ->
+  | LConstrTag a | LConstrFields a | LCount a | LFirst a | LDataKind a ->
       expr_mentions_mint a
   | LField (a, _) -> expr_mentions_mint a
   | LCast { csubject = a; _ } -> expr_mentions_mint a

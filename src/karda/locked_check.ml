@@ -44,7 +44,8 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
       else User
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
   | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
-  | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
+  | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LDataKind _ | LByteLen _
+  | LByteAt _
   | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
       User
   | LBytesList (elems, _) ->
@@ -1130,6 +1131,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         in
         prefix := CRequire (message, cond, span, origin) :: !prefix
       in
+      let require_adapter message cond =
+        (* B3 (lane 90 r4): the narrow desugars to the combinator's own
+           decode steps (see ECast), so its unread-payload validations
+           carry the adapter origin and drop under ledger-context off
+           (ruling 18); every user require stays. *)
+        prefix := CRequire (message, cond, span, Adapter_require) :: !prefix
+      in
       (* A declared datum type resolves exactly like a combinator's
          declared type (KRD-14); the fresh static it registers is inert. *)
       let nominal_of_ref mname tname mspan tspan =
@@ -1173,7 +1181,28 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           let _ = bind_cell out_lx out_ty in
           (* The Spending view mirrors the SpendingScript layout
              ([txOutRef; maybeDatum]), so `datum` projects the raw Maybe
-             at index 1; the output reference stays checked but unread. *)
+             at index 1; the output reference stays checked but unread.
+             B3: the unread Maybe node is still validated as on the older
+             route (ruling 18) — a well-formed Nothing passes (the
+             datum-less-spend rule; ignorers accept), a malformed node is
+             a named reject. *)
+          let datum_lx = LNominalField (cell_lx, 1) in
+          let datum_tag = LConstrTag datum_lx in
+          let datum_arity = LCount (LConstrFields datum_lx) in
+          let just_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 0)) in
+          let nothing_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 1)) in
+          require_adapter
+            "karda locked surface: spending datum is not a Maybe node"
+            (LOr (just_tag, nothing_tag));
+          require_adapter
+            "karda locked surface: spending datum arity is not the Maybe arity"
+            (LOr
+               ( LAnd
+                   ( just_tag,
+                     LCmpInt (IEq, datum_arity, LInt (Z.of_int 1)) ),
+                 LAnd
+                   ( nothing_tag,
+                     LCmpInt (IEq, datum_arity, LInt (Z.of_int 0)) ) ));
           let view =
             { nspelling = "Spending";
               ntag = 1;
@@ -1198,6 +1227,12 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           let minting = nominal_of_ref "PlutusV3" "MintingScript" pspan pspan in
           let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env minting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          (* B3: the unread currency node is still validated as on the
+             older route (ruling 18) — a non-bytes currency is a named
+             reject. *)
+          let currency_lx = LNominalField (cell_lx, 0) in
+          require_adapter "karda locked surface: minting currency is not bytes"
+            (LCmpInt (IEq, LDataKind currency_lx, LInt (Z.of_int 4)));
           let view =
             { nspelling = "Minting";
               ntag = 0;

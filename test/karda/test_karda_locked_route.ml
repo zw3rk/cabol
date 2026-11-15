@@ -2228,6 +2228,151 @@ let test_eval_rewarding_narrow_verdicts _ =
              b "not-constr" ]))
     [ arts; arts_o1 ]
 
+(** B3 (lane 90 r4): the unread payload node is validated as on the older
+    route (ruling 18 ledger-context class). A well-formed Nothing passes
+    (the datum-less-spend rule: ignorers accept); a malformed Maybe node
+    is a named reject. *)
+let spending_payload_ignorer_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"payload ignored\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let spending_maybe_ctx ~maybe () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 2000) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[ fb pkh_a ] ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag [ constr 0 [ b "in_tx"; i 0 ]; maybe ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+(** Ledger-context off drops the B3 payload validations (ruling 18):
+    the same malformed nodes the default route rejects are accepted, and
+    well-formed rows stay accepted. *)
+let compile_ledger_off ~label src =
+  let cli =
+    match
+      Cabol_common.Check_policy.(add_unchecked empty_cli "ledger-context")
+    with
+    | Ok cli -> cli
+    | Error message ->
+        assert_failure (label ^ ": unchecked class: " ^ message)
+  in
+  let policy = Cabol_common.Check_policy.(merge ~cli ~source:[]) in
+  let outcome =
+    Karda.Surface.with_check_policy policy (fun () ->
+        compile_auto ~path:(label ^ "-ledger-off.karda") src)
+  in
+  artifacts_of ~label:(label ^ "-ledger-off") outcome
+
+let test_eval_spending_narrow_payload_verdicts _ =
+  let label = "eval-spending-payload" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") spending_payload_ignorer_source)
+  in
+  let arts_o1 = compile_o1 ~label spending_payload_ignorer_source in
+  let arts_off = compile_ledger_off ~label spending_payload_ignorer_source in
+  let good_just = just (constr 0 [ b "datum-bytes" ]) in
+  let malformed =
+    [ constr 5 [ b "x" ];
+      constr 0 [ b "a"; b "b" ];
+      constr 1 [ b "a" ];
+      i 5;
+      b "raw" ]
+  in
+  List.iter
+    (fun arts ->
+      assert_accept ~label:(label ^ "-just-accept") arts
+        (spending_maybe_ctx ~maybe:good_just ());
+      assert_accept ~label:(label ^ "-nothing-accept") arts
+        (spending_maybe_ctx ~maybe:nothing ());
+      assert_reject ~label:(label ^ "-wrong-tag-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 5 [ b "x" ]) ());
+      assert_reject ~label:(label ^ "-just-arity-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 0 [ b "a"; b "b" ]) ());
+      assert_reject ~label:(label ^ "-nothing-arity-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 1 [ b "a" ]) ());
+      assert_reject ~label:(label ^ "-int-reject") arts
+        (spending_maybe_ctx ~maybe:(i 5) ());
+      assert_reject ~label:(label ^ "-bytes-reject") arts
+        (spending_maybe_ctx ~maybe:(b "raw") ()))
+    [ arts; arts_o1 ];
+  (* Ledger-context off: the payload validations are gone — every
+     malformed node accepts — while well-formed rows still accept. *)
+  assert_accept ~label:(label ^ "-off-just-accept") arts_off
+    (spending_maybe_ctx ~maybe:good_just ());
+  assert_accept ~label:(label ^ "-off-nothing-accept") arts_off
+    (spending_maybe_ctx ~maybe:nothing ());
+  List.iter
+    (fun maybe ->
+      assert_accept ~label:(label ^ "-off-malformed-accept") arts_off
+        (spending_maybe_ctx ~maybe ()))
+    malformed
+
+(** B3 (lane 90 r4): the unread Minting currency node is validated as on
+    the older route — a non-bytes currency is a named reject. *)
+let minting_payload_ignorer_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  require[\"payload ignored\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let minting_currency_ctx ~currency () =
+  let txinfo_data =
+    mint_txinfo ~inputs:[] ~mint:(U.Map [])
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; constr 0 []; constr 0 [ currency ] ]
+
+let test_eval_minting_narrow_payload_verdicts _ =
+  let label = "eval-minting-payload" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") minting_payload_ignorer_source)
+  in
+  let arts_o1 = compile_o1 ~label minting_payload_ignorer_source in
+  let arts_off = compile_ledger_off ~label minting_payload_ignorer_source in
+  List.iter
+    (fun arts ->
+      assert_accept ~label:(label ^ "-bytes-accept") arts
+        (minting_currency_ctx ~currency:(b "policy-bytes") ());
+      assert_reject ~label:(label ^ "-int-reject") arts
+        (minting_currency_ctx ~currency:(i 5) ());
+      assert_reject ~label:(label ^ "-constr-reject") arts
+        (minting_currency_ctx ~currency:(constr 0 []) ());
+      assert_reject ~label:(label ^ "-list-reject") arts
+        (minting_currency_ctx ~currency:(dlist []) ());
+      assert_reject ~label:(label ^ "-map-reject") arts
+        (minting_currency_ctx ~currency:(U.Map []) ()))
+    [ arts; arts_o1 ];
+  (* Ledger-context off: the currency check is gone — non-bytes accepts. *)
+  assert_accept ~label:(label ^ "-off-bytes-accept") arts_off
+    (minting_currency_ctx ~currency:(b "policy-bytes") ());
+  assert_accept ~label:(label ^ "-off-int-accept") arts_off
+    (minting_currency_ctx ~currency:(i 5) ())
+
 (* Extension G (lane 90 r2): positional subset projection field[cell;n].
    The cell must be raw data (an unwrapped datum cell; never the script
    info — R2 narrowing still gates purpose reads — and never a key list
@@ -2486,6 +2631,8 @@ let () =
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;
+             "spending-payload-verdicts" >:: test_eval_spending_narrow_payload_verdicts;
+             "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;

@@ -4,12 +4,12 @@
 /
 / Policy: no condition of its own. The Minting narrow keeps the
 / purpose gate (a non-Minting ScriptInfo rejects); every Minting
-/ context is accepted unconditionally. Verdict twin (base residual vs
+/ context with a well-formed currency node is accepted unconditionally.
+/ The narrow validates the unread currency node as on the older route
+/ (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): non-bytes currency nodes are a named
+/ reject, as on the retired residual. Verdict twin (base residual vs
 / locked rewrite, default and -O1): the full survey mutant space
-/ agrees except four ill-shaped currency-kind rows (non-bytes currency
-/ nodes no ledger produces), where the retired residual's named
-/ strictness gives way to the documented unconditional accept.
-/ Those four are listed, not narrowed: every ledger-shaped context
 / agrees verdict-for-verdict.
 imports:`PlutusV3;
 p:{[ctx]
