@@ -114,15 +114,43 @@ let purpose_require (message : string) =
   | _ -> false
 
 (** B3 (lane 90 r4): the unread-payload-node validations the purpose
-    narrows desugar to (the Maybe node under Spending, the currency
-    bytes under Minting). They are ruling-18 ledger-context checks, so
-    they drop under ledger-context off exactly like the adapter's own
+    narrows desugar to (the Maybe node and the outref shape under
+    Spending, the currency bytes under Minting, the credential under
+    Rewarding, the index and certificate/voter/procedure shapes under
+    the governance narrows). They are ruling-18 ledger-context checks,
+    so they drop under ledger-context off exactly like the adapter's own
     decode steps — datum, redeemer, parameter and program checks stay. *)
 let ledger_payload_require (message : string) =
   match message with
   | "karda locked surface: spending datum is not a Maybe node"
   | "karda locked surface: spending datum arity is not the Maybe arity"
-  | "karda locked surface: minting currency is not bytes" ->
+  | "karda locked surface: spending datum is not a constructor"
+  | "karda locked surface: spending script arity is not 2"
+  | "karda locked surface: spending outref is not a constructor"
+  | "karda locked surface: spending outref arity is not 2"
+  | "karda locked surface: spending outref index is not an integer"
+  | "karda locked surface: minting script arity is not 1"
+  | "karda locked surface: rewarding script arity is not 1"
+  | "karda locked surface: certifying script arity is not 2"
+  | "karda locked surface: voting script arity is not 1"
+  | "karda locked surface: proposing script arity is not 2"
+  | "karda locked surface: minting currency is not bytes"
+  | "karda locked surface: rewarding credential is not a constructor"
+  | "karda locked surface: rewarding credential arity is not 1"
+  | "karda locked surface: rewarding credential key is not bytes"
+  | "karda locked surface: certifying index is not an integer"
+  | "karda locked surface: certifying certificate is not a constructor"
+  | "karda locked surface: voting voter is not a constructor"
+  | "karda locked surface: proposing index is not an integer"
+  | "karda locked surface: proposing procedure is not a constructor"
+  | "karda locked surface: proposing procedure has an unexpected tag"
+  | "karda locked surface: proposing procedure arity is not 3"
+  | "karda locked surface: proposing deposit is not an integer"
+  | "karda locked surface: proposing credential is not a constructor"
+  | "karda locked surface: proposing credential arity is not 1"
+  | "karda locked surface: proposing credential key is not bytes"
+  | "karda locked surface: proposing action is not a constructor"
+  | "karda locked surface: proposing action has an unexpected tag" ->
       true
   | _ -> false
 

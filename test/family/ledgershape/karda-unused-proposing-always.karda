@@ -4,13 +4,17 @@
 /
 / Policy: no condition of its own. The Proposing narrow keeps the
 / purpose gate (a non-Proposing ScriptInfo rejects); every Proposing
-/ context is accepted unconditionally. The procedure cell stays raw
-/ Data — the retired route never constrained it. Verdict twin (base
-/ residual vs locked rewrite, default and -O1): the full survey mutant space (68 rows)
-/ agrees except 22 ill-shaped procedure-subject rows (wrong kinds, tags and arities under the procedure cell —
-/ no ledger emits them), where the retired residual's incidental subject strictness gives way to the
-/ documented unconditional accept. Those 22 are listed, not narrowed: every ledger-shaped context
-/ agrees verdict-for-verdict (valid, all envelope rows, cross-purpose rows).
+/ context with a well-formed procedure cell is accepted unconditionally.
+/ The narrow validates the unread subject cells as on the older route
+/ (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 2; the
+/ index is an integer; the procedure is Constr tag 0 with exact arity 3
+/ (integer deposit, Constr exact-arity-1 credential with a bytes key
+/ hash of any tag, Constr tag-6 action of any arity); deeper action
+/ fields stay raw. Verdict twin (base residual vs locked rewrite,
+/ default and -O1): verdicts agree on every survey row; rejection kinds
+/ agree at -O1 and on every default row but the 12 envelope-kind rows,
+/ which are named at -O1 and fault at default (D2).
 imports:`PlutusV3;
 p:{[ctx]
   c: Proposing $ ctx`scriptInfo;

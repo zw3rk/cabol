@@ -1198,25 +1198,40 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              shape, and the spent-output-reference shape. *)
           require "Not a spending script"
             (LCmpInt (IEq, LInt (Z.of_int 1), LConstrTag slx));
-          let spending = nominal_of_ref "PlutusV3" "SpendingScript" pspan pspan in
-          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env spending slx in
-          let (cell_lx, _) = bind_cell cast_lx cast_ty in
-          let txoutref = nominal_of_ref "PlutusV3" "TxOutRef" pspan pspan in
-          let (out_lx, out_ty) =
-            cast_cells ~scope ~stack ~env txoutref
-              (LNominalField (cell_lx, 0))
-          in
-          let _ = bind_cell out_lx out_ty in
-          (* The Spending view mirrors the SpendingScript layout
-             ([txOutRef; maybeDatum]), so `datum` projects the raw Maybe
-             at index 1; the output reference stays checked but unread.
-             B3: the unread Maybe node is still validated as on the older
+          (* B3: the unread Maybe node is validated as on the older
              route (ruling 18) — a well-formed Nothing passes (the
              datum-less-spend rule; ignorers accept), a malformed node is
-             a named reject. *)
-          let datum_lx = LNominalField (cell_lx, 1) in
-          let datum_tag = LConstrTag datum_lx in
-          let datum_arity = LCount (LConstrFields datum_lx) in
+             a named reject. The checks read the raw field BEFORE the
+             shape cast, whose walk faults bare on a wrong-kind node;
+             the adapter requires drop under --unchecked=ledger-context
+             like the adapter's own decode steps. *)
+          (* Lane 90 r4: the spent-output reference is validated the same
+             way — Constr kind, integer index — as the older route's
+             TxOutRef walk (field 0's bytes stay proved by the TxOutRef
+             cast below). The kind-first requires guard the tag
+             and field reads, which fault bare on a non-Constr node. *)
+          require_adapter
+            "karda locked surface: spending script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          let raw_outref = LField (slx, 0) in
+          require_adapter
+            "karda locked surface: spending outref is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_outref, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: spending outref arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_outref), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: spending outref index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_outref, 1)), LInt (Z.of_int 3)));
+          let raw_datum = LField (slx, 1) in
+          require_adapter
+            "karda locked surface: spending datum is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_datum, LInt (Z.of_int 0)));
+          let datum_tag = LConstrTag raw_datum in
+          let datum_arity = LCount (LConstrFields raw_datum) in
           let just_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 0)) in
           let nothing_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 1)) in
           require_adapter
@@ -1231,6 +1246,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  LAnd
                    ( nothing_tag,
                      LCmpInt (IEq, datum_arity, LInt (Z.of_int 0)) ) ));
+          let spending = nominal_of_ref "PlutusV3" "SpendingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env spending slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let txoutref = nominal_of_ref "PlutusV3" "TxOutRef" pspan pspan in
+          let (out_lx, out_ty) =
+            cast_cells ~scope ~stack ~env txoutref
+              (LNominalField (cell_lx, 0))
+          in
+          let _ = bind_cell out_lx out_ty in
+          (* The Spending view mirrors the SpendingScript layout
+             ([txOutRef; maybeDatum]), so `datum` projects the raw Maybe
+             at index 1; the output reference stays checked but unread. *)
           let view =
             { nspelling = "Spending";
               ntag = 1;
@@ -1252,15 +1279,19 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     $ ctx`script); this cell is %s" (ty_name other)));
           require "Not a minting script"
             (LCmpInt (IEq, LInt (Z.of_int 0), LConstrTag slx));
+          require_adapter
+            "karda locked surface: minting script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          (* B3: the unread currency node is validated as on the older
+             route (ruling 18) — a non-bytes currency is a named reject.
+             The check reads the raw field BEFORE the shape cast. *)
+          let raw_currency = LField (slx, 0) in
+          require_adapter "karda locked surface: minting currency is not bytes"
+            (LCmpInt (IEq, LDataKind raw_currency, LInt (Z.of_int 4)));
           let minting = nominal_of_ref "PlutusV3" "MintingScript" pspan pspan in
           let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env minting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
-          (* B3: the unread currency node is still validated as on the
-             older route (ruling 18) — a non-bytes currency is a named
-             reject. *)
-          let currency_lx = LNominalField (cell_lx, 0) in
-          require_adapter "karda locked surface: minting currency is not bytes"
-            (LCmpInt (IEq, LDataKind currency_lx, LInt (Z.of_int 4)));
           let view =
             { nspelling = "Minting";
               ntag = 0;
@@ -1271,10 +1302,12 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastCertifying pspan -> (
           (* Extension H: the Certifying narrow mirrors the
              certifyingValidator adapter: the purpose tag and the
-             CertifyingScript shape (tag 3, exact arity 2). Both subject
-             fields stay raw data — the certificate is user-chosen Data
-             the old route never constrained, so the narrow is a pure
-             purpose gate exactly like the retired `purpose:` header. *)
+             CertifyingScript shape (tag 3, exact arity 2). Lane 90 r4:
+             the subject fields are validated as on the older route
+             (ruling 18 ledger-context class) — the index is an integer,
+             the certificate a constructor of any tag and arity; deeper
+             certificate fields stay raw, as on the older route. The
+             adapter requires drop under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1284,6 +1317,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     $ ctx`script); this cell is %s" (ty_name other)));
           require "Not a certifying script"
             (LCmpInt (IEq, LInt (Z.of_int 3), LConstrTag slx));
+          require_adapter
+            "karda locked surface: certifying script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: certifying index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 3)));
+          require_adapter
+            "karda locked surface: certifying certificate is not a constructor"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 1)), LInt (Z.of_int 0)));
           let certifying =
             nominal_of_ref "PlutusV3" "CertifyingScript" pspan pspan
           in
@@ -1301,9 +1346,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastVoting pspan -> (
           (* Extension H: the Voting narrow mirrors the votingValidator
              adapter: the purpose tag and the VotingScript shape (tag 4,
-             exact arity 1). The voter stays raw data — user-chosen Data
-             the old route never constrained, so the narrow is a pure
-             purpose gate exactly like the retired `purpose:` header. *)
+             exact arity 1). Lane 90 r4: the voter is validated as on the
+             older route (ruling 18 ledger-context class) — a constructor
+             of any tag and arity; deeper voter fields stay raw, as on the
+             older route. The adapter requires drop under
+             --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1313,6 +1360,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     $ ctx`script); this cell is %s" (ty_name other)));
           require "Not a voting script"
             (LCmpInt (IEq, LInt (Z.of_int 4), LConstrTag slx));
+          require_adapter
+            "karda locked surface: voting script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          require_adapter
+            "karda locked surface: voting voter is not a constructor"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 0)));
           let voting = nominal_of_ref "PlutusV3" "VotingScript" pspan pspan in
           let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env voting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
@@ -1326,10 +1381,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastProposing pspan -> (
           (* Extension H: the Proposing narrow mirrors the proposingValidator
              adapter: the purpose tag and the ProposingScript shape (tag 5,
-             exact arity 2). Both subject fields stay raw data — the
-             procedure is user-chosen Data the old route never
-             constrained, so the narrow is a pure purpose gate exactly
-             like the retired `purpose:` header. *)
+             exact arity 2). Lane 90 r4: the procedure is validated as on
+             the older route (ruling 18 ledger-context class) — Constr
+             tag 0 with exact arity 3, an integer deposit, a Constr
+             credential of exact arity 1 with a bytes key hash, and a
+             Constr action of tag 6 (any credential tag, any action
+             arity); deeper action fields stay raw, as on the older
+             route. The adapter requires drop under
+             --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1339,6 +1398,48 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     $ ctx`script); this cell is %s" (ty_name other)));
           require "Not a proposing script"
             (LCmpInt (IEq, LInt (Z.of_int 5), LConstrTag slx));
+          require_adapter
+            "karda locked surface: proposing script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: proposing index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 3)));
+          let raw_proc = LField (slx, 1) in
+          require_adapter
+            "karda locked surface: proposing procedure is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_proc, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing procedure has an unexpected tag"
+            (LCmpInt (IEq, LConstrTag raw_proc, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing procedure arity is not 3"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_proc), LInt (Z.of_int 3)));
+          require_adapter
+            "karda locked surface: proposing deposit is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_proc, 0)), LInt (Z.of_int 3)));
+          let raw_cred = LField (raw_proc, 1) in
+          require_adapter
+            "karda locked surface: proposing credential is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing credential arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_cred), LInt (Z.of_int 1)));
+          require_adapter
+            "karda locked surface: proposing credential key is not bytes"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_cred, 0)), LInt (Z.of_int 4)));
+          let raw_action = LField (raw_proc, 2) in
+          require_adapter
+            "karda locked surface: proposing action is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_action, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing action has an unexpected tag"
+            (LCmpInt (IEq, LConstrTag raw_action, LInt (Z.of_int 6)));
           let proposing =
             nominal_of_ref "PlutusV3" "ProposingScript" pspan pspan
           in
@@ -1356,12 +1457,12 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | CastRewarding pspan -> (
           (* Extension I (lane 90 r4, relay B1): the Rewarding narrow
              mirrors the rewardingValidator adapter: the purpose tag and
-             the RewardingScript shape (tag 2, exact arity 1). The
-             credential stays raw data — a ScriptCredential (tag 1) is
-             the only real-ledger shape the rewardingValidator credential
-             cast rejects while the retired route accepts, so the narrow
-             is a pure purpose gate exactly like the spending/minting and
-             governance narrows. *)
+             the RewardingScript shape (tag 2, exact arity 1). Lane 90 r4:
+             the credential is validated as on the older route (ruling 18
+             ledger-context class) — Constr kind, exact arity 1, bytes
+             key hash; the credential tag stays free (a ScriptCredential
+             (tag 1) still accepts), as on the older route. The adapter
+             requires drop under --unchecked=ledger-context. *)
           (match sty with
           | TScriptInfo -> ()
           | other ->
@@ -1371,6 +1472,22 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     $ ctx`script); this cell is %s" (ty_name other)));
           require "Not a rewarding script"
             (LCmpInt (IEq, LInt (Z.of_int 2), LConstrTag slx));
+          require_adapter
+            "karda locked surface: rewarding script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          let raw_cred = LField (slx, 0) in
+          require_adapter
+            "karda locked surface: rewarding credential is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: rewarding credential arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_cred), LInt (Z.of_int 1)));
+          require_adapter
+            "karda locked surface: rewarding credential key is not bytes"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_cred, 0)), LInt (Z.of_int 4)));
           let rewarding =
             nominal_of_ref "PlutusV3" "RewardingScript" pspan pspan
           in

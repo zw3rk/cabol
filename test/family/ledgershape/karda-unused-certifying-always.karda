@@ -4,13 +4,15 @@
 /
 / Policy: no condition of its own. The Certifying narrow keeps the
 / purpose gate (a non-Certifying ScriptInfo rejects); every Certifying
-/ context is accepted unconditionally. The certificate cell stays raw
-/ Data — the retired route never constrained it. Verdict twin (base
-/ residual vs locked rewrite, default and -O1): the full survey mutant space (64 rows)
-/ agrees except four ill-shaped TxCert-kind rows (Constr replaced by int/bytes/list/map — no ledger emits a
-/ non-Constr certificate), where the retired residual's incidental subject strictness gives way to the
-/ documented unconditional accept. Those four are listed, not narrowed: every ledger-shaped context
-/ agrees verdict-for-verdict (valid, all envelope rows, cross-purpose rows).
+/ context with a well-formed certificate cell is accepted
+/ unconditionally. The narrow validates the unread subject cells as on
+/ the older route (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 2; the
+/ index is an integer; the certificate is a constructor of any tag and
+/ arity (deeper certificate fields stay raw). Verdict twin (base residual
+/ vs locked rewrite, default and -O1): verdicts agree on every survey
+/ row; rejection kinds agree at -O1 and on every default row but the 12
+/ envelope-kind rows, which are named at -O1 and fault at default (D2).
 imports:`PlutusV3;
 p:{[ctx]
   c: Certifying $ ctx`scriptInfo;

@@ -2110,8 +2110,12 @@ let gov_ctx ~tag ~subject () =
 
 let test_eval_gov_narrow_verdicts _ =
   (* Extension H: each governance program accepts only its own purpose.
-     The subject cell stays raw — an exotic subject shape accepts —
-     while every other purpose, an unknown ScriptInfo tag, a short
+     The subject shape is validated as on the older route (ruling 18):
+     the index is an integer; the certificate/voter is a constructor of
+     any tag and arity; the procedure is Constr tag 0 with exact arity
+     3 (integer deposit, Constr arity-1 credential with a bytes key,
+     Constr tag-6 action of any arity); exotic-but-well-formed subjects
+     accept. Every other purpose, an unknown ScriptInfo tag, a short
      subject arity, and a non-Constr script info all reject. *)
   let compile_both ~label src =
     ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
@@ -2153,8 +2157,13 @@ let test_eval_gov_narrow_verdicts _ =
     ~subject:[ constr 0 [ b "voter-bytes" ] ]
     ~alt_subject:[ constr 7 [ i 1; b "exotic" ] ];
   check_program ~purpose:"Proposing" ~tag:5
-    ~subject:[ i 0; constr 0 [ i 0; b "procedure-bytes" ] ]
-    ~alt_subject:[ i 9; constr 7 [ i 1; b "exotic" ] ];
+    ~subject:
+      [ i 0; constr 0 [ i 0; constr 0 [ b "cred-bytes" ]; constr 6 [ i 1 ] ] ]
+    ~alt_subject:
+      [ i 9
+      ; constr 0
+          [ i 9; constr 9 [ b "exotic-key" ]; constr 6 [ i 1; b "exotic" ] ]
+      ];
   (* Cross-purpose rejection in every direction. *)
   let cert_ctx () =
     gov_ctx ~tag:3
@@ -2163,7 +2172,10 @@ let test_eval_gov_narrow_verdicts _ =
   in
   let vote_ctx () = gov_ctx ~tag:4 ~subject:[ constr 0 [ b "v" ] ] () in
   let prop_ctx () =
-    gov_ctx ~tag:5 ~subject:[ i 0; constr 0 [ i 0; b "p" ] ] ()
+    gov_ctx ~tag:5
+      ~subject:
+        [ i 0; constr 0 [ i 0; constr 0 [ b "p" ]; constr 6 [ i 2 ] ] ]
+      ()
   in
   let arts_cert, _ =
     compile_both ~label:"eval-gov-narrow-Certifying"
@@ -2184,12 +2196,87 @@ let test_eval_gov_narrow_verdicts _ =
   assert_reject ~label:"cross-prop-rejects-certifying" arts_prop (cert_ctx ());
   assert_reject ~label:"cross-prop-rejects-voting" arts_prop (vote_ctx ())
 
+(** Lane 90 r4: the governance subject shapes the older route rejects.
+    Each cell is a named reject at default and -O1 (the survey pairs
+    prove the full mutant space verdict-for-verdict). *)
+let test_eval_gov_narrow_subject_shapes _ =
+  let compile_both ~label src =
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let arts_cert, arts_cert_o1 =
+    compile_both ~label:"eval-gov-shape-Certifying"
+      (gov_narrow_source ~purpose:"Certifying")
+  in
+  let arts_vote, arts_vote_o1 =
+    compile_both ~label:"eval-gov-shape-Voting"
+      (gov_narrow_source ~purpose:"Voting")
+  in
+  let arts_prop, arts_prop_o1 =
+    compile_both ~label:"eval-gov-shape-Proposing"
+      (gov_narrow_source ~purpose:"Proposing")
+  in
+  let well_cred = constr 0 [ b "cred-bytes" ] in
+  let well_action = constr 6 [ i 1 ] in
+  let well_proc = constr 0 [ i 0; well_cred; well_action ] in
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"cert-index-bytes-reject" arts
+        (gov_ctx ~tag:3
+           ~subject:[ b "not-an-int"; constr 0 [ b "c" ] ]
+           ());
+      assert_reject ~label:"cert-cert-int-reject" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; i 1 ] ()))
+    [ arts_cert; arts_cert_o1 ];
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"vote-voter-int-reject" arts
+        (gov_ctx ~tag:4 ~subject:[ i 1 ] ()))
+    [ arts_vote; arts_vote_o1 ];
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"prop-index-bytes-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ b "not-an-int"; well_proc ] ());
+      assert_reject ~label:"prop-proc-int-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; i 1 ] ());
+      assert_reject ~label:"prop-proc-tag-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 1 [ i 0; well_cred; well_action ] ]
+           ());
+      assert_reject ~label:"prop-proc-arity-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; constr 0 [ i 0; well_cred ] ] ());
+      assert_reject ~label:"prop-deposit-bytes-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ b "no-deposit"; well_cred; well_action ] ]
+           ());
+      assert_reject ~label:"prop-cred-arity-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0
+             ; constr 0
+                 [ i 0; constr 0 [ b "a"; b "b" ]; well_action ]
+             ]
+           ());
+      assert_reject ~label:"prop-cred-intkey-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; constr 3 [ i 9 ]; well_action ] ]
+           ());
+      assert_reject ~label:"prop-action-tag-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 7 [ i 1 ] ] ]
+           ());
+      assert_accept ~label:"prop-wellformed-accept" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; well_proc ] ()))
+    [ arts_prop; arts_prop_o1 ]
+
 (** Extension I (lane 90 r4, relay B1): the Rewarding narrow. Tag 2 plus
-    the RewardingScript shape, credential raw — both ledger credential
-    shapes accept (the Constr-0 PubKeyCredential and the Constr-1
-    ScriptCredential the rewardingValidator credential cast rejected);
-    every other purpose, an unknown tag, a short subject arity, and a
-    non-Constr script info reject. *)
+    the RewardingScript shape, and the credential validated as on the
+    older route (ruling 18): Constr kind, exact arity 1, bytes key hash,
+    any credential tag — both ledger credential shapes accept (the
+    Constr-0 PubKeyCredential and the Constr-1 ScriptCredential the
+    rewardingValidator credential cast rejected); every other purpose,
+    an unknown tag, a short subject arity, a non-singular or non-bytes
+    credential, and a non-Constr script info reject. *)
 let rewarding_narrow_source =
   String.concat "\n"
     [ "/ provenance header, one slash per line.";
@@ -2234,7 +2321,11 @@ let test_eval_rewarding_narrow_verdicts _ =
       assert_accept ~label:(label ^ "-script-accept") arts
         (gov_ctx ~tag:2 ~subject:[ script_cred ] ());
       assert_accept ~label:(label ^ "-subject-shape-free") arts
-        (gov_ctx ~tag:2 ~subject:[ constr 7 [ i 1; b "exotic" ] ] ());
+        (gov_ctx ~tag:2 ~subject:[ constr 7 [ b "exotic-key" ] ] ());
+      assert_reject ~label:(label ^ "-cred-arity-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 0 [ b "a"; b "b" ] ] ());
+      assert_reject ~label:(label ^ "-cred-intkey-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 0 [ i 9 ] ] ());
       assert_reject ~label:(label ^ "-spending-reject") arts
         (gov_ctx ~tag:1
            ~subject:[ constr 0 [ b "x"; i 0 ]; nothing ]
@@ -2699,6 +2790,7 @@ let () =
              "field-list-verdicts" >:: test_eval_field_list_verdicts;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
+             "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
              "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;
              "spending-payload-verdicts" >:: test_eval_spending_narrow_payload_verdicts;
              "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
