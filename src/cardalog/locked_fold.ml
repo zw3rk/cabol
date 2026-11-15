@@ -81,9 +81,12 @@
    tx_output) dedup per output, not per asset row: a ledger Value map
    has unique keys at both levels, so within one output every
    (currency, token) row is distinct. The fold walks the outputs once,
-   keeps a set of output identities (the blake2b_256 digest of the
-   serialised output, so later compares are 32 bytes), and counts/sums
-   each new output's inner rows with a self-contained marker fold.
+   keeps a set of output identities (the raw output Data: the
+   serialiseData + blake2b_256 digest variant measured worse at every
+   fee-table scale and every multi-asset scale, and the digest is the
+   one builtin the in-tree reference evaluator cannot run, so the raw
+   identity keeps both evaluators exact), and counts/sums each new
+   output's inner rows with a self-contained marker fold.
    tx_mint is one canonical map (its rows are distinct by
    construction: pure marker, no dedup) and tx_signer keeps its 28-byte
    key dedup. Ledger map rows key by the key alone (unique by
@@ -666,10 +669,10 @@ let encode_seen_key scope (span : Builder.span) rep term k =
 (* Membership scan with the key as a loop parameter (F9): [key_term] is
    evaluated once at the call site (strict application) and the loop body
    only references the [key] parameter. A free-variable key would let the
-   UPLC inliner substitute an expensive per-row identity (serialise +
-   blake2b) at its use inside the loop, re-evaluating it per comparison
-   (quadratic). As an application argument to a non-lambda head the key
-   computation cannot be pulled inside. *)
+   UPLC inliner substitute the per-row identity at its use inside the
+   loop, re-evaluating it per comparison (quadratic). As an application
+   argument to a non-lambda head the key computation cannot be pulled
+   inside. *)
 let skip_seen_key_lifted scope (span : Builder.span) key_term seen_in ~skip
     ~count =
   let loop = fresh scope "seen_loop" in
@@ -1560,14 +1563,16 @@ and walk_dedup_list scope (span : Builder.span) list_data ~set ~total row =
   in
   with_prim scope span C.PUnListData [ list_data ] start
 
-(* One output's dedup identity (F9 direction (2)): the blake2b_256
-   digest of its serialised Data, so later compares are 32 bytes. The
-   raw output Data was measured too; the digest wins on fee past a
-   handful of rows (lane notes). *)
-and output_identity scope (span : Builder.span) element k =
-  with_prim scope span C.PSerialiseData [ element ] (fun bytes ->
-      with_prim scope span C.PBlake2b_256 [ bytes ] (fun digest ->
-          with_prim scope span C.PBData [ digest ] k))
+(* One output's dedup identity (F9 direction (2), lane 94 r6
+   measure-first): the raw output Data. The serialiseData +
+   blake2b_256 digest variant was measured too: it wins only at 32-64
+   plain outputs (-13% at plain64) and loses at every fee-table scale,
+   at 16 outputs (-32% plain, -34% multi) and at every multi-asset
+   scale; it is also the one builtin the in-tree reference evaluator
+   cannot run (lane 94 r6: Eval_reference reports serialiseData
+   Unsupported, which fails the EP-F1 m4 count pins). The raw identity
+   keeps both evaluators exact with no new builtins. *)
+and output_identity _scope (_span : Builder.span) element k = k element
 
 (* Marker count over one output's row goals: the inner rows are
    distinct by ledger construction, so the fold threads an integer
