@@ -48,10 +48,34 @@ Product examples use `uses PlutusV3`, `plutus v3`,
 `params ctx: PlutusV3.ScriptContext`, one `const`/`type`/`var` section
 set, and checked `as` casts. Key hashes are declared 28-byte values via
 the `PaymentKeyHash('hex')` constructor (FAM-2); bare labels and plain
-strings are refused in key slots. Datum records admit `PaymentKeyHash`
-and `PosixTime` fields. The only policy calls are `SignedBy` and
-`StartsAtOrAfter` (closed bound). There is **no** `--language-version`
-flag — locked is the only CLI path.
+strings are refused in key slots with located `[PASC-P5-E005]`. Datum
+records admit `PaymentKeyHash` and `PosixTime` fields. There is **no**
+`--language-version` flag — locked is the only CLI path.
+
+## Locked capabilities 1–12
+
+(EP-PASCARD FAM-1; every cell through the pinned `pluc`.)
+
+| # | Capability | Policy call / construct |
+|---|------------|-------------------------|
+| 1, 12 | Redeemer `case` dispatch (constr and integer tags) | `case ctx.Redeemer of …` |
+| 2 | Bytes equality | byte-string `=` operands |
+| 3 | Value views | `ValuePaidToAtLeast(ctx.TxInfo, key, min)` |
+| 4 | Mint views | `MintsExactlyOne(ctx.TxInfo)`, `AuthoritySpent(ctx.TxInfo, txid, index)` |
+| 5 | Redeemer sha256 | `Sha256(ctx.TxInfo, digest)` |
+| 6 | Open-bound time | `StartsAtOrAfter(ctx.TxInfo, deadline)`, `SignedBy(ctx.TxInfo, key)` |
+| 7 | Integer datum reads + comparisons | `Int` datum fields, comparison operands |
+| 8 | `OutputDatum` continuation reads | datum reads off outputs |
+| 9 | Reward credential | `RewardCredIs(ctx.ScriptInfo, key)` — payload bytes only |
+| 10 | Redeemer-field reads | typed `ctx.Redeemer` field projections |
+| 11a | Raw `Bytes` datum fields | `Bytes` datum fields as operands |
+| 11b | Explicit-preimage sha256 | `Sha256Of(ctx.TxInfo, preimage, digest)` |
+
+Boolean connectives compose legs (`and`/`or`/`not`/`if`-`then`-`else`):
+a false leg runs the other branch, while malformed shapes, overflow and
+duplicate mint/authority entries stay located rejects. A locked program
+without a cast is R2 (any purpose); the flat older-route form defaults
+to spending.
 
 ## Product examples
 

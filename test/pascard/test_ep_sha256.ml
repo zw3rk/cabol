@@ -214,11 +214,15 @@ begin
   accept
 end.|} secret_hex
 
-(* Older-route twin: the verbatim gen6-style general sha256 leg. *)
+(* Older-route twin: the verbatim gen6-style general sha256 leg, with
+   the spending purpose explicit (flat older-route programs default to
+   spending; the locked battery programs cast SpendingScript, so the
+   pair is purpose-faithful). *)
 let twin_literal_src =
   Printf.sprintf
     {|program AnyLock;
 params Context
+purpose spending
 begin
   require Context.Redeemer.Sha256("%s");
   accept

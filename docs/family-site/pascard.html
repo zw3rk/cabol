@@ -53,7 +53,9 @@
     <ul class="fact-list">
       <li>✅ locked <code>ep_*</code> surface · <code>uses PlutusV3</code> + checked <code>as</code> casts · require chains</li>
       <li>✅ <code>PaymentKeyHash('hex')</code> key constructor · single const/type/var section sets · subranges</li>
-      <li>✅ two policy calls (<code>SignedBy</code>, <code>StartsAtOrAfter</code>) · datum records by checked cast</li>
+      <li>✅ twelve locked capabilities: redeemer <code>case</code> dispatch · bytes equality · <code>ValuePaidToAtLeast</code> · mint views (<code>MintsExactlyOne</code>, <code>AuthoritySpent</code>) · redeemer <code>Sha256</code> · <code>StartsAtOrAfter</code>/<code>SignedBy</code> · integer datum reads · <code>OutputDatum</code> reads · <code>RewardCredIs</code> (payload bytes only) · redeemer-field reads · raw <code>Bytes</code> datum fields · explicit-preimage <code>Sha256Of</code></li>
+      <li>✅ boolean connectives compose legs (<code>and</code>/<code>or</code>/<code>not</code>/<code>if</code>); key slots refuse quoted strings (<code>PASC-P5-E005</code>); no-cast programs are R2 (any purpose)</li>
+      <li>✅ datum records by checked cast</li>
       <li>✅ six purposes parse+compile · blueprint / pluc when present</li>
       <li>✅ retired routes refuse located (<code>PASC-SURFACE-RETIRED</code>, <code>PASC-CLI-LEGACY-RETIRE</code>)</li>
       <li>⬜ FE LSP · some residuals honest <code>source_map_v3=None</code></li>

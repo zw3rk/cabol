@@ -354,6 +354,25 @@ either way — so this is an accepted decoding class under the
 decoding-strictness decision, not a dropped check. Corpus units whose
 translations read a subset of a wider declared record record this in
 their `LIMITATIONS.md`.
+
+PasCard locked capabilities 1–12 (EP-PASCARD FAM-1; all through the
+pinned `pluc`): redeemer `case` dispatch (1, integer tags at 12),
+bytes equality (2), value views `ValuePaidToAtLeast` (3), mint views
+`MintsExactlyOne` + `AuthoritySpent` (4), redeemer `Sha256` (5),
+open-bound `StartsAtOrAfter` (6), integer datum reads + comparisons
+(7), `OutputDatum` continuation reads (8), `RewardCredIs` (9),
+redeemer-field reads (10), raw `Bytes` datum fields (11a),
+explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
+(`and`/`or`/`not`/`if`-`then`-`else`): a false leg runs the other
+branch, while malformed shapes, overflow and duplicate mint/authority
+entries stay located rejects. Key slots (`SignedBy` signer,
+`ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take
+only a `PaymentKeyHash('<56 hex digits>')` const or a declared key
+constant; a quoted string is refused with located `[PASC-P5-E005]`.
+`RewardCredIs` compares credential payload bytes only (the
+`PubKey`/`Script` variant is ignored). A locked program without a
+cast is R2 (any purpose); the flat older-route form defaults to
+spending.
   and fails identically with and without the flag.
 - AdaBasic `Ctx` value views: the supported view positions (ordering
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as

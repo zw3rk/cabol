@@ -550,6 +550,18 @@ diagnostics.
   battery agreeing (r4); the FC05 vault pair row above is the
   family-contract vault unit. Retirement stays OFF: 4 of 11 pairs carry
   uncaused residue, so the item-3 conversion condition fails.
+  PasCard status 2026-11-15 (lane l88 r8, blockers B1+B2): the six
+  locked value legs honor the fail continuation under connectives
+  (verdict sites route to fail; malformed/overflow/negative-minimum/
+  duplicate entries stay located rejects; purpose-gate failure is
+  leg-false under connectives), and quoted strings are refused in key
+  slots (PASC-P5-E005 naming PaymentKeyHash('hex')). No-cast locked
+  programs are R2 (any purpose) while flat older-route programs
+  default to spending; the sha256 twin pair is purpose-faithful (the
+  flat twin declares `purpose spending`, matching the locked
+  SpendingScript casts). Malformed-key/arity rows are pinned in the
+  committed suites (m26 hex-const E002, B2 E005 refusal cells, leg
+  arity/kind E008 cells) rather than the shared pair files.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
