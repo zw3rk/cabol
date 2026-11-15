@@ -868,7 +868,7 @@ let row_r3_b_after_tally_arith =
     base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
     head = Value "(con integer 16)" }
 (* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
-(* Lane 45 R3: LENGTH-BYTES refuses located after the tally write (was an evaluation fault).
+(* Lane 45 R3: LENGTH-BYTESTRING refuses located after the tally write (was an evaluation fault).
    base: BaseError. *)
 let row_r3_b_after_tally_flen =
   { name = "r3-b-after-tally-flen";
@@ -877,11 +877,11 @@ let row_r3_b_after_tally_flen =
        01 L PIC 9(3) VALUE 0.
 ";
     stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
-           COMPUTE L = FUNCTION LENGTH-BYTES(N).
+           COMPUTE L = FUNCTION LENGTH-BYTESTRING(N).
            GOBACK RETURNING L.
 ";
     base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
-    head = Cbl ("CBL-74", 15, 45, "LENGTH-BYTES expects a bytestring; N is numeric (PIC 9(3))") }
+    head = Cbl ("CBL-74", 15, 50, "LENGTH-BYTESTRING expects a bytestring; N is numeric (PIC 9(3))") }
 (* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
 (* Lane 45 R3: comparison with bytes refuses located after the tally write (was an evaluation fault).
    base: BaseError. *)

@@ -502,6 +502,12 @@ type checked_program = {
                                    context, policy included *)
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
+  cp_combinator_span : S.span;
+    (* the spelled combinator name in the USER source. Inlined library
+       guards carry library-text spans, which do not exist in the compiled
+       source; the emitter attributes those guards here, so every source-map
+       position names a real position of the compiled file
+       (DEBT-RC-SOURCE-MAPS-LOCKED). *)
 }
 
 (** M2 static values: what a call argument or a bound name can be besides

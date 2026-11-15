@@ -58,6 +58,12 @@ let compile_of src =
       in
       assert_failure ("narrowing source failed to compile: " ^ rendered)
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. The pair
+   below stands in for any literal key: the "ab" hex decodes to 28 0xab
+   bytes, matching the eval-route parity test. *)
+let cust_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let cust_bytes = String.make 28 '\xab'
+
 let accepted artifacts data =
   Backend.Eval_reference.is_unit_success
     (Backend.Eval_reference.evaluate_validator_with_data artifacts data)
@@ -176,6 +182,65 @@ let test_design_example_one_artifact _ =
     ~printer:(fun text -> string_of_int (String.length text))
     uplc (compile_of source).Backend.Backend_artifacts.uplc_text
 
+(* PARITY GAP (lane 89 r2): the forward translation of the work-order
+   example — the same vesting policy on the CONTRACT surface (SPENDING
+   CONTEXT, typed DIM datum initialization, membership and validity
+   projections). Requires the VestingDatumV1 module from the shipped
+   PlutusV3 library. Keys are 28-byte PaymentKeyHash values (FAM-2). *)
+let forward_source =
+  "CONTRACT FamilyVestingClaim\n\
+   TARGET PlutusV3\n\
+   USES VestingDatumV1\n\
+   VALIDATOR Claim\n\
+   \032 SPENDING CONTEXT Ctx\n\
+   \032 DIM ClaimDatum AS VestingDatum = Ctx.Datum\n\
+   \032 REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers\n\
+   \032 REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline\n\
+   \032 ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+(** The vesting behaviour on the forward surface: one artifact, the datum
+    and the transaction vary. A baked-in beneficiary could not reject
+    cust-while-ben-signs, and a baked-in deadline could not reject a
+    too-early transaction. *)
+let test_forward_vesting_matrix _ =
+  let ben = String.make 28 'b' in
+  let cust = String.make 28 'c' in
+  let artifacts = compile_of forward_source in
+  assert_bool "ben datum, ben signs: accept"
+    (accepted artifacts
+       (vesting_context ~beneficiary:ben ~deadline:1000
+          ~signatories:[ ben ] ~validity_lower:2000));
+  assert_bool "cust datum, ben signs: reject"
+    (rejected artifacts
+       (vesting_context ~beneficiary:cust ~deadline:1000
+          ~signatories:[ ben ] ~validity_lower:2000));
+  assert_bool "cust datum, cust signs: accept"
+    (accepted artifacts
+       (vesting_context ~beneficiary:cust ~deadline:1000
+          ~signatories:[ cust ] ~validity_lower:2000));
+  assert_bool "raised datum deadline, unchanged transaction: reject"
+    (rejected artifacts
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:2000));
+  assert_bool "raised datum deadline, caught-up transaction: accept"
+    (accepted artifacts
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:5000));
+  assert_bool "one millisecond early: reject"
+    (rejected artifacts
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:4999));
+  (* No test key is baked in: the comparisons are live. *)
+  let uplc = artifacts.Backend.Backend_artifacts.uplc_text in
+  assert_bool "signer comparison is live" (contains uplc "equalsByteString");
+  assert_bool "uplc must not bake in the test beneficiary"
+    (not (contains uplc (String.concat "" (List.init 28 (fun _ -> "62")))));
+  assert_equal ~msg:"same source compiles to the same bytes"
+    ~printer:(fun text -> string_of_int (String.length text))
+    uplc (compile_of forward_source).Backend.Backend_artifacts.uplc_text
+
 (** The Maybe is honest, both directions, against the same Nothing-carrying
     context: narrowing the datum rejects it, not narrowing it accepts it. *)
 let test_maybe_honesty_both_directions _ =
@@ -187,18 +252,20 @@ let test_maybe_honesty_both_directions _ =
              ~signatories:[ "ben" ] ~validity_lower:2000)));
   let unnarrowed =
     compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
+      (Printf.sprintf
+         "PLUTUS V3\n\
+          CONTEXT CTX AS SCRIPTCONTEXT\n\
+          WITH CTX.SCRIPT AS SPENDING\n\
+          \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+          \032 ACCEPT\n\
+          END WITH\n"
+         cust_hex)
   in
   assert_bool "an unnarrowed datum accepts a Nothing ScriptInfo"
     (accepted unnarrowed
        (with_no_datum
           (vesting_context ~beneficiary:"ben" ~deadline:1000
-             ~signatories:[ "ben" ] ~validity_lower:2000)));
+             ~signatories:[ cust_bytes ] ~validity_lower:2000)));
   assert_bool "the signer still gates the unnarrowed program"
     (rejected unnarrowed
        (with_no_datum
@@ -214,12 +281,14 @@ let test_purpose_from_narrowing_gates _ =
     (rejected vesting (minting_context ~signatories:[ "ben" ]));
   let rewarding =
     compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS REWARDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
+      (Printf.sprintf
+         "PLUTUS V3\n\
+          CONTEXT CTX AS SCRIPTCONTEXT\n\
+          WITH CTX.SCRIPT AS REWARDING\n\
+          \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+          \032 ACCEPT\n\
+          END WITH\n"
+         cust_hex)
   in
   let spending_ctx ~signatories =
     vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
@@ -227,7 +296,7 @@ let test_purpose_from_narrowing_gates _ =
   in
   assert_bool "a rewarding program accepts a rewarding context"
     (accepted rewarding
-       (as_rewarding (spending_ctx ~signatories:[ "ben" ])));
+       (as_rewarding (spending_ctx ~signatories:[ cust_bytes ])));
   assert_bool "a rewarding program rejects a spending context"
     (rejected rewarding (spending_ctx ~signatories:[ "ben" ]));
   assert_bool "the signer still gates under rewarding"
@@ -486,11 +555,13 @@ let test_variant_fields_reachable _ =
     or unknown version is ours to report, located. *)
 let test_version_seam _ =
   let rest =
-    "CONTEXT CTX AS SCRIPTCONTEXT\n\
-     WITH CTX.SCRIPT AS SPENDING\n\
-     \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-     \032 ACCEPT\n\
-     END WITH\n"
+    Printf.sprintf
+      "CONTEXT CTX AS SCRIPTCONTEXT\n\
+       WITH CTX.SCRIPT AS SPENDING\n\
+       \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+       \032 ACCEPT\n\
+       END WITH\n"
+      cust_hex
   in
   List.iter
     (fun version ->
@@ -573,6 +644,7 @@ let suite =
   "a4l-narrowing"
   >::: [
          "design-example-one-artifact" >:: test_design_example_one_artifact;
+         "forward-vesting-matrix" >:: test_forward_vesting_matrix;
          "maybe-honesty-both-directions" >:: test_maybe_honesty_both_directions;
          "purpose-from-narrowing-gates" >:: test_purpose_from_narrowing_gates;
          "narrow-script-exactly-once" >:: test_narrow_script_exactly_once;

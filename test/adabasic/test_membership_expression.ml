@@ -32,31 +32,46 @@ let assert_compiles label src =
   assert_bool (label ^ ": non-empty UPLC") (String.length arts.uplc_text > 0);
   arts
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. The membership subject here is the
+   syntax form, not the key. *)
+let member_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
 let require_src =
-  "PROGRAM MembershipRequire\n\
-   REQUIRE HAS_SIGNER beneficiary\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM MembershipRequire\n\
+     REQUIRE HAS_SIGNER %s\n\
+     ACCEPT\n"
+    member_hex
 
 let let_if_src =
-  "PROGRAM MembershipLet\n\
-   LET ok = HAS_SIGNER(beneficiary)\n\
-   IF NOT ok THEN REJECT\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM MembershipLet\n\
+     LET ok = HAS_SIGNER(%s)\n\
+     IF NOT ok THEN REJECT\n\
+     ACCEPT\n"
+    member_hex
 
 let if_src =
-  "PROGRAM MembershipIf\n\
-   IF NOT HAS_SIGNER(beneficiary) THEN REJECT\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM MembershipIf\n\
+     IF NOT HAS_SIGNER(%s) THEN REJECT\n\
+     ACCEPT\n"
+    member_hex
 
 let in_src =
-  "PROGRAM MembershipIn\n\
-   IF NOT (beneficiary IN signers) THEN REJECT\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM MembershipIn\n\
+     IF NOT (%s IN signers) THEN REJECT\n\
+     ACCEPT\n"
+    member_hex
 
 let require_paren_src =
-  "PROGRAM MembershipRequireCall\n\
-   REQUIRE HAS_SIGNER(beneficiary)\n\
-   ACCEPT\n"
+  Printf.sprintf
+    "PROGRAM MembershipRequireCall\n\
+     REQUIRE HAS_SIGNER(%s)\n\
+     ACCEPT\n"
+    member_hex
 
 let test_require_has_signer_still_compiles _ =
   ignore (assert_compiles "REQUIRE HAS_SIGNER" require_src)
@@ -95,9 +110,11 @@ let test_in_matches_require_plan _ =
 
 let test_in_outputs_is_not_signer_membership _ =
   let src =
-    "PROGRAM BadIn\n\
-     IF NOT (beneficiary IN outputs) THEN REJECT\n\
-     ACCEPT\n"
+    Printf.sprintf
+      "PROGRAM BadIn\n\
+       IF NOT (%s IN outputs) THEN REJECT\n\
+       ACCEPT\n"
+      member_hex
   in
   match (compile src).Cabol_backend.Compile.artifacts with
   | Some _ ->
@@ -301,14 +318,18 @@ let test_fc01_max8_still_compiles _ =
 
 let test_adv0821_mode_directive_selects_stamp _ =
   let directive_src =
-    "PROGRAM ModeStamp\nMODE FIXTURE-RESIDUAL\nREQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+    Printf.sprintf
+      "PROGRAM ModeStamp\nMODE FIXTURE-RESIDUAL\nREQUIRE HAS_SIGNER %s\nACCEPT\n"
+      member_hex
   in
   let arts = assert_compiles "MODE FIXTURE-RESIDUAL" directive_src in
   assert_equal (Some Arts.Fixture_residual) arts.residual_mode;
   (* The comment text that used to flip the stamp no longer does. *)
   let comment_src =
-    "PROGRAM ModeStamp\nREM mode: fixture fixture-residual\n\
-     REQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+    Printf.sprintf
+      "PROGRAM ModeStamp\nREM mode: fixture fixture-residual\n\
+       REQUIRE HAS_SIGNER %s\nACCEPT\n"
+      member_hex
   in
   let arts = assert_compiles "comment does not flip" comment_src in
   assert_equal (Some Arts.Residual) arts.residual_mode
@@ -367,10 +388,21 @@ let test_adv0821_keyhash_parity _ =
                (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
                "not hexadecimal")
           out.diagnostics);
-  (* Short teaching names keep their raw bytes (fixtures depend on it). *)
-  let arts = assert_compiles "short name unchanged" require_src in
-  assert_bool "beneficiary bytes unchanged"
-    (contains_substr arts.uplc_text "#62656e6566696369617279")
+  (* Lane 89 B4 (FAM-2): a bare label is a located refusal, not raw
+     bytes — no fixture may depend on the old passthrough. *)
+  let bare_src =
+    "PROGRAM MembershipRequire\n\
+     REQUIRE HAS_SIGNER beneficiary\n\
+     ACCEPT\n"
+  in
+  (match (compile bare_src).Cabol_backend.Compile.artifacts with
+  | Some _ -> assert_failure "a bare key label must not compile"
+  | None -> ());
+  assert_bool "bare label refusal names the key law"
+    (List.exists
+       (fun d ->
+         contains_substr d.Cabol_backend.Diagnostic.message "are not keys")
+       (compile bare_src).Cabol_backend.Compile.diagnostics)
 
 let suite =
   "membership_expression"

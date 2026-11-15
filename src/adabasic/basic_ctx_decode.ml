@@ -1682,3 +1682,48 @@ and bind_datum_fields ?(policy = Policy.all_on) supply span datum_fields tails
 let with_redeemer_tag ?(policy = Policy.all_on) supply span ~redeemer ~body =
   with_unconstr ~policy supply span redeemer (fun pair ->
       with_fst supply span pair body)
+
+(* Lane 89 r2 (FAM-1 parity): the redeemer value views and the script
+   field projections. These mirror the residual narrowing/record routes'
+   projections exactly: raw unwraps with no kind probe. The envelope and
+   purpose gates above are the check (a program that reaches these
+   projections on a well-formed context decodes the same values the
+   older routes read); a wrong-shaped value traps fail-closed in the
+   builtin, the same rejection kind as the older routes produce. *)
+
+(* A raw unwrap with no kind probe: the residual projections this mirrors
+   are unconditional. *)
+let with_raw_unwrap supply span data_var ~prim ~label body =
+  let sp = Runtime.builder_span span in
+  let k = Pure.fresh supply (label ^ "_k") span in
+  let out = Pure.fresh supply label span in
+  Builder.letcont sp k [ out ] (body out)
+    (Builder.prim sp prim [ v sp data_var ] k)
+
+(* The redeemer as an integer (time/deadline views): raw unIData. *)
+let with_redeemer_int supply span ~redeemer ~body =
+  with_raw_unwrap supply span redeemer ~prim:Cps.PUnIData ~label:"rint" body
+
+(* The redeemer as bytes (key view): raw unBData. *)
+let with_redeemer_bytes supply span ~redeemer ~body =
+  with_raw_unwrap supply span redeemer ~prim:Cps.PUnBData ~label:"rbytes"
+    body
+
+(* The spent TxOutRef field 0 (transaction id bytes): head the ScriptInfo
+   fields, unwrap the TxOutRef Constr, take field 0, decode bytes. All
+   raw, as the residual route projects it. *)
+let with_script_ref_id supply span ~si_fields ~body =
+  with_head supply span si_fields (fun ref_data ->
+      with_raw_unwrap supply span ref_data ~prim:Cps.PUnConstrData
+        ~label:"ref_pair" (fun pair ->
+          with_snd supply span pair (fun fields ->
+              with_head supply span fields (fun id_data ->
+                  with_raw_unwrap supply span id_data ~prim:Cps.PUnBData
+                    ~label:"ref_id" body))))
+
+(* The minting CurrencySymbol (policy bytes): head the ScriptInfo fields
+   and decode bytes. Raw, as the residual route projects it. *)
+let with_script_policy supply span ~si_fields ~body =
+  with_head supply span si_fields (fun policy_data ->
+      with_raw_unwrap supply span policy_data ~prim:Cps.PUnBData
+        ~label:"policy" body)

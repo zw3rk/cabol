@@ -31,14 +31,27 @@ let accept_src = "PROGRAM A1C-Accept\nACCEPT\n"
 
 let reject_src = "PROGRAM A1C-Reject\nREJECT \"no\"\n"
 
-let signer_src = "PROGRAM A1C-Signer\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. Distinct
+   teaching keys stand in for alice/bob/carol; each "xy" hex decodes to
+   28 0xXY bytes, matching the parity test below. *)
+let alice_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let bob_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
+let carol_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
+let alice_bytes = String.make 28 '\xab'
+let bob_bytes = String.make 28 '\xcd'
+
+let signer_src =
+  Printf.sprintf "PROGRAM A1C-Signer\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
+    alice_hex
 
 let time_src = "PROGRAM A1C-Time\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
 
 let always_src = "PROGRAM A1C-Always\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
 
 let count_src =
-  "PROGRAM A1C-Count\nREQUIRE SIGNER_COUNT 2 OF \"alice\" \"bob\" \"carol\"\nACCEPT\n"
+  Printf.sprintf
+    "PROGRAM A1C-Count\nREQUIRE SIGNER_COUNT 2 OF \"%s\" \"%s\" \"%s\"\nACCEPT\n"
+    alice_hex bob_hex carol_hex
 
 let eval ?context src = Surface.parse_and_eval ?context src
 
@@ -95,11 +108,12 @@ let test_signer_vacuous_rejects _ =
   assert_reject "signer/vacuous" signer_src
 
 let test_signer_accepts_when_present _ =
-  assert_accept "signer/alice" ~context:(ctx ~signatories:[ "alice" ] ())
+  assert_accept "signer/alice" ~context:(ctx ~signatories:[ alice_bytes ] ())
     signer_src
 
 let test_signer_rejects_other_signer _ =
-  assert_reject "signer/bob" ~context:(ctx ~signatories:[ "bob" ] ()) signer_src
+  assert_reject "signer/bob" ~context:(ctx ~signatories:[ bob_bytes ] ())
+    signer_src
 
 (* Deadline policy: the validity lower bound must reach the walk. *)
 let test_time_accepts_after_deadline _ =
@@ -110,10 +124,10 @@ let test_time_rejects_before_deadline _ =
 
 let test_signer_count _ =
   assert_accept "count/alice+bob"
-    ~context:(ctx ~signatories:[ "alice"; "bob" ] ())
+    ~context:(ctx ~signatories:[ alice_bytes; bob_bytes ] ())
     count_src;
   assert_reject "count/alice-only"
-    ~context:(ctx ~signatories:[ "alice" ] ())
+    ~context:(ctx ~signatories:[ alice_bytes ] ())
     count_src
 
 (* The eval Failure for a compiler-REJECTED source must carry the compile
@@ -129,10 +143,10 @@ let test_compile_failure_is_reported _ =
         (String.length m > 0)
   | _ -> ())
 
-(* Keyhash parity between the source routes: a quoted short name strips to
-   its inner bytes (the compiled comparison sees `alice`, not `"alice"`),
-   and a 56-hex keyhash decodes to its 28 bytes — so a context carrying the
-   DECODED bytes satisfies the source literal. *)
+(* Keyhash parity between the source routes (lane 89 B4, FAM-2): only a
+   56-hex keyhash decodes to its 28 bytes — so a context carrying the
+   DECODED bytes satisfies the source literal; a quoted short name is a
+   located refusal, never stripped raw bytes. *)
 let test_keyhash_quote_parity _ =
   let hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b') in
   let src =
@@ -180,7 +194,7 @@ let signer_cli_src =
   "CONTRACT A1cSigner\nTARGET Cardano.PlutusV3\n\
    TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8\n\
    VALIDATOR Only SPENDING\nPARAMETER TxSigners AS TxSigners\n\
-   REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ teaching_beneficiary_hex ^ "\")\n\
+   REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"" ^ teaching_beneficiary_hex ^ "\"))\n\
    ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
 let time_cli_src =

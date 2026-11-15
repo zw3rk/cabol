@@ -319,4 +319,5 @@ let check_program ~(dir : string) (prog : program) : checked_program =
     cp_declared;
     cp_stmts = stmts;
     cp_final = final;
-    cp_policy_span = policy.lspan }
+    cp_policy_span = policy.lspan;
+    cp_combinator_span = comb_span }

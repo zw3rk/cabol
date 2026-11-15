@@ -7,10 +7,20 @@
       "authority_review": "Approve revised",
       "corrected_design": "One parser and one forward surface per language; no token-based routing.",
       "id": "FAM-1",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "52b8562386089c4eba2d001e6ed82052a7594693",
+        "775d6dbb3f5324137e4349e21158fb48aa4bfcfb",
+        "894bd8bdd71f85365ef1e4a465346f72f63835de",
+        "9a3c73001111981081a52796ed38daebae6ef2e5",
+        "9edc1f6a06a561897839989df2af10d597abef0a",
+        "a6a0c641b3e5e09b17a2c03bbde3c793d9998b83",
+        "a91a10c4fe8f151685999f1ecc6af64217bb9da7"
+      ],
       "integration_evidence": [],
       "language": "all five",
-      "notes": [],
+      "notes": [
+        "AdaBasic lane l89 evidence attached; other languages pending, row stays open."
+      ],
       "owner": "controller+five-lanes",
       "status": "active",
       "tests": [],
@@ -23,13 +33,31 @@
       "authority_review": "Replace old syntax",
       "corrected_design": "One typed identity rule, with native syntax in each language.",
       "id": "FAM-2",
-      "implementation_commits": [],
-      "integration_evidence": [],
+      "implementation_commits": [
+        "215ff25bb0c848cfbbbc8cde7e4fd7442fefed85",
+        "aa5126ca9b0925fe4966dd3173de94af0f1d93ca",
+        "e7704342a47f4986180109fc6a310fdf4a3612bd"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "verdict-fee-matrix",
+          "path": "T/l89-adabasic/fam2_evidence/fam2_summary.json",
+          "result": "4 rewritten .abas: 8 artifact pairs byte-identical, verdicts agree cell-by-cell; fees equal"
+        }
+      ],
       "language": "all five",
-      "notes": [],
+      "notes": [
+        "AdaBasic lane l89 evidence attached; other languages pending, row stays open."
+      ],
       "owner": "controller+five-lanes",
       "status": "active",
-      "tests": [],
+      "tests": [
+        {
+          "note": "23 test files converted to constructor pins; portfolio census 31/31",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
       "work_package": "SUBSTRATE-MODULES-R1 plus five language type packages"
     },
     {
@@ -183,13 +211,47 @@
       "authority_review": "Approve",
       "corrected_design": "Unsupported constructs fail during checking at their source span.",
       "id": "LD-A2",
-      "implementation_commits": [],
-      "integration_evidence": [],
+      "implementation_commits": [
+        "6fa7cf3b914f93db1382fe11eb7b1b2a99d5dd7c"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "gap-matrix",
+          "path": "T/l89-adabasic/ld_a2_matrix.py",
+          "result": "104 cells, only the 5 intended SPC CTX-CORE gaps (check-OK/compile-E2401 with real spans)"
+        },
+        {
+          "kind": "lowering-drift",
+          "path": "T/l89-adabasic/bytecompare.py",
+          "result": "32 cells BASE-vs-HEAD at default and -O1: 22 byte-identical, 0 different, 0 new gaps"
+        },
+        {
+          "kind": "verdict-conformance",
+          "path": "T/l89-adabasic/survey-adabasic.json",
+          "result": "28 ledgershape cells identical BASE-vs-HEAD (76 pre-existing holes both sides)"
+        }
+      ],
       "language": "AdaBasic",
-      "notes": [],
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
       "owner": "adabasic",
       "status": "active",
-      "tests": [],
+      "tests": [
+        {
+          "cases": 17,
+          "covers": "R1/R2/SPENDING-no-CONTEXT parity pins + SPENDING CONTEXT remediation",
+          "file": "test/adabasic/test_ld_a2_check_parity.ml",
+          "result": "green",
+          "suite": "test_ld_a2_check_parity"
+        },
+        {
+          "cases": "94 suites",
+          "log": "T/l89-adabasic/runtest11.log",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
       "work_package": "ADABASIC-CHECKED-R1"
     },
     {
@@ -199,13 +261,34 @@
       "authority_review": "Approve revised",
       "corrected_design": "The boundary uses English-like declarations; policy uses typed BASIC expressions.",
       "id": "LD-A3",
-      "implementation_commits": [],
-      "integration_evidence": [],
+      "implementation_commits": [
+        "52b8562386089c4eba2d001e6ed82052a7594693",
+        "9edc1f6a06a561897839989df2af10d597abef0a",
+        "9a3c73001111981081a52796ed38daebae6ef2e5",
+        "a6a0c641b3e5e09b17a2c03bbde3c793d9998b83",
+        "a91a10c4fe8f151685999f1ecc6af64217bb9da7",
+        "894bd8bdd71f85365ef1e4a465346f72f63835de",
+        "775d6dbb3f5324137e4349e21158fb48aa4bfcfb"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "rewrite-verdicts",
+          "result": "6 tracked .abas rewritten to forward CONTRACT surface; portfolio census 31/31"
+        }
+      ],
       "language": "AdaBasic",
-      "notes": [],
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
       "owner": "adabasic",
       "status": "active",
-      "tests": [],
+      "tests": [
+        {
+          "note": "10 test files converted to retirement pins + forward tests",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
       "work_package": "ADABASIC-SURFACE-R1 and ADABASIC-CHECKED-R1"
     },
     {
@@ -215,13 +298,37 @@
       "authority_review": "Approve revised",
       "corrected_design": "ELSE is optional; END IF stays mandatory.",
       "id": "LD-A4",
-      "implementation_commits": [],
-      "integration_evidence": [],
+      "implementation_commits": [
+        "c7bfa78b1f7ae176e3f79877648baf7457d5055"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "fee-rows",
+          "path": "T/l89-adabasic/ld_a4_fee_rows.json",
+          "result": "FC05 claim filler vs omitted-ELSE byte-identical (32171 B default, 147137 B -O1); fees equal"
+        },
+        {
+          "kind": "verdicts",
+          "result": "filler vs no-filler live contract eval accept/reject agree"
+        }
+      ],
       "language": "AdaBasic",
-      "notes": [],
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
       "owner": "adabasic",
       "status": "active",
-      "tests": [],
+      "tests": [
+        {
+          "note": "optional-ELSE parse/check/round-trip/eval pins",
+          "result": "green",
+          "suite": "test_ox_f05_mandatory_end_if"
+        },
+        {
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
       "work_package": "ADABASIC-CHECKED-R1"
     },
     {

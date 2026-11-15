@@ -53,9 +53,15 @@ END CONTRACT
 |}
     name purpose body
 
-let lower_diag_code = "ABAS-LOWER"
-let lower_inner = "ABAS-E2401"
-let lower_message = "checked validator body has no supported AdaBasic lowering"
+(* LD-A2 (lane 89): a context-free SPENDING REJECT is refused at check
+   time, so the final refusal arrives as the check diagnostic (code
+   ABAS-E2401, Typing origin) instead of the old ABAS-LOWER lowering
+   wrapper. The test's intent is unchanged: the refusal is final — no
+   artifact, exactly one diagnostic, still located at the REJECT. *)
+let check_diag_code = "ABAS-E2401"
+
+let check_diag_message =
+  "has no supported lowering for a SPENDING validator without CONTEXT"
 
 let assert_exact_e2401 ~label ~filename out ~line ~col_start ~col_end =
   assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
@@ -63,12 +69,11 @@ let assert_exact_e2401 ~label ~filename out ~line ~col_start ~col_end =
   | [] -> assert_failure (label ^ ": expected one diagnostic")
   | d :: rest ->
       assert_equal ~msg:(label ^ ": only one diagnostic") [] rest;
-      assert_equal ~msg:(label ^ ": outer code") lower_diag_code d.code;
-      assert_equal ~msg:(label ^ ": origin") Diagnostic.Lowering d.origin;
-      assert_bool (label ^ ": inner ABAS-E2401") (includes d.message lower_inner);
+      assert_equal ~msg:(label ^ ": outer code") check_diag_code d.code;
+      assert_equal ~msg:(label ^ ": origin") Diagnostic.Typing d.origin;
       assert_bool
         (label ^ ": stable message")
-        (includes d.message lower_message);
+        (includes d.message check_diag_message);
       (match d.primary with
        | None -> assert_failure (label ^ ": expected primary location")
        | Some loc ->
@@ -124,7 +129,7 @@ TARGET Cardano.PlutusV3
 TYPE Signers AS LIST OF PaymentKeyHash MAX 8
 VALIDATOR Main SPENDING
 PARAMETER TxSigners AS Signers
-REQUIRE SIGNER_PRESENT(TxSigners, "%s")
+REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash("%s"))
 ACCEPT
 END VALIDATOR
 END CONTRACT
@@ -442,6 +447,12 @@ let test_comment_mutation_preserves_uplc _ =
 
 (* —— 8. Zero / multi / mixed-CONTEXT ownership is final —— *)
 
+(* These shapes fail before any validator body check (empty envelope,
+   multi-validator routing) so the lowering wrapper still owns them. *)
+let lower_diag_code = "ABAS-LOWER"
+
+let lower_inner = "ABAS-E2401"
+
 let assert_final_lower ~label ~filename source =
   let out = compile_cli ~filename source in
   assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
@@ -699,7 +710,30 @@ let test_shared_signer_max8_bound _ =
           (spending_ctx ~signatories:ninth_matching ())))
 
 (** Supported signer REQUIRE then unsupported REJECT: E2401 primary must name
-    the REJECT (first unsupported statement), not the earlier REQUIRE. *)
+    the REJECT (first unsupported statement), not the earlier REQUIRE.
+    The validator is parameterized, so the LD-A2 check post-pass exempts
+    it and the refusal stays lowering-shaped (ABAS-LOWER wrapper). *)
+let assert_exact_e2401_lowering ~label ~filename out ~line ~col_start ~col_end =
+  assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
+  match out.diagnostics with
+  | [] -> assert_failure (label ^ ": expected one diagnostic")
+  | d :: rest ->
+      assert_equal ~msg:(label ^ ": only one diagnostic") [] rest;
+      assert_equal ~msg:(label ^ ": outer code") "ABAS-LOWER" d.code;
+      assert_equal ~msg:(label ^ ": origin") Diagnostic.Lowering d.origin;
+      assert_bool (label ^ ": inner ABAS-E2401")
+        (includes d.message "ABAS-E2401");
+      assert_bool (label ^ ": stable message")
+        (includes d.message
+           "checked validator body has no supported AdaBasic lowering");
+      (match d.primary with
+      | None -> assert_failure (label ^ ": expected primary location")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": filename") filename loc.filename;
+          assert_equal ~msg:(label ^ ": line") line loc.line_start;
+          assert_equal ~msg:(label ^ ": col_start") col_start loc.col_start;
+          assert_equal ~msg:(label ^ ": col_end") col_end loc.col_end)
+
 let test_signer_require_then_reject_e2401_at_reject _ =
   let src =
     Printf.sprintf
@@ -708,7 +742,7 @@ TARGET Cardano.PlutusV3
 TYPE Signers AS LIST OF PaymentKeyHash MAX 8
 VALIDATOR Main SPENDING
 PARAMETER TxSigners AS Signers
-REQUIRE SIGNER_PRESENT(TxSigners, "%s")
+REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash("%s"))
 REJECT "unsupported after require"
 END VALIDATOR
 END CONTRACT
@@ -717,7 +751,7 @@ END CONTRACT
   in
   let out = compile_cli ~filename:"signer-then-reject.abas" src in
   (* REJECT line is 7; columns cover the REJECT statement. *)
-  assert_exact_e2401 ~label:"signer REQUIRE then REJECT"
+  assert_exact_e2401_lowering ~label:"signer REQUIRE then REJECT"
     ~filename:"signer-then-reject.abas" out ~line:7 ~col_start:1 ~col_end:35
 
 let test_shared_valid_from_enforces_deadline _ =

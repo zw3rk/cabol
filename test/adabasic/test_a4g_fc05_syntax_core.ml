@@ -14,8 +14,6 @@ DIM Paid AS Lovelace
 FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
-  ELSE
-    REQUIRE TRUE
   END IF
 NEXT Output
 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)

@@ -48,11 +48,18 @@ type needs = {
   mutable validity_start : bool;
   mutable validity_end : bool;
   mutable redeemer : bool;
+  (* Lane 89 r2: the redeemer value views and the script field
+     projections (raw decodes of the decoded context). *)
+  mutable redeemer_int : bool;
+  mutable redeemer_bytes : bool;
+  mutable ref_id : bool;
+  mutable policy : bool;
 }
 
 let fresh_needs () =
   { datum = None; signers = false; validity_start = false;
-    validity_end = false; redeemer = false }
+    validity_end = false; redeemer = false; redeemer_int = false;
+    redeemer_bytes = false; ref_id = false; policy = false }
 
 let find_record (contract : Core.contract) name =
   List.find_map
@@ -142,6 +149,10 @@ let rewrite_body (contract : Core.contract) taken body =
   let signers_binding = ref None in
   let start_binding = ref None in
   let tag_binding = ref None in
+  let rint_binding = ref None in
+  let rbytes_binding = ref None in
+  let ref_id_binding = ref None in
+  let policy_binding = ref None in
   let reader kind base sample target =
     match !target with
     | Some binding -> binding
@@ -152,7 +163,11 @@ let rewrite_body (contract : Core.contract) taken body =
         (match kind with
         | `Signers -> needs.signers <- true
         | `Start -> needs.validity_start <- true
-        | `Tag -> needs.redeemer <- true);
+        | `Tag -> needs.redeemer <- true
+        | `Redeemer_int -> needs.redeemer_int <- true
+        | `Redeemer_bytes -> needs.redeemer_bytes <- true
+        | `Ref_id -> needs.ref_id <- true
+        | `Policy -> needs.policy <- true);
         binding
   in
   let rec rewrite_expr (expression : Core.expr) : Core.expr =
@@ -169,6 +184,29 @@ let rewrite_body (contract : Core.contract) taken body =
         { expression with Core.node = Core.Name binding }
     | Core.Redeemer_constr_tag ->
         let binding = reader `Tag "m2_rtag" expression tag_binding in
+        { expression with Core.node = Core.Name binding }
+    (* Lane 89 r2: the redeemer value views and the script field
+       projections rewrite to generated reader bindings, exactly like
+       the M2 signers/start/tag readers above. *)
+    | Core.Redeemer_int | Core.Redeemer_time ->
+        let binding =
+          reader `Redeemer_int "m2_rint" expression rint_binding
+        in
+        { expression with Core.node = Core.Name binding }
+    | Core.Redeemer_key ->
+        let binding =
+          reader `Redeemer_bytes "m2_rbytes" expression rbytes_binding
+        in
+        { expression with Core.node = Core.Name binding }
+    | Core.Script_ref_id ->
+        let binding =
+          reader `Ref_id "m2_ref_id" expression ref_id_binding
+        in
+        { expression with Core.node = Core.Name binding }
+    | Core.Script_policy ->
+        let binding =
+          reader `Policy "m2_policy" expression policy_binding
+        in
         { expression with Core.node = Core.Name binding }
     | Core.Validity_ends_at_or_before { bound } ->
         needs.validity_end <- true;
@@ -266,7 +304,15 @@ let rewrite_body (contract : Core.contract) taken body =
                contribution = rewrite_expr reduction.contribution })
   in
   let rewritten = rewrite_block false body in
-  (needs, !signers_binding, !start_binding, !tag_binding, rewritten)
+  ( needs,
+    !signers_binding,
+    !start_binding,
+    !tag_binding,
+    !rint_binding,
+    !rbytes_binding,
+    !ref_id_binding,
+    !policy_binding,
+    rewritten )
 
 let kernel_purpose = function
   | Core.Spending -> Some Cabol_kernel.Script_context.Spending
@@ -306,7 +352,15 @@ let try_compile_with ?requested_optimization
              validator.Core.body
          with
         | exception Decline -> Not_applicable
-        | needs, signers_binding, start_binding, tag_binding, body -> (
+        | ( needs,
+            signers_binding,
+            start_binding,
+            tag_binding,
+            rint_binding,
+            rbytes_binding,
+            ref_id_binding,
+            policy_binding,
+            body ) -> (
             try
               let supply = Pure.make_supply () in
               let info =
@@ -359,6 +413,43 @@ let try_compile_with ?requested_optimization
                     ~redeemer:decoded.Decode.redeemer ~body:body_of
                 else body_of ""
               in
+              (* Lane 89 r2: the redeemer value views and the script field
+                 projections bind from the already-decoded context with
+                 the same raw projections the residual routes use. The
+                 script fields need a named purpose's ScriptInfo; the
+                 checker gates them to SPENDING (ref) and MINTING
+                 (policy), so a missing field list here is a lowering
+                 defect, refused located rather than crashing. *)
+              let with_redeemer_int decoded body_of =
+                if needs.redeemer_int then
+                  Decode.with_redeemer_int supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
+              in
+              let with_redeemer_bytes decoded body_of =
+                if needs.redeemer_bytes then
+                  Decode.with_redeemer_bytes supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
+              in
+              let with_ref_id decoded body_of =
+                if needs.ref_id then
+                  match decoded.Decode.si_fields with
+                  | Some si_fields ->
+                      Decode.with_script_ref_id supply span ~si_fields
+                        ~body:body_of
+                  | None -> raise (Falls_through span)
+                else body_of ""
+              in
+              let with_policy decoded body_of =
+                if needs.policy then
+                  match decoded.Decode.si_fields with
+                  | Some si_fields ->
+                      Decode.with_script_policy supply span ~si_fields
+                        ~body:body_of
+                  | None -> raise (Falls_through span)
+                else body_of ""
+              in
               let term =
                 (* B3 (ledger-shape review r1; user decision 2026-11-09):
                    the payload shape is proven for every purpose whether
@@ -375,6 +466,10 @@ let try_compile_with ?requested_optimization
                             with_lower decoded (fun start_var ->
                                 with_upper decoded (fun end_value end_infinite ->
                                     with_redeemer decoded (fun tag_var ->
+                                    with_redeemer_int decoded (fun rint_var ->
+                                    with_redeemer_bytes decoded (fun rbytes_var ->
+                                    with_ref_id decoded (fun ref_id_var ->
+                                    with_policy decoded (fun policy_var ->
                                     let vars =
                                       List.fold_left
                                         (fun vars (field_name, var) ->
@@ -407,6 +502,27 @@ let try_compile_with ?requested_optimization
                                             (key binding.Core.declared_name)
                                             (Pure.Assigned tag_var) vars
                                     in
+                                    let add_reader vars
+                                        (binding : Core.binding option) var =
+                                      match binding with
+                                      | None -> vars
+                                      | Some binding ->
+                                          Pure.String_map.add
+                                            (key binding.Core.declared_name)
+                                            (Pure.Assigned var) vars
+                                    in
+                                    let vars =
+                                      add_reader vars rint_binding rint_var
+                                      |> (fun vars ->
+                                           add_reader vars rbytes_binding
+                                             rbytes_var)
+                                      |> (fun vars ->
+                                           add_reader vars ref_id_binding
+                                             ref_id_var)
+                                      |> (fun vars ->
+                                           add_reader vars policy_binding
+                                             policy_var)
+                                    in
                                     let env =
                                       { Pure.vars = vars;
                                         Pure.signers = signers;
@@ -423,7 +539,7 @@ let try_compile_with ?requested_optimization
                                     else
                                       mk_body
                                         (Builder.unit
-                                           (Runtime.builder_span span))))))))
+                                           (Runtime.builder_span span))))))))))))
               in
               let program =
                 Builder.program ~name:contract.Core.name ~params:[ "ctx" ]

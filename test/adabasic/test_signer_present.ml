@@ -159,7 +159,7 @@ let test_function_name_reservation _ =
     String.concat "\n"
       [ "CONTRACT C"; "TARGET Cardano.PlutusV3";
         "FUNCTION Other() AS Boolean"; "RETURN TRUE"; "END FUNCTION";
-        "VALIDATOR V SPENDING"; "REQUIRE Other()"; "ACCEPT";
+        "VALIDATOR V"; "SPENDING CONTEXT Ctx"; "REQUIRE Other()"; "ACCEPT";
         "END VALIDATOR"; "END CONTRACT"; "" ]
   in
   ignore (checked_source unrelated)
