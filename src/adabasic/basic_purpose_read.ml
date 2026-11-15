@@ -1062,14 +1062,15 @@ let is_signed_by_requirement (statement : Core.statement) =
    [unsupported_at]: the first body statement, ABAS-E2401) — under every
    validator name, not just the catalog names the factory hint matches.
    Legs that lean on live evaluation-only spellings keep the residual
-   check-pass split: a bare policy input or the constant TRUE in the
-   inlined leg (the pinned Boolean-param, typed-condition and
-   lovelace-nominal evaluation coverage), or a function call anywhere in
-   the SOURCE legs — calls inline away before this check runs, so the
-   inlined shape alone cannot see them ([original_body_has_call] below;
-   the pinned enum-call and forward-call coverage). The single-leg
-   IN-membership body keeps passing too: it is the pinned
-   list-membership test spelling (test_structured_eval_in,
+   check-pass split: a bare policy input, the constant TRUE, or a
+   comparison against a Boolean literal in the inlined leg (the pinned
+   Boolean-param, typed-condition, lovelace-nominal and display-free
+   evaluation coverage), or a function call anywhere in the SOURCE legs
+   — calls inline away before this check runs, so the inlined shape
+   alone cannot see them ([original_body_has_call] below; the pinned
+   enum-call and forward-call coverage). The single-leg IN-membership
+   body keeps passing too: it is the pinned list-membership test
+   spelling (test_structured_eval_in,
    test_max9_structured_does_not_die), evaluated live by [Basic_eval].
    Bodies with Bind/IF/FOR_EACH/WITH/MATCH stay a documented residual
    split (DEBT-ABAS-LD-A2-RESIDUAL row 6), as do REQUIRE-only bodies
@@ -1144,9 +1145,29 @@ let rec expression_has_call (expression : Core.expr) =
   | Core.Proposal_action_is _ | Core.Transaction_outputs _ ->
       false
 
+let is_comparison_operator (operator : Core.binary_operator) =
+  match operator with
+  | Core.Equal | Core.Not_equal | Core.Less | Core.Less_equal | Core.Greater
+  | Core.Greater_equal ->
+      true
+  | Core.Multiply | Core.Divide | Core.Mod | Core.Add | Core.Subtract | Core.And
+  | Core.Or ->
+      false
+
+let is_bool_literal (expression : Core.expr) =
+  match (strip_parens expression).Core.node with
+  | Core.Bool _ -> true
+  | _ -> false
+
 let is_eval_only_leg (expression : Core.expr) =
   match (strip_parens expression).Core.node with
   | Core.Name _ | Core.Bool _ -> true
+  | Core.Binary (operator, left, right)
+    when is_comparison_operator operator
+         && (is_bool_literal left || is_bool_literal right) ->
+      (* Lane 98 N3: [REQUIRE Ready = TRUE] is the Boolean-input spelling
+         (ox_f07 display-free policy pin), not a factory check. *)
+      true
   | _ -> expression_has_call expression
 
 (* Function calls are inlined away before this check runs (and before

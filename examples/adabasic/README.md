@@ -30,8 +30,9 @@ body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
 unowned single-validator body made only of `REQUIRE` legs before a
 terminal `ACCEPT` gets `ABAS-E2401` at the first leg — except legs
 that lean on live evaluation-only spellings (a function call in the
-source legs, a bare policy input, or the constant `TRUE`) and except a
-lone `IN`-membership leg. Refusal is selected by body ownership,
+source legs, a bare policy input, the constant `TRUE`, or a comparison
+against a Boolean literal) and except a lone `IN`-membership leg.
+Refusal is selected by body ownership,
 never by validator name: bodies a route owns — the FC05
 `Claim`/`Cancel` structural plans, the FC01 `WITH` port, literal
 single-leg shapes, enrolled/boolean/`IF` bodies — check and compile
@@ -53,9 +54,10 @@ factory-hint, row-5 and legs-shaped bodies: refusals carry the compile
 code, text and span (compile wraps them in `ABAS-LOWER` with command
 notes). The residual check-pass/compile-refuse splits outside those
 shapes — bodies with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH`, lone
-`IN`-membership legs, legs over function calls, bare policy inputs or
-`TRUE`, and `REQUIRE`-only bodies with a non-`ACCEPT` terminal — are
-listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
+`IN`-membership legs, legs over function calls, bare policy inputs,
+`TRUE` or comparisons against a Boolean literal, and `REQUIRE`-only
+bodies with a non-`ACCEPT` terminal — are listed in `lode/DEBT.md`
+(`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 ## CLI
 

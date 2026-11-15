@@ -1165,10 +1165,12 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    (`test_checked_enum_calls_and_select_flow`,
    `test_abas_id_06_a3c_forward_calls_and_nominal_types`; calls inline
    away before the check, so the inlined legs look factory-shaped), a
-   bare policy input (`test_require_and_exact_injection`), or the
-   constant `TRUE` (`test_abas_id_04_typed_conditions_and_comparisons`,
-   `test_lovelace_is_nominal`); `REQUIRE`-only bodies with a
-   non-`ACCEPT` terminal (`REQUIRE X = 1` + `REJECT`).
+   bare policy input (`test_require_and_exact_injection`), the constant
+   `TRUE` (`test_abas_id_04_typed_conditions_and_comparisons`,
+   `test_lovelace_is_nominal`), or a comparison against a Boolean
+   literal (`REQUIRE Ready = TRUE`, ox_f07 display-free policy pin);
+   `REQUIRE`-only bodies with a non-`ACCEPT` terminal
+   (`REQUIRE X = 1` + `REJECT`).
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
