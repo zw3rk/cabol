@@ -1628,11 +1628,11 @@ let test_fc00_fc07_regression _ =
 let htlc_claim_source =
   String.concat "\n"
     [ "/ provenance header, one slash per line.";
-      "imports:`PlutusV3`HtlcDatumV1;";
+      "imports:`PlutusV3`HashlockDatumV1;";
       "p:{[ctx]";
       "  Claim: Constr 0 [preimage: ByteString];";
       "  s: Spending $ ctx`scriptInfo;";
-      "  d: HtlcDatumV1.HtlcDatum $ s`datum;";
+      "  d: HashlockDatumV1.HashlockDatum $ s`datum;";
       "  on[ctx`redeemer;";
       "     Claim: [digest_ok: sha256[preimage] = d`hashlock;";
       "             signed: d`buyer in ctx`tx`signatories;";
@@ -1670,7 +1670,7 @@ let test_form_vault_cast _ =
 
 let narrow_cast_diag_source ~cast =
   String.concat "\n"
-    [ "imports:`PlutusV3`HtlcDatumV1;";
+    [ "imports:`PlutusV3`HashlockDatumV1;";
       "p:{[ctx]";
       "  s: Spending $ ctx`scriptInfo;";
       "  d: " ^ cast ^ " $ s`datum;";
@@ -1695,7 +1695,7 @@ let test_diag_unknown_datum_module _ =
 let test_diag_unknown_datum_type _ =
   assert_refusal_at ~label:"diag-unknown-datum-type" ~code:"KARD-E2830"
     ~line:4
-    (narrow_cast_diag_source ~cast:"HtlcDatumV1.Nope")
+    (narrow_cast_diag_source ~cast:"HashlockDatumV1.Nope")
 
 let test_diag_narrow_non_view _ =
   assert_refusal_at ~label:"diag-narrow-non-view" ~code:"KARD-E2903" ~line:3
@@ -1708,9 +1708,10 @@ let test_diag_narrow_non_view _ =
          "compiledValidator:PlutusV3.anyValidator[p];";
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
-(** The HtlcDatumV1 record (HtlcDatumV1.HtlcDatum: Constr 0
+(** The HashlockDatumV1 record (HashlockDatumV1.HashlockDatum: Constr 0
     [seller: PubKeyHash; buyer: PubKeyHash; hashlock: ByteString;
-    deadline: POSIXTime]). *)
+    deadline: POSIXTime]; lane 90 r5 B5: renamed from HtlcDatumV1 so
+    HtlcDatumV1 stays the CU-021 Foundation layout). *)
 let htlc_datum ~seller ~buyer ~hashlock ~deadline =
   constr 0 [ fb seller; fb buyer; U.B hashlock; i deadline ]
 

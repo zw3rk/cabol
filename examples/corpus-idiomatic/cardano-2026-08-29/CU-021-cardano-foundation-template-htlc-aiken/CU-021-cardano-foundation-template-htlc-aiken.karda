@@ -56,7 +56,7 @@
 / (CU-029 sibling precedent). The datum itself is new: the source spend
 / handler ignores its datum ("_datum: Option<Data>", htlc.ak:19), but
 / the locked combinator always requires a Just datum of the stated
-/ type, so a spend here must carry a decodable FoundationHtlc -- a
+/ type, so a spend here must carry a decodable HtlcDatum -- a
 / recorded deviation forced by the surface. The secret parameter (ByteArray, a
 / sha2_256 digest) has no relocation: no ByteArray constrType field
 / type is attested (only PubKeyHash and POSIXTime), no placeholder
@@ -67,17 +67,15 @@
 / imported-but-unused valid_before helper stay at the boundary. The
 / cocktail/vodka helper imports are library plumbing, not policy.
 /
-/ FoundationHtlcV1 (the locked module form, resolved from the
-/ embedded library like the fixture's VestingDatumV1) declares
-/ FoundationHtlc as constrType tag 0 with the fields expiration of type
-/ POSIXTime and owner of type PubKeyHash, in the source parameter
-/ order. (Lane 90 r3: the file previously named HtlcDatumV1, which
-/ since lane 90 r2 declares the FC06-style hash-lock datum
-/ (seller/buyer/hashlock/deadline) for a different contract sharing
-/ the "htlc" name; the foundation-template layout keeps its own
-/ module and its own shape.)
+/ HtlcDatumV1 (the locked module form, resolved from the embedded
+/ library like the fixture's VestingDatumV1) declares HtlcDatum as
+/ constrType tag 0 with the fields expiration of type POSIXTime and
+/ owner of type PubKeyHash, in the source parameter order. (Lane 90 r5
+/ B5: the FC06-style hash-lock datum lives in HashlockDatumV1 so this
+/ name stays the Foundation layout that CU-021 and the Family_datums
+/ registry use; the r3 FoundationHtlcV1 split is reverted.)
 
-imports:`PlutusV3`FoundationHtlcV1;
+imports:`PlutusV3`HtlcDatumV1;
 
 / Pure business logic receives checked TxInfo and HtlcDatum values.
 / Both guards state the WITHDRAW leg; no GUESS arm exists on this
@@ -95,7 +93,7 @@ htlcLogic:{[tx;datum]
 / and datum type. The source's non-spend else(_) { fail } rejection is
 / the same boundary's purpose pinning.
 compiledValidator:PlutusV3.spendingValidator[
-  FoundationHtlcV1.FoundationHtlc;
+  HtlcDatumV1.HtlcDatum;
   htlcLogic
  ];
 
