@@ -464,6 +464,23 @@ let test_route_inventory _ =
        real      — parsed Syntax/Core source, located CPS, published map
        unlocated — public raw Basic_ir / host-fold skeleton, no sidecar
        disabled  — smoke, hand residual, fixture residual_sc, map-off configs *)
+  (* FAM-1 (lane 96): a retired route returns Some outcome with no
+     artifacts and the located ABAS-SURFACE-RETIRED diagnostic. *)
+  let classify_retired name source =
+    match RSS.try_compile source with
+    | None -> assert_failure (name ^ " retired route returned None")
+    | Some outcome -> (
+        assert_bool
+          (name ^ " retired route produced artifacts")
+          (outcome.Cabol_backend.Compile.artifacts = None);
+        match outcome.Cabol_backend.Compile.diagnostics with
+        | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+            assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+            assert_equal ~msg:"retirement is located at the head"
+              ~printer:string_of_int 1
+              loc.Cabol_backend.Diagnostic.line_start
+        | _ -> assert_failure (name ^ " retirement carried no diagnostic"))
+  in
   let classify name expected compile =
     match compile () with
     | None -> assert_failure (name ^ " produced no artifacts")
@@ -491,16 +508,12 @@ let test_route_inventory _ =
          (Ir.purpose_accept ~name:"inv"
             ~purpose:Cabol_kernel.Script_context.Spending))
         .artifacts);
-  (* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
-     hex decodes to 28 0xab bytes. *)
-  classify "residual_sc_surface-fixture" `Disabled (fun () ->
-      match
-        RSS.try_compile
-          (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
-             (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')))
-      with
-      | None -> assert_failure "residual_sc_surface fixture did not compile"
-      | Some outcome -> outcome.artifacts);
+  (* FAM-1 (lane 96): the flip is armed — the legs fixture retires with
+     the located ABAS-SURFACE-RETIRED diagnostic (the FAM-2 bare-label
+     key discipline is subsumed by the retirement). *)
+  classify_retired "residual_sc_surface-fixture"
+    (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
+       (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')));
   let narrowing =
     String.concat "\n"
       [ "PLUTUS V3";
@@ -515,15 +528,10 @@ let test_route_inventory _ =
         "END WITH";
         "" ]
   in
-  (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on main,
-     so its artifact carries a real source map. *)
-  classify "residual_sc_surface-narrowing" `Real (fun () ->
-      match
-        RSS.try_compile ~filename:"narrow.abas" ~output_file:"narrow.abas.uplc"
-          narrowing
-      with
-      | None -> assert_failure "residual_sc_surface narrowing did not compile"
-      | Some outcome -> outcome.artifacts);
+  (* FAM-1 (lane 96): the flip is armed — the narrowing source retires
+     with the located ABAS-SURFACE-RETIRED diagnostic naming the forward
+     model; there is no artifact and no source map. *)
+  classify_retired "residual_sc_surface-narrowing" narrowing;
   let fc03_source =
     String.concat "\n"
       [ "CONTRACT MultisigThreshold";

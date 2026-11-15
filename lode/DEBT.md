@@ -1117,6 +1117,53 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    parameterized shape). Preferred later fix: check emits the factory
    hint there, so `adabasic check` never passes a program `compile`
    refuses for any name.
+   **CLOSED (AdaBasic lane l96, 2026-11-14, R3-N3 option (a)):** bare
+   `check` refuses both shapes with the compile code at the construct's
+   span (row 5a lone `REJECT` at its span; row 5b `signed_by` REQUIRE at
+   the REQUIRE span), for every validator name; bare `Surface` compile
+   echoes the identical code/text/span wrapped in `ABAS-LOWER` with the
+   contract-route command notes. Evidence: `T/l96-adabasic/matrices/`
+   `q2c-authorize.log` row-5 closeout cells (12/12 E2401 refusal parity)
+   and `test_ld_a2_check_parity.ml` (44 tests, green in the lane's full
+   `test/adabasic` run). Rows 1-4 above remain open (CONTEXT shapes need
+   their route's own lowering).
+6. Residual parameterized no-CONTEXT SPENDING check-pass /
+   compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
+   BASE, verdict-identical on BASE and r3 HEAD — the B1 ownership gate
+   deliberately does not close them, so the check-and-evaluate pins
+   below keep working): `PARAMETER X AS Integer` + `REQUIRE X > 1` +
+   `ACCEPT`; + `LET Y = X` + `REQUIRE Y > 1`; + `REQUIRE X = 1` +
+   `REJECT`; `PARAMETER K AS PaymentKeyHash` + two
+   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1 `probe/head/v-*.abas`,
+   all BASE-identical); `lode/critical-review/.../adabasic_demoA.abas`
+   (`IF`/`ELSE` over an enum parameter); the `test_a2_properties`
+   parser fixture `test/adabasic/fixtures/structured_property_gate.abas`
+   (check-accept pinned); the membership `structured_let_if` family
+   (`LET`/`IF` `IN`; check-accept and `Basic_eval` verdicts pinned by
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`). Each is check 0 while bare
+   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement.
+   A catch-all check refusal was tried and reverted: it flips those pins
+   (membership 3 failures) and removes evaluation coverage of live
+   `LET`/`IF` semantics. USAGE.md, `examples/adabasic/README.md` and
+   `lode/STATE.md` therefore scope the check==compile guarantee to the
+   factory-hint and row-5 shapes.
+
+### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
+
+Found by the same probe as lane 96 r4 item 3 (which fixed the
+structural `Signer_key` arm, `9d8149077`, and confirmed the count arm
+already rejects): the structural Validity arm
+(`adabasic_canonical_cli.ml` `Ok (`Validity deadline)` arm) and, by
+code reading, the structural Accept arm never record a
+`with_spent_ref_checked` intent, so a deadline twin accepts all six
+malformed-TxOutRef contexts at default (evidence:
+`T/l96-adabasic/r4/gapsurvey.py` — deadline row all-`accept`, count
+row all-named-reject; the accept arm is unprobed). Same
+`Fragment.with_spent_ref_checked` wrap as item 3 applies, measured the
+same way; the r4 order scoped item 3 to the signer twin, so this is
+left for the controller to scope (fee impact lands on the deadline
+row, which is outside the r4 cap row list).
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 

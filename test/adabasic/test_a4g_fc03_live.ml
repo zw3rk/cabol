@@ -135,7 +135,7 @@ let malformed_contexts () =
 
 let test_checked_shape_and_formatter _ =
   let checked =
-    match A.Basic_check.check_source ~filename source with
+    match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename source with
     | Ok value -> value
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
@@ -148,7 +148,7 @@ let test_checked_shape_and_formatter _ =
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
   let formatted = A.Syntax_format.format parsed in
-  match A.Basic_check.check_source ~filename:"formatted.abas" formatted with
+  match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename:"formatted.abas" formatted with
   | Error error -> assert_failure (A.Syntax.error_to_string error)
   | Ok reparsed -> assert_equal (shape (require_expression checked))
       (shape (require_expression reparsed))
@@ -278,7 +278,7 @@ let test_configuration_and_determinism _ =
 
 let test_checked_core_policy_and_source_identity _ =
   let checked =
-    match A.Basic_check.check_source ~filename source with
+    match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename source with
     | Ok value -> value
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in

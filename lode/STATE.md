@@ -196,6 +196,37 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-14 — AdaBasic FAM-1 parity flip (lane l96)
+
+Retirement armed at parity: `Residual_sc_surface.retirement_enabled`
+is an immutable constant `true`, so `ABAS-SURFACE-RETIRED` fires,
+located, on every older route (CLI, both installed facades, legs).
+Item-1 parity audit (`T/l96-adabasic/parity-table.md`): 25 of 221
+tracked files reach an older route, each with a forward twin and
+agreeing verdicts/fees (paid-only legs with a constant key have no
+twin — language decision pending). R3-N3 option (a), r3 ownership
+rule (Fable review r1 B1): the factory-hint and row-5 check refusals
+fire only where no plan or route owns the body, so `adabasic check`
+never passes a program `compile` refuses for those shapes
+(factory-hint code/text/span parity; DEBT-ABAS-LD-A2-RESIDUAL row 5
+closed); the FC05 `Claim`/`Cancel` stems check and compile bare,
+byte-identically to BASE. The residual check-pass/compile-refuse
+splits outside the hint/row-5 shapes are listed in
+DEBT-ABAS-LD-A2-RESIDUAL. Full `test/adabasic` (95 runners) and
+`test/family` green; q4 sweep 268 byte-identical, 0 BASE-ok ->
+HEAD-fail.
+Lane l96 r4 (2026-11-14, branch `family/adabasic-parity-flip-20261114`):
+ledger-context opt-out honoured on structural/core/context/parameterized
+routes (item 1); spent-ref check nested then fused into the gate walk on
+the flat context route (item 2, paid twin default 28740.02 -> 27477.40);
+spent-ref check added on the structural signer route (item 3, signer
+twin default 10877.86 -> 14267.60, all six malformed-ref contexts now
+named-reject); cap table per row (OFF <= old, ON = old + measured cost;
+count -O1 under old even checks-on). Final examples sweep (186 tracked
+`.abas`, HEAD vs main): 122 byte-identical, 63 fail-identical on both,
+1 intended diff (FC01 `refund.abas`, the signer route). Sibling gap
+(deadline/accept arms skip the ref check) in DEBT-ABAS-SPENT-SIBLING.
+
 ### 2026-08-21/22 — adversarial-review fix wave (branch `fix/adv0821`)
 
 Six-agent adversarial review (`lode/critical-review/adversarial-deep-review-2026-08-21.md`,

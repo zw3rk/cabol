@@ -27,7 +27,8 @@
      parameters.
    - CONTEXT validators keep their route: bare reads and bare MATCH fail
      at compile, but ABAS-CTX-CORE now carries the construct's position
-     instead of 1:1. *)
+     instead of 1:1. Lane 96 r2 carves flat paid REQUIRE legs out: they
+     check and compile (decision 1); flat signer bodies keep the refusal. *)
 
 open OUnit2
 
@@ -725,6 +726,32 @@ let test_ctx_core_bare_read_position _ =
          "ACCEPT";
        ])
 
+(* Lane 96 r2 (decision 1): flat paid REQUIRE legs check and compile.
+   Flat signer bodies keep the CTX-CORE refusal above; a negative or
+   out-of-range literal minimum is refused at check (R3-N3). *)
+let flat_paid_src minimum =
+  spc_source
+    [
+      Printf.sprintf "REQUIRE VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(\"%s\"), %s)"
+        key_hex minimum;
+      "ACCEPT";
+    ]
+
+let test_ctx_flat_paid_checks_and_compiles _ =
+  let src = flat_paid_src "40" in
+  ignore (check_ok ~filename:"ld-a2.abas" src);
+  ignore (compile_ok ~filename:"ld-a2.abas" src)
+
+let test_ctx_flat_paid_negative_minimum_refused _ =
+  expect_refusal ~label:"flat paid negative minimum"
+    ~code:"ABAS-A4G-E-MINIMUM-RANGE" ~line:5 ~needle:"non-negative"
+    (flat_paid_src "-5")
+
+let test_ctx_flat_paid_huge_minimum_refused _ =
+  expect_refusal ~label:"flat paid huge minimum"
+    ~code:"ABAS-A4G-E-MINIMUM-RANGE" ~line:5 ~needle:"non-negative"
+    (flat_paid_src "170141183460469231731687303715884105728")
+
 let test_ctx_core_bare_match_position _ =
   expect_ctx_core ~label:"bare match" ~line:6
     (source
@@ -800,6 +827,12 @@ let suite =
          >:: test_name_any_ctx_param_accept_refused;
          "CTX-CORE bare read position" >:: test_ctx_core_bare_read_position;
          "CTX-CORE bare match position" >:: test_ctx_core_bare_match_position;
+         "CTX flat paid checks and compiles"
+         >:: test_ctx_flat_paid_checks_and_compiles;
+         "CTX flat paid negative minimum refused"
+         >:: test_ctx_flat_paid_negative_minimum_refused;
+         "CTX flat paid huge minimum refused"
+         >:: test_ctx_flat_paid_huge_minimum_refused;
        ]
 
 let () = run_test_tt_main suite

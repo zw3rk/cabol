@@ -1072,7 +1072,7 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
 (test
  (name test_check_policy)
  (modules test_check_policy)
- (libraries cabol.adabasic cabol.common cabol.backend ounit2)
+ (libraries cabol.adabasic cabol.common cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
  (deps ../../test/family/locked_fc01/family_vesting_claim.abas)
  (package cabol)
  (action

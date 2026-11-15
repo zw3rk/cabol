@@ -331,9 +331,39 @@ name the route; all refusals are located `file:line:col` diagnostics):
   refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive
   position when that class is also suppressed in-source; an in-source
   suppression alone still compiles; behaviour otherwise unchanged).
-  Pure, core, value, datum, validity-end, rewarding,
-  minting, governance, context, structural, parameters, narrowing:
+  The forward routes structural, core, context and parameterized
+  structural honour `ledger-context` off exactly as the general route
+  does (raw projection, tag-only purpose gate, no spent-reference
+  check; the datum, redeemer, parameters and the program's own
+  `REQUIRE` checks always stay). Every other off class still refuses
+  on those routes, naming only the unhonoured classes
+  (`[ABAS-CHECK-ROUTE] route ...`, located).
+  Pure, value, datum, validity-end, rewarding,
+  minting, governance, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+- AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
+  (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
+  and bare `PROGRAM` sources refuse on every route with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`). A parameterized
+  no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
+  `check`/`compile` identically: a catalog-named body the envelope
+  admits (FC01 `Claim`, FC03 `Authorize`, FC05 `Claim`/`Cancel`,
+  vesting names) gets the contract-route hint (`[ABAS-E2401]` at the
+  validator span naming the exact `adabasic contract compile
+  --validator ...` command); any other unowned single-validator body
+  gets `[ABAS-E2401]` at the first construct, and multi-validator files
+  the multi message. Refusal is selected by body ownership, never by
+  validator name: bodies a route owns — the FC05 `Claim`/`Cancel`
+  structural plans, the FC01 `WITH` port, literal single-leg shapes,
+  enrolled/boolean/`IF` bodies — check and compile on the bare route
+  for every validator name
+  (`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`
+  checks and compiles bare). Bare `check` never passes a program
+  `compile` refuses for the factory-hint and row-5 shapes (same code,
+  text and span; compile wraps refusals in `[ABAS-LOWER]` with command
+  notes); the residual check-pass/compile-refuse splits outside those
+  shapes are listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`

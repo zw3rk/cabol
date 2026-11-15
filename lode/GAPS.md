@@ -535,14 +535,16 @@ diagnostics.
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
-  rows; breaking. AdaBasic lane l89: retirement implemented but GATED OFF
-  pending forward parity (FAM-1 parity rule, user decision 2026-11-13):
-  `Residual_sc_surface.retirement_enabled = ref false`
-  (src/adabasic/residual_sc_surface.ml:35), so the older routes compile
-  exactly as on main and no `ABAS-SURFACE-RETIRED` fires on any route;
-  re-arming is the controller's one-line parity flip. Rewrites, test
-  conversions and verdict-parity evidence done (LD-A3 below). Other
-  languages pending, so the row stays open.
+  rows; breaking. AdaBasic lane l96 (2026-11-14): retirement ARMED at
+  parity — `Residual_sc_surface.retirement_enabled` is an immutable
+  constant `true` (src/adabasic/residual_sc_surface.ml:40), so
+  `ABAS-SURFACE-RETIRED` fires, located, on every older route (CLI, both
+  installed facades, legs). Item-1 parity audit
+  (`T/l96-adabasic/parity-table.md`): 25 of 221 tracked files reach an
+  older route, each with a forward twin and agreeing verdicts/fees; the
+  one twin-less shape (paid-only legs with a constant key) is
+  STOP-reported as a language decision. Other languages pending, so the
+  row stays open.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
@@ -614,7 +616,12 @@ diagnostics.
   rewritten to the forward CONTRACT surface with verdict parity
   (stricter-by-datum-shape rows listed per ADDENDUM 2); 10 test files
   converted (retirement-diagnostic pins become forward-route pins at
-  re-arm). Full DONE only when the controller flips the gate at parity.
+  re-arm). **DONE for AdaBasic (lane l96, 2026-11-14):** the flip commit
+  armed retirement; the wave-2 conversions route factory-owned bodies
+  through the enrolled/contract route; full `test/adabasic` (95 runners)
+  and `test/family` green; q2 matrices show check==compile on every
+  in-scope cell; the q4 sweep shows 0 BASE-ok -> HEAD-fail outside the
+  twinned factory-owned stems.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF

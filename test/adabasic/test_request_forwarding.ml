@@ -3,7 +3,9 @@
    is called with the request O0, O1, O2 and O3 and the effective level
    stamped on the artifact must equal the request; a call without a request
    keeps the default outcome (the old value and its [_with] sibling agree).
-   PARITY GAP (lane 89 r2): the narrowing entries compile as on main. *)
+   Lane 96 (FAM-1 flip): the narrowing and legacy PROGRAM entries retire on
+   every route (test_narrowing_entries, test_legacy_entries); the BasicIR
+   fallback, legs compilers and cardano policy entries still forward levels. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -51,20 +53,54 @@ let check_levels name f =
 
 let some name = function Some out -> out | None -> assert_failure (name ^ ": None")
 
+let contains_substr hay needle =
+  let n = String.length needle in
+  let len = String.length hay in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
+(* Lane 96 (FAM-1 flip): every older route retires with the located
+   ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT model
+   (vesting_fc01.abas) and no artifacts. Level behaviour on the forward
+   surface is pinned by the contract-route suites. *)
+let assert_retired label (out : Cabol_backend.Compile.compile_outcome) =
+  assert_bool
+    (label ^ ": must not produce artifacts")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  match out.Cabol_backend.Compile.diagnostics with
+  | diag :: _ ->
+      let text = Cabol_backend.Diagnostic.to_string diag in
+      assert_bool
+        (label ^ " names ABAS-SURFACE-RETIRED: " ^ text)
+        (contains_substr text "ABAS-SURFACE-RETIRED");
+      assert_bool
+        (label ^ " names the forward model: " ^ text)
+        (contains_substr text "vesting_fc01.abas")
+  | [] -> assert_failure (label ^ ": retirement carried no diagnostic")
+
+let check_retired name f =
+  List.iter
+    (fun level -> assert_retired (name ^ " level " ^ Level.to_string level) (f level))
+    levels
+
 let test_narrowing_entries _ =
-  check_levels "Surface.parse_and_compile_with (narrowing)" (fun level ->
+  check_retired "Surface.parse_and_compile_with (narrowing)" (fun level ->
       Surface.parse_and_compile_with ~requested_optimization:level
         narrowing_source);
-  check_levels "Adabasic_canonical_cli.compile_source_with (narrowing)"
+  check_retired "Adabasic_canonical_cli.compile_source_with (narrowing)"
     (fun level ->
       Adabasic_canonical_cli.compile_source_with ~requested_optimization:level
         ~filename:"narrowing.abas" narrowing_source);
-  check_levels "Adabasic_canonical_cli.compile_source_for_output_with"
+  check_retired "Adabasic_canonical_cli.compile_source_for_output_with"
     (fun level ->
       Adabasic_canonical_cli.compile_source_for_output_with
         ~requested_optimization:level ~output_file:"narrowing.uplc"
         ~filename:"narrowing.abas" narrowing_source);
-  check_levels "Residual_sc_surface.try_compile_with (narrowing)" (fun level ->
+  check_retired "Residual_sc_surface.try_compile_with (narrowing)" (fun level ->
       some "try_compile_with"
         (Residual_sc_surface.try_compile_with ~requested_optimization:level
            narrowing_source))
@@ -72,9 +108,9 @@ let test_narrowing_entries _ =
 let test_legacy_entries _ =
   List.iter
     (fun (label, src) ->
-      check_levels ("Surface.parse_and_compile_with " ^ label) (fun level ->
+      check_retired ("Surface.parse_and_compile_with " ^ label) (fun level ->
           Surface.parse_and_compile_with ~requested_optimization:level src);
-      check_levels ("Residual_sc_surface.try_compile_with " ^ label)
+      check_retired ("Residual_sc_surface.try_compile_with " ^ label)
         (fun level ->
           some label
             (Residual_sc_surface.try_compile_with ~requested_optimization:level
@@ -106,9 +142,9 @@ let test_cardano_policy _ =
       ("redeemer", [ Basic_ir.Ada_redeemer_message "Hello"; Basic_ir.Ada_has_signer "ben" ]);
       ("signer", [ Basic_ir.Ada_has_signer "ben" ]) ]
 
-(* No request: the old value and its sibling agree, and the narrowing source
-   keeps its default level (O1, as before the flag existed).
-   PARITY GAP (lane 89 r2): restored — the narrowing source compiles. *)
+(* No request: the old value and its sibling agree — including on a
+   retired narrowing source, where both facades return the same
+   ABAS-SURFACE-RETIRED outcome (FAM-1, lane 96). *)
 let test_default_unchanged _ =
   assert_equal ~msg:"parse_and_compile = parse_and_compile_with (narrowing)"
     (Surface.parse_and_compile narrowing_source)
