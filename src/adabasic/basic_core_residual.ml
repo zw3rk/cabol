@@ -1655,6 +1655,20 @@ let try_compile_with ?requested_optimization
      routes — the general route honours the policy — instead of
      compiling a checked artifact the policy says to drop. *)
   let projected = ledger_projected check_policy in
+  (* Lane 98 (Fable r3 N1): with ledger-context off the IF and enrolled
+     REQUIRE shapes have no projected lowering either, so refuse here
+     naming the class ([ABAS-CHECK-ROUTE] at the validator span) instead
+     of falling through to the misleading E2401/CTX-CORE refusals of
+     routes that never owned these bodies. Datum, redeemer, parameters
+     and the program's own REQUIRE checks are unaffected: the refusal
+     names only the unhonoured classes. *)
+  let check_route_refusal () =
+    match Cabol_common.Check_policy.refusal ~route:"core" check_policy with
+    | Some message ->
+        Lowering_error
+          { Syntax.code = "ABAS-CHECK-ROUTE"; span = validator.span; message }
+    | None -> Not_applicable
+  in
   match if_body validator with
   | Some (if_statement, condition, then_body, else_body) when not projected -> (
       match
@@ -1668,14 +1682,26 @@ let try_compile_with ?requested_optimization
           | Ok outcome -> Compiled outcome
           | Error error -> Lowering_error error)
       | _ -> Not_applicable)
-  | Some _ -> Not_applicable
+  | Some (_, condition, then_body, else_body) -> (
+      (* Only the IF shapes this route owns ON refuse here; any other
+         IF falls through exactly as before (a later route may still
+         take it, e.g. the general route under CONTEXT). *)
+      match
+        enrolled_leg condition, accept_arm then_body,
+        reject_only else_body
+      with
+      | Some _, Some _, Some _ -> check_route_refusal ()
+      | _ -> Not_applicable)
   | None -> (
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
         (compile_boolean_with ?requested_optimization ~check_policy ~output_file ~filename ~source contract validator
            condition require_span accept_span)
-  | None when projected -> Not_applicable
+  | None when projected -> (
+      match enrolled_requirement_body validator with
+      | Some _ -> check_route_refusal ()
+      | None -> Not_applicable)
   | None -> (
   match enrolled_requirement_body validator with
   | Some (requirements, signer, accept_span) -> (

@@ -416,6 +416,65 @@ let test_opt_out_refusals _ =
       ("context", "opt-paid.abas", paid_src);
     ]
 
+(** Lane 98 (Fable r3 N1): the core IF and enrolled shapes have no
+    projected lowering. With ledger-context off they refuse with the
+    located [ABAS-CHECK-ROUTE] naming the class — never the misleading
+    E2401/CTX-CORE of routes that never owned these bodies — at default
+    and -O1. The checked builds still compile. *)
+let core_if_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     IF TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) THEN\n\
+     ACCEPT\n\
+     ELSE\n\
+     REJECT \"unsigned\"\n\
+     END IF\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+
+let core_certifying_accept_src =
+  "CONTRACT T\n\
+   TARGET PlutusV3\n\
+   VALIDATOR V CERTIFYING\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let check_route_refusal ~route ~filename src =
+  ignore (compile_uplc ~filename src);
+  List.iter
+    (fun opt ->
+      let outcome =
+        match opt with
+        | `Default -> Cli.compile_source_with ~check_policy:ledger_off ~filename src
+        | `O1 ->
+            Cli.compile_source_with ~check_policy:ledger_off
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~filename src
+      in
+      let text = diag_text outcome.Cabol_backend.Compile.diagnostics in
+      assert_bool (route ^ ": no ABAS-CHECK-ROUTE") (contains text "ABAS-CHECK-ROUTE");
+      assert_bool (route ^ ": names the class") (contains text "ledger-context");
+      assert_bool (route ^ ": route") (contains text ("route " ^ route));
+      assert_bool (route ^ ": misleading E2401") (not (contains text "E2401"));
+      assert_bool
+        (route ^ ": misleading CTX-CORE")
+        (not (contains text "CTX-CORE"));
+      assert_bool
+        (route ^ ": artifact despite refusal")
+        (outcome.Cabol_backend.Compile.artifacts = None))
+    [ `Default; `O1 ]
+
+let test_opt_out_core_if_refuses _ =
+  check_route_refusal ~route:"core" ~filename:"opt-core-if.abas" core_if_src
+
+let test_opt_out_core_enrolled_refuses _ =
+  check_route_refusal ~route:"core" ~filename:"opt-core-enrolled.abas"
+    core_certifying_accept_src
+
 (** In-source suppression compiles to the same artifact as the flag. *)
 let test_opt_out_pragma_matches_flag _ =
   let with_pragma =
@@ -455,6 +514,8 @@ let suite =
          "opt-out core count" >:: test_opt_out_core_count;
          "opt-out context paid" >:: test_opt_out_context_paid;
          "opt-out refusals" >:: test_opt_out_refusals;
+         "opt-out core IF refuses" >:: test_opt_out_core_if_refuses;
+         "opt-out core enrolled refuses" >:: test_opt_out_core_enrolled_refuses;
          "opt-out pragma matches flag" >:: test_opt_out_pragma_matches_flag;
        ]
 
