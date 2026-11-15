@@ -334,10 +334,9 @@ begin
 end.
 |}
 
-(* Locked or-left shape: pins the terminal fail-closed semantics (a
-   mismatching sha256 with a satisfied right branch still rejects)
-   and the live right branch (a satisfied signer accepts despite the
-   mismatching left). *)
+(* Locked or-left shape (B1): a mismatching sha256 runs the [fail]
+   continuation, so a satisfied right branch accepts; a mismatching
+   sha256 with an unsatisfied right branch still rejects. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program HashOr;
@@ -513,9 +512,9 @@ let test_sha256_datum_loosening _ =
   assert_cli_refuses ~label:"older datum digest" ~code:"PASC-P5-E022"
     twin_datum_src
 
-(* + or-left terminal: a mismatching sha256 with a satisfied right
-   branch still rejects, while the satisfied right branch accepts
-   despite the mismatching left. *)
+(* + or-left composes (B1): a mismatching sha256 with a satisfied right
+   branch accepts (the right branch runs), while a mismatching sha256
+   with an unsatisfied right branch still rejects. *)
 let test_sha256_or_terminal _ =
   let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
   let decode_hex s =
@@ -530,14 +529,92 @@ let test_sha256_or_terminal _ =
     let arg = arg_of_data (spending_ctx ~signatories ~redeemer ()) in
     assert_verdict label want (evaluate label uplc' arg)
   in
-  (* Mismatching preimage + present signer: the or-left sha256 stays
-     fail-closed, so still rejects. *)
-  run "or/mismatch+signer-rejects" uplc [ ben ] (U.B other_bytes) Reject;
-  run "or-O1/mismatch+signer-rejects" uplc1 [ ben ] (U.B other_bytes) Reject;
+  (* Mismatching preimage + present signer: the or-left sha256 runs
+     the right branch, so accepts. *)
+  run "or/mismatch+signer-accepts" uplc [ ben ] (U.B other_bytes) Accept;
+  run "or-O1/mismatch+signer-accepts" uplc1 [ ben ] (U.B other_bytes) Accept;
   (* Mismatching preimage + absent signer: rejects. *)
   run "or/mismatch+nosigner-rejects" uplc [] (U.B other_bytes) Reject;
   (* Matching preimage + absent signer: the left leg accepts. *)
   run "or/match+nosigner-accepts" uplc [] (U.B secret_bytes) Accept
+
+(* + connective matrix (B1): [not] and [if]/[else] over the sha256 leg
+   run the [fail] continuation on mismatch, and the reverse [or] order
+   composes — default and -O1, pinned pluc. *)
+let test_sha256_connectives _ =
+  let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
+  let decode_hex s =
+    match Cabol_backend.Residual_line_dsl.decode_hex s with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> failwith "ben is not hex"
+  in
+  let ben = decode_hex ben_hex in
+  let not_src =
+    Printf.sprintf
+      {|program ShaNot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(not Sha256(ctx.TxInfo, '%s'));
+  accept
+end.|} secret_hex
+  in
+  let if_src =
+    Printf.sprintf
+      {|program ShaIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  if Sha256(ctx.TxInfo, '%s') then accept
+  else require(SignedBy(ctx.TxInfo, ben));
+  accept
+end.|} ben_hex secret_hex
+  in
+  let or_rev_src =
+    Printf.sprintf
+      {|program ShaOrRev;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(SignedBy(ctx.TxInfo, ben) or Sha256(ctx.TxInfo, '%s'));
+  accept
+end.|} ben_hex secret_hex
+  in
+  let run label uplc' signatories redeemer want =
+    let arg = arg_of_data (spending_ctx ~signatories ~redeemer ()) in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let n = compile_cli ~label:("not" ^ tag) ~opt not_src in
+    let i = compile_cli ~label:("if" ^ tag) ~opt if_src in
+    let r = compile_cli ~label:("or-rev" ^ tag) ~opt or_rev_src in
+    (* [not]: mismatch accepts, match rejects. *)
+    run ("not" ^ tag ^ "/mismatch-accepts") n [] (U.B other_bytes) Accept;
+    run ("not" ^ tag ^ "/match-rejects") n [] (U.B secret_bytes) Reject;
+    (* [if]: match runs the then branch, mismatch falls to the else. *)
+    run ("if" ^ tag ^ "/match-accepts") i [] (U.B secret_bytes) Accept;
+    run ("if" ^ tag ^ "/mismatch+signer-accepts") i [ ben ]
+      (U.B other_bytes) Accept;
+    run ("if" ^ tag ^ "/mismatch+nosigner-rejects") i [] (U.B other_bytes)
+      Reject;
+    (* Reverse [or]: either true disjunct accepts. *)
+    run ("or-rev" ^ tag ^ "/mismatch+signer-accepts") r [ ben ]
+      (U.B other_bytes) Accept;
+    run ("or-rev" ^ tag ^ "/match+nosigner-accepts") r [] (U.B secret_bytes)
+      Accept;
+    run ("or-rev" ^ tag ^ "/mismatch+nosigner-rejects") r [] (U.B other_bytes)
+      Reject
+  in
+  check "";
+  check "1"
 
 (* − located checker refusals, no artifact. *)
 let test_sha256_refusals _ =
@@ -576,8 +653,10 @@ let suite =
          >:: test_sha256_const_fail_closed;
          "datum digest fail-closed on locked, refused on older"
          >:: test_sha256_datum_loosening;
-         "or-left sha256 stays fail-closed; right branch stays live"
+         "or-left sha256 runs the right branch on mismatch"
          >:: test_sha256_or_terminal;
+         "not/if/reverse-or over the sha256 leg (B1)"
+         >:: test_sha256_connectives;
          "checker refusals (E008 locked, E022 older)" >:: test_sha256_refusals;
        ]
 

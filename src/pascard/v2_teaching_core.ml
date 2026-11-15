@@ -378,7 +378,8 @@ let wrap_leg ?bounds ~scope ~context_var (item : located_leg) (success : F.fragm
             ~reject:"pascard-teaching: redeemer sha256 mismatch" ~success)
   | Authority (tx_id, index) ->
       (match bounds with
-      | None -> F.minting_authority_input_spent ?max_inputs:None
+      | None ->
+          F.minting_authority_input_spent ?max_inputs:None ?fail_term:None
       | Some bounds -> E.minting_authority_input_spent ~bounds)
         ~scope ~context_var
         ~tx_id:(Bytes.of_string tx_id) ~index
@@ -386,7 +387,8 @@ let wrap_leg ?bounds ~scope ~context_var (item : located_leg) (success : F.fragm
         ~reject:"pascard-teaching: authority reference not spent" ~success
   | Mint_one ->
       (match bounds with
-      | None -> F.minting_exactly_one_token ?max_policies:None
+      | None ->
+          F.minting_exactly_one_token ?max_policies:None ?fail_term:None
       | Some bounds -> E.minting_exactly_one_token ~bounds)
         ~scope ~context_var
         ~site:(site_of ~name:"teaching.mint_one" span)

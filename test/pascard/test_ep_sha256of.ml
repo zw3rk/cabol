@@ -522,6 +522,80 @@ let test_refusals_operand _ =
   assert_cli_refuses ~label:"redeemer-as-digest" ~code:"PASC-EP-E008"
     (neg_shell "Sha256Of(ctx.TxInfo, 'secret', ctx.Redeemer)")
 
+(* + connective matrix (B1): [or]/[not]/[if] over the sha256of leg
+   run the [fail] continuation on a preimage mismatch — default and
+   -O1, pinned pluc. The literal preimage 'open-sesame' hashes to the
+   htlc lock; a different literal mismatches. *)
+let sha256of_conn_src stmt =
+  Printf.sprintf
+    {|program ShaOfConn;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  %s
+  accept
+end.|}
+    (encode_hex (Bytes.of_string seller28))
+    stmt
+
+let test_sha256of_connectives _ =
+  let lock_hex = encode_hex hashlock in
+  let wrong_hex =
+    encode_hex (Cabol_common.Sha256.sha256_bytes (Bytes.of_string "wrong"))
+  in
+  let stmt_of = Printf.sprintf "Sha256Of(ctx.TxInfo, 'open-sesame', '%s')" in
+  let or_src digest =
+    sha256of_conn_src
+      (Printf.sprintf "require(%s or SignedBy(ctx.TxInfo, ben));"
+         (stmt_of digest))
+  in
+  let not_src digest =
+    sha256of_conn_src (Printf.sprintf "require(not %s);" (stmt_of digest))
+  in
+  let if_src digest =
+    sha256of_conn_src
+      (Printf.sprintf
+         "if %s then accept else require(SignedBy(ctx.TxInfo, ben));"
+         (stmt_of digest))
+  in
+  let run label uplc' signers want =
+    (* The datum is never read by these programs; the digest under test
+       is the compiled literal. *)
+    let arg =
+      arg_of_data
+        (fc06_ctx ~redeemer:refund ~signatories:signers ~lower:0
+           ~datum:(htlc_datum hashlock) ())
+    in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let o = compile_cli ~label:("or" ^ tag) ~opt (or_src lock_hex) in
+    let ow = compile_cli ~label:("or-wrong" ^ tag) ~opt (or_src wrong_hex) in
+    let n = compile_cli ~label:("not" ^ tag) ~opt (not_src lock_hex) in
+    let nw = compile_cli ~label:("not-wrong" ^ tag) ~opt (not_src wrong_hex) in
+    let i = compile_cli ~label:("if" ^ tag) ~opt (if_src lock_hex) in
+    let iw = compile_cli ~label:("if-wrong" ^ tag) ~opt (if_src wrong_hex) in
+    (* [or]: either true disjunct accepts. *)
+    run ("or" ^ tag ^ "/match-accepts") o [] Accept;
+    run ("or-wrong" ^ tag ^ "/mismatch+signed-accepts") ow [ seller28 ]
+      Accept;
+    run ("or-wrong" ^ tag ^ "/mismatch+unsigned-rejects") ow [] Reject;
+    (* [not]: mismatch accepts, match rejects. *)
+    run ("not" ^ tag ^ "/match-rejects") n [] Reject;
+    run ("not-wrong" ^ tag ^ "/mismatch-accepts") nw [] Accept;
+    (* [if]: match runs the then branch, mismatch falls to the else. *)
+    run ("if" ^ tag ^ "/match-accepts") i [] Accept;
+    run ("if-wrong" ^ tag ^ "/mismatch+signed-accepts") iw [ seller28 ]
+      Accept;
+    run ("if-wrong" ^ tag ^ "/mismatch+unsigned-rejects") iw [] Reject
+  in
+  check "";
+  check "1"
+
 let test_refusals_arity _ =
   assert_cli_refuses ~label:"arity-2" ~code:"PASC-EP-E008"
     (neg_shell "Sha256Of(ctx.TxInfo, 'secret')");
@@ -547,6 +621,8 @@ let suite =
          >:: test_lit_const;
          "operand refusals (E008)" >:: test_refusals_operand;
          "arity and first-operand refusals (E008)" >:: test_refusals_arity;
+         "or/not/if over the sha256of leg (B1)"
+         >:: test_sha256of_connectives;
        ]
 
 let () = run_test_tt_main suite

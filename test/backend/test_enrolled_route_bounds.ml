@@ -72,14 +72,14 @@ let fragment ~strict walk =
   | Inputs ->
       let build =
         if strict then R.minting_authority_input_spent ~bounds
-        else F.minting_authority_input_spent ?max_inputs:None
+        else F.minting_authority_input_spent ?max_inputs:None ?fail_term:None
       in
       get (build ~scope ~context_var:"ctx" ~tx_id:(Bytes.of_string authority)
         ~index:0 ~site:(site "authority") ~reject:"missing authority" ~success)
   | Policies ->
       let build =
         if strict then R.minting_exactly_one_token ~bounds
-        else F.minting_exactly_one_token ?max_policies:None
+        else F.minting_exactly_one_token ?max_policies:None ?fail_term:None
       in
       get (build ~scope ~context_var:"ctx" ~site:(site "mint")
         ~reject:"wrong mint" ~success)

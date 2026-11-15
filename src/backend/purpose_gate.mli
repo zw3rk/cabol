@@ -55,6 +55,7 @@ val gate_term_core :
   reject_tag:string ->
   purpose:purpose ->
   payload:bool ->
+  ?reject_term_opt:Cabol_cps.Cps_ast.term ->
   body:Cabol_cps.Cps_ast.term ->
   Cabol_cps.Cps_ast.term
 (** Lane 63: [gate_term] with an explicit payload switch. [payload] is
@@ -64,7 +65,9 @@ val gate_term_core :
     63r2: [reject] is the payload-leg error text (the lane-61 pre-walk's
     set: context tag/arity, TxInfo envelope, payload fields);
     [reject_tag] is the tag-leg error text (the old outer tag gate's
-    set: context kind/walk, ScriptInfo kind/tag/arity). Pass the same
+    set: context kind/walk, ScriptInfo kind/tag/arity). [reject_term_opt],
+    when [Some t], runs [t] on every guard failure instead (leg-false
+    routing for connectives); [None] keeps the error terms. Pass the same
     text twice for a single-message gate. *)
 
 val gate_program :

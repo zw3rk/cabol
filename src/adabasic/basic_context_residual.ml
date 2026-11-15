@@ -248,7 +248,8 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
                    ~preimage_var:(use "preimage" preimage_var preimage)
                    ~digest_var:(use "digest" digest_var digest)
                    ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                   ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")
@@ -451,7 +452,8 @@ let lower_require_step operands scope binders ~leg_prefix span
                 Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
                   ~preimage_var:preimage_use ~digest_var:digest_use
                   ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                  ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")

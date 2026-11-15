@@ -32,7 +32,7 @@ let build ?(prefix="") ?(max_outputs=Some 2) ?success kind coords =
   let bound make = make ~beneficiary_var:"beneficiary" ~minimum_var:"minimum" in
   get (match kind with
     | "constant" -> apply (constant (F.bounded_value_paid_to_at_least ~scope ~context_var:"ctx"))
-    | "bound" -> apply (bound (F.bounded_value_paid_to_at_least_bound ~scope ~context_var:"ctx"))
+    | "bound" -> apply (bound (F.bounded_value_paid_to_at_least_bound ?fail_term:None ?ti_fields_var:None ~scope ~context_var:"ctx"))
     | _ -> F.with_decoded_context ~purpose:F.Guard_spending ~scope ~context_var:"ctx"
         ~decoder_use_site:(site ~prefix (fun _ -> loc 80) "decoder")
         ~stable_projection_site:None ~reject:"context" ~body:(fun context ->

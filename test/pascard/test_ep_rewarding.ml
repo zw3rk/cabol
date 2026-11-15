@@ -24,9 +24,10 @@
    runtime-rejects (fail closed), while the older route refuses the
    non-Rewarding purpose at compile time (PASC-P5-E013) — a
    one-directional loosening, no accepted program changes verdict.
-   Reward-credential legs are terminal like the value/mint/sha256
-   legs (mismatch rejects without running [fail]) since the older
-   routes have no boolean connectives over legs.
+   Reward-credential legs honor the connective continuations (B1): a
+   well-formed-but-wrong purpose/variant or a bytes mismatch runs
+   [fail] under [or]/[not]/[if], while the envelope and
+   malformed-operand rejects stay located.
 
    No tracked program enrolls (synthetic battery, cap-5 precedent):
    the only tracked credential reader is the older-route twin
@@ -44,9 +45,10 @@
    + spending_cast_loosening — RewardCredIs under a SpendingScript
      cast compiles on locked but runtime-rejects, while the older
      route refuses the non-Rewarding purpose (E013).
-   + or_terminal — a mismatching or-left RewardCredIs rejects
-     without trying the right branch (locked-only; the older routes
-     have no connectives).
+   + or_terminal — a mismatching or-left RewardCredIs runs the right
+     branch (B1; locked-only, the older routes have no connectives).
+   + reward_connectives — [not] and [if]/[else] over the
+     reward-credential leg (B1; default, -O1).
    − refusals — datum/redeemer operands, non-ScriptInfo subjects,
      and arities stay E008 on locked.
 *)
@@ -470,9 +472,8 @@ let test_spending_cast_loosening _ =
   assert_cli_refuses ~label:"older non-rewarding purpose" ~code:"PASC-P5-E013"
     twin_spending_src
 
-(* + a mismatching or-left RewardCredIs rejects without trying the
-   right branch (terminal legs; locked-only since the older routes
-   have no connectives). *)
+(* + a mismatching or-left RewardCredIs runs the right branch (B1):
+   locked-only since the older routes have no connectives. *)
 let test_or_terminal _ =
   let src =
     Printf.sprintf
@@ -497,8 +498,69 @@ end.|} target_hex
   let arg =
     arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base)
   in
-  assert_verdict "locked-or/mismatch-left-rejects" Reject
-    (evaluate "locked-or/mismatch-left-rejects" uplc arg)
+  assert_verdict "locked-or/mismatch-left-accepts" Accept
+    (evaluate "locked-or/mismatch-left-accepts" uplc arg);
+  (* Both disjuncts false still rejects. *)
+  let arg_no =
+    arg_of_data (rewarding_ctx (pubkey_cred other_bytes) rewarding_base)
+  in
+  assert_verdict "locked-or/both-false-rejects" Reject
+    (evaluate "locked-or/both-false-rejects" uplc arg_no)
+
+(* + connective matrix (B1): [not] and [if]/[else] over the
+   reward-credential leg run [fail] on a well-formed-but-wrong
+   purpose/variant or a bytes mismatch — default and -O1, pinned
+   pluc. *)
+let test_reward_connectives _ =
+  let mk cond =
+    Printf.sprintf
+      {|program Cap9RewardConn;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+  other: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  %s
+  accept
+end.|} target_hex
+        "22222222222222222222222222222222222222222222222222222222" cond
+  in
+  let not_src = mk "require(not RewardCredIs(ctx.ScriptInfo, target));" in
+  let if_src =
+    mk
+      "if RewardCredIs(ctx.ScriptInfo, target) then accept \
+       else require(RewardCredIs(ctx.ScriptInfo, other));"
+  in
+  let run label uplc' cred want =
+    let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let n = compile_cli ~label:("not" ^ tag) ~opt not_src in
+    let i = compile_cli ~label:("if" ^ tag) ~opt if_src in
+    (* [not]: mismatch accepts, match rejects. *)
+    run ("not" ^ tag ^ "/mismatch-accepts") n
+      (pubkey_cred other_bytes) Accept;
+    run ("not" ^ tag ^ "/match-rejects") n (pubkey_cred target_bytes) Reject;
+    (* [if]: match runs the then branch, mismatch falls to the else.
+       The [other] const is 56 hex 2s, i.e. 28 0x22 bytes. *)
+    run ("if" ^ tag ^ "/match-accepts") i (pubkey_cred target_bytes) Accept;
+    run ("if" ^ tag ^ "/mismatch+else-accepts") i
+      (pubkey_cred (Bytes.of_string (String.make 28 '\x22')))
+      Accept;
+    run ("if" ^ tag ^ "/neither-rejects") i
+      (script_cred (Bytes.of_string (String.make 28 'q')))
+      Reject
+  in
+  check "";
+  check "1"
 
 (* − located checker refusals, no artifact: datum/redeemer operands,
    non-ScriptInfo subjects, and arities stay E008. *)
@@ -526,7 +588,9 @@ let suite =
          "spending ScriptInfo rejects at -O1" >:: test_spending_si_agrees_o1;
          "spending-cast loosening (locked runtime-reject, older E013)"
          >:: test_spending_cast_loosening;
-         "or-left mismatch is terminal" >:: test_or_terminal;
+         "or-left mismatch runs the right branch" >:: test_or_terminal;
+         "not/if over the reward-credential leg (B1)"
+         >:: test_reward_connectives;
          "checker refusals (E008 locked)" >:: test_refusals;
        ]
 

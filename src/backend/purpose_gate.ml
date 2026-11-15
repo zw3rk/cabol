@@ -88,16 +88,27 @@ let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
     the labeled body (warning 16); the thin wrappers below fix it. Call
     sites pass [~payload:true] to the term finalizer instead of wrapping
     the discharged program in the removed pre-walk. *)
-let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
-    ~(body : C.term) =
-  let reject_term = Cps_builder.error sp reject in
+let[@warning "-16"] gate_term_core ~sp ~context_var ~reject ~reject_tag
+    ~purpose ~payload ?reject_term_opt ~(body : C.term) =
+  (* Lane 88 (B1): when [reject_term_opt] is [Some t], every guard failure
+     runs [t] instead of the located error, so a purpose-gated leg composes
+     under [or]/[not]/[if] exactly like an unguarded check. [None] keeps the
+     established error terms bit-identically. *)
+  let reject_term =
+    match reject_term_opt with
+    | Some t -> t
+    | None -> Cps_builder.error sp reject
+  in
   (* Lane 63r2 N3: the tag legs (the old outer tag gate's check set) reject
      with [reject_tag]; the payload legs (the old pre-walk's set) with
      [reject]. Same text shares one node, so single-text callers are
      byte-identical to before. *)
   let reject_tag_term =
-    if reject_tag = reject then reject_term
-    else Cps_builder.error sp reject_tag
+    match reject_term_opt with
+    | Some t -> t
+    | None ->
+        if reject_tag = reject then reject_term
+        else Cps_builder.error sp reject_tag
   in
   let table = PP.spec (pp_purpose purpose) in
   (* Lane 63: binder pool for the payload section below. The tag walk
@@ -516,7 +527,7 @@ let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
     delegates to the core with [[payload]] fixed to [false]. *)
 let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   gate_term_core ~sp ~context_var ~reject ~reject_tag:reject ~purpose
-    ~payload:false ~body
+    ~payload:false ?reject_term_opt:None ~body
 
 let gate_program ~reject ~purpose (program : C.program) : C.program =
   match program.params with

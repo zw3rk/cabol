@@ -13,10 +13,9 @@
    through raw — the older route's [normalize_source_txid] rule; the
    index must fit the backend integer (the older route's finite-index
    rule). Like [case] (capability 1) and the value leg (capability 3)
-   the mint legs are terminal: mismatch and malformed shapes reject
-   without running the [fail] continuation, so mint legs under
-   connectives stay fail-closed (the older routes have no boolean
-   connectives over legs — every old leg is terminal too).
+   the mint legs honor the connective continuations (B1): wrong
+   quantity/count/absence runs [fail] under [or]/[not]/[if], while the
+   duplicate-policy entry stays a located reject (malformed Value).
    Tests (cells, all through the pinned pluc under direnv):
    + mint_accepts_battery — the locked FC04-stem shape accepts the
      one-shot mint and rejects two-tokens / quantity-two /
@@ -31,8 +30,15 @@
    + mint_spending_gate — mint legs under a locked SpendingScript cast
      compile but reject at runtime (fail closed); the older route
      refuses the same shape at compile time (PASC-E2330), pinned.
-   + mint_or_terminal — an or-left mint leg stays fail-closed: a
-     mismatching mint with a satisfied right branch still rejects.
+   + mint_or_terminal — an or-left mint leg runs the right branch on
+     mismatch (B1): a mismatching mint with a satisfied right branch
+     accepts.
+   + mint_connectives / authority_connectives — [not]/[if] over the
+     mint leg and [or]/[not]/[if] over the authority leg (B1; default,
+     -O1).
+   + mint_cross_purpose — the purpose gate routes to [fail] under
+     connectives, so guarded legs are false in a spending context
+     (B1; default, -O1).
    − mint_refusals — located checker refusals (E008, E2330 on the old
      route), no artifact.
    R mint_exemplar — the enrolled FC04 port rewrite agrees with the
@@ -260,8 +266,8 @@ begin
   accept
 end.|} txid_hex
 
-(* Locked or-left shape: pins the terminal fail-closed semantics (a
-   mismatching mint with a satisfied right branch still rejects). *)
+(* Locked or-left shape (B1): a mismatching mint leg runs the [fail]
+   continuation, so a satisfied right branch accepts. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program MintOr;
@@ -491,9 +497,8 @@ let test_mint_spending_gate _ =
     ~code:"PASC-E2330" old_spending_mint_src
 
 let test_mint_or_terminal _ =
-  (* An or-left mint leg stays fail-closed: a mismatching mint with a
-     satisfied right branch still rejects (the leg is terminal, like
-     the older route's require legs and locked [case]). *)
+  (* An or-left mint leg runs the right branch on mismatch (B1): a
+     mismatching mint with a satisfied right branch accepts. *)
   let ben_hex =
     let buf = Buffer.create 56 in
     Bytes.iter
@@ -508,7 +513,7 @@ let test_mint_or_terminal _ =
          ~mint:(Fx.data_mint_value [ (policy, [ ("nft", 2) ]) ])
          ~input_refs:good_refs ~signatories:[ ben28 ] (minting_base ()))
   in
-  assert_verdict "or/mint-false/signed" Reject
+  assert_verdict "or/mint-false/signed" Accept
     (evaluate "or/mint-false/signed" uplc bad_mint);
   let good_mint =
     arg_of_data
@@ -519,8 +524,223 @@ let test_mint_or_terminal _ =
   assert_verdict "or/mint-true/unsigned" Accept
     (evaluate "or/mint-true/unsigned" uplc good_mint);
   let uplc_o1 = compile_cli ~label:"or/-O1" ~opt:"1" (locked_or_src ben_hex) in
-  assert_verdict "or/-O1/mint-false/signed" Reject
+  assert_verdict "or/-O1/mint-false/signed" Accept
     (evaluate "or/-O1/mint-false/signed" uplc_o1 bad_mint)
+
+(* + connective matrices (B1): [not]/[if] over the mint leg and
+   [or]/[not]/[if] over the authority leg run [fail] on a false
+   verdict — default and -O1, pinned pluc. *)
+let mint_not_src =
+  {|program MintNot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(not MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let mint_if_src =
+  Printf.sprintf
+    {|program MintIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  if MintsExactlyOne(ctx.TxInfo) then
+    require(AuthoritySpent(ctx.TxInfo, '%s', 0));
+  else accept;
+  accept
+end.|} txid_hex
+
+let auth_or_src =
+  Printf.sprintf
+    {|program AuthOr;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, '%s', 0) or MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+
+let auth_not_src =
+  Printf.sprintf
+    {|program AuthNot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(not AuthoritySpent(ctx.TxInfo, '%s', 0));
+  accept
+end.|} txid_hex
+
+let auth_if_src =
+  Printf.sprintf
+    {|program AuthIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  if AuthoritySpent(ctx.TxInfo, '%s', 0) then
+    require(MintsExactlyOne(ctx.TxInfo));
+  else accept;
+  accept
+end.|} txid_hex
+
+let test_mint_connectives _ =
+  let run label uplc' entries refs want =
+    let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let n = compile_cli ~label:("mint-not" ^ tag) ~opt mint_not_src in
+    let i = compile_cli ~label:("mint-if" ^ tag) ~opt mint_if_src in
+    (* [not] over the mint leg: absent accepts, present rejects. *)
+    run ("mint-not" ^ tag ^ "/absent-accepts") n
+      [ (other_policy, [ ("nft", 1) ]) ]
+      good_refs Accept;
+    run ("mint-not" ^ tag ^ "/present-rejects") n good_entries good_refs
+      Reject;
+    (* [if] over the mint leg: present checks authority, absent accepts. *)
+    run ("mint-if" ^ tag ^ "/present+authority-accepts") i good_entries
+      good_refs Accept;
+    run ("mint-if" ^ tag ^ "/absent-accepts") i
+      [ (other_policy, [ ("nft", 1) ]) ]
+      good_refs Accept;
+    run ("mint-if" ^ tag ^ "/present+noauthority-rejects") i good_entries
+      [ (other_txid, 0) ] Reject
+  in
+  check "";
+  check "1"
+
+(* + cross-purpose guard routing (B1): the mint/authority purpose
+   gate rejects a non-minting ScriptInfo, which under a connective runs
+   the [fail] continuation — so [not MintsExactlyOne] and
+   [not AuthoritySpent] accept in a spending context even with matching
+   mint data present, and an [if] over a guarded leg takes the else
+   branch there. Default and -O1, pinned pluc. *)
+let cross_not_src =
+  {|program MintCrossNot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(not MintsExactlyOne(ctx.TxInfo));
+  require(not AuthoritySpent(ctx.TxInfo, '1111111111111111111111111111111111111111111111111111111111111111', 0));
+  accept
+end.|}
+
+let cross_if_src = function
+  | `Mint ->
+      Printf.sprintf
+        {|program MintCrossIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  if MintsExactlyOne(ctx.TxInfo) then
+    require(AuthoritySpent(ctx.TxInfo, '%s', 0));
+  else accept;
+  accept
+end.|} txid_hex
+  | `Authority ->
+      Printf.sprintf
+        {|program AuthCrossIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  if AuthoritySpent(ctx.TxInfo, '%s', 0) then
+    require(MintsExactlyOne(ctx.TxInfo));
+  else accept;
+  accept
+end.|} txid_hex
+
+let test_mint_cross_purpose _ =
+  let run label uplc' entries refs want =
+    let arg =
+      arg_of_data (spending_base_ctx ~mint:entries ~input_refs:refs)
+    in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let n = compile_cli ~label:("cross-not" ^ tag) ~opt cross_not_src in
+    let im =
+      compile_cli ~label:("cross-if-mint" ^ tag) ~opt (cross_if_src `Mint)
+    in
+    let ia =
+      compile_cli ~label:("cross-if-auth" ^ tag) ~opt (cross_if_src `Authority)
+    in
+    (* The guarded legs are false in a spending context (even with
+       matching mint data), so [not] accepts. *)
+    run ("cross-not" ^ tag ^ "/spending-accepts") n good_entries good_refs
+      Accept;
+    (* An [if] over a guarded leg takes the else branch in spending. *)
+    run ("cross-if-mint" ^ tag ^ "/spending-accepts") im good_entries
+      good_refs Accept;
+    run ("cross-if-auth" ^ tag ^ "/spending-accepts") ia good_entries
+      good_refs Accept
+  in
+  check "";
+  check "1"
+
+let test_authority_connectives _ =
+  let run label uplc' entries refs want =
+    let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let o = compile_cli ~label:("auth-or" ^ tag) ~opt auth_or_src in
+    let n = compile_cli ~label:("auth-not" ^ tag) ~opt auth_not_src in
+    let i = compile_cli ~label:("auth-if" ^ tag) ~opt auth_if_src in
+    (* [or]: either true disjunct accepts. *)
+    run ("auth-or" ^ tag ^ "/both-true-accepts") o good_entries good_refs
+      Accept;
+    run ("auth-or" ^ tag ^ "/left-false-accepts") o good_entries
+      [ (other_txid, 0) ] Accept;
+    run ("auth-or" ^ tag ^ "/both-false-rejects") o
+      [ (other_policy, [ ("nft", 1) ]) ]
+      [ (other_txid, 0) ] Reject;
+    (* [not]: absent accepts, present rejects. *)
+    run ("auth-not" ^ tag ^ "/absent-accepts") n good_entries
+      [ (other_txid, 0) ] Accept;
+    run ("auth-not" ^ tag ^ "/present-rejects") n good_entries good_refs
+      Reject;
+    (* [if]: present checks the mint, absent accepts. *)
+    run ("auth-if" ^ tag ^ "/present+mint-accepts") i good_entries good_refs
+      Accept;
+    run ("auth-if" ^ tag ^ "/absent-accepts") i good_entries
+      [ (other_txid, 0) ] Accept;
+    run ("auth-if" ^ tag ^ "/present+nomint-rejects") i
+      [ (other_policy, [ ("nft", 1) ]) ]
+      good_refs Reject
+  in
+  check "";
+  check "1"
 
 let test_mint_txid_kinds _ =
   assert_cli_refuses ~label:"64-char non-hex txid" ~code:"PASC-EP-E008"
@@ -584,7 +804,14 @@ let () =
            >:: test_mint_malformed_and_purpose;
            "mint: spending gate fail-closed (old refuses E2330)"
            >:: test_mint_spending_gate;
-           "mint: or-left stays fail-closed" >:: test_mint_or_terminal;
+           "mint: or-left runs the right branch on mismatch"
+           >:: test_mint_or_terminal;
+           "mint: not/if over the mint leg (B1)"
+           >:: test_mint_connectives;
+           "mint: cross-purpose guard routing (B1)"
+           >:: test_mint_cross_purpose;
+           "mint: or/not/if over the authority leg (B1)"
+           >:: test_authority_connectives;
            "mint: txid/index kinds refused" >:: test_mint_txid_kinds;
            "mint: arity refused" >:: test_mint_arity;
            "mint: FC04 port exemplar agrees with the original"

@@ -347,7 +347,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        fragment like the older route bakes them. A fragment
        construction error is a compiler bug (fail fast): every input
        here is valid by construction. *)
-    and with_mints_one ~at ~ok : C.term =
+    (* Lane 88 (B1): [~fail]/[~top] thread the connective continuations
+       into the leg: at the top (the direct child of a [require]) a false
+       leg reports its located failure; under [and]/[or]/[not]/[if] a
+       false leg runs [fail], exactly like the signer leg. *)
+    and with_mints_one ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith (Printf.sprintf "ep_lower: mint fragment %s: %s" code message)
       in
@@ -376,14 +380,15 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           Frag.minting_exactly_one_token ~scope ~context_var:c.ctx_var
             ?max_policies:None ~site:(site "mint")
             ~reject:"pascard locked: mint is not exactly one token"
+            ?fail_term:(if top then None else Some fail)
             ~success:leaf
         with
         | Ok frag -> frag
         | Error e ->
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
-      Frag.term frag
-    and with_authority_spent ~txid ~index ~at ~ok : C.term =
+      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+    and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
           (Printf.sprintf "ep_lower: authority fragment %s: %s" code message)
@@ -413,13 +418,15 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           Frag.minting_authority_input_spent ~scope ~context_var:c.ctx_var
             ~tx_id:(Bytes.of_string txid) ~index ?max_inputs:None
             ~site:(site "authority")
-            ~reject:"pascard locked: authority input not spent" ~success:leaf
+            ~reject:"pascard locked: authority input not spent"
+            ?fail_term:(if top then None else Some fail)
+            ~success:leaf
         with
         | Ok frag -> frag
         | Error e ->
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
-      Frag.term frag
+      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
     (* Capability 5: the sha256 leg reuses the shared backend's
        hash-compare walk through its leaf seam
        ([Residual_sc_fragment]: frontend-lowered terms compose as a
@@ -439,12 +446,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        own [RewardCredIs] walk and payload-only semantics, through
        the same shared walk). A non-Rewarding ScriptInfo, a variant
        outside {PubKey, Script}, or a mismatch rejects. *)
-    and with_reward_cred_is ~cred ~at ~ok : C.term =
+    and with_reward_cred_is ~cred ~at ~ok ~fail ~top : C.term =
       let reject_mismatch =
         rej at
           "pascard locked: the reward credential does not match the \
            required credential (or the rewarding ScriptInfo is malformed)"
       in
+      (* Lane 88 (B1): under connectives the well-formed-but-wrong
+         purpose/variant and the bytes mismatch run [fail]; the envelope
+         and malformed-operand rejects stay located. *)
+      let fail_mismatch = if top then reject_mismatch else fail in
       with_bytes_operand ~operand:cred ~at
         ~reject_malformed:
           (rej at
@@ -452,9 +463,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               credential bytes)")
         (fun cvar ->
           Reward_cred.reward_cred_payload b ~context_var:c.ctx_var
-            ~reject:reject_mismatch (fun payload ->
+            ~reject:reject_mismatch
+            ?fail_purpose:(if top then None else Some fail)
+            (fun payload ->
               D.equals_bytes_term b ~left:payload ~right_term:(D.v b cvar)
-                (fun eq -> C.TIf (D.v b eq, ok, reject_mismatch))))
+                (fun eq -> C.TIf (D.v b eq, ok, fail_mismatch))))
     (* Capability 11b: the bounded sha256 fragment body is shared by
        the whole-redeemer leg and the explicit-preimage leg. The
        digest binds the same way in both (a literal, a const, or a
@@ -482,7 +495,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                   digest bytes)")
             k
 
-    and sha256_fragment ~at ~pvar ~dvar ~mismatch ~ok : C.term =
+    and sha256_fragment ~at ~pvar ~dvar ~mismatch ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
           (Printf.sprintf "ep_lower: sha256 fragment %s: %s" code message)
@@ -509,35 +522,41 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         match
           Frag.sha2_256_bound_equals ~scope ~context_var:c.ctx_var
             ~preimage_var:pvar ~digest_var:dvar ~site:(site "sha256")
-            ~reject:mismatch ~success:leaf
+            ~reject:mismatch
+            ?fail_term:(if top then None else Some fail)
+            ~success:leaf
         with
         | Ok frag -> frag
         | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
+      (* The sha256 comparison carries no purpose guard (a pure bound
+         comparison), so plain finalization keeps the leg's semantics. *)
       Frag.term frag
 
-    and with_sha256 ~digest ~at ~ok : C.term =
+    and with_sha256 ~digest ~at ~ok ~fail ~top : C.term =
       with_bytes_operand ~operand:Chk.O_redeemer ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed redeemer (want bytes)")
         (fun pvar ->
           bind_sha256_digest ~digest ~at (fun dvar ->
               sha256_fragment ~at ~pvar ~dvar
-                ~mismatch:"pascard locked: redeemer sha256 mismatch" ~ok))
+                ~mismatch:"pascard locked: redeemer sha256 mismatch" ~ok ~fail
+                ~top))
 
     (* Capability 11b: the explicit-preimage leg binds any bytes
        operand as the hashed value — a literal, a const, a Bytes datum
        or redeemer field (the FC06 secret), a whole-redeemer read, or
        a key-hash script parameter — then reuses the shared bounded
        sha256 fragment. *)
-    and with_sha256of ~preimage ~digest ~at ~ok : C.term =
+    and with_sha256of ~preimage ~digest ~at ~ok ~fail ~top : C.term =
       with_bytes_operand ~operand:preimage ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed sha256 preimage (want bytes)")
         (fun pvar ->
           bind_sha256_digest ~digest ~at (fun dvar ->
               sha256_fragment ~at ~pvar ~dvar
-                ~mismatch:"pascard locked: sha256 preimage mismatch" ~ok))
+                ~mismatch:"pascard locked: sha256 preimage mismatch" ~ok ~fail
+                ~top))
     (* Capability 3: the value leg reuses the shared backend's bounded
        value walk through its leaf seam ([Residual_sc_fragment]:
        frontend-lowered terms compose as a leg's success). The fragment
@@ -547,7 +566,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        outside and the locked continuation becomes the leaf. A fragment
        construction error is a compiler bug (fail fast): every input
        here is valid by construction. *)
-    and with_value_paid ~beneficiary ~minimum ~at ~ok : C.term =
+    and with_value_paid ~beneficiary ~minimum ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith (Printf.sprintf "ep_lower: value fragment %s: %s" code message)
       in
@@ -595,19 +614,33 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     ~overflow_site:(site "paid-overflow")
                     ~reject:"pascard locked: value paid below minimum"
                     ~overflow_reject:"pascard locked: value sum overflow"
+                    ?fail_term:(if top then None else Some fail)
                     ~success:leaf
                 with
                 | Ok frag -> frag
                 | Error e ->
                     fail_fragment (Frag.error_code e) (Frag.error_message e)
               in
-              Frag.term frag))
+              Frag.term
+                ?guard_reject_term:(if top then None else Some fail)
+                frag))
     (* A boolean condition with success/failure continuations. [top] is
        true only for the direct child of a [require]: there a false
        predicate reports its own located failure. Everywhere else
        (under [and]/[or]/[not]/[if]) false runs the [fail] continuation
        so compound conditions compose; under negation the generic
        failure applies. Malformed-shape rejects are not top-sensitive. *)
+    (* Lane 88 (B1): bind the leg-false continuation once around a leg
+       used under a connective, so every verdict site of the leg jumps to
+       one shared node instead of duplicating the other branch at each
+       site. At the top the leg keeps its located failure. *)
+    and share_fail ~fail ~top (k : C.term -> C.term) : C.term =
+      if top then k fail
+      else
+        let fk = D.fresh b "legfail" in
+        C.TLetCont
+          (fk, [], fail, k (B.Cps_builder.cont_app (D.span_of b) fk []))
+
     and with_bool ~cond ~ok ~fail ~top : C.term =
       match cond with
       | Chk.E_signed_by { signer; sigs_field; sigs_name; at } ->
@@ -681,35 +714,45 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.E_not { inner; at = _ } ->
           with_bool ~cond:inner ~ok:fail ~fail:ok ~top:false
       | Chk.E_paid { beneficiary; minimum; at; _ } ->
-          (* Terminal leg like P_case and the older route's require
-             legs: mismatch and malformed shapes reject without running
-             [fail], so value legs under connectives stay fail-closed.
-             [top] is irrelevant here: the fragment carries its own
-             located reject. *)
-          with_value_paid ~beneficiary ~minimum ~at ~ok
+          (* Lane 88 (B1): the value leg honors the connective
+             continuations exactly like the signer leg: a below-minimum
+             verdict (or a wrong-purpose guard) runs [fail] under
+             connectives; malformed shapes, overflow and the
+             negative-minimum guard stay located rejects. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_value_paid ~beneficiary ~minimum ~at ~ok ~fail:fail' ~top)
       | Chk.E_mints_one { at; _ } ->
-          (* Terminal leg like the value leg: the older routes have no
-             boolean connectives over legs, so mint legs under
-             connectives stay fail-closed. *)
-          with_mints_one ~at ~ok
+          (* Lane 88 (B1): the mint leg honors the connective
+             continuations: wrong quantity/count/absence (or a
+             wrong-purpose guard) runs [fail]; the duplicate-policy
+             entry stays a located reject (malformed Value). *)
+          share_fail ~fail ~top (fun fail' ->
+              with_mints_one ~at ~ok ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
-          (* Terminal leg like the value leg (see above). *)
-          with_authority_spent ~txid ~index ~at ~ok
+          (* Lane 88 (B1): the authority leg honors the connective
+             continuations: an absent reference (or a wrong-purpose
+             guard) runs [fail]; the exactly-once duplicate stays a
+             located reject. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_authority_spent ~txid ~index ~at ~ok ~fail:fail' ~top)
       | Chk.E_sha { digest; at } ->
-          (* Terminal leg like the value leg: the older routes have no
-             boolean connectives over legs, so sha256 legs under
-             connectives stay fail-closed. *)
-          with_sha256 ~digest ~at ~ok
+          (* Lane 88 (B1): the sha256 leg honors the connective
+             continuations: a digest mismatch runs [fail]; malformed
+             shapes stay located rejects. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_sha256 ~digest ~at ~ok ~fail:fail' ~top)
       | Chk.E_reward_cred_is { cred; at } ->
-          (* Terminal leg like the sha256 leg: the older routes have
-             no boolean connectives over legs, so reward-credential
-             legs under connectives stay fail-closed. *)
-          with_reward_cred_is ~cred ~at ~ok
+          (* Lane 88 (B1): the reward-credential leg honors the
+             connective continuations: a well-formed-but-wrong
+             purpose/variant or a bytes mismatch runs [fail]; the
+             envelope and malformed-operand rejects stay located. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_reward_cred_is ~cred ~at ~ok ~fail:fail' ~top)
       | Chk.E_sha256_of { preimage; digest; at } ->
-          (* Terminal leg like the sha256 leg: the explicit preimage
-             binds through the bytes-operand walk, then the shared
-             bounded sha256 fragment compares against the digest. *)
-          with_sha256of ~preimage ~digest ~at ~ok
+          (* Lane 88 (B1): the explicit-preimage sha256 leg honors the
+             connective continuations like the whole-redeemer leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_sha256of ~preimage ~digest ~at ~ok ~fail:fail' ~top)
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"

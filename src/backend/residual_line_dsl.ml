@@ -335,7 +335,7 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
             (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
                ?max_policies:None ~site:(site "fc04-mint-one" 2)
                ~reject:(fe.fe_id ^ ": policy must mint exactly one token")
-               ~success:inner)
+               ?fail_term:None ~success:inner)
       in
       let with_authority inner =
         match authority with
@@ -347,7 +347,7 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
                  ~site:(site "fc04-authority" 3)
                  ~reject:
                    (fe.fe_id ^ ": authority reference must be spent exactly once")
-                 ~success:inner)
+                 ?fail_term:None ~success:inner)
       in
       let fragment = with_authority (with_mint success) in
       finish_route_with ?requested_optimization fe ~route ~purpose:Cabol_kernel.Script_context.Minting

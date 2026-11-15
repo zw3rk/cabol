@@ -71,7 +71,7 @@ let bounded_value_paid_to_at_least_bound ~bounds:_ ~scope ~context_var
   F.bounded_value_paid_to_at_least_bound ~scope ~context_var ~beneficiary_var
     ~minimum_var ?max_outputs:None ?ti_fields_var:None ~loop_site
     ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
-    ~reject ~overflow_reject ~success
+    ~reject ~overflow_reject ?fail_term:None ~success
 
 let bounded_value_paid_to_at_least_in_context ~bounds:_ ~context
     ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
@@ -90,9 +90,9 @@ let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ ~context
 let minting_authority_input_spent ~bounds:_ ~scope ~context_var ~tx_id ~index
     ~site ~reject ~success =
   F.minting_authority_input_spent ~scope ~context_var ~tx_id ~index
-    ?max_inputs:None ~site ~reject ~success
+    ?max_inputs:None ~site ~reject ?fail_term:None ~success
 
 let minting_exactly_one_token ~bounds:_ ~scope ~context_var ~site ~reject
     ~success =
   F.minting_exactly_one_token ~scope ~context_var ?max_policies:None ~site
-    ~reject ~success
+    ~reject ?fail_term:None ~success

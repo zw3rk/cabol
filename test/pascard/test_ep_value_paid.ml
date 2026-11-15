@@ -7,11 +7,10 @@
    overflow shape the older routes use (first-match credential equality
    on PubKey outputs, script credentials skipped, malformed shapes
    reject). The locked beneficiary/minimum binds stay outside and the
-   locked continuation becomes the leaf. Like [case] (capability 1) the
-   leg is terminal: mismatch and malformed shapes reject without
-   running the [fail] continuation, so value legs under connectives
-   stay fail-closed (the older routes have no boolean connectives over
-   legs — every old leg is terminal too).
+   locked continuation becomes the leaf. Unlike [case] (capability 1)
+   the leg honors the connective continuations (B1): a below-minimum
+   verdict runs [fail] under [or]/[not]/[if], while malformed shapes,
+   overflow and the negative-minimum guard stay located rejects.
 
    Tests (cells, all through the pinned pluc under direnv):
    + paid_accepts_exact — the locked claim-stem shape (SignedBy +
@@ -21,15 +20,18 @@
    + paid_twin_agrees — the older-route twin (the verbatim FC05 claim
      stem) shows identical verdicts on the whole battery at default
      and -O1.
-   + paid_dedup_agrees — serialized-identical outputs count once on
-     both routes (empirical agreement row).
+   + paid_dedup_agrees — serialized-identical outputs count every
+     output on both routes (lane 97 per-output sums; agreement row).
    + paid_malformed_and_purpose — malformed outputs and non-spending
      purposes reject on both routes (fail closed).
    + paid_datum_operands — datum beneficiary/minimum legs (the vault
      Claim-arm shape) agree with the older-route datum twin on datum
      contexts (default, -O1).
-   + paid_or_terminal — an or-left value leg stays fail-closed: a
-     mismatching value with a satisfied right branch still rejects.
+   + paid_or_terminal — an or-left value leg runs the right branch on
+     mismatch (B1): a mismatching value with a satisfied right branch
+     accepts (default, -O1).
+   + paid_connectives — [not] and [if]/[else] over the value leg run
+     [fail] on a below-minimum verdict (B1; default, -O1).
    − paid_negative_minimum / paid_operand_kinds / paid_arity — located
      checker refusals (E008), no artifact.
    R paid_exemplar — the enrolled FC05 claim stem rewrite agrees with
@@ -291,8 +293,8 @@ begin
 end.
 |}
 
-(* Locked or-left shape: pins the terminal fail-closed semantics (a
-   mismatching value with a satisfied right branch still rejects). *)
+(* Locked or-left shape (B1): a mismatching value leg runs the [fail]
+   continuation, so a satisfied right branch accepts. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program ClaimPaidOr;
@@ -506,8 +508,9 @@ let test_paid_twin_agrees _ =
     battery
 
 let test_paid_dedup_agrees _ =
-  (* Serialized-identical outputs count once on both routes: two
-     identical 25-lovelace outputs sum to 25, below the 40 minimum. *)
+  (* Per-output sums (lane 97 user decision 2026-11-14): serialized-
+     identical outputs count every output on both routes — two identical
+     25-lovelace outputs sum to 50, above the 40 minimum. *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
   let locked = compile_cli ~label:"locked/default" ~opt:"" (locked_claim_src owner_hex) in
   let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src owner_hex) in
@@ -517,10 +520,10 @@ let test_paid_dedup_agrees _ =
     arg_of_data
       (with_outputs [ txout ben28 25; txout ben28 25 ] (base_ctx ()))
   in
-  (* The duplicate counts once: 25 below the 40 minimum rejects. *)
-  assert_verdict "dedup/locked/default" Reject
+  (* Every output counts: 50 above the 40 minimum accepts. *)
+  assert_verdict "dedup/locked/default" Accept
     (evaluate "dedup/locked/default" locked arg);
-  assert_verdict "dedup/twin/default" Reject
+  assert_verdict "dedup/twin/default" Accept
     (evaluate "dedup/twin/default" twin arg);
   let lv = evaluate "dedup/locked/default" locked arg in
   let tv = evaluate "dedup/twin/default" twin arg in
@@ -610,21 +613,87 @@ let test_paid_datum_operands _ =
     rows
 
 let test_paid_or_terminal _ =
-  (* An or-left value leg stays fail-closed: a mismatching value with a
-     satisfied right branch still rejects (the leg is terminal, like
-     the older route's require legs and locked [case]). *)
+  (* An or-left value leg runs the right branch on mismatch (B1): a
+     mismatching value with a satisfied right branch accepts. *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
   let uplc = compile_cli ~label:"or/default" ~opt:"" (locked_or_src owner_hex) in
-  assert_verdict "or/value-false/signed" Reject
+  assert_verdict "or/value-false/signed" Accept
     (evaluate "or/value-false/signed" uplc
        (arg_of_data (with_outputs [ txout ben28 39 ] (base_ctx ()))));
   assert_verdict "or/value-true/signed" Accept
     (evaluate "or/value-true/signed" uplc
        (arg_of_data (with_outputs [ txout ben28 40 ] (base_ctx ()))));
   let uplc_o1 = compile_cli ~label:"or/-O1" ~opt:"1" (locked_or_src owner_hex) in
-  assert_verdict "or/-O1/value-false/signed" Reject
+  assert_verdict "or/-O1/value-false/signed" Accept
     (evaluate "or/-O1/value-false/signed" uplc_o1
-       (arg_of_data (with_outputs [ txout ben28 39 ] (base_ctx ()))))
+       (arg_of_data (with_outputs [ txout ben28 39 ] (base_ctx ()))));
+  (* Both disjuncts false still rejects. *)
+  assert_verdict "or/value-false/unsigned" Reject
+    (evaluate "or/value-false/unsigned" uplc
+       (arg_of_data
+          (with_signatories []
+             (with_outputs [ txout ben28 39 ] (base_ctx ())))))
+
+(* + connective matrix (B1): [not] and [if]/[else] over the value leg
+   run the [fail] continuation on a below-minimum verdict — default
+   and -O1, pinned pluc. *)
+let not_src owner_hex =
+  Printf.sprintf
+    {|program PaidNot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+
+begin
+  require(not ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept
+end.|} owner_hex
+
+let if_src owner_hex =
+  Printf.sprintf
+    {|program PaidIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+
+begin
+  if ValuePaidToAtLeast(ctx.TxInfo, ben, 40) then accept
+  else require(SignedBy(ctx.TxInfo, ben));
+  accept
+end.|} owner_hex
+
+let test_paid_connectives _ =
+  let owner_hex = encode_hex (Bytes.of_string ben28) in
+  let run label uplc' outs signers want =
+    let arg =
+      arg_of_data (with_signatories signers (with_outputs outs (base_ctx ())))
+    in
+    assert_verdict label want (evaluate label uplc' arg)
+  in
+  let check opt =
+    let tag = if opt = "" then "" else "-O1" in
+    let n = compile_cli ~label:("not" ^ tag) ~opt (not_src owner_hex) in
+    let i = compile_cli ~label:("if" ^ tag) ~opt (if_src owner_hex) in
+    (* [not]: unpaid accepts, paid rejects. *)
+    run ("not" ^ tag ^ "/unpaid-accepts") n [ txout ben28 39 ] [ ben28 ]
+      Accept;
+    run ("not" ^ tag ^ "/empty-accepts") n [] [ ben28 ] Accept;
+    run ("not" ^ tag ^ "/paid-rejects") n [ txout ben28 40 ] [ ben28 ] Reject;
+    (* [if]: paid runs the then branch, unpaid falls to the else. *)
+    run ("if" ^ tag ^ "/paid-accepts") i [ txout ben28 40 ] [] Accept;
+    run ("if" ^ tag ^ "/unpaid+signed-accepts") i [ txout ben28 39 ] [ ben28 ]
+      Accept;
+    run ("if" ^ tag ^ "/unpaid+unsigned-rejects") i [ txout ben28 39 ] []
+      Reject
+  in
+  check "";
+  check "1"
 
 let test_paid_negative_minimum _ =
   assert_cli_refuses ~label:"negative minimum" ~code:"PASC-EP-E008"
@@ -706,7 +775,10 @@ let () =
            "paid: malformed and purpose reject on both routes"
            >:: test_paid_malformed_and_purpose;
            "paid: datum operands agree" >:: test_paid_datum_operands;
-           "paid: or-left stays fail-closed" >:: test_paid_or_terminal;
+           "paid: or-left runs the right branch on mismatch"
+           >:: test_paid_or_terminal;
+           "paid: not/if over the value leg (B1)"
+           >:: test_paid_connectives;
            "paid: negative minimum refused" >:: test_paid_negative_minimum;
            "paid: operand kinds refused" >:: test_paid_operand_kinds;
            "paid: arity refused" >:: test_paid_arity;
