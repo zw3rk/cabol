@@ -4696,7 +4696,20 @@ and transform_stmt_body ctx stmt =
                expression keeps [core] unchanged. Lowered here (same
                point as the historical guard build) and shared with the
                lane-86 r2 per-arm assembly below. *)
-            let divisors = size_divisors [] expr in
+            (* Lane 86 r6 (review r5 B1): a divisor that is a
+               non-zero integer literal can never be zero, so its
+               zero check is statically false and needs no arm (a
+               constant non-zero divisor never qualifies for the
+               nested-loop refusal below). A literal zero keeps its
+               check: division by zero is a size error. *)
+            let divisors =
+              List.filter
+                (fun d ->
+                  match arith_int_literal d with
+                  | Some n -> n = 0
+                  | None -> true)
+                (size_divisors [] expr)
+            in
             let ztests = List.map (size_zero_test ctx) divisors in
             let guarded =
               List.fold_right
@@ -4716,27 +4729,21 @@ and transform_stmt_body ctx stmt =
             let div0_state =
               match divisors with [] -> None | _ -> Some s_on
             in
-            (* Lane 86 r3 (review r2 F6): a divisor take with an
-               enclosing loop is refused with a located diagnostic.
-               Its three arms cannot yet be exported for an enclosing
-               rest (the tree/div0 gates skip export), so an outer
-               rest would lower once under Unknown and fault; its
-               BASE result is a fault, so a refusal is acceptable. A
-               divisor take with no enclosing loop lowers locally and
-               is kept. The count excludes paragraph sinks, so a take
-               directly in a paragraph (or in a single loop) keeps
-               working. *)
-            (match div0_state with
-            | Some _ ->
-                if Transform_context.lane86_enclosing_loop_count ctx
-                   >= 1
-                then
-                  Error.raise_located !Utils.current_stmt_loc
-                    "error: [CBL-86] cannot lower division-by-zero \
-                     SIZE ERROR inside a nested loop (per-arm \
-                     post-loop rests for divisor takes are not yet \
-                     implemented)"
-            | None -> ());
+            (* Lane 86 r6 (review r5 B1): a divisor take lowers inside
+               nested loops exactly as at depth 0/1 — no located
+               refusal (the r3 fear that an outer rest would lower
+               once under Unknown and fault does not materialise: the
+               take records its arm states, or its per-receiver tree,
+               in the stash below and the enclosing sequencer lowers
+               the rest once per distinct arm state; a
+               single-statement loop body threads the self-contained
+               three-way guarded term below). Verified: ON-only, BOTH
+               and NOT-only takes with literal, constant and runtime
+               divisors at depth 1/2/3 (default/-O1/-O0, zero PERFORM
+               budget), including live zero divisors (the ON body runs
+               and the receivers keep their values, as at depth 0/1)
+               and a two-receiver per-receiver tree over a live zero
+               divisor. *)
             let arm_states =
               match div0_state with
               | None -> [ s_ovf_end; s_fit_end ]
