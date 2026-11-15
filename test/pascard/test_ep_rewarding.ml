@@ -38,8 +38,9 @@
    + cred_agrees[_o1] — const credential agrees with the verbatim
      older twin on match/mismatch/script-same-bytes/malformed
      (default, -O1).
-   + lit_agrees[_o1] — quoted-literal credential agrees with the
-     older hex-literal twin on the same bytes (default, -O1).
+   + lit_refused — a quoted-literal credential is refused (B2,
+     PASC-P5-E005 naming PaymentKeyHash) while the older hex-literal
+     twin still compiles.
    + spending_si_agrees[_o1] — a Spending ScriptInfo rejects on both
      routes (runtime gates; default, -O1).
    + spending_cast_loosening — RewardCredIs under a SpendingScript
@@ -119,7 +120,7 @@ let compile_cli ~label ~opt src =
       else assert_failure (label ^ " did not compile: " ^ log))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
-let assert_cli_refuses ~label ~code src =
+let assert_cli_refuses ~label ~code ?message src =
   let src_path = Filename.temp_file "ep_reward_neg" ".pascard" in
   write_file src_path src;
   Fun.protect
@@ -135,7 +136,12 @@ let assert_cli_refuses ~label ~code src =
       (try Sys.remove out_path with Sys_error _ -> ());
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
-        (contains log ("[" ^ code ^ "]")))
+        (contains log ("[" ^ code ^ "]"));
+      (match message with
+      | None -> ()
+      | Some text ->
+          assert_bool (label ^ ": must name " ^ text ^ ", got: " ^ log)
+            (contains log text)))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for reward-credential cells"
@@ -410,26 +416,19 @@ let test_cred_agrees _ = run_cred_agrees ~label:"default" ~opt:""
 
 let test_cred_agrees_o1 _ = run_cred_agrees ~label:"-O1" ~opt:"1"
 
-(* + the literal credential agrees with the older hex-literal twin on
-   the same bytes. *)
-let run_lit_agrees ~label ~opt =
-  let locked = compile_cli ~label:("locked lit " ^ label) ~opt locked_lit_src in
-  let twin = compile_cli ~label:("older lit twin " ^ label) ~opt twin_lit_src in
-  List.iter
-    (fun (name, cred, want) ->
-      let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
-      assert_verdict ("locked-lit/" ^ name) want
-        (evaluate ("locked-lit/" ^ name) locked arg);
-      assert_verdict ("twin-lit/" ^ name) want
-        (evaluate ("twin-lit/" ^ name) twin arg))
-    [
-      ("match-accepts", pubkey_cred target_bytes, Accept);
-      ("mismatch-rejects", pubkey_cred other_bytes, Reject);
-    ]
-
-let test_lit_agrees _ = run_lit_agrees ~label:"default" ~opt:""
-
-let test_lit_agrees_o1 _ = run_lit_agrees ~label:"-O1" ~opt:"1"
+(* + B2: a quoted-literal credential is refused on the locked
+   surface (a key slot takes only a PaymentKeyHash const or a declared
+   key constant), while the older hex-literal twin keeps compiling —
+   the decided E005 code and posture with the locked
+   PaymentKeyHash('hex') spelling named. *)
+let test_lit_refused _ =
+  assert_cli_refuses ~label:"locked literal credential"
+    ~code:"PASC-P5-E005" ~message:"PaymentKeyHash" locked_lit_src;
+  (* The older hex-literal twin is unaffected. *)
+  let twin = compile_cli ~label:"older lit twin" ~opt:"" twin_lit_src in
+  let arg = arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base) in
+  assert_verdict "twin-lit/match-accepts" Accept
+    (evaluate "twin-lit/match-accepts" twin arg)
 
 (* + a Spending ScriptInfo rejects on both routes (the runtime
    gates: the Rewarding-shape walk on locked, S-02 on the older
@@ -582,8 +581,7 @@ let suite =
   >::: [
          "const credential agrees on both routes" >:: test_cred_agrees;
          "const credential agrees at -O1" >:: test_cred_agrees_o1;
-         "literal credential agrees on both routes" >:: test_lit_agrees;
-         "literal credential agrees at -O1" >:: test_lit_agrees_o1;
+         "quoted-literal credential refused (B2)" >:: test_lit_refused;
          "spending ScriptInfo rejects on both routes" >:: test_spending_si_agrees;
          "spending ScriptInfo rejects at -O1" >:: test_spending_si_agrees_o1;
          "spending-cast loosening (locked runtime-reject, older E013)"

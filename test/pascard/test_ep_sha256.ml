@@ -43,7 +43,8 @@
    + sha256_or_terminal — an or-left sha256 leg stays fail-closed: a
      mismatching preimage with a satisfied right branch still rejects,
      while a satisfied right branch with a mismatching left accepts.
-   − sha256_refusals — located checker refusals (E008 on locked; E022
+   − sha256_refusals — located checker refusals (E008 on locked, E005
+     on quoted key slots; E022
      on the older route for odd-hex and datum digests), no artifact.
 *)
 
@@ -113,7 +114,7 @@ let compile_cli ~label ~opt src =
       else assert_failure (label ^ " did not compile: " ^ log))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
-let assert_cli_refuses ~label ~code src =
+let assert_cli_refuses ~label ~code ?message src =
   let src_path = Filename.temp_file "ep_sha256_neg" ".pascard" in
   write_file src_path src;
   Fun.protect
@@ -129,7 +130,12 @@ let assert_cli_refuses ~label ~code src =
       (try Sys.remove out_path with Sys_error _ -> ());
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
-        (contains log ("[" ^ code ^ "]")))
+        (contains log ("[" ^ code ^ "]"));
+      (match message with
+      | None -> ()
+      | Some text ->
+          assert_bool (label ^ ": must name " ^ text ^ ", got: " ^ log)
+            (contains log text)))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for sha256 cells"
@@ -637,6 +643,17 @@ let test_sha256_refusals _ =
        (Printf.sprintf "Sha256(ctx.TxInfo, '%s', 40)" secret_hex));
   assert_cli_refuses ~label:"non-TxInfo first operand" ~code:"PASC-EP-E008"
     (neg_shell (Printf.sprintf "Sha256(ctx.Redeemer, '%s')" secret_hex));
+  (* + B2: quoted strings are refused in key slots (SignedBy signer,
+     ValuePaidToAtLeast beneficiary) with the decided E005 naming
+     PaymentKeyHash('hex'); the sha256 digest slot keeps its literal
+     rule (a digest is not a key). *)
+  assert_cli_refuses ~label:"quoted signer" ~code:"PASC-P5-E005"
+    ~message:"PaymentKeyHash"
+    (neg_shell
+       (Printf.sprintf "SignedBy(ctx.TxInfo, '%s')" (String.make 56 '0')));
+  assert_cli_refuses ~label:"quoted beneficiary" ~code:"PASC-P5-E005"
+    ~message:"PaymentKeyHash"
+    (neg_shell "ValuePaidToAtLeast(ctx.TxInfo, 'abc', 1)");
   assert_cli_refuses ~label:"older odd-hex digest" ~code:"PASC-P5-E022"
     twin_odd_hex_src;
   assert_cli_refuses ~label:"older flat const digest" ~code:"PASC-P5-E022"
@@ -657,7 +674,8 @@ let suite =
          >:: test_sha256_or_terminal;
          "not/if/reverse-or over the sha256 leg (B1)"
          >:: test_sha256_connectives;
-         "checker refusals (E008 locked, E022 older)" >:: test_sha256_refusals;
+         "checker refusals (E008/E005 locked, E022 older)"
+         >:: test_sha256_refusals;
        ]
 
 let () = run_test_tt_main suite

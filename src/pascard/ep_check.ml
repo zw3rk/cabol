@@ -21,6 +21,16 @@ type error = Ep_types.error = { code : string; message : string; at : span }
 
 let err = Ep_types.err
 
+(* Lane 88 (B2): a key-hash slot takes only a PaymentKeyHash constant
+   (56-hex) or a declared key constant; anything else is the decided
+   located error (the older route's PASC-P5-E005 code and posture). *)
+let refuse_bare_string_key pred at =
+  err "PASC-P5-E005" at
+    (Printf.sprintf
+       "%s takes a key hash here: a PaymentKeyHash('<56 hex digits>') \
+        const or a declared key constant (a quoted string is not a key)"
+       pred)
+
 let canon s = String.lowercase_ascii s
 
 (* --- Checked program. --- *)
@@ -571,21 +581,27 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                         | Error _ as e -> e
                         | Ok operand -> (
                             match predicate.Ep_schema.leg with
-                            | Ep_schema.Signed_by leg ->
-                                if operand_is_bytes operand then
-                                  Ok
-                                    (E_signed_by
-                                       {
-                                         signer = operand;
-                                         sigs_field = leg.sigs_field;
-                                         sigs_name = leg.sigs_field_name;
-                                         at;
-                                       })
-                                else
-                                  err "PASC-EP-E008" (expr_at a1)
-                                    (Printf.sprintf
-                                       "'%s' needs a payment-key-hash operand%s"
-                                       name.text (operand_why operand))
+                            | Ep_schema.Signed_by leg -> (
+                                match operand with
+                                | O_bytes_lit _ ->
+                                    (* Lane 88 (B2): quoted strings are not
+                                       keys. *)
+                                    refuse_bare_string_key "SignedBy" at
+                                | _ when operand_is_bytes operand ->
+                                    Ok
+                                      (E_signed_by
+                                         {
+                                           signer = operand;
+                                           sigs_field = leg.sigs_field;
+                                           sigs_name = leg.sigs_field_name;
+                                           at;
+                                         })
+                                | _ ->
+                                    err "PASC-EP-E008" (expr_at a1)
+                                      (Printf.sprintf
+                                         "'%s' needs a payment-key-hash \
+                                          operand%s"
+                                         name.text (operand_why operand)))
                             | Ep_schema.Starts_after leg ->
                                 if operand_is_int operand then
                                   Ok
@@ -638,14 +654,22 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                     | Ok () -> (
                         match check_value_operand scope a1 with
                         | Error _ as e -> e
-                        | Ok beneficiary ->
-                            if not (operand_is_bytes beneficiary) then
-                              err "PASC-EP-E008" (expr_at a1)
-                                (Printf.sprintf
-                                   "'%s' needs a payment-key-hash operand%s"
-                                   name.text (operand_why beneficiary))
-                            else
-                              (match check_value_operand scope a2 with
+                        | Ok beneficiary -> (
+                            match beneficiary with
+                            | O_bytes_lit _ ->
+                                (* Lane 88 (B2): quoted strings are not
+                                   keys. *)
+                                refuse_bare_string_key "ValuePaidToAtLeast"
+                                  at
+                            | _ ->
+                                if not (operand_is_bytes beneficiary) then
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs a payment-key-hash \
+                                        operand%s"
+                                       name.text (operand_why beneficiary))
+                                else
+                                  (match check_value_operand scope a2 with
                               | Error _ as e -> e
                               | Ok minimum ->
                                   if not (operand_is_int minimum) then
@@ -671,7 +695,7 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                                outputs_field;
                                                outputs_field_name;
                                                at;
-                                             })))))
+                                             }))))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -823,14 +847,13 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
         | Ep_schema.Reward_cred_is -> (
             (* Capability 9: the reward-credential leg reads the
                script info and the expected stake credential. The
-               credential is a closed slot — a quoted literal or a
-               declared PaymentKeyHash const (the older route's Bytes_lit
-               set: datum, param, redeemer and output reads refuse,
-               like the older route's E025 posture — a rewarding
-               residual has no spending datum to read). The walk
-               compares payload bytes (the older route's own
-               semantics); the ScriptInfo must be the Rewarding shape
-               or the leg rejects at evaluation. *)
+               credential is a key slot — a declared PaymentKeyHash
+               const only (datum, param, redeemer and output reads
+               refuse, like the older route's E025 posture — a rewarding
+               residual has no spending datum to read; quoted literals
+               refuse per lane 88 B2). The walk compares payload bytes
+               (the older route's own semantics); the ScriptInfo must be
+               the Rewarding shape or the leg rejects at evaluation. *)
             match args with
             | [ a0; a1 ] -> (
                 match a0 with
@@ -846,7 +869,11 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                         | Error _ as e -> e
                         | Ok operand -> (
                             match operand with
-                            | O_bytes_lit _ | O_const_bytes _ ->
+                            | O_bytes_lit _ ->
+                                (* Lane 88 (B2): quoted strings are not
+                                   keys. *)
+                                refuse_bare_string_key "RewardCredIs" at
+                            | O_const_bytes _ ->
                                 Ok (E_reward_cred_is { cred = operand; at })
                             | _ ->
                                 err "PASC-EP-E008" (expr_at a1)
