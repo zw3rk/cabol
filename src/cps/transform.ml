@@ -2459,6 +2459,60 @@ let size_dest_name = function
     lowerings lives in [Transform_perform.sequence_stmt_rest]
     (module-cycle freedom). *)
 
+(** Lane 86 r6 (review r5 B1): true when the given divisor-take arm
+    states disagree on one name through a Data or bytestring
+    representation — either in the arm states themselves, or newest
+    in the innermost enclosing loop's pre-loop snapshot ([entry],
+    [None] outside a loop body, pushed with the arm sinks). The
+    enclosing loop then threads a single rest (and a single
+    loop-carried export pack, which refines [Unknown] with the
+    pre-loop fact even on arms that stored a native over it) that
+    serves only one representation, faulting at run time on the
+    others (observed: [mkCons] element mismatch for a Data-holding
+    receiver stored by the ON body). Integer/unknown disagreements
+    are sound through the join and lower. *)
+let lane86_div0_rep_split entry arm_states =
+  let newest_precise k st =
+    let rec go = function
+      | [] -> None
+      | (k', r') :: rest ->
+          if k' = k then
+            if r' = Lane76_unknown then go rest else Some r'
+          else go rest
+    in
+    go st
+  in
+  let normed = List.map lane86_norm_state arm_states in
+  let entry_rep k =
+    match entry with None -> None | Some e -> newest_precise k e
+  in
+  let keys =
+    List.fold_left
+      (fun acc st ->
+        List.fold_left
+          (fun acc (k, _) -> if List.mem k acc then acc else k :: acc)
+          acc st)
+      [] normed
+  in
+  List.exists
+    (fun k ->
+      let reps = List.map (fun st -> List.assoc_opt k st) normed in
+      let differ =
+        match reps with
+        | [] -> false
+        | r :: rs -> List.exists (fun r' -> r' <> r) rs
+      in
+      differ
+      && (List.exists
+            (function
+              | Some Lane76_data | Some Lane76_bytes -> true
+              | _ -> false)
+            reps
+         || (match entry_rep k with
+            | Some Lane76_data | Some Lane76_bytes -> true
+            | _ -> false)))
+    keys
+
 (** Lane 86 r2 (review r1 B2): an ADD/SUBTRACT stash is only sound
     when the stashed combiner closes over its own bindings. The
     array-element unwrap ([with_unwrapped_element_operand]) binds its
@@ -4730,15 +4784,21 @@ and transform_stmt_body ctx stmt =
               match divisors with [] -> None | _ -> Some s_on
             in
             (* Lane 86 r6 (review r5 B1): a divisor take lowers inside
-               nested loops exactly as at depth 0/1 — no located
-               refusal (the r3 fear that an outer rest would lower
-               once under Unknown and fault does not materialise: the
-               take records its arm states, or its per-receiver tree,
-               in the stash below and the enclosing sequencer lowers
-               the rest once per distinct arm state; a
-               single-statement loop body threads the self-contained
-               three-way guarded term below). Verified: ON-only, BOTH
-               and NOT-only takes with literal, constant and runtime
+               nested loops exactly as at depth 0/1: the take records
+               its arm states (or its per-receiver tree) in the stash
+               below and the enclosing sequencer lowers the rest once
+               per distinct arm state; a single-statement loop body
+               threads the self-contained three-way guarded term
+               below. The only takes still refused are divisor takes
+               whose arms disagree on a name that held Data (or a
+               bytestring) just before the innermost enclosing loop
+               ([lane86_div0_rep_split] over the pre-loop entry pushed
+               with the arm sinks): the enclosing loop threads a
+               single rest and export pack that serves only one
+               representation. BASE faults (Division by zero) on every
+               program reaching the zero arm, so the refusal is
+               acceptable there. Verified: ON-only, BOTH and
+               NOT-only takes with literal, constant and runtime
                divisors at depth 1/2/3 (default/-O1/-O0, zero PERFORM
                budget), including live zero divisors (the ON body runs
                and the receivers keep their values, as at depth 0/1)
@@ -4749,6 +4809,24 @@ and transform_stmt_body ctx stmt =
               | None -> [ s_ovf_end; s_fit_end ]
               | Some d -> [ d; s_ovf_end; s_fit_end ]
             in
+            (match div0_state with
+            | Some _ ->
+                let entry =
+                  match !(ctx.lane86_loop_entries) with
+                  | e :: _ -> Some e
+                  | [] -> None
+                in
+                if Transform_context.lane86_enclosing_loop_count ctx
+                   >= 1
+                   && lane86_div0_rep_split entry arm_states
+                then
+                  Error.raise_located !Utils.current_stmt_loc
+                    "error: [CBL-86] cannot lower a division-by-zero \
+                     SIZE ERROR take inside a nested loop whose arms \
+                     disagree through a Data or bytestring \
+                     representation (per-arm post-loop rests for \
+                     divisor takes are not yet implemented)"
+            | None -> ());
             (* Lane 86 r3 (review r2 F5): the tree combiner builds the
                shared skeleton (stores, divisor guards) with full
                pattern selection over the ambiguous overflow flags;

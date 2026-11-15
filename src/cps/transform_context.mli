@@ -287,6 +287,10 @@ type context = {
   lane86_arm_sinks : lane86_arm_sink list ref;
       (** Lane 86 r3 (review r2 F6): stack of enclosing arm-record
           sinks. See the [.ml] comment. *)
+  lane86_loop_entries :
+    (lane76_repr_key * lane76_value_repr) list list ref;
+      (** Lane 86 r6 (review r5 B1): stack of pre-loop
+          representation snapshots. See the [.ml] comment. *)
   lane86_para_arms :
     (string * lane86_arm_record) list ref;
       (** Lane 86 r3 (review r2 F6): per-paragraph arm records for

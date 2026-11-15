@@ -2816,8 +2816,13 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
     save the shared flag/single/sink cells; returns the saved cells
     and the fresh records cell. Each loop lowering pushes one around
     its body lowering (nested loops save and restore), so takes
-    firing inside the body record on the innermost sink. *)
-let lane86_push_sink ctx =
+    firing inside the body record on the innermost sink.
+    Lane 86 r6 (review r5 B1): also pushes the loop's pre-loop
+    representation snapshot ([lane76_entry], taken before the loop
+    invalidates body-written names) so a nested divisor take can
+    tell a name that held Data just before the loop from one that
+    was always native. *)
+let lane86_push_sink ctx ~entry =
   let saved =
     ( !(ctx.lane86_loop_flag),
       !(ctx.lane86_loop_single),
@@ -2828,12 +2833,14 @@ let lane86_push_sink ctx =
   ctx.lane86_arm_complex := false;
   let records = ref [] in
   ctx.lane86_arm_sinks := LoopSink records :: !(ctx.lane86_arm_sinks);
+  ctx.Transform_context.lane86_loop_entries :=
+    entry :: !(ctx.Transform_context.lane86_loop_entries);
   (saved, records)
 
 (** Lane 86 r3 (review r2 F6): pop the loop-body sink pushed by
     [lane86_push_sink], restoring the saved cells; returns the
     popped records (the enclosing sink is the new top, for
-    re-export). *)
+    re-export). Pops the pre-loop entry pushed with the sink. *)
 let lane86_pop_sink ctx (saved, records) =
   let saved_flag, saved_single, saved_sinks, saved_complex, saved_esc =
     saved
@@ -2843,6 +2850,10 @@ let lane86_pop_sink ctx (saved, records) =
   ctx.lane86_arm_sinks := saved_sinks;
   ctx.lane86_arm_complex := saved_complex;
   ctx.lane86_outer_esc := saved_esc;
+  ctx.Transform_context.lane86_loop_entries :=
+    (match !(ctx.Transform_context.lane86_loop_entries) with
+    | _ :: rest -> rest
+    | [] -> []);
   !records
 
 (** Lane 86 r3 (review r2 F6): keep only records whose checked
@@ -4503,7 +4514,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   (* Lane 86 r3 (review r2 F6): arm-record sink for this body
      lowering (saves the shared flag/single/sink cells). *)
-  let sink_saved = lane86_push_sink ctx in
+  let sink_saved = lane86_push_sink ctx ~entry:lane76_entry in
   (* Lane 86 r3 (nested value export): capture the enclosing loop's
      exit-capture variable BEFORE this loop publishes its own below:
      a nested exit consults the capturer that was in force when this
@@ -4942,7 +4953,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      (nested loops in turn). *)
   (* Lane 86 r3 (review r2 F6): arm-record sink for this body
      lowering (saves the shared flag/single/sink cells). *)
-  let sink_saved = lane86_push_sink ctx in
+  let sink_saved = lane86_push_sink ctx ~entry:lane76_entry in
   (* Lane 86 r3 (nested value export): capture the enclosing loop's
      exit-capture variable BEFORE this loop publishes its own below:
      a nested exit consults the capturer that was in force when this
