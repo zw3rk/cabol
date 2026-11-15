@@ -109,14 +109,18 @@ type mint_slot =
 (** Extension E (lane 90 r2): a `$` cast target — a spending purpose or a
     declared datum type. Spending and Minting narrow on the locked
     surface (extensions E/F); the governance purposes narrow since lane
-    90 r3 (extension H); the datum target resolves like a combinator's
-    declared type (KRD-14). *)
+    90 r3 (extension H); the rewarding purpose narrows since lane 90 r4
+    (extension I: the rewarding-always twin must accept every Rewarding
+    context, both PubKey and Script credentials, which the
+    rewardingValidator credential cast cannot express); the datum target
+    resolves like a combinator's declared type (KRD-14). *)
 type cast_target =
   | CastSpending of S.span (* Spending $ x — purpose narrowing *)
   | CastMinting of S.span (* Minting $ x — purpose narrowing (extension F) *)
   | CastCertifying of S.span (* Certifying $ x — purpose narrowing (extension H) *)
   | CastVoting of S.span (* Voting $ x — purpose narrowing (extension H) *)
   | CastProposing of S.span (* Proposing $ x — purpose narrowing (extension H) *)
+  | CastRewarding of S.span (* Rewarding $ x — purpose narrowing (extension I) *)
   | CastNominal of (string * S.span) * (string * S.span)
       (* M.T $ x — datum cast *)
 

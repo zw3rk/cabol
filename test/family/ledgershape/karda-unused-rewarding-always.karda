@@ -1,23 +1,26 @@
 / karda-unused-rewarding-always — locked Karda module form.
 / (Lane 90 r2 item 4 rewrite of `purpose: rewarding` +
-/ `require_always_accept["unused"]`.)
+/ `require_always_accept["unused"]`, fixed lane 90 r4 relay B1.)
 /
-/ Policy: no condition of its own. The rewardingValidator combinator
-/ keeps the purpose gate ("Not a rewarding script" rejects any other
-/ purpose); every Rewarding context is accepted unconditionally. The
-/ reward credential is a one-field Constr-0 bytes cell — exactly
-/ GiftDatumV1's declared shape — so the combinator's payload cast
-/ reuses it (the body ignores the payload; no new module). Verdict
-/ twin (base residual vs locked rewrite, default and -O1): the full
-/ survey mutant space agrees except one ill-shaped credential-tag row
-/ (tag-1 credential no ledger produces; PubKeyCredential is Constr 0),
-/ where the locked exact-tag cast is stricter than the retired route.
-/ That row is listed, not narrowed: every ledger-shaped context
-/ agrees verdict-for-verdict.
-imports:`PlutusV3`GiftDatumV1;
-alwaysLogic:{[tx;cred]
+/ Policy: no condition of its own. The Rewarding narrow (extension I)
+/ keeps the purpose gate ("Not a rewarding script" rejects any
+/ other purpose); every Rewarding context is accepted unconditionally,
+/ over both credential shapes — the one-field Constr-0 PubKeyCredential
+/ and the Constr-1 ScriptCredential, the only real-ledger shape. The
+/ r2 form used rewardingValidator[GiftDatumV1.GiftDatum; ...], whose
+/ credential cast rejected every ScriptCredential context the retired
+/ route accepted; the narrow leaves the credential raw Data (an ignorer,
+/ like the spending-always twin). Verdict twin (base residual vs locked
+/ rewrite, default and -O1): the full survey mutant space agrees on
+/ every ledger-shaped row; ill-shaped credential-tag rows (neither tag 0
+/ nor tag 1) reject on the locked route where the retired route's
+/ tag-blind read accepted — listed, not narrowed.
+imports:`PlutusV3;
+p:{[ctx]
+  r: Rewarding $ ctx`scriptInfo;
+  require["always accept"; 1b];
   1b
  };
-compiledValidator:PlutusV3.rewardingValidator[GiftDatumV1.GiftDatum;alwaysLogic];
+compiledValidator:PlutusV3.anyValidator[p];
 / Entry selection is explicit; the binding name has no special meaning.
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

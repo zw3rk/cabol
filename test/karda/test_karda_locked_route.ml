@@ -2048,6 +2048,9 @@ let test_diag_gov_narrow_non_view _ =
          "compiledValidator:PlutusV3.anyValidator[p];";
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
+(** Extension I (lane 90 r4): Rewarding now narrows, so the unknown
+    purpose test spells a purpose outside the ledger's six (Staking is
+    not a Plutus V3 ScriptInfo purpose). *)
 let test_diag_gov_narrow_unknown_purpose _ =
   assert_refusal_at ~label:"diag-gov-narrow-unknown-purpose" ~code:"KARD-E2801"
     ~line:4
@@ -2055,7 +2058,7 @@ let test_diag_gov_narrow_unknown_purpose _ =
        [ "/ provenance header, one slash per line.";
          "imports:`PlutusV3;";
          "p:{[ctx]";
-         "  s: Rewarding $ ctx`scriptInfo;";
+         "  s: Staking $ ctx`scriptInfo;";
          "  1b";
          " };";
          "compiledValidator:PlutusV3.anyValidator[p];";
@@ -2150,6 +2153,80 @@ let test_eval_gov_narrow_verdicts _ =
   assert_reject ~label:"cross-vote-rejects-proposing" arts_vote (prop_ctx ());
   assert_reject ~label:"cross-prop-rejects-certifying" arts_prop (cert_ctx ());
   assert_reject ~label:"cross-prop-rejects-voting" arts_prop (vote_ctx ())
+
+(** Extension I (lane 90 r4, relay B1): the Rewarding narrow. Tag 2 plus
+    the RewardingScript shape, credential raw — both ledger credential
+    shapes accept (the Constr-0 PubKeyCredential and the Constr-1
+    ScriptCredential the rewardingValidator credential cast rejected);
+    every other purpose, an unknown tag, a short subject arity, and a
+    non-Constr script info reject. *)
+let rewarding_narrow_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  r: Rewarding $ ctx`scriptInfo;";
+      "  require[\"rewarding gate\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_rewarding_narrow _ =
+  assert_check_positive_aux "form-rewarding-narrow" rewarding_narrow_source
+
+let test_diag_rewarding_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-rewarding-narrow-non-view" ~code:"KARD-E2903"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  r: Rewarding $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_eval_rewarding_narrow_verdicts _ =
+  let label = "eval-rewarding-narrow" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") rewarding_narrow_source)
+  in
+  let arts_o1 = compile_o1 ~label rewarding_narrow_source in
+  let pubkey_cred = constr 0 [ fb pkh_a ] in
+  let script_cred = constr 1 [ b "script-hash-bytes" ] in
+  List.iter
+    (fun arts ->
+      (* Both ledger credential shapes accept; the credential is raw. *)
+      assert_accept ~label:(label ^ "-pubkey-accept") arts
+        (gov_ctx ~tag:2 ~subject:[ pubkey_cred ] ());
+      assert_accept ~label:(label ^ "-script-accept") arts
+        (gov_ctx ~tag:2 ~subject:[ script_cred ] ());
+      assert_accept ~label:(label ^ "-subject-shape-free") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 7 [ i 1; b "exotic" ] ] ());
+      assert_reject ~label:(label ^ "-spending-reject") arts
+        (gov_ctx ~tag:1
+           ~subject:[ constr 0 [ b "x"; i 0 ]; nothing ]
+           ());
+      assert_reject ~label:(label ^ "-certifying-reject") arts
+        (gov_ctx ~tag:3
+           ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+           ());
+      assert_reject ~label:(label ^ "-unknown-tag-reject") arts
+        (gov_ctx ~tag:9 ~subject:[] ());
+      assert_reject ~label:(label ^ "-short-arity-reject") arts
+        (gov_ctx ~tag:2 ~subject:[] ());
+      assert_reject ~label:(label ^ "-non-constr-reject") arts
+        (constr P.ScriptContext.constr_tag
+           [ txinfo
+               ~valid_range:
+                 (interval_data ~lower_closed:true (Finite 0)
+                    ~upper_closed:true Pos_inf)
+               ~signatories:[] ();
+             i 0;
+             b "not-constr" ]))
+    [ arts; arts_o1 ]
 
 (* Extension G (lane 90 r2): positional subset projection field[cell;n].
    The cell must be raw data (an unwrapped datum cell; never the script
@@ -2335,6 +2412,7 @@ let () =
              "vault-cast" >:: test_form_vault_cast;
              "mint-once" >:: test_form_mint_once;
              "gov-narrow" >:: test_form_gov_narrow;
+             "rewarding-narrow" >:: test_form_rewarding_narrow;
              "module-case-collision" >::
              test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
@@ -2382,6 +2460,7 @@ let () =
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
+             "rewarding-narrow-non-view" >:: test_diag_rewarding_narrow_non_view;
              "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -2406,6 +2485,7 @@ let () =
              "field-list-verdicts" >:: test_eval_field_list_verdicts;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
+             "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;

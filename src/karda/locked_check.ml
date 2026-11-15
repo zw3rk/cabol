@@ -1290,6 +1290,38 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               nfields = [ ("index", NFRaw); ("procedure", NFRaw) ] }
           in
           (cell_lx, TNominal view))
+      | CastRewarding pspan -> (
+          (* Extension I (lane 90 r4, relay B1): the Rewarding narrow
+             mirrors the rewardingValidator adapter: the purpose tag and
+             the RewardingScript shape (tag 2, exact arity 1). The
+             credential stays raw data — a ScriptCredential (tag 1) is
+             the only real-ledger shape the rewardingValidator credential
+             cast rejects while the retired route accepts, so the narrow
+             is a pure purpose gate exactly like the spending/minting and
+             governance narrows. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Rewarding \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a rewarding script"
+            (LCmpInt (IEq, LInt (Z.of_int 2), LConstrTag slx));
+          let rewarding =
+            nominal_of_ref "PlutusV3" "RewardingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~scope ~stack ~env rewarding slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Rewarding";
+              ntag = 2;
+              nnoun = Some "rewarding";
+              nfields = [ ("credential", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
       | CastNominal ((mname, mspan), (tname, tspan)) -> (
           (match sty with
           | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> ()
