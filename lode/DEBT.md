@@ -1179,6 +1179,37 @@ same way; the r4 order scoped item 3 to the signer twin, so this is
 left for the controller to scope (fee impact lands on the deadline
 row, which is outside the r4 cap row list).
 
+**CLOSED (AdaBasic lane l98, 2026-11-15, Fable r3 N2):** the same gap
+covered more arms than listed — the structural Signer_present arm, the
+FC05 Cancel/Claim and FC06 Refund parameterized plans, and the core IF
+arm also accepted all six malformed-TxOutRef contexts at default and
+-O1. All now record the lane-96 item-2b `with_spent_ref_checked`
+intent, discharged fused into the gate walk (the core IF arm drops the
+redundant outer CONTEXT guard); with ledger-context off the check is
+dropped as on every other route. Measured ruling-18 ON deltas
+(default / -O1): accept +3389.73/+9448.77, deadline +3463.89/+9492.77,
+sharedsigner +3412.97/+9448.77, sharedvalid +3463.89/+9492.77, cancel
++3345.73/+9448.77, claim +2880.05/+9492.77, refund +3450.03/+9492.77,
+ifbody +3389.74/+9492.77 (evidence:
+`T/l98-adabasic/probe/n2-{pre,post}.json`). Pins: +4
+`test_eq_spent_ref` cells; the FC05/FC06 plan `test_b05_source_coordinates`
+identity pins re-pinned with the value evidence (coordinates unchanged).
+
+### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, open)
+
+Fable r3 review N6 (byte-identical to BASE, no verdict change in any
+lane): with checks ON, the `txinfo:kind_int` (`TxInfo = I 3`) and
+`sigs:kind_int` (signatories `= I 9`) mutants fault a builtin at
+default AND -O1 on every route — the gate kind-tests TxInfo only under
+payload, and the in-context legs unwrap the signatories raw. The
+nested context route additionally faults on `ctx:arity2` /
+`ctx:kind_int` / `si:kind_int` at -O1, and on the datum kind mutants
+(`datum ben int` / `datum arity 1` / `deadline bytes` / `datum int`)
+at both levels. The D2 rule (user decision 2026-11-05, structural
+faults only at default, named checks at -O1) wants these to become
+named rejections at -O1; pre-existing on every route including BASE,
+so recorded here, not fixed in lane l98.
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions
