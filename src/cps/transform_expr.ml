@@ -2429,6 +2429,19 @@ let check_cbl84_flow_scope ctx body =
                   in
                   match stripped_f with
                   | TVar lv when lv = x -> (
+                      (* Lane 69 r15 (review r14 B1b): refresh the TIMES
+                         loop's post-state from the term as lowered
+                         before the kernel is visited — the builder
+                         scans the body before pasted callees are
+                         spliced in, so a body that is (or ends in) a
+                         call records nothing without this. No-ops
+                         for other loops. *)
+                      Utils.cbl84_refresh_times_loop
+                        (fun n ->
+                          match innermost_denoting scope n with
+                          | Some (_, Some q, _) -> Some q
+                          | _ -> None)
+                        e lv;
                       match Utils.cbl84_loop_exit_var_of lv with
                       | [] -> scope
                       | pairs -> Utils.cbl84_push_installs scope pairs)

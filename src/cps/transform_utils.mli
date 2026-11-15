@@ -169,8 +169,38 @@ val cbl84_loop_exit_var_of : string -> (string * int) list
 
 val cbl84_all_loop_exit_installs : unit -> int list
 
+(** Lane 69 r15 (review r14 B1b): TIMES-loop reaching-installation
+    classes and the walk-time refresh (see the .ml comments).
+    Diagnostic-only. *)
+type cbl84_times_class = TimesLitGe1 | TimesLitLt1 | TimesRuntime
+
+val cbl84_record_times_loop :
+  string -> string list -> cbl84_times_class -> unit
+
+val cbl84_times_loop_of : string -> (string list * cbl84_times_class) option
+
+val cbl84_shared_call_installs : string -> (string * int) list option
+
+val cbl84_refresh_times_loop :
+  (string -> int option) -> Cps_ast.term -> string -> unit
+
 (** Case-insensitive name equality (lane 69 exact-spelling rule). *)
 val cbl84_same_ident : string -> string -> bool
+
+(** Lane 69 r13 (review r12 B1): literal environments and loop-body
+    exit scans (see the .ml comments). Diagnostic-only. *)
+type cbl84_lit = LInt of int | LBool of bool
+
+val cbl84_kill_lits : string list -> (string * cbl84_lit) list -> (string * cbl84_lit) list
+
+val cbl84_eval_lit :
+  (string * cbl84_lit) list -> Cps_ast.term -> cbl84_lit option
+
+val cbl84_body_exit_installs :
+  ?resolve_call:(string -> (string * int) list option) ->
+  string list ->
+  Cps_ast.term ->
+  (string * int) list
 
 (** Lane 69 r13 (review r12 B1): post-loop reaching installations
     pushed innermost past a loop (see the .ml comment).

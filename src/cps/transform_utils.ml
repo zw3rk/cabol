@@ -723,6 +723,247 @@ let cbl84_carry_occ ~from ~to_ =
 (** Case-insensitive name equality (lane 69 exact-spelling rule). *)
 let cbl84_same_ident a b = String.uppercase_ascii a = String.uppercase_ascii b
 
+(** Lane 69 r13 (review r12 B1): definite-path provenance.
+    A lowered IF test that decides from literals names the taken arm
+    on every path. The literal environment tracks let/continuation-
+    bound integer and boolean literals down the straight-line spine
+    ([TLet] extends, shadowing lambda and continuation parameters
+    kill — call-by-value binds the argument, never the outer
+    literal). Only [PEq]/[PLt]/[PLte] over integer literals (and
+    boolean literals) decide; anything else keeps both arms live
+    (today's union). Never codegen: only side-table recording. *)
+type cbl84_lit = LInt of int | LBool of bool
+
+let cbl84_kill_lits names lits =
+  List.filter
+    (fun (n, _) -> not (List.exists (fun u -> cbl84_same_ident u n) names))
+    lits
+
+let rec cbl84_eval_lit lits node =
+  let rec strip node =
+    match node with TLocated (_, t) -> strip t | _ -> node
+  in
+  match strip node with
+  | TValue (VInt n) -> Some (LInt n)
+  | TValue (VBool b) -> Some (LBool b)
+  | TVar v -> (
+      match List.find_opt (fun (n, _) -> cbl84_same_ident n v) lits with
+      | Some (_, v) -> Some v
+      | None -> None)
+  | TLet (x, e, rest) -> (
+      let lits' =
+        match cbl84_eval_lit lits e with
+        | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
+        | None -> cbl84_kill_lits [ x ] lits
+      in
+      cbl84_eval_lit lits' rest)
+  | TLetCont (_, [ p ], body, arg) -> (
+      match cbl84_eval_lit lits arg with
+      | Some v -> cbl84_eval_lit ((p, v) :: cbl84_kill_lits [ p ] lits) body
+      | None -> None)
+  | TLetCont _ -> None
+  | TPrimApp (PEq, [ a; b ], _) -> (
+      match (cbl84_eval_lit lits a, cbl84_eval_lit lits b) with
+      | Some (LInt x), Some (LInt y) -> Some (LBool (x = y))
+      | _ -> None)
+  | TPrimApp ((PLt | PLte as op), [ a; b ], _) -> (
+      match (cbl84_eval_lit lits a, cbl84_eval_lit lits b) with
+      | Some (LInt x), Some (LInt y) ->
+          Some (LBool (if op = PLt then x < y else x <= y))
+      | _ -> None)
+  | _ -> None
+
+(** Lane 69 r13 (review r12 B1): the installations a loop body
+    establishes for its mutated accumulators — the reaching write
+    per name on the paths deemed live (literal-decidable IF arms
+    pruned exactly like the return-point collection; nested
+    test-before loops included as an approximation, documented).
+    Reads plain-write [TLet] tags and sharing-rebinder lambda
+    parameter tags for [names]. Diagnostic-only.
+    Lane 69 r15 (review r14 B1b): [resolve_call], when given, also
+    notes the shared-callee installations a live call in the body
+    establishes (largest-wins per name, matching the verdict's
+    textually-last tie-break) — a loop over a call establishes the
+    callee's writes. Callers pass [None] unless they need the
+    call-aware reading; [None] is exactly the r13 behaviour. *)
+let cbl84_body_exit_installs ?resolve_call names body_term =
+  let rec strip node =
+    match node with TLocated (_, t) -> strip t | _ -> node
+  in
+  let found : (string * int) list ref = ref [] in
+  let add_pairs pairs =
+    List.iter
+      (fun ((n, _) as p) ->
+        if List.exists (fun u -> cbl84_same_ident u n) names then
+          found :=
+            p
+            :: List.filter
+                 (fun (n', _) -> not (cbl84_same_ident n n'))
+                 !found
+        else ())
+      pairs
+  in
+  let rec go lits live node =
+    let s = strip node in
+    (match s with
+    | TLet _ ->
+        if live then add_pairs (cbl84_binder_tagged s) else ()
+    | TApp (TValue (VBuiltin "lambda"), args) -> (
+        match List.rev args with
+        | _ :: rev_params ->
+            if live then
+              List.iter
+                (fun param -> add_pairs (cbl84_binder_tagged param))
+                rev_params
+            else ()
+        | [] -> ())
+    | _ -> ());
+    (match resolve_call with
+    | None -> ()
+    | Some resolve ->
+        if live then (
+          match strip s with
+          | TApp (f, _) -> (
+              match strip f with
+              | TVar g -> (
+                  match resolve g with
+                  | None -> ()
+                  | Some pairs -> add_pairs pairs)
+              | _ -> ())
+          | _ -> ())
+        else ());
+    match s with
+    | TLet (x, e, rest) ->
+        go lits live e;
+        let lits' =
+          match cbl84_eval_lit lits e with
+          | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
+          | None -> cbl84_kill_lits [ x ] lits
+        in
+        go lits' live rest
+    | TLetCont (_, params, cont_body, arg) ->
+        let lits' =
+          match params with
+          | [ p ] -> (
+              match cbl84_eval_lit lits arg with
+              | Some v -> (p, v) :: cbl84_kill_lits [ p ] lits
+              | None -> cbl84_kill_lits [ p ] lits)
+          | _ -> cbl84_kill_lits params lits
+        in
+        go lits' live cont_body;
+        go lits live arg
+    | TApp (TValue (VBuiltin "lambda"), args) -> (
+        match List.rev args with
+        | b :: rev_params ->
+            let lits' =
+              cbl84_kill_lits
+                (List.filter_map
+                   (function TVar p -> Some p | _ -> None)
+                   rev_params)
+                lits
+            in
+            go lits' live b;
+            List.iter
+              (function TVar _ -> () | a -> go lits live a)
+              rev_params
+        | [] -> ())
+    | TApp (f, args) ->
+        go lits live f;
+        List.iter (go lits live) args
+    | TContApp (_, args) -> List.iter (go lits live) args
+    | TPrimApp (_, args, _) -> List.iter (go lits live) args
+    | TIf (c, t, e) ->
+        go lits live c;
+        (match cbl84_eval_lit lits c with
+        | Some (LBool true) ->
+            go lits live t;
+            go lits false e
+        | Some (LBool false) ->
+            go lits false t;
+            go lits live e
+        | _ ->
+            go lits live t;
+            go lits live e)
+    | TSelect (e, _) -> go lits live e
+    | THalt t -> go lits live t
+    | TVar _ | TValue _ | TError _ -> ()
+    | TLocated _ -> ()
+  in
+  go [] true body_term;
+  (* Most recent binding first; the walk pushes them so the last
+     recorded (textually last) write ends innermost. *)
+  List.rev !found
+
+(** Lane 69 r15 (review r14 B1b): what a live call in a loop body
+    establishes — the callee's stored result installations,
+    largest-wins per name. The callee is built before its callers on
+    the shared route, and the post-splice walk runs after every
+    lowering, so the stored sets are complete wherever the refresh
+    below runs. Diagnostic-only. *)
+let cbl84_shared_call_installs fname =
+  match Hashtbl.find_opt cbl84_func_body_occs fname with
+  | None -> None
+  | Some occs ->
+      let pairs =
+        List.filter_map
+          (fun (n, qs) ->
+            match List.rev (List.sort compare qs) with
+            | [] -> None
+            | q :: _ -> Some (n, q))
+          occs.result_installs
+      in
+      if pairs = [] then None else Some pairs
+
+(** Lane 69 r15 (review r14 B1b): TIMES-loop reaching-installation
+    classes. A literal count of at least 1 runs the body (like WITH
+    TEST AFTER); a literal count below 1 never runs it, so the
+    pre-loop state survives; a runtime count may or may not run it,
+    so the body is the deterministic choice (like a test-before
+    loop). Recorded by the TIMES builder for every loop, keyed by
+    the loop variable (fresh per loop, stable across pastes). *)
+type cbl84_times_class = TimesLitGe1 | TimesLitLt1 | TimesRuntime
+
+let cbl84_times_loops : (string * (string list * cbl84_times_class)) list ref
+    =
+  ref []
+
+let cbl84_record_times_loop loop_var accs cls =
+  cbl84_times_loops := (loop_var, (accs, cls)) :: !cbl84_times_loops
+
+let cbl84_times_loop_of loop_var =
+  match List.find_opt (fun (v, _) -> v = loop_var) !cbl84_times_loops with
+  | None -> None
+  | Some (_, info) -> Some info
+
+(** Lane 69 r15 (review r14 B1b): refresh a TIMES loop's recorded
+    post-state from the term as lowered. The builder scans the body
+    before pasted paragraphs are spliced in, so a body that is (or
+    ends in) a call records nothing and the stale pre-loop install
+    survives. The walks run after every lowering, so re-scan the
+    loop kernel here: a guaranteed (or runtime) body contributes its
+    direct writes and its live calls' installs; a never-running body
+    contributes nothing and the caller's [reach] — the reaching
+    install at this point — passes through for the loop's
+    accumulators. [reach] is the walk's current-state lookup
+    ([last_write] in the collector, the lexical scope in the
+    post-splice walk). Later visits overwrite, as in execution. *)
+let cbl84_refresh_times_loop reach kernel loop_var =
+  match cbl84_times_loop_of loop_var with
+  | None -> ()
+  | Some (accs, cls) ->
+      let pairs =
+        match cls with
+        | TimesLitLt1 ->
+            List.filter_map
+              (fun n ->
+                match reach n with Some q -> Some (n, q) | None -> None)
+              accs
+        | TimesLitGe1 | TimesRuntime ->
+            cbl84_body_exit_installs
+              ~resolve_call:cbl84_shared_call_installs accs kernel
+      in
+      cbl84_record_loop_exit_var loop_var pairs
+
 (** Lane 69 r13 (review r12 B1): post-loop reaching installations.
     The lowering records, per loop, the (name, installation-seq)
     pairs its body establishes for its mutated accumulators. The
@@ -826,6 +1067,7 @@ let cbl84_tables_clear () =
   cbl84_search_anchor_tags := [];
   cbl84_loop_exit_installs := [];
   cbl84_loop_exit_installs_by_var := [];
+  cbl84_times_loops := [];
   cbl84_loop_counter_intro := [];
   cbl84_dead_binder_installs := [];
   cbl84_dead_arm_nodes := [];

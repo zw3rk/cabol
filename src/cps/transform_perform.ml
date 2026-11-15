@@ -3531,47 +3531,9 @@ let collect_repr_exit_writes ctx body =
    literal). Only [PEq]/[PLt]/[PLte] over integer literals (and
    boolean literals) decide; anything else keeps both arms live
    (today's union). Never codegen: only side-table recording. *)
-type cbl84_lit = LInt of int | LBool of bool
+let cbl84_kill_lits = Utils.cbl84_kill_lits
 
-let cbl84_kill_lits names lits =
-  List.filter
-    (fun (n, _) -> not (List.exists (Transform_expr.same_ident n) names))
-    lits
-
-let rec cbl84_eval_lit lits node =
-  match strip_located_term node with
-  | TValue (VInt n) -> Some (LInt n)
-  | TValue (VBool b) -> Some (LBool b)
-  | TVar v -> (
-      match
-        List.find_opt
-          (fun (n, _) -> Transform_expr.same_ident n v)
-          lits
-      with
-      | Some (_, v) -> Some v
-      | None -> None)
-  | TLet (x, e, rest) -> (
-      let lits' =
-        match cbl84_eval_lit lits e with
-        | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
-        | None -> cbl84_kill_lits [ x ] lits
-      in
-      cbl84_eval_lit lits' rest)
-  | TLetCont (_, [ p ], body, arg) -> (
-      match cbl84_eval_lit lits arg with
-      | Some v -> cbl84_eval_lit ((p, v) :: cbl84_kill_lits [ p ] lits) body
-      | None -> None)
-  | TLetCont _ -> None
-  | TPrimApp (PEq, [ a; b ], _) -> (
-      match (cbl84_eval_lit lits a, cbl84_eval_lit lits b) with
-      | Some (LInt x), Some (LInt y) -> Some (LBool (x = y))
-      | _ -> None)
-  | TPrimApp ((PLt | PLte as op), [ a; b ], _) -> (
-      match (cbl84_eval_lit lits a, cbl84_eval_lit lits b) with
-      | Some (LInt x), Some (LInt y) ->
-          Some (LBool (if op = PLt then x < y else x <= y))
-      | _ -> None)
-  | _ -> None
+let cbl84_eval_lit = Utils.cbl84_eval_lit
 
 (** Lane 69 r13 (review r12 B1): literal-dead binder
     installations in a final (post-splice, possibly pasted) body.
@@ -3666,11 +3628,11 @@ let cbl84_collect_dead_binders body =
     | TIf (c, t, e) ->
         go lits live c;
         (match cbl84_eval_lit lits c with
-        | Some (LBool true) ->
+        | Some (Utils.LBool true) ->
             Utils.cbl84_record_dead_arm s false;
             go lits live t;
             go lits false e
-        | Some (LBool false) ->
+        | Some (Utils.LBool false) ->
             Utils.cbl84_record_dead_arm s true;
             go lits false t;
             go lits live e
@@ -3697,96 +3659,10 @@ let cbl84_collect_dead_binders body =
     test-before loops included as an approximation, documented).
     Reads plain-write [TLet] tags and sharing-rebinder lambda
     parameter tags for [names]. Diagnostic-only. *)
-let cbl84_body_exit_installs names body_term =
-  let found : (string * int) list ref = ref [] in
-  let add_pairs pairs =
-    List.iter
-      (fun ((n, _) as p) ->
-        if List.exists (Transform_expr.same_ident n) names then
-          found :=
-            p
-            :: List.filter
-                 (fun (n', _) -> not (Transform_expr.same_ident n n'))
-                 !found
-        else ())
-      pairs
-  in
-  let rec go lits live node =
-    let s = strip_located_term node in
-    (match s with
-    | TLet _ ->
-        if live then add_pairs (Utils.cbl84_binder_tagged s) else ()
-    | TApp (TValue (VBuiltin "lambda"), args) -> (
-        match List.rev args with
-        | _ :: rev_params ->
-            if live then
-              List.iter
-                (fun param -> add_pairs (Utils.cbl84_binder_tagged param))
-                rev_params
-            else ()
-        | [] -> ())
-    | _ -> ());
-    match s with
-    | TLet (x, e, rest) ->
-        go lits live e;
-        let lits' =
-          match cbl84_eval_lit lits e with
-          | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
-          | None -> cbl84_kill_lits [ x ] lits
-        in
-        go lits' live rest
-    | TLetCont (_, params, cont_body, arg) ->
-        let lits' =
-          match params with
-          | [ p ] -> (
-              match cbl84_eval_lit lits arg with
-              | Some v -> (p, v) :: cbl84_kill_lits [ p ] lits
-              | None -> cbl84_kill_lits [ p ] lits)
-          | _ -> cbl84_kill_lits params lits
-        in
-        go lits' live cont_body;
-        go lits live arg
-    | TApp (TValue (VBuiltin "lambda"), args) -> (
-        match List.rev args with
-        | b :: rev_params ->
-            let lits' =
-              cbl84_kill_lits
-                (List.filter_map
-                   (function TVar p -> Some p | _ -> None)
-                   rev_params)
-                lits
-            in
-            go lits' live b;
-            List.iter
-              (function TVar _ -> () | a -> go lits live a)
-              rev_params
-        | [] -> ())
-    | TApp (f, args) ->
-        go lits live f;
-        List.iter (go lits live) args
-    | TContApp (_, args) -> List.iter (go lits live) args
-    | TPrimApp (_, args, _) -> List.iter (go lits live) args
-    | TIf (c, t, e) ->
-        go lits live c;
-        (match cbl84_eval_lit lits c with
-        | Some (LBool true) ->
-            go lits live t;
-            go lits false e
-        | Some (LBool false) ->
-            go lits false t;
-            go lits live e
-        | _ ->
-            go lits live t;
-            go lits live e)
-    | TSelect (e, _) -> go lits live e
-    | THalt t -> go lits live t
-    | TVar _ | TValue _ | TError _ -> ()
-    | TLocated _ -> ()
-  in
-  go [] true body_term;
-  (* Most recent binding first; the walk pushes them so the last
-     recorded (textually last) write ends innermost. *)
-  List.rev !found
+(* Lane 69 r15 (review r14 B1b): the canonical loop-body exit
+   scan lives in [Utils] (shared with the post-splice walk); the
+   alias below keeps this module's loop builders stable. *)
+let cbl84_body_exit_installs = Utils.cbl84_body_exit_installs
 
 
 (** Lane 76 r11 (review r10 B1): the invalidation set for EVERY loop
@@ -5129,6 +5005,30 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 69 r15 (review r14 B1b): the TIMES builder never recorded
+     reaching installations, so neither the post-splice walk nor the
+     shared-body walk saw a post-loop installation — the pre-loop
+     installation survived (a literal n >= 1 is a guaranteed body,
+     like WITH TEST AFTER; a runtime n takes the deterministic
+     textually-last choice like a test-before loop; a literal n < 1
+     never runs, so the pre-loop state survives). Record the body's
+     exit installs (shared with the UNTIL/VARYING builders) and the
+     loop's class; the walks refresh the entries from the term as
+     lowered (see [Utils.cbl84_refresh_times_loop]), which also
+     covers bodies that are calls. *)
+  let loop_exits =
+    match count.node with
+    | Cabol_common.Ast.OpInteger n when n < 1 -> []
+    | _ -> cbl84_body_exit_installs accumulators body_term
+  in
+  let times_class =
+    match count.node with
+    | Cabol_common.Ast.OpInteger n when n >= 1 -> Utils.TimesLitGe1
+    | Cabol_common.Ast.OpInteger _ -> Utils.TimesLitLt1
+    | _ -> Utils.TimesRuntime
+  in
+  Utils.cbl84_record_times_loop loop_var accumulators times_class;
+  Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.
@@ -5145,6 +5045,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       (post_body recurse_self)
   in
   let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+  Utils.cbl84_record_loop_exit core_body loop_exits;
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)
@@ -7371,6 +7272,17 @@ let cbl84_collect_body_occs ~kname ~results body =
          | TApp (f, _) -> (
              match strip_located_term f with
              | TVar lv when lv = x -> (
+                 (* Lane 69 r15 (review r14 B1b): refresh the TIMES
+                    loop's post-state from the term as lowered before
+                    the exit arm is visited — the builder scans the
+                    body before pasted callees are spliced in, so a
+                    body that is (or ends in) a call records nothing
+                    without this. No-ops for other loops. *)
+                 Utils.cbl84_refresh_times_loop
+                   (fun n ->
+                     Hashtbl.find_opt last_write
+                       (String.uppercase_ascii n))
+                   e lv;
                  match Utils.cbl84_loop_exit_var_of lv with
                  | [] -> ()
                  | pairs ->
@@ -7542,10 +7454,10 @@ let cbl84_collect_body_occs ~kname ~results body =
         in
         let tscope = Utils.cbl84_push_installs scope exits in
         (match cbl84_eval_lit lits c with
-        | Some (LBool true) ->
+        | Some (Utils.LBool true) ->
             go tscope lits live t;
             go scope lits false e
-        | Some (LBool false) ->
+        | Some (Utils.LBool false) ->
             go scope lits false t;
             go scope lits live e
         | _ ->
