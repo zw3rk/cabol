@@ -2,6 +2,11 @@
 module HtlcDatumV1;
 imports:`PlutusV3;
 
+/ The FC06-style hash-lock datum (seller/buyer/hashlock/deadline). This
+/ is deliberately NOT the Cardano Foundation template layout (that is
+/ FoundationHtlcV1: expiration/owner); the shared Family_datums registry
+/ records both layouts under their own units, and colliding names keep
+/ their own shapes here (KRD-14).
 HtlcDatum:PlutusV3.constrType[
   0;
   `seller`buyer`hashlock`deadline!(
