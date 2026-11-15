@@ -8,7 +8,10 @@
 / so the twin keeps only the Spending $ purpose gate (a non-Spending
 / ScriptInfo rejects, as on the older envelope) with no datum cast: the
 / unread Maybe node is still validated by the narrow (ruling 18
-/ ledger-context class; a well-formed Nothing accepts). The r2 form used
+/ ledger-context class; a well-formed Nothing accepts). Three
+/ malformed-Maybe rows are stricter by ruling 18 (BASE accept, HEAD
+/ named reject default and -O1): Constr 2 [] datum node, Just []
+/ (arity 0), and non-constructor Maybe (I 0). The r2 form used
 / spendingValidator[VestingDatumV1.VestingDatum; ...], whose Just unwrap
 / rejected every datum-less spend the retired route accepted.
 / Pure business logic receives checked TxInfo; there is no datum value.
