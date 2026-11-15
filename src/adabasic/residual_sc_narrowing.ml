@@ -676,10 +676,11 @@ let resolve_narrowing_program (np : narrow_program) :
         let key = String.sub token 1 (String.length token - 2) in
         if key = "" then Error ("an empty key quotes nothing", Some line)
         else
-          (* Keyhash parity with the CLI route: 56 hex characters decode to
-             the 28 real bytes; 56 non-hex characters are a located
-             refusal. *)
-          match Dsl.normalize_source_keyhash ~line key with
+          (* Lane 89 B4 (FAM-2): 56 hex characters decode to the 28
+             real bytes; anything else quoted here is a located
+             refusal — bare labels and short strings are not keys.
+             Unquoted operands resolve through the WITH scope below. *)
+          match Dsl.normalize_source_keyhash_strict ~line ~what:"IN" key with
           | Ok key -> Ok (Op_key key)
           | Error (msg, err_line) -> Error (msg, Some err_line)
       else
@@ -1307,4 +1308,45 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
 
 let compile_narrowing_program ?residual_mode ?output_file ?filename ?source __p1 =
   compile_narrowing_program_with ?residual_mode ?output_file ?filename ?source __p1
+
+(* PARITY-GATED ROUTE ARM (lane 89 r2, FAM-1 parity rule): the narrowing
+   lowering above is shared by the compiling route (gate off, as on main)
+   and the retirement diagnostic (gate armed at parity). The facade owns
+   the gate and the message so every route names the same forward
+   surface; this arm only executes the branch. *)
+let route_narrowing_source ~retire ~retired_message ?requested_optimization
+    ~residual_mode ?output_file ?filename ~lines src =
+  if retire then
+    let line =
+      match lines with
+      | (first, _) :: _ -> Some first
+      | [] -> None
+    in
+    Some
+      (Dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED" ~language_id:"adabasic"
+         ?line ?filename retired_message)
+  else
+    (* PARITY GAP: the narrowing route compiles as on main. The record
+       and legacy routes below are untouched and still take everything
+       they ever took. The compile still runs under the shared guard: an
+       internal Invalid_argument becomes a located refusal instead of a
+       CLI crash (S6). *)
+    match parse_narrowing_program lines with
+    | Error (msg, line) ->
+        Some
+          (Dsl.error_outcome ~code:"ABAS-SC-NARROW" ~language_id:"adabasic"
+             ?line msg)
+    | Ok program -> (
+        match resolve_narrowing_program program with
+        | Error (msg, line) ->
+            Some
+              (Dsl.error_outcome ~code:"ABAS-SC-NARROW" ~language_id:"adabasic"
+                 ?line msg)
+        | Ok resolved ->
+            Some
+              (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
+                 ~language_id:"adabasic" (fun () ->
+                      compile_narrowing_program_with ?requested_optimization
+                        ~residual_mode ?output_file ?filename ~source:src
+                        resolved)))
 

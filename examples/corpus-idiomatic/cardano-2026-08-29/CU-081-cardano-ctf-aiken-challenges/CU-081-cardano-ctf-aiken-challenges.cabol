@@ -274,13 +274,13 @@
               USING WS-BANK-HASH WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-BANK-OUT-ADA
            COMPUTE WS-FUND-DIFF = WS-BANK-OUT-ADA - WS-BANK-IN-ADA
-      *
-      *    3. An account output always exists — accounts are
-      *       never closed (bank.ak 50-58); its inline datum's
-      *       balance is field 0 (types.ak 11). The read probe
-      *       fails closed on a missing output or non-inline
-      *       datum.
-      *
+      *>
+      *>    3. An account output always exists — accounts are
+      *>       never closed (bank.ak 50-58); its inline datum's
+      *>       balance is field 0 (types.ak 11). The read probe
+      *>       fails closed on a missing output or non-inline
+      *>       datum.
+      *>
            CALL "count-tx-outputs-at-script"
               USING WS-ACCOUNT-CRED RETURNING WS-ACCT-OUT-N
            IF WS-ACCT-OUT-N IS LESS THAN 1

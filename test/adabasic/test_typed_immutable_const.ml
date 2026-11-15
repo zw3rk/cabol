@@ -1,10 +1,13 @@
 (* Canonical typed PaymentKeyHash CONST on the public AdaBasic APIs.
 
-   CONTRACT source names Ben with [CONST Ben AS PaymentKeyHash = "<56-hex>"].
+   CONTRACT source names Ben with
+   [CONST Ben AS PaymentKeyHash = PaymentKeyHash("<56-hex>")].
    REQUIRE TRANSACTION_SIGNED_BY(Ben) then compile and evaluate through
    [Adabasic_canonical_cli]. The matching Ben signer succeeds; a different
    signer fails. Bare untyped [CONST Raw] with the same hex must not silently
-   serve as PaymentKeyHash. *)
+   serve as PaymentKeyHash. FAM-2 (lane 89): a plain string in a key-hash
+   slot is a located refusal — the constructor is the only string-taking
+   key-hash spelling. *)
 
 open OUnit2
 
@@ -38,7 +41,7 @@ let typed_source =
     [ "CONTRACT TypedConst";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ ben_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ ben_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -176,6 +179,8 @@ let test_checked_core_keeps_nominal_and_raw_literals _ =
        | _ -> assert_failure "untyped quoted CONST did not keep Bytes_literal")
   | _ -> assert_failure "untyped quoted CONST did not keep Core Bind"
 
+(* FAM-2 (lane 89): a plain string in a CONST key-hash slot is refused
+   with ABAS-E2316; only the constructor takes a string. *)
 let malformed_typed_source literal =
   String.concat "\n"
     [ "CONTRACT BadTypedConst";
@@ -187,17 +192,30 @@ let malformed_typed_source literal =
       "END CONTRACT";
       "" ]
 
-let assert_located_typed_failure ~literal ~column_end ~message =
+(* FAM-2 (lane 89): the constructor validates its own argument with
+   ABAS-E2315 (bad length, non-hex). *)
+let malformed_constructor_source literal =
+  String.concat "\n"
+    [ "CONTRACT BadTypedConst";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Main SPENDING";
+      "CONST Bad AS PaymentKeyHash = PaymentKeyHash(\"" ^ literal ^ "\")";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
+let assert_located_typed_failure ~code ~source ~column_start ~column_end ~message =
   let filename = "bad-typed.abas" in
   let outcome =
     Cli.compile_source_for_output ~output_file:"bad-typed.uplc" ~filename
-      (malformed_typed_source literal)
+      source
   in
   assert_equal ~msg:"malformed literal publishes no artifacts" None
     outcome.Compile.artifacts;
   match outcome.Compile.diagnostics with
   | [ diagnostic ] ->
-      assert_equal ~msg:"route-level native diagnostic code" "ABAS-E2233"
+      assert_equal ~msg:"route-level native diagnostic code" code
         diagnostic.Diagnostic.code;
       assert_equal ~msg:"route-level diagnostic ownership" Diagnostic.Typing
         diagnostic.origin;
@@ -209,26 +227,49 @@ let assert_located_typed_failure ~literal ~column_end ~message =
        | Some primary ->
            assert_equal ~msg:"initializer diagnostic filename" filename
              primary.filename;
-           assert_equal ~msg:"exact initializer span" (4, 31, 4, column_end)
+           assert_equal ~msg:"exact initializer span"
+             (4, column_start, 4, column_end)
              ( primary.line_start, primary.col_start, primary.line_end,
                primary.col_end )
-       | None -> assert_failure "ABAS-E2233 needs an initializer span")
+       | None ->
+           assert_failure
+             (code ^ " needs an initializer span"))
   | diagnostics ->
       assert_failure
-        (Printf.sprintf "expected one ABAS-E2233 diagnostic, got %d: %s"
+        (Printf.sprintf "expected one %s diagnostic, got %d: %s" code
            (List.length diagnostics) (diagnostic_text outcome))
 
+(* FAM-2 (lane 89): a plain string in a CONST key-hash slot is refused
+   with ABAS-E2316 at the string literal. *)
+let test_typed_keyhash_plain_string_refused _ =
+  assert_located_typed_failure ~code:"ABAS-E2316"
+    ~source:(malformed_typed_source (String.make 55 'a'))
+    ~column_start:31 ~column_end:88
+    ~message:
+      "CONST AS PaymentKeyHash requires PaymentKeyHash(\"...\") with 56 \
+       hexadecimal characters (28 bytes) — a plain string is not a key"
+
+(* FAM-2 (lane 89): the constructor validates its own argument with
+   ABAS-E2315 at the argument literal (column 46: the opening quote of
+   `= PaymentKeyHash(`). *)
 let test_typed_keyhash_literal_shape_failures _ =
-  assert_located_typed_failure ~literal:(String.make 55 'a') ~column_end:88
+  assert_located_typed_failure ~code:"ABAS-E2315"
+    ~source:(malformed_constructor_source (String.make 55 'a'))
+    ~column_start:46 ~column_end:103
     ~message:
-      "a PaymentKeyHash literal is a quoted string of exactly 56 hexadecimal characters (28 bytes); 55 characters given";
-  assert_located_typed_failure ~literal:(String.make 55 'a' ^ "z")
-    ~column_end:89
+      "PaymentKeyHash(\"...\") takes exactly 56 hexadecimal characters (28 \
+       bytes); 55 characters given";
+  assert_located_typed_failure ~code:"ABAS-E2315"
+    ~source:(malformed_constructor_source (String.make 55 'a' ^ "z"))
+    ~column_start:46 ~column_end:104
     ~message:
-      "a PaymentKeyHash literal must contain only hexadecimal characters";
-  assert_located_typed_failure ~literal:(String.make 58 'a') ~column_end:91
+      "PaymentKeyHash(\"...\") must contain only hexadecimal characters";
+  assert_located_typed_failure ~code:"ABAS-E2315"
+    ~source:(malformed_constructor_source (String.make 58 'a'))
+    ~column_start:46 ~column_end:106
     ~message:
-      "a PaymentKeyHash literal is a quoted string of exactly 56 hexadecimal characters (28 bytes); 58 characters given"
+      "PaymentKeyHash(\"...\") takes exactly 56 hexadecimal characters (28 \
+       bytes); 58 characters given"
 
 let assert_located_txid_failure ~literal ~column_end ~message =
   let filename = "bad-txid.abas" in
@@ -499,7 +540,8 @@ let test_formatter_roundtrip_preserves_typed_const _ =
          && String.split_on_char '\n' formatted
             |> List.exists
                  (String.equal
-                    ("  CONST Ben AS PaymentKeyHash = \"" ^ ben_hex ^ "\"")));
+                    ("  CONST Ben AS PaymentKeyHash = PaymentKeyHash(\""
+                   ^ ben_hex ^ "\")")));
       (match Cli.format_source ~filename:"typed-format-2.abas" formatted with
        | Error error -> assert_failure (Syntax.error_to_string error)
        | Ok formatted_again -> assert_equal formatted formatted_again)
@@ -536,7 +578,9 @@ let suite =
          >:: test_untyped_raw_cannot_silently_serve_as_payment_keyhash;
          "checked Core distinguishes typed keyhash and raw bytes"
          >:: test_checked_core_keeps_nominal_and_raw_literals;
-         "typed PaymentKeyHash rejects malformed quoted literals"
+         "plain string in CONST key-hash slot is refused (ABAS-E2316)"
+         >:: test_typed_keyhash_plain_string_refused;
+         "PaymentKeyHash constructor validates its argument (ABAS-E2315)"
          >:: test_typed_keyhash_literal_shape_failures;
          "typed TxId rejects malformed quoted literals"
          >:: test_typed_txid_literal_shape_failures;

@@ -466,6 +466,14 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Context_signers
   | Core.Context_validity_start
   | Core.Redeemer_constr_tag
+  (* Lane 89 r2: redeemer/script-field value views are leaves — they can
+     sit in a signer slot but never contain a signer leg. *)
+  | Core.Redeemer_int
+  | Core.Redeemer_time
+  | Core.Redeemer_key
+  | Core.Script_ref
+  | Core.Script_ref_id
+  | Core.Script_policy
   | Core.Validity_ends_at_or_before _
   | Core.Validity_ends_before _ -> None
   | Core.Output_paid_to _ | Core.Transaction_signed_by _

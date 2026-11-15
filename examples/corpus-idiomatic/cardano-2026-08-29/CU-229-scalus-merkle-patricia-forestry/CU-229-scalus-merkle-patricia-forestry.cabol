@@ -491,7 +491,7 @@
       *
       *    apply's root-width require (MerklePatriciaForestry.scala
       *    111-113): the deployment root must be a blake2b digest.
-           MOVE FUNCTION LENGTH-BYTES(WS-ROOT)
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-ROOT)
                TO WS-ROOT-LEN
            IF WS-ROOT-LEN IS NOT EQUAL TO WS-DIGEST-SIZE
                REJECT BECAUSE "ROOT MUST BE 32 BYTES"
@@ -668,14 +668,14 @@
               MOVE WS-STEP-TAG TO WS-R-TAG (WS-K)
               MOVE WS-STEP-SKIP TO WS-R-SKIP (WS-K)
               IF WS-STEP-TAG IS EQUAL TO 0
-      *            Branch: neighbors = n8 || n4 || n2 || n1.
+      *>            Branch: neighbors = n8 || n4 || n2 || n1.
                   CALL "data-constr-field-bytes"
                      USING WS-STEP-EL 1
                      RETURNING WS-NBR-BYTES
                   MOVE WS-NBR-BYTES TO WS-R-NEIGHBORS (WS-K)
               ELSE
                   IF WS-STEP-TAG IS EQUAL TO 1
-      *                Fork: the neighbor must be Constr 0.
+      *>                Fork: the neighbor must be Constr 0.
                       CALL "data-constr-field-data"
                          USING WS-STEP-EL 1
                          RETURNING WS-NEIGHBOR-EL
@@ -747,7 +747,7 @@
            MOVE WS-WALK-VALUE TO WS-CMB-R
            PERFORM HASH-PAIR
            MOVE WS-CMB-OUT TO WS-LEAF-HASH
-           MOVE FUNCTION APPEND-BYTES(WS-NULL-HASH, WS-LEAF-HASH)
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NULL-HASH, WS-LEAF-HASH)
                TO WS-BOTH
            PERFORM VARYING WS-WALK-STEP FROM 1 BY 1
                    UNTIL WS-WALK-STEP IS GREATER THAN WS-NSTEPS
@@ -830,7 +830,7 @@
            MOVE WS-BR2-INCL-H TO WS-CMB-R
            PERFORM HASH-PAIR
            MOVE WS-CMB-OUT TO WS-BR2-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-BR2-EXCL-C, WS-BR2-INCL-C)
                TO WS-BOTH.
       *
@@ -874,7 +874,7 @@
            MOVE WS-FK2-NB-HASH TO WS-SM16-NB-H
            PERFORM FOLD-SPARSE-16
            MOVE WS-SM16-OUT TO WS-FK2-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-FK2-EXCL-C, WS-FK2-INCL-C)
                TO WS-BOTH.
       *
@@ -927,7 +927,7 @@
            MOVE WS-LEF-NB-HASH TO WS-SM16-NB-H
            PERFORM FOLD-SPARSE-16
            MOVE WS-SM16-OUT TO WS-LEF-INCL-C
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-LEF-EXCL-C, WS-LEF-INCL-C)
                TO WS-BOTH.
       *
@@ -939,8 +939,8 @@
            COMPUTE WS-NEXT-CURSOR =
                WS-WALK-CURSOR + WS-LAST-SKIP + 1
            IF WS-STEP-TAG IS EQUAL TO 1
-      *            Fork last step: special prefix
-      *            reconstruction (220-235).
+      *>            Fork last step: special prefix
+      *>            reconstruction (220-235).
                IF WS-LAST-SKIP IS EQUAL TO ZERO
                    MOVE FUNCTION CONS-BYTES(
                       WS-R-NIBBLE (WS-ROW),
@@ -961,7 +961,7 @@
                       WS-R-NIBBLE (WS-ROW),
                       WS-R-NPREFIX (WS-ROW))
                        TO WS-LAST-CONS
-                   MOVE FUNCTION APPEND-BYTES(
+                   MOVE FUNCTION APPEND-BYTESTRING(
                       WS-LAST-PFX, WS-LAST-CONS)
                        TO WS-LAST-APP
                    MOVE WS-LAST-APP TO WS-CMB-L
@@ -1012,7 +1012,7 @@
            MOVE WS-LAST-INCL-CH TO WS-FKO-CHILD
            PERFORM APPLY-FORK-ONE
            MOVE WS-FKO-OUT TO WS-LAST-INCL
-           MOVE FUNCTION APPEND-BYTES(
+           MOVE FUNCTION APPEND-BYTESTRING(
               WS-LAST-EXCL, WS-LAST-INCL)
                TO WS-BOTH.
       *
@@ -1090,7 +1090,7 @@
        FOLD-SPARSE-16.
            IF WS-SM16-ME IS LESS THAN 8
               IF WS-SM16-NB IS LESS THAN 8
-      *            both low: recurse low, NullHash8 high (143).
+      *>            both low: recurse low, NullHash8 high (143).
                   MOVE WS-SM16-ME TO WS-SM8-ME
                   MOVE WS-SM16-ME-H TO WS-SM8-ME-H
                   MOVE WS-SM16-NB TO WS-SM8-NB
@@ -1125,8 +1125,8 @@
               END-IF
            ELSE
               IF WS-SM16-NB IS GREATER THAN OR EQUAL TO 8
-      *            both high: NullHash8 low, recurse high
-      *            (149-153).
+      *>            both high: NullHash8 low, recurse high
+      *>            (149-153).
                   COMPUTE WS-SM8-ME = WS-SM16-ME - 8
                   MOVE WS-SM16-ME-H TO WS-SM8-ME-H
                   COMPUTE WS-SM8-NB = WS-SM16-NB - 8
@@ -1232,7 +1232,7 @@
            COMPUTE WS-SM4-NB-2 = WS-SM4-NB - 2
            IF WS-SM4-ME IS LESS THAN 2
               IF WS-SM4-NB IS LESS THAN 2
-      *            merkle2(me, meH, nbH) then NullHash2 (194).
+      *>            merkle2(me, meH, nbH) then NullHash2 (194).
                   IF WS-SM4-ME IS LESS THAN OR EQUAL TO 0
                       MOVE WS-SM4-ME-H TO WS-CMB-L
                       MOVE WS-SM4-NB-H TO WS-CMB-R
@@ -1279,7 +1279,7 @@
               END-IF
            ELSE
               IF WS-SM4-NB IS GREATER THAN OR EQUAL TO 2
-      *            both high: NullHash2 low (200).
+      *>            both high: NullHash2 low (200).
                   IF WS-SM4-ME-2 IS LESS THAN OR EQUAL TO 0
                       MOVE WS-SM4-ME-H TO WS-CMB-L
                       MOVE WS-SM4-NB-H TO WS-CMB-R
@@ -1372,7 +1372,7 @@
                    FUNCTION QUOTIENT-INTEGER(WS-SUF-CURSOR, 2)
                MOVE FUNCTION SLICE-BYTES(
                   WS-SUF-QUOT,
-                  FUNCTION LENGTH-BYTES(WS-SUF-STR),
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
                   WS-SUF-STR)
                    TO WS-SUF-DROPPED
                MOVE FUNCTION CONS-BYTES(255, WS-SUF-DROPPED)
@@ -1385,7 +1385,7 @@
                       WS-SUF-QUOT, 2)
                MOVE FUNCTION SLICE-BYTES(
                   WS-SUF-QUOT,
-                  FUNCTION LENGTH-BYTES(WS-SUF-STR),
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
                   WS-SUF-STR)
                    TO WS-SUF-DROPPED
                COMPUTE WS-SUF-LOW =
@@ -1406,7 +1406,7 @@
       *    concatenation.
        HASH-PAIR.
            MOVE FUNCTION BLAKE2B-256(
-              FUNCTION APPEND-BYTES(WS-CMB-L, WS-CMB-R))
+              FUNCTION APPEND-BYTESTRING(WS-CMB-L, WS-CMB-R))
                TO WS-CMB-OUT.
       *
        END CONTRACT CU-229-SCALUS-MERKLE-PATRICIA-FORESTRY.

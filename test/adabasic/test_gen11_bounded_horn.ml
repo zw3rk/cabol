@@ -80,7 +80,7 @@ let signed_plus_sha2_source =
       "  RETURN TRANSACTION_SIGNED_BY(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE Signed(Ben)";
       "REQUIRE SHA2_256_EQ(\"" ^ preimage ^ "\", \"" ^ digest_hex ^ "\")";
       "ACCEPT";
@@ -96,7 +96,7 @@ let gen4_signed_source =
       "  RETURN TRANSACTION_SIGNED_BY(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE Signed(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -114,7 +114,7 @@ let gen5_nested_source =
       "  RETURN G(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE F(Ben)";
       "ACCEPT";
       "END VALIDATOR";
@@ -143,7 +143,7 @@ let recursive_function_source =
       "  RETURN Loop(Who)";
       "END FUNCTION";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex ^ "\")";
       "REQUIRE Loop(Ben)";
       "ACCEPT";
       "END VALIDATOR";

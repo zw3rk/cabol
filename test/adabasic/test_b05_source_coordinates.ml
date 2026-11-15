@@ -128,12 +128,13 @@ let assert_uplc_identity label (artifacts : Arts.t) pretty_sha compact_sha =
         (Digest.to_hex (Digest.string compact))
   | None -> assert_failure (label ^ " ships no compact UPLC")
 
-(* FC05 Claim (claim.abas), physical lines:
+(* FC05 Claim (claim.abas), physical lines (LD-A4, lane 89: the ELSE
+   REQUIRE TRUE filler is gone, so downstream lines moved up by two):
    4 PARAMETER Beneficiary   5 PARAMETER Deadline   6 PARAMETER MinimumPaid
    9   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN          [col 29]
-   15 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)            [col 31]
-   16 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline) [col 49]
-   17 REQUIRE Paid >= MinimumPaid                           [col 17] *)
+   13 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)            [col 31]
+   14 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline) [col 49]
+   15 REQUIRE Paid >= MinimumPaid                           [col 17] *)
 let test_claim_parameter_truth _ =
   let filename = claim_path in
   let artifacts = compile_public_o1 ~filename (read_file filename) in
@@ -144,24 +145,24 @@ let test_claim_parameter_truth _ =
      gone, so the downstream continuation (and its use-site spans) is
      emitted once; one (8, 29) mapping instead of two. *)
   assert_coordinates "claim" "adabasic_parameter_0"
-    [ (3, 1); (8, 29); (14, 31) ]
+    [ (3, 1); (8, 29); (12, 31) ]
     decoded;
   (* Deadline: binder plus the single generated use of the validity
      REQUIRE. Cost-exp run 4 (one-compare), 2026-10-25: one deadline
      compare, so one (15, 49) mapping instead of two. *)
   assert_coordinates "claim" "adabasic_parameter_1"
-    [ (4, 1); (15, 49) ]
+    [ (4, 1); (13, 49) ]
     decoded;
   (* MinimumPaid: binder plus two generated uses of the threshold REQUIRE
      (nonnegative guard and threshold compare). Cost-exp run 4
      (one-compare), 2026-10-25: the halved downstream continuation keeps
      two (16, 17) mappings instead of four. *)
   assert_coordinates "claim" "adabasic_parameter_2"
-    [ (5, 1); (16, 17); (16, 17) ]
+    [ (5, 1); (14, 17); (14, 17) ]
     decoded;
   (* Beneficiary is genuinely used at two distinct source sites. *)
   assert_equal ~msg:"claim Beneficiary distinct use sites" ~printer:list_printer
-    [ (8, 29); (14, 31) ]
+    [ (8, 29); (12, 31) ]
     (List.sort_uniq compare
        (List.filter (fun (line, _) -> line <> 3)
           (coordinates_of "adabasic_parameter_0" decoded)));

@@ -271,7 +271,7 @@
       *
            MOVE FUNCTION SERIALISE-DATA(CR-SEED)
               TO WS-SEED-BYTES
-           CALL "blake2b"
+           CALL "blake2b_256"
               USING WS-SEED-BYTES
                  RETURNING WS-EXPECT-NAME
            CALL "value-of-mint-asset"

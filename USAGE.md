@@ -206,7 +206,7 @@ argument, under every flag. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
-- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT`.
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
@@ -346,6 +346,11 @@ decoding-strictness decision, not a dropped check. Corpus units whose
 translations read a subset of a wider declared record record this in
 their `LIMITATIONS.md`.
   and fails identically with and without the flag.
+- AdaBasic `Ctx` value views: the supported view positions (ordering
+  comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
+  `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
+  views and their positions"); every other position is a located
+  check-time refusal on `check` and `compile` alike.
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
   script-argument, vector, canonical: refuse (located
   `KARD-SURFACE-RETIRED ...`, naming the retired shape and the locked
@@ -1216,6 +1221,46 @@ TO 2` with `INDEXED BY GI` binds a different spelling than the
 declared index the scan starts from. `SET` only assigns (`SET id
 TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
+## A `*` comment inside an unfinished statement is an error (LD-C1, PARSE-044)
+
+A `*` in the first non-whitespace column of its line starts a comment —
+unless the previous statement is unfinished and the line looks exactly
+like a multiplication continuation. In that case the line is refused at
+lex time instead of being silently eaten as a comment (user decision
+2026-11-13):
+
+```cobol
+           COMPUTE N = I + 1
+* 7.
+```
+
+fails with, for example
+
+```
+prog.cabol:13:1: error: [PARSE-044] '*' starts a comment inside an unfinished statement; use *> for a comment or put the operand on the previous line
+```
+
+instead. A statement is unfinished exactly in the controller ruling's
+two states: (i) the previous significant token is an operator or
+`=`/`(` that requires an operand, or (ii) the `*` line could continue an
+arithmetic or relational expression — the previous token ends an
+operand in a `COMPUTE` right-hand side or in an `IF`/`ELSIF`/`WHEN`
+(`EVALUATE` and `SEARCH`), `UNTIL` (`PERFORM`), or `ASSERT` condition.
+A `*` line in either state is refused whatever its text is (number,
+variable, signed, prose). Anything else stays a comment: prose and
+numbered lists, identifier content such as `* datum.`, bare `*` lines,
+comments after a complete statement (`MOVE 3 TO N`, a completed verb),
+after a period, at file start, or at paragraph/division boundaries —
+and `*>` anywhere, which is the documented escape hatch for a real
+comment in these positions. Note: `IF (I + 1)` followed by a `* 2 > 0`
+line is a comment on both revisions (the `(` after `IF` opens a
+condition paren, not an arithmetic operand), and the program then fails
+with the same generic syntax error on both revisions — only the
+diagnostic differs from `PARSE-044`. Well-formed programs are
+unchanged: no tracked source changes its verdict or its compiled UPLC.
+Register entry: LD-C1 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## FUNCTION argument kinds (CBL-74)
 
 On the Cardano target, every `FUNCTION` with typed (bytestring,
@@ -1248,6 +1293,47 @@ item where a bytestring is expected still compiles, as does a named
 `PIC 9` item where an integer is expected. Under
 `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
 Register entry: CBL-74 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Builtin FUNCTION and CALL names have one canonical spelling (LD-C4, TYPE009)
+
+On the Cardano target, every builtin `FUNCTION` name and every static
+`CALL` name has exactly one canonical spelling; any other spelling that
+still names a known builtin is a located compile error naming the
+canonical spelling (user decision 2026-11-13):
+
+```cobol
+           COMPUTE N = FUNCTION APPEND-BYTES("a", "b")
+```
+
+fails with, for example
+
+```
+prog.cabol:15:24: error: [TYPE009] FUNCTION APPEND-BYTES is not the canonical spelling; use FUNCTION APPEND-BYTESTRING
+```
+
+instead. The canonical spellings are the documented names —
+`SHA-256`, `APPEND-BYTESTRING`, `SLICE-BYTES`, `LENGTH-BYTESTRING`,
+`EQUALS-BYTES`, `LT-BYTES`, `LESS-THAN-EQUALS-BYTESTRING`, `LE-INTEGER`,
+`LESS-THAN-INTEGER`, `EQ-DATA` (not `EQUALS-DATA` or `DATA-EQUALS`),
+`EQ-INTEGER`, `INTEGER-TO-BYTESTRING`, `BYTESTRING-TO-INTEGER`,
+`CONS-BYTES`, `INDEX-BYTES`, `SERIALISE-DATA`, the single-form
+`AND`/`OR`/`XOR`/`COMPLEMENT`/`SHIFT`/`ROTATE`/`TEST-BIT`/`WRITE-BIT-BYTESTRING`
+family, `BYTESTRING-AND`/`BYTESTRING-OR`/`BYTESTRING-XOR`, and the
+`VALUE-OF-*`/`SUM-*`/`COUNT-*`/time/BLS families; static `CALL` names
+keep their existing lowercase spellings (`CALL "data-equals"`, `CALL
+"blake2b_256"` — not `CALL "blake2b"`). Builtin names are
+case-sensitive: unlike data names, they are never folded. A spelling
+change never changes the compiled UPLC: rewritten tracked sources are
+byte-identical except CU-020 and CU-043, which are alpha-equivalent
+only at `-O1` (binder renaming only; same evaluated values). A dynamic
+`CALL` target whose value is statically known (a `WORKING-STORAGE` item
+with a `VALUE` literal that is never written) is checked like a literal
+`CALL`; a genuinely runtime-valued target still dispatches, with
+retired spellings mapped to the canonical builtin, so no compiled
+artifact faults. The Midnight intrinsics (`CALL "GET-LOCAL-WITNESS"`,
+`FUNCTION PERSISTENT-HASH`) are unaffected.
+Register entry: LD-C4 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Arithmetic operands must be numbers (CBL-75)
