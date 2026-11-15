@@ -156,24 +156,24 @@ let t_append_first_arg _ =
     (cardano_program ~contract:"C74-APPFIRST" ~ws:ws_working
        ~stmts:"           COMPUTE WS-M = FUNCTION APPEND-BYTESTRING(WS-N, WS-X).\n")
 
-(* INDEX-BYTESTRING takes (bytestring, integer): the second named item
+(* INDEX-BYTES takes (bytestring, integer): the second named item
    is alphanumeric where an integer is expected. X5: second argument. *)
 let t_index_second_arg _ =
   assert_cbl74_refused_at ~label:"c74-idx"
     ~needle:"WS-X)"
-    ~message:"INDEX-BYTESTRING expects an integer; WS-X is alphanumeric (PIC X(4))"
+    ~message:"INDEX-BYTES expects an integer; WS-X is alphanumeric (PIC X(4))"
     (cardano_program ~contract:"C74-IDX" ~ws:ws_working
-       ~stmts:"           MOVE FUNCTION INDEX-BYTESTRING(WS-X, WS-X) TO WS-N.\n")
+       ~stmts:"           MOVE FUNCTION INDEX-BYTES(WS-X, WS-X) TO WS-N.\n")
 
-(* SLICE-BYTESTRING takes (integer, integer, bytestring) with all named
+(* SLICE-BYTES takes (integer, integer, bytestring) with all named
    items, so the validator's literal guard passes and CBL-74 fires.
    X5: first argument. *)
 let t_slice_first_arg _ =
   assert_cbl74_refused_at ~label:"c74-slc"
     ~needle:"WS-X,"
-    ~message:"SLICE-BYTESTRING expects an integer; WS-X is alphanumeric (PIC X(4))"
+    ~message:"SLICE-BYTES expects an integer; WS-X is alphanumeric (PIC X(4))"
     (cardano_program ~contract:"C74-SLC" ~ws:ws_working
-       ~stmts:"           MOVE FUNCTION SLICE-BYTESTRING(WS-X, WS-N, WS-X) TO WS-X.\n")
+       ~stmts:"           MOVE FUNCTION SLICE-BYTES(WS-X, WS-N, WS-X) TO WS-X.\n")
 
 (* BYTESTRING-TO-INTEGER takes (Boolean, bytestring). X5: first argument. *)
 let t_bool_first_arg_bad _ =

@@ -183,6 +183,260 @@ let test_directive_changes_uplc _ =
   let off_o1 = uplc_o1 ~filename:"fault.abas" off_src in
   assert_bool "directive dropped a guard at O1" (on_o1 <> off_o1)
 
+(** Lane 96 r4 (ruling 18 opt-out): the forward routes project the
+    ledger-context envelope when the class is off. One pin per twin
+    route: the unchecked compile succeeds and differs from the checked
+    one; the program's own checks still accept/reject by name at default
+    and -O1; a dropped-check mutant (extra context field) accepts; the
+    purpose-tag mismatch still rejects by name. *)
+
+module U = Cabol_uplc.Uplc_ast
+module Sc = Cabol_kernel.Sc_fixture
+module Eval = Cabol_backend.Eval_reference
+
+let key_h = String.make 28 '\171'
+let key_o = String.make 28 '\205'
+
+let signer_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+
+let deadline_src =
+  "CONTRACT T\n\
+   TARGET PlutusV3\n\
+   VALIDATOR V SPENDING\n\
+   REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let count_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) AND \
+     TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+    (String.concat "" (List.init 28 (fun _ -> "cd")))
+
+let paid_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     CONTEXT Ctx AS SCRIPTCONTEXT\n\
+     REQUIRE VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(\"%s\"), 40)\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+
+let policy_off2 a b =
+  match CP.add_unchecked CP.empty_cli a with
+  | Error msg -> assert_failure msg
+  | Ok cli -> (
+      match CP.add_unchecked cli b with
+      | Error msg -> assert_failure msg
+      | Ok cli2 -> CP.merge ~cli:cli2 ~source:[])
+
+let ledger_off = policy_off "ledger-context"
+
+let compile_uplc ?check_policy ?(opt = `Default) ~filename src =
+  let out =
+    match opt with
+    | `Default -> Cli.compile_source_with ?check_policy ~filename src
+    | `O1 ->
+        Cli.compile_source_with ?check_policy
+          ~requested_optimization:Cabol_common.Optimization_level.O1 ~filename
+          src
+  in
+  uplc_of out
+
+let spec =
+  Sc.Spending
+    {
+      tx_id = "ruling-18";
+      out_index = 0;
+      redeemer_int = 0;
+      deadline_posix_ms = 0;
+      lovelace_have = 0;
+      lovelace_need = 0;
+      datum_beneficiary = "";
+    }
+
+let ctx_signers signatories =
+  Sc.to_script_context_data ~signatories spec
+
+let ctx_validity lower =
+  Sc.to_script_context_data ~validity_lower:lower spec
+
+let paid_output lovelace =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Sc.data_ledger_address ~pkh:key_h;
+        Sc.data_map_value_ada ~lovelace;
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+let ctx_paid outs =
+  let base = Sc.to_script_context_data ~signatories:[ key_h ] spec in
+  match base with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (t, fields) when List.length fields = 16 ->
+          let fields' =
+            List.mapi (fun i f -> if i = 2 then U.DataList outs else f) fields
+          in
+          U.Constr (tag, [ U.Constr (t, fields'); redeemer; script_info ])
+      | _ -> assert_failure "pin: expected 16-field TxInfo")
+  | _ -> assert_failure "pin: expected ScriptContext"
+
+let ctx_arity4 ctx =
+  match ctx with
+  | U.Constr (tag, fields) ->
+      U.Constr (tag, fields @ [ U.I (Z.of_int 0) ])
+  | _ -> assert_failure "pin: expected Constr context"
+
+let ctx_si_tag0 ctx =
+  match ctx with
+  | U.Constr (tag, [ txinfo; redeemer; U.Constr (_, si_fields) ]) ->
+      U.Constr (tag, [ txinfo; redeemer; U.Constr (Z.of_int 0, si_fields) ])
+  | _ -> assert_failure "pin: expected ScriptContext with ScriptInfo"
+
+let named_reject = "Failure(\"error term\")"
+
+let check_accept label arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  assert_bool
+    (label ^ ": expected accept, got " ^ Eval.string_of_outcome outcome)
+    (Eval.is_unit_success outcome)
+
+let check_named_reject label arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  assert_equal ~msg:(label ^ ": expected the named check")
+    ~printer:(fun s -> s) named_reject
+    (Eval.string_of_outcome outcome)
+
+let compile_arts ~check_policy ?(opt = `Default) ~filename src =
+  let out =
+    match opt with
+    | `Default -> Cli.compile_source_with ~check_policy ~filename src
+    | `O1 ->
+        Cli.compile_source_with ~check_policy
+          ~requested_optimization:Cabol_common.Optimization_level.O1 ~filename
+          src
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              out.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      assert_failure
+        ("pin compile failed: "
+        ^ diag_text out.Cabol_backend.Compile.diagnostics)
+
+(** One route's opt-out pin: unchecked compiles and differs; user cells
+    agree at default and -O1; the dropped envelope mutant accepts; the
+    wrong-purpose mutant still rejects by name. *)
+let route_pin ~route ~filename src ~accept ~reject =
+  let checked = compile_uplc ~filename src in
+  let unchecked = compile_uplc ~check_policy:ledger_off ~filename src in
+  assert_bool (route ^ ": unchecked UPLC identical to checked")
+    (unchecked <> checked);
+  List.iter
+    (fun opt ->
+      let arts = compile_arts ~check_policy:ledger_off ~opt ~filename src in
+      check_accept (route ^ " accept") arts accept;
+      check_named_reject (route ^ " reject") arts reject;
+      check_accept (route ^ " arity4 accepts") arts (ctx_arity4 accept))
+    [ `Default; `O1 ];
+  let arts = compile_arts ~check_policy:ledger_off ~filename src in
+  check_named_reject (route ^ " wrong purpose") arts (ctx_si_tag0 accept)
+
+let test_opt_out_structural_signer _ =
+  route_pin ~route:"structural-signer" ~filename:"opt-signer.abas" signer_src
+    ~accept:(ctx_signers [ key_h ]) ~reject:(ctx_signers [ key_o ])
+
+let test_opt_out_structural_deadline _ =
+  route_pin ~route:"structural-deadline" ~filename:"opt-deadline.abas"
+    deadline_src ~accept:(ctx_validity 1000) ~reject:(ctx_validity 999)
+
+let test_opt_out_core_count _ =
+  route_pin ~route:"core-count" ~filename:"opt-count.abas" count_src
+    ~accept:(ctx_signers [ key_h; key_o ]) ~reject:(ctx_signers [ key_h ])
+
+let test_opt_out_context_paid _ =
+  route_pin ~route:"context-paid" ~filename:"opt-paid.abas" paid_src
+    ~accept:(ctx_paid [ paid_output 50 ])
+    ~reject:(ctx_paid [ paid_output 39 ])
+
+(** Refusal pins: fault-guards off still refuses on every forward route,
+    naming only that class when ledger-context is off alongside it. *)
+let test_opt_out_refusals _ =
+  let fault = policy_off "fault-guards" in
+  let both = policy_off2 "ledger-context" "fault-guards" in
+  List.iter
+    (fun (route, filename, src) ->
+      let outcome =
+        Cli.compile_source_with ~check_policy:fault ~filename src
+      in
+      let text = diag_text outcome.Cabol_backend.Compile.diagnostics in
+      assert_bool (route ^ ": no refusal") (contains text "refuses unchecked check classes");
+      assert_bool (route ^ ": route") (contains text route);
+      assert_bool (route ^ ": class") (contains text "fault-guards");
+      let outcome2 =
+        Cli.compile_source_with ~check_policy:both ~filename src
+      in
+      let text2 = diag_text outcome2.Cabol_backend.Compile.diagnostics in
+      assert_bool (route ^ ": combined no refusal")
+        (contains text2 "refuses unchecked check classes");
+      assert_bool (route ^ ": combined names fault-guards")
+        (contains text2 "fault-guards");
+      assert_bool (route ^ ": combined leaks ledger-context")
+        (not (contains text2 "ledger-context")))
+    [
+      ("structural", "opt-signer.abas", signer_src);
+      ("structural", "opt-deadline.abas", deadline_src);
+      ("core", "opt-count.abas", count_src);
+      ("context", "opt-paid.abas", paid_src);
+    ]
+
+(** In-source suppression compiles to the same artifact as the flag. *)
+let test_opt_out_pragma_matches_flag _ =
+  let with_pragma =
+    String.concat "\n"
+      [
+        "CONTRACT T";
+        "TARGET PlutusV3";
+        "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK";
+        "VALIDATOR V SPENDING";
+        Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+          (String.concat "" (List.init 28 (fun _ -> "ab")));
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "";
+      ]
+  in
+  let from_flag = compile_uplc ~check_policy:ledger_off ~filename:"opt-signer.abas" signer_src in
+  let from_pragma = compile_uplc ~filename:"opt-signer-pragma.abas" with_pragma in
+  assert_equal ~printer:(fun s -> s) from_flag from_pragma
+
 let suite =
   "adabasic check policy"
   >::: [
@@ -196,6 +450,12 @@ let suite =
          "classes change uplc" >:: test_classes_change_uplc;
          "fault-guards off noop at default" >:: test_fault_guards_off_noop_at_default;
          "directive changes uplc" >:: test_directive_changes_uplc;
+         "opt-out structural signer" >:: test_opt_out_structural_signer;
+         "opt-out structural deadline" >:: test_opt_out_structural_deadline;
+         "opt-out core count" >:: test_opt_out_core_count;
+         "opt-out context paid" >:: test_opt_out_context_paid;
+         "opt-out refusals" >:: test_opt_out_refusals;
+         "opt-out pragma matches flag" >:: test_opt_out_pragma_matches_flag;
        ]
 
 let () = run_test_tt_main suite

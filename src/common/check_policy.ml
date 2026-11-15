@@ -132,6 +132,14 @@ let d2_disabled_by_env () =
 let p4_roundtrip_keep () =
   Sys.getenv_opt "CABOL_DEBUG_P4_ROUNDTRIP_KEEP" = Some "1"
 
+(** Debug-only cross-version bisection: [CABOL_DEBUG_DATUMNONE_DISABLE=1]
+    forces the require-Just datum path in the V3 spending preamble even
+    when the body never reads its datum, restoring the pre-lane-95 bytes.
+    Only the byte-identity comparisons use it (never shipped builds); like
+    [CABOL_DEBUG_D2_DISABLE] it affects only the process that sets it. *)
+let datumnone_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_DATUMNONE_DISABLE" = Some "1"
+
 let with_d2_for_level level policy =
   if d2_disabled_by_env () then { policy with d2 = false }
   else
@@ -335,6 +343,32 @@ let annotate_json json policy =
 
 let refusal ~route policy =
   match policy.suppressed with
+  | [] -> None
+  | items ->
+      let detail =
+        items
+        |> List.map (fun (klass, origin) ->
+               Printf.sprintf "%s (%s)" (name klass) (origin_text origin))
+        |> String.concat ", "
+      in
+      Some
+        (Printf.sprintf "route %s refuses unchecked check classes: %s" route
+           detail)
+
+let suppressed_classes policy =
+  List.filter_map
+    (fun k ->
+      if List.exists (fun (klass, _) -> klass = k) policy.suppressed then
+        Some k
+      else None)
+    all
+
+let refusal_for ~route honoured policy =
+  match
+    List.filter
+      (fun (klass, _) -> not (List.exists (( = ) klass) honoured))
+      policy.suppressed
+  with
   | [] -> None
   | items ->
       let detail =

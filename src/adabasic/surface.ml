@@ -303,23 +303,21 @@ let parse_require ~(line_no : int) (line : string) =
     | Error m -> Error m
     | Ok rhs -> Ok (fun cont -> require_of ~op ~mk_cond ~lhs:(Var name) ~rhs ~cont)
   in
-  (* Keyhash/quote parity (2026-08-22, eval/compile consistency): the line
-     scanner strips quotes and decodes 56-hex keyhashes to real bytes
-     ([Residual_line_dsl.normalize_source_keyhash]); the canonical route used
-     to pass the raw token through, so ["REQUIRE HAS_SIGNER \"alice\""]
-     compiled a comparison against the seven bytes ["alice"] (quotes
-     included) — a never-true check with no diagnostic. Both routes now
-     normalize the same way, and a mangled 56-char non-hex literal is a
-     located refusal here too. *)
+  (* Lane 89 B4 (FAM-2): the line scanner strips quotes and decodes
+     56-hex keyhashes to real bytes
+     ([Residual_line_dsl.normalize_source_keyhash_strict]); bare labels
+     and short strings are located refusals naming the leg, never raw
+     bytes. A mangled 56-char non-hex literal is a located refusal here
+     too. *)
   let strip_quotes s =
     let n = String.length s in
     if n >= 2 && s.[0] = '"' && s.[n - 1] = '"' then String.sub s 1 (n - 2)
     else s
   in
-  let keyhash_operand name =
+  let keyhash_operand ~what name =
     match
-      Cabol_backend.Residual_line_dsl.normalize_source_keyhash ~line:line_no
-        (strip_quotes name)
+      Cabol_backend.Residual_line_dsl.normalize_source_keyhash_strict
+        ~line:line_no ~what (strip_quotes name)
     with
     | Ok key -> Ok key
     | Error (msg, err_line) ->
@@ -339,7 +337,7 @@ let parse_require ~(line_no : int) (line : string) =
   | [ "REQUIRE"; "ALWAYS_ACCEPT" ] ->
       Ok (fun cont -> Require_cardano (Ada_always_accept, cont))
   | [ "REQUIRE"; "HAS_SIGNER"; name ] when not (is_datum_ref name) -> (
-      match keyhash_operand name with
+      match keyhash_operand ~what:"HAS_SIGNER" name with
       | Ok key -> Ok (fun cont -> Require_cardano (Ada_has_signer key, cont))
       | Error m -> Error m)
   | [ "REQUIRE"; "HAS_SIGNER"; _ ] ->
@@ -349,20 +347,29 @@ let parse_require ~(line_no : int) (line : string) =
       Ok (fun cont ->
           Require_cardano (Ada_lower_bound (int_of_string n), cont))
   | [ "REQUIRE"; "VALUE_PAID_TO"; addr; ">="; n ]
-    when int_of_string_opt n <> None && not (is_datum_ref addr) ->
-      Ok (fun cont ->
-          Require_cardano (Ada_value_paid_to (strip_quotes addr, int_of_string n), cont))
+    when int_of_string_opt n <> None && not (is_datum_ref addr) -> (
+      (* Lane 89 r3 (R2-B4): the payee is a FAM-2 key slot — 56-hex
+         decodes to the 28-byte payment credential hash, exactly as
+         HAS_SIGNER does on this source. Bare/quoted/short/non-hex
+         labels are located refusals, never raw bytes. *)
+      match keyhash_operand ~what:"VALUE_PAID_TO" addr with
+      | Ok key ->
+          Ok (fun cont ->
+              Require_cardano
+                (Ada_value_paid_to (key, int_of_string n), cont))
+      | Error m -> Error m)
   | [ "REQUIRE"; "VALUE_PAID_TO"; _; ">="; _ ] ->
       Error "VALUE_PAID_TO cannot read the datum; give a literal address"
   | "REQUIRE" :: "SIGNER_COUNT" :: n :: "OF" :: names
     when int_of_string_opt n <> None && names <> [] ->
-      (* Normalize 56-hex → 28 bytes via keyhash_operand (quotes stripped);
-         teaching names stay raw. Duplicate checks run on the normalized
-         axis in compile_cardano_policy. *)
+      (* Lane 89 B4 (FAM-2): normalize 56-hex → 28 bytes via
+         keyhash_operand (quotes stripped); bare labels and short
+         strings are located refusals. Duplicate checks run on the
+         normalized axis in compile_cardano_policy. *)
       let rec normalize_all acc = function
         | [] -> Ok (List.rev acc)
         | name :: rest -> (
-            match keyhash_operand name with
+            match keyhash_operand ~what:"SIGNER_COUNT" name with
             | Ok key -> normalize_all (key :: acc) rest
             | Error m -> Error m)
       in
@@ -2496,6 +2503,9 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
   | Adabasic_canonical_cli.Canonical ->
       Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
+      (* FAM-1 (lane 96): narrowing/record/legs sources retire inside
+         [Residual_sc_surface] (armed); only the teaching PROGRAM
+         fallback below still compiles. *)
       match Residual_sc_surface.try_compile_with ?requested_optimization src with
       | Some out -> out
       | None ->

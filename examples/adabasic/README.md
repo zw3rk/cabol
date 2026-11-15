@@ -16,6 +16,38 @@ holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
 CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 **check-only/historical** and excluded from `make examples-adabasic`.
 
+## Retired routes (lane l96: FAM-1 flip armed)
+
+The older routes refuse on every entry point (`ABAS-SURFACE-RETIRED`,
+located at the route construct): `PLUTUS V3` / `CONTEXT ... AS
+SCRIPTCONTEXT` narrowing, `WITH` record, legs, and bare `PROGRAM`
+sources. A parameterized no-`CONTEXT` `SPENDING` body no lowering
+route owns refuses bare `check`/`compile` identically: a catalog-named
+body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
+`Claim`/`Cancel`, vesting names) gets the contract-route hint
+(`ABAS-E2401` at the validator span naming the exact
+`adabasic contract compile --validator ...` command); any other
+unowned single-validator body gets `ABAS-E2401` at the first
+construct. Refusal is selected by body ownership, never by validator
+name: bodies a route owns — the FC05 `Claim`/`Cancel` structural
+plans, the FC01 `WITH` port, literal single-leg shapes,
+enrolled/boolean/`IF` bodies — check and compile on the bare route
+for every validator name. Bind policy at compile time through the
+enrolled route instead (the route the hint names):
+
+```bash
+dune exec -- adabasic contract compile \
+  examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas \
+  --validator Claim -o /tmp/Claim.uplc \
+  --beneficiary-hex <56-hex> --deadline 1000 --minimum 40
+```
+
+Bare `check` never passes a program `compile` refuses for the
+factory-hint and row-5 shapes: refusals carry the compile code, text
+and span (compile wraps them in `ABAS-LOWER` with command notes). The
+residual check-pass/compile-refuse splits outside those shapes are
+listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
+
 ## CLI
 
 ```bash
@@ -77,9 +109,7 @@ DIM Paid AS Lovelace                            ' local accumulator
 FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8  ' bounded iteration
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
-  ELSE
-    REQUIRE TRUE
-  END IF                                        ' END IF is mandatory
+  END IF                                        ' ELSE is optional; END IF is mandatory
 NEXT Output
 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
 REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
@@ -91,9 +121,41 @@ END CONTRACT
 
 `REQUIRE` carries the policy predicates (`SIGNER_PRESENT`,
 `VALIDITY_STARTS_AT_OR_AFTER`, `OUTPUT_PAID_TO`, `TX_OUTPUT_SUM`, …); the
-body owns the semantics. `IF` requires `END IF` — the historically optional
-form was retired together with the legacy surface. `'` starts a line comment
+body owns the semantics. `IF` requires `END IF`; `ELSE` is optional — omitting it means execution
+continues after `END IF`. `'` starts a line comment
 (COBOL/BASIC style); `REM …` is also a comment.
+
+`check` refuses a body no lowering owns with `ABAS-E2401` at the
+construct's span (e.g. transaction reads under `ANY CONTEXT`, or anything
+but `ACCEPT` / signer-validity `REQUIRE`s in a `SPENDING` validator without
+`CONTEXT`). Give such a body a `SPENDING CONTEXT Ctx` line and the general
+route lowers it.
+
+### `Ctx` value views and their positions
+
+A `SPENDING CONTEXT Ctx` (or `MINTING CONTEXT Ctx`) validator can read the
+script context through value views. Each view elaborates only in the
+operand positions its lowering owns; every other position is a located
+check-time refusal:
+
+- `Ctx.ValidityStart >= Ctx.Redeemer` (time view: the redeemer as
+  `PosixTime`/`Integer`; the other side of an ordering comparison
+  `<`, `<=`, `>`, `>=` decides which). A bytes redeemer faults
+  fail-closed at runtime, as on the older routes.
+- `REQUIRE Ctx.Redeemer IN Ctx.Signers` (key view: the redeemer as a
+  28-byte `PaymentKeyHash`). An integer or constructor redeemer faults
+  fail-closed at runtime, as on the older routes.
+- `Ctx.Script.Ref.Id` is a `TxId` (the 32-byte spent-output transaction
+  id), not a key: `IN Ctx.Signers` and `= PaymentKeyHash(...)` on it are
+  located type errors. The older narrowing route keeps comparing `REF.ID`
+  raw bytes.
+- `Ctx.Script.Policy` is the minting `PaymentKeyHash` (MINTING only);
+  `Ctx.Script.Ref` bare is a namespace, not a value.
+
+Refused positions (all located, `check` and `compile` agree): `DIM K AS
+PaymentKeyHash = Ctx.Redeemer`, arithmetic or equality on the bare
+redeemer, `TRANSACTION_SIGNED_BY(Ctx.Redeemer)`, and any of the views
+inside `WITH`/`MATCH` blocks (hoist the read to a plain `REQUIRE`).
 
 ### Retired `PROGRAM` surface
 

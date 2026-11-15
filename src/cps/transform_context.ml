@@ -489,6 +489,15 @@ type context = {
       program-level record; [Transform] binds the helper around the
       lowered body only when set, so programs without a numeric
       source keep byte-identical output. *)
+  datum_presence_probed : bool ref;
+  (** Lane 95 (user decision 2026-11-13): [false] until an
+      [IS [NOT] OMITTED] probe on the datum root lowers (see
+      [transform_omitted_probe]); then [true]. A reference cell so
+      every [{ ctx with ... }] copy shares one program-level record;
+      the probe lowers before [generate_v3_preamble] wraps the body,
+      so the spending arm observes the whole body. Programs that
+      never probe keep the previous behaviour bit-for-bit (the cell
+      is never read for them). *)
   lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
   (** Lane 37 round 7 (controller decision 1): storage key to
       proven representation proofs, from the write-path greatest
@@ -570,30 +579,47 @@ type context = {
       Set once per program in [Transform.transform_program_
       unlocked]; default [false]. *)
   lane76_value_repr : (lane76_repr_key * lane76_value_repr) list ref;
-  (** Lane 76 r7: user-name spelling (uppercase) to the
-      representation of the value a read of that name observes at
-      the current lowering point: the representation of the term
-      the lowering itself bound (VALUE initialisation, MOVE/
-      COMPUTE/STRING/SET writes, CALL RETURNING invalidation, loop
-      counter/accumulator installs, MAP/SELECT/MATCHING binder
-      installs, paragraph and branch joins), or [Lane76_unknown]
-      (fall back to main's decision byte-for-byte). A reference
-      cell so every [{ ctx with ... }] copy shares one
-      program-order record, like [string_digits_use]: straight-line
-      lowering order is program order, so a write site's install is
-      visible to every later read; every merge point (IF/EVALUATE
-      arms, loop back-edges and exits, paragraph PERFORM
-      boundaries, scoped binder installs) snapshots, restores and
-      joins explicitly — never leaks across scopes. *)
+  (** Lane 76 r7, lane 80 r2 (review r1 B1): the exact emitted
+      binding spelling to the representation of the value a read of
+      that binding observes at the current lowering point: the
+      representation of the term the lowering itself bound (VALUE
+      initialisation, MOVE/COMPUTE/STRING/SET writes, CALL
+      RETURNING invalidation, loop counter/accumulator installs,
+      MAP/SELECT/MATCHING binder installs, paragraph and branch
+      joins), or [Lane76_unknown] (fall back to main's decision
+      byte-for-byte). A reference cell so every [{ ctx with ... }]
+      copy shares one program-order record, like
+      [string_digits_use]: straight-line lowering order is program
+      order, so a write site's install is visible to every later
+      read; every merge point (IF/EVALUATE arms, loop back-edges
+      and exits, paragraph PERFORM boundaries, scoped binder
+      installs) snapshots, restores and joins explicitly — never
+      leaks across scopes. The key is the binding the lowering
+      creates, never a normalised spelling: the lowering preserves
+      authored case in the emitted bindings ([TLet (id, ...)]
+      binds [id] verbatim and a read observes [lookup_var ctx
+      id]), so differently cased spellings bind distinct
+      variables. A fact recorded under one spelling must never
+      answer a read that resolves to another; anything the record
+      does not prove under the read's own binding is
+      [Lane76_unknown]. *)
 }
 
-(** Normalise a user-name spelling to its map key (COBOL names are
-    case-insensitive; the lexer preserves authored case). *)
-let lane76_key id = String.uppercase_ascii id
+(** Key a user name by the exact binding spelling the lowering
+    creates. COBOL names are case-insensitive, but the lowering
+    preserves authored case in the emitted bindings, so two
+    differently cased spellings are two distinct variables (review
+    r1 B1); normalising here would let a fact about one binding
+    answer a read of another. Callers record under the spelling
+    the write binds and look up under the spelling the read
+    resolves to ([lookup_var ctx id]); anything else stays
+    [Lane76_unknown]. *)
+let lane76_key id = id
 
-(** Record the representation a lowering bind establishes for [id],
-    shadowing any older entry (straight-line program order: the
-    newest install is the reaching write). *)
+(** Record the representation a lowering bind establishes for [id] —
+    the exact spelling the bind emits — shadowing any older entry
+    (straight-line program order: the newest install is the
+    reaching write). *)
 let lane76_record_repr ctx id repr =
   ctx.lane76_value_repr :=
     (lane76_key id, repr) :: !(ctx.lane76_value_repr)
@@ -609,13 +635,66 @@ let lane76_record_repr ctx id repr =
 let lane76_invalidate_repr ctx id =
   lane76_record_repr ctx id Lane76_unknown
 
-(** The reaching representation of [id]: the newest install, or
-    [Lane76_unknown] when nothing proves it. *)
+(** The reaching representation of [id] — the exact binding the
+    read resolves to ([lookup_var ctx id] at the read site): the
+    newest install under that spelling, or [Lane76_unknown] when
+    nothing proves it. *)
 let lane76_lookup_repr ctx id =
   let key = lane76_key id in
   match List.assoc_opt key !(ctx.lane76_value_repr) with
   | Some r -> r
   | None -> Lane76_unknown
+
+(** Lane 80: element-level reaching representation. A DATA-table
+    element's held value is tracked per [(array, 1-based literal
+    index)] under a composite key [[ARR#idx]] in the same cell, so
+    snapshots, restores and branch joins handle it with no extra
+    merge code (those walk keys agnostically). COBOL user names never
+    contain ['#'], so element keys cannot collide with scalar keys.
+    The array spelling is likewise exact (lane 80 r2, review r1
+    B1): a write through one spelling never answers a read
+    through another. Dynamic-index writes and any other statement
+    that may write an unknown element invalidate every index of
+    the array ([lane76_invalidate_array_elems]). *)
+let lane76_elem_key arr idx = lane76_key arr ^ "#" ^ string_of_int idx
+
+let lane76_record_elem_repr ctx arr idx repr =
+  ctx.lane76_value_repr :=
+    (lane76_elem_key arr idx, repr) :: !(ctx.lane76_value_repr)
+
+let lane76_lookup_elem_repr ctx arr idx =
+  match
+    List.assoc_opt (lane76_elem_key arr idx) !(ctx.lane76_value_repr)
+  with
+  | Some r -> r
+  | None -> Lane76_unknown
+
+let lane76_invalidate_array_elems ctx arr =
+  let prefix = lane76_key arr ^ "#" in
+  let plen = String.length prefix in
+  let keys =
+    List.fold_left
+      (fun acc (k, _) ->
+        if String.length k >= plen
+           && String.sub k 0 plen = prefix
+           && not (List.mem k acc)
+        then k :: acc
+        else acc)
+      [] !(ctx.lane76_value_repr)
+  in
+  List.iter
+    (fun k ->
+      ctx.lane76_value_repr :=
+        (k, Lane76_unknown) :: !(ctx.lane76_value_repr))
+    keys
+
+(** Invalidate [id] and every tracked element of the array [id]
+    names (no-op for a pure scalar: user names never contain ['#']).
+    Use at every write-list-driven invalidation (loop exits, PERFORM
+    boundaries), where the list may carry an array base name. *)
+let lane76_invalidate_name_for_writes ctx id =
+  lane76_invalidate_repr ctx id;
+  lane76_invalidate_array_elems ctx id
 
 (** Join two reaching representations: agreement keeps it, any
     disagreement is [Lane76_unknown] (main's behaviour
@@ -710,6 +789,7 @@ let empty_context =
     lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;
+    datum_presence_probed = ref false;
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];

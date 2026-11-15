@@ -1785,6 +1785,15 @@ let test_w6_003_value_paid_to _ctxt =
   | Ok 40 -> ()
   | Ok n -> assert_failure (Printf.sprintf "ben paid expected 40, got %d" n)
   | Error e -> assert_failure e);
+  (* Lane 97: identical outputs both count — 20 + 20 = 40. *)
+  let sc_equal =
+    Kernel.Sc_fixture.to_script_context_data
+      ~output_addrs:[ ("ben", 20); ("ben", 20) ] fx
+  in
+  (match Kernel.Sc_predicates.value_paid_to ~sc:sc_equal ~address:"ben" with
+  | Ok 40 -> ()
+  | Ok n -> assert_failure (Printf.sprintf "ben paid expected 40, got %d" n)
+  | Error e -> assert_failure e);
   match Kernel.Sc_predicates.value_paid_to ~sc ~address:"nobody" with
   | Ok 0 -> ()
   | Ok n -> assert_failure (Printf.sprintf "nobody expected 0, got %d" n)

@@ -68,8 +68,13 @@ type evaluation = Eval_reference.t
 let backend_failure = "ABAS-A4G-FC05-BACKEND"
 let malformed_core = "ABAS-A4G-FC05-CORE"
 let parameter_error = "ABAS-A4G-FC05-PARAMETERS"
-let unsupported_validator = "ABAS-A4G-FC05-VALIDATOR"
-let canonical_envelope = "ABAS-A4G-FC05-ENVELOPE"
+
+(* Lane 89 r3: the canonical-envelope predicate lives in
+   [Basic_purpose_read] (shared with the LD-A2 factory-hint check);
+   these alias the single definitions. *)
+let unsupported_validator = Basic_purpose_read.fc05_unsupported_validator
+
+let canonical_envelope = Basic_purpose_read.fc05_canonical_envelope
 let error_to_string = Syntax.error_to_string
 let key = String.lowercase_ascii
 let ( let* ) = Result.bind
@@ -162,68 +167,8 @@ let exact_parameters kind validator =
     in
     loop 0 expected
 
-let canonical_name expected actual =
-  String.equal (key expected) (key actual)
-
-let check_canonical_envelope (contract : Core.contract) =
-  let reject_functions () =
-    error_at contract.span canonical_envelope
-      "FC05 canonical envelope does not admit FUNCTION declarations"
-  in
-  (* Family ports (2026-08-28 FC05+FC06 work order) carry one action per
-     file — claim.abas holds only Claim, cancel.abas only Cancel — so the
-     frozen single-action envelopes are accepted beside the canonical
-     two-validator RecoveryVault. The per-validator body laws are unchanged:
-     the same claim_shape / cancel_shape checks run either way. *)
-  match key contract.name with
-  | "familyvaultclaim" | "familyvaultcancel" -> (
-      if contract.functions <> [] then reject_functions ()
-      else
-        let expected = match key contract.name with
-          | "familyvaultclaim" -> "Claim"
-          | _ -> "Cancel"
-        in
-        match contract.validators with
-        | [ only ] when canonical_name expected only.name -> (
-            if only.purpose <> Some Core.Spending then
-              error_at only.span unsupported_validator
-                "FC05 validators must have SPENDING purpose"
-            else Ok ())
-        | _ ->
-            error_at contract.span canonical_envelope
-              (Printf.sprintf
-                 "FC05 %s family envelope requires exactly one %s validator"
-                 contract.name expected))
-  | _ ->
-      (* GEN-1: contract.name is not a compiler gate. RecoveryVault remains
-         the two-validator example spelling; a rename with Claim then Cancel
-         must still compile. FamilyVaultClaim/Cancel keep the single-action
-         envelope above. *)
-      if contract.functions <> [] then
-        reject_functions ()
-      else
-        match contract.validators with
-    | [ claim; cancel ]
-      when canonical_name "Claim" claim.name
-           && canonical_name "Cancel" cancel.name
-           && claim.purpose = Some Core.Spending
-           && cancel.purpose = Some Core.Spending ->
-        Ok ()
-    | claim :: _ when not (canonical_name "Claim" claim.name) ->
-        error_at claim.span canonical_envelope
-          "FC05 validators must be ordered Claim then Cancel"
-    | _ :: cancel :: _ when not (canonical_name "Cancel" cancel.name) ->
-        error_at cancel.span canonical_envelope
-          "FC05 validators must be ordered Claim then Cancel"
-    | [ claim; _ ] when claim.purpose <> Some Core.Spending ->
-        error_at claim.span unsupported_validator
-          "FC05 validators must have SPENDING purpose"
-    | [ _; cancel ] when cancel.purpose <> Some Core.Spending ->
-        error_at cancel.span unsupported_validator
-          "FC05 validators must have SPENDING purpose"
-    | _ ->
-        error_at contract.span canonical_envelope
-          "FC05 canonical envelope requires exactly Claim then Cancel"
+(* Lane 89 r3: the envelope shape check lives in [Basic_purpose_read]. *)
+let check_canonical_envelope = Basic_purpose_read.fc05_check_canonical_envelope
 
 let find_validator kind (contract : Core.contract) =
   let requested = match kind with Claim -> "Claim" | Cancel -> "Cancel" in
@@ -479,7 +424,7 @@ let compile ?requested_optimization kind ~filename ~source policy =
   let span = { Syntax.start = { filename; line = 1; column = 0 };
                stop = { filename; line = 1; column = 0 } } in
   safe span (fun () ->
-    let* contract = Basic_check.check_source ~filename source in
+    let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
     let* plan = checked_plan kind ~filename ~source contract policy in
     compile_plan ?requested_optimization plan)
 

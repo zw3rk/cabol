@@ -620,6 +620,128 @@ let test_program_and_generic_routes _ =
       assert_bool "generic check has no legacy route diagnostic"
         (not (contains stderr "ABAS-CLI-CONTRACT-ROUTE")))
 
+(* Lane 83 item 3 (r2 fix for review B4): the [contract compile]/
+   [compile-contract] unchecked-class gate refusal is a located diagnostic
+   in the route's [ABAS-CHECK-ROUTE] style, with the refused set equal to
+   BASE's exactly — a source-directive-only suppression still compiles.
+   A refused command-line class is cited at the input file (1:1); when the
+   refused class is also suppressed in-source, the directive position is
+   cited. *)
+let test_contract_compile_unchecked_refusal_is_located _ =
+  let out = output () in
+  let pragma_source = Filename.temp_file "adabasic-a4i-pragma-" ".abas" in
+  Fun.protect
+    ~finally:(fun () ->
+      cleanup out;
+      (try Sys.remove pragma_source with Sys_error _ -> ()))
+    (fun () ->
+      let vesting = read vesting_source in
+      let pragma_vesting =
+        String.concat "\n"
+          (List.concat_map
+             (fun line ->
+               if String.starts_with ~prefix:"TARGET " line then
+                 [ line; "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK" ]
+               else [ line ])
+             (String.split_on_char '\n' vesting))
+      in
+      Out_channel.with_open_bin pragma_source (fun channel ->
+          output_string channel pragma_vesting);
+      let vesting_flags =
+        [
+          vesting_source;
+          "--validator";
+          "Vesting";
+          "--beneficiary-hex";
+          one;
+          "--deadline";
+          "100";
+          "-o";
+          out;
+        ]
+      in
+      (* Command-line class: cited at the input file, 1:1. *)
+      let status, stdout, stderr =
+        run
+          ([ "contract"; "compile" ] @ vesting_flags
+          @ [ "--unchecked=ledger-context" ])
+      in
+      assert_equal ~msg:("cli refusal status: " ^ stderr) 1 status;
+      assert_equal ~msg:"cli refusal stdout" "" stdout;
+      assert_equal ~msg:"cli refusal stderr"
+        (Printf.sprintf
+           "warning: check class ledger-context is off (command line)\n\
+            %s:1:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract refuses \
+            unchecked check classes: ledger-context (command line)\n"
+           vesting_source)
+        stderr;
+      (* In-source directive only (r1 B4 fix): the refused set equals
+         BASE's, so a source-only suppression still compiles (with the
+         usual suppression warning from lowering). *)
+      let status, _stdout, stderr =
+        run
+          [
+            "contract";
+            "compile";
+            pragma_source;
+            "--validator";
+            "Vesting";
+            "--beneficiary-hex";
+            one;
+            "--deadline";
+            "100";
+            "-o";
+            out;
+          ]
+      in
+      assert_equal ~msg:("directive compile status: " ^ stderr) 0 status;
+      assert_bool "directive compile emits an artifact"
+        (try (Unix.stat out).Unix.st_size > 0 with Unix.Unix_error _ -> false);
+      (* The factory route ignores the source-only suppression exactly as
+         BASE did: byte-identical artifact, silent stderr. *)
+      assert_equal ~msg:"directive compile stderr" "" stderr;
+      (* Command line plus the same in-source directive: refused (the CLI
+         suppression is in BASE's refused set), cited at the directive. *)
+      let status, stdout, stderr =
+        run
+          [
+            "contract";
+            "compile";
+            pragma_source;
+            "--validator";
+            "Vesting";
+            "--beneficiary-hex";
+            one;
+            "--deadline";
+            "100";
+            "-o";
+            out;
+            "--unchecked=ledger-context";
+          ]
+      in
+      assert_equal ~msg:("overlap refusal status: " ^ stderr) 1 status;
+      assert_equal ~msg:"overlap refusal stdout" "" stdout;
+      assert_equal ~msg:"overlap refusal stderr"
+        (Printf.sprintf
+           "warning: check class ledger-context is off (command line)\n\
+            %s:3:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract refuses \
+            unchecked check classes: ledger-context (command line)\n"
+           pragma_source)
+        stderr;
+      (* The compile-contract spelling refuses the same way. *)
+      let status, stdout, stderr =
+        run ([ "compile-contract" ] @ vesting_flags @ [ "--unchecked=purpose" ])
+      in
+      assert_equal ~msg:("spelling refusal status: " ^ stderr) 1 status;
+      assert_equal ~msg:"spelling refusal stdout" "" stdout;
+      assert_equal ~msg:"spelling refusal stderr"
+        (Printf.sprintf
+           "warning: check class purpose is off (command line)\n\
+            %s:1:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract refuses \
+            unchecked check classes: purpose (command line)\n"
+           vesting_source)
+        stderr)
+
 let test_parallel_check_and_eval _ =
   let check = check_args recovery_source "Cancel" ["--custodian-hex"; ff] in
   let eval =
@@ -663,6 +785,8 @@ let suite =
     "parser-and-surface-diagnostics" >:: test_parser_and_surface_diagnostics;
     "program-and-generic-routes" >:: test_program_and_generic_routes;
     "parallel-check-and-eval" >:: test_parallel_check_and_eval;
+    "contract-compile-unchecked-refusal-is-located"
+    >:: test_contract_compile_unchecked_refusal_is_located;
   ]
 
 let () = run_test_tt_main suite

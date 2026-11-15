@@ -68,6 +68,11 @@ byte-identity comparisons use it, never shipped builds.
 the certifying/proposing `unIData`/`iData`/`equalsData`/error arms in the
 CABOL preamble, recovering the pre-P4 bytes; same scope (byte-identity
 comparisons only, never shipped builds).
+`CABOL_DEBUG_DATUMNONE_DISABLE=1` forces the V3 spending preamble onto
+the require-Just datum path even when the body never reads its datum,
+restoring the pre-lane-95 bytes; same scope (byte-identity comparisons
+only, never shipped builds). The switch is environment-only: no
+installed API exposes or toggles it.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -206,7 +211,7 @@ argument, under every flag. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
-- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT`.
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
@@ -277,8 +282,7 @@ payload kind probes, tag equalities and the surplus test stay, so those
 rows still reject with the error term). `--unchecked=purpose` stays
 refused there. Any other route rejects a source or a command line that
 leaves a class off, as a diagnostic that names that route and the
-classes left off (all are located `file:line:col` except AdaBasic
-`contract compile`, noted below). `--checked=all` leaves every class
+classes left off (all are located `file:line:col`). `--checked=all` leaves every class
 on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
@@ -311,8 +315,7 @@ bounded-auth port likewise refuses `ledger-context`/`fault-guards`.
 `--unchecked=purpose` is refused on the whole typed route.
 
 Per-route treatment (same at default and `-O1` unless noted; refusals
-name the route; all refusals are located `file:line:col` diagnostics
-except AdaBasic `contract compile`):
+name the route; all refusals are located `file:line:col` diagnostics):
 
 - CABOL cardano backend: honours all three classes. R1 (no purpose)
   compiles under every flag with identical output (no ledger shape to
@@ -323,12 +326,66 @@ except AdaBasic `contract compile`):
   Legacy is retired and fails without the flag too.
 - AdaBasic general route (locked fixture, general programs, R2):
   honours (same D2 note). `contract compile` / `compile-contract`:
-  refuses every class with an unlocated error (`error: route contract
-  refuses unchecked check classes: ...`, no `file:line:col`; behaviour
-  unchanged). Pure, core, value, datum, validity-end, rewarding,
-  minting, governance, context, structural, parameters, narrowing:
+  refuses a command-line `--unchecked` class with a located error
+  (`FILE:1:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract
+  refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive
+  position when that class is also suppressed in-source; an in-source
+  suppression alone still compiles; behaviour otherwise unchanged).
+  The forward routes structural, core, context and parameterized
+  structural honour `ledger-context` off exactly as the general route
+  does (raw projection, tag-only purpose gate, no spent-reference
+  check; the datum, redeemer, parameters and the program's own
+  `REQUIRE` checks always stay). Every other off class still refuses
+  on those routes, naming only the unhonoured classes
+  (`[ABAS-CHECK-ROUTE] route ...`, located).
+  Pure, value, datum, validity-end, rewarding,
+  minting, governance, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+- AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
+  (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
+  and bare `PROGRAM` sources refuse on every route with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`). A parameterized
+  no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
+  `check`/`compile` identically: a catalog-named body the envelope
+  admits (FC01 `Claim`, FC03 `Authorize`, FC05 `Claim`/`Cancel`,
+  vesting names) gets the contract-route hint (`[ABAS-E2401]` at the
+  validator span naming the exact `adabasic contract compile
+  --validator ...` command); any other unowned single-validator body
+  gets `[ABAS-E2401]` at the first construct, and multi-validator files
+  the multi message. Refusal is selected by body ownership, never by
+  validator name: bodies a route owns — the FC05 `Claim`/`Cancel`
+  structural plans, the FC01 `WITH` port, literal single-leg shapes,
+  enrolled/boolean/`IF` bodies — check and compile on the bare route
+  for every validator name
+  (`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`
+  checks and compiles bare). Bare `check` never passes a program
+  `compile` refuses for the factory-hint and row-5 shapes (same code,
+  text and span; compile wraps refusals in `[ABAS-LOWER]` with command
+  notes); the residual check-pass/compile-refuse splits outside those
+  shapes are listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
+
+PasCard datum decoding (the rec3 accepted class, lane 82): a validator
+with a declared datum record reads its fields by index from a `Constr`
+whose tag and arity must match the declared record — a datum with any
+other tag or arity rejects at the B1 boundary, on every route that
+decodes a datum (the canonical and teaching routes pin tag 0).
+Fields the body never
+reads are never decoded: a datum of the declared width accepts
+regardless of unread-field kinds or values (for example a
+`[beneficiary; deadline; memo]` record accepts
+`Constr 0 [bytes; int; 7]` while reading only the first two fields).
+The unread values are ledger-unreachable — the same values are read
+either way — so this is an accepted decoding class under the
+decoding-strictness decision, not a dropped check. Corpus units whose
+translations read a subset of a wider declared record record this in
+their `LIMITATIONS.md`.
   and fails identically with and without the flag.
+- AdaBasic `Ctx` value views: the supported view positions (ordering
+  comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
+  `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
+  views and their positions"); every other position is a located
+  check-time refusal on `check` and `compile` alike.
 - Karda locked route: honours (same D2 note). Canonical, constr,
   narrowing, script-argument: refuse (`KARD-E2840 route ...`).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
@@ -354,6 +411,25 @@ except AdaBasic `contract compile`):
 
 An unknown class is an error listing the known classes, in all five
 compilers.
+
+CABOL spending datum (user decision 2026-11-13): a SPENDING program
+that never reads its datum accepts a ledger-valid spend whose V3
+ScriptInfo datum is Nothing (`Constr 1 []`, CIP-69); a program that
+reads a datum field still rejects Nothing fail-closed with the named
+`S-02A: Spending datum is not Just` check. "Reads the datum" means the
+wrapped spending-arm term references the datum variable — any datum
+LINKAGE item or child, or a FUNCTION read of the spending datum, on
+any path including PERFORMed paragraphs and reference-input filter
+operands (`WITH DATUM-FIELD n ... <datum item>`, comparisons,
+`CONSTR-TAG` checks, `CONTAINING ASSET` functions, which lower into
+the preamble wrapper) — or names the script-info root (any explicit
+`SCRIPT-INFO` reference or `OF SCRIPT-INFO` qualification, which
+resolves through the script-info variable) — or probes the datum
+root's presence (`IF <datum> IS [NOT] OMITTED`); a FILLER-only datum
+group is not a read. The Maybe payload law is unchanged for both kinds: a wrong Data
+kind, a tag other than Just/Nothing, or a wrong field count rejects
+with the named `S-02A` checks at default, `-O1`, and `-O0`;
+`--unchecked=ledger-context` leaves those checks exactly as before.
 
 ## LINKAGE items are read-only (CBL-57)
 
@@ -1197,6 +1273,46 @@ TO 2` with `INDEXED BY GI` binds a different spelling than the
 declared index the scan starts from. `SET` only assigns (`SET id
 TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
+## A `*` comment inside an unfinished statement is an error (LD-C1, PARSE-044)
+
+A `*` in the first non-whitespace column of its line starts a comment —
+unless the previous statement is unfinished and the line looks exactly
+like a multiplication continuation. In that case the line is refused at
+lex time instead of being silently eaten as a comment (user decision
+2026-11-13):
+
+```cobol
+           COMPUTE N = I + 1
+* 7.
+```
+
+fails with, for example
+
+```
+prog.cabol:13:1: error: [PARSE-044] '*' starts a comment inside an unfinished statement; use *> for a comment or put the operand on the previous line
+```
+
+instead. A statement is unfinished exactly in the controller ruling's
+two states: (i) the previous significant token is an operator or
+`=`/`(` that requires an operand, or (ii) the `*` line could continue an
+arithmetic or relational expression — the previous token ends an
+operand in a `COMPUTE` right-hand side or in an `IF`/`ELSIF`/`WHEN`
+(`EVALUATE` and `SEARCH`), `UNTIL` (`PERFORM`), or `ASSERT` condition.
+A `*` line in either state is refused whatever its text is (number,
+variable, signed, prose). Anything else stays a comment: prose and
+numbered lists, identifier content such as `* datum.`, bare `*` lines,
+comments after a complete statement (`MOVE 3 TO N`, a completed verb),
+after a period, at file start, or at paragraph/division boundaries —
+and `*>` anywhere, which is the documented escape hatch for a real
+comment in these positions. Note: `IF (I + 1)` followed by a `* 2 > 0`
+line is a comment on both revisions (the `(` after `IF` opens a
+condition paren, not an arithmetic operand), and the program then fails
+with the same generic syntax error on both revisions — only the
+diagnostic differs from `PARSE-044`. Well-formed programs are
+unchanged: no tracked source changes its verdict or its compiled UPLC.
+Register entry: LD-C1 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## FUNCTION argument kinds (CBL-74)
 
 On the Cardano target, every `FUNCTION` with typed (bytestring,
@@ -1229,6 +1345,47 @@ item where a bytestring is expected still compiles, as does a named
 `PIC 9` item where an integer is expected. Under
 `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
 Register entry: CBL-74 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Builtin FUNCTION and CALL names have one canonical spelling (LD-C4, TYPE009)
+
+On the Cardano target, every builtin `FUNCTION` name and every static
+`CALL` name has exactly one canonical spelling; any other spelling that
+still names a known builtin is a located compile error naming the
+canonical spelling (user decision 2026-11-13):
+
+```cobol
+           COMPUTE N = FUNCTION APPEND-BYTES("a", "b")
+```
+
+fails with, for example
+
+```
+prog.cabol:15:24: error: [TYPE009] FUNCTION APPEND-BYTES is not the canonical spelling; use FUNCTION APPEND-BYTESTRING
+```
+
+instead. The canonical spellings are the documented names —
+`SHA-256`, `APPEND-BYTESTRING`, `SLICE-BYTES`, `LENGTH-BYTESTRING`,
+`EQUALS-BYTES`, `LT-BYTES`, `LESS-THAN-EQUALS-BYTESTRING`, `LE-INTEGER`,
+`LESS-THAN-INTEGER`, `EQ-DATA` (not `EQUALS-DATA` or `DATA-EQUALS`),
+`EQ-INTEGER`, `INTEGER-TO-BYTESTRING`, `BYTESTRING-TO-INTEGER`,
+`CONS-BYTES`, `INDEX-BYTES`, `SERIALISE-DATA`, the single-form
+`AND`/`OR`/`XOR`/`COMPLEMENT`/`SHIFT`/`ROTATE`/`TEST-BIT`/`WRITE-BIT-BYTESTRING`
+family, `BYTESTRING-AND`/`BYTESTRING-OR`/`BYTESTRING-XOR`, and the
+`VALUE-OF-*`/`SUM-*`/`COUNT-*`/time/BLS families; static `CALL` names
+keep their existing lowercase spellings (`CALL "data-equals"`, `CALL
+"blake2b_256"` — not `CALL "blake2b"`). Builtin names are
+case-sensitive: unlike data names, they are never folded. A spelling
+change never changes the compiled UPLC: rewritten tracked sources are
+byte-identical except CU-020 and CU-043, which are alpha-equivalent
+only at `-O1` (binder renaming only; same evaluated values). A dynamic
+`CALL` target whose value is statically known (a `WORKING-STORAGE` item
+with a `VALUE` literal that is never written) is checked like a literal
+`CALL`; a genuinely runtime-valued target still dispatches, with
+retired spellings mapped to the canonical builtin, so no compiled
+artifact faults. The Midnight intrinsics (`CALL "GET-LOCAL-WITNESS"`,
+`FUNCTION PERSISTENT-HASH`) are unaffected.
+Register entry: LD-C4 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Arithmetic operands must be numbers (CBL-75)

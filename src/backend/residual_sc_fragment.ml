@@ -70,6 +70,15 @@ type spending_guard = {
   map_generated_names : bool;
 }
 
+(** Ledger-context opt-out for the envelope decodes and the discharged
+    purpose gate (lane 96 r4, ruling 18). Every entry point below
+    defaults to [`All], so the checked artifacts are unchanged; a
+    frontend proving the same verdicts without the ledger-context
+    class passes [`Purpose_tag_only], and the decode proves raw
+    projections (faulting builtins on malformed shapes) while the gate
+    proves only the purpose tag. *)
+type ledger_checks = Purpose_gate.ledger_checks
+
 type fragment = {
   scope : scope;
   body : C.term;
@@ -77,6 +86,12 @@ type fragment = {
   generated_names : string list;
   owner : unit ref option;
   spending_guard : spending_guard option;
+  (* Lane 96 r4 item 2b: a recorded spent-output-reference intent. [None]
+     everywhere except a fragment wrapped in [with_spent_ref_checked],
+     which records [Some (site, reject)]; [term] discharges it fused into
+     the purpose gate's ScriptInfo walk instead of a separate fragment
+     re-decoding ScriptContext/ScriptInfo around the gate. *)
+  spent_ref : (site * string) option;
   (* S-02: the context variable this fragment decoded, if it decoded one.
      [term] uses it to tell a program that deliberately reads no context
      (which needs no purpose gate) from one that reads a context and forgot
@@ -443,7 +458,8 @@ let builder ?(expected_owner = None) ~(scope : scope) ~(context_var : string)
     in
     add_sites sites
 
-let finish ?(owner = None) ?spending_guard b body =
+let finish ?(owner = None) ?spending_guard
+    ?(spent_ref : (site * string) option = None) b body =
   {
     scope = b.scope;
     body;
@@ -456,6 +472,13 @@ let finish ?(owner = None) ?spending_guard b body =
       (match spending_guard with
        | Some _ as g -> g
        | None -> b.downstream.spending_guard);
+    (* A recorded spent-reference intent belongs to the wrapping entry
+       point; otherwise inherit, so composing through a success
+       continuation keeps the outermost intent. *)
+    spent_ref =
+      (match spent_ref with
+       | Some _ as s -> s
+       | None -> b.downstream.spent_ref);
     decoded_context = b.downstream.decoded_context;
   }
 
@@ -785,6 +808,7 @@ let unit_success ~scope ~site =
       owner = None;
       spending_guard = None;
       (* A bare unit halt reads no context, so it needs no purpose gate. *)
+      spent_ref = None;
       decoded_context = None }
 
 (* Whether a supplied term mentions [name] at all. [reserve_term_names]
@@ -835,6 +859,7 @@ let leaf_term ~scope ~context_var ~site ~(term : C.term) =
       generated_names = [];
       owner = None;
       spending_guard = None;
+      spent_ref = None;
       decoded_context =
         (if term_mentions_var context_var term then Some context_var else None) }
 
@@ -1328,6 +1353,7 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
                           @ second_branch.generated_names;
         owner = Some context.owner;
         spending_guard = None;
+        spent_ref = None;
         (* Owned, so it can never be finalized directly; the enclosing
            with_decoded_context carries the decoded-context record. *)
         decoded_context = None }
@@ -1355,7 +1381,7 @@ let with_decoded_context ~purpose ~scope ~context_var
       body = Cps_builder.halt (span decoder_use_site)
         (Cps_builder.unit (span decoder_use_site));
       evidence = []; generated_names = []; owner = None;
-      spending_guard = None; decoded_context = None }
+      spending_guard = None; spent_ref = None; decoded_context = None }
   in
   (* This builder is deliberately created before the callback.  Every name
      used by the outer decoder is allocated from it before [body] runs. *)
@@ -1523,6 +1549,169 @@ let with_decoded_context ~purpose ~scope ~context_var
                      guard_reject = reject;
                      guard_purpose = purpose;
                      map_generated_names = false };
+            (* The callback's spent intent, if any, rides along: the
+               decoded entry point wraps but does not replace it. *)
+            spent_ref = callback.spent_ref;
+            decoded_context = Some context_var }
+
+(** Project the ScriptContext/TxInfo fields without proving any envelope
+    shape (lane 96 r4, ruling 18 opt-out). The callback receives the same
+    [decoded_context] record [with_decoded_context] hands out, so every
+    [in_context] leg runs unchanged; the projections are raw walks, so a
+    malformed envelope faults a builtin or runs the legs instead of
+    ending in an error term — exactly the general route's unchecked
+    projection. The purpose gate is still recorded (a finalized program
+    must carry one); {!term} discharges it tag-only when the frontend
+    passes [`Purpose_tag_only]. *)
+let with_projected_context ~purpose ~scope ~context_var ~decoder_use_site
+    ~stable_projection_site ~reject ~body =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site decoder_use_site in
+  let* () = validate_message "reject" reject in
+  let* () =
+    match stable_projection_site with
+    | None -> Ok ()
+    | Some site -> validate_site site
+  in
+  let dummy =
+    { scope;
+      body = Cps_builder.halt (span decoder_use_site)
+        (Cps_builder.unit (span decoder_use_site));
+      evidence = []; generated_names = []; owner = None;
+      spending_guard = None; spent_ref = None; decoded_context = None }
+  in
+  let* b =
+    builder ~scope ~context_var ~success:dummy
+      (Option.to_list stable_projection_site)
+  in
+  let site = decoder_use_site in
+  let* cn = context_names b site in
+  let* redeemer_t_k = fresh b ~role:"projected_redeemer_tail_k" ~index:0 site in
+  let* redeemer_t = fresh b ~role:"projected_redeemer_tail" ~index:0 site in
+  let* redeemer_k = fresh b ~role:"projected_redeemer_head_k" ~index:0 site in
+  let* redeemer = fresh b ~role:"projected_redeemer" ~index:0 site in
+  let* outputs_at_k = fresh b ~role:"projected_outputs_tail_k" ~index:0 site in
+  let* outputs_at = fresh b ~role:"projected_outputs_tail" ~index:0 site in
+  let* outputs_k = fresh b ~role:"projected_outputs_head_k" ~index:0 site in
+  let* outputs = fresh b ~role:"projected_outputs" ~index:0 site in
+  let* range_at_k =
+    fresh b ~role:"projected_range_tail_k" ~index:0 site
+  in
+  let* range_at = fresh b ~role:"projected_range_tail" ~index:0 site in
+  let* range_k = fresh b ~role:"projected_range_head_k" ~index:0 site in
+  let* valid_range = fresh b ~role:"projected_valid_range" ~index:0 site in
+  let* sigs_at_k = fresh b ~role:"projected_signatories_tail_k" ~index:0 site in
+  let* sigs_at = fresh b ~role:"projected_signatories_tail" ~index:0 site in
+  let* sigs_k = fresh b ~role:"projected_signatories_head_k" ~index:0 site in
+  let* signatories = fresh b ~role:"projected_signatories" ~index:0 site in
+  let owner = ref () in
+  let context =
+    { owner; purpose; scope; context_var;
+      projection_site = stable_projection_site;
+      raw_context_fields = cn.sc_fields;
+      raw_redeemer = redeemer; raw_outputs = outputs;
+      raw_valid_range = valid_range; raw_signatories = signatories }
+  in
+  let* callback = body context in
+  let* () = accept_callback ~owner callback in
+  let* () = validate_fragment_metadata callback in
+  if callback.scope.stable_name <> scope.stable_name then
+    scope_mismatch scope callback.scope
+  else
+    let callback_collision =
+      List.find_opt (fun evidence -> Hashtbl.mem b.used evidence.name)
+        callback.evidence
+    in
+    match callback_collision with
+    | Some evidence -> duplicate_name evidence.name
+    | None ->
+        let sp = span site in
+        (* Raw head projection: [head_var] is the head of the [n]-times
+           tail of [from_var]. Short lists fault the tail/head builtin
+           (the general route's unchecked projection does the same);
+           extra fields stay ignored. Each projection walks under its own
+           sub-site: the shared [tails] helper names its binders per
+           site, so overlapping walks (outputs/range/signatories) from
+           one site would collide. *)
+        let project_field suffix tail_k tail_var head_k head_var ~from_var
+            ~n body =
+          let sub =
+            { site with stable_name = site.stable_name ^ "-" ^ suffix }
+          in
+          let sub_sp = span sub in
+          let* tail_term = tails b sub ~from_var ~n ~k:tail_k in
+          Ok
+            (Cps_builder.letcont sub_sp tail_k [ tail_var ]
+               (Cps_builder.letcont sub_sp head_k [ head_var ] body
+                  (Cps_builder.prim sub_sp C.PHeadList [ v sub_sp tail_var ]
+                     head_k))
+               tail_term)
+        in
+        let* with_signatories =
+          project_field "signatories" sigs_at_k sigs_at sigs_k signatories
+            ~from_var:cn.ti_fields ~n:P.TxInfo.signatories callback.body
+        in
+        let* with_range =
+          project_field "range" range_at_k range_at range_k valid_range
+            ~from_var:cn.ti_fields ~n:P.TxInfo.valid_range with_signatories
+        in
+        let* with_outputs =
+          project_field "outputs" outputs_at_k outputs_at outputs_k outputs
+            ~from_var:cn.ti_fields ~n:P.TxInfo.outputs with_range
+        in
+        let* with_redeemer =
+          project_field "redeemer" redeemer_t_k redeemer_t redeemer_k
+            redeemer ~from_var:cn.sc_fields ~n:1 with_outputs
+        in
+        let ti_fields_body =
+          Cps_builder.letcont sp cn.ti_snd_k [ cn.ti_fields ] with_redeemer
+            (Cps_builder.prim sp C.PSndPair [ v sp cn.ti_pair ] cn.ti_snd_k)
+        in
+        let ti_body =
+          Cps_builder.letcont sp cn.ti_uc_k [ cn.ti_pair ] ti_fields_body
+            (Cps_builder.prim sp C.PUnConstrData
+               [ v sp cn.txinfo ] cn.ti_uc_k)
+        in
+        let txinfo_body =
+          Cps_builder.letcont sp cn.txinfo_k [ cn.txinfo ] ti_body
+            (Cps_builder.prim sp C.PHeadList [ v sp cn.sc_fields ]
+               cn.txinfo_k)
+        in
+        let sc_fields_body =
+          Cps_builder.letcont sp cn.sc_snd_k [ cn.sc_fields ] txinfo_body
+            (Cps_builder.prim sp C.PSndPair [ v sp cn.sc_pair ] cn.sc_snd_k)
+        in
+        let decoded_body =
+          Cps_builder.letcont sp cn.sc_uc_k [ cn.sc_pair ] sc_fields_body
+            (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ]
+               cn.sc_uc_k)
+        in
+        let stable_evidence =
+          List.filter (fun e -> not e.use_site) b.local_evidence
+        in
+        let outer_generated_evidence =
+          List.filter (fun e -> e.use_site) b.local_evidence
+        in
+        Ok
+          { scope; body = decoded_body;
+            evidence = stable_evidence @ callback.evidence
+                       @ outer_generated_evidence;
+            generated_names = callback.generated_names
+                              @ b.local_generated;
+            owner = None;
+            (* Same S-02 obligation as [with_decoded_context]: this entry
+               point projects the ScriptContext, so the finalized program
+               must carry the declared purpose gate. *)
+            spending_guard =
+              Some { guard_context_var = context_var;
+                     guard_site = decoder_use_site;
+                     guard_reject = reject;
+                     guard_purpose = purpose;
+                     map_generated_names = false };
+            (* The callback's spent intent, if any, rides along: the
+               projected entry point wraps but does not replace it. *)
+            spent_ref = callback.spent_ref;
             decoded_context = Some context_var }
 
 (** Dispatch a constructor-valued redeemer after the shared outer decoder has
@@ -1657,6 +1846,7 @@ let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
           evidence = b.local_evidence @ all_evidence;
           generated_names = b.local_generated @ all_generated;
           owner = Some context.owner; spending_guard = None;
+          spent_ref = None;
           decoded_context = None })
 
 let dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
@@ -2701,7 +2891,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
       { scope = context.scope;
         body = Cps_builder.halt (span site) (Cps_builder.unit (span site));
         evidence = []; generated_names = []; owner = Some context.owner;
-        spending_guard = None; decoded_context = None }
+        spending_guard = None; spent_ref = None; decoded_context = None }
     in
     (* Allocate every envelope binder before invoking [body].  The callback
        can then build projections that refer to [datum_fields], while the
@@ -2847,6 +3037,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
               generated_names =
                 b.local_generated @ callback.generated_names;
               owner = Some context.owner; spending_guard = None;
+              spent_ref = None;
               decoded_context = None }
 
 let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
@@ -3254,7 +3445,7 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
               Cps_builder.halt (span envelope_site)
                 (Cps_builder.unit (span envelope_site));
             evidence = []; generated_names = []; owner = Some context.owner;
-            spending_guard = None; decoded_context = None }
+            spending_guard = None; spent_ref = None; decoded_context = None }
         in
         (* Allocate every envelope binder before invoking [body].  The
            callback can then build projections that refer to [datum_fields],
@@ -3424,6 +3615,7 @@ let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
                   generated_names =
                     b.local_generated @ callback.generated_names;
                   owner = Some context.owner; spending_guard = None;
+                  spent_ref = None;
                   decoded_context = None }))
 
 (** Decode the Spending datum walk once, without checking its constructor
@@ -3648,6 +3840,25 @@ let declare_purpose ~purpose ~scope ~context_var ~site ~reject ~success =
          { guard_context_var = context_var; guard_site = site;
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = true })
+
+(** The spent-output-reference intent, discharged fused into the purpose
+    gate (lane 96 r4 item 2). This records [Some (site, reject)] and emits
+    no walk itself: [term] discharges the recorded Spending guard with the
+    reference check spliced into the gate's own ScriptInfo walk (the gate
+    proves the ScriptInfo tag and arity first, then proves the head of the
+    ScriptInfo fields — the spent TxOutRef — well-formed with the
+    [PP.Txoutref] check set), instead of a separate fragment re-decoding
+    ScriptContext/ScriptInfo around the gate. Composes inside or outside
+    [declare_purpose] (the intent is inherited through [success]); the
+    discharged program must carry a Spending guard, else [term] refuses
+    with [invalid_arg] rather than emitting an unchecked program. *)
+let with_spent_ref_checked ~scope ~context_var ~site ~reject ~success =
+  let* () = validate_scope scope in
+  let* () = validate_context context_var in
+  let* () = validate_site site in
+  let* () = validate_message "reject" reject in
+  let* b = builder ~scope ~context_var ~success [ site ] in
+  Ok (finish b success.body ~spent_ref:(Some (site, reject)))
 
 (** {1 Comparing bound values}
 
@@ -4622,6 +4833,10 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
                  guard_reject = reject;
                  guard_purpose = Guard_spending;
                  map_generated_names = false };
+        (* No branch carries a spent intent today (no dispatch route wraps
+           [with_spent_ref_checked]); the first branch's rides along so a
+           future one is not silently dropped by the join. *)
+        spent_ref = first_branch.spent_ref;
         decoded_context = Some context_var }
 
 let validate_authorized authorized =
@@ -6609,11 +6824,16 @@ let validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
                   entry with the empty currency symbol 0x and empty token
                   name 0x; every other policy/token entry is skipped.
 
-   The sum is over DISTINCT outputs: identical serialized TxOut Data count
-   once (Set semantics, matching the verified CardaLog reference model of
-   tx_output — two byte-identical UTxO entries to the beneficiary must not
-   double the paid total). Deduplication is by [PEqualsData] against a
-   seen-list threaded through the fold. Malformed shapes fail closed: a
+   The sum is over EVERY output (one row per list element): two outputs
+   paying the same amount both count, including byte-identical TxOuts.
+   On the Cardano ledger a transaction's outputs form a list, not a set:
+   two identical outputs are legal and are distinct UTxOs distinguished
+   by their index, and both pay the beneficiary. The family SPECs state
+   the threshold over the paid total (e.g. valuePaidTo(ben) >= min) and
+   are silent on byte-identity, so every matching output contributes
+   (lane l97-paidsum: the earlier Set-semantics seen-list dedup by
+   [PEqualsData] was a wrong-verdict defect on equal amounts).
+   Malformed shapes fail closed: a
    non-Constr TxOut/Address/Credential, or a non-Map Value, errors the
    builtin at UPLC runtime and the validator fails; a Constr with the
    WRONG tag — a TxOut or Address other than Constr 0, or a Credential
@@ -6634,16 +6854,11 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_loop_self : string;
   paid_loop_xs : string;
   paid_loop_acc : string;
-  paid_loop_seen : string;
   paid_loop_null_k : string;
   paid_loop_is_nil : string;
   paid_remaining : remaining_counter_names option;
-  paid_seen_init_k : string;
-  paid_seen_init : string;
-  paid_state_k : string;
-  paid_next_acc_k : string;
-  paid_next_acc : string;
-  paid_next_seen : string;
+  paid_advance_k : string;
+  paid_adv_acc : string;
   paid_loop_tail_k : string;
   paid_loop_tail : string;
   paid_projection_head_k : string;
@@ -6692,20 +6907,6 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_projection_pkh : string;
   paid_filter_equals_k : string;
   paid_filter_matches : string;
-  (* distinct-output dedup walk (Set semantics) *)
-  paid_dup_loop : string;
-  paid_dup_self : string;
-  paid_dup_xs : string;
-  paid_dup_null_k : string;
-  paid_dup_nil : string;
-  paid_dup_head_k : string;
-  paid_dup_head : string;
-  paid_dup_eq_k : string;
-  paid_dup_eq : string;
-  paid_dup_tail_k : string;
-  paid_dup_tail : string;
-  paid_seen_cons_k : string;
-  paid_seen_cons : string;
   (* Value = Map CS (Map TN Integer): nested distinct-walk sums the Ada entry *)
   paid_value_outer_k : string;
   paid_value_outer : string;
@@ -6782,9 +6983,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* self = loop "loop_self" in
   let* xs = loop "loop_xs" in
   let* acc = loop "loop_acc" in
-  let* seen = loop "loop_seen" in
   let* null_k = loop "loop_null_k" in
   let* is_nil = loop "loop_is_nil" in
+  let* advance_k = loop "advance_k" in
+  let* adv_acc = loop "advance_acc" in
   let* remaining_opt =
     match bound with
     | Walk_unbounded -> Ok None
@@ -6796,12 +6998,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
         let* remaining2 = loop "loop_remaining2" in
         Ok (Some { remaining; remaining2; decrement_k; bound_k; over_bound })
   in
-  let* seen_init_k = loop "seen_init_k" in
-  let* seen_init = loop "seen_init" in
-  let* state_k = sum "state_k" in
-  let* next_acc_k = sum "next_acc_k" in
-  let* next_acc = sum "next_acc" in
-  let* next_seen = sum "next_seen" in
   let* tail_k = loop "loop_tail_k" in
   let* tail = loop "loop_tail" in
   let* head_k = proj "head_k" in
@@ -6846,19 +7042,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* pkh = proj "pkh" in
   let* eq_k = filt "filter_equals_k" in
   let* matches = filt "filter_matches" in
-  let* dup_loop = filt "dup_loop" in
-  let* dup_self = filt "dup_self" in
-  let* dup_xs = filt "dup_xs" in
-  let* dup_null_k = filt "dup_null_k" in
-  let* dup_nil = filt "dup_nil" in
-  let* dup_head_k = filt "dup_head_k" in
-  let* dup_head = filt "dup_head" in
-  let* dup_eq_k = filt "dup_eq_k" in
-  let* dup_eq = filt "dup_eq" in
-  let* dup_tail_k = filt "dup_tail_k" in
-  let* dup_tail = filt "dup_tail" in
-  let* seen_cons_k = filt "seen_cons_k" in
-  let* seen_cons = filt "seen_cons" in
   let* value_outer_k = sum "value_outer_k" in
   let* value_outer = sum "value_outer" in
   let* value_sym_loop = sum "value_sym_loop" in
@@ -6923,16 +7106,11 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_loop_self = self;
       paid_loop_xs = xs;
       paid_loop_acc = acc;
-      paid_loop_seen = seen;
       paid_loop_null_k = null_k;
       paid_loop_is_nil = is_nil;
       paid_remaining = remaining_opt;
-      paid_seen_init_k = seen_init_k;
-      paid_seen_init = seen_init;
-      paid_state_k = state_k;
-      paid_next_acc_k = next_acc_k;
-      paid_next_acc = next_acc;
-      paid_next_seen = next_seen;
+      paid_advance_k = advance_k;
+      paid_adv_acc = adv_acc;
       paid_loop_tail_k = tail_k;
       paid_loop_tail = tail;
       paid_projection_head_k = head_k;
@@ -6977,19 +7155,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_projection_pkh = pkh;
       paid_filter_equals_k = eq_k;
       paid_filter_matches = matches;
-      paid_dup_loop = dup_loop;
-      paid_dup_self = dup_self;
-      paid_dup_xs = dup_xs;
-      paid_dup_null_k = dup_null_k;
-      paid_dup_nil = dup_nil;
-      paid_dup_head_k = dup_head_k;
-      paid_dup_head = dup_head;
-      paid_dup_eq_k = dup_eq_k;
-      paid_dup_eq = dup_eq;
-      paid_dup_tail_k = dup_tail_k;
-      paid_dup_tail = dup_tail;
-      paid_seen_cons_k = seen_cons_k;
-      paid_seen_cons = seen_cons;
       paid_value_outer_k = value_outer_k;
       paid_value_outer = value_outer;
       paid_value_sym_loop = value_sym_loop;
@@ -7071,16 +7236,11 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let self = names.paid_loop_self in
   let xs = names.paid_loop_xs in
   let acc = names.paid_loop_acc in
-  let seen = names.paid_loop_seen in
   let null_k = names.paid_loop_null_k in
   let is_nil = names.paid_loop_is_nil in
   let paid_remaining = names.paid_remaining in
-  let seen_init_k = names.paid_seen_init_k in
-  let seen_init = names.paid_seen_init in
-  let state_k = names.paid_state_k in
-  let next_acc_k = names.paid_next_acc_k in
-  let next_acc = names.paid_next_acc in
-  let next_seen = names.paid_next_seen in
+  let advance_k = names.paid_advance_k in
+  let adv_acc = names.paid_adv_acc in
   let tail_k = names.paid_loop_tail_k in
   let tail = names.paid_loop_tail in
   let head_k = names.paid_projection_head_k in
@@ -7125,19 +7285,6 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let pkh = names.paid_projection_pkh in
   let eq_k = names.paid_filter_equals_k in
   let matches = names.paid_filter_matches in
-  let dup_loop = names.paid_dup_loop in
-  let dup_self = names.paid_dup_self in
-  let dup_xs = names.paid_dup_xs in
-  let dup_null_k = names.paid_dup_null_k in
-  let dup_nil = names.paid_dup_nil in
-  let dup_head_k = names.paid_dup_head_k in
-  let dup_head = names.paid_dup_head in
-  let dup_eq_k = names.paid_dup_eq_k in
-  let dup_eq = names.paid_dup_eq in
-  let dup_tail_k = names.paid_dup_tail_k in
-  let dup_tail = names.paid_dup_tail in
-  let seen_cons_k = names.paid_seen_cons_k in
-  let seen_cons = names.paid_seen_cons in
   let value_outer_k = names.paid_value_outer_k in
   let value_outer = names.paid_value_outer in
   let value_sym_loop = names.paid_value_sym_loop in
@@ -7191,19 +7338,22 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let add_k = names.paid_sum_add_k in
   let acc2 = names.paid_sum_acc2 in
   let ada_symbol = bytes sum_sp (Bytes.of_string "") in
-  (* Advance the outputs fold with [next_acc]/[next_seen].  Parameter order
-     after the list is (acc, seen, remaining?) and the fix below wraps the
-     body in exactly that order. *)
-  let advance_branch =
+  (* Advance the outputs fold: a single shared join point
+     ([advance_k] over [adv_acc]) so the remaining-counter decrement is
+     emitted once, not once per path.  Every output counts (one row per
+     list element): the match path adds this output's Ada and the skip
+     paths (script credential, non-matching party) advance with the
+     accumulator unchanged.  Parameter order after the list is
+     (acc, remaining?) and the fix below wraps the body in exactly that
+     order. *)
+  let advance_body =
     let sp = loop_sp in
     match paid_remaining with
-    | None ->
-        Cps_builder.app sp (C.TVar self)
-          [ v sp tail; v sp next_acc; v sp next_seen ]
+    | None -> Cps_builder.app sp (C.TVar self) [ v sp tail; v sp adv_acc ]
     | Some r ->
         Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
           (Cps_builder.app sp (C.TVar self)
-             [ v sp tail; v sp next_acc; v sp next_seen; v sp r.remaining2 ])
+             [ v sp tail; v sp adv_acc; v sp r.remaining2 ])
           (Cps_builder.prim sp C.PSub
              [ v sp r.remaining; i sp 1 ] r.decrement_k)
   in
@@ -7353,8 +7503,8 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
                                              (Cps_builder.if_ filter_sp
                                                 (v filter_sp matches)
                                                 value_walk_start
-                                                (Cps_builder.cont_app filter_sp
-                                                   next_acc_k
+                                                (Cps_builder.cont_app
+                                                   filter_sp advance_k
                                                    [ v filter_sp acc ]))
                                              (Cps_builder.prim filter_sp
                                                 C.PEqualsByteString
@@ -7375,7 +7525,8 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
                                     (* Script credential: no comparable
                                        hash — skip the output, do not
                                        fail. *)
-                                    (Cps_builder.cont_app filter_sp next_acc_k
+                                    (Cps_builder.cont_app filter_sp
+                                       advance_k
                                        [ v filter_sp acc ])
                                     (Cps_builder.error filter_sp reject))
                                  (Cps_builder.prim filter_sp C.PEq
@@ -7426,61 +7577,24 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
       (Cps_builder.prim sp C.PUnConstrData
          [ v sp head ] txout_pair_k)
   in
-  (* Distinct-output walk (Set semantics): before decoding, check whether
-     this exact serialized TxOut Data was already counted.  A duplicate
-     advances the fold with the accumulator and seen-list unchanged.  This
-     is the applied fix-point over the seen-list only; [tail] is bound by
-     the enclosing [tail_k] so [advance_branch] can recurse on it. *)
-  let dup_walk_body =
-    let sp = filter_sp in
-    Cps_builder.letcont sp dup_null_k [ dup_nil ]
-      (Cps_builder.if_ sp (v sp dup_nil)
-         projection_branch
-         (Cps_builder.letcont sp dup_head_k [ dup_head ]
-            (Cps_builder.letcont sp dup_eq_k [ dup_eq ]
-               (Cps_builder.if_ sp (v sp dup_eq)
-                  (Cps_builder.cont_app sp state_k [ v sp acc; v sp seen ])
-                  (Cps_builder.letcont sp dup_tail_k [ dup_tail ]
-                     (Cps_builder.app sp (C.TVar dup_self) [ v sp dup_tail ])
-                     (Cps_builder.prim sp C.PTailList
-                        [ v sp dup_xs ] dup_tail_k)))
-               (Cps_builder.prim sp C.PEqualsData
-                  [ v sp head; v sp dup_head ] dup_eq_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp dup_xs ] dup_head_k)))
-      (Cps_builder.prim sp C.PNullList [ v sp dup_xs ] dup_null_k)
-  in
-  let dup_walk =
-    let sp = filter_sp in
-    Cps_builder.let_ sp dup_loop
-      (fix_term sp (lambda dup_self (lambda dup_xs dup_walk_body)))
-      (Cps_builder.app sp (C.TVar dup_loop) [ v sp seen ])
-  in
   (* Per-element composition.  [head] is bound outermost because the
-     seen-list cons and the dedup comparison both consume it; [tail] next,
-     because [advance_branch] recurses on it.  The join points sit inside
-     their bodies: state_k (fold advance with the next accumulator and
-     seen-list), next_acc_k (accumulator chosen, extend the seen-list with
-     the distinct head), value_total_k (this output's Ada total, add it
-     and advance).  Each join point is introduced with the next join
-     point's chain as its producer; the dup walk is the entry. *)
+     projection decodes it; [tail] next, because [advance_branch] recurses
+     on it.  The join points sit inside their bodies: value_total_k (this
+     output's Ada total, add it and advance).  The projection branch is
+     the entry: every output is decoded and, on a party match, its Ada
+     added — identical outputs count once each. *)
   let per_element =
     let sp = sum_sp in
     Cps_builder.letcont projection_sp head_k [ head ]
       (Cps_builder.letcont loop_sp tail_k [ tail ]
-         (Cps_builder.letcont sp state_k [ next_acc; next_seen ]
-            advance_branch
-            (Cps_builder.letcont sp next_acc_k [ next_acc ]
-               (Cps_builder.letcont filter_sp seen_cons_k [ seen_cons ]
-                  (Cps_builder.cont_app filter_sp state_k
-                     [ v filter_sp next_acc; v filter_sp seen_cons ])
-                  (Cps_builder.prim filter_sp C.PMkCons
-                     [ v filter_sp head; v filter_sp seen ] seen_cons_k))
-               (Cps_builder.letcont sp value_total_k [ value_total ]
-                  (Cps_builder.letcont sp add_k [ acc2 ]
-                     (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
-                     (Cps_builder.prim sp C.PAdd
-                        [ v sp acc; v sp value_total ] add_k))
-                  dup_walk)))
+         (Cps_builder.letcont loop_sp advance_k [ adv_acc ]
+            advance_body
+            (Cps_builder.letcont sp value_total_k [ value_total ]
+               (Cps_builder.letcont sp add_k [ acc2 ]
+                  (Cps_builder.cont_app sp advance_k [ v sp acc2 ])
+                  (Cps_builder.prim sp C.PAdd
+                     [ v sp acc; v sp value_total ] add_k))
+               projection_branch))
          (Cps_builder.prim loop_sp C.PTailList [ v loop_sp xs ] tail_k))
       (Cps_builder.prim projection_sp C.PHeadList [ v projection_sp xs ] head_k)
   in
@@ -7493,30 +7607,22 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let fix_body =
     let sp = loop_sp in
     match paid_remaining with
-    | None ->
-        fix_term sp
-          (lambda self
-             (lambda xs (lambda acc (lambda seen recursive_loop_body))))
+    | None -> fix_term sp (lambda self (lambda xs (lambda acc recursive_loop_body)))
     | Some { remaining; _ } ->
         fix_term sp
           (lambda self
-             (lambda xs
-                (lambda acc
-                   (lambda seen
-                      (lambda remaining recursive_loop_body)))))
+             (lambda xs (lambda acc (lambda remaining recursive_loop_body))))
   in
   let start_args =
     let sp = loop_sp in
     match bound with
-    | Walk_unbounded -> [ v sp outputs; v sp acc0; v sp seen_init ]
-    | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; iz sp n ]
+    | Walk_unbounded -> [ v sp outputs; v sp acc0 ]
+    | Walk_at_most n -> [ v sp outputs; v sp acc0; iz sp n ]
   in
   let recursive_loop_binding =
     let sp = loop_sp in
-    Cps_builder.letcont sp seen_init_k [ seen_init ]
-      (Cps_builder.let_ sp loop fix_body
-         (Cps_builder.app sp (C.TVar loop) start_args))
-      (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ] seen_init_k)
+    Cps_builder.let_ sp loop fix_body
+      (Cps_builder.app sp (C.TVar loop) start_args)
   in
   let loop_body = Cps_builder.let_ sum_sp acc0 (i sum_sp 0) recursive_loop_binding in
   let output_core =
@@ -7760,9 +7866,13 @@ let purpose_of_guard = function
   | Guard_voting -> Purpose_gate.Voting
   | Guard_proposing -> Purpose_gate.Proposing
 
-let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
+let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~spent_ref
+    ~(body : C.term) =
   Purpose_gate.gate_term_core ~sp ~context_var ~reject ~reject_tag:reject
-    ~payload ~purpose:(purpose_of_guard purpose) ~body
+    ~payload ~purpose:(purpose_of_guard purpose)
+    ~spent_ref:
+      (Option.map (fun (site, message) -> (span site, message)) spent_ref)
+    ~body
 
 (* Lane 63: [~payload:true] discharges the recorded guard with the
    ScriptInfo payload checks fused into the same walk (the lane-61
@@ -7771,8 +7881,14 @@ let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
    nothing: the caller proves the purpose through an outer policy gate
    that already covers tag, arity and payload (CardaLog FC05/FC06), so
    the inner walk would be dead code. Both default to the established
-   single-gate discharge. *)
-let term ?(payload = false) ?(skip_guard = false) (fragment : fragment) =
+   single-gate discharge. Lane 96 r4 (ruling 18 opt-out):
+   [~ledger_checks:`Purpose_tag_only] discharges the recorded guard
+   with only the purpose tag proven (raw context/ScriptInfo projection
+   plus the tag equality); every other envelope, arity, payload and
+   spent-reference check is dropped. [~payload:true] with
+   [`Purpose_tag_only] is a programming error. *)
+let term ?(payload = false) ?(skip_guard = false)
+    ?(ledger_checks : ledger_checks = `All) (fragment : fragment) =
   match fragment.owner with
   | None -> (
       (* S-02: discharge the recorded Spending guard exactly once, here, where
@@ -7784,17 +7900,60 @@ let term ?(payload = false) ?(skip_guard = false) (fragment : fragment) =
              that accepts any script purpose.
 
              Unreachable through the public API today, because
-             with_decoded_context — the only way to set decoded_context —
-             always records a guard. It is kept as a backstop: it converts a
-             future entry point that decodes a context and forgets the gate
-             from a silently permissive validator into a build failure. *)
+             with_decoded_context and with_projected_context — the only
+             ways to set decoded_context — always record a guard. It is
+             kept as a backstop: it converts a future entry point that
+             decodes a context and forgets the gate from a silently
+             permissive validator into a build failure. *)
+          invalid_arg "A4G-E-UNGATED-CONTEXT"
+      | None when fragment.spent_ref <> None ->
+          (* S-02 fail-closed twin of the guard backstop above: a recorded
+             spent-reference intent with no purpose gate to fuse into is a
+             programming error, not an unchecked program. *)
           invalid_arg "A4G-E-UNGATED-CONTEXT"
       | None -> fragment.body
-      | Some _ when skip_guard -> fragment.body
-      | Some guard ->
-          spending_gate ~sp:(span guard.guard_site)
-            ~context_var:guard.guard_context_var ~reject:guard.guard_reject
-            ~purpose:guard.guard_purpose ~payload ~body:fragment.body)
+      | Some _ when skip_guard ->
+          if fragment.spent_ref <> None then
+            invalid_arg
+              "Residual_sc_fragment.term: spent_ref needs the gate \
+               (skip_guard drops the discharge it fuses into)";
+          fragment.body
+      | Some guard -> (
+          (* Lane 96 r4 item 2b: a recorded spent-reference intent is
+             discharged fused into the gate walk. It needs the Spending
+             gate itself (never skipped, never tag-only): anything else
+             is a programming error, failed here rather than silently
+             discharging without the recorded check. *)
+          (match fragment.spent_ref with
+           | None -> ()
+           | Some _ -> (
+               (match ledger_checks with
+                | `Purpose_tag_only ->
+                    invalid_arg
+                      "Residual_sc_fragment.term: spent_ref with \
+                       Purpose_tag_only";
+                | `All -> ());
+               if guard.guard_purpose <> Guard_spending then
+                 invalid_arg
+                   "Residual_sc_fragment.term: spent_ref requires a \
+                    Spending guard"));
+          match ledger_checks with
+          | `All ->
+              spending_gate ~sp:(span guard.guard_site)
+                ~context_var:guard.guard_context_var
+                ~reject:guard.guard_reject ~purpose:guard.guard_purpose
+                ~payload ~spent_ref:fragment.spent_ref ~body:fragment.body
+          | `Purpose_tag_only ->
+              if payload then
+                invalid_arg
+                  "Residual_sc_fragment.term: payload with \
+                   Purpose_tag_only";
+              Purpose_gate.gate_term_tag_only ~sp:(span guard.guard_site)
+                ~context_var:guard.guard_context_var
+                ~reject:guard.guard_reject
+                ~reject_tag:guard.guard_reject
+                ~purpose:(purpose_of_guard guard.guard_purpose)
+                ~body:fragment.body))
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =

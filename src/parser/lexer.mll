@@ -82,6 +82,216 @@ let is_value_producing_token = function
     and reset to [false] in [reset_state] so it can't leak across parses. *)
 let blaster_mode = ref false
 
+(** LD-C1 parser-state tracking (user decision 2026-11-13, r2 revision
+    of the definition): "inside an unfinished statement" means the
+    statement being parsed could still take more tokens at that point AND
+    it is an arithmetic expression context. The ['*'] rule below refuses
+    a line-start ['*'] (not ['*>']) exactly in those states, whatever the
+    line's text is — never from the comment's text:
+
+    (i) the previous significant token is an operator or [=]/[(] that
+        requires an operand (always unfinished): [PLUS] [MINUS]
+        [MULTIPLY] [DIVIDE] [MOD], the glyph comparisons ([LESS_THAN]
+        [GREATER_THAN] [LESS_EQUAL] [GREATER_EQUAL]), [EQUAL] (except the
+        [IS]/[OR]-[EQUAL] comparison tails, where [TO] — not an operand
+        — follows), and [LPAREN];
+    (ii) the previous significant token ends an operand in a COMPUTE
+        right-hand side or an arithmetic/relational expression: an
+        arithmetic operator, a COMPUTE [=], or a comparison has been seen
+        since the expression started ([underway]) and no statement verb,
+        period, or clause boundary has closed it since.
+
+    A ['*'] line after anything that cannot continue with ['*'] (a MOVE
+    destination, a completed verb, a period, paragraph/division
+    boundaries, a bare WHEN/IF operand with no operator yet) stays a
+    comment exactly as before. This is a token-context pass over the
+    emitted token stream (updated in [note_token], so every entry —
+    [next_token] and direct [Lexer.token] users — keeps it current);
+    COPY-expanded text is already inlined by the preprocessor before
+    lexing, so copybook bodies are covered. Blaster theorem bodies live
+    in VERIFICATION DIVISION ([in_proc] false), hence out of scope.
+    Reset in [reset_state] like the other globals. *)
+
+(** True while lexing PROCEDURE DIVISION (only there do statements and
+    arithmetic expressions exist). Armed by the division-header words,
+    decided on [DIVISION]. *)
+let ld_in_proc = ref false
+let ld_pending_div : Parser.token option ref = ref None
+
+(** True once an arithmetic operator, a COMPUTE [=], or a comparison has
+    been seen since the current COMPUTE right-hand side or condition
+    started: the expression is underway and ['*'] could continue it. *)
+let ld_underway = ref false
+
+(** True when the previous token requires an operand next (rule (i)). *)
+let ld_needs_operand = ref false
+
+(** True between COMPUTE and its [=], while only dest identifiers may
+    follow ([COMPUTE A B = ...]). *)
+let ld_compute_pending = ref false
+
+(** Stack of open-paren kinds; the head answers whether ['*'] could
+    continue after the matching [)]: true for arithmetic groupings and
+    array/FUNCTION index lists and calls (operands of an enclosing
+    expression), false for condition parens, WHEN-CONSTR bind lists
+    ([(] after an integer tag) and comma-nested groupings. *)
+let ld_paren_stack : bool list ref = ref []
+
+(** Kind popped by the most recent [RPAREN] (false when the stack was
+    empty, i.e. unbalanced input that refuses downstream either way). *)
+let ld_last_rparen_continues = ref false
+
+(** Previous significant token (what [last_lexed_token] used to carry
+    for the old text heuristic). Updated by [note_token] after the
+    state transition, so during a transition it still holds the token
+    before the current one (used for the [EQUAL]-after-[IS]/[OR] and
+    the [LPAREN]-kind checks). *)
+let ld_prev : Parser.token option ref = ref None
+
+let ld_reset_expr () =
+  ld_underway := false;
+  ld_needs_operand := false;
+  ld_compute_pending := false
+
+let ld_reset_all () =
+  ld_reset_expr ();
+  ld_paren_stack := [];
+  ld_last_rparen_continues := false
+
+(** Record one emitted token in the LD-C1 expression state. Called for
+    every token that reaches the parser (see [token] and [next_token]
+    below), never for comment text or pushed-back digit runs (those
+    re-lex as their own tokens and are recorded then). *)
+let note_token (tok : Parser.token) =
+  (match tok with
+   (* Division tracking: these words only arm the pending division. *)
+   | Parser.PROCEDURE | Parser.IDENTIFICATION | Parser.ENVIRONMENT
+   | Parser.DATA | Parser.VERIFICATION ->
+       ld_pending_div := Some tok
+   | Parser.DIVISION ->
+       ld_in_proc := (!ld_pending_div = Some Parser.PROCEDURE);
+       ld_pending_div := None;
+       ld_reset_all ()
+   (* A sentence period ends every statement and expression. *)
+   | Parser.DOT -> ld_reset_all ()
+   (* COMPUTE dests = EQUAL expr: arm the dest wait; dests are bare
+      identifiers, which keep the arm (below). *)
+   | Parser.COMPUTE ->
+       ld_compute_pending := true;
+       ld_underway := false;
+       ld_needs_operand := false
+   (* [=]: COMPUTE's own (armed above) or a bare condition [=] opens an
+      expression and requires an operand; the [IS]/[OR]-[EQUAL]
+      comparison tails open the comparison but require [TO] next. *)
+   | Parser.EQUAL ->
+       if !ld_compute_pending then begin
+         ld_underway := true;
+         ld_needs_operand := true;
+         ld_compute_pending := false
+       end else begin
+         ld_underway := true;
+         ld_needs_operand :=
+           (match !ld_prev with
+            | Some Parser.IS | Some Parser.OR -> false
+            | _ -> true)
+       end
+   (* Arithmetic operators and glyph comparisons: an operand is required
+      and an arithmetic/relational expression is underway. MULTIPLY and
+      DIVIDE share their tokens with the statement verbs, so they set
+      only the requirement: as operators the expression is already
+      underway from [=] or an enclosing operator; as verbs there is no
+      expression to continue. *)
+   | Parser.PLUS | Parser.MINUS | Parser.MOD
+   | Parser.LESS_THAN | Parser.GREATER_THAN
+   | Parser.LESS_EQUAL | Parser.GREATER_EQUAL ->
+       ld_underway := true;
+       ld_needs_operand := true
+   | Parser.MULTIPLY | Parser.DIVIDE ->
+       ld_needs_operand := true
+   (* Word comparisons open a relational expression (the word itself
+      requires no operand: [IS LESS] split across lines stays a
+      comment, exactly as before). *)
+   | Parser.LESS | Parser.GREATER | Parser.THAN ->
+       ld_underway := true
+   (* Condition/value clause heads open a fresh (not yet underway)
+      condition: a bare operand there is a complete value, not an
+      expression under way. *)
+   | Parser.IF | Parser.ELSIF | Parser.WHEN | Parser.UNTIL ->
+       ld_reset_expr ()
+   (* THRU completes a range ([WHEN A THRU B]): ['*'] cannot continue
+      it, and the PERFORM paragraph-span use never carries an
+      expression either. *)
+   | Parser.THRU ->
+       ld_underway := false;
+       ld_needs_operand := false
+   (* An opening paren always requires a following token; the pushed
+      kind records whether ['*'] could continue after the matching [)]. *)
+   | Parser.LPAREN ->
+       let continues =
+         match !ld_prev with
+         | Some Parser.IF | Some Parser.ELSIF | Some Parser.WHEN
+         | Some Parser.UNTIL | Some Parser.AND | Some Parser.OR
+         | Some Parser.NOT | Some Parser.COMMA_DELIM
+         | Some (Parser.INTEGER_LITERAL _) -> false
+         | _ -> true
+       in
+       ld_paren_stack := continues :: !ld_paren_stack;
+       ld_compute_pending := false;
+       ld_needs_operand := true
+   | Parser.RPAREN ->
+       ld_last_rparen_continues :=
+         (match !ld_paren_stack with
+          | kind :: rest -> ld_paren_stack := rest; kind
+          | [] -> false);
+       ld_compute_pending := false;
+       ld_needs_operand := false
+   (* Dest identifiers keep a COMPUTE-dest arm ([COMPUTE A B C = ...]).
+      FUNCTION/LENGTH pass through an enclosing expression unchanged;
+      TO threads the [IS EQUAL TO] tail. *)
+   | Parser.IDENTIFIER _ -> ld_needs_operand := false
+   | Parser.FUNCTION | Parser.LENGTH | Parser.LENGTH_OF
+   | Parser.NOT | Parser.AND | Parser.OR | Parser.OF
+   | Parser.CONTAINS | Parser.IN | Parser.TO | Parser.COMMA_DELIM -> ()
+   (* Operands satisfy a pending requirement. A stale COMPUTE arm is
+      cleared (only identifiers can be dests; anything else there is
+      invalid code that refuses downstream either way). *)
+   | Parser.INTEGER_LITERAL _ | Parser.STRING_LITERAL _
+   | Parser.TRUE | Parser.FALSE | Parser.ZERO | Parser.ZEROS
+   | Parser.ZEROES | Parser.SPACES | Parser.LOW_VALUES
+   | Parser.LEVEL01 | Parser.LEVEL05 | Parser.LEVEL10 | Parser.LEVEL15
+   | Parser.LEVEL20 | Parser.LEVEL25 | Parser.LEVEL77 | Parser.LEVEL88
+   | Parser.PICTURE_STRING _ | Parser.UNDERSCORE ->
+       ld_compute_pending := false;
+       ld_needs_operand := false
+   (* Everything else (statement verbs, clause keywords, IS, END-*,
+      FROM/USING/..., the INTEGER declaration keyword) closes any open
+      expression. *)
+   | _ -> ld_reset_expr ());
+  ld_prev := Some tok
+
+(** True for tokens that end an operand: identifiers, literals, level
+    numbers, figurative constants, picture strings, [_]. *)
+let ld_ends_operand = function
+  | Parser.IDENTIFIER _ | Parser.INTEGER_LITERAL _ | Parser.STRING_LITERAL _
+  | Parser.TRUE | Parser.FALSE | Parser.ZERO | Parser.ZEROS
+  | Parser.ZEROES | Parser.SPACES | Parser.LOW_VALUES
+  | Parser.LEVEL01 | Parser.LEVEL05 | Parser.LEVEL10 | Parser.LEVEL15
+  | Parser.LEVEL20 | Parser.LEVEL25 | Parser.LEVEL77 | Parser.LEVEL88
+  | Parser.PICTURE_STRING _ | Parser.UNDERSCORE -> true
+  | _ -> false
+
+(** LD-C1 refusal test for a line-start ['*']: rule (i) when the
+    previous token requires an operand, else rule (ii) when it ends an
+    operand in an underway expression ([)] consults the popped paren
+    kind). Only consulted inside PROCEDURE DIVISION. *)
+let ld_star_refuses () =
+  !ld_in_proc
+  && (!ld_needs_operand
+     || match !ld_prev with
+        | Some Parser.RPAREN -> !ld_underway && !ld_last_rparen_continues
+        | Some tok -> !ld_underway && ld_ends_operand tok
+        | None -> false)
+
 (** Decode a hex string of even length over [0-9a-fA-F] to a raw
     byte string. Used by the x"…" hex-literal lex rule so contracts
     can embed binary bytestrings inline — needed for CIP-68
@@ -222,7 +432,24 @@ rule raw_token = parse
      token, i.e. a rejection — so this only adds accepted surface). *)
   | "*>"     { comment lexbuf }
   | '*' {
-      if !line_has_token then MULTIPLY else comment lexbuf
+      if !line_has_token then MULTIPLY
+      (* LD-C1 (user decision 2026-11-13, r2 revision): a `*` comment
+         line inside an unfinished statement is a located refusal. The
+         state test ([ld_star_refuses], computed from parser token
+         context in [note_token], never from the comment's text) fires
+         exactly when the previous significant token is an operator or
+         [=]/[(] requiring an operand, or ends an operand in a COMPUTE
+         right-hand side or an arithmetic/relational expression. Anything
+         else stays a comment: prose and numbered lists after
+         WHEN/ELSE/END-IF/conditions/period-less statements, bare `*`
+         lines, comments after a period or at file start, and the `*>`
+         digraph anywhere (the documented escape hatch). *)
+      else if ld_star_refuses () then
+        raise (LexError
+          ("'*' starts a comment inside an unfinished statement; use \
+            *> for a comment or put the operand on the previous line",
+           lexbuf.lex_start_p))
+      else comment lexbuf
     }
   
   (* Level numbers — recognized only when they START before column 20
@@ -698,14 +925,20 @@ let reset_state () =
   prev_emitted_token := None;
   blaster_mode := false;
   line_has_token := false;
+  ld_in_proc := false;
+  ld_pending_div := None;
+  ld_reset_all ();
+  ld_prev := None;
   Syntax_helper.qr_reset_source_levels ()
 
 (** Token entry point: the bare rule plus the [line_has_token]
-    emission record for the ['*'] rule. All [Lexer.token] users —
-    [next_token] below and direct external callers — go through here. *)
+    emission record for the ['*'] rule and the LD-C1 expression-state
+    record ([note_token]). All [Lexer.token] users — [next_token] below
+    and direct external callers — go through here. *)
 let token lexbuf =
   let tok = raw_token lexbuf in
   line_has_token := true;
+  note_token tok;
   tok
 
 (** Create a lexer from a string *)
@@ -725,12 +958,16 @@ let from_channel filename chan =
 (** Get the next token *)
 let next_token lexbuf =
   let tok =
-    if not (Queue.is_empty token_queue) then
-      Queue.take token_queue
-    else if !pic_mode then begin
+    if not (Queue.is_empty token_queue) then begin
+      let tok = Queue.take token_queue in
+      line_has_token := true;
+      note_token tok;
+      tok
+    end else if !pic_mode then begin
       pic_mode := false;
       let tok = pic_clause lexbuf in
       line_has_token := true;
+      note_token tok;
       tok
     end else
       token lexbuf

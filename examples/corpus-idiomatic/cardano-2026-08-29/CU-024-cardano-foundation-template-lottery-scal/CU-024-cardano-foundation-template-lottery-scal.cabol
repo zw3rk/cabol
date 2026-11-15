@@ -310,7 +310,7 @@
                                CALL "data-constr-field-int"
                                   USING WS-NEW-STATE 0
                                      RETURNING WS-NEW-LEN
-                               MOVE FUNCTION LENGTH-BYTES(E1-PREIMAGE)
+                               MOVE FUNCTION LENGTH-BYTESTRING(E1-PREIMAGE)
                                   TO WS-PRE-LEN
                                IF WS-NEW-LEN IS NOT EQUAL TO
                                       WS-PRE-LEN
@@ -378,7 +378,7 @@
                                CALL "data-constr-field-int"
                                   USING WS-NEW-STATE 0
                                      RETURNING WS-NEW-LEN
-                               MOVE FUNCTION LENGTH-BYTES(E2-PREIMAGE)
+                               MOVE FUNCTION LENGTH-BYTESTRING(E2-PREIMAGE)
                                   TO WS-PRE-LEN
                                IF WS-NEW-LEN IS NOT EQUAL TO
                                       WS-PRE-LEN
@@ -444,7 +444,7 @@
                                   OF SCRIPT-CONTEXT
                                   IS BEFORE REVEAL-DEADLINE
                                   OF STATE-DATUM
-                               MOVE FUNCTION LENGTH-BYTES(W2-PREIMAGE)
+                               MOVE FUNCTION LENGTH-BYTESTRING(W2-PREIMAGE)
                                   TO WS-PRE-LEN
                                COMPUTE WS-TOTAL = P1-LEN + WS-PRE-LEN
                                COMPUTE WS-PARITY =
@@ -523,7 +523,7 @@
                                   OF SCRIPT-CONTEXT
                                   IS BEFORE REVEAL-DEADLINE
                                   OF STATE-DATUM
-                               MOVE FUNCTION LENGTH-BYTES(W1-PREIMAGE)
+                               MOVE FUNCTION LENGTH-BYTESTRING(W1-PREIMAGE)
                                   TO WS-PRE-LEN
                                COMPUTE WS-TOTAL = P2-LEN + WS-PRE-LEN
                                COMPUTE WS-PARITY =

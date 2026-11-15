@@ -1,6 +1,7 @@
-(** OX purpose / PosixTime-width P0 — enrolled structural routes must refuse
-    empty MINTING ACCEPT with ABAS-E2402 and out-of-int PosixTime literals
-    with ABAS-E2403, without host overflow or value substitution. GEN-7
+(** OX purpose / PosixTime-width P0 — the LD-A2 check owns the E2402
+    (empty MINTING ACCEPT) and E2403 (out-of-int PosixTime literal)
+    refusals: check fails with the located code, compile surfaces the
+    check diagnostic, without host overflow or value substitution. GEN-7
     purpose-gated empty ACCEPT on CERTIFYING / REWARDING / VOTING /
     PROPOSING compiles; Spending empty ACCEPT remains the structural
     accept. *)
@@ -24,7 +25,6 @@ let compile_cli ~filename source =
 
 let compile_surface source = Surface.parse_and_compile source
 
-let lower_code = "ABAS-LOWER"
 let e2402_inner = "ABAS-E2402"
 let e2402_message = "checked validator purpose has no supported AdaBasic lowering"
 let e2403_inner = "ABAS-E2403"
@@ -100,39 +100,52 @@ let deadline_literal_span (contract : Basic_core.contract) =
       | None -> assert_failure "expected PosixTime literal in REQUIRE")
   | _ -> assert_failure "expected REQUIRE as first validator statement"
 
-let assert_primary_eq_span ~label (span : Syntax.span) = function
-  | None -> assert_failure (label ^ ": expected primary location")
-  | Some (loc : Diagnostic.loc) ->
-      assert_equal ~msg:(label ^ ": filename") span.start.filename loc.filename;
-      assert_equal ~msg:(label ^ ": line_start") span.start.line loc.line_start;
-      assert_equal ~msg:(label ^ ": line_end") span.stop.line loc.line_end;
-      assert_equal ~msg:(label ^ ": col_start") span.start.column loc.col_start;
-      assert_equal ~msg:(label ^ ": col_end") span.stop.column loc.col_end
+(* Lane 89 r2 B3: LD-A2 parity — check refuses what compile refuses, so
+   there is no checked contract for these shapes. Assert the check error
+   itself (code, start position, message), then that compile surfaces the
+   very same diagnostic (check runs first). *)
+let check_refusal ~label ~filename source =
+  match Adabasic_canonical_cli.check_source ~filename source with
+  | Ok _ -> assert_failure (label ^ ": check must refuse")
+  | Error error -> error
 
-let assert_exact_lower ~label ~inner ~message ~span out =
+let assert_check_refusal ~label ~code ~line ~column ~message error =
+  assert_equal ~msg:(label ^ ": code") code error.Syntax.code;
+  assert_equal ~msg:(label ^ ": line") line error.Syntax.span.start.line;
+  assert_equal ~msg:(label ^ ": column") column
+    error.Syntax.span.start.column;
+  assert_bool
+    (label ^ ": message")
+    (includes error.Syntax.message message)
+
+let assert_compile_surfaces_refusal ~label ~code ~line ~column ~message out =
   assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
   match out.diagnostics with
-  | [] -> assert_failure (label ^ ": expected one diagnostic")
-  | d :: rest ->
-      assert_equal ~msg:(label ^ ": only one diagnostic") [] rest;
-      assert_equal ~msg:(label ^ ": outer ABAS-LOWER") lower_code d.code;
-      assert_equal ~msg:(label ^ ": origin Lowering") Diagnostic.Lowering
-        d.origin;
-      assert_bool (label ^ ": inner code") (includes d.message inner);
-      assert_bool (label ^ ": stable message") (includes d.message message);
-      assert_primary_eq_span ~label span d.primary
+  | [ d ] ->
+      assert_equal ~msg:(label ^ ": code") code d.code;
+      assert_bool (label ^ ": message") (includes d.message message);
+      (match d.primary with
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": column") column loc.Diagnostic.col_start
+      | None -> assert_failure (label ^ ": expected primary location"))
+  | _ -> assert_failure (label ^ ": expected one diagnostic")
 
 let assert_exact_e2402 ~label ~filename source =
-  let contract = checked_contract ~filename source in
-  let span = (sole_validator contract).span in
+  let error = check_refusal ~label ~filename source in
+  assert_check_refusal ~label ~code:e2402_inner ~line:3 ~column:1
+    ~message:e2402_message error;
   let out = compile_cli ~filename source in
-  assert_exact_lower ~label ~inner:e2402_inner ~message:e2402_message ~span out
+  assert_compile_surfaces_refusal ~label ~code:e2402_inner ~line:3 ~column:1
+    ~message:e2402_message out
 
-let assert_exact_e2403 ~label ~filename source =
-  let contract = checked_contract ~filename source in
-  let span = deadline_literal_span contract in
+let assert_exact_e2403 ~label ~filename ~line ~column source =
+  let error = check_refusal ~label ~filename source in
+  assert_check_refusal ~label ~code:e2403_inner ~line ~column
+    ~message:e2403_message error;
   let out = compile_cli ~filename source in
-  assert_exact_lower ~label ~inner:e2403_inner ~message:e2403_message ~span out
+  assert_compile_surfaces_refusal ~label ~code:e2403_inner ~line ~column
+    ~message:e2403_message out
 
 (* —— Six declared purposes —— *)
 
@@ -172,25 +185,30 @@ let test_unsupported_purpose_e2402 purpose =
 
 let test_minting_e2402_via_surface _ =
   let src = accept_source ~name:"PurposeAccept" ~purpose:"MINTING" in
-  let contract = checked_contract ~filename:"<input>" src in
-  let span = (sole_validator contract).span in
+  let error =
+    check_refusal ~label:"surface MINTING ACCEPT" ~filename:"<input>" src
+  in
+  assert_check_refusal ~label:"surface MINTING ACCEPT" ~code:e2402_inner
+    ~line:3 ~column:1 ~message:e2402_message error;
   let out = compile_surface src in
-  assert_exact_lower ~label:"surface MINTING ACCEPT" ~inner:e2402_inner
-    ~message:e2402_message ~span out
+  assert_compile_surfaces_refusal ~label:"surface MINTING ACCEPT"
+    ~code:e2402_inner ~line:3 ~column:1 ~message:e2402_message out
 
 let test_all_six_purposes_are_checked_source_owned _ =
   List.iter
     (fun purpose ->
       let src = accept_source ~name:"PurposeAccept" ~purpose in
       let filename = "purpose-check-" ^ purpose ^ ".abas" in
-      let contract = checked_contract ~filename src in
-      let validator = sole_validator contract in
-      assert_equal ~msg:(purpose ^ " keeps a located validator span") true
-        (validator.span.start.line > 0);
       match purpose with
       | "MINTING" ->
+          (* Lane 89 r2 B3: MINTING ACCEPT is check-owned now — the
+             refusal carries the located validator span. *)
           assert_exact_e2402 ~label:(purpose ^ " owned refusal") ~filename src
       | _ ->
+          let contract = checked_contract ~filename src in
+          let validator = sole_validator contract in
+          assert_equal ~msg:(purpose ^ " keeps a located validator span") true
+            (validator.span.start.line > 0);
           let out = compile_cli ~filename src in
           assert_bool (purpose ^ " compiles") (Option.is_some out.artifacts))
     purposes
@@ -257,18 +275,22 @@ let test_overflow_literal_e2403 bound label =
     let src =
       validity_source ~name:"WidthOverflow" ~deadline:(Z.to_string bound)
     in
-    assert_exact_e2403 ~label ~filename:("width-" ^ label ^ ".abas") src
+    assert_exact_e2403 ~label ~filename:("width-" ^ label ^ ".abas") ~line:5
+      ~column:54 src
 
 let test_overflow_via_surface _ =
   let src =
     validity_source ~name:"WidthOverflow"
       ~deadline:(Z.to_string max_int_plus_one)
   in
-  let contract = checked_contract ~filename:"<input>" src in
-  let span = deadline_literal_span contract in
+  let error =
+    check_refusal ~label:"surface max_int+1" ~filename:"<input>" src
+  in
+  assert_check_refusal ~label:"surface max_int+1" ~code:e2403_inner ~line:5
+    ~column:54 ~message:e2403_message error;
   let out = compile_surface src in
-  assert_exact_lower ~label:"surface max_int+1" ~inner:e2403_inner
-    ~message:e2403_message ~span out
+  assert_compile_surfaces_refusal ~label:"surface max_int+1" ~code:e2403_inner
+    ~line:5 ~column:54 ~message:e2403_message out
 
 (* —— Real CLI: PosixTime overflow keeps publish atomic and stdout empty —— *)
 
@@ -436,8 +458,11 @@ let test_cli_overflow_atomic_stdout bound label =
           ~printer:(fun s -> String.escaped s) "" stdout;
         assert_bool (label ^ " stderr names ABAS-E2403")
           (includes stderr e2403_inner && includes stderr e2403_message);
-        assert_bool (label ^ " stderr is ABAS-LOWER")
-          (includes stderr lower_code);
+        (* Lane 89 r2 B3: the check owns the refusal, so the CLI prints
+           the plain check envelope (file:line:col) instead of the
+           lowering JSON envelope. *)
+        assert_bool (label ^ " stderr points at the literal")
+          (includes stderr ":5:54: error:");
         assert_equal ~msg:(label ^ " OUT sentinel preserved")
           ~printer:(fun s -> s) "SENTINEL-OUT\n" (read_bytes output);
         assert_equal ~msg:(label ^ " OUT.map sentinel preserved")
@@ -469,8 +494,11 @@ let test_cli_overflow_absent_output bound label =
           ~printer:(fun s -> String.escaped s) "" stdout;
         assert_bool (label ^ " stderr names ABAS-E2403")
           (includes stderr e2403_inner && includes stderr e2403_message);
-        assert_bool (label ^ " stderr is ABAS-LOWER")
-          (includes stderr lower_code);
+        (* Lane 89 r2 B3: the check owns the refusal, so the CLI prints
+           the plain check envelope (file:line:col) instead of the
+           lowering JSON envelope. *)
+        assert_bool (label ^ " stderr points at the literal")
+          (includes stderr ":5:54: error:");
         assert_no_publication_siblings ~label output;
         assert_no_install_debris directory)
 

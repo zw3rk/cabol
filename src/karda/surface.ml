@@ -2612,6 +2612,11 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
+(** Installed-API contract (gate r88): the legacy [Invalid_argument] strings on
+    the public routes keep their exact historical rendering with no filename
+    prefix. Filenames travel in the structured diagnostics
+    ([compile_located]) and the pre-existing [Typed.Refuse] G2 rendering. *)
+
 let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)

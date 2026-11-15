@@ -723,6 +723,80 @@ let checked_field supply span ~shape_label ~field_label ~from_var ~expected
   in
   walk tails_names from_var
 
+(** Raw ScriptContext/TxInfo projection for the ledger-context opt-out
+    (lane 96 r4, ruling 18): binds [signers_var] to the live signatories
+    without proving any envelope shape. Malformed shapes fault a
+    builtin instead of ending in an error term — exactly the general
+    route's unchecked projection. *)
+let decode_signatories_projected supply span ~context_var ~signers_var body =
+  let sp = Runtime.builder_span span in
+  let sc_pair_k = fresh supply "projected_context_unconstr_k" span in
+  let sc_pair = fresh supply "projected_context_pair" span in
+  let sc_fields_k = fresh supply "projected_context_fields_k" span in
+  let sc_fields = fresh supply "projected_context_fields" span in
+  let txinfo_k = fresh supply "projected_txinfo_k" span in
+  let txinfo = fresh supply "projected_txinfo" span in
+  let tx_pair_k = fresh supply "projected_txinfo_unconstr_k" span in
+  let tx_pair = fresh supply "projected_txinfo_pair" span in
+  let tx_fields_k = fresh supply "projected_txinfo_fields_k" span in
+  let tx_fields = fresh supply "projected_txinfo_fields" span in
+  let signers_data_k = fresh supply "projected_signatories_head_k" span in
+  let signers_data = fresh supply "projected_signatories_data" span in
+  let signers_k = fresh supply "projected_signatories_list_k" span in
+  let rec tails remaining current continue =
+    match remaining with
+    | [] -> continue current
+    | _ :: rest ->
+        let step_k = fresh supply "projected_signatories_step_k" span in
+        let step = fresh supply "projected_signatories_step" span in
+        Builder.letcont sp step_k [ step ]
+          (tails rest step continue)
+          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+             [ Builder.var sp current ] step_k)
+  in
+  let after_signers =
+    Builder.letcont sp signers_k [ signers_var ] body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
+         [ Builder.var sp signers_data ] signers_k)
+  in
+  let head_signers tail_var =
+    Builder.letcont sp signers_data_k [ signers_data ] after_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp tail_var ] signers_data_k)
+  in
+  (* Raw eighth-field projection: eight tails then the head (the
+     signatories index), faulting on a short list like the general
+     route's unchecked projection. *)
+  let to_signers =
+    tails
+      (List.init Cabol_kernel.Script_context.Layout.TxInfo.signatories
+         (fun _ -> ()))
+      tx_fields head_signers
+  in
+  let tx_fields_body =
+    Builder.letcont sp tx_fields_k [ tx_fields ] to_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp tx_pair ] tx_fields_k)
+  in
+  let tx_body =
+    Builder.letcont sp tx_pair_k [ tx_pair ] tx_fields_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+         [ Builder.var sp txinfo ] tx_pair_k)
+  in
+  let txinfo_body =
+    Builder.letcont sp txinfo_k [ txinfo ] tx_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp sc_fields ] txinfo_k)
+  in
+  let sc_fields_body =
+    Builder.letcont sp sc_fields_k [ sc_fields ] txinfo_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp sc_pair ] sc_fields_k)
+  in
+  Builder.letcont sp sc_pair_k [ sc_pair ] sc_fields_body
+    (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+       [ Builder.var sp context_var ] sc_pair_k)
+
 let decode_signatories supply span ~context_var ~signers_var body =
   let sp = Runtime.builder_span span in
   let sc_pair_k = fresh supply "context_unconstr_k" span in
@@ -800,8 +874,14 @@ let decode_signatories supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let compile_boolean_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) condition require_span accept_span =
+let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on check_policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let compile_boolean_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) condition
+    require_span accept_span =
   let supply = { next = 0; locations = [] } in
   let context_var = "ctx" in
   let signers_var = fresh supply "signatories" require_span in
@@ -845,15 +925,34 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
       (contains_function supply require_span)
       with_shared
   in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the
+     signatories project raw (no envelope checks), the gate proves only
+     the purpose tag, and the spent-reference check is dropped. The
+     program's own signer-membership checks always stay. *)
+  let projected = ledger_projected check_policy in
   let decoded =
-    decode_signatories supply require_span ~context_var ~signers_var checked
+    if projected then
+      decode_signatories_projected supply require_span ~context_var
+        ~signers_var checked
+    else decode_signatories supply require_span ~context_var ~signers_var
+      checked
+  in
+  let gated =
+    if projected then decoded
+    else Basic_spent_ref.guard ~gated:true ~context_var decoded
   in
   let body =
-    Cabol_backend.Purpose_gate.gate_term
-      ~sp:(Runtime.builder_span validator.span) ~context_var
-      ~reject:"AdaBasic validator purpose mismatch"
-      ~purpose:Cabol_backend.Purpose_gate.Spending
-      ~body:(Basic_spent_ref.guard ~gated:true ~context_var decoded)
+    if projected then
+      Cabol_backend.Purpose_gate.gate_term_tag_only
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~reject_tag:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
+    else
+      Cabol_backend.Purpose_gate.gate_term
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
   in
   let program =
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
@@ -881,8 +980,10 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
   in
   Compile.compile_from_cps ?requested_optimization (backend_config ()) input
 
-let compile_boolean ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
-  compile_boolean_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
+let compile_boolean ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5 =
+  compile_boolean_with ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5
 
 type enrolled_leg =
   | Signer of bytes
@@ -1012,6 +1113,8 @@ let map_expr f (expression : Core.expr) =
     match expression.node with
     | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Transaction_mints_exactly_one | Core.Transaction_outputs _ ->
         expression.node
     | Core.Signer_present { signers; signer } ->
@@ -1233,11 +1336,327 @@ let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (c
 let lower_if_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7 =
   lower_if_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7
 
-let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) =
+let same_binding (left : Core.binding) (right : Core.binding) =
+  left.kind = right.kind && left.typ = right.typ
+  && String.equal left.declared_name right.declared_name
+  && left.span = right.span
+
+let normalize_validator_body (validator : Core.validator) =
+  let rec literal (expression : Core.expr) =
+    match expression.node with
+    | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
+    | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _ -> true
+    | Core.Parenthesized inner -> literal inner
+    | Core.Name _ | Core.Signer_present _
+    | Core.Validity_starts_at_or_after _ | Core.Output_paid_to _
+    | Core.Transaction_signed_by _
+    | Core.Transaction_redeemer_message _
+    | Core.Transaction_authority_spent _
+    | Core.Transaction_mints_exactly_one
+    | Core.Transaction_validity_starts_at_or_after _
+    | Core.Transaction_validity_starts_after _
+    | Core.Context_validity_end | Core.Context_signers
+    | Core.Context_validity_start | Core.Redeemer_constr_tag
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
+    | Core.Validity_ends_at_or_before _
+    | Core.Validity_ends_before _
+    | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
+    | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
+    | Core.Mints_asset_at_least _ | Core.Mints_asset_exactly _
+    | Core.Output_paid_any_asset _
+    | Core.Continuation_datum_int_at_least _
+    | Core.Continuation_datum_bytes_equal _
+    | Core.Own_script_credential_eq _
+    | Core.Outputs_pay_asset_at_least_own_script _
+    | Core.Output_paid_any_asset_own_script _
+    | Core.Reward_credential_eq _ | Core.Reward_pays_to_key _
+    | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
+    | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
+    | Core.Mints_own_assets_exactly _
+    | Core.Cert_at_index _ | Core.Cert_credential_is _
+    | Core.Voter_is_committee | Core.Voter_is_drep
+    | Core.Voter_is_stake_pool | Core.Voter_credential_is _
+    | Core.Proposal_deposit_at_least _ | Core.Proposal_action_is _
+    | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
+    | Core.Unary _ | Core.Binary _ -> false
+  in
+  let find_constant
+      (constants : (Core.binding * Core.expr) list)
+      (binding : Core.binding) =
+    List.find_map
+      (fun (candidate, value) ->
+        if same_binding candidate binding then Some value else None)
+      constants
+  in
+  let rec expression constants (source : Core.expr) =
+    let node =
+      match source.node with
+      | Core.Name binding -> (
+          match find_constant constants binding with
+          | Some value -> value.Core.node
+          | None -> source.node)
+      | Core.Signer_present { signers; signer } ->
+          Core.Signer_present
+            { signers = expression constants signers;
+              signer = expression constants signer }
+      | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+          Core.Validity_starts_at_or_after
+            { validity_lower = expression constants validity_lower;
+              deadline = expression constants deadline }
+      | Core.Output_paid_to { output; beneficiary } ->
+          Core.Output_paid_to
+            { output = expression constants output;
+              beneficiary = expression constants beneficiary }
+      | Core.Transaction_signed_by { signer } ->
+          Core.Transaction_signed_by { signer = expression constants signer }
+      | Core.Transaction_redeemer_message { message } ->
+          Core.Transaction_redeemer_message
+            { message = expression constants message }
+      | Core.Transaction_authority_spent { tx_id; index } ->
+          Core.Transaction_authority_spent
+            { tx_id = expression constants tx_id;
+              index = expression constants index }
+      | Core.Transaction_mints_exactly_one ->
+          Core.Transaction_mints_exactly_one
+      | Core.Transaction_validity_starts_at_or_after { deadline } ->
+          Core.Transaction_validity_starts_at_or_after
+            { deadline = expression constants deadline }
+      | Core.Transaction_validity_starts_after { deadline } ->
+          Core.Transaction_validity_starts_after
+            { deadline = expression constants deadline }
+      (* Gap-closure 2026-10-03 lane T-A: a fence bound may name a checked
+         CONST; the projection is a leaf. *)
+      | Core.Validity_ends_at_or_before { bound } ->
+          Core.Validity_ends_at_or_before
+            { bound = expression constants bound }
+      | Core.Validity_ends_before { bound } ->
+          Core.Validity_ends_before { bound = expression constants bound }
+      | Core.Context_validity_end -> Core.Context_validity_end
+      | Core.Context_signers -> Core.Context_signers
+      | Core.Context_validity_start -> Core.Context_validity_start
+      | Core.Redeemer_constr_tag -> Core.Redeemer_constr_tag
+      | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+          Core.Value_paid_to_at_least
+            { beneficiary = expression constants beneficiary;
+              minimum = expression constants minimum }
+      | Core.Sha2_256_equals { preimage; digest } ->
+          Core.Sha2_256_equals
+            { preimage = expression constants preimage;
+              digest = expression constants digest }
+      | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Inputs_pay_asset_at_least { policy; name; bound } ->
+          Core.Inputs_pay_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_asset_at_least { policy; name; bound } ->
+          Core.Mints_asset_at_least
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_asset_exactly { policy; name; quantity } ->
+          Core.Mints_asset_exactly
+            { policy = expression constants policy;
+              name = expression constants name;
+              quantity = expression constants quantity }
+      | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+          Core.Output_paid_any_asset
+            { beneficiary = expression constants beneficiary;
+              policy = expression constants policy;
+              name = expression constants name }
+      | Core.Continuation_datum_int_at_least { party; tag; arity; field; bound }
+        ->
+          Core.Continuation_datum_int_at_least
+            { party = expression constants party; tag; arity; field;
+              bound = expression constants bound }
+      | Core.Continuation_datum_bytes_equal { party; tag; arity; field; own }
+        ->
+          Core.Continuation_datum_bytes_equal
+            { party = expression constants party; tag; arity; field;
+              own = expression constants own }
+      | Core.Own_script_credential_eq { credential } ->
+          Core.Own_script_credential_eq
+            { credential = expression constants credential }
+      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+          Core.Outputs_pay_asset_at_least_own_script
+            { policy = expression constants policy;
+              name = expression constants name;
+              bound = expression constants bound }
+      | Core.Output_paid_any_asset_own_script { policy; name } ->
+          Core.Output_paid_any_asset_own_script
+            { policy = expression constants policy;
+              name = expression constants name }
+      | Core.Reward_credential_eq { credential } ->
+          Core.Reward_credential_eq
+            { credential = expression constants credential }
+      | Core.Reward_pays_to_key { key } ->
+          Core.Reward_pays_to_key { key = expression constants key }
+      | Core.Reward_withdrawn_present -> Core.Reward_withdrawn_present
+      | Core.Reward_withdrawn_at_least { bound } ->
+          Core.Reward_withdrawn_at_least
+            { bound = expression constants bound }
+      | Core.Mints_own_asset_at_least { name; bound } ->
+          Core.Mints_own_asset_at_least
+            { name = expression constants name;
+              bound = expression constants bound }
+      | Core.Mints_own_asset_present { name } ->
+          Core.Mints_own_asset_present
+            { name = expression constants name }
+      | Core.Mints_own_assets_exactly { count } ->
+          Core.Mints_own_assets_exactly
+            { count = expression constants count }
+      | Core.Cert_at_index { index } ->
+          Core.Cert_at_index { index = expression constants index }
+      | Core.Cert_credential_is { credential } ->
+          Core.Cert_credential_is
+            { credential = expression constants credential }
+      | Core.Voter_is_committee -> Core.Voter_is_committee
+      | Core.Voter_is_drep -> Core.Voter_is_drep
+      | Core.Voter_is_stake_pool -> Core.Voter_is_stake_pool
+      | Core.Voter_credential_is { credential } ->
+          Core.Voter_credential_is
+            { credential = expression constants credential }
+      | Core.Proposal_deposit_at_least { bound } ->
+          Core.Proposal_deposit_at_least
+            { bound = expression constants bound }
+      | Core.Proposal_action_is { kind } ->
+          Core.Proposal_action_is { kind }
+      | Core.Call (signature, arguments) ->
+          Core.Call (signature, List.map (expression constants) arguments)
+      | Core.Field_projection (receiver, field) ->
+          Core.Field_projection (expression constants receiver, field)
+      | Core.Parenthesized inner ->
+          Core.Parenthesized (expression constants inner)
+      | Core.Unary (operator, inner) ->
+          Core.Unary (operator, expression constants inner)
+      | Core.Binary (operator, left, right) ->
+          Core.Binary
+            ( operator,
+              expression constants left,
+              expression constants right )
+      | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
+      | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+      | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+      | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
+      | Core.Transaction_outputs _ -> source.node
+    in
+    match source.node, node with
+    | Core.Name binding, _ -> (
+        match find_constant constants binding with
+        | Some value -> value
+        | None -> { source with node })
+    | _ -> { source with node }
+  in
+  let rec statement_list constants statements =
+    match statements with
+    | [] -> ([], constants)
+    | (source : Core.statement) :: rest ->
+        let keep node constants =
+          let tail, constants = statement_list constants rest in
+          ({ source with node } :: tail, constants)
+        in
+        (match source.node with
+         | Core.Bind (binding, value) ->
+             let value = expression constants value in
+             if binding.kind = Core.Const && literal value then
+               statement_list ((binding, value) :: constants) rest
+             else keep (Core.Bind (binding, value)) constants
+         | Core.Assign (binding, value) ->
+             keep (Core.Assign (binding, expression constants value)) constants
+         | Core.If (test, then_body, else_body) ->
+             let then_body, _ = statement_list constants then_body in
+             let else_body, _ = statement_list constants else_body in
+             keep
+               (Core.If
+                  (expression constants test, then_body, else_body))
+               constants
+         | Core.Select (scrutinee, cases, default_body) ->
+             let cases =
+               List.map
+                 (fun (case : Core.case) ->
+                   let body, _ = statement_list constants case.body in
+                   { case with
+                     pattern = expression constants case.pattern;
+                     body })
+                 cases
+             in
+             let default_body =
+               Option.map
+                 (fun body -> fst (statement_list constants body))
+                 default_body
+             in
+             keep
+               (Core.Select
+                  (expression constants scrutinee, cases, default_body))
+               constants
+         | Core.For_each (binding, iterable, body) ->
+             let body, _ = statement_list constants body in
+             keep
+               (Core.For_each
+                  (binding, expression constants iterable, body))
+               constants
+         | Core.Reduce_transaction_outputs reduction ->
+             keep
+               (Core.Reduce_transaction_outputs
+                  { reduction with
+                    predicate = expression constants reduction.predicate;
+                    contribution =
+                      expression constants reduction.contribution })
+               constants
+         | Core.Require condition ->
+             keep (Core.Require (expression constants condition)) constants
+         | Core.With_as (path, typ, body) ->
+             let body, _ = statement_list constants body in
+             keep
+               (Core.With_as (expression constants path, typ, body))
+               constants
+         | Core.Match_as (path, arms, default_body) ->
+             let arms =
+               List.map
+                 (fun (arm : Core.match_arm) ->
+                   let body, _ = statement_list constants arm.body in
+                   { arm with body })
+                 arms
+             in
+             let default_body, _ = statement_list constants default_body in
+             keep
+               (Core.Match_as
+                  (expression constants path, arms, default_body))
+               constants
+         | Core.Declare _ | Core.Accept | Core.Reject _ ->
+             keep source.node constants)
+  in
+  let body, _ = statement_list [] validator.body in
+  { validator with body }
+
+(** Drop literal CONST binds (substituting their values at every use) so
+    enrolled REQUIRE+ACCEPT legs are visible. See [normalize_contract]. *)
+let normalize_validator (validator : Core.validator) =
+  normalize_validator_body validator
+
+(** Lowering entry: CONST is a checking-time binding only; the residual
+    routes see the substituted legs. *)
+let normalize_contract (contract : Core.contract) =
+  { contract with validators = List.map normalize_validator contract.validators }
+
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) =
   let validator = inline_validator contract.functions validator in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off only the
+     Boolean signer path lowers here (raw projection, tag-only gate, no
+     spent reference). Every other shape falls through to the later
+     routes — the general route honours the policy — instead of
+     compiling a checked artifact the policy says to drop. *)
+  let projected = ledger_projected check_policy in
   match if_body validator with
-  | Some (if_statement, condition, then_body, else_body) -> (
+  | Some (if_statement, condition, then_body, else_body) when not projected -> (
       match
         enrolled_leg condition, accept_arm then_body, reject_only else_body
       with
@@ -1249,12 +1668,14 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
           | Ok outcome -> Compiled outcome
           | Error error -> Lowering_error error)
       | _ -> Not_applicable)
+  | Some _ -> Not_applicable
   | None -> (
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
-        (compile_boolean_with ?requested_optimization ~output_file ~filename ~source contract validator
+        (compile_boolean_with ?requested_optimization ~check_policy ~output_file ~filename ~source contract validator
            condition require_span accept_span)
+  | None when projected -> Not_applicable
   | None -> (
   match enrolled_requirement_body validator with
   | Some (requirements, signer, accept_span) -> (

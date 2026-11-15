@@ -3,6 +3,11 @@ open Syntax_ast
 module String_map = Basic_check_function.String_map
 module String_set = Set.Make (String)
 type error = Syntax.error
+
+(* Lane 96 (R3-N3 option (a)): see the .mli. Plain errors carry no notes. *)
+type detailed_error = { error : error; multi_notes : string list option }
+
+let detailed_of_error error = { error; multi_notes = None }
 let unknown_type = Basic_type_check.unknown_type
 let duplicate_type = Basic_type_check.duplicate_type
 let duplicate_constructor = Basic_type_check.duplicate_constructor
@@ -145,12 +150,62 @@ let lookup_assigned (environment : environment) assigned
       else Ok binding
 let expr span typ node : Basic_core.expr = { node; typ; span }
 
+(* Lane 89 r2: a bare redeemer read is the opaque ScriptContext projection
+   of the [Redeemer] field (through parentheses). The value-view
+   elaboration below re-checks such a read where the operand position
+   demands Integer, PosixTime, or PaymentKeyHash. *)
+let rec redeemer_projection (checked : Basic_core.expr) =
+  match checked.Basic_core.node with
+  | Basic_core.Field_projection (_, (rf : Basic_core.record_field))
+    when String.equal (key rf.Basic_core.field_name) "redeemer" ->
+      checked.Basic_core.typ = Basic_core.ScriptContext
+  | Basic_core.Parenthesized inner -> redeemer_projection inner
+  | _ -> false
+
 let constructor_expr resolver ?expected span
     (identifier : Syntax_ast.identifier) =
   match Basic_type_check.resolve_constructor resolver ?expected identifier with
   | Error error -> Error error
   | Ok { Basic_type_check.constructor; typ } ->
       Ok (expr span typ (Basic_core.Enum_constructor constructor))
+
+(* FAM-2 (lane 89): the PaymentKeyHash("...") constructor — the one
+   key-hash slot that takes a quoted string. The argument must be exactly
+   56 hexadecimal characters (28 bytes); anything else (wrong arity, a
+   non-string, bad length, non-hex) is a located ABAS-E2315 refusal. A
+   declared FUNCTION of that name is already refused at declaration time
+   (E2224: it collides with the type name); the guard below keeps the
+   call site fail-closed if one ever reaches it. *)
+let check_payment_keyhash_constructor ~functions
+    (source : Syntax_ast.expr) (callee : Syntax_ast.identifier)
+    (arguments : Syntax_ast.expr list) =
+  let code = Basic_check_intrinsic.payment_keyhash_constructor in
+  match String_map.find_opt (key callee.spelling) functions with
+  | Some _ ->
+      error_at callee.span code
+        "PaymentKeyHash is reserved for the key-hash constructor"
+  | None -> (
+      match arguments with
+      | [ argument ] -> (
+          match argument.node with
+          | String _ -> (
+              match
+                Basic_check_intrinsic.keyhash_literal ~code argument with
+              | Some (Ok value) -> Ok value
+              | Some (Error error) -> Error error
+              | None ->
+                  error_at argument.span code
+                    "PaymentKeyHash(\"...\") takes a quoted 56-hex string \
+                     argument")
+          | _ ->
+              error_at argument.span code
+                "PaymentKeyHash(\"...\") takes exactly one quoted 56-hex \
+                 string argument")
+      | _ ->
+          error_at source.span code
+            (Printf.sprintf
+               "PaymentKeyHash(\"...\") takes exactly 1 argument, got %d"
+               (List.length arguments)))
 let literal_expr resolver ?expected span = function
   | Integer_literal value ->
       Ok (expr span Basic_core.Integer (Basic_core.Int value))
@@ -236,6 +291,9 @@ let rec check_expr resolver
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
+  | Call (callee, arguments)
+    when String.equal (key callee.spelling) "paymentkeyhash" ->
+      check_payment_keyhash_constructor ~functions source callee arguments
   | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee -> (
       (* EP-ADABASIC M1: the read table gates every intrinsic call. *)
       match Basic_purpose_read.of_intrinsic callee.spelling with
@@ -357,22 +415,115 @@ let rec check_expr resolver
                     (Printf.sprintf "unknown ScriptContext field %S"
                        field.spelling)
                 in
-                match Basic_plutus_v3.find_field field.spelling with
-                | None -> unknown ()
-                | Some entry -> (
-                    match entry.Basic_plutus_v3.primitive with
-                    | Basic_plutus_v3.Intrinsic _ -> unknown ()
-                    | Basic_plutus_v3.Field field_primitive -> (
-                        match field_primitive with
-                        | Basic_plutus_v3.Script | Basic_plutus_v3.Redeemer ->
-                            gated entry.Basic_plutus_v3.requirement (fun () ->
-                                expr source.span Basic_core.ScriptContext
-                                  (Basic_core.Field_projection
-                                     (checked_receiver,
-                                      { Basic_core.record_name = "ScriptContext";
-                                        field_name = field.spelling;
-                                        typ = Basic_core.ScriptContext;
-                                        span = field.span })))
+                (* Lane 89 r2 (FAM-1 parity): the script-field value views.
+                   [Ctx.Script.Ref] / [Ctx.Script.Policy] project the named
+                   purpose's ScriptInfo (the spent output reference / the
+                   minting CurrencySymbol); [Ctx.Script.Ref.Id] reads the
+                   spent output's transaction id. These are not flat Ctx
+                   fields, so they match on the receiver node before the
+                   shipped-module table. Anything else falls through to the
+                   table (and its E2218 refusal). *)
+                let script_view () =
+                  match checked_receiver.node with
+                  | Basic_core.Field_projection
+                      (_, (rf : Basic_core.record_field))
+                    when String.equal (key rf.Basic_core.field_name) "script" -> (
+                      match key field.spelling with
+                      | "ref" ->
+                          Some
+                            (Basic_purpose_read.require_gate gate
+                               ~span:field.span ~read:"Ctx.Script.Ref"
+                               (Basic_purpose_read.Named Basic_core.Spending)
+                            |> Result.map (fun () ->
+                                   expr source.span Basic_core.ScriptContext
+                                     Basic_core.Script_ref))
+                      | "policy" ->
+                          Some
+                            (Basic_purpose_read.require_gate gate
+                               ~span:field.span ~read:"Ctx.Script.Policy"
+                               (Basic_purpose_read.Named Basic_core.Minting)
+                            |> Result.map (fun () ->
+                                   expr source.span Basic_core.PaymentKeyHash
+                                     Basic_core.Script_policy))
+                      | _ -> None)
+                  | Basic_core.Script_ref
+                    when String.equal (key field.spelling) "id" ->
+                      (* Lane 89 r3: the spent outref's transaction id is a
+                         32-byte TxId, not a PaymentKeyHash. Typing it
+                         [TxId] makes PaymentKeyHash positions
+                         ([IN Ctx.Signers], [= PaymentKeyHash(...)])
+                         located type errors instead of ledger-impossible
+                         comparisons that can only be true on a 28-byte
+                         txid. The older narrowing route keeps comparing
+                         REF.ID raw bytes (see test_eq_spent_ref). *)
+                      Some
+                        (Basic_purpose_read.require_gate gate ~span:field.span
+                           ~read:"Ctx.Script.Ref.Id"
+                           (Basic_purpose_read.Named Basic_core.Spending)
+                        |> Result.map (fun () ->
+                               expr source.span Basic_core.TxId
+                                 Basic_core.Script_ref_id))
+                  | _ -> None
+                in
+                match script_view () with
+                | Some result -> result
+                | None -> (
+                    match Basic_plutus_v3.find_field field.spelling with
+                    | None -> unknown ()
+                    | Some entry -> (
+                        match entry.Basic_plutus_v3.primitive with
+                        | Basic_plutus_v3.Intrinsic _ -> unknown ()
+                        | Basic_plutus_v3.Field field_primitive -> (
+                            match field_primitive with
+                            | Basic_plutus_v3.Script ->
+                                gated entry.Basic_plutus_v3.requirement
+                                  (fun () ->
+                                    expr source.span Basic_core.ScriptContext
+                                      (Basic_core.Field_projection
+                                         (checked_receiver,
+                                          { Basic_core.record_name =
+                                              "ScriptContext";
+                                            field_name = field.spelling;
+                                            typ = Basic_core.ScriptContext;
+                                            span = field.span })))
+                            | Basic_plutus_v3.Redeemer -> (
+                                (* Lane 89 r2: value views on the script
+                                   redeemer. A bare [Ctx.Redeemer] stays the
+                                   opaque context value (the SELECT/MATCH
+                                   scrutinee); where the operand position
+                                   demands a value type, the matching raw
+                                   decode is elaborated — the same reads
+                                   the residual routes lower (raw unIData
+                                   for int/time, raw unBData for keys). *)
+                                match expected with
+                                | Some (Basic_core.PaymentKeyHash) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span
+                                          Basic_core.PaymentKeyHash
+                                          Basic_core.Redeemer_key)
+                                | Some (Basic_core.PosixTime) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span Basic_core.PosixTime
+                                          Basic_core.Redeemer_time)
+                                | Some (Basic_core.Integer) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span Basic_core.Integer
+                                          Basic_core.Redeemer_int)
+                                | _ ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span
+                                          Basic_core.ScriptContext
+                                          (Basic_core.Field_projection
+                                             (checked_receiver,
+                                              { Basic_core.record_name =
+                                                  "ScriptContext";
+                                                field_name = field.spelling;
+                                                typ = Basic_core.ScriptContext;
+                                                span = field.span }))))
                         | Basic_plutus_v3.Validity_end ->
                             (* Gap-closure 2026-10-03 lane T-A: the
                                readable validity-interval UPPER bound
@@ -417,7 +568,7 @@ let rec check_expr resolver
                             (* Datum is DIM-only sugar, never a bare
                                projection; it keeps the unknown-field
                                refusal. *)
-                            unknown ())))
+                            unknown ()))) )
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
@@ -464,6 +615,24 @@ let rec check_expr resolver
        with
        | Error error, _ | _, Error error -> Error error
        | Ok element, Ok collection ->
+           (* Lane 89 r2: a bare redeemer read in a key slot elaborates the
+              key view (raw unBData of the redeemer, as on the residual
+              routes). Every other shape keeps its existing refusal. *)
+           let element =
+             match collection.typ with
+             | Basic_core.List (_, Basic_core.PaymentKeyHash, _)
+               when element.Basic_core.typ <> Basic_core.PaymentKeyHash
+                    && redeemer_projection element -> (
+                 match
+                   check_expr resolver ~functions ~gate environment assigned
+                     ~expected:Basic_core.PaymentKeyHash element_source
+                 with
+                 | Ok viewed
+                   when viewed.Basic_core.typ = Basic_core.PaymentKeyHash ->
+                     viewed
+                 | Ok _ | Error _ -> element)
+             | _ -> element
+           in
            (match collection.typ with
             | Basic_core.List (_, Basic_core.PaymentKeyHash, _)
               when element.typ = Basic_core.PaymentKeyHash ->
@@ -519,7 +688,36 @@ let rec check_expr resolver
                    check_expr resolver ~functions ~gate environment assigned right with
               | Error error, _ | _, Error error -> Error error
               | Ok checked_left, Ok checked_right ->
-                 Ok (checked_left, checked_right))
+                  (* Lane 89 r2: a bare redeemer read on either side of an
+                     ordering elaborates the view the other side demands
+                     (raw unIData, as on the residual routes). Arithmetic,
+                     equality, and logic keep the opaque read and their
+                     existing refusals — the older routes have no legs for
+                     those shapes. *)
+                  let view_redeemer other_typ source checked =
+                    match operator, other_typ with
+                    | ( Less | Less_equal | Greater | Greater_equal ),
+                      (Basic_core.Integer | Basic_core.PosixTime)
+                      when redeemer_projection checked -> (
+                        match
+                          check_expr resolver ~functions ~gate environment
+                            assigned ~expected:other_typ source
+                        with
+                        | Ok viewed
+                          when Basic_check_type.same_type
+                                 viewed.Basic_core.typ other_typ ->
+                            viewed
+                        | Ok _ | Error _ -> checked)
+                    | _ -> checked
+                  in
+                  let checked_left =
+                    view_redeemer checked_right.Basic_core.typ left checked_left
+                  in
+                  let checked_right =
+                    view_redeemer checked_left.Basic_core.typ right
+                      checked_right
+                  in
+                  Ok (checked_left, checked_right))
        with
        | Error error -> Error error
        | Ok (left, right) ->
@@ -1022,13 +1220,20 @@ and check_const_initializer resolver
       Ok
         (expr source.span Basic_core.ByteString
            (Basic_core.Bytes_literal (Bytes.of_string value)))
-  | Some Basic_core.PaymentKeyHash, String _ -> (
-      match Basic_check_intrinsic.keyhash_literal source with
-      | Some (Ok value) -> Ok value
-      | Some (Error error) -> Error error
-      | None ->
+  | Some Basic_core.PaymentKeyHash, String _ ->
+      error_at source.span Basic_check_intrinsic.plain_string_key_slot
+        "CONST AS PaymentKeyHash requires PaymentKeyHash(\"...\") with 56 \
+         hexadecimal characters (28 bytes) — a plain string is not a key"
+  | Some Basic_core.PaymentKeyHash, Syntax_ast.Call _ -> (
+      match
+        check_expr resolver ~functions ~gate environment assigned source
+      with
+      | Error error -> Error error
+      | Ok value when value.Basic_core.typ = Basic_core.PaymentKeyHash ->
+          Ok value
+      | Ok _ ->
           mismatch Basic_core.PaymentKeyHash
-            "a quoted string of exactly 56 hexadecimal characters (28 bytes)")
+            "PaymentKeyHash(\"...\") with 56 hexadecimal characters (28 bytes)")
   | Some Basic_core.TxId, String hex when String.length hex <> 64 ->
       error_at source.span invalid_txid_literal
         (Printf.sprintf
@@ -2346,13 +2551,18 @@ let reject_recursive_functions definitions =
    (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
    shape, its record synthesized from the mined Family_datums set — see
    basic_datum_module. Programs without the form pass through unchanged. *)
-let rec check_with_filename ?(filename : string option) program =
+let rec check_with_filename ?(filename : string option) ?(skip_single_validator_rule = false) program =
+  check_with_filename_detailed ?filename ~skip_single_validator_rule program
+  |> Result.map_error (fun detailed -> detailed.error)
+
+and check_with_filename_detailed ?(filename : string option) ?(skip_single_validator_rule = false) program =
   match Basic_datum_module.expand ?filename program with
-  | Error error -> Error error
-  | Ok program -> check_expanded program
-and check_expanded program =
+  | Error error -> Error (detailed_of_error error)
+  | Ok program -> check_expanded ~skip_single_validator_rule program
+
+and check_expanded ?(skip_single_validator_rule = false) program =
   match Basic_type_check.resolve_declarations program.type_declarations with
-  | Error error -> Error error
+  | Error error -> Error (detailed_of_error error)
   | Ok resolver ->
       let target =
         match program.target with
@@ -2367,6 +2577,7 @@ and check_expanded program =
         | Some target ->
             error_at target.span unsupported_surface
               (Printf.sprintf "unsupported target %S" target.spelling)
+            |> Result.map_error detailed_of_error
       in
       (match target with
        | Error error -> Error error
@@ -2387,13 +2598,13 @@ and check_expanded program =
                 ~envelope_name:program.envelope.name.spelling ~type_names
                 ~validator_names ~builtin_type_names program.functions
             with
-            | Error error -> Error error
+            | Error error -> Error (detailed_of_error error)
             | Ok (functions, _signatures) ->
                 (match check_functions resolver functions program.functions with
-                 | Error error -> Error error
+                 | Error error -> Error (detailed_of_error error)
                  | Ok checked_functions ->
                      (match reject_recursive_functions checked_functions with
-                      | Error error -> Error error
+                      | Error error -> Error (detailed_of_error error)
                       | Ok () ->
            (* EP-ADABASIC M1: each FUNCTION's reads, enforced per call. *)
            let function_reads =
@@ -2407,12 +2618,13 @@ and check_expanded program =
                    error_at validator.name.span duplicate_binding
                      (Printf.sprintf "duplicate validator %S"
                         validator.name.spelling)
+                   |> Result.map_error detailed_of_error
                  else
                    (match
                       check_validator resolver ~functions ~function_reads
                         validator
                     with
-                    | Error error -> Error error
+                    | Error error -> Error (detailed_of_error error)
                     | Ok checked ->
                         check_validators
                           (String_set.add validator_key names)
@@ -2421,16 +2633,41 @@ and check_expanded program =
            (match check_validators String_set.empty [] validators with
             | Error error -> Error error
             | Ok validators ->
-                Ok
+                let contract =
                   { Basic_core.name = program.envelope.name.spelling;
                     target;
                     type_declarations =
                       Basic_type_check.declarations resolver;
                     functions = checked_functions;
-                    validators; span = program.span })))))
-let check program = check_with_filename program
+                    validators; span = program.span }
+                in
+                (* EP-ADABASIC M2, LD-A2 (lane 89 r3): the unlowered-shape
+                   refusal runs here, once, on the assembled contract, in
+                   validator order (first refusal wins). It needs the whole
+                   contract because the only name-sensitive exemption — the
+                   lane-50 factory-hint predicate — evaluates the overlay
+                   envelope over every validator; per-validator evaluation
+                   would see a partial contract. Single-validator programs
+                   observe no change (same inputs, same refusal). *)
+                let rec refuse_unlowered = function
+                  | [] -> Ok contract
+                  | validator :: rest -> (
+                      match
+                        Basic_purpose_read.refuse_unlowered
+                          ~skip_single_validator_rule
+                          ~contract_name:contract.Basic_core.name
+                          ~contract ~validator
+                          ~functions_bodies:contract.Basic_core.functions
+                          ()
+                      with
+                      | Some (error, multi_notes) ->
+                          Error { error; multi_notes }
+                      | None -> refuse_unlowered rest)
+                in
+                refuse_unlowered contract.Basic_core.validators)))))
+let check ?(skip_single_validator_rule = false) program = check_with_filename ~skip_single_validator_rule program
 let check_program = check
-let check_source ~filename source =
+let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> check_with_filename ~filename program
+  | Ok program -> check_with_filename ~skip_single_validator_rule ~filename program

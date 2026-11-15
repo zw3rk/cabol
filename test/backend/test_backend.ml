@@ -1415,6 +1415,11 @@ let test_w6_003_residual_paid _ =
     Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("ben", 20); ("other", 5); ("ben", 25) ] fx
   in
+  (* Lane 97: equal amounts both count — identical outputs sum *)
+  let sc_equal =
+    Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
+      ~output_addrs:[ ("ben", 20); ("ben", 20) ] fx
+  in
   let sc_bad =
     Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
       ~output_addrs:[ ("other", 100); ("ben", 5) ] fx
@@ -1436,6 +1441,11 @@ let test_w6_003_residual_paid _ =
     (Eval_reference.is_unit_success ev_sum);
   assert_bool "paid multi-ben sum 45 accept"
     (Eval_reference.is_unit_success ev_multi);
+  let _, ev_equal =
+    Residual_sc_pred.eval_value_paid_to_ge ~addr:"ben" ~need:40 sc_equal
+  in
+  assert_bool "paid identical-output sum 40 accept"
+    (Eval_reference.is_unit_success ev_equal);
   assert_bool "paid reject sum 5" (Eval_reference.is_failure ev_bad)
 
 let test_w6_004_residual_vault_dl _ =

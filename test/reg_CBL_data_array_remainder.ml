@@ -258,7 +258,7 @@ let test_g1_group_int_write_read_cons _ =
            END-IF.
            MOVE FUNCTION CONS-BYTES(WS-R-NIBBLE (2), WS-R-PREFIX (2))
                TO WS-OUT.
-           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-OUT), 2)
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(WS-OUT), 2)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -619,7 +619,7 @@ let test_g4_linkage_scalar_tag _ =
   let accept_src =
     prog ~id:"REG-REM-G4LK" ~ws ~linkage:constr_tag_linkage_scalar
       {|           MOVE FUNCTION CONSTR-DATA(LK-TAG, LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -634,7 +634,7 @@ let test_g4_linkage_scalar_tag _ =
   let reject_src =
     prog ~id:"REG-REM-G4LKNE" ~ws ~linkage:constr_tag_linkage_scalar
       {|           MOVE FUNCTION CONSTR-DATA(LK-TAG, LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -671,7 +671,7 @@ let test_g4_ws_scalar_tag_no_unwrap _ =
   let accept_src =
     prog ~id:"REG-REM-G4WS" ~ws ~linkage
       {|           MOVE FUNCTION CONSTR-DATA(WS-TAG, LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.

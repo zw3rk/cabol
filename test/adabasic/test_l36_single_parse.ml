@@ -19,21 +19,41 @@ open OUnit2
 open Cabol_adabasic
 open Cabol_backend
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. *)
+let policy_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
+(* FAM-1 (lane 96): the flip is armed - a cardano-policy legacy source
+   retires on the Surface facade with the located ABAS-SURFACE-RETIRED
+   diagnostic naming the forward CONTRACT model. *)
 let test_legacy_cardano_policy_route _ =
-  (* A cardano-policy legacy source: the policy projection compiles it, so
-     the single parse must yield the same residual artifact. *)
   let src =
-    "PROGRAM Policy\nREQUIRE HAS_SIGNER \"aabb\"\nACCEPT\n"
+    Printf.sprintf "PROGRAM Policy\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
+      policy_hex
   in
   let out = Surface.parse_and_compile src in
   (match out.artifacts with
-   | Some _ -> ()
-   | None ->
-       assert_failure
-         ("cardano-policy legacy route lost artifacts: "
-         ^ String.concat "; "
-             (List.map Diagnostic.to_string out.diagnostics)))
-
+  | Some _ -> assert_failure ("cardano-policy legacy route must retire, got artifacts")
+  | None -> ());
+  (match out.diagnostics with
+  | { Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:"retirement is located at the head"
+        ~printer:string_of_int 1 loc.Diagnostic.line_start;
+      assert_bool
+        "retirement names the forward model"
+        (List.exists
+           (fun (d : Diagnostic.t) ->
+             let text = Diagnostic.to_string d in
+             let needle = "vesting_fc01.abas" in
+             let n = String.length needle in
+             let rec loop i =
+               i + n <= String.length text
+               && (String.sub text i n = needle || loop (i + 1))
+             in
+             loop 0)
+           out.diagnostics)
+  | _ -> assert_failure "cardano-policy legacy route carried no diagnostic")
 let test_legacy_host_fold_route _ =
   (* A plain host-fold legacy source: no policy legs, so the same parse
      feeds the [compile_program] fallback. *)

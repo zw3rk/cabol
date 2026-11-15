@@ -98,8 +98,13 @@ type measurement = {
 
 let parameter_error = "ABAS-A4G-FC03-PARAMETERS"
 let malformed_core = "ABAS-A4G-FC03-CORE"
-let canonical_envelope = "ABAS-A4G-FC03-ENVELOPE"
-let unsupported_validator = "ABAS-A4G-FC03-VALIDATOR"
+
+(* Lane 89 r3: the canonical-validator predicate lives in
+   [Basic_purpose_read] (shared with the LD-A2 factory-hint check);
+   these alias the single definitions. *)
+let canonical_envelope = Basic_purpose_read.fc03_canonical_envelope
+
+let unsupported_validator = Basic_purpose_read.fc03_unsupported_validator
 let backend_failure = "ABAS-A4G-FC03-BACKEND"
 let error_to_string = Syntax.error_to_string
 let ( let* ) = Result.bind
@@ -160,27 +165,7 @@ let exact_parameters validator =
     let* c = expected_parameter validator 2 "SignerC" in
     Ok [a; b; c]
 
-let exact_validator (contract : Core.contract) =
-  (* GEN-1: contract.name is not a compiler gate. MultisigThreshold remains
-     the example spelling; OtherContract with the same Authorize body must
-     compile. *)
-  if contract.type_declarations <> [] || contract.functions <> [] then
-    error_at contract.span canonical_envelope
-      "FC03 canonical envelope admits no TYPE or FUNCTION declarations"
-  else
-    match contract.validators with
-    | [validator]
-      when String.equal (key validator.name) "authorize" ->
-        if validator.purpose <> Some Core.Spending then
-          error_at validator.span unsupported_validator
-            "FC03 Authorize validator must have SPENDING purpose"
-        else Ok validator
-    | [validator] ->
-        error_at validator.span canonical_envelope
-          "FC03 validator must be exactly Authorize"
-    | _ ->
-        error_at contract.span canonical_envelope
-          "FC03 canonical envelope requires exactly one validator"
+let exact_validator = Basic_purpose_read.fc03_exact_validator
 
 let name_is (expression : Core.expr) (binding : Core.binding) =
   match expression.Core.node with
@@ -375,7 +360,7 @@ let compile_plan ?requested_optimization plan =
 let compile_source_with ~requested_optimization ~filename ~source ~signer_a ~signer_b ~signer_c =
   let span = fallback_span filename in
   safe span (fun () ->
-    let* contract = Basic_check.check_source ~filename source in
+    let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
     let* plan = checked_plan ~filename ~source contract
       { signer_a = Bytes.copy signer_a; signer_b = Bytes.copy signer_b;
         signer_c = Bytes.copy signer_c } in

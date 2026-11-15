@@ -2736,6 +2736,38 @@ and transform_stmt_body ctx stmt =
                          ~raw:raw_store arr_term idx_term src_term arr
                          (mk_value VUnit))
                 in
+                (* Lane 80: record the stored element's
+                   representation for the typed-FUNCTION-argument
+                   read. A literal index records the stored kind (the
+                   wrap constructor determines the held value: [bData]
+                   holds bytes, [iData] an integer); a verbatim Data
+                   store chains a proven source-element kind, else the
+                   held value is Data of unproven inner kind. A dynamic
+                   index may write any element, so it invalidates the
+                   whole array. *)
+                (match idx with
+                 | OpInteger n ->
+                     let stored_elem_repr =
+                       if raw_store then
+                         (match src.node with
+                          | OpArrayAccess (arr2, [OpInteger m]) -> (
+                              match
+                                Transform_context.lane76_lookup_elem_repr
+                                  ctx arr2 m
+                              with
+                              | Transform_context.Lane76_bytes
+                              | Transform_context.Lane76_int as r -> r
+                              | _ -> Transform_context.Lane76_data)
+                          | _ -> Transform_context.Lane76_data)
+                       else if wrap_data = PBData then
+                         Transform_context.Lane76_bytes
+                       else Transform_context.Lane76_int
+                     in
+                     Transform_context.lane76_record_elem_repr ctx arr n
+                       stored_elem_repr
+                 | _ ->
+                     Transform_context.lane76_invalidate_array_elems ctx
+                       arr);
                 Transform_expr.check_move_literal_width ctx src dest;
                 t
             | _ ->
@@ -2842,6 +2874,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      sum, so a literal index records Int; a dynamic
+                      index may write any element, so it invalidates the
+                      whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index arr_term n (TVar sum) arr
@@ -2949,6 +2992,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      difference, so a literal index records Int; a
+                      dynamic index may write any element, so it
+                      invalidates the whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index arr_term n (TVar diff) arr
@@ -7241,9 +7295,19 @@ and transform_call_stmt ctx call =
       else Transform_expr.refuse_operand_element ctx op)
     call.using_params;
   let dispatch_table = [
-    (* Cryptographic hashes (1 arg). *)
+    (* Cryptographic hashes (1 arg). LD-C4: static CALLs use canonical
+       spellings only — "blake2b" is refused for static CALLs by the
+       alias check below (and the checker above). The retired "blake2b"
+       row below stays at its BASE position (between "sha3_256" and
+       "blake2b_256", byte-identical to BASE, including the builder
+       label) so runtime-valued dynamic targets dispatch exactly as on
+       BASE instead of faulting. *)
     ("sha256",            unary_primop PSha256       "sha256");
     ("sha3_256",          unary_primop PSha3_256     "sha3_256");
+    (* LD-C4 B2 (r3 revision of R1): retired alias row at its BASE
+       position — a genuinely runtime-valued target holding "blake2b"
+       dispatches to the canonical builder with BASE-identical UPLC
+       (row order and binder names) at every level. *)
     ("blake2b",           unary_primop PBlake2b_256  "blake2b");
     ("blake2b_256",       unary_primop PBlake2b_256  "blake2b_256");
     ("blake2b_224",       unary_primop PBlake2b_224  "blake2b_224");
@@ -7411,14 +7475,32 @@ and transform_call_stmt ctx call =
     ("choose-unit",       choose_unit_call);
     ("mk-nil-pair-data",  mk_nil_pair_data_call);
   ] in
+  (* LD-C4 B2 (r3 revision of R1): the retired "blake2b" row lives at
+     its BASE position inside [dispatch_table] above, so the dynamic
+     chain below is order- and binder-identical to BASE. The static
+     [CallLiteral] path never reaches it: [call_alias_target] refuses
+     the alias spelling before [resolve_name]. *)
+  (* LD-C4 (user decision 2026-11-13): CALL strings are exact values
+     — the table holds the one canonical spelling per builtin plus the
+     retired "blake2b" row at its BASE position for dynamic targets.
+     [resolve_name] lowercases only so the alias check below can name
+     the canonical spelling for letter-case variants; every accepted
+     name matches its key exactly. *)
   let resolve_name name =
     let lower = String.lowercase_ascii name in
     List.assoc_opt lower dispatch_table
   in
   match call.call_target with
-  | CallLiteral name ->
-      (match resolve_name name with
-       | Some builder -> builder ctx call
+  | CallLiteral name -> (
+      match Cabol_validation.Type_checker.call_alias_target name with
+      | Some canonical ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "CALL \"%s\" is not the canonical spelling; use CALL \"%s\""
+               name canonical)
+      | None -> (
+          match resolve_name name with
+          | Some builder -> builder ctx call
        | None -> (
            (* D-S (gap-closure 2026-10-03): the datum-schema product
               family rides the CALL surface. A "datum-schema-<module>"
@@ -7452,15 +7534,18 @@ and transform_call_stmt ctx call =
                     typed, located error instead of a runtime TError artifact. *)
                  Error.raise_located !Utils.current_stmt_loc
                    (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
-                      name)))
+                      name))))
   | CallIdentifier id ->
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
          implementation, falling through to TError for unknown names.
-         CBL-62 (checked by default): the target is one bytestring
-         value — an unsubscripted table field reads a list where one
-         value is expected. *)
+         The chain covers the canonical table plus the retired "blake2b"
+         row at its BASE position (LD-C4 B2): a genuinely runtime-valued
+         target holding a retired spelling dispatches to the canonical
+         builtin instead of faulting. CBL-62 (checked by default): the target is one
+         bytestring value — an unsubscripted table field reads a list
+         where one value is expected. *)
       (* CBL-62 decided from the kind the term call returns. *)
       let id_term, id_kind = Transform_expr.transform_identifier ctx id in
       Transform_expr.refuse_returned_kind ctx
@@ -8659,6 +8744,11 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          is a single shared value, so its cell would otherwise leak a
          previous program's helper into this one. *)
       string_digits_use = ref None;
+      (* Lane 95: a fresh datum-presence-probe cell per compilation,
+         exactly as [string_digits_use] above. [empty_context] is a
+         singleton, so without this a previous program's probe would
+         leak into the next program compiled in the same process. *)
+      datum_presence_probed = ref false;
       (* Lane 76 r8 (rule 5): a fresh reaching-representation cell per
          compilation, exactly as [string_digits_use] above.
          [empty_context] is a singleton, so without this a
@@ -9164,7 +9254,8 @@ let transform_procedure ctx proc_div =
       in
       let lane76_guard_para lower =
         let saved = Transform_context.lane76_snapshot_repr ctx in
-        List.iter (Transform_context.lane76_invalidate_repr ctx)
+        List.iter
+          (Transform_context.lane76_invalidate_name_for_writes ctx)
           lane76_para_drop;
         let result = lower () in
         Transform_context.lane76_restore_repr ctx saved;
@@ -9417,7 +9508,8 @@ let transform_procedure ctx proc_div =
                      argument values, which vary by call site — a
                      shared chunk binds no site's representation. *)
                   List.iter
-                    (Transform_context.lane76_invalidate_repr ctx)
+                    (Transform_context.lane76_invalidate_name_for_writes
+                       ctx)
                     spec.overrides;
                   let body =
                     transform_stmts_with_tail ~cps_tail:kapp
@@ -10189,6 +10281,117 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       ~fields_var ~omitted_flags:ctx.omitted_flags positioned_children body
   in
 
+  (* Lane 95 (user decision 2026-11-13: "ignorers accept, readers
+     reject"): whether this SPENDING body reads the datum. The test
+     runs on the exact term the spending arm below wraps — the arm's
+     [body] argument, which already contains every post-lowering
+     wrapper ([wrap_reference_input_lookups] filter operands lifted
+     with [Transform_expr.lift_operand_to_data], then
+     [wrap_txinfo_field_caches]) — never on the raw lowering output:
+     a datum item used as a reference-input filter operand
+     (WITH DATUM-FIELD n EQUAL TO <datum item>, comparisons,
+     CONSTR-TAG checks, CONTAINING ASSET functions) is free only in
+     the wrapped term, and testing the raw body would class such a
+     program an ignorer and leave the datum unbound ([BE-CPS-WF]
+     failure, lane 95 r2 B1). The datum variable is free in the
+     wrapped body iff some path — any statement, including PERFORMed
+     paragraphs and filter operands — references a datum LINKAGE item,
+     its children, or a FUNCTION read of the spending datum; a
+     FILLER-only datum group binds nothing, so it never counts. A
+     datum-root presence probe ([ctx.datum_presence_probed], set by
+     [transform_omitted_probe]) counts too: its constant NOT-omitted
+     answer is only truthful while the preamble guarantees presence.
+     A body that names the script-info root ([si_var] free in the
+     wrapped term — only reachable through an explicit SCRIPT-INFO
+     reference or an OF SCRIPT-INFO qualification, since the preamble
+     is the sole binder of [si_var]) is also a reader: the datum is
+     field 1 of ScriptInfo, so such a body can observe the Maybe
+     itself (lane 95 r2 N1; e.g. D-AMOUNT OF FIELD-DATUM OF
+     SCRIPT-INFO, or a MOVE of SCRIPT-INFO matched against Constr 1).
+     This is conservative: a body that only touches field 0 (the
+     TxOutRef) through the root is classed a reader too, fail-closed.
+     No fresh names are allocated here, so the reader path below keeps
+     its historical numbering bit-for-bit. *)
+  let spending_body_reads_datum_of wrapped =
+    let free = Optimize.free_vars_cps wrapped in
+    Optimize.SSet.mem datum_var free
+    || Optimize.SSet.mem si_var free
+    || !(ctx.datum_presence_probed)
+  in
+  (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING
+     program. List-case-first (lane 95 r2 N2): the fields list
+     decides the arm, the tag is compared inside each arm, and the
+     Just tail is proven empty with one null test instead of a second
+     full arity walk — one fields projection instead of two, one fewer
+     null test than the tag-first shape. Any other Data kind, tag, or
+     arity rejects exactly as the reader's Just check — same [`User]
+     D2/policy gating (kind probe, tag compares) and the same error
+     texts: empty fields with a non-Nothing tag is the tag error; a
+     singleton with a non-Just tag names the Nothing-arity rule (the
+     value is neither a valid Just nor a valid Nothing, as before);
+     a longer tail names the Just-arity rule. The dispatch validates
+     to a unit value and the body runs after it in a plain [TLet]
+     tail position — never under a join continuation. A [TLetCont]
+     join (lane 95 r2 shape) is body-once in CPS and codegen, but its
+     UPLC lambda sits in argument position of the binding redex, so
+     the post-factor sharing walk ([src/uplc/share_post_factor.ml])
+     must cross an argument-position lambda ([X] step) to reach any
+     occurrence under the body and refuses every group there
+     ([escape-lam]): programs with large shareable repeats lose the
+     whole postshare shrink (lane 95 r3 B1: vaa_consumer 1947 -> 5036
+     flat bytes at default, 31 vs 15 verifyEd25519 sites, while CPS
+     node counts and pre-UPLC-opt bytes are identical modulo the
+     dispatch). The [TLet]-unit shape keeps the body in pure
+     straight-line tail position exactly like the reader path, so the
+     walk — and every downstream sharing pass — sees the same term it
+     shares on the reader path. The unit binding is unused but never
+     dropped: its right-hand side provably may fail (the [TError]
+     leaves), so the CPS shrinker (rule 2D: [cps_may_fail]) and the
+     UPLC dead-binding elimination ([contains_error]/totality) both
+     keep it, and the probe matrix pins every malformed Maybe shape
+     still rejecting. *)
+  let validate_maybe_datum_ignored ~data_var ~pair_var ~tag_var ~fields_var
+      ~tag_error ~body =
+    let d2 = Cabol_common.Check_policy.d2_on policy in
+    let check_kind = fault_on || d2 in
+    let ignore_unit = fresh_var "v3_maybe_ignore_unit" in
+    let fields_empty = fresh_var "v3_maybe_fields_empty" in
+    let tail_var = fresh_var "v3_maybe_fields_tail" in
+    let tail_empty = fresh_var "v3_maybe_tail_empty" in
+    let tag_is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
+    let tag_is_just = fresh_var "v3_shape_maybe_tag_equal" in
+    let accept = mk_value VUnit in
+    let dispatch =
+      bind_primop PSndPair [TVar pair_var] fields_var
+        (bind_primop PNullList [TVar fields_var] fields_empty
+           (TIf (TVar fields_empty,
+              bind_primop PEq
+                [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)]
+                tag_is_nothing
+                (TIf (TVar tag_is_nothing, accept,
+                   TError tag_error)),
+              bind_primop PTailList [TVar fields_var] tail_var
+                (bind_primop PNullList [TVar tail_var] tail_empty
+                   (TIf (TVar tail_empty,
+                      bind_primop PEq
+                        [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
+                        tag_is_just
+                        (TIf (TVar tag_is_just, accept,
+                           TError
+                             "S-02A: invalid Spending Nothing arity")),
+                      TError "S-02A: invalid Spending Just arity"))))))
+    in
+    let opened =
+      if check_kind then
+        H.require_kind ~policy ~kind:H.KConstr ~reject:tag_error data_var (
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch))
+      else
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch)
+    in
+    TLet (ignore_unit, opened, body)
+  in
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields.
      The CURRENT-* names stay as aliases. Declared-children bindings
@@ -10197,9 +10400,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   let with_scriptinfo body =
     match lowering with
     | Spending ->
-      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
-         canonical preamble requires Just and deliberately keeps Nothing
-         unsupported in this slice. *)
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  Lane
+         95 (user decision 2026-11-13): a program that never reads its
+         datum accepts both Just and Nothing (Nothing is a legitimate
+         ledger shape, CIP-69); a program that reads a datum field
+         still requires Just, fail-closed with the named check. The
+         tagged M4 walker path is unchanged. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_si_pair"
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
@@ -10217,7 +10423,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
-           else
+           else if Cabol_common.Check_policy.datumnone_disabled_by_env ()
+                   || spending_body_reads_datum_of body then
              validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
@@ -10225,7 +10432,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~body:(bind_fields ~ledger:false ~family:`Payload
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
-                 ~reject:"S-02A: invalid Spending Just arity" body))))
+                 ~reject:"S-02A: invalid Spending Just arity" body)
+           else
+             validate_maybe_datum_ignored ~data_var:"v3_maybeDatum"
+               ~pair_var:"v3_md_pair" ~tag_var:"v3_md_tag"
+               ~fields_var:"v3_md_fields"
+               ~tag_error:"S-02A: Spending datum is not Just" ~body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check its required bytestring payload before binding

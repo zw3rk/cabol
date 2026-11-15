@@ -222,7 +222,8 @@ let gate_written_purpose prog cps =
                      "pascard: the ScriptContext purpose does not match the \
                       declared %s gate"
                      (Cabol_kernel.Script_context.purpose_to_string declared))
-                ~purpose ~payload:true ~body:cps.Cabol_cps.Cps_ast.body;
+                ~purpose ~payload:true ~spent_ref:None
+                  ~body:cps.Cabol_cps.Cps_ast.body;
           })
   | Some _, None | None, _ -> cps
 

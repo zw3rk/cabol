@@ -803,7 +803,7 @@ let test_whole_serialise _ =
       ~ws:[ "01 B PIC X." ]
       ~body:
         [ "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF." ]
   in
   let uplc = compile_source ~label:"cbl62-serial" ~source Opt.O1 in
   check_accept ~label:"cbl62-serial" ~uplc ~arg:whole_list_datum_arg
@@ -864,7 +864,7 @@ let test_whole_serialise_ws _ =
       ~linkage:linkage_unused
       ~body:
         [ "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF." ]
   in
   let uplc = compile_source ~label:"cbl62-serialws" ~source Opt.O1 in
   check_accept ~label:"cbl62-serialws" ~uplc ~arg:unused_datum_arg

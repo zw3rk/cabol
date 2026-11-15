@@ -22,6 +22,7 @@ let validity_starts_at_or_after_function_collision = "ABAS-E2240"
 let output_paid_to_arity = "ABAS-A4G-E-INTRINSIC-ARITY"
 let output_paid_to_output_type = "ABAS-A4G-E-OUTPUT-TYPE"
 let output_paid_to_beneficiary_type = "ABAS-A4G-E-BENEFICIARY-TYPE"
+let output_paid_to_minimum_range = "ABAS-A4G-E-MINIMUM-RANGE"
 let transaction_signed_by_arity = "ABAS-A4G-E-SIGNER-ARITY"
 let transaction_signed_by_type = "ABAS-A4G-E-SIGNER-TYPE"
 let transaction_validity_arity = "ABAS-A4G-E-VALIDITY-ARITY"
@@ -100,6 +101,12 @@ let output_paid_any_asset_own_script_arity = "ABAS-E2275"
    continue the ABAS-E2xxx register (next free after V-A's E2261). *)
 let validity_end_fence_operator = "ABAS-E2276"
 let validity_end_bound_type = "ABAS-E2277"
+
+(* Lane l89 FAM-2: the key-hash literal discipline. ABAS-E2315.. are the
+   next free codes in the register (checked against src/adabasic before
+   assignment; E2313..E2314 are the M1 reservation). *)
+let payment_keyhash_constructor = "ABAS-E2315"
+let plain_string_key_slot = "ABAS-E2316"
 
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
    the next free codes in the register (checked against src/adabasic before
@@ -511,18 +518,21 @@ let is_signer_list_type = function
   | Core.List (_, Core.PaymentKeyHash, _) -> true
   | _ -> false
 
-(* 2026-08-22 adversarial review item 4 (FC01 source values): decode a
-   56-hex string literal into its 28 PaymentKeyHash bytes, so a canonical
-   source can STATE the beneficiary instead of only naming a parameter.
+(* FAM-2 (lane 89): decode a 56-hex string literal into its 28
+   PaymentKeyHash bytes. Constructor-only: the PaymentKeyHash("...")
+   constructor is the one key-hash slot that takes a string, so only it
+   calls this decoder (with the constructor code). Every other key-hash
+   slot refuses a plain string first (see [refuse_plain_string_key]).
    Reuses the shared line-DSL decoder (same 56-hex rule as the CLI route). *)
-let keyhash_literal (source : Syntax_ast.expr) =
+let keyhash_literal ?(code = signer_present_signer_type)
+    (source : Syntax_ast.expr) =
   match source.node with
   | String hex when String.length hex <> 56 ->
       Some
-        (error_at source.span signer_present_signer_type
+        (error_at source.span code
            (Printf.sprintf
-              "a PaymentKeyHash literal is a quoted string of exactly 56 \
-               hexadecimal characters (28 bytes); %d characters given"
+              "PaymentKeyHash(\"...\") takes exactly 56 hexadecimal \
+               characters (28 bytes); %d characters given"
               (String.length hex)))
   | String hex -> (
       match Cabol_backend.Residual_line_dsl.decode_hex hex with
@@ -533,9 +543,28 @@ let keyhash_literal (source : Syntax_ast.expr) =
                  span = source.span })
       | _ ->
           Some
-            (error_at source.span signer_present_signer_type
-               "a PaymentKeyHash literal must contain only hexadecimal \
+            (error_at source.span code
+               "PaymentKeyHash(\"...\") must contain only hexadecimal \
                 characters"))
+  | _ -> None
+
+(* FAM-2 (lane 89): a plain string is not a key. Key-hash slots take
+   PaymentKeyHash("...") or a declared key of type PaymentKeyHash; a
+   quoted string in any other key-hash slot is a located refusal naming
+   both spellings. Any non-string falls through to the normal check path
+   (declared keys of type PaymentKeyHash still validate). *)
+let refuse_plain_string_key ~intrinsic (source : Syntax_ast.expr) =
+  match source.node with
+  | String _ ->
+      Some
+        { code = plain_string_key_slot;
+          message =
+            Printf.sprintf
+              "%s expects a key hash: write PaymentKeyHash(\"<56 hex>\") \
+               with 56 hexadecimal characters (28 bytes), or name a \
+               declared key of type PaymentKeyHash — a plain string is \
+               not a key" intrinsic;
+          span = source.span }
   | _ -> None
 
 (* Quoted ByteString payload: the characters themselves, not hex. Used for
@@ -602,11 +631,8 @@ let check_signer_present (check : check_expr) (source : Syntax_ast.expr)
            error_at signers_source.span signer_present_list_type
              "SIGNER_PRESENT first argument must be a declared LIST OF PaymentKeyHash"
        | Ok signers ->
-           (match keyhash_literal signer_source with
-            | Some (Ok keyhash) -> Ok
-                { Core.node = Core.Signer_present { signers; signer = keyhash };
-                  typ = Core.Boolean; span = source.span }
-            | Some (Error error) -> Error error
+           (match refuse_plain_string_key ~intrinsic:"SIGNER_PRESENT" signer_source with
+            | Some error -> Error error
             | None -> (
                 match check signer_source with
                 | Error error -> Error error
@@ -665,16 +691,16 @@ let check_validity_starts_at_or_after (check : check_expr)
    literals. Today's sanctioned Ctx projections expose no value surface, and
    house law (ABA-16/FAM-2) leaves constant-literal spellings open, so
    policy/name must be ByteString datum-field reads — no literal spelling is
-   invented here. Beneficiary follows the SIGNER_PRESENT precedent (a 56-hex
-   string literal decodes at the PaymentKeyHash position); bounds follow the
+   invented here. Beneficiary follows the SIGNER_PRESENT precedent (a
+   PaymentKeyHash("56-hex") constructor decodes at the PaymentKeyHash
+   position); bounds follow the
    VALIDITY deadline precedent (an integer literal is a PosixTime/Integer at
    its operand position). Wrong types reject with located diagnostics. *)
 
 let check_beneficiary_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
-  match keyhash_literal source with
-  | Some (Ok keyhash) -> Ok keyhash
-  | Some (Error error) -> Error error
+  match refuse_plain_string_key ~intrinsic source with
+  | Some error -> Error error
   | None -> (
       match check source with
       | Error error -> Error error
@@ -889,9 +915,10 @@ let check_output_paid_any_asset (check : check_expr)
    field type is declared by the builtin variant (int-at-least reads an
    Integer field; bytes-equal reads a byte-typed field).
    Operand law, following the lane V-A precedent:
-   - Party follows the beneficiary precedent (a 56-hex string literal decodes
-     at the PaymentKeyHash position; otherwise a PaymentKeyHash expression —
-     on this surface, a decoded own-datum field read).
+   - Party follows the beneficiary precedent (a PaymentKeyHash("56-hex")
+     constructor decodes at the PaymentKeyHash position; otherwise a
+     PaymentKeyHash expression — on this surface, a decoded own-datum
+     field read).
    - Tag/Arity/Field are non-negative integer literals (Field < Arity is
      enforced here — a statically-out-of-range field read is a located
      compile error, never a runtime surprise).
@@ -1129,8 +1156,8 @@ let check_output_paid_any_asset_own_script (check : check_expr)
    payload, read from the transaction context only (FAM-2). The equality and
    key-probe operands are typed datum field reads: a Credential datum field
    for REWARD_CREDENTIAL_EQ (lane I-A's credential law), a PaymentKeyHash
-   datum field or 56-hex literal for REWARD_PAYS_TO_KEY (the V-A beneficiary
-   law). The withdrawals probes carry the value predicates' bound law
+   datum field or PaymentKeyHash("56-hex") constructor for REWARD_PAYS_TO_KEY
+   (the V-A beneficiary law). The withdrawals probes carry the value predicates' bound law
    (non-negative literal, Integer datum field with the runtime guard). The
    forms are purpose-agnostic at check (typed correctly they check); they
    lower only in the rewarding route, and any other route refuses them with
@@ -1173,7 +1200,7 @@ let check_reward_pays_to_key (check : check_expr)
       error_at source.span reward_pays_to_key_arity
         (Printf.sprintf
            "%s expects exactly 1 argument (a PaymentKeyHash datum field or a \
-            56-hex keyhash literal), got %d"
+            PaymentKeyHash(\"56-hex\") constructor), got %d"
            intrinsic (List.length arguments))
 
 let check_reward_withdrawn_present (_check : check_expr)
@@ -1470,12 +1497,8 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
        HAS_SIGNER name remains scanner sugar for the same walk. *)
     match arguments with
     | [ signer_source ] ->
-        (match keyhash_literal signer_source with
-         | Some (Ok keyhash) ->
-             Ok
-               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
-                  typ = Core.Boolean; span = source.span } : Core.expr)
-         | Some (Error error) -> Error error
+        (match refuse_plain_string_key ~intrinsic:"HAS_SIGNER" signer_source with
+         | Some error -> Error error
          | None -> (
              match check signer_source with
              | Error error -> Error error
@@ -1513,12 +1536,8 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
   else if is_transaction_signed_by callee then
     match arguments with
     | [ signer_source ] ->
-        (match keyhash_literal signer_source with
-         | Some (Ok keyhash) ->
-             Ok
-               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
-                  typ = Core.Boolean; span = source.span } : Core.expr)
-         | Some (Error error) -> Error error
+        (match refuse_plain_string_key ~intrinsic:"TRANSACTION_SIGNED_BY" signer_source with
+         | Some error -> Error error
          | None -> (
              match check signer_source with
              | Error error -> Error error
@@ -1601,12 +1620,35 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
              then
                error_at minimum_source.span output_paid_to_arity
                  "VALUE_PAID_TO_AT_LEAST minimum must be Lovelace or Integer"
-             else
-               Ok
-                 ({ Core.node =
-                      Core.Value_paid_to_at_least
-                        { beneficiary; minimum };
-                    typ = Core.Boolean; span = source.span } : Core.expr))
+             else (
+               let literal =
+                 match minimum.Core.node with
+                 | Core.Int value -> Some value
+                 | Core.Unary
+                     (Core.Negate, { Core.node = Core.Int value; _ }) ->
+                     Some (Z.neg value)
+                 | Core.Unary
+                     (Core.Positive, { Core.node = Core.Int value; _ }) ->
+                     Some value
+                 | _ -> None
+               in
+               match literal with
+               | Some value
+                 when Z.sign value < 0 || not (Z.fits_int value) ->
+                   (* A negative literal minimum is trivially true and a
+                      literal outside the host integer range cannot lower:
+                      refuse both here so check never passes a program
+                      compile refuses (R3-N3). Non-literal minimums keep
+                      the runtime non-negative guard. *)
+                   error_at minimum_source.span output_paid_to_minimum_range
+                     "VALUE_PAID_TO_AT_LEAST minimum literal must be \
+                      non-negative and fit the host integer range"
+               | _ ->
+                   Ok
+                     ({ Core.node =
+                          Core.Value_paid_to_at_least
+                            { beneficiary; minimum };
+                        typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span output_paid_to_arity
           "VALUE_PAID_TO_AT_LEAST expects exactly 2 arguments"

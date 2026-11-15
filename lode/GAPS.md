@@ -1,3 +1,119 @@
+## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
+
+- **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic
+  review-r1 N1):** the paid-sum folds summed DISTINCT outputs: two
+  beneficiary outputs paying the same amount counted once, so equal-amount
+  rows wrongly rejected although the paid sum met the minimum (AdaBasic
+  FC05 claim `[20,20]`, `[25,25]`, `[10,10,10,10]`, `[13,13,14]`,
+  `[20,20,1]`, `[25,other 7,25]` vs minimum 40 — "Encountered error
+  term"; distinct-amount rows accepted). Root cause: a seen-list +
+  `PEqualsData` dedup over serialized TxOut Data (or asset outputs)
+  threaded through the fold, documented as "Set semantics".
+- **FIXED in lane 97 (branch `family/paid-sum-equal-20261114`):** every
+  matching output counts (one row per list element), including
+  byte-identical outputs — the ledger's outputs form a list, not a set,
+  and the family SPECs state the threshold over the paid total while
+  silent on byte-identity (user decision 2026-11-14: "every output
+  counts"; byte-identical outputs are distinct rows, identity includes
+  the output index; `[20,20]` sums to 40). Fixed in `src/backend/residual_sc_fragment.ml`
+  (shared `bounded_value_paid_to_at_least` core: AdaBasic claim/port,
+  Karda claim/port/FC01-live/FamilyPolicy, PasCard family claim, CardaLog
+  family claim/dispatch/shared sum), `src/backend/residual_sc_pred.ml`
+  (W6-003 walk), `src/pascard/value_predicates.ml` (`output_sum_leg` for
+  V2 `AssetPaidToAtLeast`), and the `src/kernel/sc_predicates.ml`
+  `value_paid_to` reference oracle. Equal-amount matrices now accept on
+  every route (bare/contract, O3/O1); no fee rise on programs whose BASE
+  verdict was already correct (defect-path artifacts shrink; e.g. v2 FC05
+  Claim CPU 16,453,637 -> 15,835,599). Evidence: lane report
+  `T/muse/l97-paidsum/report.md` and probes under `T/l97-paidsum/r1/`.
+- **OPEN (lane 94 owns, do not fix here):**
+  `src/cardalog/locked_fold.ml` `cons_value` dedups by integer VALUE
+  (broader than the byte-identity dedup above): a locked-module sum over
+  `tx_output` rejects `[20,20]` even with different serializations.
+  Probe `T/l97-paidsum/r1/matrix_lockedmod.py` + `locked_mod.clog`
+  demonstrates it; relayed to lane 94 (branch
+  `family/cardalog-count-20261114`, ruling: sum over distinct bindings,
+  direct tx_output rows by row identity).
+- **FIXED in lane 97 r2 (same branch):** the CardaLog reference model
+  (`src/cardalog/cardano_relations.ml` `materialize_typed`) admitted one
+  row per DISTINCT output tuple and the shipped `cardalog plan` JSON /
+  `explain` text claimed parity with the on-chain walk on that basis —
+  false after the r1 fix (model rejected, chain accepted `[3,3]` vs 5).
+  The `tx_output` tables (shared with the `tx_output_lovelace` view of
+  the same ledger outputs) now admit one row per fixture occurrence —
+  rows distinct by output index — so the model sums every output exactly
+  like the residual walk; status stays `Supported` with a truthful
+  reason. Other fixture tables keep Set materialization (declared
+  multiplicity stays Set everywhere).
+- **DISCLOSED (kept, not a defect on ledger contexts):** PasCard V2
+  `SpendsAssetAtLeast` (`input_sum_leg` in
+  `src/pascard/value_predicates.ml`) still dedups byte-identical
+  `TxInInfo` via a serialized seen-list. Two inputs sharing one
+  `TxOutRef` are not a valid ledger transaction, so the dedup is dead on
+  reachable contexts (verdicts identical); removing it would re-emit
+  every `SpendsAssetAtLeast` program's UPLC bytes (fingerprints, fees),
+  so it stays as dead code rather than churn. Outside the "every output"
+  decision's wording (inputs, not outputs).
+
+## 2026-11-14 CABOL datum role sharp edges (lane 95 r2 N3)
+
+- **OPEN (pre-existing, not introduced by lane 95).**
+  `Linkage_role.payload_name` resolves the datum role of an untagged
+  script-info group positionally (one named child is the payload; two
+  named children are leading Constr field then payload). Two sharp
+  edges, confirmed by reviewer probes on BASE and HEAD alike:
+  (a) a REDEFINES alias counted as a child — FIXED in lane 95 r2
+  (aliases occupy no position and are now skipped, so a datum group
+  followed by its own REDEFINES alias resolves to the base group;
+  pinned by `test_v3_preamble_spending_redefines_datum` — reads
+  through the base group then take the real datum (well-formed Just
+  accepts), while reads through the alias keep generic REDEFINES
+  storage semantics (alias picture over base storage), so a base
+  group and an alias whose pictures disagree (e.g. 1-field Constr
+  group vs bare int) read different Data shapes: no tracked corpus
+  source declares either shape, and the reviewer probes cover both);
+  (b) a datum group declared before a named SPENDING-REF
+  (`rd-datum-first`): positionally the declaration reads as
+  leading-field-then-payload, so the TxOutRef bytes are bound as the
+  datum (always-fault on Just; on HEAD the reader path rejects
+  Nothing named). Names are arbitrary — no checkable rule
+  distinguishes intent here — so the compiler follows the contract
+  and this shape stays a user error, not a silent rebind. Refusing
+  it at compile time would need name-based heuristics (larger than
+  the helper, fragile, and a new rejection of BASE-compiling
+  programs); no tracked corpus source declares either shape
+  (surveyed all 696), so nothing in the corpus depends on them.
+  `T/l95-datumnone/review-r1/probes/rd-redef-root-base.cabol`,
+  `rd-datum-first.cabol`.
+
+## 2026-11-14 CABOL datum-less spends — slice limitation closed (lane 95)
+
+- **RESOLVED (lane 95, commit `3678856c9`; user decision 2026-11-13
+  "ignorers accept, readers reject").** `generate_v3_preamble`'s
+  Spending arm ran `validate_constr` over the V3 `Maybe Datum`
+  against `Just` for every SPENDING program whose LINKAGE
+  script-info group is untagged — added in `bd5981404` as a slice
+  limitation ("keeps Nothing unsupported in this slice"), pinned by
+  `test/test_v3_preamble.ml` "Nothing datum" `assert_reject` — so a
+  datum-ignoring program (CABOL range fixture,
+  `test/contracts/blaster_range_accepts_theorem_test.cabol`; CABOL
+  FC00 port with `SPEND-DATUM FILLER`) rejected a ledger-valid
+  datum-less spend (`SpendingScript TxOutRef (Maybe Datum)`,
+  `Constr 1 []`, CIP-69) that PasCard, AdaBasic, Karda, and CardaLog
+  all accept. Now: an untagged SPENDING program that never reads its
+  datum (no datum LINKAGE reference in the lowered body on any path,
+  no datum-root presence probe; a FILLER-only datum group is not a
+  read) accepts both Just and Nothing, while a program that reads a
+  datum field still rejects Nothing fail-closed with the named check
+  (`S-02A: Spending datum is not Just` kept). Malformed Maybe shapes
+  still reject with the named `S-02A` checks at every level; the
+  tagged M4 walker path is unchanged. Pinned by the converted
+  "Nothing datum" `assert_accept` plus a reader twin that keeps
+  `assert_reject`, both at default and `-O1`.
+- Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
+  ignorers accept) and the lane 93 survey
+  (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
@@ -419,20 +535,53 @@ diagnostics.
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
-  rows; breaking.
+  rows; breaking. AdaBasic lane l96 (2026-11-14): retirement ARMED at
+  parity — `Residual_sc_surface.retirement_enabled` is an immutable
+  constant `true` (src/adabasic/residual_sc_surface.ml:40), so
+  `ABAS-SURFACE-RETIRED` fires, located, on every older route (CLI, both
+  installed facades, legs). Item-1 parity audit
+  (`T/l96-adabasic/parity-table.md`): 25 of 221 tracked files reach an
+  older route, each with a forward twin and agreeing verdicts/fees; the
+  one twin-less shape (paid-only legs with a constant key) is
+  STOP-reported as a language decision. Other languages pending, so the
+  row stays open.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
-- **LD-C1** — column cliff: statement-anchored level/comment recognition +
-  loud diagnostic on fixed-form reading failure. Rationale: behavioral
-  lexer change; the naive removal was REFINE-flagged (grammar ambiguity) —
-  needs a designed proposal and sign-off.
+  AdaBasic lane l89 done (`aa5126ca9`, `e7704342a`, `215ff25bb`: key slots
+  take `PaymentKeyHash("56-hex")` or a declared key constant; plain
+  string/name refused ABAS-E2315/E2316; 4 tracked `.abas` + 23 test files
+  rewritten; verdicts+fees agree BASE-vs-HEAD). Other languages pending,
+  so the row stays open.
+- **LD-C1** — IMPLEMENTED (user decision 2026-11-13, lane 92): a `*`
+  comment line inside an unfinished statement is a located PARSE-044
+  refusal (`'*' starts a comment inside an unfinished statement; use *>`
+  ...). Unfinished = the controller ruling's two parser states: (i) the
+  previous significant token is an operator or `=`/`(` that needs an
+  operand, or (ii) the line could continue an arithmetic/relational
+  expression (COMPUTE right-hand side; IF/ELSIF/WHEN incl. EVALUATE and
+  SEARCH, PERFORM UNTIL, ASSERT conditions); it fires whatever the line's
+  text is. `*>` is the escape hatch; well-formed programs byte-identical
+  (USAGE.md "A `*` comment inside an unfinished statement"). Regression:
+  test/reg_LDC1_star_comment.ml. Rationale: behavioral lexer change.
 - **LD-C2** — retire `SET id TO operand`; keep `SET id TO TRUE/FALSE` as
   the sole 88-level writer. Rationale: breaking grammar change.
 - **LD-C3** — bind LINKAGE roles by recognized names with position fallback
   that must diagnose. Rationale: behavioral binding-contract change.
-- **LD-C4** — one canonical spelling per builtin; refuse alias spellings.
-  Rationale: behavioral (breaks sources using aliases).
+- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92; r2
+  revision): one canonical spelling per builtin FUNCTION/CALL name
+  (84 canonical FUNCTION keys, 39-entry alias map; 108 canonical CALL
+  names); alias spellings are refused with a located TYPE009 naming
+  the canonical (checker + lowering; builtin names case-sensitive;
+  Midnight intrinsics exempt). A dynamic CALL target with a
+  statically-known VALUE literal that is never written is checked like
+  a literal CALL; genuinely runtime-valued targets dispatch through
+  retired-alias rows mapped to the canonical builtin (no fault).
+  Tracked sources rewritten to canonical with byte-identical UPLC,
+  except CU-020 and CU-043 which are alpha-equivalent only at `-O1`
+  (binder renaming only; same evaluated values).
+  Regression: test/reg_LDC4_canonical_spellings.ml. Rationale: behavioral
+  (breaks sources using aliases).
 - **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.
   Rationale: turns a documented no-op into a refusal — behavioral.
 - **LD-C7** — `cabol preprocess` COPYBOOK resolution against the contract's
@@ -451,10 +600,34 @@ diagnostics.
   Rationale: breaking (FAM-2 prerequisite).
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
+  DONE (AdaBasic lane l89, `6fa7cf3b9`): `Basic_purpose_read.refuse_unlowered`
+  refuses unlowerable bodies at check time with the construct's span
+  (ABAS-E2401); ABAS-CTX-CORE refusals keep compile time with real positions.
+  Gap matrix 104 cells / 5 intended SPC CTX-CORE gaps; full
+  `test/adabasic` green (94 suites).
 - **LD-A3** — port narrowing's ideas into canonical; retire the third
   surface. Rationale: breaking (FAM-1 dependent).
+  AdaBasic lane l89 (retirement + rewrites `52b85623`–`775d6dbb3`):
+  narrowing/record `PLUTUS V3` surfaces carry the located
+  `ABAS-SURFACE-RETIRED` diagnostic on every route, but retirement is
+  GATED OFF pending forward parity (FAM-1 parity rule): the gate
+  (`Residual_sc_surface.retirement_enabled`, off) means no retirement
+  diagnostic fires and older routes compile as on main. 6 tracked `.abas`
+  rewritten to the forward CONTRACT surface with verdict parity
+  (stricter-by-datum-shape rows listed per ADDENDUM 2); 10 test files
+  converted (retirement-diagnostic pins become forward-route pins at
+  re-arm). **DONE for AdaBasic (lane l96, 2026-11-14):** the flip commit
+  armed retirement; the wave-2 conversions route factory-owned bodies
+  through the enrolled/contract route; full `test/adabasic` (95 runners)
+  and `test/family` green; q2 matrices show check==compile on every
+  in-scope cell; the q4 sweep shows 0 BASE-ok -> HEAD-fail outside the
+  twinned factory-owned stems.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
+  DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
+  stays mandatory; omitted ELSE is the empty arm). FC05 `ELSE REQUIRE TRUE`
+  fillers removed with byte-identical UPLC (default and -O1), equal costs,
+  and agreeing live verdicts.
 - **LD-D1** — brand CardaLog honestly as bounded typed policy Horn;
   narrowing promotion as the roadmap endpoint (contingent on RT-D1).
   Rationale: product-branding + roadmap decision.

@@ -140,23 +140,31 @@ let test_fc04_port_exact_public_route _ =
        (Eval_reference.evaluate_validator_with_data arts
           (spending_ctx [ a1 ])))
 
+(* FAM-1 (lane 96): the flip is armed - malformed legs keys retire with
+   the located ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT
+   model, whatever the old key-discipline refusal was. *)
+let assert_legs_retired label src =
+  let out = Surface.parse_and_compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None out.Cabol_backend.Compile.artifacts;
+  (match out.Cabol_backend.Compile.diagnostics with
+  | { Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:(label ^ ": retirement is located at the head")
+        ~printer:string_of_int 1 loc.Diagnostic.line_start;
+      assert_bool
+        (label ^ ": names the forward model")
+        (List.exists
+           (fun (d : Diagnostic.t) -> includes d.Diagnostic.message "vesting_fc01.abas")
+           out.Cabol_backend.Compile.diagnostics)
+  | _ -> assert_failure (label ^ ": retirement carried no diagnostic"))
+
 let test_malformed_56_hex_located _ =
   let bad = String.make 55 '0' ^ "g" in
   let src =
     Printf.sprintf
       "PROGRAM Bad\nREQUIRE SIGNER_COUNT 1 OF \"%s\"\nACCEPT\n" bad
   in
-  let out = Surface.parse_and_compile src in
-  assert_equal ~msg:"no artifacts" None out.artifacts;
-  assert_bool "ABAS-RESIDUAL-SC"
-    (List.exists
-       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
-       out.diagnostics);
-  let msg =
-    String.concat " " (List.map (fun d -> d.Diagnostic.message) out.diagnostics)
-  in
-  assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-  assert_bool "mentions 56" (includes msg "56")
+  assert_legs_retired "malformed 56-hex legs" src
 
 let test_malformed_64_hex_located _ =
   let bad = String.make 63 '1' ^ "g" in
@@ -165,18 +173,7 @@ let test_malformed_64_hex_located _ =
       "PROGRAM Bad\nREQUIRE AUTHORITY \"%s\" 0\nREQUIRE MINTS_ONE\nACCEPT\n"
       bad
   in
-  let out = Surface.parse_and_compile src in
-  assert_equal ~msg:"no artifacts" None out.artifacts;
-  assert_bool "ABAS-RESIDUAL-SC"
-    (List.exists
-       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
-       out.diagnostics);
-  let msg =
-    String.concat " " (List.map (fun d -> d.Diagnostic.message) out.diagnostics)
-  in
-  assert_bool "mentions hexadecimal" (includes msg "hexadecimal");
-  assert_bool "mentions 64" (includes msg "64")
-
+  assert_legs_retired "malformed 64-hex legs" src
 (* Cost-exp run 4 adabasic-const-bind-once regression: a keyhash used more
    than once in an AdaBasic Boolean signer REQUIRE is bound once as the
    partial application [contains <pkh> signatories]; a keyhash used once
@@ -224,7 +221,7 @@ let single_use_source =
   "CONTRACT SingleUseSigner\n"
   ^ "TARGET Cardano.PlutusV3\n"
   ^ "VALIDATOR Main SPENDING\n"
-  ^ Printf.sprintf "CONST Only AS PaymentKeyHash = \"%s\"\n" a1_hex
+  ^ Printf.sprintf "CONST Only AS PaymentKeyHash = PaymentKeyHash(\"%s\")\n" a1_hex
   ^ "REQUIRE TRANSACTION_SIGNED_BY(Only)\n"
   ^ "ACCEPT\n"
   ^ "END VALIDATOR\n"

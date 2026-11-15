@@ -14,8 +14,6 @@ DIM Paid AS Lovelace
 FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
-  ELSE
-    REQUIRE TRUE
   END IF
 NEXT Output
 REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
@@ -44,7 +42,7 @@ let test_parse_and_core _ =
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
   assert_equal formatted (A.Syntax_format.format reparsed);
-  match A.Basic_check.check program with
+  match A.Basic_check.check ~skip_single_validator_rule:true program with
   | Error error -> assert_failure (A.Syntax.error_to_string error)
   | Ok contract ->
       let validator name =
@@ -270,7 +268,8 @@ let test_closed_diagnostics _ =
       "PARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER Other AS PaymentKeyHash"
   in
   (match
-     A.Basic_check.check_source ~filename:"other-parameter.abas"
+     A.Basic_check.check_source ~skip_single_validator_rule:true
+       ~filename:"other-parameter.abas"
        (replace_once with_other_parameter
           "OUTPUT_PAID_TO(Output, Beneficiary)"
           "OUTPUT_PAID_TO(Output, Other)")
@@ -331,12 +330,19 @@ eNd cOnTrAcT|} in
   let formatted = A.Syntax_format.format program in
   assert_bool "formatter canonicalizes SUM statement" (contains formatted "SUM Output.Lovelace INTO Paid");
   assert_bool "formatter canonicalizes FOR keyword" (contains formatted "FOR EACH Output IN");
-  (match A.Basic_check.check program with
+  (match A.Basic_check.check ~skip_single_validator_rule:true program with
    | Ok _ -> ()
    | Error error -> assert_failure (A.Syntax.error_to_string error))
 
+(* Lane 96 item 3: the bare two-validator source is refused by bare check
+   (ABAS-E2401 multi-hint); structural assertions run on the enrolled route —
+   the factory's own [Basic_check.check_source] call with
+   [~skip_single_validator_rule:true] — never the bare public check. *)
 let checked_contract () =
-  match A.Basic_check.check_source ~filename:"checked.abas" source with
+  match
+    A.Basic_check.check_source ~skip_single_validator_rule:true
+      ~filename:"checked.abas" source
+  with
   | Ok contract -> contract
   | Error error -> assert_failure (A.Syntax.error_to_string error)
 

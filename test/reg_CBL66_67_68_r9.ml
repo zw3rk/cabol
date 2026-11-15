@@ -57,12 +57,14 @@ let hook_env = "CABOL_DEBUG_OPERAND_KIND=CURRENT-POLICY-ID,DATUM"
     the CBL62 set, as in reg_CBL62_operand_matrix.ml and
     reg_CBL66_67_68_r7.ml: the totprec switch
     ([CABOL_DEBUG_UPLC_DISABLE=totprec]), [CABOL_DEBUG_D2_DISABLE=1]
-    (lane 57 D2 kind-probe drops) and
-    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals),
-    plus [--unchecked=payload-shape] (lane 48 payload-shape gate,
-    passed as an argument). Only the HEAD side of an [Identical]
-    comparison compiles with the set; every refusal pin and every
-    other assertion stay unswitched. Threaded per child process
+    (lane 57 D2 kind-probe drops),
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals)
+    and [CABOL_DEBUG_DATUMNONE_DISABLE=1] (lane 95 r2 datum-none
+    ignorer dispatch), plus [--unchecked=payload-shape] (lane 48
+    payload-shape gate, passed as an argument). Only the HEAD side of
+    an [Identical] comparison compiles with the set; every refusal pin
+    and every other assertion stay unswitched. The switched artifacts
+    are compare-only. Threaded per child process
     ([~extra_env]/[~extra_args]); the test process environment is never
     mutated. *)
 let head_sw_env =
@@ -70,6 +72,7 @@ let head_sw_env =
     "CABOL_DEBUG_UPLC_DISABLE=totprec";
     "CABOL_DEBUG_D2_DISABLE=1";
     "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+    "CABOL_DEBUG_DATUMNONE_DISABLE=1";
   ]
 
 let head_sw_args = [ "--unchecked=payload-shape" ]

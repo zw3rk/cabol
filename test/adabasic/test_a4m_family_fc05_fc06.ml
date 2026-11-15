@@ -242,6 +242,11 @@ let test_fc05_claim _ =
   rejects "claim/underpaid" a
     (sc ~signatories:[ ben ] ~validity_lower:2000
        ~output_addrs:[ (ben, 5) ]);
+  (* Lane 89 r3 (R2-B4): the payee leg compares the exact payment
+     credential — an output paid to anyone else rejects. *)
+  rejects "claim/wrong-payee" a
+    (sc ~signatories:[ ben ] ~validity_lower:2000
+       ~output_addrs:[ (cust, 50) ]);
   rejects "claim/early" a
     (sc ~signatories:[ ben ] ~validity_lower:0 ~output_addrs:[ (ben, 50) ]);
   rejects "claim/unsigned" a
@@ -380,6 +385,10 @@ module Cli = struct
     result
 end
 
+(* Lane 96 r3 (Fable review r1 B1): the parameterized Claim/Cancel support
+   stems compile on the public route through their structural plans, so the
+   bare check/compile pins stay at the BASE accept exit (exit 0), as do the
+   combined ports and the non-catalog Refund stem. *)
 let test_cli_family_ports _ =
   let cust_hex = hex_of_bytes (key "cust") in
   let ben_hex = hex_of_bytes (key "ben") in

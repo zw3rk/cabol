@@ -283,6 +283,11 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
       false
 
+(* FAM-1 (lane 96): the retirement is armed (see
+   [Residual_sc_surface.retirement_enabled]); the narrowing arm retires
+   through [Residual_sc_surface], so no extra narrowing guard is
+   installed on any CLI command. *)
+
 let cmd_parse path =
   match read_file path with
   | Error msg ->
@@ -702,8 +707,9 @@ let cmd_compile_public_profile ?requested_optimization
     (parse + Basic_check). The retirement had rerouted [check] through the
     full compile, which conflated checking with lowering and refused every
     teaching CONTRACT whose statements have no residual artifact — the
-    structured-property sample among them. Narrowing sources keep the
-    compile-based check: their grammar has no separate static checker. *)
+    structured-property sample among them. PARITY GAP (lane 89 r2):
+    narrowing sources take the compile-based check as on main (their
+    grammar has no separate static checker). *)
 let cmd_check path ~family_diagnostic =
   match read_file path with
   | Error msg ->
@@ -1109,7 +1115,8 @@ let contract_compile_with_flags ~tool rest =
              ~default:Cabol_common.Optimization_level.default)
           check_policy
       in
-      Adabasic_contract_cli.run_with ~check_policy ?requested_optimization rest
+      Adabasic_contract_cli.run_with ~check_policy ~check_cli
+        ?requested_optimization rest
 
 let main () =
   match Array.to_list Sys.argv with

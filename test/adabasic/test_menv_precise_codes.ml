@@ -69,7 +69,7 @@ let a15_source =
 TARGET Cardano.PlutusV3
 VALIDATOR Main SPENDING
 ACCEPT
-IF TRANSACTION_SIGNED_BY("aabb") THEN ACCEPT
+IF TRANSACTION_SIGNED_BY(PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")) THEN ACCEPT
 ACCEPT
 END VALIDATOR
 END CONTRACT

@@ -72,6 +72,11 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
+(* FAM-1 (lane 96): the retirement is armed (see
+   [Residual_sc_surface.retirement_enabled]); the contract route parses
+   only CONTRACT sources as on main, so no narrowing guard is installed
+   here. *)
+
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
    stay pending until the source is read: a missing Claim validator is a
@@ -839,7 +844,7 @@ type prepared_request =
     binds from the script context). The frozen [FamilyVaultClaim]
     single-Claim envelope keeps the factory route. *)
 let single_nonfrozen_claim filename source =
-  match Canonical.check_source ~filename source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename source with
   | Error _ -> false
   | Ok contract -> (
       match contract.Core.validators with
@@ -864,7 +869,7 @@ let vesting_redirect_message ~filename =
     (Filename.quote "Vesting.uplc")
 
 let resolve_pending_catalog request (validator_name, missing_flag) source =
-  match Canonical.check_source ~filename:request.contract_source source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
   | Ok contract -> (
       match selected_validator validator_name contract with
@@ -883,7 +888,7 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
             (missing_flag ^ " is required"))
 
 let prepare_source_validator ?requested_optimization request named source =
-  match Canonical.check_source ~filename:request.contract_source source with
+  match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
   | Ok contract -> (
       match selected_validator named.validator_name contract with
@@ -1104,7 +1109,13 @@ let run_explain ?requested_optimization args =
                 prerr_endline (Syntax_parser.error_to_string error);
                 1
             | Ok program ->
-                (match Basic_check.check program with
+                (* Lane 96: the contract route elaborates factory-owned
+                   bodies through the enrolled route — like the factories
+                   and [prepare_request], explain checks with the
+                   single-validator refusal skipped and lets the envelope
+                   decide. A bare check here would refuse every
+                   parameterized no-CONTEXT body the contract route owns. *)
+                (match Basic_check.check ~skip_single_validator_rule:true program with
                  | Error error ->
                      prerr_endline (Syntax.error_to_string error);
                      1
@@ -1454,66 +1465,191 @@ let summary_source request validator (artifacts : Arts.t) =
     (size_string artifacts.Arts.uplc_text) (size_string compact)
     map_size artifacts.Arts.build_fingerprint output
 
+(** Lane 83 item 3: the [contract compile]/[compile-contract] gate sees the
+    same in-source [PRAGMA SUPPRESS] directives as the positional route, so
+    the refusal below can cite a directive position. A file that cannot be
+    read or parsed contributes no directives (the later stages report the
+    real input error). *)
+let gate_directives filename =
+  match read_binary filename with
+  | Error _ -> None
+  | Ok source -> (
+      match Syntax_parser.parse ~filename source with
+      | Error _ -> None
+      | Ok program -> Some program.checks)
+
+(** Lane 83 item 3 (r2 fix for review B4): position lookup for the
+    [contract compile]/[compile-contract] gate refusal. The raw CLI
+    selection merged with the source file's own directives (exactly the
+    merge the positional route uses), keyed to the compilation level like
+    the caller-provided policy. Falls back to the caller-provided policy
+    when the source contributes nothing. This merged policy is ONLY a
+    position source for the located diagnostic — the refusal DECISION and
+    message stay on the caller-provided (CLI-only) policy, so the refused
+    set equals BASE's exactly (r1 ruling: every program BASE compiled
+    still compiles, including source-directive-only suppressions). *)
+let gate_policy ~check_cli ~fallback ~requested_optimization request =
+  match gate_directives request.contract_source with
+  | None -> fallback
+  | Some directives ->
+      let level =
+        Option.value requested_optimization
+          ~default:Cabol_common.Optimization_level.default
+      in
+      Cabol_common.Check_policy.with_d2_for_level level
+        (Cabol_common.Check_policy.merge ~cli:check_cli ~source:directives)
+
+(** Lane 83 item 3 (r2 fix for review B4): the gate refusal as a located
+    diagnostic in the route's existing [ABAS-CHECK-ROUTE] style.
+    [cli_policy] is the caller-provided (CLI-only) policy the refusal was
+    decided on; [merged] additionally carries the source directives for
+    position lookup. A refused class that is also suppressed by an
+    in-source directive is cited at that directive's position; otherwise
+    the input file (1:1). The message text, the refused set, and the exit
+    status are BASE's unchanged. *)
+let gate_diagnostic request cli_policy merged message =
+  let primary =
+    match
+      List.find_opt
+        (fun (klass, origin) ->
+          (match origin with
+          | Cabol_common.Check_policy.Source _ -> true
+          | Cabol_common.Check_policy.Command_line -> false)
+          && not (Cabol_common.Check_policy.class_on cli_policy klass))
+        merged.Cabol_common.Check_policy.suppressed
+    with
+    | Some (_, Cabol_common.Check_policy.Source { file; line; column }) ->
+        {
+          Diagnostic.filename = file;
+          line_start = line;
+          line_end = line;
+          col_start = column + 1;
+          col_end = column + 1;
+        }
+    | _ ->
+        {
+          Diagnostic.filename = request.contract_source;
+          line_start = 1;
+          line_end = 1;
+          col_start = 1;
+          col_end = 1;
+        }
+  in
+  Diagnostic.error ~code:"ABAS-LOWER"
+    ~message:(Printf.sprintf "[ABAS-CHECK-ROUTE] %s" message)
+    ~primary ~origin:Diagnostic.Lowering ~language_id:"adabasic" ()
+
 let run_with ?requested_optimization
-    ?(check_policy = Cabol_common.Check_policy.all_on) ?(operation = Compile)
+    ?(check_policy = Cabol_common.Check_policy.all_on)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) ?(operation = Compile)
     args =
-  if operation = Compile || Cabol_common.Check_policy.any_off check_policy then
-    Cabol_common.Check_policy.report check_policy;
-  if Cabol_common.Check_policy.any_off check_policy then (
-    (match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
-     | Some message -> prerr_endline ("error: " ^ message)
-     | None -> ());
-    1)
-  else if operation = Format then run_format args
-  else if operation = Explain then run_explain ?requested_optimization args
-  else match parse_args operation args with
-  | Error message -> prerr_endline message; 1
-  | Ok request ->
-      (match read_binary request.contract_source with
-       | Error message -> prerr_endline message; 1
-       | Ok source ->
-           (match prepare_request ?requested_optimization request source with
+  if operation = Compile then
+    match parse_args operation args with
+    | Error message -> prerr_endline message; 1
+    | Ok request -> (
+        (* r2 fix for review B4: the refusal decision and message use
+           the caller-provided (CLI-only) policy, exactly as BASE did —
+           source-directive-only suppressions compile. The merged policy
+           only positions the located diagnostic. *)
+        let policy =
+          gate_policy ~check_cli ~fallback:check_policy ~requested_optimization
+            request
+        in
+        Cabol_common.Check_policy.report check_policy;
+        match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
+        | Some message ->
+            prerr_endline
+              (Diagnostic.to_string
+                 (gate_diagnostic request check_policy policy message));
+            1
+        | None -> (
+            match read_binary request.contract_source with
             | Error message -> prerr_endline message; 1
-            | Ok prepared ->
-                match operation, prepared with
-                | Check, prepared -> check_prepared prepared
-                | Eval, prepared -> eval_prepared prepared
-                | Cost, prepared -> cost_prepared prepared
-                | Compile, Prepared_authorize (request, _, artifacts) ->
-                    (match write_authorize_request ~check_policy request artifacts with
-                     | Error message ->
-                         prerr_endline
-                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                         1
-                     | Ok () -> summary_authorize request artifacts; 0)
-                | Compile, Prepared_vesting (request, _, artifacts) ->
-                    (match write_vesting_request ~check_policy request artifacts with
-                     | Error message ->
-                         prerr_endline
-                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                         1
-                     | Ok () -> summary_vesting request artifacts; 0)
-                | Compile, Prepared_legacy (request, _, artifacts) ->
-                    (match write_request ~check_policy request artifacts with
-                     | Error message ->
-                         prerr_endline
-                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                         1
-                     | Ok () -> summary request artifacts; 0)
-                | Compile, Prepared_source (request, validator, artifacts, _) ->
-                    (match write_source_request ~check_policy request artifacts with
-                     | Error message ->
-                         prerr_endline
-                           (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s" message);
-                         1
-                     | Ok () -> summary_source request validator artifacts; 0)
-                (* L35: unreachable (format/explain use their dedicated
-                   routes before this match); a controlled refusal, not an
-                   escaping exception. *)
-                | (Format | Explain), _ ->
-                    prerr_endline
-                      "format and explain use their dedicated routes";
-                    1))
+            | Ok source -> (
+                match prepare_request ?requested_optimization request source with
+                | Error message -> prerr_endline message; 1
+                | Ok prepared -> (
+                    match operation, prepared with
+                    | Check, prepared -> check_prepared prepared
+                    | Eval, prepared -> eval_prepared prepared
+                    | Cost, prepared -> cost_prepared prepared
+                    | Compile, Prepared_authorize (request, _, artifacts) -> (
+                        match
+                          write_authorize_request ~check_policy request artifacts
+                        with
+                        | Error message ->
+                            prerr_endline
+                              (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s"
+                                 message);
+                            1
+                        | Ok () -> summary_authorize request artifacts; 0)
+                    | Compile, Prepared_vesting (request, _, artifacts) -> (
+                        match
+                          write_vesting_request ~check_policy request artifacts
+                        with
+                        | Error message ->
+                            prerr_endline
+                              (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s"
+                                 message);
+                            1
+                        | Ok () -> summary_vesting request artifacts; 0)
+                    | Compile, Prepared_legacy (request, _, artifacts) -> (
+                        match write_request ~check_policy request artifacts with
+                        | Error message ->
+                            prerr_endline
+                              (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s"
+                                 message);
+                            1
+                        | Ok () -> summary request artifacts; 0)
+                    | Compile, Prepared_source (request, validator, artifacts, _)
+                      -> (
+                        match
+                          write_source_request ~check_policy request artifacts
+                        with
+                        | Error message ->
+                            prerr_endline
+                              (Printf.sprintf "[ABAS-CLI-CONTRACT-WRITE] %s"
+                                 message);
+                            1
+                        | Ok () ->
+                            summary_source request validator artifacts; 0)
+                    (* L35: unreachable (format/explain use their dedicated
+                       routes before this match); a controlled refusal, not an
+                       escaping exception. *)
+                    | (Format | Explain), _ ->
+                        prerr_endline
+                          "format and explain use their dedicated routes";
+                        1))))
+  else (
+    if Cabol_common.Check_policy.any_off check_policy then
+      Cabol_common.Check_policy.report check_policy;
+    if Cabol_common.Check_policy.any_off check_policy then (
+      (match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
+       | Some message -> prerr_endline ("error: " ^ message)
+       | None -> ());
+      1)
+    else if operation = Format then run_format args
+    else if operation = Explain then run_explain ?requested_optimization args
+    else
+      match parse_args operation args with
+      | Error message -> prerr_endline message; 1
+      | Ok request -> (
+          match read_binary request.contract_source with
+          | Error message -> prerr_endline message; 1
+          | Ok source -> (
+              match prepare_request ?requested_optimization request source with
+              | Error message -> prerr_endline message; 1
+              | Ok prepared -> (
+                  match operation, prepared with
+                  | Check, prepared -> check_prepared prepared
+                  | Eval, prepared -> eval_prepared prepared
+                  | Cost, prepared -> cost_prepared prepared
+                  (* L35: unreachable (compile uses the dedicated route above);
+                     a controlled refusal, not an escaping exception. *)
+                  | (Compile | Format | Explain), _ ->
+                      prerr_endline
+                        "format and explain use their dedicated routes";
+                      1))))
 let run ?operation __p1 =
   run_with ?operation __p1
 

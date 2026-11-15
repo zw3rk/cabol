@@ -21,21 +21,6 @@ ACCEPT
 END VALIDATOR
 END CONTRACT|}
 
-let fc01_golden = {|CONTRACT Fc01Vesting [at fc01.abas:1:1]
-  TARGET Cardano.PlutusV3
-  TYPE Signers AS LIST OF PAYMENTKEYHASH MAX 8 [at fc01.abas:3:1]
-  VALIDATOR Claim SPENDING [at fc01.abas:4:1]
-    PARAMETER TxSigners AS Signers [at fc01.abas:5:1]
-    PARAMETER Beneficiary AS PAYMENTKEYHASH [at fc01.abas:6:1]
-    PARAMETER TxValidityLower AS POSIXTIME [at fc01.abas:7:1]
-    PARAMETER Deadline AS POSIXTIME [at fc01.abas:8:1]
-    [statement 0] REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary) [at fc01.abas:9:1]
-    [statement 1] REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline) [at fc01.abas:10:1]
-    [statement 2] ACCEPT [at fc01.abas:11:1]
-  END VALIDATOR
-END CONTRACT
-|}
-
 let mixed_source = {|contract Mixed
 TARGET cardano.plutusv3
 type vals as list of integer max 2
@@ -121,29 +106,6 @@ NEXT Item
 ACCEPT
 END VALIDATOR
 END CONTRACT|}
-
-let control_golden = {|CONTRACT Control [at control.abas:1:1]
-  TARGET Cardano.PlutusV3
-  TYPE Values AS LIST OF INTEGER MAX 2 [at control.abas:3:1]
-  VALIDATOR Check SPENDING [at control.abas:4:1]
-    PARAMETER Choice AS INTEGER [at control.abas:5:1]
-    PARAMETER Items AS Values [at control.abas:6:1]
-    [statement 0] SELECT CASE Choice [at control.abas:7:1]
-    CASE 1 [at control.abas:8:1]
-      [statement 1] ACCEPT [at control.abas:9:1]
-    CASE ELSE
-      [statement 2] REJECT "other" [at control.abas:11:1]
-    END SELECT
-  END VALIDATOR
-  VALIDATOR Loop SPENDING [at control.abas:14:1]
-    PARAMETER Items AS Values [at control.abas:15:1]
-    [statement 0] FOR EACH Item IN Items [at control.abas:16:1]
-      [statement 1] REQUIRE Item > 0 [at control.abas:17:1]
-    NEXT Item
-    [statement 2] ACCEPT [at control.abas:19:1]
-  END VALIDATOR
-END CONTRACT
-|}
 
 let reduction_source = {|CONTRACT RecoveryVault
 TARGET Cardano.PlutusV3
@@ -258,7 +220,8 @@ END CONTRACT
 
 let statement_source = {|CONTRACT Statements
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS Integer
 CONST C = 1
 LET L = C
@@ -274,14 +237,15 @@ END CONTRACT|}
 let statement_golden = {|CONTRACT Statements [at statements.abas:1:1]
   TARGET Cardano.PlutusV3
   VALIDATOR V SPENDING [at statements.abas:3:1]
-    [statement 0] DIM X AS INTEGER [at statements.abas:4:1]
-    [statement 1] CONST C AS INTEGER = 1 [at statements.abas:5:1]
-    [statement 2] LET L AS INTEGER = C [at statements.abas:6:1]
-    [statement 3] X = L [at statements.abas:7:1]
-    [statement 4] IF X = C THEN [at statements.abas:8:1]
-      [statement 5] ACCEPT [at statements.abas:9:1]
+    CONTEXT Ctx AS SCRIPTCONTEXT [at statements.abas:3:1]
+    [statement 0] DIM X AS INTEGER [at statements.abas:5:1]
+    [statement 1] CONST C AS INTEGER = 1 [at statements.abas:6:1]
+    [statement 2] LET L AS INTEGER = C [at statements.abas:7:1]
+    [statement 3] X = L [at statements.abas:8:1]
+    [statement 4] IF X = C THEN [at statements.abas:9:1]
+      [statement 5] ACCEPT [at statements.abas:10:1]
     ELSE
-      [statement 6] REJECT "no" [at statements.abas:11:1]
+      [statement 6] REJECT "no" [at statements.abas:12:1]
     END IF
   END VALIDATOR
 END CONTRACT
@@ -324,13 +288,6 @@ let checked_explanation ~filename source =
   | Ok output -> output
   | Error error -> assert_failure (A.Syntax.error_to_string error)
 
-let assert_single_newline output =
-  assert_bool "explanation is non-empty" (String.length output > 0);
-  assert_equal '\n' output.[String.length output - 1];
-  assert_bool "explanation has exactly one terminal newline"
-    (String.length output < 2
-     || output.[String.length output - 2] <> '\n')
-
 let contains text needle =
   let limit = String.length text - String.length needle in
   let rec loop index =
@@ -340,15 +297,26 @@ let contains text needle =
   in
   limit >= 0 && loop 0
 
+(* Lane 96: the FC01 Claim body is a factory-owned parameterized shape — bare
+   check and the CLI explain route both refuse with the ABAS-E2401
+   contract-route hint at the validator span (check == compile). *)
 let test_fc01_direct_and_cli _ =
-  assert_equal fc01_golden
-    (checked_explanation ~filename:"fc01.abas" fc01_source);
+  (match A.Basic_core_explain.explain_source ~filename:"fc01.abas" fc01_source with
+  | Ok _ -> assert_failure "fc01 explanation must refuse with ABAS-E2401"
+  | Error error ->
+      let text = A.Syntax.error_to_string error in
+      assert_bool
+        ("direct explanation names ABAS-E2401: " ^ text)
+        (contains text "[ABAS-E2401]");
+      assert_bool
+        ("direct explanation at the validator span: " ^ text)
+        (contains text "fc01.abas:4:1:"));
   with_source fc01_source (fun path ->
-      let expected = checked_explanation ~filename:path fc01_source in
       let code, actual = run_cli [ "explain"; path ] in
-      assert_equal ~msg:actual 0 code;
-      assert_equal expected actual;
-      assert_single_newline actual)
+      assert_equal ~msg:actual 1 code;
+      assert_bool
+        ("cli explain names ABAS-E2401: " ^ actual)
+        (contains actual "[ABAS-E2401]"))
 
 let test_case_insensitive_and_identity _ =
   assert_equal mixed_golden
@@ -372,9 +340,28 @@ let test_branch_tree _ =
   assert_equal branch_golden
     (checked_explanation ~filename:"branch.abas" branch_source)
 
+(* Lane 96: the two-validator control contract never compiles via plain
+   compile — bare check refuses with the same multi-validator ABAS-E2401
+   outcome the lowering emits (first validator span, no contract route for
+   non-catalog names). The single-validator reduction shape is not
+   envelope-admitted, so it still explains with its golden walk. *)
 let test_checked_select_for_and_reduction _ =
-  assert_equal control_golden
-    (checked_explanation ~filename:"control.abas" control_source);
+  (match
+     A.Basic_core_explain.explain_source ~filename:"control.abas"
+       control_source
+   with
+  | Ok _ -> assert_failure "control explanation must refuse with ABAS-E2401"
+  | Error error ->
+      let text = A.Syntax.error_to_string error in
+      assert_bool
+        ("control explanation names ABAS-E2401: " ^ text)
+        (contains text "[ABAS-E2401]");
+      assert_bool
+        ("control explanation carries the multi-validator message: " ^ text)
+        (contains text "plain `compile` compiles one validator");
+      assert_bool
+        ("control explanation at the first validator span: " ^ text)
+        (contains text "control.abas:4:1:"));
   assert_equal reduction_golden
     (checked_explanation ~filename:"reduction.abas" reduction_source)
 
@@ -481,15 +468,17 @@ END CONTRACT|} in
       assert_bool "canonical diagnostic is not the legacy PROGRAM diagnostic"
         (not (contains output "program must start with PROGRAM")))
 
+(* Lane 96: the refusal is deterministic — two runs refuse identically. *)
 let test_determinism _ =
-  let direct = checked_explanation ~filename:"fc01.abas" fc01_source in
-  assert_equal direct (checked_explanation ~filename:"fc01.abas" fc01_source);
   with_source fc01_source (fun path ->
       let first_code, first = run_cli [ "explain"; path ] in
       let second_code, second = run_cli [ "explain"; path ] in
-      assert_equal 0 first_code;
-      assert_equal 0 second_code;
-      assert_equal first second)
+      assert_equal 1 first_code;
+      assert_equal 1 second_code;
+      assert_equal first second;
+      assert_bool
+        ("cli explain names ABAS-E2401: " ^ first)
+        (contains first "[ABAS-E2401]"))
 
 let test_legacy_freeze _ =
   let legacy = "PROGRAM TeachVest\nDIM x AS INT = 5\nREQUIRE x > 0\nACCEPT\n" in

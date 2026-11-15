@@ -530,7 +530,7 @@ let rec find_fix = function
        | None -> (match find_fix a with Some x -> Some x | None -> find_fix b))
   | C.TSelect (t, _) | C.THalt t -> find_fix t
 
-let[@warning "-32"] rec has_three_arg_call name = function
+let rec has_three_arg_call name = function
   | C.TLocated (_, term) -> has_three_arg_call name term
   | C.TApp (C.TVar candidate, [ _; _; _ ]) when candidate = name -> true
   | C.TValue _ | C.TVar _ | C.TError _ -> false
@@ -544,22 +544,6 @@ let[@warning "-32"] rec has_three_arg_call name = function
       has_three_arg_call name c || has_three_arg_call name a
       || has_three_arg_call name b
   | C.TSelect (t, _) | C.THalt t -> has_three_arg_call name t
-
-let rec has_four_arg_call name = function
-  | C.TLocated (_, term) -> has_four_arg_call name term
-  | C.TApp (C.TVar candidate, [ _; _; _; _ ]) when candidate = name -> true
-  | C.TValue _ | C.TVar _ | C.TError _ -> false
-  | C.TLet (_, a, b) | C.TLetCont (_, _, a, b) ->
-      has_four_arg_call name a || has_four_arg_call name b
-  | C.TApp (a, xs) ->
-      has_four_arg_call name a || List.exists (has_four_arg_call name) xs
-  | C.TContApp (_, xs) -> List.exists (has_four_arg_call name) xs
-  | C.TPrimApp (_, xs, _) -> List.exists (has_four_arg_call name) xs
-  | C.TIf (c, a, b) ->
-      has_four_arg_call name c || has_four_arg_call name a
-      || has_four_arg_call name b
-  | C.TSelect (t, _) -> has_four_arg_call name t
-  | C.THalt t -> has_four_arg_call name t
 
 let assert_no_tselect term =
   let rec go = function
@@ -1466,14 +1450,24 @@ let test_paid_boundaries _ =
        ~outputs:[ output ~address:"other" ~lovelace:10;
                   output ~address:"ben" ~lovelace:1 ]
        ~signatories:[] ~lower:100);
-  (* S1: the paid walk dedups byte-identical outputs (Set semantics), so
-     the eight in-bounds outputs must be pairwise distinct to sum. *)
+  (* Lane 97: every output counts, including byte-identical ones — the
+     ledger's outputs form a list, not a set. *)
   let exact_eight =
     List.init 8 (fun i -> output ~address:"ben" ~lovelace:(i + 1))
   in
   let m8, _ = assert_artifacts (paid_fragment ~minimum:5 ~max_outputs:8 ()) "m8.uplc" in
   assert_success_eval m8
     (context ~outputs:exact_eight ~signatories:[] ~lower:100);
+  (* Equal amounts both count: eight identical 1-lovelace outputs sum to 8. *)
+  assert_success_eval m8
+    (context
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1))
+       ~signatories:[] ~lower:100);
+  assert_failure_eval m8
+    (context
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1)
+                @ [ output ~address:"other" ~lovelace:100 ])
+       ~signatories:[] ~lower:100);
   assert_failure_eval m8
     (context ~outputs:(exact_eight @ [ malformed ]) ~signatories:[] ~lower:100)
 
@@ -1488,28 +1482,28 @@ let test_paid_shape_and_order _ =
   (* S-02: the finalized term carries the Spending ScriptInfo gate (one
      PNullList, two PUnConstrData).  S1 ABI migration rebased the rest: the
      Address/credential decode adds PUnConstrData/PFstPair/PSndPair layers;
-     the Map Value decode adds PUnMapData/PEqualsByteString/PAdd; the
-     byte-identical-output dedup adds PEqualsData/PMkCons/PMkNilData and a
-     fourth accumulator argument (the seen-list) on the recursive call.
+     the Map Value decode adds PUnMapData/PEqualsByteString/PAdd.  Lane 97
+     removed the byte-identical-output dedup (wrong-verdict defect on equal
+     amounts): no PEqualsData/PMkCons/PMkNilData, the recursive call drops
+     the seen-list argument (three args: tail, acc, remaining), and the
+     PNullList count drops by the dedup walk's null check.
      Lane 48r2 S2 (nested kind checks via the shared table) adds null-checks
-     on the nested payload lists: PNullList 7 -> 12. Business-logic counts
-     and all structural assertions below are unchanged. *)
-  assert_equal 12 (count_prim C.PNullList term);
+     on the nested payload lists: PNullList 7 -> 12, minus the dedup one
+     below. Business-logic counts and all structural assertions below are
+     otherwise unchanged. *)
+  assert_equal 11 (count_prim C.PNullList term);
   assert_equal 7 (count_prim C.PUnConstrData term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 3 (count_prim C.PUnBData term);
   assert_equal 3 (count_prim C.PEqualsByteString term);
   assert_equal 3 (count_prim C.PAdd term);
   assert_equal 2 (count_prim C.PLte term);
-  assert_equal 1 (count_prim C.PEqualsData term);
+  assert_equal 0 (count_prim C.PEqualsData term);
   assert_equal 2 (count_prim C.PUnMapData term);
-  assert_equal 1 (count_prim C.PMkCons term);
-  assert_equal 1 (count_prim C.PMkNilData term);
+  assert_equal 0 (count_prim C.PMkCons term);
+  assert_equal 0 (count_prim C.PMkNilData term);
   assert_bool "recursive body calls its actual self binder"
-    (has_four_arg_call self recursive_body);
-  (* S1: the dedup walk also null-checks its seen-list, so the FIRST
-     PNullList in DFS order is no longer the outputs loop's — address the
-     paid loop's null check by its generated name. *)
+    (has_three_arg_call self recursive_body);
   let null_k = generated_name "paid-loop" "paid_loop_null_k" 0 in
   let _, null_body, _ =
     match find_cont null_k term with
@@ -1858,11 +1852,20 @@ let test_dispatch_live_semantics_and_evidence _ =
   assert_failure_eval arts
     (claim_context ~outputs:[ output ~address:"ben" ~lovelace:5 ]
        ~signatories:[ "ben" ] ~lower:99);
-  (* S1: byte-identical outputs dedup (Set semantics) — make the eight
-     in-bounds outputs distinct so they sum. *)
+  (* Lane 97: every output counts, including byte-identical ones — eight
+     identical 1-lovelace outputs to the beneficiary sum to 8 >= 5. *)
   assert_success_eval arts
     (claim_context
        ~outputs:(List.init 8 (fun i -> output ~address:"ben" ~lovelace:(i + 1)))
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_success_eval arts
+    (claim_context
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1))
+       ~signatories:[ "ben" ] ~lower:100);
+  assert_failure_eval arts
+    (claim_context
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1)
+                @ [ output ~address:"other" ~lovelace:100 ])
        ~signatories:[ "ben" ] ~lower:100);
   assert_failure_eval arts
     (context_with_redeemer ~redeemer:(data_i 0)
@@ -2449,13 +2452,11 @@ let paid_adapter_site_segments =
        "paid_threshold_ok" ]);
     ("loop",
      [ "paid_loop"; "paid_loop_self"; "paid_loop_xs"; "paid_loop_acc";
-       "paid_loop_seen"; "paid_loop_null_k"; "paid_loop_is_nil" ]);
+       "paid_loop_null_k"; "paid_loop_is_nil" ]);
+    ("loop", [ "paid_advance_k"; "paid_advance_acc" ]);
     ("loop", [ "paid_loop_remaining" ]);
     ("overflow", [ "paid_overflow_bound_k"; "paid_overflow_bound" ]);
     ("loop", [ "paid_loop_decrement_k"; "paid_loop_remaining2" ]);
-    ("loop", [ "paid_seen_init_k"; "paid_seen_init" ]);
-    ("sum",
-     [ "paid_state_k"; "paid_next_acc_k"; "paid_next_acc"; "paid_next_seen" ]);
     ("loop", [ "paid_loop_tail_k"; "paid_loop_tail" ]);
     ("projection",
      [ "paid_projection_head_k"; "paid_projection_head";
@@ -2484,11 +2485,6 @@ let paid_adapter_site_segments =
        "paid_projection_pkh_data_k"; "paid_projection_pkh_data";
        "paid_projection_pkh_k"; "paid_projection_pkh" ]);
     ("filter", [ "paid_filter_equals_k"; "paid_filter_matches" ]);
-    ("filter",
-     [ "paid_dup_loop"; "paid_dup_self"; "paid_dup_xs"; "paid_dup_null_k";
-       "paid_dup_nil"; "paid_dup_head_k"; "paid_dup_head"; "paid_dup_eq_k";
-       "paid_dup_eq"; "paid_dup_tail_k"; "paid_dup_tail";
-       "paid_seen_cons_k"; "paid_seen_cons" ]);
     ("sum",
      [ "paid_value_outer_k"; "paid_value_outer"; "paid_value_sym_loop";
        "paid_value_sym_self"; "paid_value_sym_xs"; "paid_value_sym_acc";
@@ -3248,8 +3244,8 @@ let test_decoded_context_3b_paid _ =
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
        ~outputs:valid_outputs ~signatories:(data_b "ben" :: [ data_i 7 ])
        ~lower:100);
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct values
-     so the eight in-bounds outputs sum past the minimum. *)
+  (* Lane 97: every output counts, including byte-identical ones — the
+     ledger's outputs form a list, not a set. *)
   let eight_outputs =
     List.init 8 (fun i -> output ~address:"ben" ~lovelace:(i + 1))
   in
@@ -3259,6 +3255,12 @@ let test_decoded_context_3b_paid _ =
       ~outputs:eight_outputs ~signatories:[ data_b "ben" ] ~lower:100
   in
   assert_success_eval arts eight;
+  (* Equal amounts both count: eight identical outputs sum past the minimum. *)
+  assert_success_eval arts
+    (context_with_redeemer ~redeemer:(data_b "malformed")
+       ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
+       ~outputs:(List.init 8 (fun _ -> output ~address:"ben" ~lovelace:1))
+       ~signatories:[ data_b "ben" ] ~lower:100);
   assert_failure_eval arts
     (context_with_redeemer ~redeemer:(data_b "malformed")
        ~valid_range:(Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:100 ())
@@ -4910,11 +4912,11 @@ let test_s1_interval_closure_semantics _ =
               [ data_constr P.Interval.Extended.finite_tag [ data_i 200 ];
                 data_constr 1 [] ] ]))
 
-(** S1 + item-5 e2e: byte-identical beneficiary UTxOs dedup (Set
-    semantics) and the residual agrees with the host reference model
-    (Kernel.Sc_predicates.value_paid_to) on the same context. *)
-let test_s1_dedup_agrees_with_reference_model _ =
-  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-dedup.uplc" in
+(** Lane 97 e2e: every output counts — including byte-identical
+    beneficiary UTxOs — and the residual agrees with the host reference
+    model (Kernel.Sc_predicates.value_paid_to) on the same context. *)
+let test_l97_paid_sums_every_output _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "l97-paid.uplc" in
   let identical =
     s1_context
       ~outputs:
@@ -4922,16 +4924,15 @@ let test_s1_dedup_agrees_with_reference_model _ =
           s1_output ~pkh:"ben" ~lovelace:3 () ]
       ~lower:100
   in
-  (* Two byte-identical UTxOs of 3 must NOT total 6 against a threshold
-     of 5: the Set sum is 3 and the residual rejects. *)
-  assert_failure_eval arts identical;
-  (* The host reference model materializes tx_output as a Set, so it must
-     agree: 3 < 5. *)
+  (* Two byte-identical UTxOs of 3 total 6 against a threshold of 5:
+     the per-row sum is 6 and the residual accepts. *)
+  assert_success_eval arts identical;
+  (* The host reference model sums every row too, so it must agree: 6. *)
   (match Cabol_kernel.Sc_predicates.value_paid_to ~sc:identical ~address:"ben" with
-   | Ok 3 -> ()
+   | Ok 6 -> ()
    | Ok n ->
        assert_failure
-         (Printf.sprintf "reference model dedup disagrees: expected 3, got %d" n)
+         (Printf.sprintf "reference model sum disagrees: expected 6, got %d" n)
    | Error e -> assert_failure ("reference model: " ^ e));
   (* Distinct rows (3 to ben + 3 to other) sum only ben's 3 -> reject;
      distinct rows to ben (3 + 2) sum 5 -> accept. *)
@@ -4956,16 +4957,13 @@ let test_s1_dedup_agrees_with_reference_model _ =
          (Printf.sprintf "reference model sum disagrees: expected 5, got %d" n)
    | Error e -> assert_failure ("reference model: " ^ e))
 
-(** S1 cross-walk Set-parity: ONE outputs context through BOTH paid walks
+(** Lane 97 cross-walk parity: ONE outputs context through BOTH paid walks
     — this module's fragment ([bounded_value_paid_to_at_least]) and
-    [Residual_sc_pred.residual_value_paid_to_ge] (W6-003). Byte-identical
-    duplicate outputs count once on both (Set semantics); distinct rows
-    count separately on both. This pins the parity the W6-003 header
-    claims: before the seen-list was ported, [ben3; ben3] against need 5
-    accepted on the W6-003 walk (naive sum 6) while the fragment walk
-    rejected (Set sum 3). *)
-let test_s1_paid_dedup_parity_across_walks _ =
-  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "s1-parity.uplc" in
+    [Residual_sc_pred.residual_value_paid_to_ge] (W6-003). Every output
+    counts on both: byte-identical duplicates sum on both; distinct rows
+    count separately on both. *)
+let test_l97_paid_parity_across_walks _ =
+  let arts, _ = assert_artifacts (paid_fragment ~minimum:5 ()) "l97-parity.uplc" in
   let fragment_accepts ctx =
     let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
     Eval_reference.is_unit_success outcome
@@ -4980,17 +4978,17 @@ let test_s1_paid_dedup_parity_across_walks _ =
     let got_fragment = fragment_accepts ctx and got_w6 = w6_003_accepts ctx in
     assert_bool
       (Printf.sprintf
-         "cross-walk dedup parity %s: fragment=%b w6-003=%b expected=%b" label
+         "cross-walk parity %s: fragment=%b w6-003=%b expected=%b" label
          got_fragment got_w6 accepts)
       (got_fragment = accepts && got_w6 = accepts)
   in
-  (* byte-identical duplicates: Set sum 3 < 5 — BOTH reject *)
-  expect_agree "identical duplicates dedup"
+  (* byte-identical duplicates: per-row sum 6 >= 5 — BOTH accept *)
+  expect_agree "identical duplicates sum"
     (s1_context
        ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:3 () ]
        ~lower:100)
-    ~accepts:false;
-  (* distinct rows to ben: Set sum 5 — BOTH accept *)
+    ~accepts:true;
+  (* distinct rows to ben: sum 5 — BOTH accept *)
   expect_agree "distinct rows sum"
     (s1_context
        ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"ben" ~lovelace:2 () ]
@@ -5002,8 +5000,8 @@ let test_s1_paid_dedup_parity_across_walks _ =
        ~outputs:[ s1_output ~pkh:"ben" ~lovelace:3 (); s1_output ~pkh:"other" ~lovelace:3 () ]
        ~lower:100)
     ~accepts:false;
-  (* a duplicate of an ACCEPTING row does not double the paid total *)
-  expect_agree "duplicate of a distinct row stays at the Set sum"
+  (* a duplicate of a row doubles the paid total: 3 + 2 + 2 = 7 — BOTH accept *)
+  expect_agree "duplicate of a row adds to the paid total"
     (s1_context
        ~outputs:
          [ s1_output ~pkh:"ben" ~lovelace:3 ();
@@ -6052,10 +6050,9 @@ let suite =
          test_s1_interval_closure_semantics;
          "S1 interval cross-path parity" >::
          test_s1_interval_cross_path_parity;
-         "S1 dedup agrees with reference model" >::
-         test_s1_dedup_agrees_with_reference_model;
-         "S1 paid dedup parity across walks" >::
-         test_s1_paid_dedup_parity_across_walks;
+         "paid sums every output, agrees with reference model" >::
+         test_l97_paid_sums_every_output;
+         "paid parity across walks" >:: test_l97_paid_parity_across_walks;
          "duplicate names are total" >:: test_duplicate_names_total;
          "composed evaluation" >:: test_composed_evaluation;
          "validity inner arity standalone" >:: test_validity_inner_arity_standalone;

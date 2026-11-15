@@ -135,7 +135,7 @@ let malformed_contexts () =
 
 let test_checked_shape_and_formatter _ =
   let checked =
-    match A.Basic_check.check_source ~filename source with
+    match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename source with
     | Ok value -> value
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
@@ -148,7 +148,7 @@ let test_checked_shape_and_formatter _ =
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
   let formatted = A.Syntax_format.format parsed in
-  match A.Basic_check.check_source ~filename:"formatted.abas" formatted with
+  match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename:"formatted.abas" formatted with
   | Error error -> assert_failure (A.Syntax.error_to_string error)
   | Ok reparsed -> assert_equal (shape (require_expression checked))
       (shape (require_expression reparsed))
@@ -278,7 +278,7 @@ let test_configuration_and_determinism _ =
 
 let test_checked_core_policy_and_source_identity _ =
   let checked =
-    match A.Basic_check.check_source ~filename source with
+    match A.Basic_check.check_source ~skip_single_validator_rule:true ~filename source with
     | Ok value -> value
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
@@ -429,7 +429,11 @@ let test_checked_boundary_rejection_matrix _ =
      |> replace "SignerC" "SignerA");
   expect F.canonical_envelope "wrong validator"
     (replace "VALIDATOR Authorize SPENDING" "VALIDATOR Other SPENDING" source);
-  expect F.unsupported_validator "wrong purpose"
+  (* Lane 89 r3 (R2-B3): the name no longer waves catalog validators
+     through check, so a wrong-purpose Authorize is refused by the generic
+     purpose arm (ABAS-E2402 at the VALIDATOR line, check == compile)
+     before the module's ABAS-A4G-FC03-VALIDATOR is reachable. *)
+  expect "ABAS-E2402" "wrong purpose"
     (replace "VALIDATOR Authorize SPENDING" "VALIDATOR Authorize MINTING" source);
   expect "ABAS-E2211" "missing statement"
     (replace "ACCEPT\nEND VALIDATOR" "END VALIDATOR" source);

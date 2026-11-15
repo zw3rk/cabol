@@ -318,7 +318,7 @@ let test_group_subfields_at_cons_bytes _ =
   let accept_src =
     prog ~id:"REG-ARR-CONS" ~ws ~linkage
       {|           MOVE FUNCTION CONS-BYTES(LK-NIB(1), LK-FX(1)) TO WS-OUT.
-           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-OUT), 3)
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(WS-OUT), 3)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -332,7 +332,7 @@ let test_group_subfields_at_cons_bytes _ =
   let reject_src =
     prog ~id:"REG-ARR-CONSNE" ~ws ~linkage
       {|           MOVE FUNCTION CONS-BYTES(LK-NIB(1), LK-FX(1)) TO WS-OUT.
-           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-OUT), 4)
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(WS-OUT), 4)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -593,7 +593,7 @@ let test_data_position_keeps_raw_element _ =
   let accept_src =
     prog ~id:"REG-ARR-SER" ~ws ~linkage:ws_linkage_unused
       {|           MOVE FUNCTION SERIALISE-DATA(WS-BS-ARR(2)) TO WS-SER.
-           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-SER), 3)
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(WS-SER), 3)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -605,7 +605,7 @@ let test_data_position_keeps_raw_element _ =
   let reject_src =
     prog ~id:"REG-ARR-SERNE" ~ws ~linkage:ws_linkage_unused
       {|           MOVE FUNCTION SERIALISE-DATA(WS-BS-ARR(2)) TO WS-SER.
-           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTES(WS-SER), 4)
+           IF FUNCTION EQ-INTEGER(FUNCTION LENGTH-BYTESTRING(WS-SER), 4)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -645,7 +645,7 @@ let test_constr_data_array_tag _ =
   let accept_src =
     prog ~id:"REG-ARR-CTAG" ~ws ~linkage:constr_tag_linkage
       {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -666,7 +666,7 @@ let test_constr_data_array_tag _ =
   let reject_src =
     prog ~id:"REG-ARR-CTAGNE" ~ws:reject_ws ~linkage:constr_tag_linkage
       {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -877,7 +877,7 @@ let test_usage_integer_array_at_constr_tag _ =
   let accept_src =
     prog ~id:"REG-ARR-UITAG" ~ws ~linkage:constr_tag_linkage
       {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -898,7 +898,7 @@ let test_usage_integer_array_at_constr_tag _ =
   let reject_src =
     prog ~id:"REG-ARR-UITAGNE" ~ws:reject_ws ~linkage:constr_tag_linkage
       {|           MOVE FUNCTION CONSTR-DATA(WS-TAG(1), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -1007,7 +1007,7 @@ let test_picless_linkage_data_array_at_constr_tag _ =
   let accept_src =
     prog ~id:"REG-ARR-LKDTAG" ~ws ~linkage:picless_linkage_data
       {|           MOVE FUNCTION CONSTR-DATA(LK-TAG(1), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.
@@ -1021,7 +1021,7 @@ let test_picless_linkage_data_array_at_constr_tag _ =
   let reject_src =
     prog ~id:"REG-ARR-LKDTAGNE" ~ws ~linkage:picless_linkage_data
       {|           MOVE FUNCTION CONSTR-DATA(LK-TAG(2), LK-FIELDS) TO WS-DATA.
-           IF FUNCTION EQUALS-DATA(WS-DATA, LK-EXPECTED)
+           IF FUNCTION EQ-DATA(WS-DATA, LK-EXPECTED)
                ACCEPT
            ELSE REJECT
            END-IF.

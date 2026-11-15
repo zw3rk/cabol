@@ -186,8 +186,8 @@
                        END-IF
                        COMPUTE WS-MERCHANT-AMT =
                            WS-ORDER-AMT - WS-DONATION-AMT
-      *            Exact merchant payout (64; disclosed sum
-      *            proxy, see banner).
+      *>            Exact merchant payout (64; disclosed sum
+      *>            proxy, see banner).
                        CALL "value-paid-to-pubkey"
                            USING WS-MERCHANT-PKH WS-ADA-POL
                               WS-ADA-NAME RETURNING WS-PAID-MERCHANT

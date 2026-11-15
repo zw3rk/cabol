@@ -601,8 +601,15 @@ let no_d2_env = [ "CABOL_DEBUG_D2_DISABLE=1" ]
     switch above; the test process environment is never mutated. *)
 let keep_p4_env = [ "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1" ]
 
+(** Datum-none bisection switch (lane 95 r2): [CABOL_DEBUG_DATUMNONE_DISABLE=1]
+    forces the require-Just datum path on the HEAD side, restoring the
+    pre-lane-95 bytes for the byte-identity comparisons below. Threaded
+    per-run through [run_cli], like the D2 switch above; the test process
+    environment is never mutated. *)
+let no_datumnone_env = [ "CABOL_DEBUG_DATUMNONE_DISABLE=1" ]
+
 let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
-    ?(extra_args = []) exe source =
+    ?(no_datumnone = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -618,7 +625,8 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
                 ((if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
                   else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
               @ extra_args)
           in
@@ -626,19 +634,22 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
           else (status, out)))
 
 (* Byte-identity against the BASE compiler: HEAD with totprec, the D2
-   switch, the P4 roundtrip-keep switch and the narrow payload-shape
-   kill-switch, restoring the pre-lane-48 base bytes. Used only where
-   a test asserts byte identity with base; the gate-on artifact is
-   exercised elsewhere (check_accept on unswitched -O1 output, or
-   separate eval-parity cells). *)
-let cli_compile_o1_sw exe source =
-  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
+   switch, the P4 roundtrip-keep switch, the datum-none switch and the
+   narrow payload-shape kill-switch, restoring the pre-lane-48 base
+   bytes. Used only where a test asserts byte identity with base; the
+   gate-on artifact is exercised elsewhere (check_accept on -O1 output
+   without the datum-none switch, or separate eval-parity cells): the
+   datum-none switch forces the require-Just path, which faults on the
+   Nothing test contexts, so the evaluated artifact must stay on the
+   gate-on dispatch. *)
+let cli_compile_o1_sw ?(no_datumnone = false) exe source =
+  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true ~no_datumnone
     ~extra_args:[ "--unchecked=payload-shape" ] exe source
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
 let cli_compile_default ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(extra_args = []) exe source =
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -653,7 +664,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
               ~extra_env:
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -662,8 +674,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
 let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(extra_args = []) exe ~opt source ~copy_name
-    ~copy_content =
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe ~opt
+    source ~copy_name ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -695,7 +707,8 @@ let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
               ~extra_env:
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
-                @ (if keep_p4 then keep_p4_env else []))
+                @ (if keep_p4 then keep_p4_env else [])
+                @ (if no_datumnone then no_datumnone_env else []))
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -3186,7 +3199,7 @@ let is_lane34_select_utxo_cmp tid sname =
 
 let lane34_select_data_message tid =
   let hint =
-    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQ-DATA"
   in
   match tid with
   | "if-cond" | "search-when" | "eval-subject" ->
@@ -3891,7 +3904,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(LK-I) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = true;
     };
@@ -3904,7 +3917,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = true;
     };
@@ -3922,7 +3935,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(AA) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3941,7 +3954,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3962,7 +3975,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -3983,7 +3996,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -4004,7 +4017,7 @@ let whole_tests =
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ];
       identical = false;
     };
@@ -4295,7 +4308,7 @@ let twin_whole_body wid =
       [ "MOVE FUNCTION LIST-DATA(X OF G) TO D. DISPLAY D. ACCEPT." ]
   | _ ->
       [ "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
-        "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+        "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF." ]
 
 let test_whole w _ =
   require_pluc ();
@@ -4346,9 +4359,13 @@ let test_whole w _ =
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
       let base_rc, base_out = cli_compile_o1 base_exe source in
       assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
-      (if w.identical then
+      (if w.identical then (
+         let sw_rc, sw_out =
+           cli_compile_o1_sw ~no_datumnone:true new_exe source
+         in
+         assert_equal ~msg:(label ^ " switched compiles") 0 sw_rc;
          assert_equal ~msg:(label ^ " byte-identical to base") base_out
-           new_out
+           sw_out)
        else
          let base_eval, _ = eval_uplc base_out w.arg in
          Printf.printf
@@ -4545,7 +4562,11 @@ let test_r5_select_shadow _ =
   assert_equal ~msg:"r5 selshadow new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 selshadow byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 selshadow switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 selshadow byte-identical" base_out sw_dn_out
 
 (* R5 finding 1, whole positions: a SELECT-shadowed table at DISPLAY
    and whole-list FUNCTION positions reads the SELECT scalar on both
@@ -4584,7 +4605,11 @@ let test_r5_select_whole _ =
   assert_equal ~msg:"r5 selwhole new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 selwhole byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 selwhole switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 selwhole byte-identical" base_out sw_dn_out
 
 (* R5 finding 2, wide alias (new.py alias-table-wide): the 3-digit
    window covers the whole 1-digit base field, so the term is the
@@ -5478,13 +5503,17 @@ let test_r5_fw_whole _ =
   assert_equal ~msg:"r5 fwdisplay new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out new_out;
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe disp
+  in
+  assert_equal ~msg:"r5 fwdisplay switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out sw_dn_out;
   let ser, _ =
     build ~id:"MX-R5-FWSER" ~ws ~linkage:linkage_unused
       ~body:
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
-          "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.";
+          "IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.";
         ]
   in
   let base_rc, base_out = cli_compile_o1 base_exe ser in
@@ -5522,7 +5551,11 @@ let test_r5_table_sub _ =
   assert_equal ~msg:"r5 tablesub new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r5 tablesub byte-identical" base_out new_out
+  let sw_dn_rc, sw_dn_out =
+    cli_compile_o1_sw ~no_datumnone:true new_exe source
+  in
+  assert_equal ~msg:"r5 tablesub switched compiles" 0 sw_dn_rc;
+  assert_equal ~msg:"r5 tablesub byte-identical" base_out sw_dn_out
 
 (* R5 partial-width REDEFINES of a table element group, and the
    narrowing REDEFINES chain: both compilers compile (the alias is a
@@ -6378,25 +6411,41 @@ let test_r4_whole_static_batch =
       "01 A PIC 9 OCCURS 3 TIMES VALUE 1." ]
   in
   let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
-  (* accepts?: eq/call-eq ACCEPT on both; serialise/list/constr-data
-     fault identically on both (pre-existing whole-read behavior —
-     the reviewer runs record the same rc on base and head). *)
+  (* accepts?: eq/call-eq ACCEPT on both; serialise still faults
+     identically on both (pre-existing whole-read behavior).
+     Lane 80 r4 repairs list-data and constr-data: HEAD evaluates the
+     source-correct ACCEPT (pluc rc 0, [(con unit ())], at -O1 and
+     default) while base faults (pluc rc 6, "Type mismatch: Expected
+     integer constant", at both levels on 02e6dc552 and on main
+     4768927c5). Base wraps the whole-static Data-list constructions
+     in bogus [iData] (its o1 UPLC carries two); HEAD's
+     reaching-representation lift drops them (proven Data passes
+     through), so LIST-DATA wraps the whole table as one Data item,
+     HEAD-LIST unwraps it, TAIL-LIST(D) compares equal to itself, and
+     self-equality ACCEPTs. The comparison is live, not vacuous:
+     false twins REJECT on HEAD (EQ-DATA(HEAD-LIST(LIST-DATA(D)),
+     D(1)) and EQ-DATA(TAIL-LIST(D), D) both hit the REJECT error
+     term at both levels). Base stays pinned at its exact fault;
+     HEAD at ACCEPT. *)
+  (* [base_pin]: [None] keeps the base/HEAD parity comparison;
+     [Some rc] pins an exact base fault for a lane-80 repair cell
+     (HEAD expectation is [accepts]). *)
   let cases =
-    [ ("serialise", false, [ "MOVE FUNCTION SERIALISE-DATA(D) TO B.";
-                             "IF FUNCTION EQUALS-BYTES(B, X\"83070707\") \
-                              ACCEPT ELSE REJECT END-IF." ]);
-      ("eq", true, [ "IF FUNCTION EQ-DATA(D, D) ACCEPT ELSE REJECT END-IF." ]);
-      ("list-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
-                              HEAD-LIST(FUNCTION LIST-DATA(D)), D) ACCEPT \
-                              ELSE REJECT END-IF." ]);
-      ("constr-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
-                                TAIL-LIST(D), FUNCTION TAIL-LIST(D)) ACCEPT \
-                                ELSE REJECT END-IF." ]);
-      ("call-eq", true, [ "CALL \"data-equals\" USING D D RETURNING N.";
-                           "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]) ]
+    [ ("serialise", false, None, [ "MOVE FUNCTION SERIALISE-DATA(D) TO B.";
+                                   "IF FUNCTION EQUALS-BYTES(B, X\"83070707\") \
+                                    ACCEPT ELSE REJECT END-IF." ]);
+      ("eq", true, None, [ "IF FUNCTION EQ-DATA(D, D) ACCEPT ELSE REJECT END-IF." ]);
+      ("list-data", true, Some 6, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                                    HEAD-LIST(FUNCTION LIST-DATA(D)), D) ACCEPT \
+                                    ELSE REJECT END-IF." ]);
+      ("constr-data", true, Some 6, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                                      TAIL-LIST(D), FUNCTION TAIL-LIST(D)) ACCEPT \
+                                      ELSE REJECT END-IF." ]);
+      ("call-eq", true, None, [ "CALL \"data-equals\" USING D D RETURNING N.";
+                                 "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]) ]
   in
   List.map
-    (fun (nm, accepts, body) ->
+    (fun (nm, accepts, base_pin, body) ->
       ("r4-whole-static-" ^ nm) >:: fun _ ->
         require_pluc ();
         let base_exe = require_base () in
@@ -6411,8 +6460,13 @@ let test_r4_whole_static_batch =
         assert_equal ~msg:("r4 wholes-" ^ nm ^ " base compiles") 0 base_rc;
         let new_eval, _ = eval_uplc new_out arg in
         let base_eval, _ = eval_uplc base_out arg in
-        assert_equal ~msg:("r4 wholes-" ^ nm ^ " pluc rc") base_eval
-          new_eval;
+        (match base_pin with
+        | None ->
+            assert_equal ~msg:("r4 wholes-" ^ nm ^ " pluc rc") base_eval
+              new_eval
+        | Some pinned ->
+            assert_equal ~msg:("r4 wholes-" ^ nm ^ " base pluc rc") pinned
+              base_eval);
         if accepts then
           assert_equal ~msg:("r4 wholes-" ^ nm ^ " ACCEPTs") 0 new_eval
         else ())
@@ -6427,7 +6481,7 @@ let test_r4_whole_dynamic_batch =
   let cases =
     [ ("serialise-ok", true, [ "01 B PIC X." ],
        [ "MOVE FUNCTION SERIALISE-DATA(DY) TO B.";
-         "IF FUNCTION LENGTH-BYTES(B) IS GREATER THAN 0 ACCEPT ELSE \
+         "IF FUNCTION LENGTH-BYTESTRING(B) IS GREATER THAN 0 ACCEPT ELSE \
           REJECT END-IF." ]);
       ("list-ok", true, [ "01 V USAGE DATA." ],
        [ "MOVE FUNCTION LIST-DATA(DY) TO V."; "DISPLAY V."; "ACCEPT." ]);
@@ -6985,7 +7039,22 @@ type inv_cell = {
           ACCEPT rest that R13 threaded as dead code after the halt;
           compile/eval pins still hold and pluc values agree with the
           round-4 exe on match and non-match datums at both levels
-          (lane-41 r5 report). *)
+          (lane-41 r5 report). Round 80 r4: false on 5 cells whose bytes
+          lane 80's decided representation changes deliberately move —
+          r12-ex-cond88-mvdstb, r12-ex-match-mvdstb,
+          r12-ex-select-mvdstb, r12-ex-map-mvdstb (bytes literal moved
+          into an exempt bytes element, then read by a typed bytes
+          function: the exempt-array store keeps main's PIData default,
+          the lane-80 element record mirrors it as Int, so the read
+          unwraps with unIData where base unwraps with unBData — one
+          primop, same size) and r12-r8-dup-linkage-tag (the
+          reaching-representation lift drops a redundant iData wrap
+          around the CONSTR-DATA argument; the rest is alpha
+          renumbering). Compile and pluc pins still hold on all five
+          (rc 0 / eval 6 with the identical fault text on base-main
+          and HEAD at both levels); evaluation matches by the pinned
+          verdicts, not by byte construction here (lane-80 r4
+          report). *)
   ibase : bool;
       (** Live-check the base exe against the pins. False for cells
           whose HEAD behavior intentionally differs from base: the
@@ -7138,38 +7207,46 @@ let run_inv_cell c _ =
                the pre-lane-34 base bytes exactly. Lane 48 adds
                [--unchecked=payload-shape] to the totprec switch, lane
                57 (D2, user decision 2026-11-05) adds the D2 bisection
-               switch, and lane 60 round 3 (controller decision) adds
-               the P4 roundtrip-keep switch: the payload-shape gate,
-               the D2 kind-probe drops and the P4 roundtrip removals
-               are the post-base codegen deltas reachable by these
-               cells' shapes (other certifying/proposing programs
-               differ even with the set; review r1 N2), so with all
-               four switches HEAD matches the base bytes while the
-               rules-on comparison above keeps pinning the gate-on
-               behavior.
+               switch, lane 60 round 3 (controller decision) adds the
+               P4 roundtrip-keep switch, and lane 95 round 2 adds the
+               datum-none switch: the payload-shape gate, the D2
+               kind-probe drops, the P4 roundtrip removals and the
+               datum-none ignorer dispatch are the post-base codegen
+               deltas reachable by these cells' shapes (other
+               certifying/proposing programs differ even with the set;
+               review r1 N2), so with all five switches HEAD matches
+               the base bytes while the rules-on comparison above keeps
+               pinning the gate-on behavior.
                The D2 switch is a no-op at -O1 (D2 is inert there)
-               while the P4 switch restores the roundtrip at every
-               level; both are set on both levels so the switch set
-               stays uniform. *)
+               while the P4 and datum-none switches restore the
+               roundtrip and the require-Just dispatch at every level;
+               all are set on both levels so the switch set stays
+               uniform. The switched artifacts are compare-only: the
+               datum-none switch faults on Nothing contexts, so
+               evaluation stays on the gate-on outputs above. *)
             let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
               | None ->
                   cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
-                    ~extra_args:no_payload new_exe source
+                    ~no_datumnone:true ~extra_args:no_payload new_exe
+                    source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe
                     ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
             in
             let head_sw_dflt =
               match c.icopy with
               | None ->
                   cli_compile_default ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe source
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~extra_args:no_payload new_exe ~opt:[]
+                    ~keep_p4:true ~no_datumnone:true
+                    ~extra_args:no_payload new_exe ~opt:[]
                     source ~copy_name ~copy_content
             in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
@@ -7958,7 +8035,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -8198,7 +8275,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -8373,7 +8450,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -8597,7 +8674,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -8784,7 +8861,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is ambiguous";
@@ -9056,7 +9133,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -9251,7 +9328,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -9491,7 +9568,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -9669,7 +9746,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -9901,7 +9978,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is declared twice in record F9";
@@ -10073,7 +10150,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10297,7 +10374,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10484,7 +10561,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10730,7 +10807,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10756,7 +10833,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -10956,7 +11033,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -11212,7 +11289,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FXB(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -11423,7 +11500,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
@@ -11727,7 +11804,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
@@ -11938,7 +12015,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -12194,7 +12271,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -12388,7 +12465,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (F9)|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -12588,7 +12665,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12611,7 +12688,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (FX)|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -12809,7 +12886,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (G9)|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -13036,7 +13113,7 @@ let inv_cells_r12 = [
        {|EVALUATE MATCHING D|};
        {|WHEN CONSTR 0 (GX)|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 CONTINUE ELSE REJECT END-IF|};
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 CONTINUE ELSE REJECT END-IF|};
        {|WHEN OTHER REJECT END-EVALUATE.|};
        {|ACCEPT.|}
      ];
@@ -13239,7 +13316,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -13478,7 +13555,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13503,7 +13580,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -13705,7 +13782,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -13969,7 +14046,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -14165,7 +14242,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14397,7 +14474,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14421,7 +14498,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING FX, F9 IN M CONTINUE END-PERFORM.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14614,7 +14691,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -14870,7 +14947,7 @@ let inv_cells_r12 = [
      ibody = [
        {|PERFORM VARYING GX, G9 IN M CONTINUE END-PERFORM.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
       ihead = Par;
@@ -15069,7 +15146,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15361,7 +15438,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING F9 WHEN A9(F9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING FX WHEN AB(FX) = "AB" CONTINUE END-SEARCH.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15576,7 +15653,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -15863,7 +15940,7 @@ let inv_cells_r12 = [
        {|SEARCH A9 VARYING G9 WHEN A9(G9) = 7 CONTINUE END-SEARCH.|};
        {|SEARCH AB VARYING GX WHEN AB(GX) = "AB" CONTINUE END-SEARCH.|};
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16055,7 +16132,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
@@ -16280,7 +16357,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[PURP004] PROCEDURE DIVISION USING F9 names no LINKAGE SECTION 01 record";
@@ -16449,7 +16526,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16674,7 +16751,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -16876,7 +16953,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9 OF LKF) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
@@ -17143,7 +17220,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -17307,7 +17384,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -17531,7 +17608,7 @@ let inv_cells_r12 = [
       iparas = None;
      ibody = [
        {|STRING FX(1) DELIMITED BY SIZE INTO B END-STRING.|};
-       {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+       {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
       ihead = Par;
@@ -17652,7 +17729,7 @@ let inv_cells_r12 = [
       ibody = [
         {|IF S9T(2) = 7 CONTINUE ELSE REJECT END-IF.|};
         {|MOVE FUNCTION SERIALISE-DATA(F9) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] F9 is ambiguous";
@@ -17684,7 +17761,7 @@ let inv_cells_r12 = [
       ibody = [
         {|IF FUNCTION EQUALS-BYTES(S9B(2), "AB") CONTINUE ELSE REJECT END-IF.|};
         {|MOVE FUNCTION SERIALISE-DATA(FX) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] FX is ambiguous";
@@ -17785,7 +17862,7 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = true;
     };
-    (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
+    (* r12-r8-dup-byte-special: R8 LENGTH-BYTESTRING variant over an exempt array *)
     {
       iname = "r12-r8-dup-byte-special";
       iws = [
@@ -17810,7 +17887,7 @@ let inv_cells_r12 = [
       icopy = None;
       iparas = None;
       ibody = [
-        {|IF FUNCTION LENGTH-BYTES(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -17846,7 +17923,7 @@ let inv_cells_r12 = [
       iparas = None;
       ibody = [
         {|MOVE FUNCTION SERIALISE-DATA(A) TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -17881,7 +17958,7 @@ let inv_cells_r12 = [
       iparas = None;
       ibody = [
         {|MOVE FUNCTION CONS-BYTES(A(1), "AB") TO B.|};
-        {|IF FUNCTION LENGTH-BYTES(B) = 3 ACCEPT ELSE REJECT END-IF.|}
+        {|IF FUNCTION LENGTH-BYTESTRING(B) = 3 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
       ihead = Ref "[CBL-77] A is ambiguous";
@@ -17927,7 +18004,7 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = true;
     };
-    (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
+    (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical; bytes differ by the decided lane-80 lift (ibytes false, round-80 r4 note) *)
     {
       iname = "r12-r8-dup-linkage-tag";
       iws = [
@@ -17959,7 +18036,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-alias-single: mixed (A single): identical fault to base; bytes differ by the intended G1 list *)
@@ -18021,7 +18098,7 @@ let inv_cells_r12 = [
         ("MAIN-LOGIC", [
           {|PERFORM HELPER.|};
           {|PERFORM HELPER.|};
-          {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
+          {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
         ]);
         ("HELPER", [
           {|MOVE FUNCTION SERIALISE-DATA(X) TO B.|}
