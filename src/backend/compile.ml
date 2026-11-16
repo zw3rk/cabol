@@ -663,6 +663,44 @@ let compile_once ?requested_optimization (config : Backend_config.t)
               | Some locs -> List.map fst locs.loc_map
               | None -> []
             in
+            (* R8 CU-117/vault STOPs (lane 88): pascard pre-pass. The
+               pascard frontend emits verbose administrative redexes
+               (opaque-var derefs, unit eta-wrappers, per-leg guard
+               spines) that O1's identity+deadbind pipeline cannot
+               reduce, so per-arm duplicate spines repeat (O3 removes
+               them by reduction, not by sharing: CSE alone is a measured
+               no-op here — the exact closed dups all contain
+               possibly-failing builtins and the rest are
+               same-skeleton/different-hole). O3 pass bisection on CU-117
+               (flat bytes, base 797: factor +304, pv11case +246,
+               lazycase +76, beta2 +68, zshare +60; cse/eta ~0) shows the
+               gap closers are forced-builtin sharing and datatype-case
+               folding (O3 bisection on CU-117: factor +304, pv11case
+               [= ifthenelse_to_case] +246). The pre-pass runs O2's own
+               safe sequence ([beta_reduce] then [constant_fold]) plus
+               the exposed [ifthenelse_to_case] (documented soundness:
+               value branches that cannot fail, known-Bool condition)
+               plus [share_forced_builtins] (lifting a forced builtin to
+               a strict let evaluates the same function value) *before*
+               the level pipeline. Order matters: case-folding first
+               preserves its syntactic pattern (sharing would hide the
+               [(force (builtin ifThenElse))] head — that cascade is what
+               exploded O3 when the pre-pass leaked into it). Gated to
+               pascard non-O3 runs: O3 and every other language take the
+               identical code path as before. *)
+            let pre_pass =
+              input.language_id = "pascard"
+              && optimization <> Cabol_common.Optimization_level.O3
+            in
+            let pre_opt_term =
+              if pre_pass then
+                uplc_prog.term
+                |> Cabol_uplc.Optimize.beta_reduce
+                |> Cabol_uplc.Optimize.constant_fold
+                |> Cabol_uplc.Optimize.ifthenelse_to_case
+                |> Cabol_uplc.Optimize.share_forced_builtins
+              else uplc_prog.term
+            in
             let optimized_term =
               Phase_timings.with_phase Phase_timings.Uplc_optimize
                 (fun () ->
@@ -671,7 +709,7 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                     ~finally:Cabol_uplc.Optimize.clear_span_keeper_decls
                     (fun () ->
                       Cabol_uplc.Optimize.optimize_at_level optimization
-                        uplc_prog.term))
+                        pre_opt_term))
             in
             note_uplc_stage "post-uplc-opt" optimization optimized_term;
             let uplc_prog =
