@@ -51,13 +51,50 @@ let restore_openings (snap : (C.var * opening) list) : unit =
   Hashtbl.clear openings;
   List.iter (fun (key, value) -> Hashtbl.add openings key value) snap
 
+(** Materialized per-row view lists (lane 90 r7 ITEM 2, third wave).
+    The checker resolves a vector binding at every use to the same fused
+    walk ([locked_check.ml]: a stored name would otherwise meet an unbound
+    variable at lowering), so a view read twice — e.g. FC04's mint-policy
+    list, once for the asset count and once for the where mask — walks
+    twice. The two walks are the same pure computation over the same
+    TxInfo variable, so the second use can reuse the first list variable:
+    keyed by (txinfo var, view kind), recorded when the first
+    materialization binds its result, consulted by the four view
+    materializers. A nested ScriptContext cast rebinds the transaction
+    under a fresh var and correctly misses. Entries are scoped exactly
+    like [openings]: [emit_isolated] snapshots and restores the table, so
+    a sibling arm never reuses a variable bound inside another arm's
+    branch, while straight-line continuation nests (the only places where
+    the recorded binder dominates the reuse site) hit. Cleared per
+    compilation next to [shared_frags]. *)
+type view_kind = VTxid | VIndex | VPolicy | VQuantity
+
+let shared_views : ((C.var * view_kind), C.var) Hashtbl.t = Hashtbl.create 8
+
+let snapshot_shared_views () : ((C.var * view_kind) * C.var) list =
+  Hashtbl.fold (fun key value acc -> (key, value) :: acc) shared_views []
+
+let restore_shared_views (snap : ((C.var * view_kind) * C.var) list) : unit =
+  Hashtbl.clear shared_views;
+  List.iter (fun (key, value) -> Hashtbl.add shared_views key value) snap
+
+let lookup_shared_view (txinfo : C.var) (kind : view_kind) : C.var option =
+  Hashtbl.find_opt shared_views (txinfo, kind)
+
+let store_shared_view (txinfo : C.var) (kind : view_kind) (v : C.var) : unit =
+  Hashtbl.replace shared_views (txinfo, kind) v
+
 (** Emit one copy of a duplicated continuation. Openings it records stay
     inside that copy: the table is restored so a sibling does not reuse
-    variables bound only in this copy. *)
+    variables bound only in this copy. The materialized-view memo
+    ([shared_views]) follows the same discipline: a view list bound inside
+    one copy must not be reused by a sibling. *)
 let emit_isolated (build : unit -> C.term) : C.term =
   let saved = snapshot_openings () in
+  let saved_views = snapshot_shared_views () in
   let term = build () in
   restore_openings saved;
+  restore_shared_views saved_views;
   term
 
 (* ------------------------------------------------------------------ *)
@@ -103,7 +140,8 @@ let shared_txflds : ((C.var * int), C.var) Hashtbl.t = Hashtbl.create 8
 
 let reset_shared () =
   Hashtbl.clear shared_frags;
-  Hashtbl.clear shared_txflds
+  Hashtbl.clear shared_txflds;
+  Hashtbl.clear shared_views
 
 (** [deps] names the other shared fragments this one references (a nested
     shared use inside the skeleton, e.g. the vector fold's inner scalar
@@ -1644,46 +1682,72 @@ let masked_rows ~q ~mask ~k_out =
                   C.TVar (shared_nil ());
                   ret_lambda k_result ] ))))
 
-(** Extension F: the four per-row view materializers. *)
+(** Extension F: the four per-row view materializers. A view read twice
+    in one straight-line nest (FC04's mint-policy list: the asset count
+    leg and the where mask leg) reuses the first materialized list
+    instead of walking again: [shared_views] is keyed by (txinfo, kind)
+    and scoped by [emit_isolated], so a hit always dominates its use. *)
+let memo_view ~(txinfo : C.var) ~(kind : view_kind)
+    ~(build : (C.var -> C.term) -> C.term) ~(k_out : C.var -> C.term) :
+    C.term =
+  match lookup_shared_view txinfo kind with
+  | Some v -> k_out v
+  | None ->
+      build (fun v ->
+          store_shared_view txinfo kind v;
+          k_out v)
+
 let inputs_txid_list ~txinfo ~k_out =
-  let raw = H.fresh_var "lk_row_tx_raw" in
-  let leaf =
-    proj_leaf ~prefix:"lk_row_tx" ~second:false
-      ~validate:(fun cell k ->
-        H.bind_primop C.PUnBData [ C.TVar cell ] raw
-          (C.TApp (C.TVar k, [ C.TVar cell ])))
-  in
-  walk_inputs ~txinfo ~proj:leaf ~k_out
+  memo_view ~txinfo ~kind:VTxid
+    ~build:(fun k ->
+      let raw = H.fresh_var "lk_row_tx_raw" in
+      let leaf =
+        proj_leaf ~prefix:"lk_row_tx" ~second:false
+          ~validate:(fun cell k ->
+            H.bind_primop C.PUnBData [ C.TVar cell ] raw
+              (C.TApp (C.TVar k, [ C.TVar cell ])))
+      in
+      walk_inputs ~txinfo ~proj:leaf ~k_out:k)
+    ~k_out
 
 let inputs_index_list ~txinfo ~k_out =
-  let raw = H.fresh_var "lk_row_ix_raw" in
-  let leaf =
-    proj_leaf ~prefix:"lk_row_ix" ~second:true
-      ~validate:(fun cell k ->
-        H.bind_primop C.PUnIData [ C.TVar cell ] raw
-          (C.TApp (C.TVar k, [ C.TVar cell ])))
-  in
-  walk_inputs ~txinfo ~proj:leaf ~k_out
+  memo_view ~txinfo ~kind:VIndex
+    ~build:(fun k ->
+      let raw = H.fresh_var "lk_row_ix_raw" in
+      let leaf =
+        proj_leaf ~prefix:"lk_row_ix" ~second:true
+          ~validate:(fun cell k ->
+            H.bind_primop C.PUnIData [ C.TVar cell ] raw
+              (C.TApp (C.TVar k, [ C.TVar cell ])))
+      in
+      walk_inputs ~txinfo ~proj:leaf ~k_out:k)
+    ~k_out
 
 let mint_policy_list ~txinfo ~k_out =
-  let raw = H.fresh_var "lk_mrow_pol_raw" in
-  let leaf =
-    proj_leaf ~prefix:"lk_mrow_pol" ~second:false
-      ~validate:(fun cell k ->
-        H.bind_primop C.PUnBData [ C.TVar cell ] raw
-          (C.TApp (C.TVar k, [ C.TVar cell ])))
-  in
-  walk_mint_rows ~txinfo ~proj:leaf ~k_out
+  memo_view ~txinfo ~kind:VPolicy
+    ~build:(fun k ->
+      let raw = H.fresh_var "lk_mrow_pol_raw" in
+      let leaf =
+        proj_leaf ~prefix:"lk_mrow_pol" ~second:false
+          ~validate:(fun cell k ->
+            H.bind_primop C.PUnBData [ C.TVar cell ] raw
+              (C.TApp (C.TVar k, [ C.TVar cell ])))
+      in
+      walk_mint_rows ~txinfo ~proj:leaf ~k_out:k)
+    ~k_out
 
 let mint_quantity_list ~txinfo ~k_out =
-  let raw = H.fresh_var "lk_mrow_qty_raw" in
-  let leaf =
-    proj_leaf ~prefix:"lk_mrow_qty" ~second:true
-      ~validate:(fun cell k ->
-        H.bind_primop C.PUnIData [ C.TVar cell ] raw
-          (C.TApp (C.TVar k, [ C.TVar cell ])))
-  in
-  walk_mint_rows ~txinfo ~proj:leaf ~k_out
+  memo_view ~txinfo ~kind:VQuantity
+    ~build:(fun k ->
+      let raw = H.fresh_var "lk_mrow_qty_raw" in
+      let leaf =
+        proj_leaf ~prefix:"lk_mrow_qty" ~second:true
+          ~validate:(fun cell k ->
+            H.bind_primop C.PUnIData [ C.TVar cell ] raw
+              (C.TApp (C.TVar k, [ C.TVar cell ])))
+      in
+      walk_mint_rows ~txinfo ~proj:leaf ~k_out:k)
+    ~k_out
 
 (** Extension A (r2 lane 90; r3 B6 per-output fix under user decision
     2026-11-14 "Every output counts"): the outputs paid-to sum. The
