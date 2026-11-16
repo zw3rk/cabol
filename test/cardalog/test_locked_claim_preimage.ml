@@ -8,9 +8,12 @@
     redeemer_constr_tag/2 pins tag 0; redeemer_field_bytes/3 takes
     field 0 as the preimage; sha256_eq/2 (G5) tests it against the
     datum hashlock; tx_signer/2 binds the buyer. ADDENDUM-3
-    redeemer-shape strictness applies (a tag-1 refund redeemer or a
-    field-less Constr 0 fails the leg fail-closed); ADDENDUM-2
-    datum-shape strictness applies to the htlc_datum/4 match.
+    redeemer-shape strictness applies (a tag-1 refund redeemer, a
+    field-less Constr 0, or an over-long Constr 0 carrying a second
+    field fails the leg fail-closed: B1 pins the exact-arity gate
+    not(redeemer_field_value(Redeemer, 1, _)) here and on the
+    shipped dispatch); ADDENDUM-2 datum-shape strictness applies
+    to the htlc_datum/4 match.
 
     Cells: locked accept/reject at default and -O1 through the pinned
     pluc binary; a twin on the enrolled FC06 dispatch (same claim-leg
@@ -80,9 +83,11 @@ let b_short =
     [ seller_key; buyer_key ]
 
 (* Redeemer variants: the claim redeemer is Constr 0 [preimage bytes];
-   the refund selector is Constr 1 []. *)
+   the refund selector is Constr 1 []. B1 adds the over-long claim
+   redeemer Constr 0 [preimage, 0], which the older route rejects. *)
 let claim_ok_red = constr 0 [ bytes preimage ]
 let claim_bad_red = constr 0 [ bytes bad_preimage ]
+let claim_extra_red = constr 0 [ bytes preimage; U.I Z.zero ]
 let refund_red = constr 1 []
 let short_red = constr 0 []
 
@@ -148,6 +153,7 @@ let locked_source =
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 go(script_context(TxInfo, Redeemer, spending_script(_, just(htlc_datum(Seller, Buyer, Hashlock, _Deadline))))) :-
     redeemer_constr_tag(Redeemer, 0),
+    not(redeemer_field_value(Redeemer, 1, _)),
     redeemer_field_bytes(Redeemer, 0, Preimage),
     sha256_eq(Preimage, Hashlock),
     tx_signer(TxInfo, Buyer).
@@ -210,6 +216,17 @@ let test_locked_reject_refund_tag_o1 _ =
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_good refund_red)
+
+let test_locked_reject_extra_red_default _ =
+  assert_reject ~label:"locked claim over-long redeemer rejects default"
+    (compile_locked ~label:"default" locked_source)
+    (locked_ctx b_good claim_extra_red)
+
+let test_locked_reject_extra_red_o1 _ =
+  assert_reject ~label:"locked claim over-long redeemer rejects O1"
+    (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
+       locked_source)
+    (locked_ctx b_good claim_extra_red)
 
 let test_locked_reject_short_red_default _ =
   assert_reject ~label:"locked claim short redeemer rejects default"
@@ -299,6 +316,11 @@ let test_twin_reject_bad_preimage _ =
     (compile_older ~label:"twin" legacy_fc06_dispatch)
     (locked_ctx b_good claim_bad_red)
 
+let test_twin_reject_extra_field _ =
+  assert_reject ~label:"older twin claim over-long redeemer rejects"
+    (compile_older ~label:"twin" legacy_fc06_dispatch)
+    (locked_ctx b_good claim_extra_red)
+
 let test_twin_reject_unsigned _ =
   assert_reject ~label:"older twin claim buyer-unsigned rejects"
     (compile_older ~label:"twin" legacy_fc06_dispatch)
@@ -321,6 +343,9 @@ let suite =
          "locked accept O1" >:: test_locked_accept_o1;
          "locked wrong-preimage rejects default" >:: test_locked_reject_bad_preimage_default;
          "locked wrong-preimage rejects O1" >:: test_locked_reject_bad_preimage_o1;
+         "locked over-long redeemer rejects default"
+         >:: test_locked_reject_extra_red_default;
+         "locked over-long redeemer rejects O1" >:: test_locked_reject_extra_red_o1;
          "locked buyer-unsigned rejects default" >:: test_locked_reject_unsigned_default;
          "locked buyer-unsigned rejects O1" >:: test_locked_reject_unsigned_o1;
          "locked refund-tag redeemer rejects default"
@@ -334,6 +359,7 @@ let suite =
          "locked short datum rejects O1" >:: test_locked_reject_short_datum_o1;
          "older twin accept" >:: test_twin_accept;
          "older twin wrong-preimage rejects" >:: test_twin_reject_bad_preimage;
+         "older twin over-long redeemer rejects" >:: test_twin_reject_extra_field;
          "older twin buyer-unsigned rejects" >:: test_twin_reject_unsigned;
          "older twin wrong-tag datum rejects" >:: test_twin_reject_wrong_tag;
          "older twin short datum rejects" >:: test_twin_reject_short_datum;

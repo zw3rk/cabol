@@ -360,7 +360,29 @@ let test_fc06_dispatch_vectors _ =
        (eval
           (ctx
              ~redeemer:(U.Constr (Z.zero, [ U.I Z.zero ]))
-             ~signatories:[ fc06_buyer ] ~lower:0)))
+             ~signatories:[ fc06_buyer ] ~lower:0)));
+  (* B1 (lane 91 r7): exact redeemer arity on both legs. The older
+     route rejects payload-carrying redeemers (claim takes exactly one
+     field, refund none); the dispatch enforces the same through
+     redeemer_field_value/3 (phase-8 ADDENDUM 3). *)
+  assert_bool "combined claim extra field rejects"
+    (not
+       (eval
+          (ctx
+             ~redeemer:(U.Constr (Z.zero, [ U.B fc06_preimage; U.I Z.zero ]))
+             ~signatories:[ fc06_buyer ] ~lower:0)));
+  assert_bool "combined refund byte payload rejects"
+    (not
+       (eval
+          (ctx
+             ~redeemer:(U.Constr (Z.one, [ U.B fc06_preimage ]))
+             ~signatories:[ fc06_seller ] ~lower:(fc06_deadline + 1))));
+  assert_bool "combined refund two-field payload rejects"
+    (not
+       (eval
+          (ctx
+             ~redeemer:(U.Constr (Z.one, [ U.I Z.zero; U.I Z.one ]))
+             ~signatories:[ fc06_seller ] ~lower:(fc06_deadline + 1))))
 
 (** FAM-2: the split FC06 claim still names the free atom `buyer` in a
     key-fact position, so it no longer compiles at all (CLOG-E2013).
