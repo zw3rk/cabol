@@ -1,9 +1,15 @@
-(* GEN-4 — non-recursive require-block helpers.
+(* GEN-4 — non-recursive require-block procedures (FAM-1 retirement,
+   lane 88 r9).
 
-   [function Name begin require* [accept] end-function] is unfolded at
-   [call Name] on the public [Pascard.compile_source] path. Recursion,
-   unknown callees, and unsupported helper requires fail-close. GEN-3
-   three-arm Constr dispatch without functions stays enrolled. *)
+   [procedure Name] ... [end;] is unfolded at a main-block call on the
+   public [Pascard.compile_source] path. Calls sit in the main block
+   only: a call inside a routine body or inside a case arm is refused
+   ([PASC-EP-E014]), as are unknown callees. GEN-3 three-arm Constr
+   dispatch stays enrolled.
+
+   The older-route [function]/[call] spellings are retired: they fail
+   at the product route with located 1:1 PASC-SURFACE-RETIRED and no
+   artifact (pinned by the [test_older_*_retired] cells). *)
 
 open OUnit2
 
@@ -41,15 +47,140 @@ let pkh_cust = decode_gen_hex dispatch_cust_hex
 let pkh_wait = decode_gen_hex dispatch_wait_hex
 
 let consts_block =
-  "const ben: PaymentKeyHash = \""
+  "const\n  ben: PaymentKeyHash = PaymentKeyHash('"
   ^ dispatch_ben_hex
-  ^ "\";\nconst cust: PaymentKeyHash = \""
+  ^ "');\n  cust: PaymentKeyHash = PaymentKeyHash('"
   ^ dispatch_cust_hex
-  ^ "\";\nconst wait: PaymentKeyHash = \""
+  ^ "');\n  wait: PaymentKeyHash = PaymentKeyHash('"
   ^ dispatch_wait_hex
-  ^ "\";\n"
+  ^ "');\n"
 
 let signed_by_helper_source =
+  Printf.sprintf
+    {|program Helper;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+procedure Check;
+begin
+  require(SignedBy(ctx.TxInfo, Owner));
+end;
+begin
+  Check;
+  accept
+end.|}
+    owner_hex
+
+let signed_by_and_validity_helper_source =
+  Printf.sprintf
+    {|program HelperFloor;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Floor: PosixTime = 1000;
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+procedure Check;
+begin
+  require(SignedBy(ctx.TxInfo, Owner));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, Floor));
+end;
+begin
+  Check;
+  accept
+end.|}
+    owner_hex
+
+let go_stop_wait_source =
+  {|program GoStopWait;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+|}
+  ^ consts_block
+  ^ {|var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, ben));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, cust));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, wait));
+      accept;
+  end;
+end.|}
+
+(* Locked self-call: refused — routine bodies contain no calls. *)
+let recursive_helper_source =
+  Printf.sprintf
+    {|program RecursiveHelper;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+procedure Check;
+begin
+  require(SignedBy(ctx.TxInfo, Owner));
+  Check;
+end;
+begin
+  Check;
+  accept
+end.|}
+    owner_hex
+
+let unknown_call_source =
+  {|program MissingHelper;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  Missing;
+  accept
+end.|}
+
+(* Locked call inside a case arm: refused — calls sit in the main
+   block, not in branch position. *)
+let unsupported_helper_source =
+  Printf.sprintf
+    {|program UnsupportedHelper;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+procedure Check;
+begin
+  require(SignedBy(ctx.TxInfo, Owner));
+  require(MintsExactlyOne(ctx.TxInfo));
+end;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      Check;
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, Owner));
+      accept;
+  end;
+end.|}
+    owner_hex
+
+(* Older-route spellings (retired). *)
+let retired_signed_by_helper_source =
   Printf.sprintf
     {|program Helper;
 params Context
@@ -64,7 +195,7 @@ begin
 end.|}
     owner_hex
 
-let signed_by_and_validity_helper_source =
+let retired_signed_by_and_validity_helper_source =
   Printf.sprintf
     {|program HelperFloor;
 params Context
@@ -81,12 +212,18 @@ begin
 end.|}
     owner_hex
 
-let go_stop_wait_source =
+let retired_go_stop_wait_source =
   {|program GoStopWait;
 params Context
 type Action = (Go, Stop, Wait);
 |}
-  ^ consts_block
+  ^ "const ben: PaymentKeyHash = \""
+  ^ dispatch_ben_hex
+  ^ "\";\nconst cust: PaymentKeyHash = \""
+  ^ dispatch_cust_hex
+  ^ "\";\nconst wait: PaymentKeyHash = \""
+  ^ dispatch_wait_hex
+  ^ "\";\n"
   ^ {|begin
   case Context.Redeemer of
   Go: begin
@@ -104,7 +241,7 @@ type Action = (Go, Stop, Wait);
   end
 end.|}
 
-let recursive_helper_source =
+let retired_recursive_helper_source =
   Printf.sprintf
     {|program RecursiveHelper;
 params Context
@@ -120,14 +257,14 @@ begin
 end.|}
     owner_hex
 
-let unknown_call_source =
+let retired_unknown_call_source =
   {|program MissingHelper;
 params Context
 begin
   call Missing
 end.|}
 
-let unsupported_helper_source =
+let retired_unsupported_helper_source =
   Printf.sprintf
     {|program UnsupportedHelper;
 params Context
@@ -175,6 +312,38 @@ let contains_ci haystack needle =
     else loop (i + 1)
   in
   String.length n = 0 || loop 0
+
+(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
+   It must fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and produce no artifact. *)
+let assert_retired ~label src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ " must error: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (errors <> []);
+  let retired =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (retired <> []);
+  let d = List.hd retired in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
 
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
@@ -242,12 +411,12 @@ let assert_fail_closed ~label ~must_codes src =
            errors)
        must_codes)
 
-(* − helper SignedBy inlined via call; stated key accepts, other key rejects. *)
+(* − procedure SignedBy inlined via main-block call; stated key accepts. *)
 let test_signed_by_helper_inlines_and_eval _ =
-  let compiled = compile_ok "SignedBy helper via call" signed_by_helper_source in
-  assert_equal ~msg:"SignedBy helper residual mode" (Some Arts.Residual)
+  let compiled = compile_ok "SignedBy procedure via call" signed_by_helper_source in
+  assert_equal ~msg:"SignedBy procedure residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
-  assert_bool "SignedBy helper produced UPLC"
+  assert_bool "SignedBy procedure produced UPLC"
     (String.length compiled.Arts.uplc_text > 0);
   let data ~signatories =
     spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
@@ -256,13 +425,13 @@ let test_signed_by_helper_inlines_and_eval _ =
   reject compiled "wrong signer" (data ~signatories:[ pkh_ben ]);
   reject compiled "missing signer" (data ~signatories:[])
 
-(* + helper with SignedBy + StartsAtOrAfter(integer const) inlined. *)
+(* + procedure with SignedBy + StartsAtOrAfter(PosixTime const) inlined. *)
 let test_signed_by_and_validity_helper_inlines _ =
   let compiled =
-    compile_ok "SignedBy+validity helper via call"
+    compile_ok "SignedBy+validity procedure via call"
       signed_by_and_validity_helper_source
   in
-  assert_equal ~msg:"SignedBy+validity helper residual mode" (Some Arts.Residual)
+  assert_equal ~msg:"SignedBy+validity procedure residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
   let data ~signatories ~validity_lower =
     spending_data ~signatories ~validity_lower ~outputs:[ (owner_pkh, 40) ] ()
@@ -278,7 +447,7 @@ let test_signed_by_and_validity_helper_inlines _ =
   reject compiled "missing signer at time 1000"
     (data ~signatories:[] ~validity_lower:1000)
 
-(* + GEN-3 Go/Stop/Wait without functions still compiles. *)
+(* + GEN-3 Go/Stop/Wait still compiles as locked dispatch. *)
 let test_go_stop_wait_without_functions_still_compiles _ =
   let compiled =
     compile_ok "Go/Stop/Wait SignedBy+accept" go_stop_wait_source
@@ -298,34 +467,65 @@ let test_go_stop_wait_without_functions_still_compiles _ =
   reject compiled "unknown Constr 3"
     (ctx ~redeemer:(data_constr 3 []) ~signatories:[ pkh_ben ])
 
-(* − recursive call inside the same function fail-closes. *)
+(* − self-call inside the same routine fail-closes (PASC-EP-E014). *)
 let test_recursive_call_fail_closes _ =
-  assert_fail_closed ~label:"recursive call Check inside function Check"
-    ~must_codes:[ "PASC-E2405"; "PASC-P5-E024" ] recursive_helper_source
+  assert_fail_closed ~label:"recursive call Check inside procedure Check"
+    ~must_codes:[ "PASC-EP-E014" ] recursive_helper_source
 
-(* − unknown call fail-closes. *)
+(* − unknown call fail-closes (PASC-EP-E014). *)
 let test_unknown_call_fail_closes _ =
   assert_fail_closed ~label:"call Missing"
-    ~must_codes:[ "PASC-P5-E024" ] unknown_call_source
+    ~must_codes:[ "PASC-EP-E014" ] unknown_call_source
 
-(* − unsupported require inside the helper fail-closes (PASC-P5-E022). *)
+(* − call inside a case arm fail-closes (PASC-EP-E014: calls sit in the
+   main block, not in branch position). *)
 let test_unsupported_helper_require_fail_closes _ =
-  assert_fail_closed ~label:"unsupported require in helper"
-    ~must_codes:[ "PASC-P5-E022" ] unsupported_helper_source
+  assert_fail_closed ~label:"call in case arm"
+    ~must_codes:[ "PASC-EP-E014" ] unsupported_helper_source
+
+(* FAM-1 retirement pins: the older-route spellings fail with located
+   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+let test_older_signed_by_helper_retired _ =
+  assert_retired ~label:"older SignedBy helper" retired_signed_by_helper_source
+
+let test_older_signed_by_validity_helper_retired _ =
+  assert_retired ~label:"older SignedBy+validity helper"
+    retired_signed_by_and_validity_helper_source
+
+let test_older_go_stop_wait_retired _ =
+  assert_retired ~label:"older Go/Stop/Wait" retired_go_stop_wait_source
+
+let test_older_recursive_retired _ =
+  assert_retired ~label:"older recursive helper" retired_recursive_helper_source
+
+let test_older_unknown_call_retired _ =
+  assert_retired ~label:"older unknown call" retired_unknown_call_source
+
+let test_older_unsupported_helper_retired _ =
+  assert_retired ~label:"older unsupported helper" retired_unsupported_helper_source
 
 let suite =
   "gen4-helpers-compile"
-  >::: [ "SignedBy helper inlines via call; stated key accepts"
+  >::: [ "SignedBy procedure inlines via call; stated key accepts"
          >:: test_signed_by_helper_inlines_and_eval;
-         "SignedBy+StartsAtOrAfter helper inlines integer const"
+         "SignedBy+StartsAtOrAfter procedure inlines PosixTime const"
          >:: test_signed_by_and_validity_helper_inlines;
-         "GEN-3 Go/Stop/Wait without functions still compiles"
+         "GEN-3 Go/Stop/Wait dispatch stays enrolled"
          >:: test_go_stop_wait_without_functions_still_compiles;
-         "recursive call inside the same function fail-closes"
+         "recursive call inside the same routine fail-closes"
          >:: test_recursive_call_fail_closes;
          "unknown call Missing fail-closes"
          >:: test_unknown_call_fail_closes;
-         "unsupported require in helper fail-closes PASC-P5-E022"
-         >:: test_unsupported_helper_require_fail_closes ]
+         "call inside a case arm fail-closes PASC-EP-E014"
+         >:: test_unsupported_helper_require_fail_closes;
+         "older SignedBy helper retired"
+         >:: test_older_signed_by_helper_retired;
+         "older SignedBy+validity helper retired"
+         >:: test_older_signed_by_validity_helper_retired;
+         "older Go/Stop/Wait retired" >:: test_older_go_stop_wait_retired;
+         "older recursive helper retired" >:: test_older_recursive_retired;
+         "older unknown call retired" >:: test_older_unknown_call_retired;
+         "older unsupported helper retired"
+         >:: test_older_unsupported_helper_retired ]
 
 let () = run_test_tt_main suite

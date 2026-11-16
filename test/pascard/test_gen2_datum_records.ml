@@ -1,5 +1,15 @@
 (* GEN-2 — Datum field indices come from a user-declared record, not a
-   frozen vault/HTLC English ABI table. *)
+   frozen vault/HTLC English ABI table (FAM-1 retirement, lane 88 r9).
+
+   Locked field reads go through a declared in-file record opened by a
+   cast ([R := Spend.Datum as Box]); declaration order owns the Constr
+   indices. A bare [Datum] root with no bound datum var is refused
+   ([PASC-EP-E008]); so is a field the record does not declare.
+
+   The older-route spellings ([type Box record], [Datum.owner] with no
+   record, frozen-ABI field names) are retired: they fail at the product
+   route with located 1:1 PASC-SURFACE-RETIRED and no artifact (pinned
+   by the [test_older_*_retired] cells). *)
 
 open OUnit2
 
@@ -34,9 +44,46 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
+(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
+   It must fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and produce no artifact. *)
+let assert_retired ~label src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ " must error: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (errors <> []);
+  let retired =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (retired <> []);
+  let d = List.hd retired in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
+
 let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
+
+(* Locked legs gate nominal 28-byte keys; short names fail closed. *)
+let owner28 = String.make 28 'o'
+let ben28 = String.make 28 'b'
+let cust28 = String.make 28 'c'
 
 let spending_script_info datum =
   data_constr Pv3.ScriptInfo.spending_tag
@@ -48,7 +95,7 @@ let spending_data ~signatories ~validity_lower ~outputs =
     (Fx.Spending
        { tx_id = "gen2-datum-records"; out_index = 0; redeemer_int = 0;
          deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
-         datum_beneficiary = "ben" })
+         datum_beneficiary = ben28 })
 
 let with_redeemer_and_script_info ~redeemer ~script_info = function
   | U.Constr (tag, [ txinfo; _; _ ]) ->
@@ -99,7 +146,174 @@ let stop_redeemer = data_constr 1 []
 let claim_redeemer = data_constr 0 []
 let cancel_redeemer = data_constr 1 []
 
+(* Locked Box record: owner is field 0, unlock is field 1. *)
 let box_source =
+  {|program Box;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  Box = record
+    owner: PaymentKeyHash;
+    unlock: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: Box;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as Box;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, R.owner));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, R.unlock));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, R.owner));
+      accept;
+  end;
+end.|}
+
+(* Locked bare Datum root with no bound datum var: fail-closed. *)
+let no_record_owner_source =
+  {|program Box;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, Datum.owner));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, Datum.unlock));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, Datum.owner));
+      accept;
+  end;
+end.|}
+
+let no_record_beneficiary_source =
+  {|program VaultNoRecord;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, Datum.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, Datum.deadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, Datum.beneficiary, Datum.minimum));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, Datum.custodian));
+      accept;
+  end;
+end.|}
+
+(* Locked four-field vault record in vault order. *)
+let vault_record_source =
+  {|program VaultRecord;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VaultDatum = record
+    beneficiary: PaymentKeyHash;
+    custodian: PaymentKeyHash;
+    deadline: Integer;
+    minimum: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: VaultDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as VaultDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, R.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, R.deadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, R.beneficiary, R.minimum));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, R.custodian));
+      accept;
+  end;
+end.|}
+
+(* Locked unknown field on a declared record. *)
+let missing_field_source =
+  {|program BoxMissing;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  Box = record
+    owner: PaymentKeyHash;
+    unlock: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: Box;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as Box;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, R.missing));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, R.owner));
+      accept;
+  end;
+end.|}
+
+(* Locked swapped record: unlock is 0, owner is 1. *)
+let swapped_record_source =
+  {|program SwappedBox;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  Box = record
+    unlock: Integer;
+    owner: PaymentKeyHash;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: Box;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as Box;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, R.owner));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, R.unlock));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, R.owner));
+      accept;
+  end;
+end.|}
+
+(* Older-route spellings (retired). *)
+let retired_box_source =
   {|program Box;
 params Context
 type Box record
@@ -121,7 +335,7 @@ begin
   end
 end.|}
 
-let no_record_owner_source =
+let retired_no_record_owner_source =
   {|program Box;
 params Context
 type Action = (Go, Stop);
@@ -139,7 +353,7 @@ begin
   end
 end.|}
 
-let no_record_beneficiary_source =
+let retired_no_record_beneficiary_source =
   {|program VaultNoRecord;
 params Context
 type RecoveryAction = (Claim, Cancel);
@@ -158,7 +372,7 @@ begin
   end
 end.|}
 
-let vault_record_source =
+let retired_vault_record_source =
   {|program VaultRecord;
 params Context
 type VaultDatum record
@@ -183,7 +397,7 @@ begin
   end
 end.|}
 
-let missing_field_source =
+let retired_missing_field_source =
   {|program BoxMissing;
 params Context
 type Box record
@@ -204,7 +418,7 @@ begin
   end
 end.|}
 
-let swapped_record_source =
+let retired_swapped_record_source =
   {|program SwappedBox;
 params Context
 type Box record
@@ -226,20 +440,20 @@ begin
   end
 end.|}
 
-let box_datum ?(owner = "owner") ?(unlock = 1000) () =
+let box_datum ?(owner = owner28) ?(unlock = 1000) () =
   data_constr 0 [ U.B (Bytes.of_string owner); data_i unlock ]
 
-let swapped_datum ?(unlock = 1000) ?(owner = "owner") () =
+let swapped_datum ?(unlock = 1000) ?(owner = owner28) () =
   data_constr 0 [ data_i unlock; U.B (Bytes.of_string owner) ]
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+let vault_datum ?(ben = ben28) ?(cust = cust28) ?(deadline = 1000)
     ?(minimum = 40) () =
   data_constr 0
     [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
       data_i deadline; data_i minimum ]
 
 let box_ctx ~redeemer ~datum ~signatories ~validity_lower =
-  ctx ~redeemer ~datum ~signatories ~validity_lower ~outputs:[ ("owner", 40) ]
+  ctx ~redeemer ~datum ~signatories ~validity_lower ~outputs:[ (owner28, 40) ]
 
 let vault_ctx ~redeemer ~signatories ~validity_lower ~outputs =
   ctx ~redeemer ~datum:(vault_datum ()) ~signatories ~validity_lower ~outputs
@@ -271,19 +485,18 @@ let assert_fail_closed_located ~label ~must_mention src =
   in
   assert_bool (label ^ " must be located: " ^ text) located;
   assert_bool
-    (label ^ " must name the source field or ask for a record: " ^ text)
+    (label ^ " must name the source field or the binding: " ^ text)
     (List.exists (fun needle -> contains_ci text needle) must_mention)
 
-(* − Datum.owner without a record fails closed; frozen ABI must not save it. *)
+(* − Datum root with no bound datum var fails closed (no record to save it). *)
 let test_datum_owner_without_record _ =
-  assert_fail_closed_located ~label:"Datum.owner without record"
-    ~must_mention:[ "owner"; "record" ] no_record_owner_source
+  assert_fail_closed_located ~label:"Datum root with no bound datum var"
+    ~must_mention:[ "datum"; "bound" ] no_record_owner_source
 
-(* − Datum.beneficiary without a record must not succeed via the old English
-   vault table. *)
+(* − Datum.beneficiary with no bound datum var fails closed as well. *)
 let test_datum_beneficiary_without_record _ =
-  assert_fail_closed_located ~label:"Datum.beneficiary without record"
-    ~must_mention:[ "beneficiary"; "record" ] no_record_beneficiary_source
+  assert_fail_closed_located ~label:"Datum.beneficiary with no bound datum var"
+    ~must_mention:[ "datum"; "bound" ] no_record_beneficiary_source
 
 (* + Box record: owner is Constr 0 field 0, unlock is field 1. *)
 let test_box_record_owner_unlock_eval _ =
@@ -293,37 +506,37 @@ let test_box_record_owner_unlock_eval _ =
   assert_bool "Box produced UPLC" (String.length compiled.Arts.uplc_text > 0);
   let datum = box_datum () in
   accept compiled "Go + owner signer + time"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ "owner" ]
+    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
        ~validity_lower:1000);
   reject compiled "Go + wrong signer"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ "other" ]
+    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ String.make 28 'x' ]
        ~validity_lower:1000);
   reject compiled "Go + owner but early time"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ "owner" ]
+    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
        ~validity_lower:999);
   accept compiled "Stop + owner signer"
-    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ "owner" ]
+    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ owner28 ]
        ~validity_lower:0);
   reject compiled "Stop + wrong signer"
-    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ "other" ]
+    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ String.make 28 'x' ]
        ~validity_lower:0);
   (* A frozen beneficiary/deadline layout would read index 0 as bytes owner
      and index 2 as the deadline; this 2-field Constr must be the layout. *)
   reject compiled "Go must not treat a 4-field vault datum as Box"
-    (box_ctx ~redeemer:go_redeemer ~datum:(vault_datum ~ben:"owner" ())
-       ~signatories:[ "owner" ] ~validity_lower:1000)
+    (box_ctx ~redeemer:go_redeemer ~datum:(vault_datum ~ben:owner28 ())
+       ~signatories:[ owner28 ] ~validity_lower:1000)
 
 (* + declaration order owns indices: unlock is 0, owner is 1. *)
 let test_swapped_record_order _ =
   let compiled = compile_ok "swapped unlock/owner record" swapped_record_source in
   let datum = swapped_datum () in
   accept compiled "Go + owner at index 1, unlock at index 0"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ "owner" ]
+    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
        ~validity_lower:1000);
   reject compiled "Go + owner bytes in the unlock slot must not sign"
     (box_ctx ~redeemer:go_redeemer
-       ~datum:(data_constr 0 [ U.B (Bytes.of_string "owner"); data_i 1000 ])
-       ~signatories:[ "owner" ] ~validity_lower:1000)
+       ~datum:(data_constr 0 [ U.B (Bytes.of_string owner28); data_i 1000 ])
+       ~signatories:[ owner28 ] ~validity_lower:1000)
 
 (* + four-field record in vault order still evals as Constr 0 [ben; cust; deadline; min]. *)
 let test_four_field_vault_record_eval _ =
@@ -331,34 +544,56 @@ let test_four_field_vault_record_eval _ =
   assert_equal ~msg:"vault-record residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
   accept compiled "Claim signer index 0, paid index 0, deadline 2, minimum 3"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-       ~validity_lower:1000 ~outputs:[ ("ben", 40) ]);
+    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
+       ~validity_lower:1000 ~outputs:[ (ben28, 40) ]);
   reject compiled "Claim must not treat custodian as the Claim signer"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ "cust" ]
-       ~validity_lower:1000 ~outputs:[ ("ben", 40) ]);
+    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ cust28 ]
+       ~validity_lower:1000 ~outputs:[ (ben28, 40) ]);
   reject compiled "Claim early time"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-       ~validity_lower:999 ~outputs:[ ("ben", 40) ]);
+    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
+       ~validity_lower:999 ~outputs:[ (ben28, 40) ]);
   reject compiled "Claim underpaid"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ "ben" ]
-       ~validity_lower:1000 ~outputs:[ ("ben", 39) ]);
+    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
+       ~validity_lower:1000 ~outputs:[ (ben28, 39) ]);
   accept compiled "Cancel signer index 1"
-    (vault_ctx ~redeemer:cancel_redeemer ~signatories:[ "cust" ]
-       ~validity_lower:0 ~outputs:[ ("other", 0) ]);
+    (vault_ctx ~redeemer:cancel_redeemer ~signatories:[ cust28 ]
+       ~validity_lower:0 ~outputs:[ (ben28, 0) ]);
   reject compiled "Cancel must not treat beneficiary as the Cancel signer"
-    (vault_ctx ~redeemer:cancel_redeemer ~signatories:[ "ben" ]
-       ~validity_lower:0 ~outputs:[ ("other", 0) ])
+    (vault_ctx ~redeemer:cancel_redeemer ~signatories:[ ben28 ]
+       ~validity_lower:0 ~outputs:[ (ben28, 0) ])
 
 (* − Datum.missing on a declared record is a located unknown-field error. *)
 let test_unknown_field_on_declared_record _ =
   assert_fail_closed_located ~label:"Datum.missing on declared record"
     ~must_mention:[ "missing" ] missing_field_source
 
+(* FAM-1 retirement pins: the older-route spellings fail with located
+   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+let test_older_box_retired _ =
+  assert_retired ~label:"older Box record" retired_box_source
+
+let test_older_no_record_owner_retired _ =
+  assert_retired ~label:"older Datum.owner without record"
+    retired_no_record_owner_source
+
+let test_older_no_record_beneficiary_retired _ =
+  assert_retired ~label:"older Datum.beneficiary without record"
+    retired_no_record_beneficiary_source
+
+let test_older_vault_retired _ =
+  assert_retired ~label:"older vault record" retired_vault_record_source
+
+let test_older_missing_field_retired _ =
+  assert_retired ~label:"older missing field" retired_missing_field_source
+
+let test_older_swapped_record_retired _ =
+  assert_retired ~label:"older swapped record" retired_swapped_record_source
+
 let suite =
   "gen2-datum-records"
-  >::: [ "Datum.owner without a record fail-closes, no vault residual"
+  >::: [ "Datum root with no bound datum var fail-closes, no vault residual"
          >:: test_datum_owner_without_record;
-         "Datum.beneficiary without a record does not use frozen ABI"
+         "Datum.beneficiary with no bound datum var fail-closes"
          >:: test_datum_beneficiary_without_record;
          "Box record owner/unlock compiles and evals Constr 0 [owner; unlock]"
          >:: test_box_record_owner_unlock_eval;
@@ -366,7 +601,15 @@ let suite =
          >:: test_swapped_record_order;
          "four-field vault record still evals Constr 0 [ben; cust; deadline; min]"
          >:: test_four_field_vault_record_eval;
-         "Datum.missing on a declared record is a located unknown-field"
-         >:: test_unknown_field_on_declared_record ]
+         "R.missing on a declared record is a located unknown-field"
+         >:: test_unknown_field_on_declared_record;
+         "older Box record retired" >:: test_older_box_retired;
+         "older Datum.owner without record retired"
+         >:: test_older_no_record_owner_retired;
+         "older Datum.beneficiary without record retired"
+         >:: test_older_no_record_beneficiary_retired;
+         "older vault record retired" >:: test_older_vault_retired;
+         "older missing field retired" >:: test_older_missing_field_retired;
+         "older swapped record retired" >:: test_older_swapped_record_retired ]
 
 let () = run_test_tt_main suite

@@ -170,7 +170,38 @@ let test_derived_map_and_bytes _ =
   ) [L.O0;O1;O2;O3]
 
 
+(* FAM-1 retirement (lane 88 r9): the product-route record tests below
+   run on the locked surface. The Menhir script-record spelling above
+   (plutus v3 / params Context: ScriptContext of ... / redeemer _) is
+   retired at the product route ("menhir script-record",
+   PASC-SURFACE-RETIRED, 1:1, no artifact — pinned by the
+   test_older_*_retired cells). The canonical-route (V.compile_source)
+   and source-free cells above pin internal routes and are unchanged. *)
 let record_source = String.concat "\n" [
+  "program RecordOccurrences;";
+  "uses PlutusV3;";
+  "plutus v3;";
+  "params ctx: PlutusV3.ScriptContext;";
+  "type";
+  "  VestingDatum = record";
+  "    beneficiary: PaymentKeyHash;";
+  "    deadline: PosixTime;";
+  "  end;";
+  "var";
+  "  Spend: PlutusV3.SpendingScript;";
+  "  R: VestingDatum;";
+  "begin";
+  "  Spend :=";
+  "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+  "  R :=";
+  "    Spend.Datum as VestingDatum;";
+  "  require(SignedBy(ctx.TxInfo, R.beneficiary));";
+  "  require(StartsAtOrAfter(ctx.TxInfo.Validity, R.deadline));";
+  "  accept";
+  "end."; ""]
+
+(* Retired Menhir script-record spelling of the record program. *)
+let retired_record_source = String.concat "\n" [
   "program RecordOccurrences;";
   "plutus v3";
   "purpose spending";
@@ -181,6 +212,60 @@ let record_source = String.concat "\n" [
   "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
   "    require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
   "  accept"; "end."; ""]
+
+(* Retired narrowing spelling (with...as...do + let-bound predicates). *)
+let retired_narrow_source = String.concat "\n" [
+  "program NarrowOccurrences;"; "plutus v3";
+  "type VestingDatum record beneficiary:PubKeyHash deadline:Integer";
+  "params ctx: ScriptContext"; "begin";
+  "  with ctx.script as Spending do"; "    with datum as VestingDatum do"; "    begin";
+  "      let unused := ctx.tx.SignedBy(beneficiary);";
+  "      let chosen := ctx.tx.SignedBy(beneficiary);";
+  "      if not chosen then reject;";
+  "      require ctx.tx.Validity.StartsAtOrAfter(deadline);";
+  "      accept"; "    end"; "end."; ""]
+
+(* Retired record spelling with a declared redeemer key. *)
+let retired_redeemer_source selected = String.concat "\n" [
+  "program RedeemerOccurrences;"; "plutus v3"; "purpose spending";
+  "params Context: ScriptContext"; "redeemer key: bytes"; "begin";
+  "  let first := Context.Tx.SignedBy(key);";
+  "    let second := Context.Tx.SignedBy(key);";
+  "  if not " ^ selected ^ " then reject;"; "  accept"; "end."; ""]
+
+let assert_retired ~label src =
+  let outcome = P.compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ ": must error: "
+    ^ String.concat "\n"
+        (List.map Cabol_backend.Diagnostic.to_string
+           outcome.Cabol_backend.Compile.diagnostics))
+    (errors <> []);
+  let retired =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        String.equal d.Cabol_backend.Diagnostic.code "PASC-SURFACE-RETIRED")
+      errors
+  in
+  assert_bool
+    (label ^ ": must carry [PASC-SURFACE-RETIRED]: "
+    ^ String.concat "\n"
+        (List.map Cabol_backend.Diagnostic.to_string
+           outcome.Cabol_backend.Compile.diagnostics))
+    (retired <> []);
+  let d = List.hd retired in
+  (match d.Cabol_backend.Diagnostic.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") 1 loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": col") 1 loc.Cabol_backend.Diagnostic.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
 let with_record ?(source = record_source) level f =
   let path = Filename.temp_file "b05-record_" ".pascard" in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
@@ -191,24 +276,23 @@ let test_record_config _ =
   List.iter (fun level -> with_record level (fun _ a ->
     assert_equal ~msg:"record route honors requested optimizer" ~printer:L.to_string level a.effective_optimization
   )) [L.O0;O1;O2;O3]
-let test_record_occurrences _ =
-  List.iter (fun level -> with_record level (fun path a ->
-    let uses = origins a.uplc_program.term in
-    List.iter (fun (line,col) -> assert_bool
-      (Printf.sprintf "missing record Context use %d:%d at %s" line col (L.to_string level))
-      (List.exists (fun loc -> loc.A.filename = path && loc.line_start = line && loc.col_start = col && loc.col_end = col+7) uses))
-      [8,11;8,31;9,13;9,46]
-  )) [L.O0;O1;O2;O3]
+(* FAM-1 retirement (lane 88 r9) FLAG: exact ctx-use source positions
+   have no locked spelling. Measured on the locked route at every level
+   (O0/O1/O2 two uses, O3 one use): every [ctx] use in the locked UPLC
+   carries the dummy 1:0-0 span — the EP lowering threads no source
+   occurrences (contrast the V-route cells above, which keep pinning the
+   internal canonical positions). The retired spelling is pinned below. *)
+let test_older_record_occurrences_retired _ =
+  List.iter
+    (fun level ->
+      with_record level (fun _ _ ->
+          assert_retired ~label:"older record occurrences" retired_record_source)
+      )
+    [ L.O0; O1; O2; O3 ]
 
-
-let test_record_moved_source _ =
-  with_record ~source:("\n\n" ^ record_source) L.O2 (fun path a ->
-    let uses = origins a.uplc_program.term in
-    List.iter (fun (line,col) -> assert_bool "record source movement changes the owning occurrence"
-      (List.exists (fun loc -> loc.A.filename = path && loc.line_start = line && loc.col_start = col) uses))
-      [10,11;10,31;11,13;11,46];
-    assert_bool "old source coordinates are not reused"
-      (not (List.exists (fun loc -> loc.A.line_start = 8 && loc.col_start = 31) uses)))
+let test_older_record_moved_retired _ =
+  with_record ~source:("\n\n" ^ record_source) L.O2 (fun _ _ ->
+      assert_retired ~label:"older moved record" ("\n\n" ^ retired_record_source))
 let test_source_free_routes_do_not_invent_source_uses _ =
   let parsed = match V.parse ~filename source with Ok value -> value | Error _ -> assert_failure "canonical fixture" in
   let a = artifact (Cabol_pascard.V2_teaching.compile_typed parsed.typed) in
@@ -222,51 +306,33 @@ let test_source_free_routes_do_not_invent_source_uses _ =
   assert_equal ~msg:"source-free record context has no source occurrence" [] (origins record.uplc_program.term)
 
 
-let test_unused_membership_cannot_supply_origin _ =
-  let narrow = String.concat "\n" [
-    "program NarrowOccurrences;"; "plutus v3";
-    "type VestingDatum record beneficiary:PubKeyHash deadline:Integer";
-    "params ctx: ScriptContext"; "begin";
-    "  with ctx.script as Spending do"; "    with datum as VestingDatum do"; "    begin";
-    "      let unused := ctx.tx.SignedBy(beneficiary);";
-    "      let chosen := ctx.tx.SignedBy(beneficiary);";
-    "      if not chosen then reject;";
-    "      require ctx.tx.Validity.StartsAtOrAfter(deadline);";
-    "      accept"; "    end"; "end."; ""] in
-  List.iter (fun level -> with_record ~source:narrow level (fun path a ->
-    let uses = origins a.uplc_program.term in
-    assert_bool "retained let-bound predicate owns its actual context occurrence"
-      (List.exists (fun loc -> loc.A.filename=path && loc.line_start=10 && loc.col_start=21 && loc.col_end=24) uses);
-    assert_bool "unused earlier predicate cannot donate its context location"
-      (not (List.exists (fun loc -> loc.A.filename=path && loc.line_start=9 && loc.col_start=21) uses));
-    assert_bool "distinct live validity occurrence survives narrowing"
-      (List.exists (fun loc -> loc.A.filename=path && loc.line_start=12 && loc.col_start=15) uses))
-  ) [L.O0;O1;O2;O3]
+(* FAM-1 retirement (lane 88 r9) FLAG: let-bound predicate occurrence
+   ownership (with...as...do narrowing) and declared-redeemer-key
+   membership have no locked spelling — locked main blocks admit no
+   let-bound predicates and no [redeemer key: bytes] params (selection
+   moves into routine/case form, a different construct). The retired
+   spellings fail at the product route with located 1:1
+   PASC-SURFACE-RETIRED and no artifact. *)
+let test_older_narrowing_retired _ =
+  assert_retired ~label:"older narrowing membership" retired_narrow_source
 
+let test_older_redeemer_membership_retired _ =
+  List.iter
+    (fun selected ->
+      assert_retired ~label:("older redeemer membership (" ^ selected ^ ")")
+        (retired_redeemer_source selected))
+    [ "first"; "second" ]
 
-let test_redeemer_membership_uses_selected_owner _ =
-  List.iter (fun selected ->
-    let text = String.concat "\n" [
-      "program RedeemerOccurrences;"; "plutus v3"; "purpose spending";
-      "params Context: ScriptContext"; "redeemer key: bytes"; "begin";
-      "  let first := Context.Tx.SignedBy(key);";
-      "    let second := Context.Tx.SignedBy(key);";
-      "  if not " ^ selected ^ " then reject;"; "  accept"; "end."; ""] in
-    let line, col, dead_line = if selected = "first" then 7,16,8 else 8,19,7 in
-    List.iter (fun level -> with_record ~source:text level (fun path a ->
-      let uses = origins a.uplc_program.term in
-      assert_bool "the chosen redeemer expression owns the emitted context read"
-        (List.exists (fun loc -> loc.A.filename=path && loc.line_start=line && loc.col_start=col && loc.col_end=col+7) uses);
-      assert_bool "the discarded redeemer expression cannot donate its origin"
-        (not (List.exists (fun loc -> loc.A.filename=path && loc.line_start=dead_line) uses))))
-      [L.O0;O1;O2;O3]) ["first";"second"]
+let test_older_record_retired _ =
+  assert_retired ~label:"older record route" retired_record_source
 
 let () = run_test_tt_main ("b05-source-occurrences" >::: [
   "canonical origins survive O0 through O3" >:: test_canonical_optimized_origins;
   "derived maps, explicit override, and transparent bytes" >:: test_derived_map_and_bytes;
   "record route forwards optional config" >:: test_record_config;
-  "record context occurrences survive O0 through O3" >:: test_record_occurrences;
-  "record source movement follows actual identifiers" >:: test_record_moved_source;
+  "older record occurrences retired (no locked positions)" >:: test_older_record_occurrences_retired;
+  "older record movement retired (no locked positions)" >:: test_older_record_moved_retired;
   "source-free routes do not invent occurrences" >:: test_source_free_routes_do_not_invent_source_uses;
-  "unused membership cannot supply a retained origin" >:: test_unused_membership_cannot_supply_origin;
-  "redeemer membership follows selected expression identity" >:: test_redeemer_membership_uses_selected_owner])
+  "older narrowing membership retired" >:: test_older_narrowing_retired;
+  "older redeemer membership retired" >:: test_older_redeemer_membership_retired;
+  "older record route retired" >:: test_older_record_retired])

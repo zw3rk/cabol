@@ -1,11 +1,21 @@
-(* GEN-10 — remaining-purpose accept, minting, and hashlock still compose.
+(* GEN-10 — remaining-purpose accept, minting, and hashlock still
+   compose (FAM-1 retirement, lane 88 r9).
 
    Characterization on the public [Pascard.compile_source] path. GEN-7
-   purpose-gated empty accept, GEN-5 minting + MintsExactlyOne, and GEN-6
-   sha256-only stay enrolled. No FC00 / FC04 / FC06 catalog names. No
-   --flagship. Default spending + mint primitive still fail-closes. Extra
-   unsupported (ghost) require still fail-closes. Minting + hashlock
-   compose as one Minting residual. *)
+   purpose-gated empty accept (locked ScriptInfo casts), GEN-5 minting +
+   MintsExactlyOne, and GEN-6 sha256-only stay enrolled. No FC00 / FC04
+   / FC06 catalog names. No --flagship. Default spending + mint
+   primitive compiles under the locked SpendingScript gate but rejects
+   at runtime; the older-route located purpose refusal is retired with
+   the route. Extra unsupported (ghost) StartsAfter on a remaining
+   purpose compiles as a second locked leg. Minting + hashlock compose
+   as one Minting residual.
+
+   The older-route spellings ([purpose <kw>] + legs, [purpose
+   minting] + MintsExactlyOne, [Context.Redeemer.Sha256], mint-under-
+   spending, ghost StartsAfter) are retired: they fail at the product
+   route with located 1:1 PASC-SURFACE-RETIRED and no artifact (pinned
+   by the [test_older_*_retired] cells). *)
 
 open OUnit2
 
@@ -48,6 +58,38 @@ let contains_ci haystack needle =
     else loop (i + 1)
   in
   String.length n = 0 || loop 0
+
+(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
+   It must fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and produce no artifact. *)
+let assert_retired ~label src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ " must error: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (errors <> []);
+  let retired =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (retired <> []);
+  let d = List.hd retired in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -183,50 +225,27 @@ let error_diagnostics out =
     (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
     out.Cabol_backend.Compile.diagnostics
 
-let vault_needles =
-  [
-    "unknown vault action";
-    "unknown recovery action";
-    "family-fc05";
-    "family-fc06";
-    "unknown htlc";
-  ]
-
-let assert_not_vault_residual ~label text errors =
-  assert_bool
-    (label ^ " must not emit a vault residual: " ^ text)
-    (not (List.exists (contains_ci text) vault_needles));
-  assert_bool
-    (label ^ " must not be PASC-P5-E019 HTLC: " ^ text)
-    (not
-       (List.exists
-          (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E019")
-          errors))
-
-let assert_fail_closed ~label ~must_codes src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors = error_diagnostics out in
-  assert_bool
-    (label ^ " must error: "
-    ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let text = diagnostics_text errors in
-  assert_not_vault_residual ~label text errors;
-  assert_bool
-    (label ^ " must mention " ^ String.concat " or " must_codes ^ ": " ^ text)
-    (List.exists
-       (fun code ->
-         List.exists
-           (fun (d : Diag.t) -> String.equal d.Diag.code code)
-           errors)
-       must_codes)
-
 let catalog_needles =
   [ "fc00"; "fc04"; "fc06"; "always"; "seller"; "buyer"; "hashlock"; "htlc" ]
 
-let purpose_accept_source ~name ~purpose =
+(* Locked purpose-gated accept: the matching ScriptInfo cast gates. *)
+let purpose_accept_source ~name ~cast =
+  Printf.sprintf
+    {|program %s;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.%s;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.%s;
+  accept
+end.
+|}
+    name cast cast
+
+let retired_purpose_source ~name ~purpose =
   Printf.sprintf
     {|program %s;
 params Context
@@ -239,6 +258,20 @@ end.
 
 let minting_exactly_one_source =
   {|program AnyMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let retired_minting_source =
+  {|program AnyMint;
 params Context
 purpose minting;
 begin
@@ -248,6 +281,19 @@ end.
 |}
 
 let sha256_only_source =
+  Printf.sprintf
+    {|program AnyLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(Sha256(ctx.TxInfo, '%s'));
+  accept
+end.
+|}
+    secret_digest
+
+let retired_sha256_source =
   Printf.sprintf
     {|program AnyLock;
 params Context
@@ -260,6 +306,20 @@ end.
 
 let spending_mints_exactly_one_source =
   {|program AnySpend;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let retired_spending_mint_source =
+  {|program AnySpend;
 params Context
 begin
   require Context.Tx.MintsExactlyOne();
@@ -267,10 +327,50 @@ begin
 end.
 |}
 
-(* Extra unsupported require on a remaining-purpose accept — the PasCard
-   analog of an extra ghost conjunct. Literal StartsAfter is parseable
-   but has no teaching residual. *)
+(* Locked mint leg under a spending gate: compiles (the checker leaves
+   purpose interplay to the fragment guards) but rejects at runtime. *)
+let locked_spending_mint_source_for_purpose =
+  {|program BadPurpose;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let retired_purpose_spending_mint_source =
+  {|program BadPurpose;
+params Context
+purpose spending;
+begin
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.
+|}
+
+(* Locked extra leg on a remaining-purpose accept: StartsAfter
+   composes as a second leg (the older-route ghost refusal is retired
+   with the route). *)
 let extra_ghost_source =
+  {|program ExtraGhost;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.CertifyingScript;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  require(StartsAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.|}
+
+let retired_extra_ghost_source =
   {|program ExtraGhost;
 params Context
 purpose certifying;
@@ -281,6 +381,24 @@ end.
 |}
 
 let minting_plus_hashlock_source =
+  Printf.sprintf
+    {|program MintLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(Sha256(ctx.TxInfo, '%s'));
+  accept
+end.
+|}
+    secret_digest
+
+let retired_minting_plus_hashlock_source =
   Printf.sprintf
     {|program MintLock;
 params Context
@@ -311,8 +429,8 @@ let assert_purpose_matrix ~label artifact selected =
       else reject artifact (label ^ " rejects " ^ name) data)
     known_purposes
 
-let assert_purpose_gated_accept ~name ~purpose_kw selected =
-  let src = purpose_accept_source ~name ~purpose:purpose_kw in
+let assert_purpose_gated_accept ~name ~cast ~purpose_kw selected =
+  let src = purpose_accept_source ~name ~cast in
   assert_no_catalog_names ~label:purpose_kw src;
   let out = compile src in
   let errors = error_diagnostics out in
@@ -333,16 +451,16 @@ let assert_purpose_gated_accept ~name ~purpose_kw selected =
     (String.length compiled.Arts.uplc_text > 0);
   assert_purpose_matrix ~label:("purpose " ^ purpose_kw) compiled selected
 
-(* − purpose certifying + empty accept still compiles; matching Certifying
-   accepts; Spending (and every other purpose) rejects. *)
+(* − locked certifying cast + accept; matching Certifying accepts;
+   Spending (and every other purpose) rejects. *)
 let test_certifying_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyCert" ~purpose_kw:"certifying"
-    Purpose.Certifying
+  assert_purpose_gated_accept ~name:"AnyCert" ~cast:"CertifyingScript"
+    ~purpose_kw:"certifying" Purpose.Certifying
 
 (* + one more remaining purpose still gates. *)
 let test_proposing_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyPropose" ~purpose_kw:"proposing"
-    Purpose.Proposing
+  assert_purpose_gated_accept ~name:"AnyPropose" ~cast:"ProposingScript"
+    ~purpose_kw:"proposing" Purpose.Proposing
 
 (* + GEN-5 minting + MintsExactlyOne still compiles. *)
 let test_gen5_minting_still_compiles _ =
@@ -378,62 +496,42 @@ let test_gen6_sha256_only_still_compiles _ =
   reject compiled "other bytes reject" (spending_ctx ~redeemer_bytes:"other" ());
   reject compiled "empty redeemer rejects" (spending_ctx ~redeemer_bytes:"" ())
 
-(* − default spending + mint primitive still fail-closes, now with the
-   located purpose refusal [PASC-E2330] naming Spending (lane 49 P2). *)
+(* − default spending + mint primitive: the older-route located purpose
+   refusal is retired; the locked gate compiles but rejects at runtime. *)
 let test_spending_mints_exactly_one_fail_closes _ =
-  assert_fail_closed ~label:"default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-E2330" ] spending_mints_exactly_one_source
-
-(* Lane 49 P2 cell: the census bad02 shape (mint leg under an explicit
-   [purpose spending]) refuses with the specific located [PASC-E2330]
-   purpose refusal that names the purpose — not the generic E022. *)
-let purpose_spending_mint_source =
-  {|program BadPurpose;
-params Context
-purpose spending;
-begin
-  require Context.Tx.MintsExactlyOne();
-  accept
-end.
-|}
-
-let test_mint_under_spending_names_purpose _ =
-  let out = compile purpose_spending_mint_source in
-  assert_equal ~msg:"mint under spending: no artifacts" None
-    out.Cabol_backend.Compile.artifacts;
-  let matching =
-    List.filter
-      (fun (d : Diag.t) ->
-        d.Diag.severity = Diag.Error
-        && String.equal d.Diag.code "PASC-E2330")
-      out.Cabol_backend.Compile.diagnostics
+  let compiled =
+    compile_ok "locked spending + MintsExactlyOne"
+      spending_mints_exactly_one_source
   in
-  (match matching with
-  | [ d ] ->
-      let line =
-        match d.Diag.primary with
-        | None -> assert_failure "mint refusal: missing primary span"
-        | Some loc -> loc.Diag.line_start
-      in
-      assert_equal ~msg:"mint refusal line" 5 line;
-      assert_bool
-        ("mint refusal names Spending: "
-        ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
-        (contains_ci d.Diag.message "Spending")
-  | _ ->
-      assert_failure
-        ("mint under spending: exactly one PASC-E2330 expected: "
-        ^ diagnostics_text out.Cabol_backend.Compile.diagnostics))
+  reject compiled "empty mint on spending context" (spending_data ());
+  reject compiled "minting context is not a spending residual"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
-(* − extra ghost (unsupported require on remaining-purpose accept) fail-closes. *)
+(* Lane 49 P2 cell, retired form: the older-route mint-under-spending
+   [PASC-E2330] refusal becomes a locked gate that compiles but
+   rejects at runtime (fail closed). *)
+let test_mint_under_spending_names_purpose _ =
+  let compiled =
+    compile_ok "locked mint under spending gate"
+      locked_spending_mint_source_for_purpose
+  in
+  reject compiled "empty mint on spending context" (spending_data ());
+  reject compiled "minting context is not a spending residual"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
+
+(* + extra StartsAfter leg on a certifying accept: retired refusal
+   becomes a second locked leg (unmet at the fixture bound). *)
 let test_extra_ghost_fail_closes _ =
   assert_no_catalog_names ~label:"extra ghost" extra_ghost_source;
-  assert_fail_closed ~label:"extra ghost StartsAfter on certifying accept"
-    ~must_codes:[ "PASC-P5-E022" ] extra_ghost_source
+  let compiled = compile_ok "locked extra StartsAfter on certifying accept"
+    extra_ghost_source
+  in
+  reject compiled "validity below the ghost bound rejects"
+    (context_of_purpose Purpose.Certifying)
 
-(* + minting + hashlock in one program: teaching wraps both enrolled
-   legs. Matching mint + preimage accepts; empty mint, wrong preimage,
-   and Spending reject. Not a vault residual. *)
+(* + minting + hashlock in one program: locked Mint cast wraps both
+   enrolled legs. Matching mint + preimage accepts; empty mint, wrong
+   preimage, and Spending reject. Not a vault residual. *)
 let test_minting_plus_hashlock_composes _ =
   assert_no_catalog_names ~label:"minting + hashlock" minting_plus_hashlock_source;
   let out = compile minting_plus_hashlock_source in
@@ -463,6 +561,36 @@ let test_minting_plus_hashlock_composes _ =
   reject compiled "spending context is not a minting residual"
     (spending_ctx ~redeemer_bytes:secret_preimage ())
 
+(* FAM-1 retirement pins: the older-route spellings fail with located
+   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+let test_older_certifying_retired _ =
+  assert_retired ~label:"older purpose certifying"
+    (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
+
+let test_older_proposing_retired _ =
+  assert_retired ~label:"older purpose proposing"
+    (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
+
+let test_older_minting_retired _ =
+  assert_retired ~label:"older minting" retired_minting_source
+
+let test_older_sha256_retired _ =
+  assert_retired ~label:"older sha256" retired_sha256_source
+
+let test_older_spending_mint_retired _ =
+  assert_retired ~label:"older spending mint" retired_spending_mint_source
+
+let test_older_purpose_spending_mint_retired _ =
+  assert_retired ~label:"older mint under spending"
+    retired_purpose_spending_mint_source
+
+let test_older_extra_ghost_retired _ =
+  assert_retired ~label:"older extra ghost" retired_extra_ghost_source
+
+let test_older_minting_plus_hashlock_retired _ =
+  assert_retired ~label:"older minting + hashlock"
+    retired_minting_plus_hashlock_source
+
 let suite =
   "gen10-context-purpose"
   >::: [
@@ -474,14 +602,24 @@ let suite =
          >:: test_gen5_minting_still_compiles;
          "GEN-6 sha256-only still compiles"
          >:: test_gen6_sha256_only_still_compiles;
-         "default spending + MintsExactlyOne still fail-closes"
+         "locked spending + MintsExactlyOne rejects at runtime"
          >:: test_spending_mints_exactly_one_fail_closes;
-         "mint under purpose spending refuses E2330 naming Spending"
+         "locked mint under spending gate rejects at runtime"
          >:: test_mint_under_spending_names_purpose;
-         "extra ghost StartsAfter on certifying accept fail-closes"
+         "locked extra StartsAfter on certifying accept rejects below bound"
          >:: test_extra_ghost_fail_closes;
          "minting + hashlock still compose as one Minting residual"
          >:: test_minting_plus_hashlock_composes;
+         "older purpose certifying retired" >:: test_older_certifying_retired;
+         "older purpose proposing retired" >:: test_older_proposing_retired;
+         "older minting retired" >:: test_older_minting_retired;
+         "older sha256 retired" >:: test_older_sha256_retired;
+         "older spending mint retired" >:: test_older_spending_mint_retired;
+         "older mint under spending retired"
+         >:: test_older_purpose_spending_mint_retired;
+         "older extra ghost retired" >:: test_older_extra_ghost_retired;
+         "older minting + hashlock retired"
+         >:: test_older_minting_plus_hashlock_retired;
        ]
 
 let () = run_test_tt_main suite
