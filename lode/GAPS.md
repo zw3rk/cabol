@@ -646,6 +646,19 @@ diagnostics.
   655 / fee 34502.49 — deltas +3389.74 / +9492.77, exactly the item-3
   fused spent-ref cost (identical pre/post flats to the signer twin),
   nothing else; HEAD OFF flat 161 / fee 8145.63.
+  **Lane l99 item 1 (DEBT-ABAS-D2-FAULTS, 2026-11-16):** the D2 decided
+  kind checks land at -O1 as named rejections (default keeps the fault,
+  byte-identical). q4 sweep BASE `a26f2e900` vs HEAD over all 221
+  tracked `.abas`: 0 BASE-ok→HEAD-fail, 0 HEAD-ok→BASE-fail, 0 default
+  byte diffs; 125 -O1 byte diffs, every one a size rise with identical
+  verdicts (evidence `T/l99-adabasic/r1/q4-sweep.json`): 13 family
+  ports/plans (FC00 port +1822, FC01 claim +41231 / port +41189 /
+  refund +6743, FC02 port +8016, FC03 port +4242, FC04 port +11691,
+  FC05 cancel +4159 / claim +5883 / port +92419, FC06 port +95980 /
+  refund +5063, FC07 port +31708), 105 corpus-idiomatic programs, 7
+  others (legacy/shared_signer +4261, shared_valid_from +23222,
+  ledgershape general/unused-spending +947/+915, locked_fc01
+  family_vesting_claim +846). No other -O1 change in the lane.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF

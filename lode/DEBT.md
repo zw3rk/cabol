@@ -1232,7 +1232,7 @@ their own guards, as on BASE). Pins: +1 `test_eq_spent_ref` cell (ON
 accept plus six named rejects at default and -O1, OFF refusal). TxId
 length/sign stay unchecked by design: see DEBT-ABAS-SPENT-REF-SHAPE.
 
-### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, open)
+### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, closed 2026-11-16)
 
 Fable r3 review N6 (byte-identical to BASE, no verdict change in any
 lane): with checks ON, the `txinfo:kind_int` (`TxInfo = I 3`) and
@@ -1246,6 +1246,16 @@ at both levels. The D2 rule (user decision 2026-11-05, structural
 faults only at default, named checks at -O1) wants these to become
 named rejections at -O1; pre-existing on every route including BASE,
 so recorded here, not fixed in lane l98.
+
+CLOSED by lane l99 item 1 (`a724e5d33`, 2026-11-16): the `txinfo:kind_int`
+/ `sigs:kind_int` mutants (plus the nested-route `ctx:arity2` /
+`ctx:kind_int` / `si:kind_int` and datum-kind mutants) are named
+rejections at -O1 on every route via opt-in `~d2_checks` probes;
+default keeps the fault with zero byte change. The -O1 rises are the
+measured cost of the named checks — q4 sweep BASE `a26f2e900` vs HEAD
+(221 programs: 0 BASE-ok→HEAD-fail, 0 default byte diffs, 125 -O1
+rises with identical verdicts; evidence
+`T/l99-adabasic/r1/q4-sweep.json`, per-file listing in GAPS LD-A3).
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
