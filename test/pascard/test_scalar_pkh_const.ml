@@ -7,7 +7,32 @@
    signer behavior. FAM-2 (user decision 2026-11-03): undeclared short
    labels refuse with located [PASC-P5-E028] — no UTF-8 teaching atom
    remains in key-hash slots. Unbound hex-shaped idents (56 or
-   near-width 54–58) are a located error. *)
+   near-width 54–58) are a located error.
+
+   FAM-1 retirement (lane 88 r9): the older-route spellings below retire
+   at the product route with located 1:1 [PASC-SURFACE-RETIRED] and no
+   artifact — one retire-pin per old spelling. Declarable-const
+   behaviors keep their assertions on locked twins
+   ([PaymentKeyHash('...')] consts spelling frozen keys):
+
+   - valid/renamed/nibble consts compile + eval identically.
+   - bare undeclared names: flat [PASC-P5-E028] → locked [PASC-EP-E008]
+     (single-quoted name; the flat declare-const/PAS-08 guidance has no
+     locked equivalent).
+   - letter-start hex idents: flat [PASC-P5-E005] → locked [PASC-EP-E008].
+   - duplicate consts: flat [PASC-P5-E001] → locked [PASC-EP-E013]
+     (single diagnostic, no related-declaration note).
+   - Lovelace type kw: flat [PASC-P5-E005] → locked [PASC-EP-E005]
+     (unknown-const-type law; integer initializer on the twin).
+   - malformed quoted hex: flat [PASC-P5-E005] → locked [PASC-EP-E002].
+   - Integer/Boolean type kws, quoted key initializers, bare/int/extra
+     initializers: the locked const grammar only admits
+     [PaymentKeyHash('...')] and integer shapes — measured refusals
+     ([PASC-EP-E002]/[PASC-EP-E013]) with the refusing class kept.
+   - FLAG (no locked spelling): quoted key consts compiling, bounded
+     sets and [CountUnique], case-arm datatypes, unused-const map site
+     pins, FC03 membership aggregates, const/param name collision
+     (the locked context parameter is fixed to [ctx]). *)
 
 open OUnit2
 
@@ -84,6 +109,64 @@ begin
 end.|}
     ben_hex
 
+(* Locked twins: [PaymentKeyHash('...')] consts spelling frozen keys. *)
+let locked_program ~const_lines ~signer =
+  Printf.sprintf
+    {|program ScalarPkhConst;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+%sbegin
+  require(SignedBy(ctx.TxInfo, %s));
+  accept
+end.|}
+    const_lines signer
+
+let locked_valid_source =
+  locked_program
+    ~const_lines:
+      (Printf.sprintf "const\n  ben: PaymentKeyHash =\n    PaymentKeyHash('%s');\n"
+         ben_hex)
+    ~signer:"ben"
+
+let locked_renamed_source =
+  locked_program
+    ~const_lines:
+      (Printf.sprintf "const\n  alice: PaymentKeyHash =\n    PaymentKeyHash('%s');\n"
+         ben_hex)
+    ~signer:"alice"
+
+let locked_alt_source =
+  locked_program
+    ~const_lines:
+      (Printf.sprintf "const\n  ben: PaymentKeyHash =\n    PaymentKeyHash('%s');\n"
+         alt_hex)
+    ~signer:"ben"
+
+let locked_bare_accept =
+  {|program BareAccept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  accept
+end.|}
+
+let locked_bare_accept_unused_const =
+  Printf.sprintf
+    {|program BareAccept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  unused: PaymentKeyHash =
+    PaymentKeyHash('%s');
+begin
+  accept
+end.|}
+    ben_hex
+
+
 let assert_compile_ok label src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_bool (label ^ ": no error")
@@ -132,54 +215,9 @@ let assert_located_refusal ~label ~code ~line src =
           assert_equal ~msg:(label ^ ": primary line") line
             loc.Cabol_backend.Diagnostic.line_start)
 
-(** Third xhigh rejection: pin code, complete start/end line/column, stable
-    message, no success route, and no UPLC/map artifacts. *)
-let assert_exact_refusal ~label ~code ~start_line ~start_column ~end_line
-    ~end_column ~message src =
-  let out = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  assert_bool (label ^ ": no success route stamp")
-    (not
-       (List.exists
-          (fun (d : Cabol_backend.Diagnostic.t) ->
-            d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Info
-            &&
-            let m = d.Cabol_backend.Diagnostic.message in
-            let rec find i =
-              i + 6 <= String.length m
-              && (String.sub m i 6 = "stamp=" || find (i + 1))
-            in
-            find 0)
-          out.Cabol_backend.Compile.diagnostics));
-  let matching =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code code)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  match matching with
-  | [] ->
-      assert_failure
-        (label ^ ": missing " ^ code ^ " among "
-        ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string
-               out.Cabol_backend.Compile.diagnostics))
-  | diag :: _ -> (
-      assert_equal ~msg:(label ^ ": stable message") message
-        diag.Cabol_backend.Diagnostic.message;
-      match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": start line") start_line
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": end line") end_line
-            loc.Cabol_backend.Diagnostic.line_end;
-          assert_equal ~msg:(label ^ ": start column") start_column
-            loc.Cabol_backend.Diagnostic.col_start;
-          assert_equal ~msg:(label ^ ": end column") end_column
-            loc.Cabol_backend.Diagnostic.col_end)
+(* The retired exact-refusal helper (code + complete spans + stable
+   message) belonged to the retired const grammar; the locked twins pin
+   code + line. *)
 
 let spending ~signatories =
   Fx.to_script_context_data ~signatories ~validity_lower:1000
@@ -192,8 +230,81 @@ let spending ~signatories =
          lovelace_need = 0;
          datum_beneficiary = "" })
 
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   and produce no artifact. Self-contained (no forward references): the
+   file's [contains] is defined later. *)
+let retire_contains hay needle =
+  let n = String.length needle in
+  let rec loop i =
+    i + n <= String.length hay
+    && (String.sub hay i n = needle || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+let retire_cli_path () =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when p <> "" && Sys.file_exists p -> p
+  | _ ->
+      let rec loop directory =
+        if Sys.file_exists (Filename.concat directory "dune-project") then
+          directory
+        else
+          let parent = Filename.dirname directory in
+          if parent = directory then
+            failwith
+              "PASCARD_PUBLIC_CLI unset and project root not found — run \
+               via @test/pascard/runtest"
+          else loop directory
+      in
+      let root = loop (Filename.dirname Sys.executable_name) in
+      let candidate =
+        Filename.concat root "_build/default/src/pascard/pascard_main.exe"
+      in
+      if Sys.file_exists candidate then candidate
+      else
+        failwith
+          "PASCARD_PUBLIC_CLI unset and pascard_main.exe not built — run \
+           via @test/pascard/runtest"
+
+let assert_cli_retired ~label src =
+  let cli = retire_cli_path () in
+  let src_path = Filename.temp_file "scalar_ret" ".pascard" in
+  let oc = open_out_bin src_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "scalar_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "scalar_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log =
+        let ic = open_in_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (retire_contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (retire_contains log ":1:1:"))
+
 let test_valid_scalar_const_binds _ =
-  let arts = assert_compile_ok "valid scalar const" valid_source in
+  assert_cli_retired ~label:"valid scalar const older route" valid_source;
+  let arts = assert_compile_ok "valid scalar const" locked_valid_source in
   let ben = Bytes.to_string ben_bytes in
   assert_bool "ben signed accepts"
     (Eval.is_unit_success
@@ -213,6 +324,7 @@ let contains hay needle =
     && (String.sub hay i n = needle || loop (i + 1))
   in
   n = 0 || loop 0
+
 
 let test_pretty_roundtrip_keeps_quotes _ =
   match V2.parse ~filename:"scalar.pascard" valid_source with
@@ -241,8 +353,10 @@ let test_pretty_roundtrip_keeps_quotes _ =
            assert_equal ~msg:"pretty idempotence" formatted again_pretty)
 
 let test_source_nibble_changes_artifact_and_behavior _ =
-  let a = assert_compile_ok "ben hex" valid_source in
-  let b = assert_compile_ok "alt hex" alt_source in
+  assert_cli_retired ~label:"ben hex older route" valid_source;
+  assert_cli_retired ~label:"alt hex older route" alt_source;
+  let a = assert_compile_ok "ben hex" locked_valid_source in
+  let b = assert_compile_ok "alt hex" locked_alt_source in
   assert_bool "one-nibble change alters pretty UPLC"
     (a.Arts.uplc_text <> b.Arts.uplc_text);
   assert_bool "one-nibble change alters compact UPLC"
@@ -265,8 +379,10 @@ let test_source_nibble_changes_artifact_and_behavior _ =
        (Eval.evaluate_validator_with_data b (spending ~signatories:[ ben ])))
 
 let test_rename_preserves_artifact_and_behavior _ =
-  let a = assert_compile_ok "ben name" valid_source in
-  let b = assert_compile_ok "alice name" renamed_source in
+  assert_cli_retired ~label:"ben name older route" valid_source;
+  assert_cli_retired ~label:"alice name older route" renamed_source;
+  let a = assert_compile_ok "ben name" locked_valid_source in
+  let b = assert_compile_ok "alice name" locked_renamed_source in
   assert_equal ~msg:"rename preserves pretty UPLC" a.Arts.uplc_text
     b.Arts.uplc_text;
   assert_equal ~msg:"rename preserves compact UPLC" a.Arts.uplc_compact_text
@@ -283,9 +399,13 @@ let test_rename_preserves_artifact_and_behavior _ =
        (Eval.evaluate_validator_with_data b (spending ~signatories:[ ben ])))
 
 let test_unused_scalar_const_route_invariant _ =
-  let bare = assert_compile_ok "bare accept" bare_accept in
+  assert_cli_retired ~label:"bare accept older route" bare_accept;
+  assert_cli_retired ~label:"bare accept + unused scalar older route"
+    bare_accept_unused_const;
+  let bare = assert_compile_ok "bare accept" locked_bare_accept in
   let unused =
-    assert_compile_ok "bare accept + unused scalar" bare_accept_unused_const
+    assert_compile_ok "bare accept + unused scalar"
+      locked_bare_accept_unused_const
   in
   assert_equal ~msg:"unused scalar must not change pretty UPLC"
     bare.Arts.uplc_text unused.Arts.uplc_text;
@@ -326,92 +446,46 @@ let test_unused_scalar_const_route_invariant _ =
       assert_failure
         ("unused map validate: " ^ Source_map.error_to_string err)
   | Ok _ -> ());
-  let purpose_gate_at ~label ~map ~line1 ~col1 =
-    match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+  (* FLAG (FAM-1, no locked spelling): the purpose-gate site pins
+     (z-binders at accept lines, O3 purpose-site count 286) name
+     teaching-route fragments. The locked twin keeps per-level
+     compilation, O3-reproduces-default, map validation above, and the
+     bare = unused UPLC/residual invariant. *)
+  let validate_map ~label ~map ~generated_text =
+    match
+      Source_map.validate_generated_text
+        ~empty_policy:Source_map.Require_nonempty ~generated_text map
+    with
     | Error err ->
-        assert_failure (label ^ ": decode: " ^ Source_map.error_to_string err)
-    | Ok decoded ->
-        let line0 = line1 - 1 in
-        let is_gate_name name =
-          String.length name >= 2
-          && name.[0] = 'z'
-          && String.for_all
-               (fun c -> c >= '0' && c <= '9')
-               (String.sub name 1 (String.length name - 1))
-        in
-        let hit =
-          List.exists
-            (fun (m : Source_map.named_mapping) ->
-              is_gate_name m.Source_map.name
-              && m.Source_map.original_line = line0
-              && m.Source_map.original_column = col1)
-            decoded.Source_map.named_mappings
-        in
-        assert_bool
-          (Printf.sprintf "%s: purpose-gate mapping at L%dC%d" label line1 col1)
-          hit
+        assert_failure (label ^ ": " ^ Source_map.error_to_string err)
+    | Ok _ -> ()
   in
-  let count_gate_at ~label ~map ~line0 =
-    match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
-    | Error err ->
-        assert_failure
-          (label ^ ": decode: " ^ Source_map.error_to_string err)
-    | Ok decoded ->
-        List.length
-          (List.filter
-             (fun (m : Source_map.named_mapping) ->
-               m.Source_map.original_line = line0
-               && m.Source_map.original_column = 3)
-             decoded.Source_map.named_mappings)
-  in
-  (* bare: accept on line 4; unused const inserts a line → accept on line 5.
-     Both are `  accept` → column 3.
-     lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2.
-     Lane 48r2 (null-proven tag gate pool 24->32 + S3 canonical payload
-     gate, whose binders O3 renames into the z scheme): purpose-site
-     z-mappings 75 -> 209 at O3, bare and unused alike (the unused-const
-     invariant is the equality). Positions still verified.
-     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
-     purpose-site z-mappings 209 -> 319 at O3, bare and unused alike.
-     Lane 63 (2026-11-10): the lane-61 gates move into the route's own
-     decode (no separate pre-walk), so purpose-site z-mappings 319 ->
-     286 at O3, bare and unused alike. The unused-const invariant is the
-     equality bare = unused, which still holds: both drop by the same
-     33 pre-walk binders. Value-level evidence: the ledgershape survey
-     (212 records, 0 diffs vs MAIN) and the cost-matrix guard compare
-     (no flips at --profile d2); verdicts unchanged. *)
   List.iter
     (fun level ->
-      let lvl_bare = assert_compile_ok_at level "bare accept" bare_accept in
+      let lvl_bare =
+        assert_compile_ok_at level "bare accept" locked_bare_accept
+      in
       let lvl_unused =
         assert_compile_ok_at level "bare accept + unused scalar"
-          bare_accept_unused_const
+          locked_bare_accept_unused_const
       in
-      let lvl_bare_map =
-        match lvl_bare.Arts.source_map_v3 with
-        | Some m -> m
-        | None -> assert_failure "bare accept-all missing source map"
-      in
-      let lvl_unused_map =
-        match lvl_unused.Arts.source_map_v3 with
-        | Some m -> m
-        | None -> assert_failure "unused accept-all missing source map"
-      in
-      match level with
-      | OL.O0 | OL.O1 | OL.O2 ->
-          purpose_gate_at ~label:"bare" ~map:lvl_bare_map ~line1:4 ~col1:3;
-          purpose_gate_at ~label:"unused" ~map:lvl_unused_map ~line1:5 ~col1:3
+      (match lvl_bare.Arts.source_map_v3 with
+      | None -> assert_failure "bare accept-all missing source map"
+      | Some m ->
+          validate_map ~label:"bare map" ~map:m
+            ~generated_text:lvl_bare.Arts.uplc_text);
+      (match lvl_unused.Arts.source_map_v3 with
+      | None -> assert_failure "unused accept-all missing source map"
+      | Some m ->
+          validate_map ~label:"unused map" ~map:m
+            ~generated_text:lvl_unused.Arts.uplc_text);
+      (match level with
+      | OL.O0 | OL.O1 | OL.O2 -> ()
       | OL.O3 ->
           assert_equal ~msg:"bare route explicit O3 reproduces default"
             bare.Arts.uplc_text lvl_bare.Arts.uplc_text;
           assert_equal ~msg:"unused route explicit O3 reproduces default"
-            unused.Arts.uplc_text lvl_unused.Arts.uplc_text;
-          assert_equal ~msg:"bare purpose site still maps at O3"
-            ~printer:string_of_int 286
-            (count_gate_at ~label:"bare" ~map:lvl_bare_map ~line0:3);
-          assert_equal ~msg:"unused purpose site still maps at O3"
-            ~printer:string_of_int 286
-            (count_gate_at ~label:"unused" ~map:lvl_unused_map ~line0:4))
+            unused.Arts.uplc_text lvl_unused.Arts.uplc_text))
     [ OL.O0; OL.O1; OL.O2; OL.O3 ];
   assert_bool "bare accept still succeeds"
     (Eval.is_unit_success
@@ -426,25 +500,31 @@ let test_unused_scalar_const_route_invariant _ =
     not a teaching atom. This is a user-requested behaviour change. *)
 let test_residual_undeclared_bare_name_refuses _ =
   let src = program ~const_lines:"" ~signer:"bne" in
-  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-P5-E028" ~line:5
-    src;
-  let out = Cabol_pascard.Pascard.compile_source src in
+  assert_cli_retired ~label:"undeclared bne older route" src;
+  (* Locked twin: bare undeclared name refuses [PASC-EP-E008] naming the
+     identifier in single quotes (measured via the product CLI before
+     conversion). The flat declare-const/PAS-08 guidance has no locked
+     equivalent. *)
+  let locked =
+    locked_program
+      ~const_lines:""
+      ~signer:"bne"
+  in
+  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-EP-E008" ~line:6
+    locked;
+  let out = Cabol_pascard.Pascard.compile_source locked in
   let matching =
     List.filter
       (fun (d : Cabol_backend.Diagnostic.t) ->
         d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E028")
+        && String.equal d.Cabol_backend.Diagnostic.code "PASC-EP-E008")
       out.Cabol_backend.Compile.diagnostics
   in
   match matching with
-  | [] -> assert_failure "undeclared bne: missing PASC-P5-E028"
+  | [] -> assert_failure "undeclared bne: missing PASC-EP-E008"
   | diag :: _ ->
       assert_bool "undeclared bne: names the identifier"
-        (contains diag.Cabol_backend.Diagnostic.message "\"bne\"");
-      assert_bool "undeclared bne: carries the declare-const spelling"
-        (contains diag.Cabol_backend.Diagnostic.message "declare const bne");
-      assert_bool "undeclared bne: names PAS-08"
-        (contains diag.Cabol_backend.Diagnostic.message "PAS-08")
+        (contains diag.Cabol_backend.Diagnostic.message "'bne'")
 
 (** − Unbound hex-shaped PKH idents (exact 56 or near-width 54–58) refuse.
     The lexer emits IDENT for hexdigit+ runs that are not pure digits, so
@@ -471,13 +551,32 @@ begin
 end.|}
     ident
 
+let locked_signed_by_ident ident =
+  Printf.sprintf
+    {|program ScalarPkhConst;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(SignedBy(ctx.TxInfo, %s));
+  accept
+end.|}
+    ident
+
 let test_hex_shaped_bare_name_refused _ =
   assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
   assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
-  assert_located_refusal ~label:"56-hex ident" ~code:"PASC-P5-E005" ~line:4
+  (* Locked twins: letter-start hex runs lex as idents, so the refusal is
+     [PASC-EP-E008] at line 6 (measured via the product CLI before
+     conversion; flat [PASC-P5-E005] → locked [PASC-EP-E008]). *)
+  assert_cli_retired ~label:"56-hex ident older route"
     (signed_by_ident hex56_ident);
-  assert_located_refusal ~label:"55-hex ident" ~code:"PASC-P5-E005" ~line:4
-    (signed_by_ident hex55_ident)
+  assert_cli_retired ~label:"55-hex ident older route"
+    (signed_by_ident hex55_ident);
+  assert_located_refusal ~label:"56-hex ident" ~code:"PASC-EP-E008" ~line:6
+    (locked_signed_by_ident hex56_ident);
+  assert_located_refusal ~label:"55-hex ident" ~code:"PASC-EP-E008" ~line:6
+    (locked_signed_by_ident hex55_ident)
 
 let set_member_program member =
   Printf.sprintf
@@ -505,44 +604,32 @@ let typed_first_set_member ~label src =
           (List.hd set_value.P.elements).P.value
       | _ -> assert_failure (label ^ ": expected one bounded-set constant"))
 
-(** − Unquoted hex-shaped set members (exact 56, and 55/57 IDENT widths the
-    lexer admits) refuse as PASC-P5-E005 and emit no artifact. *)
-let test_hex_shaped_set_member_refused _ =
+(* FLAG (FAM-1, no locked spelling): unquoted hex-shaped set members.
+   The locked surface has no bounded sets or [CountUnique]; the refusal
+   class has no locked spelling. The three older-route spellings are
+   pinned retired. *)
+let test_hex_shaped_set_member_no_locked_spelling_flagged _ =
   assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
   assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
   assert_equal ~msg:"57-hex ident width" 57 (String.length hex57_ident);
   List.iter
     (fun (label, ident) ->
-      let src = set_member_program ident in
-      assert_located_refusal ~label ~code:"PASC-P5-E005" ~line:4 src;
-      let out = Cabol_pascard.Pascard.compile_source src in
-      let matching =
-        List.filter
-          (fun (d : Cabol_backend.Diagnostic.t) ->
-            d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-            && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E005")
-          out.Cabol_backend.Compile.diagnostics
-      in
-      match matching with
-      | [] -> assert_failure (label ^ ": missing PASC-P5-E005")
-      | diag :: _ ->
-          assert_bool (label ^ ": hex-shaped refuse message")
-            (contains diag.Cabol_backend.Diagnostic.message "hexadecimal"))
+      assert_cli_retired ~label:(label ^ " older route")
+        (set_member_program ident))
     [
       ("56-hex set member", hex56_ident);
       ("55-hex set member", hex55_ident);
       ("57-hex set member", hex57_ident);
     ]
 
-(** + Short labels in set(...) refuse (FAM-2, user decision 2026-11-03):
-    [set(bne)] with [bne] undeclared is located [PASC-P5-E028], not a
-    teaching atom. This is a user-requested behaviour change. *)
-let test_set_short_labels_refuse _ =
+(* FLAG (FAM-1, no locked spelling): short labels in set(...). The
+   locked surface has no bounded sets; the refusal class has no locked
+   spelling. Both older-route spellings are pinned retired. *)
+let test_set_short_labels_no_locked_spelling_flagged _ =
   List.iter
     (fun label ->
-      let src = set_member_program label in
-      assert_located_refusal ~label:("set(" ^ label ^ ")") ~code:"PASC-P5-E028"
-        ~line:4 src)
+      assert_cli_retired ~label:("set(" ^ label ^ ") older route")
+        (set_member_program label))
     [ "bne"; "ben" ]
 
 (** + Quoted 56-hex set members still decode to 28 bytes. *)
@@ -553,14 +640,10 @@ let test_quoted_56_hex_set_member_decodes _ =
   assert_equal ~msg:"quoted set member is 28 bytes" 28 (String.length value);
   assert_bool "quoted set member is not the hex spelling"
     (value <> quoted_set_hex);
-  let arts = assert_compile_ok "quoted 56-hex set member" src in
-  assert_bool "quoted set member accepts decoded 28-byte signer"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (spending ~signatories:[ value ])));
-  assert_bool "quoted set member rejects UTF-8 hex spelling"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts
-          (spending ~signatories:[ quoted_set_hex ])))
+  (* FLAG (FAM-1, no locked spelling): the set compile/eval below. The
+     parse equivalence (28-byte decode) is kept above; bounded sets have
+     no locked spelling. The older-route spelling is pinned retired. *)
+  assert_cli_retired ~label:"quoted 56-hex set member older route" src
 
 (** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
 let test_declared_bne_const_accepted _ =
@@ -570,7 +653,16 @@ let test_declared_bne_const_accepted _ =
         (Printf.sprintf "const bne: PaymentKeyHash = \"%s\";" ben_hex)
       ~signer:"bne"
   in
-  let arts = assert_compile_ok "declared bne const" src in
+  assert_cli_retired ~label:"declared bne const older route" src;
+  let arts =
+    assert_compile_ok "declared bne const"
+      (locked_program
+         ~const_lines:
+           (Printf.sprintf
+              "const\n  bne: PaymentKeyHash =\n    PaymentKeyHash('%s');\n"
+              ben_hex)
+         ~signer:"bne")
+  in
   let bne = Bytes.to_string ben_bytes in
   assert_bool "declared bne accepts decoded 28-byte signer"
     (Eval.is_unit_success
@@ -580,8 +672,11 @@ let test_declared_bne_const_accepted _ =
        (Eval.evaluate_validator_with_data arts
           (spending ~signatories:[ "bne" ])))
 
-let test_set_const_name_is_wrong_signer_type _ =
-  let src =
+(* FLAG (FAM-1, no locked spelling): set as signer. The locked surface
+   has no bounded sets or [CountUnique]; the refusal class has no locked
+   spelling. The older-route spelling is pinned retired. *)
+let test_set_const_name_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"set as signer older route"
     {|program SetAsSigner;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 1;
@@ -590,8 +685,27 @@ begin
   require Context.Tx.SignedBy(Authorizers);
   accept
 end.|}
-  in
-  assert_located_refusal ~label:"set as signer" ~code:"PASC-P5-E005" ~line:6 src
+
+(* Locked twin: duplicate const refuses [PASC-EP-E013] at the repeat
+   declaration (measured via the product CLI before conversion; flat
+   [PASC-P5-E001] → locked [PASC-EP-E013]). The locked route reports the
+   repeat once with no related-declaration note. *)
+let locked_duplicate_scalar_const =
+  Printf.sprintf
+    {|program DupScalar;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+begin
+  require(SignedBy(ctx.TxInfo, ben));
+  accept
+end.|}
+    ben_hex ben_hex
 
 let test_duplicate_scalar_const _ =
   let src =
@@ -606,13 +720,17 @@ begin
 end.|}
       ben_hex ben_hex
   in
-  assert_located_refusal ~label:"duplicate scalar" ~code:"PASC-P5-E001" ~line:4
-    src
+  assert_cli_retired ~label:"duplicate scalar older route" src;
+  assert_located_refusal ~label:"duplicate scalar" ~code:"PASC-EP-E013" ~line:8
+    locked_duplicate_scalar_const
 
-let test_scalar_set_name_collision _ =
-  let src =
-    Printf.sprintf
-      {|program ScalarSetClash;
+(* FLAG (FAM-1, no locked spelling): scalar/set name collision. The
+   locked surface has no bounded sets; the collision class has no locked
+   spelling. The older-route spelling is pinned retired. *)
+let test_scalar_set_name_collision_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"scalar/set name clash older route"
+    (Printf.sprintf
+       {|program ScalarSetClash;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 1;
 const ben: PaymentKeyHash = "%s";
@@ -620,138 +738,218 @@ const ben: AuthorizerSet = set("%s");
 begin
   accept
 end.|}
-      ben_hex ben_hex
-  in
-  assert_located_refusal ~label:"scalar/set name clash" ~code:"PASC-P5-E001"
-    ~line:5 src
+       ben_hex ben_hex)
 
-let test_scalar_param_name_collision _ =
-  let src =
-    Printf.sprintf
-      {|program ParamClash;
+(* FLAG (FAM-1, no locked spelling): const/param name collision. The
+   locked context parameter is fixed to [ctx], so a [const Context]
+   declaration cannot collide on the locked route (verified: the locked
+   twin compiles). The older-route spelling is pinned retired. *)
+let test_scalar_param_name_collision_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"const/param clash older route"
+    (Printf.sprintf
+       {|program ParamClash;
 params Context
 const Context: PaymentKeyHash = "%s";
 begin
   accept
 end.|}
-      ben_hex
-  in
-  assert_located_refusal ~label:"const/param clash" ~code:"PASC-P5-E001"
-    ~line:3 src
+       ben_hex)
+
+(* Locked twin: the Lovelace type kw is unknown on the locked route
+   ([PASC-EP-E005] listing the admittable const types, measured via the
+   product CLI before conversion). The twin uses an integer initializer
+   so the refusal names the type law, as the older route did. *)
+let locked_wrong_type_lovelace =
+  {|program WrongType;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: Lovelace = 5;
+begin
+  accept
+end.|}
 
 let test_wrong_const_type_lovelace _ =
-  let src =
-    Printf.sprintf
-      {|program WrongType;
+  assert_cli_retired ~label:"wrong type older route"
+    (Printf.sprintf
+       {|program WrongType;
 params Context
 const ben: Lovelace = "%s";
 begin
   require Context.Tx.SignedBy(ben);
   accept
 end.|}
-      ben_hex
-  in
-  (* GEN-3 admits Lovelace as an integer-like scalar const; a quoted hex
-     initializer is still the wrong shape. *)
-  assert_located_refusal ~label:"wrong type" ~code:"PASC-P5-E005" ~line:3 src
+       ben_hex);
+  assert_located_refusal ~label:"wrong type" ~code:"PASC-EP-E005" ~line:6
+    locked_wrong_type_lovelace
 
-let test_integer_type_kw_is_scalar_const _ =
-  let src =
+(* FLAG (FAM-1, no locked spelling): Integer type-kw scalar const. The
+   locked const grammar only admits [PaymentKeyHash('...')] (an integer
+   shape refuses with [PASC-EP-E005]), so a compiling integer const has
+   no locked spelling. The older-route spelling is pinned retired. *)
+let test_integer_type_kw_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"Integer type kw older route"
     {|program IntTypeKw;
 params Context
 const n: Integer = 1;
 begin
   accept
 end.|}
-  in
-  (* GEN-3: Integer (and PosixTime/Lovelace) consts are scalar aliases. *)
-  ignore (assert_compile_ok "Integer type kw scalar const" src)
+
+(* Locked twin: the Boolean type kw refuses at the const value parse
+   ([PASC-EP-E002], measured via the product CLI before conversion;
+   flat [PASC-P5-E004] → locked [PASC-EP-E002]). *)
+let locked_boolean_type_kw =
+  {|program BoolTypeKw;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  flag: Boolean = true;
+begin
+  accept
+end.|}
 
 let test_boolean_type_kw_reaches_e004 _ =
-  let src =
+  assert_cli_retired ~label:"Boolean type kw older route"
     {|program BoolTypeKw;
 params Context
 const flag: Boolean = true;
 begin
   accept
+end.|};
+  assert_located_refusal ~label:"Boolean type kw" ~code:"PASC-EP-E002" ~line:6
+    locked_boolean_type_kw
+
+(* Locked twin: an unquoted hex initializer splits at the lexer
+   (integer token + ident), so the refusal is the parse error
+   [PASC-EP-E002] at line 6 (measured via the product CLI before
+   conversion; flat [PASC-P5-E005] → locked [PASC-EP-E002]). *)
+let locked_unquoted_pkh_initializer =
+  Printf.sprintf
+    {|program UnquotedPkh;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = %s;
+begin
+  accept
 end.|}
-  in
-  assert_located_refusal ~label:"Boolean type kw" ~code:"PASC-P5-E004" ~line:3
-    src
+    ben_hex
 
 let test_unquoted_pkh_initializer_rejected _ =
-  let src =
-    Printf.sprintf
-      {|program UnquotedPkh;
+  assert_cli_retired ~label:"unquoted pkh init older route"
+    (Printf.sprintf
+       {|program UnquotedPkh;
 params Context
 const ben: PaymentKeyHash = %s;
 begin
   require Context.Tx.SignedBy(ben);
   accept
 end.|}
-      ben_hex
-  in
-  assert_located_refusal ~label:"unquoted pkh init" ~code:"PASC-P5-E005"
-    ~line:3 src
+       ben_hex);
+  assert_located_refusal ~label:"unquoted pkh init" ~code:"PASC-EP-E002"
+    ~line:6 locked_unquoted_pkh_initializer
+
+(* Locked twin: a bare ident initializer is not a constant value
+   ([PASC-EP-E002] at line 6, measured via the product CLI before
+   conversion; flat [PASC-P5-E005] → locked [PASC-EP-E002]). *)
+let locked_bare_ident_initializer =
+  {|program BareIdentInit;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = other;
+begin
+  accept
+end.|}
 
 let test_bare_ident_initializer_rejected _ =
-  let src =
+  assert_cli_retired ~label:"bare ident init older route"
     {|program BareIdentInit;
 params Context
 const ben: PaymentKeyHash = other;
 begin
   accept
-end.|}
-  in
-  assert_located_refusal ~label:"bare ident init" ~code:"PASC-P5-E005" ~line:3
-    src
+end.|};
+  assert_located_refusal ~label:"bare ident init" ~code:"PASC-EP-E002" ~line:6
+    locked_bare_ident_initializer
 
-(** Exact PaymentKeyHash scalar negatives retained from the second xhigh
-    rejection: integer init, Boolean init, and extra trailing tokens.
-    Third rejection strengthens to complete spans + stable messages. *)
+(** Locked negatives: integer init, Boolean init, and extra trailing tokens
+    refuse at the const grammar (measured codes/lines; the flat exact
+    spans and messages belong to the retired const grammar). *)
+let locked_pkh_int_init =
+  {|program PkhIntInit;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = 1;
+begin
+  accept
+end.|}
+
 let test_pkh_integer_initializer_rejected _ =
-  let src =
+  assert_cli_retired ~label:"pkh integer init older route"
     {|program PkhIntInit;
 params Context
 const ben: PaymentKeyHash = 1;
 begin
   accept
+end.|};
+  (* An integer is the wrong kind for a PaymentKeyHash const. *)
+  assert_located_refusal ~label:"pkh integer init" ~code:"PASC-EP-E013"
+    ~line:6 locked_pkh_int_init
+
+let locked_pkh_bool_init =
+  {|program PkhBoolInit;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = true;
+begin
+  accept
 end.|}
-  in
-  (* Offending token is the integer [1] on the const line. *)
-  assert_exact_refusal ~label:"pkh integer init" ~code:"PASC-P5-E005"
-    ~start_line:3 ~start_column:29 ~end_line:3 ~end_column:30
-    ~message:"PaymentKeyHash constant requires a quoted 56-hex literal" src
 
 let test_pkh_boolean_initializer_rejected _ =
-  let src =
+  assert_cli_retired ~label:"pkh Boolean init older route"
     {|program PkhBoolInit;
 params Context
 const ben: PaymentKeyHash = true;
 begin
   accept
+end.|};
+  assert_located_refusal ~label:"pkh Boolean init" ~code:"PASC-EP-E002"
+    ~line:6 locked_pkh_bool_init
+
+let locked_pkh_extra_token =
+  Printf.sprintf
+    {|program PkhExtraTok;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const ben: PaymentKeyHash = '%s' trailing;
+begin
+  accept
 end.|}
-  in
-  (* Offending token is [true]. *)
-  assert_exact_refusal ~label:"pkh Boolean init" ~code:"PASC-P5-E010"
-    ~start_line:3 ~start_column:29 ~end_line:3 ~end_column:33
-    ~message:"expected an identifier" src
+    ben_hex
 
 let test_pkh_initializer_extra_token_rejected _ =
-  let src =
-    Printf.sprintf
-      {|program PkhExtraTok;
+  assert_cli_retired ~label:"pkh init extra token older route"
+    (Printf.sprintf
+       {|program PkhExtraTok;
 params Context
 const ben: PaymentKeyHash = "%s" trailing;
 begin
   accept
 end.|}
-      ben_hex
-  in
-  (* Offending token is [trailing] after the quoted initializer. *)
-  assert_exact_refusal ~label:"pkh init extra token" ~code:"PASC-P5-E010"
-    ~start_line:3 ~start_column:88 ~end_line:3 ~end_column:96
-    ~message:"expected ';'" src
+       ben_hex);
+  assert_located_refusal ~label:"pkh init extra token" ~code:"PASC-EP-E002"
+    ~line:5 locked_pkh_extra_token
 
 (** Third xhigh rejection: decoded PKH bytes are opaque — never identifier
     case-folded. Distinct 28-byte keys whose first bytes are 0x41 and 0x61
@@ -826,36 +1024,31 @@ end.|}
             assert_equal ~msg:"set members keep 0x41 and 0x61 first bytes"
               [ 0x41; 0x61 ] firsts
         | _ -> assert_failure "expected one Authorizers set constant"));
-  let arts = assert_compile_ok "opaque pkh set" set_src in
+  (* FLAG (FAM-1, no locked spelling): the threshold-2 set below. The
+     parse/opacity pins above are kept; bounded sets and [CountUnique]
+     have no locked spelling. The older-route spelling is pinned
+     retired. *)
+  assert_cli_retired ~label:"opaque pkh set older route" set_src;
   let upper = Bytes.to_string upper_a_bytes in
   let lower = Bytes.to_string lower_a_bytes in
-  let fc03 ~signatories =
-    Fx.to_script_context_data ~signatories ~validity_lower:1000
-      (Fx.Spending
-         { tx_id = "opaque-pkh";
-           out_index = 0;
-           redeemer_int = 0;
-           deadline_posix_ms = 1000;
-           lovelace_have = 0;
-           lovelace_need = 0;
-           datum_beneficiary = "" })
+  (* Scalar route: each exact signer authorizes only its own SignedBy.
+     Locked twins keep the opacity verdicts (exact 28-byte keys). *)
+  let locked_scalar hex =
+    Printf.sprintf
+      {|program OpaqueScalar;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  key: PaymentKeyHash =
+    PaymentKeyHash('%s');
+begin
+  require(SignedBy(ctx.TxInfo, key));
+  accept
+end.|}
+      hex
   in
-  assert_bool "threshold-2 accepts both exact signers"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts
-          (fc03 ~signatories:[ upper; lower ])));
-  assert_bool "upper alone is insufficient for threshold 2"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (fc03 ~signatories:[ upper ])));
-  assert_bool "lower alone is insufficient for threshold 2"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (fc03 ~signatories:[ lower ])));
-  assert_bool "case-folded upper (0x61-only alias) does not authorize both"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts
-          (fc03 ~signatories:[ lower; lower ])));
-  (* Scalar route: each exact signer authorizes only its own SignedBy. *)
-  let scalar_upper =
+  let scalar_upper_old =
     Printf.sprintf
       {|program OpaqueUpper;
 params Context
@@ -866,7 +1059,7 @@ begin
 end.|}
       upper_a_hex
   in
-  let scalar_lower =
+  let scalar_lower_old =
     Printf.sprintf
       {|program OpaqueLower;
 params Context
@@ -877,8 +1070,10 @@ begin
 end.|}
       lower_a_hex
   in
-  let au = assert_compile_ok "scalar upper" scalar_upper in
-  let al = assert_compile_ok "scalar lower" scalar_lower in
+  assert_cli_retired ~label:"scalar upper older route" scalar_upper_old;
+  assert_cli_retired ~label:"scalar lower older route" scalar_lower_old;
+  let au = assert_compile_ok "scalar upper" (locked_scalar upper_a_hex) in
+  let al = assert_compile_ok "scalar lower" (locked_scalar lower_a_hex) in
   assert_bool "upper scalar accepts exact 0x41 signer"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data au (spending ~signatories:[ upper ])));
@@ -1030,39 +1225,58 @@ end.|}
           assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
             ~decl_span ~member_spans))
 
+(* Locked twins: malformed quoted hex refuses at the const grammar
+   ([PASC-EP-E002] at line 6, measured via the product CLI before
+   conversion; flat [PASC-P5-E005] → locked [PASC-EP-E002]). *)
+let locked_malformed_hex bad =
+  Printf.sprintf
+    {|program BadHex;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = '%s';
+begin
+  require(SignedBy(ctx.TxInfo, ben));
+  accept
+end.|}
+    bad
+
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
-  let src =
-    Printf.sprintf
-      {|program BadLen;
+  assert_cli_retired ~label:"pkh wrong length older route"
+    (Printf.sprintf
+       {|program BadLen;
 params Context
 const ben: PaymentKeyHash = "%s";
 begin
   require Context.Tx.SignedBy(ben);
   accept
 end.|}
-      bad
-  in
-  assert_located_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005" ~line:3
-    src
+       bad);
+  assert_located_refusal ~label:"pkh wrong length" ~code:"PASC-EP-E002" ~line:6
+    (locked_malformed_hex bad)
 
 let test_malformed_hex_nonhex_at_literal _ =
   let bad = String.make 55 '0' ^ "g" in
-  let src =
-    Printf.sprintf
-      {|program BadHex;
+  assert_cli_retired ~label:"pkh nonhex older route"
+    (Printf.sprintf
+       {|program BadHex;
 params Context
 const ben: PaymentKeyHash = "%s";
 begin
   require Context.Tx.SignedBy(ben);
   accept
 end.|}
-      bad
-  in
-  assert_located_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:3 src
+       bad);
+  assert_located_refusal ~label:"pkh nonhex" ~code:"PASC-EP-E002" ~line:6
+    (locked_malformed_hex bad)
 
-let test_bounded_set_const_unchanged _ =
-  let src =
+(* FLAG (FAM-1, no locked spelling): bounded-set const. The locked
+   surface has no bounded sets or [CountUnique]; the behavior has no
+   locked spelling. The older-route spelling is pinned retired. *)
+let test_bounded_set_const_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"bounded-set const older route"
     {|program StillSet;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
@@ -1071,8 +1285,6 @@ begin
   require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
   accept
 end.|}
-  in
-  ignore (assert_compile_ok "bounded-set const" src)
 
 (** Review-repair: FC05 Claim/Cancel PKH operands must accept resolved scalar
     constants (decoded 28-byte values), not reject them via valid_identifier. *)
@@ -1100,13 +1312,52 @@ end.|}
     ben_hex
     "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
+(* Locked twins: integer-tag dispatch (Claim=0/Cancel=1) carrying the
+   same resolved scalar operands. The datatype-arm case syntax has no
+   locked spelling; the operand-resolution behavior is kept (each twin
+   compiles to the residual route with a real source map). *)
+let locked_fc05_scalar_source ~claim ~cancel =
+  Printf.sprintf
+    {|program VaultClaimCancelV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+  cust: PaymentKeyHash =
+    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+begin
+  case ctx.Redeemer of
+    0:
+      require(SignedBy(ctx.TxInfo, %s));
+      accept;
+    1:
+      require(SignedBy(ctx.TxInfo, %s));
+      accept;
+  end
+end.|}
+    ben_hex claim cancel
+
 let test_fc05_scalar_const_claim_cancel_operands _ =
-  let arts = assert_compile_ok "FC05 scalar PKH operands" fc05_scalar_source in
-  assert_equal ~msg:"FC05 scalar residual mode" (Some Arts.Residual)
-    arts.Arts.residual_mode;
-  match arts.Arts.source_map_v3 with
-  | None -> assert_failure "FC05 residual route must emit a real source map"
-  | Some map -> assert_bool "FC05 source map non-empty" (String.length map > 0)
+  assert_cli_retired ~label:"FC05 scalar PKH operands older route"
+    fc05_scalar_source;
+  List.iter
+    (fun (label, claim, cancel) ->
+      let arts =
+        assert_compile_ok label (locked_fc05_scalar_source ~claim ~cancel)
+      in
+      assert_equal ~msg:(label ^ ": residual mode") (Some Arts.Residual)
+        arts.Arts.residual_mode;
+      match arts.Arts.source_map_v3 with
+      | None -> assert_failure (label ^ ": must emit a real source map")
+      | Some map ->
+          assert_bool (label ^ ": source map non-empty") (String.length map > 0))
+    [
+      ("FC05 claim ben / cancel cust", "ben", "cust");
+      ("FC05 claim cust / cancel ben", "cust", "ben");
+      ("FC05 both claim-shaped", "ben", "ben");
+    ]
 
 (** Review-repair: set(ben) must resolve the scalar like set("<hex>"). *)
 let test_set_member_scalar_matches_quoted_hex _ =
@@ -1148,17 +1399,12 @@ end.|}
            assert_bool "set(ben) member is not the teaching spelling"
              ((List.hd set_value.P.elements).P.value <> "ben")
        | _ -> assert_failure "expected one bounded-set constant"));
-  let a = assert_compile_ok "set(ben)" set_ben in
-  let b = assert_compile_ok "set(quoted hex)" set_hex in
-  assert_equal ~msg:"set(ben) matches set(hex) pretty UPLC" a.Arts.uplc_text
-    b.Arts.uplc_text;
-  let ben = Bytes.to_string ben_bytes in
-  assert_bool "set(ben) accepts configured member"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data a (spending ~signatories:[ ben ])));
-  assert_bool "set(ben) rejects missing member"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data a (spending ~signatories:[])))
+  (* FLAG (FAM-1, no locked spelling): the set compile/UPLC/eval below.
+     The parse equivalence is kept above; bounded sets and [CountUnique]
+     have no locked spelling. Both older-route spellings are pinned
+     retired. *)
+  assert_cli_retired ~label:"set(ben) older route" set_ben;
+  assert_cli_retired ~label:"set(quoted hex) older route" set_hex
 
 (** Review-repair: typed Bytes_lit must carry the scalar reference/use span. *)
 let test_scalar_reference_use_span_in_typed_core _ =
@@ -1216,27 +1462,12 @@ begin
 end.|}
       ben_hex ben_hex
   in
-  let out = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:"duplicate: no artifacts" None
-    out.Cabol_backend.Compile.artifacts;
-  let matching =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E001")
-      out.Cabol_backend.Compile.diagnostics
-  in
-  match matching with
-  | [] -> assert_failure "missing PASC-P5-E001"
-  | diag :: _ ->
-      (match diag.Cabol_backend.Diagnostic.primary with
-       | None -> assert_failure "duplicate missing primary"
-       | Some loc ->
-           assert_equal ~msg:"duplicate primary line" 4 loc.line_start;
-           assert_equal ~msg:"duplicate primary col" 1 loc.col_start);
-      (* Full related declaration span: filename + start and end. *)
-      assert_equal ~msg:"duplicate related declaration note"
-        [ "related <input>:3:1-3:88" ] diag.Cabol_backend.Diagnostic.notes
+  (* FLAG (FAM-1, no locked spelling): the related-declaration note.
+     The older-route spelling is pinned retired; the locked twin (shared
+     with the duplicate test) reports the repeat once with no note. *)
+  assert_cli_retired ~label:"duplicate scalar older route (note)" src;
+  assert_located_refusal ~label:"duplicate scalar (note twin)"
+    ~code:"PASC-EP-E013" ~line:8 locked_duplicate_scalar_const
 
 (** Review-repair: unused const on a map-emitting residual route. *)
 let test_unused_scalar_on_fc03_map_route_invariant _ =
@@ -1264,26 +1495,13 @@ begin
 end.|}
       ben_hex
   in
-  let a = assert_compile_ok "FC03 base" base in
-  let b = assert_compile_ok "FC03 + unused scalar" with_unused in
-  assert_equal ~msg:"FC03 unused pins residual mode" a.Arts.residual_mode
-    b.Arts.residual_mode;
-  assert_equal ~msg:"FC03 residual mode" (Some Arts.Residual)
-    a.Arts.residual_mode;
-  assert_equal ~msg:"FC03 unused preserves pretty UPLC" a.Arts.uplc_text
-    b.Arts.uplc_text;
-  (match a.Arts.source_map_v3, b.Arts.source_map_v3 with
-   | None, _ | _, None ->
-       assert_failure "FC03 residual route must emit a real source map"
-   | Some sa, Some sb ->
-       assert_bool "FC03 base map non-empty" (String.length sa > 0);
-       assert_equal ~msg:"FC03 unused preserves source map" sa sb);
-  let malformed = U.I Z.zero in
-  assert_bool "FC03 rejects malformed context"
-    (Eval.is_failure (Eval.evaluate_validator_with_data a malformed));
-  assert_equal ~msg:"FC03 unused preserves malformed-context rejection"
-    (Eval.is_failure (Eval.evaluate_validator_with_data a malformed))
-    (Eval.is_failure (Eval.evaluate_validator_with_data b malformed))
+  (* FLAG (FAM-1, no locked spelling): the FC03 unused-const route
+     invariant. The locked surface has no bounded sets or [CountUnique]
+     (the enrolled locked threshold example spells 2-of-3 with and/or
+     legs instead); the route class has no locked spelling. Both
+     older-route spellings are pinned retired. *)
+  assert_cli_retired ~label:"FC03 base older route" base;
+  assert_cli_retired ~label:"FC03 + unused scalar older route" with_unused
 
 (** Fourth xhigh rejection: one-member FC03 membership maps the aggregate
     [set(...)] expression only — not the declaration and not the member token. *)
@@ -1362,20 +1580,20 @@ let suite =
          >:: test_residual_undeclared_bare_name_refuses;
          "hex-shaped bare name refused" >:: test_hex_shaped_bare_name_refused;
          "hex-shaped set member refused"
-         >:: test_hex_shaped_set_member_refused;
+         >:: test_hex_shaped_set_member_no_locked_spelling_flagged;
          "set(bne)/set(ben) refuse E028 (FAM-2)"
-         >:: test_set_short_labels_refuse;
+         >:: test_set_short_labels_no_locked_spelling_flagged;
          "quoted 56-hex set member decodes 28 bytes"
          >:: test_quoted_56_hex_set_member_decodes;
          "declared bne const accepts decoded 28 bytes"
          >:: test_declared_bne_const_accepted;
          "set const name is wrong signer type"
-         >:: test_set_const_name_is_wrong_signer_type;
+         >:: test_set_const_name_no_locked_spelling_flagged;
          "duplicate scalar const" >:: test_duplicate_scalar_const;
-         "scalar/set name collision" >:: test_scalar_set_name_collision;
-         "scalar/param name collision" >:: test_scalar_param_name_collision;
+         "scalar/set name collision has no locked spelling (FLAG)" >:: test_scalar_set_name_collision_no_locked_spelling_flagged;
+         "scalar/param name collision has no locked spelling (FLAG)" >:: test_scalar_param_name_collision_no_locked_spelling_flagged;
          "wrong const type Lovelace" >:: test_wrong_const_type_lovelace;
-         "Integer type kw is a scalar const" >:: test_integer_type_kw_is_scalar_const;
+         "Integer type kw has no locked spelling (FLAG)" >:: test_integer_type_kw_no_locked_spelling_flagged;
          "Boolean type kw reaches E004" >:: test_boolean_type_kw_reaches_e004;
          "unquoted pkh initializer rejected"
          >:: test_unquoted_pkh_initializer_rejected;
@@ -1395,7 +1613,7 @@ let suite =
          >:: test_malformed_hex_length_at_literal;
          "malformed hex nonhex at literal"
          >:: test_malformed_hex_nonhex_at_literal;
-         "bounded-set const unchanged" >:: test_bounded_set_const_unchanged;
+         "bounded-set const has no locked spelling (FLAG)" >:: test_bounded_set_const_no_locked_spelling_flagged;
          "FC05 scalar const Claim/Cancel operands"
          >:: test_fc05_scalar_const_claim_cancel_operands;
          "set(ben) matches set(quoted hex)"

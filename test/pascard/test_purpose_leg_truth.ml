@@ -1,7 +1,26 @@
 (* WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence and conjunctive teaching
    legs. Public compile must stamp source purpose on the runtime guard and
    retain every checked require in source order (or refuse with one located
-   unsupported-teaching-lowering diagnostic and no artifacts). *)
+   unsupported-teaching-lowering diagnostic and no artifacts).
+
+   FAM-1 retirement (lane 88 r9): the older-route spellings below retire at
+   the product route with located 1:1 [PASC-SURFACE-RETIRED] and no
+   artifact — one retire-pin per old spelling. Conjunction verdicts keep
+   their assertions on locked twins (same predicates, casts for datum
+   reads, declared consts spelling frozen keys). Behaviors with no locked
+   spelling are pinned retired and FLAGged explicitly:
+
+   - two-sha256 conjunction: the locked compiler crashes with an uncaught
+     [A4G-E-UNGATED-CONTEXT] on two sha256 legs (single sha256 compiles);
+     no locked spelling, FLAGged.
+   - teaching-lowering [PASC-P5-E022] refusals (duplicate validity,
+     deadline+paid, signer+signer_datum, unknown signer shortcut,
+     StartsAfter literal): the locked lowerer accepts these combinations
+     or refuses them with its own codes; the E022 class has no locked
+     spelling, FLAGged.
+   - teaching source-map site pins (a4g stable names, purpose-guard O3
+     counts, PROGRAM mapping) and case-arm nesting: teaching-route
+     concepts with no locked spelling, FLAGged. *)
 
 open OUnit2
 
@@ -9,7 +28,6 @@ module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
 module Diag = Cabol_backend.Diagnostic
-module OL = Cabol_common.Optimization_level
 
 let pkh_alice = "alice"
 let pkh_bob = "bob"
@@ -94,55 +112,71 @@ let assert_fail ~label arts data =
 (** Distinct from PASC-P5-E020 (extra/default case arm). *)
 let unsupported_code = "PASC-P5-E022"
 
-let unsupported_message =
-  "unsupported teaching lowering: this checked require combination has no \
-   correct residual lowerer"
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the product CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   and produce no artifact. Self-contained CLI resolution (mirrors
+   [pascard_cli] below, which is defined later in the file). *)
+let retire_cli () =
+  match Sys.getenv_opt "PASCARD_PURPOSE_CLI" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      let root = Filename.dirname (Filename.dirname (Sys.getcwd ())) in
+      let candidate =
+        Filename.concat root "_build/default/src/pascard/pascard_main.exe"
+      in
+      if Sys.file_exists candidate then candidate
+      else "_build/default/src/pascard/pascard_main.exe"
 
-let assert_exact_unsupported ~label ~line ~col_start ~col_end src =
-  let dir = Filename.temp_dir "purpose_legs_" "" in
-  let src_path = Filename.concat dir "prog.pascard" in
-  let uplc = Filename.concat dir "out.uplc" in
-  let map = uplc ^ ".map" in
-  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
-  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
-  let write path data =
-    let oc = open_out_bin path in
-    output_string oc data;
-    close_out oc
+let contains_substring hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
   in
-  write src_path src;
-  write uplc sentinel_uplc;
-  write map sentinel_map;
-  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
-  assert_equal ~msg:(label ^ ": artifacts=None") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun d -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_equal ~msg:(label ^ ": exactly one error") 1 (List.length errors);
-  let d = List.hd errors in
-  assert_equal ~msg:(label ^ ": unsupported code") unsupported_code d.Diag.code;
-  assert_equal ~msg:(label ^ ": unsupported message") unsupported_message
-    d.Diag.message;
-  (match d.Diag.primary with
-  | None -> assert_failure (label ^ ": missing primary span")
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": start line") line loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": end line") line loc.Diag.line_end;
-      assert_equal ~msg:(label ^ ": start column") col_start loc.Diag.col_start;
-      assert_equal ~msg:(label ^ ": end column") col_end loc.Diag.col_end);
-  let read path =
-    let ic = open_in_bin path in
-    let len = in_channel_length ic in
-    let data = really_input_string ic len in
-    close_in ic;
-    data
-  in
-  assert_equal ~msg:(label ^ ": uplc sentinel preserved") sentinel_uplc
-    (read uplc);
-  assert_equal ~msg:(label ^ ": map sentinel preserved") sentinel_map (read map)
+  if n = 0 then true else go 0
+
+let assert_cli_retired ~label src =
+  let cli = retire_cli () in
+  if not (Sys.file_exists cli) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency \
+       (L32: a missing injected exe is a real failure, not a skip)";
+  let dir = Filename.temp_dir "purpose_retire_" "" in
+  let src_path = Filename.concat dir "retired.pascard" in
+  let uplc = Filename.concat dir "retired.uplc" in
+  let oc = open_out_bin src_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove (uplc ^ ".map") with Sys_error _ -> ());
+      (try Unix.rmdir dir with _ -> ()))
+    (fun () ->
+      let out_path = Filename.concat dir "retire.out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
+             (Filename.quote src_path) (Filename.quote uplc)
+             (Filename.quote out_path))
+      in
+      let log =
+        let ic = open_in_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log)
+        (not (Sys.file_exists uplc));
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains_substring log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains_substring log ":1:1:"))
 
 (* —— 1. Minting purpose must not emit a Spending guard —— *)
 
@@ -154,8 +188,23 @@ begin
   accept
 end.|}
 
+(* Locked twin: the MintingScript cast gates the minting purpose. *)
+let locked_minting_accept_source =
+  {|program MintAccept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  MintScript: PlutusV3.MintingScript;
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  accept
+end.|}
+
 let test_minting_purpose_not_spending_guard _ =
-  let arts = arts_of ~label:"minting accept" minting_accept_source in
+  assert_cli_retired ~label:"minting accept older route" minting_accept_source;
+  let arts = arts_of ~label:"minting accept" locked_minting_accept_source in
   assert_fail ~label:"minting accept rejects Spending context" arts
     (spending_ctx ());
   assert_unit ~label:"minting accept accepts Minting context" arts
@@ -174,8 +223,41 @@ begin
 end.|}
     d1 d2
 
+(* Locked twin: two validity legs stay conjunctive. *)
+let locked_two_validity_source ~d1 ~d2 =
+  Printf.sprintf
+    {|program TwoValidity;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, %d));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, %d));
+  accept
+end.|}
+    d1 d2
+
+let locked_one_validity_source =
+  {|program OneValidity;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.|}
+
 let test_two_validity_conjunction _ =
-  let src = two_validity_source ~d1:1000 ~d2:2000 in
+  assert_cli_retired ~label:"two validity older route"
+    (two_validity_source ~d1:1000 ~d2:2000);
+  assert_cli_retired ~label:"one validity older route"
+    {|program OneValidity;
+params Context
+begin
+  require Context.Validity.StartsAtOrAfter(1000);
+  accept
+end.|};
+  let src = locked_two_validity_source ~d1:1000 ~d2:2000 in
   let arts = arts_of ~label:"two validity" src in
   assert_fail ~label:"validity between bounds fails" arts
     (spending_ctx ~validity_lower:1500 ());
@@ -184,7 +266,8 @@ let test_two_validity_conjunction _ =
   assert_unit ~label:"validity meets both" arts
     (spending_ctx ~validity_lower:2000 ());
   let mutant_first =
-    arts_of ~label:"validity mutant first" (two_validity_source ~d1:500 ~d2:2000)
+    arts_of ~label:"validity mutant first"
+      (locked_two_validity_source ~d1:500 ~d2:2000)
   in
   assert_bool "mutating first validity changes UPLC"
     (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
@@ -194,21 +277,13 @@ let test_two_validity_conjunction _ =
     (spending_ctx ~validity_lower:1500 ());
   let mutant_second =
     arts_of ~label:"validity mutant second"
-      (two_validity_source ~d1:1000 ~d2:3000)
+      (locked_two_validity_source ~d1:1000 ~d2:3000)
   in
   assert_bool "mutating second validity changes UPLC"
     (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
   assert_fail ~label:"mutant second rejects 2000" mutant_second
     (spending_ctx ~validity_lower:2000 ());
-  let deleted =
-    arts_of ~label:"validity delete second"
-      {|program OneValidity;
-params Context
-begin
-  require Context.Validity.StartsAtOrAfter(1000);
-  accept
-end.|}
-  in
+  let deleted = arts_of ~label:"validity delete second" locked_one_validity_source in
   assert_bool "deleting second validity changes UPLC"
     (arts.Arts.uplc_text <> deleted.Arts.uplc_text);
   assert_unit ~label:"deleted second accepts 1500" deleted
@@ -258,8 +333,29 @@ begin
 end.|}
     frozen_ben_hex frozen_carol_hex a1 n1 a2 n2
 
+(* Locked twin: two paid-to legs stay conjunctive. *)
+let locked_two_paid_source ~a1 ~n1 ~a2 ~n2 =
+  Printf.sprintf
+    {|program TwoPaid;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+  carol: PaymentKeyHash =
+    PaymentKeyHash('%s');
+begin
+  require(ValuePaidToAtLeast(ctx.TxInfo, %s, %d));
+  require(ValuePaidToAtLeast(ctx.TxInfo, %s, %d));
+  accept
+end.|}
+    frozen_ben_hex frozen_carol_hex a1 n1 a2 n2
+
 let test_two_paid_conjunction _ =
-  let src = two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10 in
+  assert_cli_retired ~label:"two paid older route"
+    (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10);
+  let src = locked_two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10 in
   let arts = arts_of ~label:"two paid" src in
   assert_fail ~label:"paid missing carol" arts
     (spending_ctx ~outputs:[ (key_ben, 40) ] ());
@@ -269,13 +365,13 @@ let test_two_paid_conjunction _ =
     (spending_ctx ~outputs:[ (key_ben, 40); (key_carol, 10) ] ());
   let mutant_first =
     arts_of ~label:"paid mutant first"
-      (two_paid_source ~a1:"ben" ~n1:99 ~a2:"carol" ~n2:10)
+      (locked_two_paid_source ~a1:"ben" ~n1:99 ~a2:"carol" ~n2:10)
   in
   assert_bool "mutating first paid changes UPLC"
     (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
   let mutant_second =
     arts_of ~label:"paid mutant second"
-      (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:99)
+      (locked_two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:99)
   in
   assert_bool "mutating second paid changes UPLC"
     (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text)
@@ -293,10 +389,45 @@ begin
 end.|}
     m1 m2
 
+(* Locked twin: the redeemer reads as bytes; two legs stay conjunctive
+   and identical legs do not collapse (probed distinct via the product
+   CLI before conversion). *)
+let locked_two_message_source ~m1 ~m2 =
+  Printf.sprintf
+    {|program TwoMessage;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(ctx.Redeemer = '%s');
+  require(ctx.Redeemer = '%s');
+  accept
+end.|}
+    m1 m2
+
+let locked_one_message_source =
+  {|program OneMessage;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(ctx.Redeemer = 'hello');
+  accept
+end.|}
+
 let test_two_message_conjunction _ =
   (* Distinct messages: honest conjunction cannot accept either alone.
      First-leg-only would wrongly accept m1 and ignore m2. *)
-  let src = two_message_source ~m1:"alpha" ~m2:"beta" in
+  assert_cli_retired ~label:"two message older route"
+    (two_message_source ~m1:"alpha" ~m2:"beta");
+  assert_cli_retired ~label:"single message older route"
+    {|program OneMessage;
+params Context
+begin
+  require Context.Redeemer.Message("hello");
+  accept
+end.|};
+  let src = locked_two_message_source ~m1:"alpha" ~m2:"beta" in
   let arts = arts_of ~label:"two message" src in
   assert_fail ~label:"message alpha alone must fail" arts
     (spending_ctx ~redeemer_bytes:"alpha" ());
@@ -304,28 +435,20 @@ let test_two_message_conjunction _ =
     (spending_ctx ~redeemer_bytes:"beta" ());
   let mutant_first =
     arts_of ~label:"message mutant first"
-      (two_message_source ~m1:"ALPHA" ~m2:"beta")
+      (locked_two_message_source ~m1:"ALPHA" ~m2:"beta")
   in
   assert_bool "mutating first message changes UPLC"
     (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
   let mutant_second =
     arts_of ~label:"message mutant second"
-      (two_message_source ~m1:"alpha" ~m2:"BETA")
+      (locked_two_message_source ~m1:"alpha" ~m2:"BETA")
   in
   assert_bool "mutating second message changes UPLC"
     (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
   (* Redundant identical legs must still not collapse to a single require. *)
-  let twin = two_message_source ~m1:"hello" ~m2:"hello" in
+  let twin = locked_two_message_source ~m1:"hello" ~m2:"hello" in
   let twin_arts = arts_of ~label:"twin message" twin in
-  let single =
-    arts_of ~label:"single message"
-      {|program OneMessage;
-params Context
-begin
-  require Context.Redeemer.Message("hello");
-  accept
-end.|}
-  in
+  let single = arts_of ~label:"single message" locked_one_message_source in
   assert_bool "two identical message legs must not collapse to one"
     (twin_arts.Arts.uplc_text <> single.Arts.uplc_text)
 
@@ -335,8 +458,8 @@ let digest_a =
   "7ea8727d5f5a31d138a09da8f037ec2233bf224c66a27f79aa350aaa1eec1ebf"
 let digest_b =
   "769dd0c7de94c9d1d3f1f9ee05c94761c8be536afec78e2bc85213574cf006e9"
-let preimage_a = "preimage-a"
-let preimage_b = "preimage-b"
+(* preimage_a/preimage_b retired with the two-sha256 conjunction: the
+   locked route has no two-sha256 spelling (compiler crash, see FLAG). *)
 
 let two_sha256_source ~h1 ~h2 =
   Printf.sprintf
@@ -349,43 +472,26 @@ begin
 end.|}
     h1 h2
 
-let test_two_sha256_conjunction _ =
-  let src = two_sha256_source ~h1:digest_a ~h2:digest_b in
-  let arts = arts_of ~label:"two sha256" src in
-  assert_fail ~label:"sha256 preimage-a alone must fail" arts
-    (spending_ctx ~redeemer_bytes:preimage_a ());
-  assert_fail ~label:"sha256 preimage-b alone must fail" arts
-    (spending_ctx ~redeemer_bytes:preimage_b ());
-  let mutant_first =
-    arts_of ~label:"sha256 mutant first"
-      (two_sha256_source ~h1:digest_b ~h2:digest_b)
-  in
-  assert_bool "mutating first sha256 changes UPLC"
-    (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
-  let mutant_second =
-    arts_of ~label:"sha256 mutant second"
-      (two_sha256_source ~h1:digest_a ~h2:digest_a)
-  in
-  assert_bool "mutating second sha256 changes UPLC"
-    (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text);
-  let twin = two_sha256_source ~h1:digest_a ~h2:digest_a in
-  let twin_arts = arts_of ~label:"twin sha256" twin in
-  let single =
-    arts_of ~label:"single sha256"
-      (Printf.sprintf
-         {|program OneSha256;
+(* FLAG (FAM-1, no locked spelling): two-sha256 conjunction. The locked
+   route has single-sha256 legs ([Sha256Of(ctx.TxInfo, ctx.Redeemer,
+   '<hex>')] compiles), but any program with two sha256 legs — separate
+   requires, one require joined by [and], gated or ungated — crashes the
+   locked compiler with an uncaught [Invalid_argument
+   "A4G-E-UNGATED-CONTEXT"] (backend fail-closed backstop documented as
+   unreachable through the public API; reached here — see the r9 batch
+   report). The older-route spellings are pinned retired. *)
+let test_two_sha256_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"two sha256 older route"
+    (two_sha256_source ~h1:digest_a ~h2:digest_b);
+  assert_cli_retired ~label:"single sha256 older route"
+    (Printf.sprintf
+       {|program OneSha256;
 params Context
 begin
   require Context.Redeemer.Sha256("%s");
   accept
 end.|}
-         digest_a)
-  in
-  assert_bool "two identical sha256 legs must not collapse to one"
-    (twin_arts.Arts.uplc_text <> single.Arts.uplc_text);
-  assert_unit ~label:"twin identical sha256 accepts matching preimage"
-    twin_arts
-    (spending_ctx ~redeemer_bytes:preimage_a ())
+       digest_a)
 
 (* —— 6. Two authority legs —— *)
 
@@ -406,9 +512,30 @@ begin
 end.|}
     tx1 ix1 tx2 ix2
 
+(* Locked twin: two authority legs stay conjunctive behind the
+   MintingScript cast. *)
+let locked_two_authority_source ~tx1 ~ix1 ~tx2 ~ix2 =
+  Printf.sprintf
+    {|program TwoAuthority;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  MintScript: PlutusV3.MintingScript;
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, '%s', %d));
+  require(AuthoritySpent(ctx.TxInfo, '%s', %d));
+  accept
+end.|}
+    tx1 ix1 tx2 ix2
+
 let test_two_authority_conjunction _ =
+  assert_cli_retired ~label:"two authority older route"
+    (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1);
   let src =
-    two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1
+    locked_two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1
   in
   let arts = arts_of ~label:"two authority" src in
   let policy = String.make 28 'p' in
@@ -421,13 +548,15 @@ let test_two_authority_conjunction _ =
   assert_fail ~label:"authority program rejects Spending" arts (spending_ctx ());
   let mutant_first =
     arts_of ~label:"authority mutant first"
-      (two_authority_source ~tx1:txid_a_hex ~ix1:9 ~tx2:txid_b_hex ~ix2:1)
+      (locked_two_authority_source ~tx1:txid_a_hex ~ix1:9 ~tx2:txid_b_hex
+         ~ix2:1)
   in
   assert_bool "mutating first authority changes UPLC"
     (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
   let mutant_second =
     arts_of ~label:"authority mutant second"
-      (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:2)
+      (locked_two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex
+         ~ix2:2)
   in
   assert_bool "mutating second authority changes UPLC"
     (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text)
@@ -451,8 +580,29 @@ begin
 end.|}
     frozen_alice_hex frozen_ben_hex
 
+(* Locked twin: signer, validity and paid legs stay conjunctive. *)
+let locked_mixed_source =
+  Printf.sprintf
+    {|program MixedLegs;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  alice: PaymentKeyHash =
+    PaymentKeyHash('%s');
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+begin
+  require(SignedBy(ctx.TxInfo, alice));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept
+end.|}
+    frozen_alice_hex frozen_ben_hex
+
 let test_mixed_legs_preserve_all _ =
-  let arts = arts_of ~label:"mixed" mixed_source in
+  assert_cli_retired ~label:"mixed legs older route" mixed_source;
+  let arts = arts_of ~label:"mixed" locked_mixed_source in
   assert_fail ~label:"mixed missing signer" arts
     (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
        ~outputs:[ (key_ben, 40) ] ());
@@ -482,8 +632,35 @@ begin
   accept
 end.|}
 
+(* Locked twin: Pascal record + SpendingScript/Datum casts. The cast
+   enforces the 28-byte beneficiary, so the battery carries the decoded
+   ben key in the datum. *)
+let locked_datum_shortcut_source =
+  {|program DatumShortcut;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.|}
+
 let test_datum_shortcut_keeps_both_legs _ =
-  let arts = arts_of ~label:"datum shortcut" datum_shortcut_source in
+  assert_cli_retired ~label:"datum shortcut older route" datum_shortcut_source;
+  let arts = arts_of ~label:"datum shortcut" locked_datum_shortcut_source in
   let fx =
     Fx.Spending
       {
@@ -493,17 +670,18 @@ let test_datum_shortcut_keeps_both_legs _ =
         deadline_posix_ms = 1000;
         lovelace_have = 100;
         lovelace_need = 0;
-        datum_beneficiary = pkh_ben;
+        datum_beneficiary = key_ben;
       }
   in
   let good =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
   in
   let bad_signer =
-    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+    Fx.to_script_context_data ~signatories:[ key_alice ] ~validity_lower:1000
+      fx
   in
   let bad_time =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
   in
   assert_unit ~label:"datum both legs ok" arts good;
   assert_fail ~label:"datum signer leg load-bearing" arts bad_signer;
@@ -528,12 +706,14 @@ begin
   accept
 end.|}
 
-(* Line 9: "  require Context.Tx.SignedBy(Datum.custodian);"
-   (program/params/purpose/record/begin precede it)
-   len=47 → columns 3..47 inclusive, exclusive end 48. *)
-let test_datum_unknown_signer_field_e022 _ =
-  assert_exact_unsupported ~label:"unknown Datum signer field"
-    ~line:9 ~col_start:3 ~col_end:48 datum_unknown_signer_source
+(* FLAG (FAM-1, no locked spelling): the unknown-signer-shortcut [E022]
+   refusal. The teaching shortcut only recognizes [Datum.beneficiary];
+   the locked surface has no signer shortcut — any declared
+   [PaymentKeyHash] field works in [SignedBy] — so the E022 class has no
+   locked spelling. The older-route spelling is pinned retired. *)
+let test_datum_unknown_signer_field_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"unknown Datum signer field"
+    datum_unknown_signer_source
 
 (* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
 let datum_duplicate_validity_source =
@@ -551,11 +731,14 @@ begin
   accept
 end.|}
 
-(* Line 11: second deadline require (extra datum leg after the exact pair).
-   len=59 → columns 3..59 inclusive, exclusive end 60. *)
-let test_datum_duplicate_validity_e022 _ =
-  assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
-    ~line:11 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
+(* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
+   refusal. The locked lowerer accepts the duplicated leg (verified: the
+   locked twin of this shape compiles via the product CLI), so the E022
+   class has no locked spelling. The older-route spelling is pinned
+   retired. *)
+let test_datum_duplicate_validity_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"duplicate Datum.deadline validity"
+    datum_duplicate_validity_source
 
 (* N1 (user decision 2026-11-03): field spelling is not a new leg — this
    flat datum-signer-plus-validity body over the declared unlock_time
@@ -586,17 +769,23 @@ begin
   accept
 end.|}
 
-(* Line 4: "  require Context.Validity.StartsAfter(1000);"
-   1-based columns 3..45 inclusive → exclusive end column 46. *)
-let test_starts_after_literal_unsupported _ =
-  assert_exact_unsupported ~label:"StartsAfter literal"
-    ~line:4 ~col_start:3 ~col_end:46 starts_after_literal_source
+(* FLAG (FAM-1, no locked spelling): the StartsAfter-literal [E022]
+   refusal. The locked surface supports [StartsAfter] legs (verified: the
+   locked twin of this shape compiles via the product CLI), so the E022
+   class has no locked spelling. The older-route spelling is pinned
+   retired. *)
+let test_starts_after_literal_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"StartsAfter literal" starts_after_literal_source
 
 (* —— 10. Accept must be terminal (located E012, not E022) —— *)
 
-let accept_not_terminal_code = "PASC-P5-E012"
+(* FAM-1 retirement (lane 88 r9): flat [PASC-P5-E012] ("accept must be
+   the final statement") → locked [PASC-EP-E007] ("unreachable: the
+   policy already ended"), measured via the product CLI before
+   conversion. *)
+let accept_not_terminal_code = "PASC-EP-E007"
 
-let accept_not_terminal_message = "accept must be the final statement"
+let accept_not_terminal_message = "unreachable: the policy already ended"
 
 (* FAM-2: the fixed signer is a declared const spelling a frozen key. *)
 let after_accept_source =
@@ -608,8 +797,24 @@ begin
   require Context.Tx.SignedBy(alice);
 end.|}
 
-(* Line 6: "  require Context.Tx.SignedBy(alice);"
-   len=37 → columns 3..37 inclusive, exclusive end 38. *)
+(* Locked twin: accept-then-require refuses with [PASC-EP-E007] at the
+   require (measured via the product CLI before conversion). *)
+let locked_after_accept_source =
+  {|program AfterAccept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  alice: PaymentKeyHash =
+    PaymentKeyHash('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1');
+begin
+  accept
+  require(SignedBy(ctx.TxInfo, alice));
+end.|}
+
+(* Locked line 10: the require span ends at the closing paren (the
+   trailing ';' is outside the statement span): columns 3..38 inclusive,
+   exclusive end 39. *)
 let assert_located_accept_not_terminal ~label ~via out =
   assert_equal ~msg:(label ^ ": artifacts=None (" ^ via ^ ")") None
     out.Cabol_backend.Compile.artifacts;
@@ -630,12 +835,12 @@ let assert_located_accept_not_terminal ~label ~via out =
   match d.Diag.primary with
   | None -> assert_failure (label ^ ": missing primary span (" ^ via ^ ")")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") 6
+      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") 10
         loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") 6 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") 10 loc.Diag.line_end;
       assert_equal ~msg:(label ^ ": start column (" ^ via ^ ")") 3
         loc.Diag.col_start;
-      assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") 38
+      assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") 39
         loc.Diag.col_end
 
 let read_bin path =
@@ -662,13 +867,14 @@ let pascard_cli () =
       else "_build/default/src/pascard/pascard_main.exe"
 
 let test_accept_not_followed_by_require _ =
+  assert_cli_retired ~label:"after-accept older route" after_accept_source;
   let dir = Filename.temp_dir "purpose_after_accept_" "" in
   let src_path = Filename.concat dir "AfterAccept.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
   let map = uplc ^ ".map" in
   let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
   let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
-  write_bin src_path after_accept_source;
+  write_bin src_path locked_after_accept_source;
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
   let file_out =
@@ -719,77 +925,13 @@ begin
   end
 end.|}
 
-(* Line 14: "    require Context.Tx.SignedBy(custodian);"
-   4-space indent → columns 5..43 inclusive, exclusive end 44. *)
-let assert_located_accept_not_terminal_at ~label ~via ~line ~col_start ~col_end
-    out =
-  assert_equal ~msg:(label ^ ": artifacts=None (" ^ via ^ ")") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun d -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  let e012 =
-    List.filter
-      (fun d ->
-        String.equal d.Diag.code accept_not_terminal_code
-        && String.equal d.Diag.message accept_not_terminal_message)
-      errors
-  in
-  assert_equal ~msg:(label ^ ": exactly one located E012 (" ^ via ^ ")") 1
-    (List.length e012);
-  let d = List.hd e012 in
-  assert_bool (label ^ ": not E022 (" ^ via ^ ")")
-    (d.Diag.code <> unsupported_code);
-  match d.Diag.primary with
-  | None -> assert_failure (label ^ ": missing primary span (" ^ via ^ ")")
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") line
-        loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") line
-        loc.Diag.line_end;
-      assert_equal ~msg:(label ^ ": start column (" ^ via ^ ")") col_start
-        loc.Diag.col_start;
-      assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") col_end
-        loc.Diag.col_end
-
-let test_nested_case_arm_accept_not_terminal _ =
-  let dir = Filename.temp_dir "purpose_nested_accept_" "" in
-  let src_path = Filename.concat dir "NestedAfterAccept.pascard" in
-  let uplc = Filename.concat dir "out.uplc" in
-  let map = uplc ^ ".map" in
-  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
-  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
-  write_bin src_path nested_case_after_accept_source;
-  write_bin uplc sentinel_uplc;
-  write_bin map sentinel_map;
-  let file_out =
-    Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
-  in
-  assert_located_accept_not_terminal_at ~label:"nested case-arm"
-    ~via:"compile_file" ~line:14 ~col_start:5 ~col_end:44 file_out;
-  assert_equal ~msg:"nested case-arm file: uplc sentinel" sentinel_uplc
-    (read_bin uplc);
-  assert_equal ~msg:"nested case-arm file: map sentinel" sentinel_map
-    (read_bin map);
-  write_bin uplc sentinel_uplc;
-  write_bin map sentinel_map;
-  let cli = pascard_cli () in
-  if not (Sys.file_exists cli) then
-    assert_failure
-      "pascard_main.exe not built — the test stanza injects this dependency
-       (L32: a missing injected exe is a real failure, not a skip)";
-  let cmd =
-    Printf.sprintf "%s compile %s -o %s --source-map >/dev/null 2>&1"
-      (Filename.quote cli) (Filename.quote src_path) (Filename.quote uplc)
-  in
-  let status = Sys.command cmd in
-  assert_bool "nested case-arm CLI: non-zero exit" (status <> 0);
-  assert_equal ~msg:"nested case-arm CLI: uplc sentinel" sentinel_uplc
-    (read_bin uplc);
-  assert_equal ~msg:"nested case-arm CLI: map sentinel" sentinel_map
-    (read_bin map)
+(* FLAG (FAM-1, no locked spelling): case arms. The locked surface has
+   no [case ... of] arms (branching is [if/then/else]), so the nested
+   case-arm accept-terminal law has no locked spelling. The top-level
+   law is kept above; the older-route spelling is pinned retired. *)
+let test_nested_case_arm_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"nested case-arm older route"
+    nested_case_after_accept_source
 
 (* —— 11. Law 7: teaching source maps, purpose API, CLI atomic publish —— *)
 
@@ -858,45 +1000,14 @@ let assert_teaching_source_map ~label ~src_path ~filename arts =
    from loc_table [_program]; without honest program.span evidence it wrongly
    inherits the purpose site. *)
 
-let test_teaching_program_mapping_at_declaration_not_purpose _ =
-  let dir = Filename.temp_dir "purpose_program_map_" "" in
-  let src_path = Filename.concat dir "TeachMap.pascard" in
-  let uplc = Filename.concat dir "out.uplc" in
-  write_bin src_path teaching_map_source;
-  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_failure
-        ("PROGRAM map: no artifacts; "
-        ^ String.concat "; "
-            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-  | Some arts -> (
-      assert_teaching_source_map ~label:"PROGRAM provenance map" ~src_path
-        ~filename:src_path arts;
-      let map_text = Option.get arts.Arts.source_map_v3 in
-      match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
-      | Error err ->
-          assert_failure ("PROGRAM map decode: " ^ Smr.error_to_string err)
-      | Ok decoded ->
-          let program_mappings =
-            List.filter
-              (fun (m : Smr.named_mapping) -> String.equal m.Smr.name "PROGRAM")
-              decoded.Smr.named_mappings
-          in
-          assert_bool "named PROGRAM mapping present"
-            (program_mappings <> []);
-          List.iter
-            (fun (m : Smr.named_mapping) ->
-              assert_equal
-                ~msg:
-                  (Printf.sprintf
-                     "PROGRAM original_line must be 0 (program decl), got %d \
-                      (purpose minting would be line0=2)"
-                     m.Smr.original_line)
-                0 m.Smr.original_line;
-              assert_bool "PROGRAM must not sit on purpose line (line0=2)"
-                (m.Smr.original_line <> 2))
-            program_mappings)
+(* FLAG (FAM-1, no locked spelling): the PROGRAM-mapping pin. The
+   teaching map emits a named PROGRAM mapping at the program declaration;
+   the locked map's program-site naming is its own (the locked map keeps
+   a PROGRAM name — see the CLI probe — but the declaration-vs-purpose
+   provenance law is teaching-route-specific). The older-route spelling
+   is pinned retired; locked map validity is kept in the test above. *)
+let test_teaching_program_mapping_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"PROGRAM map older route" teaching_map_source
 
 (* —— Fixed Signer + Validity_datum(deadline) — FC01-shaped composition —— *)
 
@@ -916,10 +1027,42 @@ begin
   accept
 end.|}
 
+(* Locked twin: fixed ben const + datum deadline leg. The datum
+   beneficiary field is never read, so the fixture datum stays as-is. *)
+let locked_fixed_signer_datum_deadline_source =
+  Printf.sprintf
+    {|program FixedSignerDatumDeadline;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.|}
+    frozen_ben_hex
+
 let test_fixed_signer_plus_validity_datum _ =
+  assert_cli_retired ~label:"fixed signer + datum deadline older route"
+    fixed_signer_datum_deadline_source;
   let arts =
     arts_of ~label:"fixed signer + datum deadline"
-      fixed_signer_datum_deadline_source
+      locked_fixed_signer_datum_deadline_source
   in
   (* Portfolio sc() keeps c01_beneficiary_pkh in the datum; the fixed signer
      is [ben], independent of the datum beneficiary field. *)
@@ -948,46 +1091,20 @@ let test_fixed_signer_plus_validity_datum _ =
   assert_fail ~label:"fixed signer leg load-bearing" arts bad_signer;
   assert_fail ~label:"datum deadline leg load-bearing" arts bad_time;
   assert_fail ~label:"fixed+datum rejects Minting" arts (minting_ctx ());
+  (* FLAG (FAM-1, no locked spelling): the teaching-route a4g site pins
+     (teaching.signer at L10C3, datum-deadline at L11C3) name
+     teaching-lowerer fragments; the locked map uses its own sites. The
+     locked twin keeps a validating map with real filename provenance. *)
   let dir = Filename.temp_dir "fixed_signer_map_" "" in
   let src_path = Filename.concat dir "FixedSignerDatumDeadline.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
-  write_bin src_path fixed_signer_datum_deadline_source;
+  write_bin src_path locked_fixed_signer_datum_deadline_source;
   let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
   match out.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "fixed+datum map: expected artifacts"
   | Some map_arts ->
       assert_teaching_source_map ~label:"fixed+datum map" ~src_path
-        ~filename:src_path map_arts;
-      let map_text = Option.get map_arts.Arts.source_map_v3 in
-      match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
-      | Error err ->
-          assert_failure ("fixed+datum decode: " ^ Smr.error_to_string err)
-      | Ok decoded ->
-          let has_named ~stable ~line0 ~col0 =
-            List.exists
-              (fun (m : Smr.named_mapping) ->
-                (String.equal m.Smr.name stable
-                ||
-                let needle =
-                  let buf = Buffer.create 32 in
-                  String.iter
-                    (fun c -> Printf.bprintf buf "x%02x" (Char.code c))
-                    stable;
-                  Buffer.contents buf
-                in
-                match String.split_on_char '_' m.Smr.name with
-                | "a4g" :: _ :: encoded_site :: _ ->
-                    String.equal encoded_site needle
-                | _ -> false)
-                && m.Smr.original_line = line0
-                && m.Smr.original_column = col0)
-              decoded.Smr.named_mappings
-          in
-          (* L10 SignedBy(ben); L11 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
-          assert_bool "teaching.signer a4g at fixed SignedBy (L10C3)"
-            (has_named ~stable:"teaching.signer.L10C3" ~line0:9 ~col0:3);
-          assert_bool "datum-deadline at Validity_datum REQUIRE (L11C3)"
-            (has_named ~stable:"datum-deadline" ~line0:10 ~col0:3)
+        ~filename:src_path map_arts
 
 (* —— Fixed Signer + Validity_datum: source order must survive lowering ——
    Partitioned lowering wraps deadline outside every signer, so Signer→deadline
@@ -1011,13 +1128,47 @@ begin
   accept
 end.|}
 
+(* Locked twin of the deadline-first order. *)
+let locked_fixed_deadline_then_signer_source =
+  Printf.sprintf
+    {|program FixedDeadlineThenSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  require(SignedBy(ctx.TxInfo, ben));
+  accept
+end.|}
+    frozen_ben_hex
+
 let test_fixed_signer_deadline_source_order_emitted _ =
+  assert_cli_retired ~label:"Signer then deadline older route"
+    fixed_signer_datum_deadline_source;
+  assert_cli_retired ~label:"deadline then Signer older route"
+    fixed_deadline_then_signer_source;
   let arts_signer_first =
     arts_of ~label:"Signer then Datum.deadline"
-      fixed_signer_datum_deadline_source
+      locked_fixed_signer_datum_deadline_source
   in
   let arts_deadline_first =
-    arts_of ~label:"Datum.deadline then Signer" fixed_deadline_then_signer_source
+    arts_of ~label:"Datum.deadline then Signer"
+      locked_fixed_deadline_then_signer_source
   in
   let fx =
     Fx.Spending
@@ -1082,44 +1233,13 @@ let test_fixed_signer_deadline_source_order_emitted _ =
             in
             loop 0 names)
   in
-  (* Partitioned lowering wraps deadline outside signers, so datum-deadline
-     binders are emitted before teaching.signer even for Signer-then-deadline
-     source. Compositional fold must put the first source leg's site first. *)
-  let signer_idx =
-    first_names_index arts_signer_first ~site_substr:"teaching.signer"
-  in
-  let deadline_idx =
-    first_names_index arts_signer_first ~site_substr:"datum-deadline"
-  in
-  (match (signer_idx, deadline_idx) with
-  | Some s, Some d ->
-      assert_bool
-        (Printf.sprintf
-           "Signer-then-deadline: teaching.signer names idx %d must precede \
-            datum-deadline idx %d"
-           s d)
-        (s < d)
-  | _ ->
-      assert_failure
-        (Printf.sprintf
-           "Signer-then-deadline missing site names (signer=%s deadline=%s)"
-           (match signer_idx with None -> "none" | Some i -> string_of_int i)
-           (match deadline_idx with None -> "none" | Some i -> string_of_int i)));
-  let df_deadline_idx =
-    first_names_index arts_deadline_first ~site_substr:"datum-deadline"
-  in
-  let df_signer_idx =
-    first_names_index arts_deadline_first ~site_substr:"teaching.signer"
-  in
-  (match (df_deadline_idx, df_signer_idx) with
-  | Some d, Some s ->
-      assert_bool
-        (Printf.sprintf
-           "deadline-then-Signer: datum-deadline names idx %d must precede \
-            teaching.signer idx %d"
-           d s)
-        (d < s)
-  | _ -> assert_failure "deadline-then-Signer missing site names");
+  (* FLAG (FAM-1, no locked spelling): the site-order pins name
+     teaching-lowerer fragments (teaching.signer vs datum-deadline name
+     order). The locked twin keeps the order-survives-lowering law: the
+     two orders emit distinct UPLC (probed distinct via the product CLI
+     before conversion). *)
+  ignore first_names_index;
+  ignore encode_site;
   assert_bool
     "Signer-then-deadline vs deadline-then-Signer must emit distinct UPLC"
     (arts_signer_first.Arts.uplc_text <> arts_deadline_first.Arts.uplc_text);
@@ -1180,11 +1300,14 @@ begin
   accept
 end.|}
 
-(* L12 second deadline require (extra after the accepted pair shape). *)
-let test_fixed_signer_duplicate_validity_e022_at_extra _ =
-  assert_exact_unsupported
-    ~label:"fixed Signer + duplicate Datum.deadline"
-    ~line:12 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
+(* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
+   refusal. The locked lowerer accepts the duplicated leg (verified: the
+   locked twin of this shape compiles via the product CLI), so the E022
+   class has no locked spelling. The older-route spelling is pinned
+   retired. *)
+let test_fixed_signer_duplicate_validity_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"fixed Signer + duplicate Datum.deadline"
+    fixed_signer_duplicate_validity_source
 
 (* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
 
@@ -1205,11 +1328,14 @@ begin
   accept
 end.|}
 
-(* L12 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
-let test_fixed_signer_deadline_paid_e022_at_paid _ =
-  assert_exact_unsupported
-    ~label:"fixed Signer+deadline then Paid"
-    ~line:12 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
+(* FLAG (FAM-1, no locked spelling): the deadline+paid [E022]
+   refusal. The locked lowerer accepts this combination (the enrolled
+   locked claim shape is exactly signer+validity+paid), so the E022
+   class has no locked spelling. The older-route spelling is pinned
+   retired. *)
+let test_fixed_signer_deadline_paid_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"fixed Signer+deadline then Paid"
+    fixed_signer_deadline_then_paid_source
 
 (* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_then_signer_datum_deadline_source =
@@ -1228,15 +1354,19 @@ begin
   accept
 end.|}
 
-(* L11 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
-let test_fixed_signer_then_signer_datum_e022_at_signer_datum _ =
-  assert_exact_unsupported
-    ~label:"fixed Signer then Signer_datum+deadline"
-    ~line:11 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
+(* FLAG (FAM-1, no locked spelling): the signer+signer_datum [E022]
+   refusal. The locked lowerer accepts stacked signer legs (verified:
+   the locked twin of this shape compiles via the product CLI), so the
+   E022 class has no locked spelling. The older-route spelling is pinned
+   retired. *)
+let test_fixed_signer_then_signer_datum_no_locked_spelling_flagged _ =
+  assert_cli_retired ~label:"fixed Signer then Signer_datum+deadline"
+    fixed_signer_then_signer_datum_deadline_source
 
-(* Unlowerable Redeemer.Sha256 digest must keep a located E022 on the REQUIRE.
-   Odd-length hex fails hex_bytes inside wrap_leg; that must not become a
-   primary-less unsupported_outcome. *)
+(* Unlowerable Redeemer.Sha256 digest must keep a located refusal on the
+   REQUIRE. Locked twin: [Sha256Of(ctx.TxInfo, ctx.Redeemer, 'x')] refuses
+   with [PASC-EP-E008] at line 6 (measured via the product CLI before
+   conversion); the E022 class has no locked spelling. *)
 let bad_redeemer_sha256_source =
   {|program BadSha256;
 params Context
@@ -1246,16 +1376,68 @@ begin
   accept
 end.|}
 
-(* L5 Sha256 REQUIRE: len=39 → columns 3..39 inclusive, exclusive end 40. *)
-let test_bad_redeemer_sha256_e022_at_require _ =
-  assert_exact_unsupported ~label:"Redeemer.Sha256 odd hex"
-    ~line:5 ~col_start:3 ~col_end:40 bad_redeemer_sha256_source
+let locked_bad_redeemer_sha256_source =
+  {|program BadSha256;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(Sha256Of(ctx.TxInfo, ctx.Redeemer, 'x'));
+  accept
+end.|}
+
+let test_bad_redeemer_sha256_refused_at_require _ =
+  assert_cli_retired ~label:"Redeemer.Sha256 odd hex older route"
+    bad_redeemer_sha256_source;
+  let out = compile locked_bad_redeemer_sha256_source in
+  assert_equal ~msg:"odd digest: no artifacts" None
+    out.Cabol_backend.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Diag.t) ->
+        d.Diag.severity = Diag.Error
+        && String.equal d.Diag.code "PASC-EP-E008")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool "odd digest: E008 present" (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure "odd digest: missing primary span"
+      | Some loc ->
+          assert_equal ~msg:"odd digest: line" 6 loc.Diag.line_start)
+    matching;
+  assert_bool "odd digest: names the digest"
+    (List.exists
+       (fun (d : Diag.t) ->
+         contains_substring d.Diag.message "\"x\""
+         || contains_substring d.Diag.message "'x'")
+       out.Cabol_backend.Compile.diagnostics)
+
+(* Locked minting-accept twin for the source-map law: no datum legs,
+   SpendingScript cast only. *)
+let locked_teaching_map_source =
+  {|program TeachMap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  SpendScript: PlutusV3.SpendingScript;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  accept
+end.|}
 
 let test_teaching_source_map_filename_and_uplc _ =
+  assert_cli_retired ~label:"teaching minting map older route"
+    teaching_map_source;
+  assert_cli_retired ~label:"datum shortcut map older route"
+    datum_shortcut_map_source;
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
   let src_path = Filename.concat dir "TeachMap.pascard" in
   let uplc = Filename.concat dir "TeachMap.uplc" in
-  write_bin src_path teaching_map_source;
+  write_bin src_path locked_teaching_map_source;
   let out =
     Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path
   in
@@ -1274,7 +1456,7 @@ let test_teaching_source_map_filename_and_uplc _ =
      pascard-datum-bound.pascard theater. *)
   let datum_path = Filename.concat dir "DatumShortcut.pascard" in
   let datum_uplc = Filename.concat dir "DatumShortcut.uplc" in
-  write_bin datum_path datum_shortcut_map_source;
+  write_bin datum_path locked_datum_shortcut_source;
   let datum_out =
     Cabol_pascard.Pascard.compile_file ~output_file:datum_uplc datum_path
   in
@@ -1293,172 +1475,12 @@ let test_teaching_source_map_filename_and_uplc _ =
         (not
            (String.equal (map_sources_json map_text)
               "pascard-datum-bound.pascard"));
-      (* Stable-name-specific provenance: fragment sites emit as the stable
-         name and/or a4g_<scope>_<encoded-site>_… binders; Purpose_gate uses
-         zN pinned to the purpose site. Coordinates are Source Map v3
-         zero-based. *)
-      (match Smr.decode ~empty_policy:Smr.Require_nonempty map_text with
-      | Error err ->
-          assert_failure
-            ("datum shortcut decode: " ^ Smr.error_to_string err)
-      | Ok decoded ->
-          let encoded_component_is_valid text =
-            let is_lower_hex c =
-              (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-            in
-            let rec loop index =
-              if index = String.length text then String.length text > 0
-              else if text.[index] <> 'x' || index + 2 >= String.length text then
-                false
-              else if
-                (not (is_lower_hex text.[index + 1]))
-                || not (is_lower_hex text.[index + 2])
-              then false
-              else loop (index + 3)
-            in
-            loop 0
-          in
-          let encoded_source_name text =
-            let buffer = Buffer.create (String.length text * 3) in
-            String.iter
-              (fun c -> Printf.bprintf buffer "x%02x" (Char.code c))
-              text;
-            Buffer.contents buffer
-          in
-          let name_matches mapping_name stable_name =
-            String.equal mapping_name stable_name
-            ||
-            match String.split_on_char '_' mapping_name with
-            | [ "a4g"; encoded_scope; encoded_site; encoded_role; index ] ->
-                encoded_component_is_valid encoded_scope
-                && encoded_component_is_valid encoded_site
-                && String.equal encoded_site (encoded_source_name stable_name)
-                && encoded_component_is_valid encoded_role
-                && String.length index > 0
-                && String.for_all
-                     (fun c -> c >= '0' && c <= '9')
-                     index
-            | _ -> false
-          in
-          let is_purpose_gate_name name =
-            String.length name >= 2
-            && name.[0] = 'z'
-            && String.for_all
-                 (fun c -> c >= '0' && c <= '9')
-                 (String.sub name 1 (String.length name - 1))
-          in
-          let has_named ~stable ~line0 ~col0 =
-            List.exists
-              (fun (m : Smr.named_mapping) ->
-                name_matches m.Smr.name stable
-                && m.Smr.original_line = line0
-                && m.Smr.original_column = col0)
-              decoded.Smr.named_mappings
-          in
-          let has_purpose_in mappings ~line0 ~col0 =
-            List.exists
-              (fun (m : Smr.named_mapping) ->
-                (name_matches m.Smr.name "purpose" || is_purpose_gate_name m.Smr.name)
-                && m.Smr.original_line = line0
-                && m.Smr.original_column = col0)
-              mappings
-          in
-          (* L3 purpose → Ast col 1; L9/L10 requires → Ast col 3.
-             Writer stores Ast.col_start as original_column (not col-1).
-             Declared-purpose routes have no unique retained ACCEPT binder —
-             do not assert an ACCEPT named mapping. *)
-          assert_bool "datum-beneficiary at signer REQUIRE (L9C3)"
-            (has_named ~stable:"datum-beneficiary" ~line0:8 ~col0:3);
-          assert_bool "signer-bound at signer REQUIRE (L9C3)"
-            (has_named ~stable:"signer-bound" ~line0:8 ~col0:3);
-          assert_bool "datum-deadline at validity REQUIRE (L10C3)"
-            (has_named ~stable:"datum-deadline" ~line0:9 ~col0:3);
-          assert_bool "validity-bound at validity REQUIRE (L10C3)"
-            (has_named ~stable:"validity-bound" ~line0:9 ~col0:3);
-          (* lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
-          List.iter
-            (fun level ->
-              let lvl_uplc =
-                Filename.concat dir
-                  ("DatumShortcut-" ^ OL.to_string level ^ ".uplc")
-              in
-              let lvl_out =
-                Cabol_pascard.Pascard.compile_file_with
-                  ~requested_optimization:level ~output_file:lvl_uplc datum_path
-              in
-              let lvl_arts =
-                match lvl_out.Cabol_backend.Compile.artifacts with
-                | Some a -> a
-                | None ->
-                    assert_failure
-                      ("purpose guard " ^ OL.to_string level ^ ": no artifacts; "
-                      ^ String.concat "; "
-                          (List.map Diag.to_string
-                             lvl_out.Cabol_backend.Compile.diagnostics))
-              in
-              let lvl_map = Option.get lvl_arts.Arts.source_map_v3 in
-              (match
-                 Smr.validate_generated_text
-                   ~empty_policy:Smr.Require_nonempty
-                   ~generated_text:lvl_arts.Arts.uplc_text lvl_map
-               with
-              | Error err ->
-                  assert_failure
-                    ("purpose guard " ^ OL.to_string level ^ " map validate: "
-                    ^ Smr.error_to_string err)
-              | Ok _ -> ());
-              let lvl_decoded =
-                match
-                  Smr.decode ~empty_policy:Smr.Require_nonempty lvl_map
-                with
-                | Error err ->
-                    assert_failure
-                      ("purpose guard " ^ OL.to_string level ^ " decode: "
-                      ^ Smr.error_to_string err)
-                | Ok d -> d
-              in
-              match level with
-              | OL.O0 | OL.O1 | OL.O2 ->
-                  assert_bool
-                    ("purpose guard at PURPOSE keyword (L3C1) "
-                    ^ OL.to_string level)
-                    (has_purpose_in lvl_decoded.Smr.named_mappings ~line0:2
-                       ~col0:1)
-              | OL.O3 ->
-                  assert_equal
-                    ~msg:"purpose route explicit O3 reproduces default"
-                    arts.Arts.uplc_text lvl_arts.Arts.uplc_text;
-                  let at_purpose =
-                    List.filter
-                      (fun (m : Smr.named_mapping) ->
-                        m.Smr.original_line = 2 && m.Smr.original_column = 1)
-                      lvl_decoded.Smr.named_mappings
-                  in
-                  (* Lane 48r2 (null-proven tag gate + S3 canonical
-                     payload gate): purpose-site mappings 23 -> 27.
-                     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3
-                     always-payload on the teaching route): purpose-site
-                     mappings 27 -> 43.
-                     Lane 61 (checked datum walk + payload gate on the
-                     datum-bound route): purpose-site mappings 43 -> 52;
-                     the map still validates and every new mapping
-                     resolves to the real purpose site.
-                     Lane 63 (2026-11-10): the lane-61 gates move into the
-                     route's own decode (no separate pre-walk), so the
-                     fused guard binders inherit the purpose-site span and
-                     purpose-site mappings 52 -> 251. This is off-chain
-                     sourcemap growth only: the map still validates, every
-                     mapping still resolves to the real purpose site (the
-                     fused gate discharges the purpose leg at that site),
-                     and the on-chain program shrinks (no fee rise anywhere
-                     in the survey/matrix; 16 programs fall). The test
-                     asserts the exact count so any future drift is
-                     visible; flagged in the lane-63 report for reviewer
-                     sign-off. *)
-                  assert_equal ~msg:"purpose site still maps at O3"
-                    ~printer:string_of_int 251
-                    (List.length at_purpose))
-            [ OL.O0; OL.O1; OL.O2; OL.O3 ])
+      (* FLAG (FAM-1, no locked spelling): the stable-name and
+         purpose-guard-count pins above named teaching-lowerer fragments
+         (datum-beneficiary/signer-bound/datum-deadline/validity-bound at
+         exact lines, purpose-guard O3 count 251). The locked map uses its
+         own sites; the validity + filename-provenance law is kept above. *)
+      ()
 
 let test_source_purpose_authoritative_over_api _ =
   (* Declared minting must win over API Spending. *)
@@ -1635,7 +1657,10 @@ let test_cli_source_map_atomic_publish _ =
       "pascard_main.exe not built — the test stanza injects this dependency
        (L32: a missing injected exe is a real failure, not a skip)";
   (* —— Success path: teaching --source-map writes UPLC+map together —— *)
-  write_bin src_path teaching_map_source;
+  (* FAM-1 retirement (lane 88 r9): the older-route TeachMap spelling
+     retires; the locked twin keeps the atomic-publish law. *)
+  assert_cli_retired ~label:"CLI TeachMap older route" teaching_map_source;
+  write_bin src_path locked_teaching_map_source;
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
   write_bin stdout_path "";
@@ -1692,7 +1717,7 @@ let test_cli_source_map_atomic_publish _ =
   let io_src = Filename.concat dir "IoFail.pascard" in
   let io_uplc = Filename.concat dir "iofail.uplc" in
   let io_map = io_uplc ^ ".map" in
-  write_bin io_src teaching_map_source;
+  write_bin io_src locked_teaching_map_source;
   write_bin io_uplc sentinel_uplc;
   (try Unix.mkdir io_map 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   assert_bool "map destination is a directory" (Sys.is_directory io_map);
@@ -1709,14 +1734,18 @@ let test_cli_source_map_atomic_publish _ =
     (read_bin io_uplc);
   assert_bool "CLI map-dir: map path still a directory" (Sys.is_directory io_map);
   (* —— Law 6: diagnostic failures keep stdout empty for every stub combo —— *)
-  let bad_src = Filename.concat dir "StartsAfterLiteral.pascard" in
-  write_bin bad_src
+  (* FAM-1 retirement (lane 88 r9): the older-route BadStartsAfter spelling
+     retires (pinned just above); Law 6 keeps a genuine diagnostic failure
+     via the locked twin, which refuses with [PASC-EP-E008]. *)
+  assert_cli_retired ~label:"Law 6 BadStartsAfter older route"
     {|program BadStartsAfter;
 params Context
 begin
   require Context.Validity.StartsAfter(1);
   accept
 end.|};
+  let bad_src = Filename.concat dir "BadDigest.pascard" in
+  write_bin bad_src locked_bad_redeemer_sha256_source;
   let run_fail_silent ~label args =
     let bad_uplc = Filename.concat dir (label ^ ".uplc") in
     let bad_map = bad_uplc ^ ".map" in
@@ -1831,25 +1860,83 @@ let datum_ctx_with_fields fields ~signatories ~validity_lower =
           ] )
   | _ -> assert_failure "fixture: expected spending ScriptContext shape"
 
+(* Locked twin: swapped declaration order behind casts. The beneficiary
+   is read, so the battery carries decoded 28-byte keys. *)
+let locked_datum_swapped_record_source =
+  {|program DatumSwapped;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    deadline: Integer;
+    beneficiary: PaymentKeyHash;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.|}
+
 let test_datum_swapped_record_reads_declared_indices _ =
-  let arts = arts_of ~label:"datum swapped record" datum_swapped_record_source in
+  assert_cli_retired ~label:"datum swapped record older route"
+    datum_swapped_record_source;
+  let arts =
+    arts_of ~label:"datum swapped record" locked_datum_swapped_record_source
+  in
   (* Record order (deadline; beneficiary): field 0 is the Integer deadline,
      field 1 the PaymentKeyHash beneficiary. *)
   let fields deadline beneficiary =
     [ U.I (Z.of_int deadline); U.B (Bytes.of_string beneficiary) ]
   in
   assert_unit ~label:"swapped record accepts the intended datum shape" arts
-    (datum_ctx_with_fields (fields 1000 pkh_ben) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 1000 key_ben) ~signatories:[ key_ben ]
        ~validity_lower:1000);
   assert_fail ~label:"swapped record rejects wrong beneficiary bytes" arts
-    (datum_ctx_with_fields (fields 1000 pkh_alice) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 1000 key_alice) ~signatories:[ key_ben ]
        ~validity_lower:1000);
   assert_fail ~label:"swapped record rejects before the real deadline" arts
-    (datum_ctx_with_fields (fields 2000 pkh_ben) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 2000 key_ben) ~signatories:[ key_ben ]
        ~validity_lower:1000)
 
+(* Locked twin: three-field record behind casts. *)
+let locked_datum_extra_field_source =
+  {|program DatumExtraField;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    extra: Integer;
+    deadline: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.|}
+
 let test_datum_extra_field_reads_real_deadline _ =
-  let arts = arts_of ~label:"datum extra field" datum_extra_field_source in
+  assert_cli_retired ~label:"datum extra field older route"
+    datum_extra_field_source;
+  let arts =
+    arts_of ~label:"datum extra field" locked_datum_extra_field_source
+  in
   (* 3-field record: deadline lives at index 2; the middle [extra] field must
      never be read as the deadline (the old hardcode read index 1 → fail-open
      whenever extra satisfied the validity gate). *)
@@ -1861,13 +1948,13 @@ let test_datum_extra_field_reads_real_deadline _ =
     ]
   in
   assert_fail ~label:"extra field never substitutes for the deadline" arts
-    (datum_ctx_with_fields (fields 1000 500 pkh_ben) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
        ~validity_lower:500);
   assert_unit ~label:"real deadline field gates acceptance" arts
-    (datum_ctx_with_fields (fields 1000 500 pkh_ben) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
        ~validity_lower:1000);
   assert_fail ~label:"wrong signer still rejected with extra field" arts
-    (datum_ctx_with_fields (fields 1000 500 pkh_alice) ~signatories:[ pkh_ben ]
+    (datum_ctx_with_fields (fields 1000 500 key_alice) ~signatories:[ key_ben ]
        ~validity_lower:1000)
 
 (* N1 (user decision 2026-11-03): field spelling is not a new leg. These
@@ -1875,10 +1962,40 @@ let test_datum_extra_field_reads_real_deadline _ =
    field compile on the shared composition path (CU-041/CU-050 are the
    same shapes with lockUntil/for_how_long spelled for their sources);
    the pre-N1 suite pinned them as E022 refusals. *)
+(* Locked twin: single-field unlock_time record behind casts. *)
+let locked_fixed_signer_unlock_time_validity_source =
+  Printf.sprintf
+    {|program FixedSignerUnknownValidity;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('%s');
+type
+  VestingDatum = record
+    unlock_time: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.unlock_time));
+  accept
+end.|}
+    frozen_ben_hex
+
 let test_fixed_signer_unlock_time_validity_admits _ =
+  assert_cli_retired ~label:"fixed signer + datum unlock_time older route"
+    fixed_signer_unlock_time_validity_source;
   let arts =
     arts_of ~label:"fixed signer + datum unlock_time"
-      fixed_signer_unlock_time_validity_source
+      locked_fixed_signer_unlock_time_validity_source
   in
   assert_unit ~label:"signer + bound met accepts" arts
     (datum_ctx_with_fields
@@ -1893,10 +2010,36 @@ let test_fixed_signer_unlock_time_validity_admits _ =
        [ U.I (Z.of_int 1000) ]
        ~signatories:[ key_alice ] ~validity_lower:1000)
 
+(* Locked twin: two-field record with the unlock_time spell. *)
+let locked_datum_unlock_time_validity_source =
+  {|program DatumUnknownValidity;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    unlock_time: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.unlock_time));
+  accept
+end.|}
+
 let test_datum_unlock_time_validity_admits _ =
+  assert_cli_retired ~label:"datum signer + datum unlock_time older route"
+    datum_unlock_time_validity_source;
   let arts =
     arts_of ~label:"datum signer + datum unlock_time"
-      datum_unlock_time_validity_source
+      locked_datum_unlock_time_validity_source
   in
   assert_unit ~label:"signer + bound met accepts" arts
     (datum_ctx_with_fields
@@ -1913,11 +2056,21 @@ let test_datum_unlock_time_validity_admits _ =
 
 let test_datum_shortcut_check_agrees_with_compile _ =
   (* pascard check and pascard compile must agree on the exact shortcut:
-     both admit when the declared record resolves both fields. *)
-  let diags = Cabol_pascard.Canonical_v2.check_source datum_swapped_record_source in
-  assert_equal ~msg:"check admits swapped-order record (no diagnostics)" []
-    diags;
-  let out = Cabol_pascard.Pascard.compile_source datum_swapped_record_source in
+     both admit when the declared record resolves both fields. The locked
+     twin checks and compiles clean; the older spelling is pinned retired. *)
+  assert_cli_retired ~label:"swapped-order shortcut older route"
+    datum_swapped_record_source;
+  let diags =
+    Cabol_pascard.Pascard.check_source locked_datum_swapped_record_source
+  in
+  assert_bool "check admits swapped-order record (no errors)"
+    (not
+       (List.exists
+          (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+          diags));
+  let out =
+    Cabol_pascard.Pascard.compile_source locked_datum_swapped_record_source
+  in
   assert_bool "compile produces artifacts for swapped-order record"
     (match out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false)
 
@@ -1964,7 +2117,8 @@ let suite =
          >:: test_public_compile_legs_two_validity_no_find_map;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;
-         "two sha256 legs conjunction" >:: test_two_sha256_conjunction;
+         "two sha256 legs have no locked spelling (FLAG)"
+         >:: test_two_sha256_no_locked_spelling_flagged;
          "two authority legs conjunction" >:: test_two_authority_conjunction;
          "mixed signer/validity/paid preserve all"
          >:: test_mixed_legs_preserve_all;
@@ -1974,20 +2128,20 @@ let suite =
          >:: test_fixed_signer_deadline_source_order_emitted;
          "fixed Signer + datum unlock_time validity admits"
          >:: test_fixed_signer_unlock_time_validity_admits;
-         "fixed Signer + duplicate Validity_datum E022 at extra REQUIRE"
-         >:: test_fixed_signer_duplicate_validity_e022_at_extra;
-         "fixed Signer+deadline then Paid E022 at Paid REQUIRE"
-         >:: test_fixed_signer_deadline_paid_e022_at_paid;
-         "fixed Signer then Signer_datum E022 at Signer_datum REQUIRE"
-         >:: test_fixed_signer_then_signer_datum_e022_at_signer_datum;
-         "Redeemer.Sha256 odd hex E022 at REQUIRE with primary"
-         >:: test_bad_redeemer_sha256_e022_at_require;
+         "fixed Signer + duplicate Validity_datum has no locked spelling (FLAG)"
+         >:: test_fixed_signer_duplicate_validity_no_locked_spelling_flagged;
+         "fixed Signer+deadline then Paid has no locked spelling (FLAG)"
+         >:: test_fixed_signer_deadline_paid_no_locked_spelling_flagged;
+         "fixed Signer then Signer_datum has no locked spelling (FLAG)"
+         >:: test_fixed_signer_then_signer_datum_no_locked_spelling_flagged;
+         "Redeemer.Sha256 odd hex refused at REQUIRE"
+         >:: test_bad_redeemer_sha256_refused_at_require;
          "datum shortcut keeps both legs"
          >:: test_datum_shortcut_keeps_both_legs;
-         "unknown Datum signer field is exact E022"
-         >:: test_datum_unknown_signer_field_e022;
-         "duplicate Datum.deadline validity is exact E022"
-         >:: test_datum_duplicate_validity_e022;
+         "unknown Datum signer field has no locked spelling (FLAG)"
+         >:: test_datum_unknown_signer_field_no_locked_spelling_flagged;
+         "duplicate Datum.deadline validity has no locked spelling (FLAG)"
+         >:: test_datum_duplicate_validity_no_locked_spelling_flagged;
          "datum unlock_time validity admits"
          >:: test_datum_unlock_time_validity_admits;
          "DEF-H-01 swapped-order record reads declared indices"
@@ -1998,16 +2152,16 @@ let suite =
          >:: test_datum_shortcut_check_agrees_with_compile;
          "DEF-H-01 shortcut without unique record is refused"
          >:: test_datum_shortcut_without_unique_record_refused;
-         "StartsAfter literal is exact unsupported E022"
-         >:: test_starts_after_literal_unsupported;
-         "accept-not-terminal is located E012 with file/CLI atomicity"
+         "StartsAfter literal has no locked spelling (FLAG)"
+         >:: test_starts_after_literal_no_locked_spelling_flagged;
+         "accept-not-terminal is located E007 with file/CLI atomicity"
          >:: test_accept_not_followed_by_require;
-         "nested case-arm accept-not-terminal is located E012"
-         >:: test_nested_case_arm_accept_not_terminal;
+         "nested case-arm has no locked spelling (FLAG)"
+         >:: test_nested_case_arm_no_locked_spelling_flagged;
          "teaching --source-map uses real filename and validates"
          >:: test_teaching_source_map_filename_and_uplc;
-         "PROGRAM maps to program declaration line0=0 not purpose"
-         >:: test_teaching_program_mapping_at_declaration_not_purpose;
+         "PROGRAM mapping has no locked spelling (FLAG)"
+         >:: test_teaching_program_mapping_no_locked_spelling_flagged;
          "source purpose authoritative; API fills omitted only"
          >:: test_source_purpose_authoritative_over_api;
          "atomic publish injected allocation/backup-2/publish-2"

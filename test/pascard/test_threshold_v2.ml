@@ -891,38 +891,6 @@ EnD.|}
      in
      find 0)
 
-let test_v2_default_and_v1_internal_purpose _ =
-  let v2_artifact = artifact "v2 default FC01"
-      (Cabol_pascard.Pascard.compile_source fc01_source) in
-  let explicit_v2 = artifact "v2 explicit FC01"
-      (Cabol_pascard.Pascard.compile_source fc01_source) in
-  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
-  let v1_line =
-    "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
-     require-tx-value-paid-to ben 40\naccept\n"
-  in
-  let v1_out = Cabol_pascard.Pascard.compile_source v1_line in
-  assert_equal ~msg:"public v2 refuses retired line DSL" None
-    v1_out.Cabol_backend.Compile.artifacts;
-  assert_bool "public v2 line DSL has an error"
-    (Cabol_backend.Diagnostic.has_error
-       v1_out.Cabol_backend.Compile.diagnostics);
-  let spending = artifact "v2 explicit Spending"
-      (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
-         ~filename:"purpose-v2.pascard" fc03_source) in
-  assert_bool "v2 explicit Spending artifact is usable"
-    (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
-       (data [ a1_key; a2_key ])));
-  let outcome = V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      ~filename:"purpose-v2.pascard" fc03_source
-  in
-  assert_bool "v2 non-Spending purpose has an error"
-    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
-  match outcome.Cabol_backend.Compile.diagnostics with
-  | diagnostic :: _ -> assert_equal "PASC-P5-E013" diagnostic.code
-  | [] -> assert_failure "v2 non-Spending purpose has no diagnostic"
-
 let data_for_pluc fixture_data =
   let printed =
     Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data fixture_data
@@ -1111,6 +1079,66 @@ let result_stderr result =
   | Ok bytes -> Bytes.to_string bytes
   | Error message -> assert_failure message
 
+(* FAM-1 retirement (lane 88 r9): the inline [fc01_source] above is the
+   older-route spelling and retires at the product route (pinned by
+   [assert_cli_retired]). The locked twin is the enrolled
+   [examples/pascard/canonical_claim_v2.pascard] (same checks, locked
+   spelling). *)
+let locked_fc01_source () =
+  read_text
+    (Filename.concat (v2_project_root ())
+       "examples/pascard/canonical_claim_v2.pascard")
+
+let assert_cli_retired label source =
+  let path = Filename.temp_file "pascard-retired-" ".pascard" in
+  let uplc = path ^ ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; uplc ])
+    (fun () ->
+      write_text path source;
+      let result = cli_result [ "compile"; path; "-o"; uplc ] in
+      assert_equal ~msg:(label ^ ": exit") 1 (result_exit_code result);
+      assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc));
+      assert_bool (label ^ ": PASC-SURFACE-RETIRED")
+        (contains_substring (result_stderr result) "PASC-SURFACE-RETIRED");
+      assert_bool (label ^ ": located at 1:1")
+        (contains_substring (result_stderr result) ":1:1:"))
+
+let test_v2_default_and_v1_internal_purpose _ =
+  let locked = locked_fc01_source () in
+  let v2_artifact = artifact "v2 default FC01"
+      (Cabol_pascard.Pascard.compile_source locked) in
+  let explicit_v2 = artifact "v2 explicit FC01"
+      (Cabol_pascard.Pascard.compile_source locked) in
+  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
+  assert_cli_retired "FC01 older route" fc01_source;
+  let v1_line =
+    "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
+     require-tx-value-paid-to ben 40\naccept\n"
+  in
+  let v1_out = Cabol_pascard.Pascard.compile_source v1_line in
+  assert_equal ~msg:"public v2 refuses retired line DSL" None
+    v1_out.Cabol_backend.Compile.artifacts;
+  assert_bool "public v2 line DSL has an error"
+    (Cabol_backend.Diagnostic.has_error
+       v1_out.Cabol_backend.Compile.diagnostics);
+  let spending = artifact "v2 explicit Spending"
+      (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
+         ~filename:"purpose-v2.pascard" fc03_source) in
+  assert_bool "v2 explicit Spending artifact is usable"
+    (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
+       (data [ a1_key; a2_key ])));
+  let outcome = V2.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Minting)
+      ~filename:"purpose-v2.pascard" fc03_source
+  in
+  assert_bool "v2 non-Spending purpose has an error"
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
+  match outcome.Cabol_backend.Compile.diagnostics with
+  | diagnostic :: _ -> assert_equal "PASC-P5-E013" diagnostic.code
+  | [] -> assert_failure "v2 non-Spending purpose has no diagnostic"
+
 let test_v2_cli_matrix _ =
   let executable = Filename.concat (v2_project_root ())
       "_build/default/src/pascard/pascard_main.exe" in
@@ -1130,7 +1158,12 @@ let test_v2_cli_matrix _ =
   let cleanup () = List.iter (fun path -> try Sys.remove path with _ -> ()) !paths in
   Fun.protect ~finally:cleanup (fun () ->
       let source_path = temp ".pascard" in
-      write_text source_path Envelope.fc01_source;
+      (* FAM-1 retirement (lane 88 r9): [Envelope.fc01_source] is the
+         older-route spelling and retires at the product route; the
+         locked twin is the enrolled canonical_claim_v2 example (the
+         older spelling is pinned retired in
+         [test_v2_default_and_v1_internal_purpose]). *)
+      write_text source_path (locked_fc01_source ());
       let default_out = temp ".default.uplc" in
       assert_equal 0 (result_exit_code (cli_result
         ["compile"; source_path; "-o"; default_out]));
@@ -1186,13 +1219,28 @@ let test_v2_cli_matrix _ =
    as the frozen 28-byte credential, so the UTF-8 default no longer
    satisfies it (default eval rejects); the explicit 28-byte key accepts;
    an alice-only transaction still rejects (no hidden default accept). *)
+(* FAM-1 retirement (lane 88 r9): the older-route EvalSigner spelling
+   retires at the product route (pinned retired below). The locked twin
+   keeps the DEF-H-08 replace-not-append law: the UTF-8 default and an
+   alice-only transaction both reject the declared 28-byte key, while
+   the explicit key accepts. *)
+let locked_eval_signer_source =
+  "program EvalSigner;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+   PlutusV3.ScriptContext;\nconst\n  ben: PaymentKeyHash =\n    PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b5\
+   6d0b');\nvar\n  SpendScript: PlutusV3.SpendingScript;\nbegin\n  SpendScript \
+   :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  \
+   require(SignedBy(ctx.TxInfo, ben));\n  accept\nend.\n"
+
+let retired_eval_signer_source =
+  "program EvalSigner;\nparams Context\npurpose spending\nconst ben: \
+   PaymentKeyHash = \
+   \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\nbegin\n  require \
+   Context.Tx.SignedBy(ben);\n  accept\nend.\n"
+
 let test_defect_r1_eval_signer_default_replaced _ =
+  assert_cli_retired "EvalSigner older route" retired_eval_signer_source;
   let source_path = Filename.temp_file "pascard_eval_signer_" ".pascard" in
-  write_text source_path
-    "program EvalSigner;\nparams Context\npurpose spending\nconst ben: \
-     PaymentKeyHash = \
-     \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\nbegin\n  require \
-     Context.Tx.SignedBy(ben);\n  accept\nend.\n";
+  write_text source_path locked_eval_signer_source;
   Fun.protect ~finally:(fun () -> try Sys.remove source_path with _ -> ())
     (fun () ->
       (* Default untouched: UTF-8 ben is not the declared 28-byte key. *)
