@@ -2132,6 +2132,11 @@ let lane86_capture_operand_repr ctx dest src_node =
 type size_bound = {
   size_digits : int;  (** integer digit positions *)
   size_signed : bool;  (** picture accepts negatives *)
+  size_tp : int;
+      (** trailing-P count (assumed zeros after the last digit, e.g. 2
+          for [9PP]): stored values are multiples of 10^tp, and only
+          the leading [size_digits - size_tp] digit positions receive
+          digits. Zero for pictures without trailing P. *)
 }
 
 (** Lane 86: integer digit positions of a numeric picture: the 9/Z/*
@@ -2241,6 +2246,46 @@ let size_int_digits ~has_v intpart =
     in
     digits + count_p 0 0
 
+(** Lane 86 r8 (review r6 N3): trailing-P count of an integer picture
+    part: P positions after the last digit (a repeat counts its P,
+    e.g. [P(2)] is two). Mirrors the trailing loop of
+    [size_int_digits] above, so [size_digits - trailing] is the digit
+    count that receives digits. *)
+let size_trailing_p intpart =
+  let n = String.length intpart in
+  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+  let last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if is_digit intpart.[i] then last_dig := i
+  done;
+  if !last_dig < 0 then 0
+  else
+    let rec count_p i pacc =
+      if i >= n then pacc
+      else if i <= !last_dig then count_p (i + 1) pacc
+      else if intpart.[i] = 'P' then
+        let reps, next =
+          if i + 1 < n && intpart.[i + 1] = '(' then
+            let close =
+              match String.index_from_opt intpart (i + 2) ')' with
+              | Some j -> j
+              | None -> n
+            in
+            let k =
+              match
+                int_of_string_opt (String.sub intpart (i + 2) (close - i - 2))
+              with
+              | Some k when k > 0 -> k
+              | _ -> 1
+            in
+            (k, min n (close + 1))
+          else (1, i + 1)
+        in
+        count_p next (pacc + reps)
+      else count_p (i + 1) pacc
+    in
+    count_p 0 0
+
 (** Lane 86: exact-power-of-10 by integer arithmetic (a float [10.0 **]
     would round above 2^53; [n] is at most 18 here). *)
 let int_pow10 n =
@@ -2266,6 +2311,7 @@ let size_bound_of_pic pic =
       {
         size_digits = size_int_digits ~has_v intpart;
         size_signed = has 'S';
+        size_tp = size_trailing_p intpart;
       }
 
 (** Lane 86: numeric-PIC bound of the data item named [name] (working
@@ -2358,48 +2404,108 @@ let bind_size_modulus digits m_var body =
     digits of its absolute value ([PMod] of the absolute value, so
     SUBTRACT 1 FROM 0 into PIC 9 stores 1); a signed picture keeps
     the sign of the low-order digits ([PRemainder]). [digits] 0 (a
-    below-1 P picture, review r2 F4) truncates everything to 0. *)
+    below-1 P picture, review r2 F4) truncates everything to 0.
+    Lane 86 r8 (review r6 N3): a trailing-P picture stores scaled
+    digits: only the leading [size_digits - size_tp] positions
+    receive digits and the value is a multiple of 10^size_tp, so the
+    truncation is ((|x| / 10^tp) mod 10^d) * 10^tp (7 into 9PP
+    stores 0, 700 stores 700). Without trailing P the historical
+    terms are built byte-identically. *)
 let bind_size_trunc bound result_var body =
   let m_var = fresh_var "sizemod" in
   let t_var = fresh_var "sizetrunc" in
-  bind_size_modulus bound.size_digits m_var
-    (if bound.size_signed then
-       bind_primop PRemainder [ mk_var result_var; mk_var m_var ] t_var
-         (body t_var)
-     else
-       let neg_var = fresh_var "sizetruncneg" in
-       let negval_var = fresh_var "sizetruncnegv" in
-       let abs_var = fresh_var "sizetruncabs" in
-       bind_primop PLt [ mk_var result_var; mk_value (VInt 0) ] neg_var
-         (bind_primop PSub [ mk_value (VInt 0); mk_var result_var ]
-            negval_var
-            (TLet
-               ( abs_var,
-                 TIf
-                   (mk_var neg_var, mk_var negval_var, mk_var result_var),
-                 bind_primop PMod [ mk_var abs_var; mk_var m_var ] t_var
-                   (body t_var)))))
+  if bound.size_tp = 0 then
+    bind_size_modulus bound.size_digits m_var
+      (if bound.size_signed then
+         bind_primop PRemainder [ mk_var result_var; mk_var m_var ] t_var
+           (body t_var)
+       else
+         let neg_var = fresh_var "sizetruncneg" in
+         let negval_var = fresh_var "sizetruncnegv" in
+         let abs_var = fresh_var "sizetruncabs" in
+         bind_primop PLt [ mk_var result_var; mk_value (VInt 0) ] neg_var
+           (bind_primop PSub [ mk_value (VInt 0); mk_var result_var ]
+              negval_var
+              (TLet
+                 ( abs_var,
+                   TIf
+                     (mk_var neg_var, mk_var negval_var, mk_var result_var),
+                   bind_primop PMod [ mk_var abs_var; mk_var m_var ] t_var
+                     (body t_var)))))
+  else
+    let d = bound.size_digits - bound.size_tp in
+    let s_var = fresh_var "sizescale" in
+    let q_var = fresh_var "sizescaleq" in
+    let u_var = fresh_var "sizetruncu" in
+    let abs_of x_var k =
+      let neg_var = fresh_var "sizetruncneg" in
+      let negval_var = fresh_var "sizetruncnegv" in
+      let abs_var = fresh_var "sizetruncabs" in
+      bind_primop PLt [ mk_var x_var; mk_value (VInt 0) ] neg_var
+        (bind_primop PSub [ mk_value (VInt 0); mk_var x_var ] negval_var
+           (TLet
+              ( abs_var,
+                TIf (mk_var neg_var, mk_var negval_var, mk_var x_var),
+                k abs_var)))
+    in
+    bind_size_modulus d m_var
+      (bind_size_modulus bound.size_tp s_var
+         (abs_of result_var (fun abs_var ->
+              bind_primop PQuotient [ mk_var abs_var; mk_var s_var ] q_var
+                (bind_primop PMod [ mk_var q_var; mk_var m_var ] u_var
+                   (bind_primop PMul [ mk_var u_var; mk_var s_var ] t_var
+                      (if bound.size_signed then
+                         let neg_var = fresh_var "sizetruncneg" in
+                         let negt_var = fresh_var "sizetruncnegt" in
+                         let res_var = fresh_var "sizetruncres" in
+                         bind_primop PLt
+                           [ mk_var result_var; mk_value (VInt 0) ]
+                           neg_var
+                           (bind_primop PSub
+                              [ mk_value (VInt 0); mk_var t_var ]
+                              negt_var
+                              (TLet
+                                 ( res_var,
+                                   TIf
+                                     ( mk_var neg_var,
+                                       mk_var negt_var,
+                                       mk_var t_var ),
+                                   body res_var)))
+                       else body t_var))))))
 
 (** Lane 86: bind [ovf_var] to the overflow boolean for [TVar result_var]
     against [bound]: result > max OR result < min, where min is
     0 - max for a signed picture and 0 for an unsigned one (a negative
-    result into an unsigned picture is a size error, as in COBOL). *)
+    result into an unsigned picture is a size error, as in COBOL).
+    Lane 86 r8 (review r6 N3): a trailing-P picture holds
+    (10^d - 1) * 10^tp at most. Without trailing P the historical
+    terms are built byte-identically. *)
 let bind_overflow_bool bound result_var ovf_var body =
   let max_var = fresh_var "sizemax" in
   let gt_var = fresh_var "sizegt" in
   let lt_var = fresh_var "sizelt" in
-  let check min_term =
-    bind_primop PLt [ mk_var max_var; mk_var result_var ] gt_var
+  let check max_name min_term =
+    bind_primop PLt [ mk_var max_name; mk_var result_var ] gt_var
       (bind_primop PLt [ mk_var result_var; min_term ] lt_var
          (TLet (ovf_var,
             TIf (mk_var gt_var, mk_value (VBool true), mk_var lt_var),
             body)))
   in
-  bind_size_max bound.size_digits max_var
+  let finish max_name =
     (if bound.size_signed then
        let min_var = fresh_var "sizemin" in
-       bind_primop PSub [ mk_value (VInt 0); mk_var max_var ] min_var (check (mk_var min_var))
-     else check (mk_value (VInt 0)))
+       bind_primop PSub [ mk_value (VInt 0); mk_var max_name ] min_var (check max_name (mk_var min_var))
+     else check max_name (mk_value (VInt 0)))
+  in
+  if bound.size_tp = 0 then bind_size_max bound.size_digits max_var (finish max_var)
+  else
+    (* Scaled maximum ((10^d - 1) * 10^tp) under a fresh name. *)
+    let s_var = fresh_var "sizescale" in
+    let scaled_var = fresh_var "sizemaxscaled" in
+    bind_size_max (bound.size_digits - bound.size_tp) max_var
+      (bind_size_modulus bound.size_tp s_var
+         (bind_primop PMul [ mk_var max_var; mk_var s_var ] scaled_var
+            (finish scaled_var)))
 
 (** Lane 86 r2 (review r1 B2): bind the loop arm flag when a loop is
     lowering a single-statement body. [is_ovf] selects the literal:
@@ -2458,60 +2564,6 @@ let size_dest_name = function
 (** Lane 86 r2: statement/rest sequencing shared with the loop
     lowerings lives in [Transform_perform.sequence_stmt_rest]
     (module-cycle freedom). *)
-
-(** Lane 86 r6 (review r5 B1): true when the given divisor-take arm
-    states disagree on one name through a Data or bytestring
-    representation — either in the arm states themselves, or newest
-    in the innermost enclosing loop's pre-loop snapshot ([entry],
-    [None] outside a loop body, pushed with the arm sinks). The
-    enclosing loop then threads a single rest (and a single
-    loop-carried export pack, which refines [Unknown] with the
-    pre-loop fact even on arms that stored a native over it) that
-    serves only one representation, faulting at run time on the
-    others (observed: [mkCons] element mismatch for a Data-holding
-    receiver stored by the ON body). Integer/unknown disagreements
-    are sound through the join and lower. *)
-let lane86_div0_rep_split entry arm_states =
-  let newest_precise k st =
-    let rec go = function
-      | [] -> None
-      | (k', r') :: rest ->
-          if k' = k then
-            if r' = Lane76_unknown then go rest else Some r'
-          else go rest
-    in
-    go st
-  in
-  let normed = List.map lane86_norm_state arm_states in
-  let entry_rep k =
-    match entry with None -> None | Some e -> newest_precise k e
-  in
-  let keys =
-    List.fold_left
-      (fun acc st ->
-        List.fold_left
-          (fun acc (k, _) -> if List.mem k acc then acc else k :: acc)
-          acc st)
-      [] normed
-  in
-  List.exists
-    (fun k ->
-      let reps = List.map (fun st -> List.assoc_opt k st) normed in
-      let differ =
-        match reps with
-        | [] -> false
-        | r :: rs -> List.exists (fun r' -> r' <> r) rs
-      in
-      differ
-      && (List.exists
-            (function
-              | Some Lane76_data | Some Lane76_bytes -> true
-              | _ -> false)
-            reps
-         || (match entry_rep k with
-            | Some Lane76_data | Some Lane76_bytes -> true
-            | _ -> false)))
-    keys
 
 (** Lane 86 r2 (review r1 B2): an ADD/SUBTRACT stash is only sound
     when the stashed combiner closes over its own bindings. The
@@ -2952,6 +3004,21 @@ let size_zero_test ctx divisor_node =
     { node = CondCompare (divisor_node, Equal, zero_node); loc = divisor_node.loc }
   in
   Transform_expr.transform_condition ~position:"COMPUTE" ctx cond_node
+
+(* Lane 86 r8 (review r6 B1, division takes): guard one hoisted
+   divisor check. Inside a loop or paragraph lowering the zero-test
+   [TIf] is a two-self join once the inner loop's own recurse is
+   spliced into both arms, and an unmarked one stops an enclosing
+   loop's continuation splice exactly like the conditional-store
+   guard (same three failure modes). Bind the test boolean to a
+   marked decision first so the splice descends; straight-line takes
+   keep the direct [TIf] (no enclosing splice can pass). Value- and
+   evaluation-order-identical: the test still runs once, first. *)
+let lane86_guarded_zero_test ctx ztest on_zero rest =
+  if !(ctx.lane86_arm_sinks) <> [] then
+    let ck = fresh_var "lane86ck" in
+    TLet (ck, ztest, TIf (mk_var ck, on_zero, rest))
+  else TIf (ztest, on_zero, rest)
 
 let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
   match not_on_size_error with
@@ -4397,6 +4464,16 @@ and transform_stmt_body ctx stmt =
                 | Some stmts -> transform_stmts ctx stmts
                 | None -> mk_value VUnit
               in
+              (* Lane 86 r8 (review r6 B1/B2): bind the arm flag on
+                 the divisor-zero arm too (it runs the ON body, so it
+                 is an overflow arm). A nested exit selecting per-arm
+                 packs on the flag then serves the zero arm with the
+                 overflow pack — sound when the zero and overflow
+                 ends agree on every exported shadow (checked by the
+                 takeless two-way path); unwrapped, the flag read on
+                 the zero arm would be unbound. Straight-line takes
+                 keep a dead binding (value-identical). *)
+              let on_zero = lane86_flag_wrap ctx true on_zero in
               let s_on = Transform_context.lane76_snapshot_repr ctx in
               Transform_context.lane76_restore_repr ctx entry;
               Some (bounds, entry, s_on, on_zero)
@@ -4443,12 +4520,24 @@ and transform_stmt_body ctx stmt =
       (* Lane 76 r7: the destination stores the expression's value —
          the linkage-operand case stores the unwrap's native kind,
          anything else stores the built term's representation.
-         Inert until the r7 consumers read the cell. *)
+         Inert until the r7 consumers read the cell.
+         Lane 86 r8 (review r6 B2): a binary arithmetic expression
+         evaluates to a native integer (linkage operands are
+         unwrapped above; a Data-holding WS operand faults the
+         primop before any store), so the fit and truncation stores
+         hold [Int] — not the [Unknown] the lowered continuation
+         term reports. Recording [Unknown] lets a later nested-loop
+         export-pack refinement inherit the pre-loop Data
+         representation on an arm that actually stored a native
+         ([mkCons] element mismatch at run time). *)
       let stored =
         if expr_is_unwrapped_linkage then
           if expr_is_bytes then Transform_context.Lane76_bytes
           else Transform_context.Lane76_int
-        else Transform_expr.lane76_repr_of_term ctx expr_term
+        else
+          match expr.node with
+          | AEBinary _ -> Transform_context.Lane76_int
+          | _ -> Transform_expr.lane76_repr_of_term ctx expr_term
       in
       (* U1 (lane 38, R8, review R5 blocker): no bare-COMPUTE
          refusal. A program-wide "written somewhere" flag cannot
@@ -4491,12 +4580,34 @@ and transform_stmt_body ctx stmt =
                store unconditionally and never overflow. *)
             let tmp = fresh_var "compute_result" in
             let dests = dest :: extra_dests in
+            (* Lane 86 r8 (review r6 B1): the per-receiver overflow
+               flag doubles as the conditional-store guard
+               ([TIf (ovf, ...)] below). Inside a loop or paragraph
+               lowering (the arm-sink stack is non-empty) mint it
+               with the checked-decision mark so an enclosing loop's
+               continuation splice descends through the store guard:
+               the guard is a two-self join once the inner loop's
+               own recurse is spliced in, and an unmarked one stops
+               the splice, stranding the nested exit outside the arm
+               scopes (lost writes, stale-counter spins and free
+               [lane86arm] reads). Straight-line takes keep the
+               historical name (no enclosing splice can pass). The
+               mark is inert everywhere else: the flag is only read
+               by no-self joins (the overflow decision) and the
+               store guard itself. *)
+            let nested_take = !(ctx.lane86_arm_sinks) <> [] in
             let per =
               List.map2
                 (fun d b ->
                   match b with
                   | None -> (d, None)
-                  | Some bound -> (d, Some (bound, fresh_var "sizeovf")))
+                  | Some bound ->
+                      ( d,
+                        Some
+                          ( bound,
+                            fresh_var
+                              (if nested_take then "lane86ck"
+                               else "sizeovf") ) ))
                 dests bounds
             in
             let primary_store_of v =
@@ -4767,7 +4878,8 @@ and transform_stmt_body ctx stmt =
             let ztests = List.map (size_zero_test ctx) divisors in
             let guarded =
               List.fold_right
-                (fun ztest rest -> TIf (ztest, on_zero, rest))
+                (fun ztest rest ->
+                  lane86_guarded_zero_test ctx ztest on_zero rest)
                 ztests core
             in
             let _s_fit_end =
@@ -4789,44 +4901,27 @@ and transform_stmt_body ctx stmt =
                below and the enclosing sequencer lowers the rest once
                per distinct arm state; a single-statement loop body
                threads the self-contained three-way guarded term
-               below. The only takes still refused are divisor takes
-               whose arms disagree on a name that held Data (or a
-               bytestring) just before the innermost enclosing loop
-               ([lane86_div0_rep_split] over the pre-loop entry pushed
-               with the arm sinks): the enclosing loop threads a
-               single rest and export pack that serves only one
-               representation. BASE faults (Division by zero) on every
-               program reaching the zero arm, so the refusal is
-               acceptable there. Verified: ON-only, BOTH and
-               NOT-only takes with literal, constant and runtime
+               below.
+               Lane 86 r8 (review r6 B2): the r6 refusal for divisor
+               takes whose arms disagreed through a Data (or
+               bytestring) representation is gone. Its cause — arm
+               ends recorded [Unknown] for a receiver the arm stored
+               natively, so the export pack inherited the pre-loop
+               Data fact — is fixed at the store ([stored] is [Int]
+               for binary arithmetic): every arm end holds the
+               representation its arm actually holds, and the pack
+               serves each arm precisely. Verified: ON-only, BOTH
+               and NOT-only takes with literal, constant and runtime
                divisors at depth 1/2/3 (default/-O1/-O0, zero PERFORM
                budget), including live zero divisors (the ON body runs
                and the receivers keep their values, as at depth 0/1)
                and a two-receiver per-receiver tree over a live zero
-               divisor. *)
+               divisor; Data-holding receivers keep COBOL values. *)
             let arm_states =
               match div0_state with
               | None -> [ s_ovf_end; s_fit_end ]
               | Some d -> [ d; s_ovf_end; s_fit_end ]
             in
-            (match div0_state with
-            | Some _ ->
-                let entry =
-                  match !(ctx.lane86_loop_entries) with
-                  | e :: _ -> Some e
-                  | [] -> None
-                in
-                if Transform_context.lane86_enclosing_loop_count ctx
-                   >= 1
-                   && lane86_div0_rep_split entry arm_states
-                then
-                  Error.raise_located !Utils.current_stmt_loc
-                    "error: [CBL-86] cannot lower a division-by-zero \
-                     SIZE ERROR take inside a nested loop whose arms \
-                     disagree through a Data or bytestring \
-                     representation (per-arm post-loop rests for \
-                     divisor takes are not yet implemented)"
-            | None -> ());
             (* Lane 86 r3 (review r2 F5): the tree combiner builds the
                shared skeleton (stores, divisor guards) with full
                pattern selection over the ambiguous overflow flags;
@@ -4854,7 +4949,10 @@ and transform_stmt_body ctx stmt =
               let tail = Utils.CpsPatterns.sequence (stores @ [ decide ]) in
               let core = TLet (tmp, expr_term, bind_checks tail) in
               List.fold_right
-                (fun ztest rest -> TIf (ztest, seq on_zero rest_div0, rest))
+                (fun ztest rest ->
+                  lane86_guarded_zero_test ctx ztest
+                    (seq on_zero rest_div0)
+                    rest)
                 ztests core
             in
             (if use_tree then
@@ -4910,7 +5008,10 @@ and transform_stmt_body ctx stmt =
                    TLet (tmp, expr_term, bind_checks tail)
                  in
                  List.fold_right
-                   (fun ztest rest -> TIf (ztest, seq on_zero rest_div0, rest))
+                   (fun ztest rest ->
+                  lane86_guarded_zero_test ctx ztest
+                    (seq on_zero rest_div0)
+                    rest)
                    ztests core
                in
                ctx.lane86_pending_checked :=

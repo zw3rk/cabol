@@ -946,10 +946,13 @@ let loop_push_needed fixapp after =
     | None -> bound
   in
   let free = free_vars VarSet.empty after in
-  VarSet.exists
-    (fun v ->
-      VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
-    free
+  let res =
+    VarSet.exists
+      (fun v ->
+        VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
+      free
+  in
+  res
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
@@ -2816,13 +2819,8 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
     save the shared flag/single/sink cells; returns the saved cells
     and the fresh records cell. Each loop lowering pushes one around
     its body lowering (nested loops save and restore), so takes
-    firing inside the body record on the innermost sink.
-    Lane 86 r6 (review r5 B1): also pushes the loop's pre-loop
-    representation snapshot ([lane76_entry], taken before the loop
-    invalidates body-written names) so a nested divisor take can
-    tell a name that held Data just before the loop from one that
-    was always native. *)
-let lane86_push_sink ctx ~entry =
+    firing inside the body record on the innermost sink. *)
+let lane86_push_sink ctx =
   let saved =
     ( !(ctx.lane86_loop_flag),
       !(ctx.lane86_loop_single),
@@ -2833,14 +2831,12 @@ let lane86_push_sink ctx ~entry =
   ctx.lane86_arm_complex := false;
   let records = ref [] in
   ctx.lane86_arm_sinks := LoopSink records :: !(ctx.lane86_arm_sinks);
-  ctx.Transform_context.lane86_loop_entries :=
-    entry :: !(ctx.Transform_context.lane86_loop_entries);
   (saved, records)
 
 (** Lane 86 r3 (review r2 F6): pop the loop-body sink pushed by
     [lane86_push_sink], restoring the saved cells; returns the
     popped records (the enclosing sink is the new top, for
-    re-export). Pops the pre-loop entry pushed with the sink. *)
+    re-export). *)
 let lane86_pop_sink ctx (saved, records) =
   let saved_flag, saved_single, saved_sinks, saved_complex, saved_esc =
     saved
@@ -2850,10 +2846,6 @@ let lane86_pop_sink ctx (saved, records) =
   ctx.lane86_arm_sinks := saved_sinks;
   ctx.lane86_arm_complex := saved_complex;
   ctx.lane86_outer_esc := saved_esc;
-  ctx.Transform_context.lane86_loop_entries :=
-    (match !(ctx.Transform_context.lane86_loop_entries) with
-    | _ :: rest -> rest
-    | [] -> []);
   !records
 
 (** Lane 86 r3 (review r2 F6): keep only records whose checked
@@ -3243,6 +3235,142 @@ let lane86_body_end_export body_end accumulators stmt =
               arm_nesting = 0;
             },
             tup )
+
+(* Lane 86 r8 (review r6 B1/B2): lower a takeless nested exit.
+   The re-pended divisor take skipped the strand record, so the
+   plain body-end pack below would read [body_end] — one
+   post-restore snapshot, stale for handler writes the restores
+   rolled back — while the take's own arm ends prove an arm holds
+   another representation ([mkCons] element mismatch at run
+   time). When the zero and overflow ends agree precisely on every
+   exported shadow, serve the zero arm with the overflow pack: the
+   boolean take-export pack below is then sound on all three arms
+   (the zero arm binds the flag through the wrapped divisor
+   check), and no refusal is needed. Otherwise — or for a
+   per-receiver tree, whose patterns the boolean flag cannot
+   select — refuse located: one body-end pack cannot serve arms
+   holding different representations (per-arm divisor exits are
+   not yet implemented). An [Unknown] on either side declines the
+   pack and the enclosing splice carries the values, as before;
+   non-divisor takes always record when they disagree, so without
+   a pending divisor/tree take this lowers exactly as before. *)
+let lane86_takeless_nested_exit ctx body_end shadows stmt body_flag =
+  let tag_of endmap shadow =
+    match List.assoc_opt (String.uppercase_ascii shadow) endmap
+    with
+    | Some (Lane76_data as t)
+    | Some (Lane76_int as t)
+    | Some (Lane76_bytes as t) ->
+        Some t
+    | _ -> None
+  in
+  (* Lane 86 r8 (review r6 B2/N1): resolve an arm-end tag through the
+     entry-refined body end. A name the arm does not write keeps its
+     pre-loop value, so a tag missing (or [Unknown]) in the arm end
+     is the body-end tag — the representation the arm actually holds
+     for that name. This is the same rationale as
+     [lane86_refine_ends_with_entry]; without it, untouched names
+     (e.g. a receiver the ON body never stores) disagree spuriously
+     and provably-narrow shapes refuse although BASE is correct. *)
+  let res_tag ends shadow =
+    match tag_of ends shadow with
+    | Some t -> Some t
+    | None -> tag_of body_end shadow
+  in
+  (* Resolve every shadow of [ends], preserving physical identity
+     when nothing changes (the agreed-split fast paths below rely on
+     it, and byte-identical output for agreeing programs depends on
+     sharing the original maps). *)
+  let res_ends ends =
+    let pairs =
+      List.filter_map
+        (fun s ->
+          match res_tag ends s with
+          | Some t -> Some (String.uppercase_ascii s, t)
+          | None -> None)
+        shadows
+    in
+    if
+      List.for_all
+        (fun (k, t) ->
+          match List.assoc_opt k ends with
+          | Some t' -> t' = t
+          | None -> false)
+        pairs
+    then ends
+    else pairs @ ends
+  in
+  let fallback () =
+    let mistagged shadow =
+      match res_tag body_end shadow with
+      | None -> false
+      | Some packed ->
+          let ends =
+            match !(ctx.lane86_pending_checked) with
+            | None -> []
+            | Some p ->
+                let ovf_fit = [ p.pending_ovf; p.pending_fit ] in
+                let div0 =
+                  match p.pending_div0 with
+                  | None -> []
+                  | Some d -> [ d ]
+                in
+                let tree =
+                  match p.pending_ovf_tree with
+                  | None -> []
+                  | Some t -> List.map snd t.tree_leaf_ends
+                in
+                div0 @ ovf_fit @ tree
+          in
+          List.exists
+            (fun e ->
+              match res_tag e shadow with
+              | Some t -> t <> packed
+              | None -> false)
+            ends
+    in
+    if List.exists mistagged shadows then
+      Error.raise_located !Utils.current_stmt_loc
+        "error: [CBL-86] cannot lower a nested TEST AFTER loop \
+         exit whose live arms hold different representations of \
+         one accumulator (Data or bytestring versus native): no \
+         single pack serves every live arm"
+    else lane86_body_end_export body_end shadows stmt
+  in
+  match !(ctx.lane86_pending_checked), body_flag with
+  | Some p, Some flag -> (
+      match p.pending_div0, p.pending_ovf_tree with
+      | Some zero_end, None -> (
+              (* The zero arm binds the flag true (like the overflow
+                 arm), so the overflow pack serves the zero path
+                 exactly when the resolved zero and overflow ends
+                 agree; the fit pack serves the (flag-false) fit path.
+                 Resolution through the body end is what makes
+                 untouched names agree. *)
+              let agree shadow =
+                match
+                  res_tag zero_end shadow, res_tag p.pending_ovf shadow
+                with
+                | Some z, Some o -> z = o
+                | _ -> false
+              in
+              if not (List.for_all agree shadows) then fallback ()
+              else
+                let r =
+                  {
+                    arm_flag = flag;
+                    arm_ovf_end = res_ends p.pending_ovf;
+                    arm_fit_end = res_ends p.pending_fit;
+                    arm_stmt = stmt;
+                    arm_exports = [];
+                    arm_nesting = 0;
+                  }
+                in
+                (match lane86_take_export_tuple flag shadows r with
+                | Some tup -> Some ({ r with arm_exports = shadows }, tup)
+                | None -> fallback ()))
+      | _ -> fallback ())
+  | _ -> fallback ()
 
 (** Lane 86 r3 (review r2 F6): push a fresh paragraph arm sink
     and save the shared flag/single/sink cells; returns the saved
@@ -4514,7 +4642,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   (* Lane 86 r3 (review r2 F6): arm-record sink for this body
      lowering (saves the shared flag/single/sink cells). *)
-  let sink_saved = lane86_push_sink ctx ~entry:lane76_entry in
+  let sink_saved = lane86_push_sink ctx in
   (* Lane 86 r3 (nested value export): capture the enclosing loop's
      exit-capture variable BEFORE this loop publishes its own below:
      a nested exit consults the capturer that was in force when this
@@ -4602,6 +4730,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ~has_rest:(rest_stmts <> [])
     ~captured:(lane86_enclosing_esc <> None)
     ~has_transfer:(own_exits <> [] || own_cycles <> []);
+  (* Lane 86 r8: capture the body-minted arm flag before the pop
+     below restores the saved cell: the takeless two-way path needs
+     the name the take's flag scopes bind. *)
+  let body_flag = !(ctx.lane86_loop_flag) in
   let complex_here = !(ctx.lane86_arm_complex) in
   let all_records =
     List.map
@@ -4688,7 +4820,8 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      when test_after && cps_rest = None && own_exits = [] && own_cycles = []
           && not complex_here && lane86_enclosing_esc <> None
           && all_records = [] -> (
-       match lane86_body_end_export lane86_body_end accumulators s with
+       match lane86_takeless_nested_exit ctx lane86_body_end accumulators s
+            body_flag with
        | Some (r', tup) ->
            if lane86_reexport ctx r' then until_exit_ref := tup
        | None -> ())
@@ -4953,7 +5086,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      (nested loops in turn). *)
   (* Lane 86 r3 (review r2 F6): arm-record sink for this body
      lowering (saves the shared flag/single/sink cells). *)
-  let sink_saved = lane86_push_sink ctx ~entry:lane76_entry in
+  let sink_saved = lane86_push_sink ctx in
   (* Lane 86 r3 (nested value export): capture the enclosing loop's
      exit-capture variable BEFORE this loop publishes its own below:
      a nested exit consults the capturer that was in force when this
@@ -5074,6 +5207,10 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     ~has_rest:(rest_stmts <> [])
     ~captured:(lane86_enclosing_esc <> None)
     ~has_transfer:(own_exits <> [] || own_cycles <> []);
+  (* Lane 86 r8: capture the body-minted arm flag before the pop
+     below restores the saved cell: the takeless two-way path needs
+     the name the take's flag scopes bind. *)
+  let body_flag = !(ctx.lane86_loop_flag) in
   let complex_here = !(ctx.lane86_arm_complex) in
   let all_records =
     List.map
@@ -5192,7 +5329,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      when test_after && cps_rest = None && own_exits = [] && own_cycles = []
           && not complex_here && lane86_enclosing_esc <> None
           && all_records = [] -> (
-       match lane86_body_end_export lane86_body_end mutated s with
+       match lane86_takeless_nested_exit ctx lane86_body_end mutated s
+            body_flag with
        | Some (r', tup) ->
            if lane86_reexport ctx r' then until_exit_ref := tup
        | None -> ())

@@ -51,7 +51,7 @@ let cps_command filename copy_dirs =
             (Cabol_cps.Transform_error.to_string err);
           exit 1
       in
-      (* CPS command always uses O1 optimization *)
+      (* CPS command always uses O1 optimization. *)
       let optimized_prog =
         Cabol_common.Phase_timings.with_phase
           Cabol_common.Phase_timings.Cps_optimize (fun () ->

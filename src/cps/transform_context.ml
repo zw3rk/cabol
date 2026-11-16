@@ -651,18 +651,9 @@ type context = {
       flag. Empty in straight-line code, so takes there keep the
       historical value and record nothing. A reference cell so
       every [{ ctx with ... }] copy shares it; each loop/paragraph
-      lowering saves, pushes a fresh sink, and restores. *)
-  lane86_loop_entries :
-    (lane76_repr_key * lane76_value_repr) list list ref;
-  (** Lane 86 r6 (review r5 B1): stack of pre-loop representation
-      snapshots, pushed alongside each [LoopSink] (the [lane76_entry]
-      snapshot taken before the loop invalidates body-written
-      names). A nested divisor take consults the top entry: a name
-      its arms disagree on that held Data (or a bytestring) just
-      before the loop poisons the takeless export pack (which refines
-      [Unknown] with the pre-loop fact even on arms that stored a
-      native over it). A reference cell shared by every [{ ctx with
-      ... }] copy; pushed/popped with the arm sinks. *)
+      lowering saves, pushes a fresh sink, and restores.
+      r8 (review r6 B2) removed the r6 pre-loop snapshot stack with
+      the divisor-take refusal it fed. *)
   lane86_para_arms : (string * lane86_arm_record) list ref;
   (** Lane 86 r3 (review r2 F6): arm records for paragraphs whose
       lowering recorded exactly one arm split, keyed by paragraph
@@ -1037,7 +1028,6 @@ let empty_context =
     lane86_loop_single = ref false;
     lane86_has_size_clause = false;
     lane86_arm_sinks = ref [];
-    lane86_loop_entries = ref [];
     lane86_para_arms = ref [];
     lane86_arm_complex = ref false;
     lane86_outer_esc = ref None;

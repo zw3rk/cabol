@@ -96,7 +96,6 @@ val body_has_exit_perform :
    selection, custom body shapes, paragraph table support. *)
 val lane86_push_sink :
   Transform_context.context ->
-  entry:(string * Transform_context.lane76_value_repr) list ->
   (string option * bool * Transform_context.lane86_arm_sink list * bool
    * string option)
   * Transform_context.lane86_arm_record list ref
