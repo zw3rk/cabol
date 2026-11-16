@@ -1498,15 +1498,28 @@ that reads or writes a scalar currently holding a `USAGE DATA` value
 faults at run time inside an inline loop exactly as the same read
 faults in straight-line code (`Type mismatch`); a receiver preserved
 on overflow keeps its `Data` representation and is readable only
-where a `Data`-holding scalar was readable before. `PIC` pictures
-with `P` scaling check capacity but store the raw value (no scaled
-storage; a bare statement behaves the same), and `COMP-5` fields are
-bounded by their `PIC` digits (no binary storage). A with-clause
-division nested inside inline loops lowers whenever every arm
-representation stays native; a take whose arms disagree on a name
-that held `Data` (or a bytestring) just before the loop is refused
-with a located `[CBL-86]` diagnostic instead of faulting at run
-time.
+where a `Data`-holding scalar was readable before (so arithmetic on
+a preserved `Data` receiver faults; e.g. a multi-receiver `COMPUTE`
+whose first receiver overflows keeps its `Data` value and a later
+use of that receiver in arithmetic faults — the overflow itself is
+still detected and the `ON` body runs). `PIC` pictures with trailing
+`P` scaling store scaled values (only the digit positions receive
+digits and the stored value is a multiple of 10^P, so `0 - 7` into
+`PIC 9PP` stores `0`; capacity is `(10^digits - 1) * 10^P`), and
+`COMP-5` fields are bounded by their `PIC` digits (no binary
+storage). A with-clause division nested inside inline loops lowers
+in every swept shape, including `Data`-holding receivers and live
+zero divisors (the `ON` body runs and receivers keep their values,
+as at depth 0/1); a take whose live arms genuinely disagree on one
+accumulator's representation keeps a located `[CBL-86]` backstop
+refusal instead of faulting at run time (no sweep shape reaches
+it).
+
+Grammar note: in `ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ...`
+the `NOT` clause binds to the inner `ADD` (COBOL's dangling rule),
+so the enclosing `COMPUTE` has no `NOT` clause and the spelling is
+a located `CABOL-SYNTAX-ERROR` — identically on the base compiler —
+not a lane issue.
 
 ```cobol
            ADD 100 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.

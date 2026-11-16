@@ -1779,6 +1779,17 @@ refused with a located `[CBL-86]` diagnostic only when its arms
 disagree on a name that held `Data` (or a bytestring) just before
 the loop. Regression: test/reg_CBL86_on_size_error.ml (52 tests).
 
+Note 2026-11-17 (lane 86 r8, review r6 B2/N1/N3): the note above
+is superseded. (a) Trailing-`P` pictures now store scaled values
+(`0 - 7` into `PIC 9PP` stores `0`; capacity `(10^d - 1) * 10^tp`;
+regression cell f6-n3-trailing-p-neg). (c) The gate is removed:
+takes whose arms disagreed through a pre-loop `Data` fact lower
+via entry-resolved arm ends (regression cells
+f6-loop-nested-div0, f6-loop-nested-div-nonzero-data,
+f6-b2-takeless-data-recv); the `[CBL-86]` backstop stays only for
+live-arm disagreements no sweep shape reaches. Regression:
+test/reg_CBL86_on_size_error.ml (60 tests).
+
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
 Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked
@@ -1795,6 +1806,18 @@ on arms that stored a native over it — see the r6 B1 gate), or make
 the preserved representation universally readable. The assertions
 stay: no new accept may turn a `Type mismatch` into a silent wrong
 value.
+
+Seen 2026-11-17 (lane 86 r8, review r6 N5): a `REDEFINES` alias of
+a `Data`-holding scalar as a checked receiver faults `Type
+mismatch: Expected integer constant` identically on the base
+compiler and HEAD (straight-line, single loop, nested with and
+without division), except `d_redefines_recv_zero` where the base
+faults and HEAD returns `data (I 7)` — no base-success →
+HEAD-fault in the family. The r8 takeless entry-resolution does not
+cover it (alias spellings miss the entry fact). Fix direction:
+align the check with the splice-write key normalisation (the old
+residue (b) above), only with a probe that faults today and a
+base-compiler oracle.
 
 ### DEBT-CABOL-ROUNDED-DIAGNOSTIC: silent second receiver for the ROUNDED word
 
@@ -1837,6 +1860,19 @@ refused although the base compiler succeeds. Fix direction: push
 entries for all loop forms, align the check with the splice-write
 key normalisation, or prove dead arms — each only with a probe
 that faults today and a base-compiler oracle.
+
+Resolved 2026-11-17 (lane 86 r8, review r6 B2/N1): the r6 gate is
+gone. The root fix resolves every takeless arm end through the
+entry-refined body end (an arm that stores a native no longer
+inherits the pre-loop `Data` fact; untouched names agree), and the
+zero/overflow pack serves the zero path exactly when the resolved
+ends agree. Residue (a) and (c) are moot — there is no gate left
+to over-refuse: a never-zero variable divisor over a `Data` holder
+lowers to the base value (`data (I 7)`, reg cell
+f6-loop-nested-div-nonzero-data), and multi-form nests lower across
+the 150-cell B1 matrix. The located `[CBL-86]` backstop stays for
+live-arm disagreements no sweep shape reaches. Residue (b)
+(REDEFINES aliases) stands as its own item below.
 
 ### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
 

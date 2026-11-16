@@ -1406,16 +1406,20 @@ let f6_loop_nested3_after _ =
          \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 7 TO M END-SUBTRACT END-PERFORM END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
     ~needle:"[CBL-86]"
 
-(* Lane 86 r6 (review r5 B1): loop-nested-div0.cabol. M holds Data
-   (MOVE FUNCTION I-DATA(7)) just before the nested loops and the
-   ON body stores a native over it on the zero-divisor arm, so the
-   take's arms disagree on M through a Data representation and the
-   enclosing loop's single rest/export pack cannot serve both; HEAD
-   refuses with a located [CBL-86] diagnostic. Division by zero
-   faults on BASE here, so the refusal is acceptable. The all-native
-   neighbours below lower. *)
+(* Lane 86 r8 (review r6 B2/N1/N2): loop-nested-div0.cabol. M holds
+   Data (MOVE FUNCTION I-DATA(7)) just before the nested loops and
+   the ON body stores a native over it on the zero-divisor arm. The
+   r6 gate refused this shape; the r8 root fix resolves each arm end
+   through the entry-refined body end (an arm that stores a native
+   no longer inherits the pre-loop Data fact, and untouched names
+   agree), so the zero/overflow pack serves the zero path and the
+   fit pack the fit path. The ON body runs (J = 0): M becomes 7 and
+   reads back as Data downstream: data (I 7). Division by zero
+   faults on BASE here; HEAD lowering it is an improvement. The
+   located [CBL-86] backstop stays for genuinely-Unknown arm tags,
+   which no sweep shape reaches. *)
 let f6_loop_nested_div0 _ =
-  expect_transform_error ~label:"f6-loop-nested-div0"
+  check_value_budgets ~label:"f6-loop-nested-div0"
     ~source:(prog
        "01 N PIC 9 VALUE 0.\n\
          \       01 M PIC 9(3) VALUE 7.\n\
@@ -1425,7 +1429,137 @@ let f6_loop_nested_div0 _ =
          \       01 J PIC 9 VALUE 0."
        "       MAIN.\n\
          \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE N = 5 / J ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
-    ~needle:"[CBL-86]"
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r8 (review r6 N1): the r6 gate's false refusal. Same shape
+   as f6-loop-nested-div0 but the divisor is never zero (J PIC 9
+   VALUE 1), so BASE is correct (data (I 7)) and any refusal is
+   unsound. The ON arm stores a native over the Data-holding M while
+   the fit path keeps the pre-loop Data; entry resolution makes the
+   zero and overflow ends agree and the takeless two-way serves each
+   path precisely: data (I 7). *)
+let f6_loop_nested_div_nonzero_data _ =
+  check_value_budgets ~label:"f6-loop-nested-div-nonzero-data"
+    ~source:(prog
+       "01 N PIC 9 VALUE 0.\n\
+         \       01 M PIC 9(3) VALUE 7.\n\
+         \       01 A USAGE DATA OCCURS 1 TIMES.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 1."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO M. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE N = 5 / J ON SIZE ERROR MOVE 7 TO M END-COMPUTE END-PERFORM END-PERFORM. MOVE M TO A(1). GOBACK RETURNING A(1).")
+    ~expected:(data_result "(I 7)")
+
+(* Lane 86 r8 B1 matrix cell m8_U2s_IM_both_trail: inner TEST AFTER
+   (multi-iteration) in an outer UNTIL (2 iterations) with a trailing
+   statement, BOTH-clause COMPUTE 10 * Z. Hand-computed COBOL value
+   20402 (A=20, S=4 NOT writes, F=0, K=2 trailing writes); BASE loses
+   the writes. Inner TEST BEFORE neighbours keep their values. *)
+let f6_b1_ta_outer_until_trail _ =
+  check_value_budgets ~label:"f6-b1-ta-outer-until-trail"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 T PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 Z0 PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM WITH TEST AFTER UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM ADD 1 TO K END-PERFORM. COMPUTE R = A * 1000 + S * 100 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "20402")
+
+(* Lane 86 r8 B1 matrix cell m8_V2_IM_divrt_trail: inner TEST AFTER
+   (multi-iteration) in an outer VARYING (2 iterations) with a
+   trailing statement, BOTH-clause COMPUTE 10 / Z (runtime
+   divisor). Hand-computed COBOL value 5402 (A=5, S=4, F=0, K=2). *)
+let f6_b1_ta_outer_varying_trail _ =
+  check_value_budgets ~label:"f6-b1-ta-outer-varying-trail"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 T PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 0.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 Z0 PIC 9 VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM VARYING I FROM 0 BY 1 UNTIL I > 1 MOVE 0 TO J PERFORM WITH TEST AFTER UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / Z ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM ADD 1 TO K END-PERFORM. COMPUTE R = A * 1000 + S * 100 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "5402")
+
+(* Lane 86 r8 B2: the takeless export pack mis-refinement beyond
+   divisors. COMPUTE MV = 75 * Z (Z = 2, fits) over a Data-holding
+   MV in nested TEST AFTER loops: the fitting store is native, so
+   the takeless pack must read MV as native on every arm rather
+   than inheriting the pre-loop Data fact (which faulted with an
+   mkCons element mismatch). 1500, where BASE is correct. *)
+let f6_b2_takeless_data_recv _ =
+  check_value_budgets ~label:"f6-b2-takeless-data-recv"
+    ~source:(prog
+       "01 MV PIC 9(4) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       MOVE FUNCTION I-DATA(7) TO MV. PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE MV = 75 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = MV * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "1500")
+
+(* Lane 86 r8 N3: P-scaled unsigned truncation. 0 - 7 into PIC 9PP
+   is a size error (negative into unsigned), so NOT ON SIZE ERROR is
+   skipped (F stays 0) and COBOL stores 0 (the 7 falls into the
+   assumed-zero P positions), not 70 (raw absolute storage).
+   R = N * 10 + F pins the stored 0. *)
+let f6_n3_trailing_p_neg _ =
+  check_value ~label:"f6-n3-trailing-p-neg"
+    ~source:(prog
+       "01 N PIC 9PP VALUE 0.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \           COMPUTE N = 0 - 7 NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
+         \           COMPUTE R = N * 10 + F.\n\
+         \           GOBACK RETURNING R.")
+    ~expected:(int_result "0")
+
+(* Lane 86 r8 N4: literal-zero divisor in nested loops with ON only.
+   The literal zero keeps its size-error arm (STMT002 fires only for
+   the bare literal form): the ON body runs and the receiver keeps
+   its value, 507. Refusing it was the r6 gate's N1-adjacent
+   over-reach; BASE refuses via STMT002, HEAD lowers. *)
+let f6_n4_literal_zero_nested _ =
+  check_value_budgets ~label:"f6-n4-literal-zero-nested"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 5.\n\
+         \       01 Z PIC 9 VALUE 0.\n\
+         \       01 F PIC 9 VALUE 0.\n\
+         \       01 R PIC S9(9) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J = 2 ADD 1 TO J COMPUTE A = 10 / 0 ON SIZE ERROR MOVE 7 TO F END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "507")
+
+(* Lane 86 r8 N7: the dangling-NOT grammar ambiguity. In
+   [ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ...] the NOT clause
+   binds to the inner ADD, so the enclosing COMPUTE has no NOT
+   clause; the spelling is a located CABOL-SYNTAX-ERROR (same on
+   BASE, same dangling rule as COBOL), not a lane issue. *)
+let f6_n7_dangling_not _ =
+  expect_syntax_error ~label:"f6-n7-dangling-not"
+    ~source:(prog
+       "01 A PIC 9(3) VALUE 0.\n\
+         \       01 T PIC 9 VALUE 9.\n\
+         \       01 S PIC 9 VALUE 9.\n\
+         \       01 Z PIC 9 VALUE 2."
+       "       MAIN.\n\
+         \       COMPUTE A = 10 / Z ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ADD 1 TO S.")
 
 (* Lane 86 r3: loop-div0-depth1.cabol. A divisor take with no
    enclosing loop lowers locally (the take's own loop handles the
@@ -2043,6 +2177,14 @@ let suite =
          "f6-loop-nested-div-notonly" >:: f6_loop_nested_div_notonly;
          "f6-loop-nested-div-zero" >:: f6_loop_nested_div_zero;
          "f6-loop-nested-div-runtime" >:: f6_loop_nested_div_runtime;
+         "f6-loop-nested-div0" >:: f6_loop_nested_div0;
+         "f6-loop-nested-div-nonzero-data" >:: f6_loop_nested_div_nonzero_data;
+         "f6-b1-ta-outer-until-trail" >:: f6_b1_ta_outer_until_trail;
+         "f6-b1-ta-outer-varying-trail" >:: f6_b1_ta_outer_varying_trail;
+         "f6-b2-takeless-data-recv" >:: f6_b2_takeless_data_recv;
+         "f6-n3-trailing-p-neg" >:: f6_n3_trailing_p_neg;
+         "f6-n4-literal-zero-nested" >:: f6_n4_literal_zero_nested;
+         "f6-n7-dangling-not" >:: f6_n7_dangling_not;
          "f6-loop-seq-two" >:: f6_loop_seq_two;
          "f6-loop-nested-multi-inner" >:: f6_loop_nested_multi_inner;
          "f6-loop-nested-idata-handler" >:: f6_loop_nested_idata_handler;
@@ -2093,4 +2235,4 @@ let suite =
 let () = run_test_tt_main suite
 
 (* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
-let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
