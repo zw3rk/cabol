@@ -35,6 +35,16 @@ val of_kernel_purpose :
     [Backend_input.purpose]. Use it so the gate checks exactly the purpose
     the frontend declared — one translation, no drift. *)
 
+(** Ledger-context opt-out for the purpose gate (lane 96 r4, ruling 18).
+    [All] is the established gate: the context envelope, the TxInfo
+    envelope, the purpose tag and arity, and (with [payload]) the
+    per-purpose payload. [Purpose_tag_only] proves only the ScriptInfo
+    purpose tag. *)
+type ledger_checks =
+  [ `All
+  | `Purpose_tag_only
+  ]
+
 val gate_term :
   sp:Cps_builder.span ->
   context_var:string ->
@@ -48,6 +58,22 @@ val gate_term :
     kind-tested before their unwraps, so a non-constructor there ends in
     the error term instead of faulting a builtin. *)
 
+val gate_term_tag_only :
+  sp:Cps_builder.span ->
+  context_var:string ->
+  reject:string ->
+  reject_tag:string ->
+  purpose:purpose ->
+  body:Cabol_cps.Cps_ast.term ->
+  Cabol_cps.Cps_ast.term
+(** The purpose-tag-only gate: the context is unwrapped raw,
+    ScriptContext field 2 is projected raw, the ScriptInfo is unwrapped
+    raw, and its tag must equal the purpose tag — every other envelope,
+    arity, payload and spent-reference check is dropped, so a malformed
+    envelope faults a builtin or runs the body instead of ending in an
+    error term, exactly like the general route's unchecked projection.
+    The tag mismatch itself still ends in [reject_tag], at every level. *)
+
 val gate_term_core :
   sp:Cps_builder.span ->
   context_var:string ->
@@ -55,6 +81,7 @@ val gate_term_core :
   reject_tag:string ->
   purpose:purpose ->
   payload:bool ->
+  spent_ref:(Cps_builder.span * string) option ->
   ?reject_term_opt:Cabol_cps.Cps_ast.term ->
   body:Cabol_cps.Cps_ast.term ->
   Cabol_cps.Cps_ast.term
@@ -65,10 +92,18 @@ val gate_term_core :
     63r2: [reject] is the payload-leg error text (the lane-61 pre-walk's
     set: context tag/arity, TxInfo envelope, payload fields);
     [reject_tag] is the tag-leg error text (the old outer tag gate's
-    set: context kind/walk, ScriptInfo kind/tag/arity). [reject_term_opt],
-    when [Some t], runs [t] on every guard failure instead (leg-false
-    routing for connectives); [None] keeps the error terms. Pass the same
-    text twice for a single-message gate. *)
+    set: context kind/walk, ScriptInfo kind/tag/arity). Pass the same
+    text twice for a single-message gate. Lane 96 r4 item 2b: [spent_ref]
+    ([None] is the established gate; [Some (sp, message)] fuses the
+    spent-output-reference check into the plain walk: after the ScriptInfo
+    arity is proven, the head of the ScriptInfo fields (the spent TxOutRef)
+    is proven well-formed with the [PP.Txoutref] check set, failing in
+    [message] at [sp], instead of a separate fragment re-decoding
+    ScriptContext/ScriptInfo around the gate. Spending only, and never with
+    [payload]: anything else is [invalid_arg]). Lane 88 (B1):
+    [?reject_term_opt], when [Some t], runs [t] on every guard failure
+    instead (leg-false routing for connectives); [None] keeps the error
+    terms. *)
 
 val gate_program :
   reject:string ->

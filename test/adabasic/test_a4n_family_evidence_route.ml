@@ -233,6 +233,12 @@ let test_claim_public_parameter_abi _ =
       ("purpose", foreign_purpose
          (context ~signatories:[ Bytes.to_string ben ] ~validity_lower:1000
             ~output_addrs:[ (Bytes.to_string ben, 40) ]));
+      (* Nine equal-amount outputs reject on both the bare artifact and
+         the typed twin — not an UP TO bound (claim.abas carries none,
+         and nine outputs of 40 accept on both): the FC05 Claim lowering
+         wrongly rejects equal lovelace amounts (Fable review r1 N1,
+         lane 97's equal-amounts defect). This row pins that defect, with
+         the same verdict on both routes, until lane 97 fixes it. *)
       ("bound", context ~signatories:[ Bytes.to_string ben ]
          ~validity_lower:1000
          ~output_addrs:(List.init 9 (fun _ -> (Bytes.to_string ben, 5)))) ]
