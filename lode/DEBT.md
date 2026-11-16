@@ -1232,7 +1232,7 @@ their own guards, as on BASE). Pins: +1 `test_eq_spent_ref` cell (ON
 accept plus six named rejects at default and -O1, OFF refusal). TxId
 length/sign stay unchecked by design: see DEBT-ABAS-SPENT-REF-SHAPE.
 
-### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, closed 2026-11-16)
+### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, decided set closed 2026-11-16; residue open 2026-11-17)
 
 Fable r3 review N6 (byte-identical to BASE, no verdict change in any
 lane): with checks ON, the `txinfo:kind_int` (`TxInfo = I 3`) and
@@ -1247,15 +1247,36 @@ faults only at default, named checks at -O1) wants these to become
 named rejections at -O1; pre-existing on every route including BASE,
 so recorded here, not fixed in lane l98.
 
-CLOSED by lane l99 item 1 (`a724e5d33`, 2026-11-16): the `txinfo:kind_int`
-/ `sigs:kind_int` mutants (plus the nested-route `ctx:arity2` /
-`ctx:kind_int` / `si:kind_int` and datum-kind mutants) are named
-rejections at -O1 on every route via opt-in `~d2_checks` probes;
-default keeps the fault with zero byte change. The -O1 rises are the
-measured cost of the named checks — q4 sweep BASE `a26f2e900` vs HEAD
-(221 programs: 0 BASE-ok→HEAD-fail, 0 default byte diffs, 125 -O1
-rises with identical verdicts; evidence
+CLOSED by lane l99 item 1 (`a724e5d33`, 2026-11-16) for the decided
+set: the `txinfo:kind_int` / `sigs:kind_int` mutants (plus the
+nested-route `ctx:arity2` / `ctx:kind_int` / `si:kind_int` and
+datum-kind mutants) are named rejections at -O1 on every route via
+opt-in `~d2_checks` probes; default keeps the fault with zero byte
+change. The -O1 rises are the measured cost of the named checks — q4
+sweep BASE `a26f2e900` vs HEAD (221 programs: 0 BASE-ok→HEAD-fail,
+0 default byte diffs, 125 -O1 rises with identical verdicts; evidence
 `T/l99-adabasic/r1/q4-sweep.json`, per-file listing in GAPS LD-A3).
+
+REOPENED in part by Fable review r1 B3 (2026-11-17): the entry's own
+listed rows `range`/`outputs:kind_int` and short-TxInfo still fault at
+-O1 (pre-existing on BASE, no verdict change), so CLOSED claimed more
+than ships. Residue, all faulting at -O1 with checks ON (review r1
+`probe/d2.py`, `logs/compare-d2.log`):
+- `range:kind_int` (`TxInfo.validRange = I 5`) on deadline,
+  shared_valid_from, FC01 port, FC05 claim, FC05 port, FC06 refund;
+- `outputs:kind_int` on paid, FC05 claim, FC05 port;
+- short TxInfo (`txinfo:15`, `txinfo:0`) on every signer-reading route
+  (accept, signer, count, ifbody, enrolled, sha2signer, hashlock,
+  shared_signer, FC01 refund/port, FC02 port, cancel, claim, FC06
+  refund, FC03, FC05 port) via `validate_exact_list_with_field`
+  (`residual_sc_fragment.ml`, the `txinfo_validation` used by
+  `signer_present_gen` / `bound_with_max_gen` / `count`), which
+  received no D2 null proofs (only `validate_exact_list` did);
+- `redeemer:kind_list` on redeemer-message/hash routes (redeemer-shape
+  class, ADDENDUM 3).
+Decided set stays closed; the residue above stays open until D2 probes
+cover `validate_exact_list_with_field`, the range/outputs kind gates,
+and the short-TxInfo arity gates at -O1.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
@@ -1850,17 +1871,21 @@ at apply time, and re-run the 84-row tracer plus scripts/cost/measure.py
 and guard.py against cost-run/baseline-r6 (verdicts, status, rejection
 kinds, matrices, fees).
 
-### DEBT-DEFECTS-3 — AdaBasic syntax diagnostics repeat the location/code prefix (not fixed)
+### DEBT-DEFECTS-3 — AdaBasic syntax diagnostics repeat the location/code prefix (CLOSED by lane 50)
 
-`Syntax.error_to_string` (`src/adabasic/syntax.ml`) already renders
-`file:line:col [CODE] message`, and the CLI wraps that same string as
-the `message` of a structured `Diagnostic.error` that also carries
-`code` and the span separately
-(`src/adabasic/adabasic_canonical_cli.ml`, `static_check_error_outcome`).
-Renderers that show the structured fields therefore print the
-location/code prefix twice. Pre-existing; out of the batch charter.
-Fix direction: keep the structured fields and make the message the bare
-message, then re-pin the AdaBasic diagnostic tests.
+`Syntax.error_to_string` (`src/adabasic/syntax.ml`) renders
+`file:line:col [CODE] message`, but the CLI (`src/adabasic/adabasic_canonical_cli.ml`,
+`static_check_error_outcome`) already carries the bare `error.message`
+with `code` and the span in separate structured fields (lane-50 A2 fix,
+comment at `adabasic_canonical_cli.ml:149-156`): renderers print each
+once on BASE and HEAD alike — nothing was duplicated on either tree.
+Lane 99 item 4 mislabeled the lowering envelope's inner `[<route-code>]`
+prefix (a different diagnostic class: `[ABAS-LOWER] [<route-code>] <text>`
+in the human CLI text, code ABAS-LOWER + span in the structured fields)
+as this row and dropped it; lane 99 r2 B1 restores it so the CLI,
+the contract route (`adabasic_contract_cli.ml` `gate_diagnostic`, still
+`[ABAS-LOWER] [ABAS-CHECK-ROUTE] ...`), USAGE.md:330-363 and
+examples/adabasic/README.md agree, re-pinning the 19 exact-text suites.
 
 ### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
