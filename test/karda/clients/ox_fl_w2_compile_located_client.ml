@@ -52,38 +52,121 @@ let contains_sub ~sub text =
   in
   n = 0 || loop 0
 
-(* FAM-1: source-level routes retire — compile_auto raises Invalid_argument
-   carrying KARD-SURFACE-RETIRED plus the shape phrase. *)
-let expect_retired_auto ~label ~shape src =
-  (try
-     ignore (Surface.compile_auto ~path:"client.karda" src);
-     prerr_endline ("ox_fl_w2_karda: " ^ label ^ " retired route compiled");
-     exit 1
-   with Invalid_argument s
-     when contains_sub ~sub:"KARD-SURFACE-RETIRED" s
-          && contains_sub ~sub:shape s -> ()
-      | Invalid_argument s ->
-          prerr_endline ("ox_fl_w2_karda: " ^ label ^ " wrong retirement: " ^ s);
-          exit 1)
+type legacy_auto = Exact of string | Includes of string | Compiles
+type legacy_located = Code of string | Compiles
 
-(* FAM-1: compile_located reports the retired route as a located
-   KARD-SURFACE-RETIRED diagnostic with no artifacts. *)
-let expect_retired_located ~label ~path ~shape src =
-  (match Surface.compile_located ~path src with
-   | { Compile.artifacts = None; diagnostics = [ d ]; _ }
-     when d.code = "KARD-SURFACE-RETIRED"
-          && contains_sub ~sub:shape (Cabol_backend.Diagnostic.to_string d) ->
-       ()
-   | out ->
-       prerr_endline
-         ("ox_fl_w2_karda: " ^ label ^ " expected one retired diagnostic, got: "
-         ^ String.concat "; "
-             (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
-       exit 1)
+let has_error diagnostics =
+  List.exists
+    (fun d ->
+      d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+    diagnostics
+
+(* FAM-1: source-level routes retire — compile_auto raises Invalid_argument
+   carrying KARD-SURFACE-RETIRED plus the shape phrase. With retirement OFF
+   the older route runs and the legacy expectation pins its behavior
+   (lane r7 probe: empty refuses "karda vector: empty", the vector success
+   source compiles, MODE conflicts with KARD-E2470). *)
+let expect_auto ~label ~shape ~legacy ?(path = "client.karda") ?mode src =
+  if !Surface.retirement_enabled then
+    (try
+       ignore (Surface.compile_auto ~path ?residual_mode:mode src);
+       prerr_endline ("ox_fl_w2_karda: " ^ label ^ " retired route compiled");
+       exit 1
+     with Invalid_argument s
+       when contains_sub ~sub:"KARD-SURFACE-RETIRED" s
+            && contains_sub ~sub:shape s -> ()
+        | Invalid_argument s ->
+            prerr_endline ("ox_fl_w2_karda: " ^ label ^ " wrong retirement: " ^ s);
+            exit 1)
+  else
+    match legacy with
+    | Exact exact -> (
+        try
+          ignore (Surface.compile_auto ~path ?residual_mode:mode src);
+          prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy compiled");
+          exit 1
+        with Invalid_argument s when s = exact -> ()
+          | Invalid_argument s ->
+              prerr_endline
+                ("ox_fl_w2_karda: " ^ label ^ " legacy mismatch: " ^ s);
+              exit 1)
+    | Includes sub -> (
+        try
+          ignore (Surface.compile_auto ~path ?residual_mode:mode src);
+          prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy compiled");
+          exit 1
+        with Invalid_argument s
+          when contains_sub ~sub s
+               && not (contains_sub ~sub:"KARD-SURFACE-RETIRED" s) -> ()
+          | Invalid_argument s ->
+              prerr_endline
+                ("ox_fl_w2_karda: " ^ label ^ " legacy mismatch: " ^ s);
+              exit 1)
+    | Compiles -> (
+        match
+          try Ok (Surface.compile_auto ~path ?residual_mode:mode src)
+          with Invalid_argument s -> Error s
+        with
+        | Error s ->
+            prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy refused: " ^ s);
+            exit 1
+        | Ok outcome -> (
+            match outcome.Compile.artifacts with
+            | Some arts when String.length arts.Artifacts.uplc_text > 0 -> ()
+            | _ ->
+                prerr_endline
+                  ("ox_fl_w2_karda: " ^ label ^ " legacy no UPLC");
+                exit 1))
+
+(* FAM-1: compile_located reports the retired route as one located
+   KARD-SURFACE-RETIRED diagnostic with no artifacts. With retirement OFF
+   the older route runs and the legacy expectation pins its behavior. *)
+let expect_located ~label ~shape ~path ~legacy src =
+  if !Surface.retirement_enabled then
+    (match Surface.compile_located ~path src with
+     | { Compile.artifacts = None; diagnostics = [ d ]; _ }
+       when d.code = "KARD-SURFACE-RETIRED"
+            && contains_sub ~sub:shape (Cabol_backend.Diagnostic.to_string d) ->
+         ()
+     | out ->
+         prerr_endline
+           ("ox_fl_w2_karda: " ^ label
+          ^ " expected one retired diagnostic, got: "
+           ^ String.concat "; "
+               (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+         exit 1)
+  else
+    match legacy with
+    | Code code -> (
+        match Surface.compile_located ~path src with
+        | { Compile.artifacts = None; diagnostics = [ d ]; _ }
+          when d.code = code -> ()
+        | out ->
+            prerr_endline
+              ("ox_fl_w2_karda: " ^ label ^ " expected one " ^ code
+             ^ " diagnostic, got: "
+              ^ String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+            exit 1)
+    | Compiles -> (
+        match Surface.compile_located ~path src with
+        | { Compile.artifacts = Some arts; diagnostics; _ }
+          when String.length arts.Artifacts.uplc_text > 0
+               && not (has_error diagnostics) -> ()
+        | out ->
+            prerr_endline
+              ("ox_fl_w2_karda: " ^ label
+             ^ " expected legacy artifacts, got: "
+              ^ String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+            exit 1)
 
 let () =
+  print_endline
+    ("installed retirement=" ^ string_of_bool !Surface.retirement_enabled);
   (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
-  expect_retired_auto ~label:"empty" ~shape:"not the locked module form" "";
+  expect_auto ~label:"empty" ~shape:"not the locked module form"
+    ~legacy:(Exact legacy_empty) "";
   (try
      ignore (Surface.compile_auto ~path:"client.karda" "TABLE t\n");
      prerr_endline "ox_fl_w2_karda: compile_auto did not raise";
@@ -124,8 +207,9 @@ let () =
        exit 1);
   (* FAM-1: the malformed script-argument source retires before the old
      E2501 missing-version diagnostic runs. *)
-  expect_retired_located ~label:"indented-sa" ~path:"sa-indented.karda"
-    ~shape:"retired script-argument surface" indented_sa;
+  expect_located ~label:"indented-sa" ~path:"sa-indented.karda"
+    ~shape:"retired script-argument surface" ~legacy:(Code "KARD-E2501")
+    indented_sa;
   let out = Surface.compile_located ~path:"client.karda" "TABLE t\n" in
   (match out.artifacts with
    | Some _ ->
@@ -142,59 +226,52 @@ let () =
          exit 1));
   (* FAM-1: the residual-vector success path retires on both entries. *)
   let ok_src = "ASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\n" in
-  expect_retired_located ~label:"vector-success" ~path:"ok.karda"
-    ~shape:"retired residual-vector route" ok_src;
-  expect_retired_auto ~label:"vector-success-auto"
-    ~shape:"retired residual-vector route" ok_src;
+  expect_located ~label:"vector-success" ~path:"ok.karda"
+    ~shape:"retired residual-vector route" ~legacy:Compiles ok_src;
+  expect_auto ~label:"vector-success-auto"
+    ~shape:"retired residual-vector route" ~legacy:Compiles ok_src;
   (* FAM-1: malformed retired-route headers retire before the old
      Parser/Lowering leg diagnostics run. *)
-  expect_retired_located ~label:"narrow-bad-plutus"
+  expect_located ~label:"narrow-bad-plutus"
     ~path:"narrow-bad-plutus.karda" ~shape:"retired narrowing surface"
+    ~legacy:(Code "KARD-E2602")
     "plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"narrow-bad-plutus-indented"
+  expect_located ~label:"narrow-bad-plutus-indented"
     ~path:"narrow-bad-plutus-indented.karda" ~shape:"retired narrowing surface"
+    ~legacy:(Code "KARD-E2602")
     "  plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"sa-bad-purpose" ~path:"sa-bad-purpose.karda"
-    ~shape:"retired script-argument surface"
+  expect_located ~label:"sa-bad-purpose" ~path:"sa-bad-purpose.karda"
+    ~shape:"retired script-argument surface" ~legacy:(Code "KARD-E2502")
     "plutus: v3\npurpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"sa-bad-purpose-indented"
+  expect_located ~label:"sa-bad-purpose-indented"
     ~path:"sa-bad-purpose-indented.karda"
-    ~shape:"retired script-argument surface"
+    ~shape:"retired script-argument surface" ~legacy:(Code "KARD-E2502")
     "plutus: v3\n  purpose: nope\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"sa-purpose-after-body-indented"
+  expect_located ~label:"sa-purpose-after-body-indented"
     ~path:"sa-purpose-after-body-indented.karda"
-    ~shape:"retired script-argument surface"
+    ~shape:"retired script-argument surface" ~legacy:(Code "KARD-E2504")
     "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n\
      signed: \"ben\" in tx`signatories\n  purpose: minting\n\
      require[\"x\"] signed\n";
-  expect_retired_located ~label:"sa-missing-purpose-indented"
+  expect_located ~label:"sa-missing-purpose-indented"
     ~path:"sa-missing-purpose-indented.karda"
-    ~shape:"retired script-argument surface"
+    ~shape:"retired script-argument surface" ~legacy:(Code "KARD-E2505")
     "  plutus: v3\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"narrow-missing-arg-indented"
+  expect_located ~label:"narrow-missing-arg-indented"
     ~path:"narrow-missing-arg-indented.karda"
-    ~shape:"retired narrowing surface"
+    ~shape:"retired narrowing surface" ~legacy:(Code "KARD-E2605")
     "  plutus: v3\ns: Spending $ ctx`script\nrequire[\"x\"] 1\n";
-  expect_retired_located ~label:"narrow-removed-purpose-indented"
+  expect_located ~label:"narrow-removed-purpose-indented"
     ~path:"narrow-removed-purpose-indented.karda"
-    ~shape:"retired narrowing surface"
+    ~shape:"retired narrowing surface" ~legacy:(Code "KARD-E2617")
     "plutus: v3\n  purpose: spending\nctx: ScriptContext\n\
      s: Spending $ ctx`script\nrequire[\"x\"] \"ben\" in ctx`tx`signatories\n";
   (* FAM-1: the MODE-conflict vector source retires before the old E2470
      leg diagnostic runs, on both entries. *)
   let mode_src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
-  (try
-     ignore
-       (Surface.compile_auto ~path:"mode-conflict.karda"
-          ~residual_mode:Artifacts.Fixture_residual mode_src);
-     prerr_endline "ox_fl_w2_karda: MODE conflict auto compiled";
-     exit 1
-   with Invalid_argument s
-     when contains_sub ~sub:"KARD-SURFACE-RETIRED" s
-          && contains_sub ~sub:"retired residual-vector route" s -> ()
-      | Invalid_argument s ->
-          prerr_endline ("ox_fl_w2_karda: MODE conflict wrong retirement: " ^ s);
-          exit 1);
-  expect_retired_located ~label:"mode-conflict" ~path:"mode-conflict.karda"
-    ~shape:"retired residual-vector route" mode_src;
+  expect_auto ~label:"MODE conflict" ~shape:"retired residual-vector route"
+    ~legacy:(Includes "KARD-E2470") ~path:"mode-conflict.karda"
+    ~mode:Artifacts.Fixture_residual mode_src;
+  expect_located ~label:"mode-conflict" ~path:"mode-conflict.karda"
+    ~shape:"retired residual-vector route" ~legacy:Compiles mode_src;
   print_endline "ox_fl_w2_karda install client ok"
