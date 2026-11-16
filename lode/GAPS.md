@@ -1,16 +1,19 @@
 ## 2026-11-14 Midnight docs-state verification — standalone map insert enrollment and scalar DATA lowering
 
-- **Rust proof adapter (4 enrolled rows in `map_registry.rs`):**
+- **Rust proof adapter (6 enrolled rows in `map_registry.rs`):**
   `src/midnight_audit/proof_adapter/src/map_registry.rs`
-  `enrolled_map_boundaries()` enrolls four boundaries: `MAP-READ-JS` /
+  `enrolled_map_boundaries()` enrolls six boundaries: `MAP-READ-JS` /
   `insert_and_read` (`c1-bytes32-uint64-v1`, `insert5-read4`, `Uint<64>`),
   `MAP-READ-JS` / `read_balance` (`c1-bytes32-uint64-v1`, `read4`,
   `Uint<64>`), `MAP-INSERT-ABI` / `update_balance`
-  (`c1-bytes32-uint64-v1`, `insert5`, `[]`), and `MAP-DATA-INSERT` /
+  (`c1-bytes32-uint64-v1`, `insert5`, `[]`), `MAP-DATA-INSERT` /
   `update_registry` (`c1-bytes32-field-v1`, `insert5`, `[]`, 32-byte
-  `Field` value), with request validation and verify-mode transcript replay
-  in `map_request.rs` and `map_adapter.rs` (`lookup_enrollment` fails any
-  other triple with `map-enrollment-missing`).
+  `Field` value), and `MAP-DATA-READ` / `insert_and_read_registry`
+  (`c1-bytes32-field-v1`, `insert5-read4`, `Field`) plus `MAP-DATA-READ` /
+  `read_registry` (`c1-bytes32-field-v1`, `read4`, `Field`), with request
+  validation and verify-mode transcript replay in `map_request.rs` and
+  `map_adapter.rs` (`lookup_enrollment` fails any other triple with
+  `map-enrollment-missing`).
   `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
   `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
   and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
@@ -66,12 +69,21 @@
   (`Midnight_product_values.encode_arguments`), and the JS runtime
   (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
-  `read` map readback, `describe`). The scalar value codec stays closed on
+  `read` map readback, `describe`). Witness-guarded private ownership
+  (`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+  `persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+  (`guarded-insert-unit`, `guarded-present-read`,
+  `guarded-insert-present-read`, plus unguarded cell-0 helpers) across all
+  five frontends, the JS runtime (`abi.mjs`, `map-capability.mjs`), and ZKIR
+  v2 and v3. The scalar value codec stays closed on
   `raw-data` (only public `Field` arguments for the enrolled field map decode
   via the sanitized scalar; `valueFieldByteWidths: [32]` pinned by
   `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready` and
-  `[]` blockers on v2 minor 0/1 and v3). RMW arithmetic/accounting (C2–C5/C7–C8)
-  remains `Uint<64>`-specific. Both `c1-map-bytes32-field-v1` and
+  `[]` blockers on v2 minor 0/1 and v3). Arithmetic credit/debit RMW
+  (`c2`/`c3` `Uint<64>`) and multi-key/cross-cell value transfers
+  (`c4`/`c5`/`c7`/`c8` `Uint<64>`) remain `Uint<64>`-specific (`Field` has no
+  ordered non-negative balance subtraction); arbitrary `member()` / nested
+  maps stay out of scope. Both `c1-map-bytes32-field-v1` and
   `c1-map-bytes32-uint64-v1` admit `insert-unit`/`present-read`/`insert-present-read`,
   including multi-entry contracts combining all three shapes on one cell,
   supported standalone and

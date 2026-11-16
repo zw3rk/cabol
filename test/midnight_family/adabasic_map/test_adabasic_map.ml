@@ -1285,6 +1285,251 @@ let test_uint64_multi_entry_combined _ =
      | None -> assert_failure "combined route omitted capability"))
     [2; 3]
 
+(* Witness-guarded Map<Bytes32, Field> (C3): the guarded entry carries the
+   witness/hash/key prelude while unguarded helpers reuse the same effect
+   shapes, so the checker locates the guarded entry by validator name.
+   publicInputs[0] of the guarded entry is always the guarded BYTES32 key. *)
+
+let field_guarded_insert_unit_alone_source = {|CONTRACT GuardedFieldStore
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR StoreGuarded
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_guarded_insert_unit_source = {|CONTRACT GuardedFieldStore
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR StoreGuarded
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+VALIDATOR Fetch
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Registry(AccountKey)
+END VALIDATOR
+VALIDATOR StoreAndFetch
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_guarded_present_read_source = {|CONTRACT GuardedFieldFetch
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR FetchGuarded
+    ARGUMENT AccountKey AS BYTES32
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    RETURN Registry(AccountKey)
+END VALIDATOR
+VALIDATOR Seed
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_guarded_insert_present_read_source = {|CONTRACT GuardedFieldStoreFetch
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR StoreAndFetchGuarded
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+    RETURN Registry(AccountKey)
+END VALIDATOR
+VALIDATOR Fetch
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_guarded_two_guarded_source = {|CONTRACT GuardedFieldDouble
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR StoreGuarded
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    WRITE Registry(AccountKey) := NewCommitment WITH DISCLOSURE
+END VALIDATOR
+VALIDATOR FetchGuarded
+    ARGUMENT AccountKey AS BYTES32
+    DIM SecondSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM SecondDerived AS BYTES32 = PERSISTENT-HASH(DomainSeparator, SecondSecret)
+    REQUIRE SecondDerived = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let field_guarded_adjust_source = {|CONTRACT GuardedFieldAdjust
+TARGET MidnightZkirV1
+LEDGER Registry AS MAP<BYTES32, FIELD> INITIAL EMPTY-MAP
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR AdjustGuarded
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewCommitment AS FIELD
+    DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+    DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+    REQUIRE DerivedKey = AccountKey ELSE REJECT "NOT THE ACCOUNT OWNER"
+    WRITE Registry(AccountKey) := Registry(AccountKey) + NewCommitment WITH DISCLOSURE
+    RETURN Registry(AccountKey)
+END VALIDATOR
+END CONTRACT
+|}
+
+let check_field_guarded_prepared label source expected_circuits =
+  assert_bool (label ^ ": composition claimed")
+    (MC.claims_composition_source ~filename:(label ^ ".abas") ~source);
+  let checked =
+    match MC.check_composition_source ~filename:(label ^ ".abas") ~source with
+    | Ok checked -> checked
+    | Error diagnostics ->
+        assert_failure (label ^ ": composition rejected: " ^ String.concat "; "
+          (List.map (fun (d : CI.diagnostic) -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+  List.iter (fun ir_major ->
+    let prepared =
+      match PS.prepare_map_privacy ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics ->
+          assert_failure (label ^ " preparation failed for ir_major=" ^ string_of_int ir_major ^ ": " ^
+            String.concat "; " (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+    (match PS.map_capability prepared with
+     | Some cap ->
+         assert_equal ~msg:(label ^ " capability id ir_major=" ^ string_of_int ir_major)
+           (Some (`String "c3-map-guarded-bytes32-field-v1")) (member "id" cap);
+         assert_equal ~msg:(label ^ " valueWidth ir_major=" ^ string_of_int ir_major)
+           (Some (`Int 32)) (member "valueWidth" cap);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let actual = List.sort compare (List.filter_map (fun row ->
+           match member "compactName" row, member "queryShape" row with
+           | Some (`String name), Some (`String shape) -> Some (name, shape)
+           | _ -> None) rows) in
+         assert_equal ~msg:(label ^ " circuits ir_major=" ^ string_of_int ir_major)
+           (List.sort compare expected_circuits) actual
+     | None -> assert_failure (label ^ " route omitted capability"));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major (PS.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_bool (label ^ " zkir circuits ir_major=" ^ string_of_int ir_major) (rows <> []);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_bool (label ^ " zkir candidates ir_major=" ^ string_of_int ir_major) (candidates <> []);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_equal ~msg:(label ^ " zkir major ir_major=" ^ string_of_int ir_major)
+             (Some (`Int ir_major)) (List.assoc_opt "major" fields)
+       | _ -> assert_failure (label ^ " zkir version envelope"));
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_bool (label ^ " zkir impact")
+              (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major (PS.ir prepared) in
+    assert_bool (label ^ " candidate files ir_major=" ^ string_of_int ir_major) (files <> []);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_bool (label ^ " bzkir header ir_major=" ^ string_of_int ir_major)
+            (String.length bytes >= String.length header &&
+             String.sub bytes 0 (String.length header) = header)
+      | Error error -> assert_failure (label ^ " bzkir serialize: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let test_field_guarded_insert_unit _ =
+  check_field_guarded_prepared "field_guarded_insert_unit_alone"
+    field_guarded_insert_unit_alone_source [("storeguarded", "guarded-insert-unit")];
+  check_field_guarded_prepared "field_guarded_insert_unit"
+    field_guarded_insert_unit_source
+    [("storeguarded", "guarded-insert-unit");
+     ("fetch", "present-read");
+     ("storeandfetch", "insert-present-read")]
+
+let test_field_guarded_present_read _ =
+  check_field_guarded_prepared "field_guarded_present_read"
+    field_guarded_present_read_source
+    [("fetchguarded", "guarded-present-read");
+     ("seed", "insert-unit")]
+
+let test_field_guarded_insert_present_read _ =
+  check_field_guarded_prepared "field_guarded_insert_present_read"
+    field_guarded_insert_present_read_source
+    [("storeandfetchguarded", "guarded-insert-present-read");
+     ("fetch", "present-read")]
+
+let test_field_guarded_cli_check _ =
+  let path = Filename.temp_file "field_guarded_cli" ".abas" in
+  Fun.protect ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ())) (fun () ->
+    let channel = open_out_bin path in
+    Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
+      output_string channel field_guarded_insert_present_read_source);
+    let map_source : F.map_source = {
+      claims_source = MC.claims_source;
+      check_source = MC.check_source;
+    } in
+    let composition_source : F.composition_source = {
+      claims_source = MC.claims_composition_source;
+      check_source = MC.check_composition_source;
+    } in
+    let status = F.run ~composition_source ~map_source
+      ~check_source:BC.check_source ["check"; path] in
+    assert_equal 0 status ~msg:"guarded Field CLI check must accept the composed source")
+
+let test_field_guarded_negative _ =
+  let wrong_domain = replace_once field_guarded_insert_unit_source
+    "\"bboard:pk:\"" "\"bboard:xx:\"" in
+  assert_bool "Field wrong domain separator refused"
+    (has_code "ABAS-C3-GUARD" (check_composition_error wrong_domain));
+  let wrong_key = replace_once field_guarded_insert_unit_source
+    "REQUIRE DerivedKey = AccountKey" "REQUIRE DerivedKey = NewCommitment" in
+  assert_bool "Field guard against the value parameter refused"
+    (has_code "ABAS-C3-GUARD" (check_composition_error wrong_key));
+  let reversed = replace_once field_guarded_insert_unit_source
+    "    ARGUMENT AccountKey AS BYTES32\n    ARGUMENT NewCommitment AS FIELD"
+    "    ARGUMENT NewCommitment AS FIELD\n    ARGUMENT AccountKey AS BYTES32" in
+  assert_bool "Field reversed key/value parameters refused on the guarded entry"
+    (has_code "ABAS-C3-GUARD" (check_composition_error reversed));
+  assert_bool "Field double-guarded contract refused"
+    (has_code "ABAS-C3-ENTRY" (check_composition_error field_guarded_two_guarded_source));
+  assert_bool "Field guarded credit adjustment refused"
+    (check_composition_error field_guarded_adjust_source <> []);
+  let uint64_guarded_insert = replace_once (Lazy.force composition_fixture)
+    "WRITE Balances(AccountKey) := Balances(AccountKey) - Amount WITH DISCLOSURE"
+    "WRITE Balances(AccountKey) := Amount WITH DISCLOSURE" in
+  assert_bool "Uint64 guarded insert still refused"
+    (has_code "ABAS-C3-ENTRY" (check_composition_error uint64_guarded_insert))
+
 let suite = "adabasic-map" >::: [
   "uint64-standalone-insert" >:: test_uint64_standalone_insert;
   "uint64-multi-entry-combined" >:: test_uint64_multi_entry_combined;
@@ -1295,6 +1540,11 @@ let suite = "adabasic-map" >::: [
   "field-combined" >:: test_field_combined;
   "field-reversed-insert-unit" >:: test_field_reversed_insert_unit;
   "field-negative" >:: test_field_negative;
+  "field-guarded-insert-unit" >:: test_field_guarded_insert_unit;
+  "field-guarded-present-read" >:: test_field_guarded_present_read;
+  "field-guarded-insert-present-read" >:: test_field_guarded_insert_present_read;
+  "field-guarded-cli-check" >:: test_field_guarded_cli_check;
+  "field-guarded-negative" >:: test_field_guarded_negative;
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
   "renamed-general-shape" >:: test_renamed_general;

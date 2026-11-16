@@ -83,7 +83,13 @@ let slices =
          schema upstream); blocked state pinned 34f71c784; upstream-watch \
          in lode/MIDNIGHT_NEXT.md S5 §3. Enrolled transcript-bound reads ARE lowered \
          (Oct 2026 MRE: C1-C5/C7/C8 Map<Bytes<32>, Uint<64>> plus C1 \
-         Map<Bytes<32>, Field> insert-unit/present-read/insert-present-read); \
+         Map<Bytes<32>, Field> insert-unit/present-read/insert-present-read \
+         (c1-map-bytes32-field-v1: MAP-DATA-INSERT update_registry plus MAP-DATA-READ \
+         insert_and_read_registry [insert5-read4, Field] and read_registry [read4, Field] \
+         enrolled in proof_adapter) and witness-guarded c3-map-guarded-bytes32-field-v1 \
+         (GET-LOCAL-WITNESS + bboard:pk: persistent_hash + key guard, \
+         guarded-insert-present-read plus unguarded helpers) across ZKIR v2 and v3; \
+         arithmetic RMW credit/debit/transfer stay Uint<64>-specific; \
          dynamic arbitrary key-absence/member() predicate branching and \
          nested/arbitrary maps stay out of scope. Outcome recorded as known gap, \
          not a blocker.";
@@ -215,6 +221,7 @@ let state_data =
           "golden:ledger_group_leaf_read";
           "golden:ledger_read_abi";
           "golden:map_data_insert";
+          "golden:map_data_read";
           "golden:map_insert_abi";
           "golden:map_insert_twice";
           "golden:map_read_js";
@@ -229,10 +236,13 @@ let state_data =
           "golden:vector_boundary";
           "blocked:map-lookup-selected-value-membership (MZK-K ABSENT; \
            enrolled transcript-bound reads for C1-C5/C7/C8 Uint64 + C1 Field \
-           insert-unit/present-read/insert-present-read ARE lowered Oct 2026 MRE)";
+           insert-unit/present-read/insert-present-read (c1-map-bytes32-field-v1 incl. \
+           MAP-DATA-READ proof_adapter rows) and witness-guarded \
+           c3-map-guarded-bytes32-field-v1 ARE lowered Oct 2026 MRE across ZKIR v2 and v3)";
           "blocked:map read-modify output promotion \
-           (blocked-map-output-semantics-not-lowered; RMW/accounting stays \
-           Uint<64>-specific)";
+           (blocked-map-output-semantics-not-lowered; arithmetic RMW credit/debit/transfer \
+           and multi-key/cross-cell value transfers stay Uint<64>-specific; Field has no \
+           ordered non-negative balance subtraction)";
           "deferred:S5-undeclared-length-of (DEFER-NAMED)";
         ];
     };
@@ -312,7 +322,12 @@ let state_data =
           "MZK-K ABSENT: no official map membership schema upstream \
            (blocked-state pinned, upstream-watch filed); enrolled transcript-bound \
            reads ARE lowered (Oct 2026 MRE: C1-C5/C7/C8 Uint64 + C1 Field \
-           insert-unit/present-read/insert-present-read); member()/arbitrary \
+           insert-unit/present-read/insert-present-read (c1-map-bytes32-field-v1 incl. \
+           MAP-DATA-READ insert_and_read_registry [insert5-read4, Field] and read_registry \
+           [read4, Field] enrolled in proof_adapter) and witness-guarded \
+           c3-map-guarded-bytes32-field-v1 across ZKIR v2 and v3); arithmetic RMW \
+           credit/debit/transfer and multi-key/cross-cell transfers stay Uint<64>-specific \
+           (Field has no ordered non-negative balance subtraction); member()/arbitrary \
            key-absence/nested maps stay out of scope";
           "S6 target evolution buffer: ledger-v8/ZKIR v2 default; ledger-v9/ZKIR v3 \
            (--ir-major 3, v3 JSON + .bzkir + ledger-v9 profile) implemented opt-in \

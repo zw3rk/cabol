@@ -1105,21 +1105,37 @@ let claims_composition_source ~filename ~source =
   match Syntax.lex_tokens ~filename source with
       | Error _ -> false
       | Ok tokens ->
-          let rec scan at_statement_start saw_read saw_privacy = function
-            | [] -> saw_read && saw_privacy
+          let rec scan at_statement_start saw_map saw_read saw_privacy = function
+            | [] -> (saw_map || saw_read) && saw_privacy
             | token :: rest ->
                 (match token.Syntax.kind, at_statement_start, rest with
-                 | Syntax.Dot, _, _ -> scan true saw_read saw_privacy rest
+                 | Syntax.Dot, _, _ -> scan true saw_map saw_read saw_privacy rest
                  | Syntax.Neck, true, name :: opening :: _
                    when opening.Syntax.kind = Syntax.Left_paren ->
                      let read, privacy = match name.Syntax.kind with
                        | Syntax.Ident "read_after_success" -> true, false
                        | Syntax.Ident ("host_callback" | "entry_local") -> false, true
                        | _ -> false, false in
-                     scan false (saw_read || read) (saw_privacy || privacy) rest
-                 | _ -> scan false saw_read saw_privacy rest)
+                     (* A standalone guarded insert-unit stages no read, so its
+                        map ledger declaration also selects the map checker. A
+                        generic map write is never a route marker on its own:
+                        the privacy markers below still gate the route, so
+                        scalar and Boolean privacy contracts stay unclaimed. *)
+                     let map_here = match name.Syntax.kind with
+                       | Syntax.Ident ("new_ledger" | "ledger_state") ->
+                           let rec has_map = function
+                             | [] -> false
+                             | token :: tokens ->
+                                 (match token.Syntax.kind with
+                                  | Syntax.Dot -> false
+                                  | Syntax.Ident "map" | Syntax.Ident "empty_map" -> true
+                                  | _ -> has_map tokens) in
+                           has_map rest
+                       | _ -> false in
+                     scan false (saw_map || map_here) (saw_read || read) (saw_privacy || privacy) rest
+                 | _ -> scan false saw_map saw_read saw_privacy rest)
           in
-          scan true false false tokens
+          scan true false false false tokens
 
 let check_composition_source ~filename ~source =
   let module PI = Cabol_midnight.Privacy_input in
@@ -1199,7 +1215,10 @@ let check_composition_source ~filename ~source =
         | [d] -> d | d::_ -> bad d.span "CARDALOG-C3-GUARD" "Only one account key guard is admitted"
         | [] -> bad pre_host.span "CARDALOG-C3-GUARD" "The debit requires one account key guard" in
       let pre_entry, pre_arity = indicator pre_guard in
-      if not (Z.equal pre_arity (Z.of_int 2) || Z.equal pre_arity (Z.of_int 3)) then
+      (* A guarded Field present-read takes only its key, so arity 1 is
+         admitted here; the post-mask check below pins the admitted arity
+         per ledger once the checked map is known. *)
+      if not (Z.equal pre_arity Z.one || Z.equal pre_arity (Z.of_int 2) || Z.equal pre_arity (Z.of_int 3)) then
         bad pre_guard.span "CARDALOG-C3-ENTRY" "The protected entry has a public key as its first argument";
       (match pre_guard.arguments with
        | [_; _; {node=T.String _;_}] -> ()
@@ -1230,6 +1249,8 @@ let check_composition_source ~filename ~source =
         | Ok checked -> checked | Error (d :: _) -> raise (Refusal d)
         | Error [] -> bad (match program with s::_ -> s.span | [] -> fallback_span filename) "CARDALOG-C3-MAP" "Map check failed" in
       let map = MI.contract map_checked in
+      let primary_decl = List.find (fun (d : MI.declaration) -> d.MI.id = map.MI.map) map.MI.declarations in
+      let is_field_map = primary_decl.MI.value_type = MI.Map_bytes32_field && map.MI.additional_maps = [] in
       let globals = List.filter (fun (d : S.directive) -> d.name.node = "host_callback") private_directives in
       let host = match globals with [d] -> d | d::_ -> bad d.span "CARDALOG-C3-CALLBACK" "Only one host callback is admitted" | [] -> bad (match program with s::_ -> s.span | [] -> fallback_span filename) "CARDALOG-C3-CALLBACK" "Missing GET-LOCAL-WITNESS callback" in
       (match host.arguments with
@@ -1239,17 +1260,39 @@ let check_composition_source ~filename ~source =
       let guards = List.filter (fun (d : S.directive) -> d.name.node = "require_after_success") private_directives in
       let guard = match guards with [d] -> d | d::_ -> bad d.span "CARDALOG-C3-GUARD" "Only one account key guard is admitted" | [] -> bad host.span "CARDALOG-C3-GUARD" "The debit requires one account key guard" in
       let entry_name, arity = indicator guard in
-      if not (Z.equal arity (Z.of_int 2) || Z.equal arity (Z.of_int 3)) then
+      if is_field_map then begin
+        (* A guarded Field present-read takes only its key; both Field
+           inserts take a key and a Field value. Arity 3 stays rejected. *)
+        if not (Z.equal arity Z.one || Z.equal arity (Z.of_int 2)) then
+          bad guard.span "CARDALOG-C3-ENTRY" "The protected Field entry takes a key and an optional Field value"
+      end else if not (Z.equal arity (Z.of_int 2) || Z.equal arity (Z.of_int 3)) then
         bad guard.span "CARDALOG-C3-ENTRY" "The protected entry has a public key as its first argument";
       let entry = match List.find_opt (fun (e : MI.entry) -> e.MI.name = entry_name) map.entries with Some e -> e | None -> bad guard.span "CARDALOG-C3-ENTRY" "Guard must name a checked map entry" in
-      let is_guardable (e : MI.entry) = match e.MI.effects with
-        | [MI.Adjust_disclosed {operation=MI.Debit;_}; MI.Return_uint64 _] -> true
-        | [MI.Transfer_disclosed _; MI.Return_uint64 _] -> true
-        | [MI.Cross_cell_transfer_disclosed _; MI.Return_uint64 _] -> true
-        | _ -> false in
-      let guarded_entries = List.filter is_guardable map.entries in
-      (match guarded_entries with [e] when e.MI.name = entry_name -> ()
-       | _ -> bad guard.span "CARDALOG-C3-ENTRY" "Exactly one same-named debit or transfer entry is protected");
+      if is_field_map then begin
+        (* Unguarded Field helpers in the same contract share the same
+           disclosed insert and read shapes, so the guard resolves through
+           its own named entry instead of filtering every map entry. *)
+        (match entry.MI.effects with
+         | [MI.Insert_disclosed _] when Z.equal arity (Z.of_int 2) && entry.MI.result_type = MI.Unit -> ()
+         | [MI.Return_field { value = MI.Map_read _; _ }] when Z.equal arity Z.one && entry.MI.result_type = MI.Field -> ()
+         | [MI.Insert_disclosed _; MI.Return_field { value = MI.Map_read _; _ }] when Z.equal arity (Z.of_int 2) && entry.MI.result_type = MI.Field -> ()
+         | _ -> bad guard.span "CARDALOG-C3-MAP-EFFECT" "The guarded Field entry inserts and/or reads the Field map");
+        let field_key_id = match entry.MI.arguments with id :: _ -> id | [] -> bad guard.span "CARDALOG-C3-KEY" "Guarded Field entry needs a public key" in
+        let field_key = match List.find_opt (fun (d : MI.declaration) -> d.MI.id = field_key_id) map.MI.declarations with
+          | Some declaration -> declaration
+          | None -> bad guard.span "CARDALOG-C3-KEY" "Guarded Field entry key declaration is missing" in
+        if field_key.MI.value_type <> MI.Bytes32 then
+          bad guard.span "CARDALOG-C3-KEY" "Guarded Field entry key must be Bytes32"
+      end else begin
+        let is_guardable (e : MI.entry) = match e.MI.effects with
+          | [MI.Adjust_disclosed {operation=MI.Debit;_}; MI.Return_uint64 _] -> true
+          | [MI.Transfer_disclosed _; MI.Return_uint64 _] -> true
+          | [MI.Cross_cell_transfer_disclosed _; MI.Return_uint64 _] -> true
+          | _ -> false in
+        let guarded_entries = List.filter is_guardable map.entries in
+        (match guarded_entries with [e] when e.MI.name = entry_name -> ()
+         | _ -> bad guard.span "CARDALOG-C3-ENTRY" "Exactly one same-named debit or transfer entry is protected")
+      end;
       if List.length locals <> 2 then bad guard.span "CARDALOG-C3-LOCALS" "The protected entry has exactly a witness and derived key local";
       List.iter (fun d -> let n,a = indicator d in if n <> entry_name || not (Z.equal a arity) then bad d.span "CARDALOG-C3-LOCALS" "Privacy locals belong only to the protected entry") locals;
       let witness, derived = match locals with [a;b] -> a,b | _ -> assert false in
@@ -1266,13 +1309,21 @@ let check_composition_source ~filename ~source =
       (match call left "local" with [x] when atom x = derived_name -> () | _ -> bad left.span "CARDALOG-C3-GUARD" "Guard must compare the derived local");
       (match call right "argument" with [x] when Z.equal (integer x) Z.one -> () | _ -> bad right.span "CARDALOG-C3-GUARD" "Guard compares against argument(1)");
       let directives_for name = List.filter (fun (d : S.directive) -> d.name.node=name && (try let n,a=indicator d in n=entry_name && Z.equal a arity with _->false)) directives in
-      (match directives_for "write_after_success", directives_for "read_after_success" with
-       | [_w],[_r] -> ()
-       | [_w1; _w2],[_r] when Z.equal arity (Z.of_int 3) -> ()
-       | [_w1; _w2],[_r] when (match entry.MI.effects with
-           | [MI.Cross_cell_transfer_disclosed _; MI.Return_uint64 _] -> true
-           | _ -> false) -> ()
-       | _ -> bad guard.span "CARDALOG-C3-MAP-EFFECT" "The guarded entry has one disclosed debit or two atomic transfer writes and its result read");
+      if is_field_map then begin
+        (match directives_for "write_after_success", directives_for "read_after_success" with
+         | [_w], [] when Z.equal arity (Z.of_int 2) && entry.MI.result_type = MI.Unit -> ()
+         | [_w], [_r] when Z.equal arity (Z.of_int 2) && entry.MI.result_type = MI.Field -> ()
+         | [], [_r] when Z.equal arity Z.one && entry.MI.result_type = MI.Field -> ()
+         | _ -> bad guard.span "CARDALOG-C3-MAP-EFFECT" "The guarded Field entry stages its disclosed insert and result read")
+      end else begin
+        (match directives_for "write_after_success", directives_for "read_after_success" with
+         | [_w],[_r] -> ()
+         | [_w1; _w2],[_r] when Z.equal arity (Z.of_int 3) -> ()
+         | [_w1; _w2],[_r] when (match entry.MI.effects with
+             | [MI.Cross_cell_transfer_disclosed _; MI.Return_uint64 _] -> true
+             | _ -> false) -> ()
+         | _ -> bad guard.span "CARDALOG-C3-MAP-EFFECT" "The guarded entry has one disclosed debit or two atomic transfer writes and its result read")
+      end;
       let maxid = List.fold_left (fun n (d : MI.declaration) -> max n d.MI.id.MI.ordinal) (-1) map.declarations in
       let maxid = List.fold_left (fun n (e : MI.entry) -> max n e.MI.id.MI.ordinal) maxid map.entries in
       let id n : PI.declaration_id = { frontend="cardalog"; ordinal=maxid+n } in

@@ -1483,8 +1483,287 @@ let test_uint64_multi_entry_combined () =
      | None -> fail "combined route omitted capability"))
     [2; 3]
 
+let guarded_field_insert_unit_source = {|:- module(field_guarded_store, [guarded_store/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+:- predicate(guarded_store/2).
+:- argument(guarded_store/2, 1, bytes32, in).
+:- argument(guarded_store/2, 2, field, in).
+:- determinism(guarded_store/2, det).
+:- public_input(guarded_store/2, 1, account_key, bytes32).
+:- public_input(guarded_store/2, 2, commitment, field).
+:- entry_local(guarded_store/2, local_secret, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(guarded_store/2, derived_key, bytes32, derived(persistent_hash("bboard:pk:", local_secret))).
+:- require_after_success(guarded_store/2, equal(local(derived_key), argument(1)), "NOT THE ACCOUNT OWNER").
+:- write_after_success(guarded_store/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- entry(guarded_store/2, unit).
+
+guarded_store(AccountKey, Commitment).
+|}
+
+let guarded_field_insert_unit_multi_source = {|:- module(field_guarded_store_multi, [guarded_store/2, insert_and_read/2, fetch/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+:- predicate(guarded_store/2).
+:- argument(guarded_store/2, 1, bytes32, in).
+:- argument(guarded_store/2, 2, field, in).
+:- determinism(guarded_store/2, det).
+:- public_input(guarded_store/2, 1, account_key, bytes32).
+:- public_input(guarded_store/2, 2, commitment, field).
+:- entry_local(guarded_store/2, local_secret, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(guarded_store/2, derived_key, bytes32, derived(persistent_hash("bboard:pk:", local_secret))).
+:- require_after_success(guarded_store/2, equal(local(derived_key), argument(1)), "NOT THE ACCOUNT OWNER").
+:- write_after_success(guarded_store/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- entry(guarded_store/2, unit).
+
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, field, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, commitment, field).
+:- write_after_success(insert_and_read/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, registry, key(argument(1)), once).
+:- entry(insert_and_read/2, field).
+
+:- predicate(fetch/1).
+:- argument(fetch/1, 1, bytes32, in).
+:- determinism(fetch/1, det).
+:- public_input(fetch/1, 1, key, bytes32).
+:- read_after_success(fetch/1, registry, key(argument(1)), once).
+:- entry(fetch/1, field).
+
+guarded_store(AccountKey, Commitment).
+insert_and_read(Key, Value).
+fetch(Key).
+|}
+
+let guarded_field_present_read_source = {|:- module(field_guarded_read, [guarded_fetch/1, seed_store/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+:- predicate(guarded_fetch/1).
+:- argument(guarded_fetch/1, 1, bytes32, in).
+:- determinism(guarded_fetch/1, det).
+:- public_input(guarded_fetch/1, 1, account_key, bytes32).
+:- entry_local(guarded_fetch/1, local_secret, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(guarded_fetch/1, derived_key, bytes32, derived(persistent_hash("bboard:pk:", local_secret))).
+:- require_after_success(guarded_fetch/1, equal(local(derived_key), argument(1)), "NOT THE ACCOUNT OWNER").
+:- read_after_success(guarded_fetch/1, registry, key(argument(1)), once).
+:- entry(guarded_fetch/1, field).
+
+:- predicate(seed_store/2).
+:- argument(seed_store/2, 1, bytes32, in).
+:- argument(seed_store/2, 2, field, in).
+:- determinism(seed_store/2, det).
+:- public_input(seed_store/2, 1, key, bytes32).
+:- public_input(seed_store/2, 2, commitment, field).
+:- write_after_success(seed_store/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- entry(seed_store/2, unit).
+
+guarded_fetch(AccountKey).
+seed_store(Key, Value).
+|}
+
+let guarded_field_insert_present_read_source = {|:- module(field_guarded_settle, [guarded_settle/2, fetch/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(registry, map(bytes32, field), empty_map).
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+:- predicate(guarded_settle/2).
+:- argument(guarded_settle/2, 1, bytes32, in).
+:- argument(guarded_settle/2, 2, field, in).
+:- determinism(guarded_settle/2, det).
+:- public_input(guarded_settle/2, 1, account_key, bytes32).
+:- public_input(guarded_settle/2, 2, commitment, field).
+:- entry_local(guarded_settle/2, local_secret, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(guarded_settle/2, derived_key, bytes32, derived(persistent_hash("bboard:pk:", local_secret))).
+:- require_after_success(guarded_settle/2, equal(local(derived_key), argument(1)), "NOT THE ACCOUNT OWNER").
+:- write_after_success(guarded_settle/2, registry, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(guarded_settle/2, registry, key(argument(1)), once).
+:- entry(guarded_settle/2, field).
+
+:- predicate(fetch/1).
+:- argument(fetch/1, 1, bytes32, in).
+:- determinism(fetch/1, det).
+:- public_input(fetch/1, 1, key, bytes32).
+:- read_after_success(fetch/1, registry, key(argument(1)), once).
+:- entry(fetch/1, field).
+
+guarded_settle(AccountKey, Commitment).
+fetch(Key).
+|}
+
+let assert_guarded_field_capability label prepared expected_circuits =
+  match Cabol_midnight.Product_service.map_capability prepared with
+  | Some cap ->
+      assert_true (member "id" cap = Some (`String "c3-map-guarded-bytes32-field-v1"))
+        (label ^ ": capability id");
+      assert_true (member "valueWidth" cap = Some (`Int 32))
+        (label ^ ": valueWidth");
+      let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+      let actual = List.sort compare (List.filter_map (fun row ->
+        match member "compactName" row, member "queryShape" row with
+        | Some (`String c), Some (`String s) -> Some (c, s)
+        | _ -> None) rows) in
+      assert_true (actual = List.sort compare expected_circuits)
+        (label ^ ": circuits " ^ String.concat "," (List.map (fun (c, s) -> c ^ "=" ^ s) actual))
+  | None -> fail (label ^ ": guarded Field route omitted capability")
+
+let assert_guarded_field_bzkir label ir_major prepared =
+  let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+  let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+  assert_true (rows <> []) (label ^ ": zkir circuits");
+  let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+  assert_true (candidates <> []) (label ^ ": zkir candidates");
+  List.iter (fun candidate ->
+    match member "version" candidate with
+    | Some (`Assoc fields) ->
+        assert_true (List.assoc_opt "major" fields = Some (`Int ir_major))
+          (label ^ ": zkir major")
+    | _ -> fail (label ^ ": zkir version envelope")) candidates;
+  let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+  assert_true (files <> []) (label ^ ": candidate files");
+  List.iter (fun (_name, _path, content) ->
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+    | Ok bytes ->
+        let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:"
+          else "midnight:ir-source[v2-generic]:" in
+        assert_true (String.length bytes >= String.length header &&
+          String.sub bytes 0 (String.length header) = header)
+          (label ^ ": bzkir header")
+    | Error error -> fail (label ^ ": bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+    files
+
+let prepare_guarded_field label source expected_circuits =
+  assert_true (K.claims_composition_source ~filename ~source)
+    (label ^ ": composition selector missed the guarded Field source");
+  let checked = match K.check_composition_source ~filename ~source with
+    | Ok checked -> checked
+    | Error errors -> fail (label ^ ": expected checked composition, got: " ^
+        String.concat "; " (List.map (fun d -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map_privacy ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail (label ^ " preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.C.code ^ ":" ^ d.C.message) diagnostics)) in
+    assert_guarded_field_capability (label ^ " ir_major=" ^ string_of_int ir_major)
+      prepared expected_circuits;
+    assert_guarded_field_bzkir label ir_major prepared)
+    [2; 3];
+  checked
+
+let test_guarded_field_insert_unit () =
+  let checked = prepare_guarded_field "guarded field insert-unit"
+    guarded_field_insert_unit_source [("guarded_store", "guarded-insert-unit")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["guarded_store"])
+    "guarded insert-unit must protect exactly its entry";
+  let multi = prepare_guarded_field "guarded field insert-unit multi"
+    guarded_field_insert_unit_multi_source
+    [("guarded_store", "guarded-insert-unit"); ("insert_and_read", "insert-present-read");
+     ("fetch", "present-read")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names multi = ["guarded_store"])
+    "guarded insert-unit multi must protect exactly its entry"
+
+let test_guarded_field_present_read () =
+  let checked = prepare_guarded_field "guarded field present-read"
+    guarded_field_present_read_source
+    [("guarded_fetch", "guarded-present-read"); ("seed_store", "insert-unit")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["guarded_fetch"])
+    "guarded present-read must protect exactly its entry";
+  let map = M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let guarded = List.find (fun (e : M.entry) -> e.M.name = "guarded_fetch") map.M.entries in
+  assert_true (guarded.M.result_type = M.Field) "guarded present-read must return Field";
+  (match guarded.M.effects with
+   | [M.Return_field _] -> ()
+   | _ -> fail "guarded present-read did not lower to a single Field map read");
+  let seed = List.find (fun (e : M.entry) -> e.M.name = "seed_store") map.M.entries in
+  assert_true (seed.M.result_type = M.Unit) "unguarded seed must return Unit";
+  (match seed.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "unguarded seed did not lower to a single disclosed insert")
+
+let test_guarded_field_insert_present_read () =
+  let checked = prepare_guarded_field "guarded field insert-present-read"
+    guarded_field_insert_present_read_source
+    [("guarded_settle", "guarded-insert-present-read"); ("fetch", "present-read")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["guarded_settle"])
+    "guarded insert-present-read must protect exactly its entry";
+  let path = Filename.temp_file "cardalog-guarded-field" ".clog" in
+  let channel = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel guarded_field_insert_present_read_source);
+  let privacy : F.privacy_source =
+    { F.claims_source = P.claims_source; check_source = P.check_source } in
+  let status =
+    F.run ~composition_source:{ F.claims_source = K.claims_composition_source;
+                                check_source = K.check_composition_source }
+      ~map_source:(cli_sources ()) ~privacy_source:privacy
+      ~check_source:B.check_source ["check"; path] in
+  (try Sys.remove path with Sys_error _ -> ());
+  assert_true (status = 0) "public CardaLog CLI route rejected the guarded Field contract"
+
+let test_guarded_field_negatives () =
+  let expect_reject label source =
+    match K.check_composition_source ~filename ~source with
+    | Ok _ -> fail (label ^ " was accepted")
+    | Error _ -> () in
+  expect_reject "wrong domain separator" (replace_once guarded_field_insert_unit_source
+    "persistent_hash(\"bboard:pk:\", local_secret)"
+    "persistent_hash(\"xboard:pk:\", local_secret)");
+  expect_reject "guard against the Field value" (replace_once guarded_field_insert_unit_source
+    "equal(local(derived_key), argument(1))" "equal(local(derived_key), argument(2))");
+  let missing_callback = replace_once guarded_field_insert_unit_source
+    ":- host_callback('GET-LOCAL-WITNESS', 0, bytes32).\n" "" in
+  (* The remaining entry_local markers still select composition, exactly as
+     the Uint64 route does; admission then fails closed on the missing
+     enrolled callback with no fallback to the unguarded map route. *)
+  assert_true (K.claims_composition_source ~filename ~source:missing_callback)
+    "the callback-free guarded Field source must stay on the composition route";
+  expect_reject "missing witness callback" missing_callback;
+  (match K.check_composition_source ~filename ~source:missing_callback with
+   | Ok _ -> fail "missing witness callback was accepted"
+   | Error (first :: _) ->
+       assert_true (first.C.code = "CARDALOG-C3-CALLBACK")
+         ("missing callback refused without its callback diagnostic, got " ^ first.C.code)
+   | Error [] -> fail "missing witness callback gave no diagnostic");
+  (match K.check_source ~filename ~source:missing_callback with
+   | Ok _ -> fail "callback-free guarded Field source admitted as an unguarded map"
+   | Error _ -> ());
+  expect_reject "extra guarded entry" (replace_once guarded_field_insert_unit_multi_source
+    ":- write_after_success(insert_and_read/2,"
+    ":- entry_local(insert_and_read/2, stray, bytes32, witness('GET-LOCAL-WITNESS')).\n:- write_after_success(insert_and_read/2,");
+  let arity3 = guarded_field_insert_present_read_source
+    |> fun s -> replace_once s
+        ":- require_after_success(guarded_settle/2," ":- require_after_success(guarded_settle/3,"
+    |> fun s -> replace_once s
+        ":- entry_local(guarded_settle/2, local_secret," ":- entry_local(guarded_settle/3, local_secret,"
+    |> fun s -> replace_once s
+        ":- entry_local(guarded_settle/2, derived_key," ":- entry_local(guarded_settle/3, derived_key," in
+  expect_reject "guarded arity 3" arity3;
+  let uint64_source = read_file private_accounting_fixture in
+  (match K.check_composition_source ~filename:private_accounting_fixture ~source:(replace_once uint64_source
+    "equal(local(derived_key), argument(1))" "equal(local(derived_key), argument(2))") with
+   | Ok _ -> fail "Uint64 C3 accepted ownership comparison against the amount"
+   | Error _ -> ())
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_guarded_field_insert_unit ();
+  test_guarded_field_present_read ();
+  test_guarded_field_insert_present_read ();
+  test_guarded_field_negatives ();
   test_uint64_standalone_insert ();
   test_uint64_multi_entry_combined ();
   test_field_store ();

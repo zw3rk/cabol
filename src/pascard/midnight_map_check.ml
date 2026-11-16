@@ -917,10 +917,176 @@ let check_composition_source ~filename ~source =
       | Error diagnostics -> Error diagnostics
       | Ok checked_map ->
           let map_contract = M.contract checked_map in
-          let guarded_entries = List.filter is_guarded_entry map_contract.M.entries in
-          (match guarded_entries, guarded with
-           | [map_entry], [circuit]
-             when lower map_entry.M.name = lower circuit.S.circuit_name ->
+          let primary_is_field =
+            map_contract.M.additional_maps = []
+            && (match List.find_opt (fun (decl : M.declaration) -> decl.M.id = map_contract.M.map)
+                    map_contract.M.declarations with
+                | Some decl -> decl.M.value_type = M.Map_bytes32_field
+                | None -> false)
+          in
+          if primary_is_field then
+            (* Witness-guarded Map<Bytes32, Field>: exactly one guarded circuit
+               (unguarded helpers share Insert_disclosed/Return_field effects,
+               so the entry is located by circuit name, never by effect
+               constructor), with one of the three Field effect shapes and the
+               guarded Bytes32 key as its first argument. Not_equal transfer
+               guards and double-call transfer shapes stay rejected here. *)
+            (match guarded with
+             | [circuit] ->
+                 (match List.find_opt (fun (entry : M.entry) ->
+                     lower entry.M.name = lower circuit.S.circuit_name)
+                     map_contract.M.entries with
+                  | None ->
+                      failure program.S.span "PASCARD-C3-ENTRY"
+                        "Guarded composition requires exactly one protected map entry with its typed result read"
+                  | Some map_entry ->
+                      let field_guarded = match map_entry.M.effects with
+                        | [M.Insert_disclosed _] -> true
+                        | [M.Return_field { value = M.Map_read _; _ }] -> true
+                        | [M.Insert_disclosed _;
+                           M.Return_field { value = M.Map_read _; _ }] -> true
+                        | _ -> false in
+                      if not field_guarded then
+                        failure program.S.span "PASCARD-C3-ENTRY"
+                          "Guarded composition requires exactly one protected map entry with its typed result read"
+                      else
+                        let source_shape = match circuit.S.body with
+                          | [S.Assign fetch; S.Assign hash;
+                             S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
+                             S.Call _] ->
+                              Some (fetch, hash, derived_ref, key_ref, guard_span)
+                          | [S.Assign fetch; S.Assign hash;
+                             S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
+                             S.Call _; S.Return _] ->
+                              Some (fetch, hash, derived_ref, key_ref, guard_span)
+                          | [S.Assign fetch; S.Assign hash;
+                             S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
+                             S.Return _] ->
+                              Some (fetch, hash, derived_ref, key_ref, guard_span)
+                          | _ -> None
+                        in
+                        let other_preludes = List.exists (fun (other : S.circuit) ->
+                          other.S.circuit_name <> circuit.S.circuit_name
+                          && (has_privacy_prelude other || other.S.locals <> [])) program.S.circuits in
+                        (match source_shape, program.S.consts, program.S.witnesses,
+                               circuit.S.locals, map_entry.M.arguments with
+                         | Some (fetch, hash, derived_ref, key_ref, guard_span),
+                           [domain], [witness], [derived], key_id :: _ when not other_preludes ->
+                             let map_key = List.find_opt (fun (decl : M.declaration) -> decl.M.id = key_id)
+                               map_contract.M.declarations in
+                             (match map_key with
+                              | Some key_decl when key_decl.M.value_type <> M.Bytes32 ->
+                                  failure guard_span "PASCARD-C3-KEY"
+                                    "Guard key must be the checked map entry's Bytes32 argument"
+                              | _ ->
+                              let local_id ordinal : P.declaration_id = { frontend; ordinal } in
+                              let max_ordinal = List.fold_left (fun n (decl : M.declaration) ->
+                                max n decl.M.id.M.ordinal) 0 map_contract.M.declarations in
+                              let domain_id = local_id (max_ordinal + 1)
+                              and witness_id = local_id (max_ordinal + 2)
+                              and derived_id = local_id (max_ordinal + 3)
+                              and privacy_entry_id = local_id (max_ordinal + 4) in
+                              let pspan span =
+                                let span = to_checked_span (to_map_span span) in
+                                { P.filename = span.C.filename; line_start = span.C.line_start;
+                                  col_start = span.C.col_start; line_end = span.C.line_end;
+                                  col_end = span.C.col_end }
+                              in
+                              let pmap_span (span : M.span) : P.span =
+                                { P.filename = span.M.filename; line_start = span.M.line_start;
+                                  col_start = span.M.col_start; line_end = span.M.line_end;
+                                  col_end = span.M.col_end }
+                              in
+                              let bytes width = P.Bytes { width; policy = P.Exact } in
+                              let name_of_ref = function S.Ref (name, _) -> Some name | _ -> None in
+                              let fetch_ok =
+                                lower fetch.S.assign_target = lower witness.S.witness_name
+                                && (match fetch.S.assign_value with
+                                    | S.Call { module_name; func_name; args = []; _ } ->
+                                        lower module_name = "midnightv1" && lower func_name = "getlocalwitness"
+                                    | _ -> false)
+                              in
+                              let hash_ok = lower hash.S.assign_target = lower derived.S.local_name
+                                && (match hash.S.assign_value with
+                                    | S.Call { module_name = ""; func_name; args = [domain_ref; witness_ref]; _ } ->
+                                        lower func_name = "persistenthash"
+                                        && is_ref domain.S.const_name domain_ref
+                                        && is_ref witness.S.witness_name witness_ref
+                                    | _ -> false)
+                              in
+                              let guard_ok = match name_of_ref derived_ref, map_key with
+                                | Some derived_name, Some key_decl ->
+                                    lower derived_name = lower derived.S.local_name
+                                    && is_ref key_decl.M.name key_ref
+                                | _ -> false
+                              in
+                              let domain_ok = domain.S.const_value = "bboard:pk:"
+                              and widths_ok = type_is_bytes32 witness.S.witness_type
+                                && type_is_bytes32 derived.S.local_type in
+                              if not (fetch_ok && hash_ok && guard_ok && domain_ok && widths_ok) then
+                                failure guard_span "PASCARD-C3-GUARD"
+                                  "C3 requires the enrolled local witness, fixed-domain hash and same-key rejecting guard"
+                              else
+                                (match map_key with
+                                 | None -> failure guard_span "PASCARD-C3-KEY"
+                                     "Guard key must be the checked map entry's Bytes32 argument"
+                                 | Some key_decl ->
+                                     let key_id = { P.frontend = key_decl.M.id.M.frontend;
+                                       ordinal = key_decl.M.id.M.ordinal } in
+                                     let privacy : P.contract = {
+                                       frontend; name = program.S.program_name;
+                                       target = P.Midnight_zkir_v1;
+                                       declarations = [
+                                         { id = domain_id; name = domain.S.const_name;
+                                           value_type = bytes 10; storage = P.Local;
+                                           initial_value = P.Bytes_lit domain.S.const_value;
+                                           span = pspan domain.S.span };
+                                         { id = witness_id; name = witness.S.witness_name;
+                                           value_type = bytes 32; storage = P.Witness;
+                                           initial_value = P.Absent; span = pspan witness.S.span };
+                                         { id = derived_id; name = derived.S.local_name;
+                                           value_type = bytes 32; storage = P.Local;
+                                           initial_value = P.Absent; span = pspan derived.S.span };
+                                         { id = key_id; name = key_decl.M.name; value_type = bytes 32;
+                                           storage = P.Public_argument; initial_value = P.Absent;
+                                           span = pmap_span key_decl.M.span }
+                                       ];
+                                       entries = [{ id = privacy_entry_id; name = circuit.S.circuit_name;
+                                         arguments = [key_id]; result_type = P.Unit;
+                                         effects = [
+                                           P.Fetch_witness { callback = "GET-LOCAL-WITNESS";
+                                             target = witness_id; span = pspan fetch.S.span };
+                                           P.Assign_local { target = derived_id;
+                                             value = P.Hash { args = [P.Reference (domain_id, pspan domain.S.span);
+                                               P.Reference (witness_id, pspan fetch.S.span)]; span = pspan hash.S.span };
+                                             span = pspan hash.S.span };
+                                           P.If { condition = P.Not (P.Equal (
+                                             P.Reference (derived_id, pspan (span_of_expr derived_ref)),
+                                             P.Reference (key_id, pspan (span_of_expr key_ref)),
+                                             pspan guard_span), pspan guard_span);
+                                             then_body = [P.Reject { code = "PASCARD-C3-AUTH";
+                                               message = "Map key is not controlled by the witness";
+                                               span = pspan guard_span }];
+                                             else_body = []; span = pspan guard_span } ];
+                                         span = pspan circuit.S.span }];
+                                       span = pspan program.S.span }
+                                     in
+                                     match MP.check { privacy; map = map_contract } with
+                                     | Ok checked -> Ok checked
+                                     | Error diagnostics -> Error (List.map (fun (d : MP.diagnostic) ->
+                                         { C.code = d.MP.code; message = d.MP.message;
+                                           span = { C.filename = d.MP.span.P.filename;
+                                             line_start = d.MP.span.P.line_start; col_start = d.MP.span.P.col_start;
+                                             line_end = d.MP.span.P.line_end; col_end = d.MP.span.P.col_end } }) diagnostics)))
+                         | _ -> failure circuit.S.span "PASCARD-C3-SHAPE"
+                             "C3 requires one ordered witness/hash/guard prelude on its same-key Field map entry"))
+             | _ -> failure program.S.span "PASCARD-C3-ENTRY"
+                 "Guarded composition requires exactly one protected map entry with its typed result read")
+          else
+            let guarded_entries = List.filter is_guarded_entry map_contract.M.entries in
+            (match guarded_entries, guarded with
+             | [map_entry], [circuit]
+               when lower map_entry.M.name = lower circuit.S.circuit_name ->
                let source_shape = match circuit.S.body with
                  | [S.Assign fetch; S.Assign hash; S.Require (S.Equal (derived_ref, key_ref, _), guard_span);
                     S.Call _; S.Return _] -> Some (fetch, hash, derived_ref, key_ref, guard_span)

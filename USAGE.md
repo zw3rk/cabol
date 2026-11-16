@@ -1866,10 +1866,12 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   `test/midnight_map_transcript/test_map_insert_read.ml`. In the Rust
   proof adapter (`src/midnight_audit/proof_adapter/src/map_registry.rs`,
   `map_request.rs`, `map_adapter.rs`), `enrolled_map_boundaries()`
-  enrolls four rows: `MAP-READ-JS` (`insert_and_read`, `read_balance`
+  enrolls six rows: `MAP-READ-JS` (`insert_and_read`, `read_balance`
   under `c1-bytes32-uint64-v1`), `MAP-INSERT-ABI` (`update_balance`,
-  `insert5`, `[]` under `c1-bytes32-uint64-v1`), and `MAP-DATA-INSERT`
-  (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), with
+  `insert5`, `[]` under `c1-bytes32-uint64-v1`), `MAP-DATA-INSERT`
+  (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), and
+  `MAP-DATA-READ` (`insert_and_read_registry`, `insert5-read4`, `Field`;
+  `read_registry`, `read4`, `Field`; both under `c1-bytes32-field-v1`), with
   deterministic pending-certificate placeholders on ungenerated
   controller prover-key/verifier-key slots so uncertified runtime bundles fail closed.
   `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
@@ -1905,11 +1907,21 @@ lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
   (`Midnight_product_values.encode_arguments`), and the JS runtime
   (`runtime/midnight/values.mjs` public-argument codec,
   `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
-  `read` map readback, `describe`). The scalar value codec
+  `read` map readback, `describe`). Witness-guarded private ownership
+  (`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+  `persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+  (`guarded-insert-unit`, `guarded-present-read`,
+  `guarded-insert-present-read`, plus unguarded cell-0 helpers) across all
+  five frontends, the JS runtime (`abi.mjs`, `map-capability.mjs`), and ZKIR
+  v2 and v3 (`--ir-major 2` and `--ir-major 3`), pinned end to end by
+  `Frontend_cli` composition bundles. The scalar value codec
   (`toRuntimeValue` / `encodeValue` / `decodeValue`) stays closed on
   `raw-data`; only public `Field` arguments for the enrolled field map
-  decode via the sanitized scalar. RMW arithmetic/accounting (C2–C5/C7–C8)
-  remains `Uint<64>`-specific. Both map capabilities are supported
+  decode via the sanitized scalar. Arithmetic credit/debit RMW (`c2`/`c3`
+  `Uint<64>`) and multi-key/cross-cell value transfers (`c4`/`c5`/`c7`/`c8`
+  `Uint<64>`) remain `Uint<64>`-specific (`Field` has no ordered
+  non-negative balance subtraction); arbitrary `member()` / nested maps stay
+  out of scope. Both map capabilities are supported
   standalone and multi-entry across all five frontends (`CABOL`, `AdaBasic`,
   `PasCard`, `Karda`, `CardaLog`) for ZKIR v2 (`--ir-major 2`) and ZKIR v3
   (`--ir-major 3`); the product CLI

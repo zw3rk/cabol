@@ -1365,7 +1365,251 @@ let test_uint64_multi_entry_combined () =
      | None -> fail "combined route omitted capability"))
     [2; 3]
 
+let guarded_field_insert_unit_source = {|imports:`MidnightV1;
+
+registry:MidnightV1.ledgerFieldMap[`registry;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+guarded_store:{[accountKey;commitment]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  MidnightV1.disclosedInsert[`registry;accountKey;commitment]
+};
+
+guarded_storeEntry:MidnightV1.mapEntry[`guarded_store;guarded_store;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicField[`commitment]]];
+MidnightV1.export[`guarded_store;guarded_storeEntry];
+|}
+
+let guarded_field_insert_unit_multi_source = {|imports:`MidnightV1;
+
+registry:MidnightV1.ledgerFieldMap[`registry;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+guarded_store:{[accountKey;commitment]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  MidnightV1.disclosedInsert[`registry;accountKey;commitment]
+};
+
+insertAndRead:{[k;v]
+  ins:MidnightV1.disclosedInsert[`registry;k;v];
+  MidnightV1.insertThenRead[ins;`registry;k]
+};
+
+readField:{[k]
+  MidnightV1.mapRead[`registry;k]
+};
+
+guarded_storeEntry:MidnightV1.mapEntry[`guarded_store;guarded_store;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicField[`commitment]]];
+insertEntry:MidnightV1.mapEntry[`readback;insertAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicField[`v]]];
+readEntry:MidnightV1.mapEntry[`fetch;readField;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`guarded_store;guarded_storeEntry];
+MidnightV1.export[`readback;insertEntry];
+MidnightV1.export[`fetch;readEntry];
+|}
+
+let guarded_field_present_read_source = {|imports:`MidnightV1;
+
+registry:MidnightV1.ledgerFieldMap[`registry;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+guarded_fetch:{[accountKey]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  MidnightV1.mapRead[`registry;accountKey]
+};
+
+seedStore:{[k;v]
+  MidnightV1.disclosedInsert[`registry;k;v]
+};
+
+guarded_fetchEntry:MidnightV1.mapEntry[`guarded_fetch;guarded_fetch;MidnightV1.params[MidnightV1.publicBytes32[`accountKey]]];
+seedEntry:MidnightV1.mapEntry[`seed;seedStore;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicField[`v]]];
+MidnightV1.export[`guarded_fetch;guarded_fetchEntry];
+MidnightV1.export[`seed;seedEntry];
+|}
+
+let guarded_field_insert_present_read_source = {|imports:`MidnightV1;
+
+registry:MidnightV1.ledgerFieldMap[`registry;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+settleFunds:{[accountKey;commitment]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  action:MidnightV1.disclosedInsert[`registry;accountKey;commitment];
+  MidnightV1.insertThenRead[action;`registry;accountKey]
+};
+
+readField:{[k]
+  MidnightV1.mapRead[`registry;k]
+};
+
+settleEntry:MidnightV1.mapEntry[`settled;settleFunds;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicField[`commitment]]];
+readEntry:MidnightV1.mapEntry[`fetch;readField;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`settled;settleEntry];
+MidnightV1.export[`fetch;readEntry];
+|}
+
+let assert_guarded_field_capability label prepared expected_circuits =
+  match Cabol_midnight.Product_service.map_capability prepared with
+  | Some cap ->
+      assert_true (member "id" cap = Some (`String "c3-map-guarded-bytes32-field-v1"))
+        (label ^ ": capability id");
+      assert_true (member "valueWidth" cap = Some (`Int 32))
+        (label ^ ": valueWidth");
+      let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+      let actual = List.sort compare (List.filter_map (fun row ->
+        match member "compactName" row, member "queryShape" row with
+        | Some (`String c), Some (`String s) -> Some (c, s)
+        | _ -> None) rows) in
+      assert_true (actual = List.sort compare expected_circuits)
+        (label ^ ": circuits " ^ String.concat "," (List.map (fun (c, s) -> c ^ "=" ^ s) actual))
+  | None -> fail (label ^ ": guarded Field route omitted capability")
+
+let assert_guarded_field_bzkir label ir_major prepared =
+  let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+  let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+  assert_true (rows <> []) (label ^ ": zkir circuits");
+  let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+  assert_true (candidates <> []) (label ^ ": zkir candidates");
+  List.iter (fun candidate ->
+    match member "version" candidate with
+    | Some (`Assoc fields) ->
+        assert_true (List.assoc_opt "major" fields = Some (`Int ir_major))
+          (label ^ ": zkir major")
+    | _ -> fail (label ^ ": zkir version envelope")) candidates;
+  let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+  assert_true (files <> []) (label ^ ": candidate files");
+  List.iter (fun (_name, _path, content) ->
+    match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+    | Ok bytes ->
+        let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:"
+          else "midnight:ir-source[v2-generic]:" in
+        assert_true (String.length bytes >= String.length header &&
+          String.sub bytes 0 (String.length header) = header)
+          (label ^ ": bzkir header")
+    | Error error -> fail (label ^ ": bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+    files
+
+let prepare_guarded_field label filename source expected_circuits =
+  assert_true (K.claims_composition_source ~filename ~source)
+    (label ^ ": composition selector missed the guarded Field source");
+  let checked = match K.check_composition_source ~filename ~source with
+    | Ok checked -> checked
+    | Error errors -> fail (label ^ ": expected checked composition, got: " ^
+        String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  List.iter (fun ir_major ->
+    let prepared = with_map_flag "1" (fun () ->
+      match Cabol_midnight.Product_service.prepare_map_privacy ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail (label ^ " preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun (d : C.diagnostic) -> d.C.code ^ ":" ^ d.C.message) diagnostics))) in
+    assert_guarded_field_capability (label ^ " ir_major=" ^ string_of_int ir_major)
+      prepared expected_circuits;
+    assert_guarded_field_bzkir label ir_major prepared)
+    [2; 3];
+  checked
+
+let test_guarded_field_insert_unit () =
+  let checked = prepare_guarded_field "guarded field insert-unit"
+    "guarded_store.karda" guarded_field_insert_unit_source
+    [("guarded_store", "guarded-insert-unit")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["guarded_store"])
+    "guarded insert-unit must protect exactly its entry";
+  let multi = prepare_guarded_field "guarded field insert-unit multi"
+    "guarded_store_multi.karda" guarded_field_insert_unit_multi_source
+    [("guarded_store", "guarded-insert-unit"); ("readback", "insert-present-read");
+     ("fetch", "present-read")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names multi = ["guarded_store"])
+    "guarded insert-unit multi must protect exactly its entry"
+
+let test_guarded_field_present_read () =
+  let checked = prepare_guarded_field "guarded field present-read"
+    "guarded_fetch.karda" guarded_field_present_read_source
+    [("guarded_fetch", "guarded-present-read"); ("seed", "insert-unit")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["guarded_fetch"])
+    "guarded present-read must protect exactly its entry";
+  let map = M.contract (Cabol_midnight.Map_privacy_input.checked_map checked) in
+  let guarded = List.find (fun (e : M.entry) -> e.M.name = "guarded_fetch") map.M.entries in
+  assert_true (guarded.M.result_type = M.Field) "guarded present-read must return Field";
+  (match guarded.M.effects with
+   | [M.Return_field _] -> ()
+   | _ -> fail "guarded present-read did not lower to a single Field map read");
+  let seed = List.find (fun (e : M.entry) -> e.M.name = "seed") map.M.entries in
+  assert_true (seed.M.result_type = M.Unit) "unguarded seed must return Unit";
+  (match seed.M.effects with
+   | [M.Insert_disclosed _] -> ()
+   | _ -> fail "unguarded seed did not lower to a single disclosed insert")
+
+let test_guarded_field_insert_present_read () =
+  let checked = prepare_guarded_field "guarded field insert-present-read"
+    "guarded_settle.karda" guarded_field_insert_present_read_source
+    [("settled", "guarded-insert-present-read"); ("fetch", "present-read")] in
+  assert_true (Cabol_midnight.Map_privacy_input.protected_map_entry_names checked = ["settled"])
+    "guarded insert-present-read resolves through the renamed export symbol";
+  let path = Filename.temp_file "karda-guarded-field" ".karda" in
+  let channel = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel guarded_field_insert_present_read_source);
+  let status = with_map_flag "1" (fun () ->
+    Cabol_midnight_frontend.Frontend_cli.run
+      ~composition_source:{ claims_source = K.claims_composition_source;
+        check_source = K.check_composition_source }
+      ~map_source:{ claims_source = K.claims_source; check_source = K.check_source }
+      ~privacy_source:{ claims_source = Cabol_karda.Midnight_privacy_check.claims_source;
+        check_source = Cabol_karda.Midnight_privacy_check.check_source }
+      ~check_source:BF.check_source ["check"; path]) in
+  (try Sys.remove path with Sys_error _ -> ());
+  assert_true (status = 0) "public Karda CLI route rejected the guarded Field contract"
+
+let test_guarded_field_negatives () =
+  let expect_reject label source =
+    match K.check_composition_source ~filename:"guarded_store.karda" ~source with
+    | Ok _ -> fail (label ^ " was accepted")
+    | Error _ -> () in
+  expect_reject "wrong domain separator" (replace_once guarded_field_insert_unit_source
+    "MidnightV1.bytes10[\"bboard:pk:\"]" "MidnightV1.bytes10[\"xboard:pk:\"]");
+  expect_reject "guard against the Field value" (replace_once guarded_field_insert_unit_source
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=accountKey]"
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=commitment]");
+  expect_reject "guard against a non-parameter" (replace_once guarded_field_insert_unit_source
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=accountKey]"
+    "require[\"ACCOUNT-AUTH-001\";derivedKey=ghost]");
+  let missing_callback = replace_once guarded_field_insert_unit_source
+    "getWitness:MidnightV1.witnessCallback32[];\n" "" in
+  assert_true (not (K.claims_composition_source ~filename:"guarded_store.karda" ~source:missing_callback))
+    "a guarded Field source without its witness callback must not select composition";
+  assert_true (rejected "guarded_store.karda" missing_callback)
+    "removing the callback must not admit the guarded source as an unguarded map";
+  expect_reject "extra guarded entry" (replace_once guarded_field_insert_unit_multi_source
+    "insertAndRead:{[k;v]\n  ins:"
+    "insertAndRead:{[k;v]\n  localSecret:MidnightV1.fetchWitness[`getWitness];\n  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];\n  require[\"ACCOUNT-AUTH-001\";derivedKey=k];\n  ins:");
+  let uint64_source = read private_accounting_path in
+  (match K.check_composition_source ~filename:private_accounting_path ~source:(replace_once uint64_source
+    "derivedKey=accountKey" "derivedKey=amount") with
+   | Ok _ -> fail "Uint64 C3 accepted ownership comparison against the amount"
+   | Error _ -> ());
+  (match K.check_composition_source ~filename:private_accounting_path ~source:(replace_once uint64_source
+    "MidnightV1.bytes10[\"bboard:pk:\"]" "MidnightV1.bytes10[\"xboard:pk:\"]") with
+   | Ok _ -> fail "Uint64 C3 accepted the wrong domain separator"
+   | Error _ -> ())
+
 let () =
+  test_guarded_field_insert_unit ();
+  test_guarded_field_present_read ();
+  test_guarded_field_insert_present_read ();
+  test_guarded_field_negatives ();
   test_uint64_standalone_store ();
   test_uint64_multi_entry_combined ();
   test_field_store ();

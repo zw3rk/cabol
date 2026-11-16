@@ -718,6 +718,196 @@ let check_composition_source ~filename ~source =
        | Error diagnostics -> Error diagnostics
        | Ok checked_map ->
          let map_contract = M.contract checked_map in
+         let primary_is_field =
+           map_contract.M.additional_maps = []
+           && (match List.find_opt (fun (declaration : M.declaration) ->
+                 declaration.M.id = map_contract.M.map)
+                 map_contract.M.declarations with
+               | Some declaration -> declaration.M.value_type = M.Map_bytes32_field
+               | None -> false) in
+         let privacy_statements (validator : MS.validator) =
+           List.filter (fun (statement : MS.statement) ->
+             match statement.MS.node with
+             | MS.Dim _ | MS.Require_else_reject _ -> true
+             | _ -> false) validator.MS.body
+         in
+         if primary_is_field then
+           (* Witness-guarded Map<Bytes32, Field>: exactly one guarded entry
+              (unguarded helpers share Insert_disclosed/Return_field effects,
+              so entries are located by validator name, never by effect
+              constructor), with one of the three Field effect shapes and the
+              guarded Bytes32 key as its first argument. *)
+           let guarded_validators = List.filter (fun validator ->
+             privacy_statements validator <> []) program.MS.validators in
+           (match guarded_validators with
+            | [validator] ->
+                (match List.find_opt (fun (entry : M.entry) ->
+                    normalized entry.M.name = normalized validator.MS.name.MS.spelling)
+                    map_contract.M.entries with
+                 | None ->
+                     failure program.MS.span "ABAS-C3-ENTRY"
+                       "Guarded composition requires exactly one protected map entry with its typed result read"
+                 | Some map_entry ->
+                     let field_guarded = match map_entry.M.effects with
+                       | [M.Insert_disclosed _] -> true
+                       | [M.Return_field { value = M.Map_read _; _ }] -> true
+                       | [M.Insert_disclosed _;
+                          M.Return_field { value = M.Map_read _; _ }] -> true
+                       | _ -> false in
+                     if not field_guarded then
+                       failure program.MS.span "ABAS-C3-ENTRY"
+                         "Guarded composition requires exactly one protected map entry with its typed result read"
+                     else
+                       (match map_entry.M.arguments with
+                        | key_id :: _ ->
+                            let map_key = List.find_opt (fun (declaration : M.declaration) ->
+                              declaration.M.id = key_id) map_contract.M.declarations in
+                            (match map_key with
+                             | Some key_decl when key_decl.M.value_type = M.Bytes32 ->
+                                 let protected_prefix = match validator.MS.body with
+                                   | { MS.node = MS.Dim _; _ } :: { MS.node = MS.Dim _; _ } ::
+                                     { MS.node = MS.Require_else_reject _; _ } :: rest ->
+                                       not (List.exists (fun (statement : MS.statement) ->
+                                         match statement.MS.node with
+                                         | MS.Dim _ -> true
+                                         | MS.Require_else_reject _ -> true
+                                         | _ -> false) rest)
+                                   | _ -> false
+                                 in
+                                 if not protected_prefix then
+                                   failure validator.MS.span "ABAS-C3-PRELUDE-ORDER"
+                                     "The witness, hash and rejecting key guard must appear once, in order, before map effects"
+                                 else
+                                 let const = match program.MS.consts with
+                                   | [declaration] -> Some declaration
+                                   | _ -> None in
+                                 let dimensions = List.filter_map (fun (statement : MS.statement) ->
+                                   match statement.MS.node with
+                                   | MS.Dim { name; value_type; initial } ->
+                                       Some (name, value_type, initial, statement.MS.span)
+                                   | _ -> None)
+                                   validator.MS.body in
+                                 let guard = List.find_opt (fun (statement : MS.statement) ->
+                                   match statement.MS.node with MS.Require_else_reject _ -> true | _ -> false)
+                                   validator.MS.body in
+                                 (match const, dimensions, guard, map_entry.M.arguments with
+                                  | Some domain, [(secret_name, secret_type, secret_initial, secret_span);
+                                                  (derived_name, derived_type, derived_initial, derived_span)],
+                                    Some guard_stmt, inner_key_id :: _ ->
+                                      let inner_key = List.find_opt (fun (declaration : M.declaration) ->
+                                        declaration.M.id = inner_key_id) map_contract.M.declarations in
+                                      (match inner_key, secret_initial.A.node, derived_initial.A.node,
+                                             guard_stmt.MS.node with
+                                       | Some inner_decl, A.Call (witness_call, []),
+                                         A.Call (hash_call, [domain_arg; secret_arg]),
+                                         MS.Require_else_reject { condition = { A.node = A.Binary (A.Equal, derived_ref, key_ref); _ }; message } ->
+                                           let is_name name expected = normalized name = normalized expected in
+                                           let rec ref_name (expression : A.expr) = match expression with
+                                             | { A.node = A.Identifier identifier; _ } -> Some identifier.A.spelling
+                                             | { A.node = A.Parenthesized inner; _ } -> ref_name inner
+                                             | _ -> None in
+                                           let by_name expected expression = Option.fold ~none:false
+                                             ~some:(fun name -> is_name name expected) (ref_name expression) in
+                                           if normalized program.MS.target.MS.spelling <> "MIDNIGHTZKIRV1"
+                                              || not (is_name witness_call.A.spelling "GET-LOCAL-WITNESS")
+                                              || not (is_name hash_call.A.spelling "PERSISTENT-HASH")
+                                              || not (is_name domain.MS.value_type.MS.spelling "BYTES10")
+                                              || not (is_name secret_type.MS.spelling "BYTES32")
+                                              || not (is_name derived_type.MS.spelling "BYTES32")
+                                              || not (by_name domain.MS.name.MS.spelling domain_arg)
+                                              || not (by_name secret_name.MS.spelling secret_arg)
+                                              || not (by_name derived_name.MS.spelling derived_ref)
+                                              || not (by_name inner_decl.M.name key_ref)
+                                              || not (List.exists (fun (argument : M.declaration_id) -> argument = inner_key_id)
+                                                    map_entry.M.arguments)
+                                              || (match domain.MS.initial.A.node with A.String "bboard:pk:" -> false | _ -> true)
+                                           then failure validator.MS.span "ABAS-C3-GUARD"
+                                             "C3 requires the enrolled witness, fixed domain hash, and key equality guard before map access"
+                                           else
+                                             let max_ordinal = map_contract.M.declarations
+                                               |> List.fold_left (fun current (declaration : M.declaration) ->
+                                                 max current declaration.M.id.M.ordinal) 0 in
+                                             let id offset : Privacy_input.declaration_id =
+                                               { frontend = "adabasic"; ordinal = max_ordinal + offset } in
+                                             let domain_id = id 1 and secret_id = id 2 and derived_id = id 3
+                                             and entry_id = id 4 in
+                                             let pspan (span : Syntax.span) : Privacy_input.span =
+                                               let span = checked_span filename span in
+                                               { Privacy_input.filename = span.CI.filename;
+                                                 line_start = span.CI.line_start; col_start = span.CI.col_start;
+                                                 line_end = span.CI.line_end; col_end = span.CI.col_end } in
+                                             let ptype width = Privacy_input.Bytes { width; policy = Privacy_input.Exact } in
+                                             let privacy_key : Privacy_input.declaration = {
+                                               id = { Privacy_input.frontend = inner_decl.M.id.M.frontend;
+                                                      ordinal = inner_decl.M.id.M.ordinal };
+                                               name = inner_decl.M.name; value_type = ptype 32;
+                                               storage = Privacy_input.Public_argument; initial_value = Privacy_input.Absent;
+                                               span = { Privacy_input.filename = inner_decl.M.span.M.filename;
+                                                 line_start = inner_decl.M.span.M.line_start; col_start = inner_decl.M.span.M.col_start;
+                                                 line_end = inner_decl.M.span.M.line_end; col_end = inner_decl.M.span.M.col_end } } in
+                                             let declarations : Privacy_input.declaration list = [
+                                               { id = domain_id; name = domain.MS.name.MS.spelling; value_type = ptype 10;
+                                                 storage = Privacy_input.Local; initial_value = Privacy_input.Bytes_lit "bboard:pk:";
+                                                 span = pspan domain.MS.span };
+                                               { id = secret_id; name = secret_name.MS.spelling; value_type = ptype 32;
+                                                 storage = Privacy_input.Witness; initial_value = Privacy_input.Absent;
+                                                 span = pspan secret_span };
+                                               { id = derived_id; name = derived_name.MS.spelling; value_type = ptype 32;
+                                                 storage = Privacy_input.Local; initial_value = Privacy_input.Absent;
+                                                 span = pspan derived_span };
+                                               privacy_key ] in
+                                             let at = pspan guard_stmt.MS.span in
+                                             let ref_expr id span : Privacy_input.expression =
+                                               Privacy_input.Reference (id, pspan span) in
+                                             let condition : Privacy_input.expression =
+                                               Privacy_input.Not (Privacy_input.Equal
+                                                 (ref_expr derived_id derived_ref.A.span,
+                                                  ref_expr privacy_key.Privacy_input.id key_ref.A.span,
+                                                  pspan guard_stmt.MS.span), pspan guard_stmt.MS.span) in
+                                             let privacy : Privacy_input.contract = {
+                                               frontend = "adabasic"; name = program.MS.contract_name.MS.spelling;
+                                               target = Privacy_input.Midnight_zkir_v1; declarations;
+                                               entries = [{ id = entry_id; name = validator.MS.name.MS.spelling;
+                                                 arguments = [privacy_key.Privacy_input.id];
+                                                 effects = [
+                                                   Privacy_input.Fetch_witness { callback = "GET-LOCAL-WITNESS";
+                                                     target = secret_id; span = pspan secret_span };
+                                                   Privacy_input.Assign_local { target = derived_id;
+                                                     value = Privacy_input.Hash { args = [
+                                                       ref_expr domain_id domain_arg.A.span;
+                                                       ref_expr secret_id secret_arg.A.span ]; span = pspan derived_initial.A.span };
+                                                     span = pspan derived_span };
+                                                   Privacy_input.If { condition; then_body = [Privacy_input.Reject {
+                                                     code = "ABAS-PRIVACY-REJECT"; message;
+                                                     span = pspan guard_stmt.MS.span }]; else_body = []; span = at };
+                                                 ]; result_type = Privacy_input.Unit; span = pspan validator.MS.span }];
+                                               span = pspan program.MS.span } in
+                                             (match Map_privacy_input.check { privacy;
+                                                    map = M.contract checked_map } with
+                                                  | Error diagnostics ->
+                                                      Error (List.map (fun (diagnostic : Map_privacy_input.diagnostic) ->
+                                                        { CI.code = diagnostic.Map_privacy_input.code;
+                                                          message = diagnostic.Map_privacy_input.message;
+                                                          span = { CI.filename = diagnostic.Map_privacy_input.span.Privacy_input.filename;
+                                                            line_start = diagnostic.Map_privacy_input.span.Privacy_input.line_start;
+                                                            col_start = diagnostic.Map_privacy_input.span.Privacy_input.col_start;
+                                                            line_end = diagnostic.Map_privacy_input.span.Privacy_input.line_end;
+                                                            col_end = diagnostic.Map_privacy_input.span.Privacy_input.col_end } }) diagnostics)
+                                         | Ok checked -> Ok checked)
+                                       | _ -> failure validator.MS.span "ABAS-C3-GUARD"
+                                           "C3 guard must fetch the enrolled witness, hash its fixed domain, and compare with the entry key")
+                                  | _ -> failure validator.MS.span "ABAS-C3-GUARD"
+                                      "C3 requires one fixed domain, witness/hash locals, key equality guard, and map-key argument")
+                             | _ ->
+                                 failure validator.MS.span "ABAS-C3-GUARD"
+                                   "C3 requires the guarded entry's public BYTES32 key as its first argument")
+                        | [] ->
+                            failure program.MS.span "ABAS-C3-ENTRY"
+                              "Guarded composition requires exactly one protected map entry with its typed result read"))
+            | _ ->
+                failure program.MS.span "ABAS-C3-ENTRY"
+                  "Guarded composition requires exactly one protected map entry with its typed result read")
+         else
          let is_guarded_entry (entry : M.entry) =
            match entry.M.effects with
            | [M.Adjust_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
@@ -726,12 +916,6 @@ let check_composition_source ~filename ~source =
            | _ -> false
          in
          let guarded_entries = List.filter is_guarded_entry map_contract.M.entries in
-         let privacy_statements (validator : MS.validator) =
-           List.filter (fun (statement : MS.statement) ->
-             match statement.MS.node with
-             | MS.Dim _ | MS.Require_else_reject _ -> true
-             | _ -> false) validator.MS.body
-         in
          let guarded_validators = List.filter (fun validator ->
            privacy_statements validator <> []) program.MS.validators in
          (match guarded_entries, guarded_validators with

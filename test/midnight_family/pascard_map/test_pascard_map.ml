@@ -1004,6 +1004,262 @@ let test_field_negative () =
   assert_true (check_codes witness <> []) "Field witness composition was accepted"
 
 
+(* Witness-guarded Map<Bytes32, Field> (C3): the guarded circuit carries the
+   witness/hash/key prelude while unguarded helpers reuse the same effect
+   shapes, so the checker locates the guarded entry by circuit name.
+   publicInputs[0] of the guarded entry is always the guarded Bytes32 key. *)
+
+let field_guarded_insert_unit_alone_source = {|program GuardedFieldStore;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit storeGuarded;
+params accountKey: Bytes32; newCommitment: Field;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+end.
+|}
+
+let field_guarded_insert_unit_source = {|program GuardedFieldStore;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit storeGuarded;
+params accountKey: Bytes32; newCommitment: Field;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+end;
+circuit fetch;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(registry, accountKey)
+end;
+circuit storeAndFetch;
+params accountKey: Bytes32; newCommitment: Field;
+begin
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let field_guarded_present_read_source = {|program GuardedFieldFetch;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit fetchGuarded;
+params accountKey: Bytes32;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  return MidnightV1.read(registry, accountKey)
+end;
+circuit seed;
+params accountKey: Bytes32; newCommitment: Field;
+begin
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+end.
+|}
+
+let field_guarded_insert_present_read_source = {|program GuardedFieldStoreFetch;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit storeAndFetchGuarded;
+params accountKey: Bytes32; newCommitment: Field;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+  return MidnightV1.read(registry, accountKey)
+end;
+circuit fetch;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let field_guarded_two_guarded_source = {|program GuardedFieldDouble;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit storeGuarded;
+params accountKey: Bytes32; newCommitment: Field;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  MidnightV1.insert(registry, accountKey, newCommitment) with disclosure;
+end;
+circuit fetchGuarded;
+params accountKey: Bytes32;
+var secondDerived: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  secondDerived := PersistentHash(BoardDomain, secretKey);
+  require secondDerived = accountKey;
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let field_guarded_debit_source = {|program GuardedFieldDebit;
+target MidnightZkirV1;
+const BoardDomain = "bboard:pk:";
+ledger registry: Map<Bytes32, Field>;
+witness secretKey: Bytes32;
+circuit debitGuarded;
+params accountKey: Bytes32; newCommitment: Field;
+var derivedKey: Bytes32;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require derivedKey = accountKey;
+  MidnightV1.debit(registry, accountKey, newCommitment) with disclosure;
+  return MidnightV1.read(registry, accountKey)
+end.
+|}
+
+let check_field_guarded_prepared label source expected_circuits =
+  let claims_composition text = Cabol_pascard.Midnight_map_check.claims_composition_source
+    ~filename:(label ^ ".pas") ~source:text in
+  assert_true (claims_composition source) (label ^ ": composition claimed");
+  let checked = match Cabol_pascard.Midnight_map_check.check_composition_source
+      ~filename:(label ^ ".pas") ~source with
+    | Ok checked -> checked
+    | Error errors -> fail (label ^ ": composition rejected: " ^ String.concat "; "
+        (List.map (fun e -> e.Cabol_midnight.Checked_input.code ^ ":" ^ e.message) errors)) in
+  List.iter (fun ir_major ->
+    let prepared = match Cabol_midnight.Product_service.prepare_map_privacy ~ir_major checked with
+      | Ok prepared -> prepared
+      | Error diagnostics -> fail (label ^ " preparation failed ir_major=" ^ string_of_int ir_major ^ ": " ^
+          String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+    (match Cabol_midnight.Product_service.map_capability prepared with
+     | Some cap ->
+         assert_true (member "id" cap = Some (`String "c3-map-guarded-bytes32-field-v1"))
+           (label ^ " capability id ir_major=" ^ string_of_int ir_major);
+         assert_true (member "valueWidth" cap = Some (`Int 32))
+           (label ^ " valueWidth ir_major=" ^ string_of_int ir_major);
+         let rows = member "circuits" cap |> Option.fold ~none:[] ~some:list in
+         let actual = List.sort compare (List.filter_map (fun row ->
+           match member "compactName" row, member "queryShape" row with
+           | Some (`String name), Some (`String shape) -> Some (name, shape)
+           | _ -> None) rows) in
+         assert_true (actual = List.sort compare expected_circuits)
+           (label ^ " circuits ir_major=" ^ string_of_int ir_major)
+     | None -> fail (label ^ " route omitted capability"));
+    let text = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    let rows = member "circuits" text |> Option.fold ~none:[] ~some:list in
+    assert_true (rows <> []) (label ^ " zkir circuits ir_major=" ^ string_of_int ir_major);
+    let candidates = List.filter_map (fun row -> member "officialIrSourceJsonCandidate" row) rows in
+    assert_true (candidates <> []) (label ^ " zkir candidates ir_major=" ^ string_of_int ir_major);
+    List.iter (fun candidate ->
+      (match member "version" candidate with
+       | Some (`Assoc fields) ->
+           assert_true (List.assoc_opt "major" fields = Some (`Int ir_major))
+             (label ^ " zkir major ir_major=" ^ string_of_int ir_major)
+       | _ -> fail (label ^ " zkir version"));
+      (if ir_major = 3 then
+        match member "instructions" candidate with
+        | Some (`List instructions) ->
+            assert_true (List.exists (fun i -> member "op" i = Some (`String "impact")) instructions)
+              (label ^ " zkir impact")
+        | _ -> ()) ) candidates;
+    let files = Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ~ir_major
+      (Cabol_midnight.Product_service.ir prepared) in
+    assert_true (files <> []) (label ^ " candidate files ir_major=" ^ string_of_int ir_major);
+    List.iter (fun (_name, _path, content) ->
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text content with
+      | Ok bytes ->
+          let header = if ir_major = 3 then "midnight:ir-source[v3-generic]:" else "midnight:ir-source[v2-generic]:" in
+          assert_true (String.length bytes >= String.length header &&
+            String.sub bytes 0 (String.length header) = header)
+            (label ^ " bzkir header ir_major=" ^ string_of_int ir_major)
+      | Error error -> fail (label ^ " bzkir: " ^ error.Cabol_midnight.Zkir_binary_emit.code))
+      files)
+    [2; 3]
+
+let test_field_guarded_insert_unit () =
+  check_field_guarded_prepared "field_guarded_insert_unit_alone"
+    field_guarded_insert_unit_alone_source [("storeguarded", "guarded-insert-unit")];
+  check_field_guarded_prepared "field_guarded_insert_unit"
+    field_guarded_insert_unit_source
+    [("storeguarded", "guarded-insert-unit");
+     ("fetch", "present-read");
+     ("storeandfetch", "insert-present-read")]
+
+let test_field_guarded_present_read () =
+  check_field_guarded_prepared "field_guarded_present_read"
+    field_guarded_present_read_source
+    [("fetchguarded", "guarded-present-read");
+     ("seed", "insert-unit")]
+
+let test_field_guarded_insert_present_read () =
+  check_field_guarded_prepared "field_guarded_insert_present_read"
+    field_guarded_insert_present_read_source
+    [("storeandfetchguarded", "guarded-insert-present-read");
+     ("fetch", "present-read")]
+
+let test_field_guarded_cli_check () =
+  let path = Filename.temp_file "field_guarded_cli" ".pas" in
+  Fun.protect ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ())) (fun () ->
+    let channel = open_out_bin path in
+    Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
+      output_string channel field_guarded_insert_present_read_source);
+    let map_source : F.map_source = {
+      claims_source = Cabol_pascard.Midnight_map_check.claims_source;
+      check_source = Cabol_pascard.Midnight_map_check.check_source } in
+    let composition_source : F.composition_source = {
+      claims_source = Cabol_pascard.Midnight_map_check.claims_composition_source;
+      check_source = Cabol_pascard.Midnight_map_check.check_composition_source } in
+    let fallback ~filename ~source =
+      match Cabol_pascard.Midnight_syntax.parse ~filename source with
+      | Ok program -> Cabol_pascard.Midnight_check.check program
+      | Error _ -> Error [] in
+    let status = F.run ~composition_source ~map_source ~check_source:fallback ["check"; path] in
+    assert_true (status = 0) "guarded Field CLI check must accept the composed source")
+
+let test_field_guarded_negative () =
+  let wrong_domain = replace_once field_guarded_insert_unit_source
+    "\"bboard:pk:\"" "\"bboard:xx:\"" in
+  assert_true (List.mem "PASCARD-C3-GUARD" (composition_codes wrong_domain))
+    "Field wrong domain separator refused";
+  let wrong_key = replace_once field_guarded_insert_unit_source
+    "require derivedKey = accountKey;" "require derivedKey = newCommitment;" in
+  assert_true (composition_codes wrong_key <> []) "Field guard against the value parameter refused";
+  let reversed = replace_once field_guarded_insert_unit_source
+    "params accountKey: Bytes32; newCommitment: Field;"
+    "params newCommitment: Field; accountKey: Bytes32;" in
+  assert_true (List.mem "PASCARD-C3-KEY" (composition_codes reversed))
+    "Field reversed key/value parameters refused on the guarded entry";
+  assert_true (List.mem "PASCARD-C3-ENTRY" (composition_codes field_guarded_two_guarded_source))
+    "Field double-guarded contract refused";
+  assert_true (composition_codes field_guarded_debit_source <> [])
+    "Field guarded debit adjustment refused";
+  let uint64_guarded_insert = replace_once private_accounting_source
+    "MidnightV1.debit(balances, accountKey, amount) with disclosure;"
+    "MidnightV1.insert(balances, accountKey, amount) with disclosure;" in
+  assert_true (List.mem "PASCARD-C3-ENTRY" (composition_codes uint64_guarded_insert))
+    "Uint64 guarded insert still refused"
+
 let uint64_standalone_source = {|program BalanceLedger;
 target MidnightZkirV1;
 ledger balances: Map<Bytes32, Uint64>;
@@ -1132,6 +1388,11 @@ let () =
   test_field_insert_present_read ();
   test_field_combined ();
   test_field_negative ();
+  test_field_guarded_insert_unit ();
+  test_field_guarded_present_read ();
+  test_field_guarded_insert_present_read ();
+  test_field_guarded_cli_check ();
+  test_field_guarded_negative ();
   test_reference_and_spans ();
   test_accounting_adjustments ();
   test_reversed_params_refused_and_read_span ();

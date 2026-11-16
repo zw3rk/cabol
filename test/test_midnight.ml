@@ -45684,6 +45684,9 @@ let test_midnight_map_insert_twice_abi_matches_golden _ =
 let test_midnight_map_data_insert_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "map_data_insert" "map_data_insert.cabol"
 
+let test_midnight_map_data_read_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "map_data_read" "map_data_read.cabol"
+
 let test_midnight_scalar_public_return_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "scalar_public_return"
     "scalar_public_return.cabol"
@@ -45731,6 +45734,7 @@ let midnight_exec_families =
        the Field identity widening for MAP-OF BYTESTRING TO DATA. *)
     "map_insert_twice";
     "map_data_insert";
+    "map_data_read";
   ]
 
 let midnight_exec_render name =
@@ -46614,7 +46618,13 @@ let test_midnight_standalone_map_insert_goldens_sync _ =
     ~bzkir_golden:"zkir.update_balance.bzkir.golden";
   check_sync ~family:"map_data_insert" ~circuit:"update_registry"
     ~zkir_golden:"zkir.update_registry.zkir.golden"
-    ~bzkir_golden:"zkir.update_registry.bzkir.golden"
+    ~bzkir_golden:"zkir.update_registry.bzkir.golden";
+  check_sync ~family:"map_data_read" ~circuit:"insert_and_read_registry"
+    ~zkir_golden:"zkir.insert_and_read_registry.zkir.golden"
+    ~bzkir_golden:"zkir.insert_and_read_registry.bzkir.golden";
+  check_sync ~family:"map_data_read" ~circuit:"read_registry"
+    ~zkir_golden:"zkir.read_registry.zkir.golden"
+    ~bzkir_golden:"zkir.read_registry.bzkir.golden"
 
 (* End-to-end CABOL -> Midnight IR -> Direct ZKIR v2/v3 + .bzkir
    for a 3-entry Map<Bytes<32>, Field> contract. Entry 1 is standalone
@@ -76936,6 +76946,8 @@ let suite =
          >:: test_midnight_map_insert_twice_abi_matches_golden;
          "map data insert ABI matches golden (Lane M2b)"
          >:: test_midnight_map_data_insert_abi_matches_golden;
+         "map data read ABI matches golden"
+         >:: test_midnight_map_data_read_abi_matches_golden;
          "scalar public return ABI matches golden"
          >:: test_midnight_scalar_public_return_abi_matches_golden;
          "field public return ABI matches golden"
