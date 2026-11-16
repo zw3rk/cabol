@@ -2240,24 +2240,57 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                   bool_const_term false
                     ~k:(fun fv -> C.TApp (C.TVar j, [ C.TVar fv ]))))))
   | LOr (left, right) ->
+      (* Term-level thunk like [LAnd]: the rest of the program is bound
+         once, not once per branch. [bool_const_term] is pure (a [TLet]
+         over a boolean literal), so discharging through the thunk is
+         evaluation-identical; only the continuation copy is saved. *)
       emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-          C.TIf (C.TVar lv,
-            emit_isolated (fun () -> bool_const_term true ~k),
-            emit_isolated (fun () ->
-                emit_expr ~path ~env ~txinfo ~own_policy right ~k)))
+          let j = H.fresh_var "lk_or_join" in
+          let result = H.fresh_var "lk_or_res" in
+          let join_body = emit_isolated (fun () -> k result) in
+          C.TLet (j, lam_nest [ result ] join_body,
+            C.TIf (C.TVar lv,
+              emit_isolated (fun () ->
+                  bool_const_term true ~k:(fun tv ->
+                      C.TApp (C.TVar j, [ C.TVar tv ]))),
+              emit_isolated (fun () ->
+                  emit_expr ~path ~env ~txinfo ~own_policy right
+                    ~k:(fun rv -> C.TApp (C.TVar j, [ C.TVar rv ]))))))
   | LNot operand ->
+      (* Term-level thunk like [LAnd]: both constant arms discharge
+         through one bound continuation instead of rebuilding it. *)
       emit_expr ~path ~env ~txinfo ~own_policy operand ~k:(fun ov ->
-          C.TIf (C.TVar ov,
-            emit_isolated (fun () -> bool_const_term false ~k),
-            emit_isolated (fun () -> bool_const_term true ~k)))
+          let j = H.fresh_var "lk_not_join" in
+          let result = H.fresh_var "lk_not_res" in
+          let join_body = emit_isolated (fun () -> k result) in
+          C.TLet (j, lam_nest [ result ] join_body,
+            C.TIf (C.TVar ov,
+              emit_isolated (fun () ->
+                  bool_const_term false ~k:(fun fv ->
+                      C.TApp (C.TVar j, [ C.TVar fv ]))),
+              emit_isolated (fun () ->
+                  bool_const_term true ~k:(fun tv ->
+                      C.TApp (C.TVar j, [ C.TVar tv ]))))))
   | LEqBool (left, right) ->
+      (* Term-level thunk like [LAnd]: three continuation copies (the
+         taken arm plus both constant arms) become three applications
+         of one bound continuation. *)
       emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           emit_expr ~path ~env ~txinfo ~own_policy right ~k:(fun rv ->
-              C.TIf (C.TVar lv,
-                emit_isolated (fun () -> k rv),
-                C.TIf (C.TVar rv,
-                  emit_isolated (fun () -> bool_const_term false ~k),
-                  emit_isolated (fun () -> bool_const_term true ~k)))))
+              let j = H.fresh_var "lk_eqb_join" in
+              let result = H.fresh_var "lk_eqb_res" in
+              let join_body = emit_isolated (fun () -> k result) in
+              C.TLet (j, lam_nest [ result ] join_body,
+                C.TIf (C.TVar lv,
+                  emit_isolated (fun () ->
+                      C.TApp (C.TVar j, [ C.TVar rv ])),
+                  C.TIf (C.TVar rv,
+                    emit_isolated (fun () ->
+                        bool_const_term false ~k:(fun fv ->
+                            C.TApp (C.TVar j, [ C.TVar fv ]))),
+                    emit_isolated (fun () ->
+                        bool_const_term true ~k:(fun tv ->
+                            C.TApp (C.TVar j, [ C.TVar tv ]))))))))
   | LNeBool (left, right) ->
       emit_expr ~path ~env ~txinfo ~own_policy
         (LNot (LEqBool (left, right)))
