@@ -1122,6 +1122,30 @@ let ws_last_match_chain ctx name =
   in
   scan_ws ctx.working_storage_entries [] None
 
+(** The exact-spelled WORKING-STORAGE declaration chain for [name]:
+    same walk as [ws_last_match_chain] but the item itself must carry
+    [name] byte-identically. Lane 69 r17 (review r15 B4): the read
+    emits [mk_var id] with the reference's own spelling, which binds
+    the SELECT TLet only when spelled exactly like the binder — so an
+    exact WS declaration is what the read actually denotes and must
+    win over a case-differing SELECT match. [None] when no WS item
+    carries [name] exactly. *)
+let ws_exact_match_chain ctx name =
+  let rec scan_ws entries path acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let path' = path @ [ desc ] in
+            let acc =
+              if String.equal desc.name name then Some path' else acc
+            in
+            scan_ws desc.subordinates path' acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  scan_ws ctx.working_storage_entries [] None
+
 (** The SELECT-bound scalar [id] names (a KEY-HASH, SCRIPT-HASH,
     ASSET-NAME, POLICY-ID, DATUM-HASH, DATA, UTXO-REFERENCE, ADDRESS
     or REFERENCE-INPUT binding): the AUTHORED spelling, so a
@@ -1181,12 +1205,29 @@ let resolve_bare_decl ctx id =
               with
               | Some result -> R_linkage result
               | None -> (
+                  (* Lane 69 r17 (review r15 B4): an exact-spelled
+                     reference to a declared WS name resolves to that
+                     declaration even when a SELECT binder carries the
+                     name in another case — the read emits [mk_var id]
+                     (see the [R_select] arm of the read), which can
+                     only bind the SELECT TLet on an exact spelling.
+                     A case-differing SELECT match with no exact WS
+                     declaration still resolves [R_select] (the
+                     reference denotes the binder and is refused as
+                     CBL-84); exact SELECT spellings keep today's
+                     [R_select] (the binder shadows WS, inner scope). *)
                   match select_binding ctx id with
-                  | Some name -> R_select name
-                  | None -> (
-                      match ws_last_match_chain ctx id with
+                  | Some name when String.equal name id -> R_select name
+                  | sel -> (
+                      match ws_exact_match_chain ctx id with
                       | Some chain -> R_ws chain
-                      | None -> R_unknown)))))
+                      | None -> (
+                          match sel with
+                          | Some name -> R_select name
+                          | None -> (
+                              match ws_last_match_chain ctx id with
+                              | Some chain -> R_ws chain
+                              | None -> R_unknown)))))))
 
 (** A table reference mark: the nearest OCCURS item and its repetition
     count — [None] for OCCURS DYNAMIC, a variable-length Data list

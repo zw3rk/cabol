@@ -955,32 +955,28 @@ let suite =
                 "SRC:35:40: error: [CBL-84] n is not declared; did you \
                  mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con integer 7)");
-         (* Lane 69 r16 (user decision 2026-11-11: names are
-            case-sensitive): each mixed/reverse row below reads through
-            one spelling while the SELECT binder in scope carries the
-            other, so the HEAD read (FUNCTION argument, CALL operand,
-            MOVE source/destination, GOBACK operand at the pinned span)
-            is a located CBL-84 naming the SELECT binder's spelling, at
-            default and -O1. Each refusal below was confirmed to sit on
-            a REFERENCE: the SELECT introduction itself (lane 69 r9
-            rule FIX-3, a binding site) is never refused, and no row
-            declares the same WS name twice (which would keep CBL-77).
-            The same-spelling row still binds the SELECT TLet and is
-            unchanged. MAIN (pre-lane-69) keeps compiling with the
-            native VALUE. *)
+         (* Lane 69 r17 (review r15 B4, correcting r16): each
+            mixed/reverse row below reads through one spelling while
+            the SELECT binder in scope carries the other — but the
+            read is spelled EXACTLY like the WORKING-STORAGE
+            declaration, so it resolves to that declaration (lane 80
+            r3: a differently cased read references the WS TLet, never
+            the SELECT binder) and compiles with the native VALUE on
+            both exes, at default and -O1. The r16 CBL-84 pins for
+            these ten rows were false refusals
+            ([resolve_bare_decl] consulted the SELECT binder
+            case-insensitively before WORKING-STORAGE); the six
+            [case-*] rows above stay refused (genuine case-only
+            REFERENCE mismatches, user decision 2026-11-11). The
+            same-spelling row still binds the SELECT TLet and is
+            unchanged. *)
          "sel-fn-mixed" >:: check_cell "sel-fn-mixed"
            ~source:src_sel_fn_mixed ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:15:48: error: [CBL-84] N is not declared; did you \
-                 mean n (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
            ~main:(Value "(program 1.1.0 (con data (List [I 7]");
          "sel-fn-rev" >:: check_cell "sel-fn-rev" ~source:src_sel_fn_rev
            ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:15:48: error: [CBL-84] n is not declared; did you \
-                 mean N (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
            ~main:(Value "(program 1.1.0 (con data (List [I 7]");
          "sel-fn-same" >:: check_cell "sel-fn-same"
            ~source:src_sel_fn_same ~datum:spend_datum
@@ -994,59 +990,35 @@ let suite =
                  #abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12]");
          "sel-call-fwd" >:: check_cell "sel-call-fwd"
            ~source:src_sel_call_fwd ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:37: error: [CBL-84] N is not declared; did you \
-                 mean n (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 1)")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "sel-call-rev" >:: check_cell "sel-call-rev"
            ~source:src_sel_call_rev ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:37: error: [CBL-84] n is not declared; did you \
-                 mean N (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 1)")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "sel-store-fwd" >:: check_cell "sel-store-fwd"
            ~source:src_sel_store_fwd ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:17: error: [CBL-84] N is not declared; did you \
-                 mean n (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
            ~main:(Value "(program 1.1.0 (con data (I 7)");
          "sel-store-rev" >:: check_cell "sel-store-rev"
            ~source:src_sel_store_rev ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:17: error: [CBL-84] n is not declared; did you \
-                 mean N (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
            ~main:(Value "(program 1.1.0 (con data (I 7)");
          "sel-group-fwd" >:: check_cell "sel-group-fwd"
            ~source:src_sel_group_fwd ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:17: error: [CBL-84] N is not declared; did you \
-                 mean n (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 1)")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "sel-group-rev" >:: check_cell "sel-group-rev"
            ~source:src_sel_group_rev ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:19:17: error: [CBL-84] n is not declared; did you \
-                 mean N (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 1)")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "sel-direct-fwd" >:: check_cell "sel-direct-fwd"
            ~source:src_sel_direct_fwd ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:15:29: error: [CBL-84] N is not declared; did you \
-                 mean n (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 7)")
            ~main:(Value "(program 1.1.0 (con integer 7)");
          "sel-direct-rev" >:: check_cell "sel-direct-rev"
            ~source:src_sel_direct_rev ~datum:spend_datum
-           ~head:
-             (Refuse
-                "SRC:15:29: error: [CBL-84] n is not declared; did you \
-                 mean N (declared at 4:8)? Names are case-sensitive.")
+           ~head:(Value "(program 1.1.0 (con integer 7)")
            ~main:(Value "(program 1.1.0 (con integer 7)");
          (* Lane 59 r6 (controller ruling G1): the SELECT
             REFERENCE-INPUT shadow. FEED is environment-installed, so

@@ -1303,6 +1303,107 @@ let twin83_cells =
             ~msg:(Printf.sprintf "%s: CBL-83 text and location" id)))
     cases
 
+(** Lane 69 r17 (review r15 B4): a SELECT binder with a
+    case-differing WORKING-STORAGE declaration — an exact-spelled read
+    denotes the WS TLet (lane 80 r3), never the SELECT binder. Two
+    builders, one per direction. *)
+let prog_sel_low ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       ON-CHAIN-IO SECTION.\n"
+  ^ "       REFERENCE-SCRIPT-CONTROL.\n"
+  ^ "       SELECT n ASSIGN TO KEY-HASH \"4142\".\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 N PIC 9(3) VALUE 7.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let prog_sel_up ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       ON-CHAIN-IO SECTION.\n"
+  ^ "       REFERENCE-SCRIPT-CONTROL.\n"
+  ^ "       SELECT N ASSIGN TO KEY-HASH \"4142\".\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 n PIC 9(3) VALUE 7.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+(** Lane 69 r17 (review r15 B4): an exact-spelled reference to a
+    declared name resolves to that declaration, even when another
+    binder kind in scope carries the name in another case. SELECT,
+    SEARCH VARYING, MATCHING and MAP-OF shapes compile on all four
+    routes (pasted/shared x default/budget-0); the r16 false refusal
+    of the SELECT shapes is gone. The SELECT shapes' values are
+    pinned by reg_ws_databind_flows; the binder shapes pin silent
+    compilation like the neighboring FIX-3 cells. (USING-clause and
+    SCRIPT-PARAMETERS probes: a case-differing cross-section pair
+    keeps CBL-77 / PARSE-044 by the decided declaration rules — no
+    CBL-84 path, so no cell here; see the r17 scratch probes.) *)
+let r17_b4_cells =
+  List.concat
+    [
+      custom_cells ~tag:"SELECT-EXACT-WS-FWD" ~build:prog_sel_low
+        ~key:"           COMPUTE L = N.\n" ~ref_needle:"COMPUTE L = N"
+        ~ref_offset:12 ~ref_name:"N" ~decl_name:"N" ~decl_at:"4:8"
+        ~decl_at_shared:"4:8" ~expect_pasted:(Compiled None)
+        ~expect_shared:(Compiled None) ();
+      custom_cells ~tag:"SELECT-EXACT-WS-REV" ~build:prog_sel_up
+        ~key:"           COMPUTE L = n.\n" ~ref_needle:"COMPUTE L = n"
+        ~ref_offset:12 ~ref_name:"n" ~decl_name:"n" ~decl_at:"4:8"
+        ~decl_at_shared:"4:8" ~expect_pasted:(Compiled None)
+        ~expect_shared:(Compiled None) ();
+      custom_cells ~tag:"SEARCH-EXACT-WS" ~build:prog_t2
+        ~key:
+          ("           SEARCH T2 VARYING ws-i\n"
+          ^ "           AT END CONTINUE\n"
+          ^ "           WHEN F(ws-i) = 7 CONTINUE\n"
+          ^ "           END-SEARCH.\n"
+          ^ "           COMPUTE L = WS-I.\n")
+        ~ref_needle:"COMPUTE L = WS-I" ~ref_offset:12 ~ref_name:"WS-I"
+        ~decl_name:"WS-I" ~decl_at:"10:11" ~decl_at_shared:"10:11"
+        ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
+      custom_cells ~tag:"MATCH-EXACT-WS"
+        ~build:(fun ~id ~main_body ~extra_paras ->
+          prog ~id ~main_body ~extra_paras ())
+        ~key:
+          ("           EVALUATE MATCHING RDM\n"
+          ^ "               WHEN CONSTR 0 (ws-x) COMPUTE L = ws-x\n"
+          ^ "               WHEN OTHER CONTINUE\n"
+          ^ "           END-EVALUATE.\n"
+          ^ "           COMPUTE L = WS-X.\n")
+        ~ref_needle:"COMPUTE L = WS-X" ~ref_offset:12 ~ref_name:"WS-X"
+        ~decl_name:"WS-X" ~decl_at:"9:11" ~decl_at_shared:"9:11"
+        ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
+      custom_cells ~tag:"MAP-EXACT-WS" ~build:prog_map
+        ~key:
+          ("           PERFORM VARYING ws-b, v IN M\n"
+          ^ "               MOVE ws-b TO WS-B\n"
+          ^ "           END-PERFORM.\n"
+          ^ "           MOVE WS-B TO WS-B.\n")
+        ~ref_needle:"MOVE WS-B TO" ~ref_offset:5 ~ref_name:"WS-B"
+        ~decl_name:"WS-B" ~decl_at:"10:11" ~decl_at_shared:"10:11"
+        ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
+    ]
+
 (** Lane 69 r16 (DEBT-NAMECASE-R15-CALL-NOTHING): a dynamic CALL
     target nothing declares — in any letter case, with or without a
     USING clause — is a located refusal at the CALL operand naming
@@ -4021,6 +4122,7 @@ let suite =
            [ r15_b2_nomain_default; r15_b2_nomain_bad ];
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
+           r17_b4_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
