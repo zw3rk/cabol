@@ -95,16 +95,19 @@ let assert_accept ~label program data =
        (String.escaped output))
     (result.Pluc.status = Pluc.Exited 0 && contains_sub ~sub:"(con unit ())" output)
 
-(* A locked Bool-mode miss returns False (fail-closed): non-zero pluc
-   exit, no unit, and no script error term. *)
-let assert_reject ~label program data =
+(* N9 (lane 91 r7): a locked `=` miss fires the script error term
+   (fail-closed; probed on the same `=` lowering in test_locked_equal).
+   A builtin fault never carries the error term. The older-route twin
+   keeps its verdict-level pin (cast transparency, both sides). *)
+let assert_check ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
   assert_bool
-    (Printf.sprintf "%s: expected rejection, output %s" label
+    (Printf.sprintf "%s: expected the script error term, output %s" label
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
-    && not (contains_sub ~sub:"(con unit ())" output))
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
 
 let header =
   {|:- module(copy_probe, [go/1]).
@@ -149,12 +152,12 @@ let test_accept_o1 _ =
     hello_ctx
 
 let test_reject_default _ =
-  assert_reject ~label:"locked wired cast wrong message rejects default"
+  assert_check ~label:"locked wired cast wrong message rejects default"
     (compile_locked ~label:"default" locked_source)
     goodbye_ctx
 
 let test_reject_o1 _ =
-  assert_reject ~label:"locked wired cast wrong message rejects O1"
+  assert_check ~label:"locked wired cast wrong message rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     goodbye_ctx

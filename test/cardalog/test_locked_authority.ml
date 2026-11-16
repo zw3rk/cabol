@@ -18,7 +18,9 @@
     `input_authority_spent/3` call; a twin on the enrolled FC04 port
     (older residual route, minting) with identical verdicts; check-time
     refusals (E3009 unbound, E3010 mistyped, E3017 arity, E3011 bad hex)
-    and the lower-time atom refusal (E3103, as in G5). *)
+    and the lower-time atom refusal (E3103, as in G5). Every locked
+    reject carries its kind pin (N9: count misses fire the script error
+    term, the malformed walk faults). *)
 
 open OUnit2
 
@@ -107,19 +109,23 @@ let assert_accept ~label program data =
        (String.escaped output))
     (result.Pluc.status = Pluc.Exited 0 && contains_sub ~sub:"(con unit ())" output)
 
-(* A locked Bool-mode miss returns False (fail-closed): non-zero pluc
-   exit, no unit, and no script error term. *)
-let assert_reject ~label program data =
+(* N9 (lane 91 r7): a count≠1 miss fires the script error term
+   (fail-closed; probed: missing/wrong/double all evaluate the error
+   term, exit 6). A builtin fault never carries the error term. *)
+let assert_check ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
   assert_bool
-    (Printf.sprintf "%s: expected rejection, output %s" label
+    (Printf.sprintf "%s: expected the script error term, output %s" label
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
-    && not (contains_sub ~sub:"(con unit ())" output))
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
 
 (* A malformed-input fault: the walk's unConstrData raises a builtin
-   fault (fail-closed), never a script error term. *)
+   fault (fail-closed), never a script error term. The fault marker is
+   positive: pluc names the failing builtin (`Type mismatch:`) or the
+   evaluation failure (`Evaluation error:`) without the error term. *)
 let assert_fault ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
@@ -128,7 +134,9 @@ let assert_fault ~label program data =
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && not (contains_sub ~sub:"(con unit ())" output)
-    && not (contains_sub ~sub:"Encountered error term" output))
+    && not (contains_sub ~sub:"Encountered error term" output)
+    && (contains_sub ~sub:"Type mismatch:" output
+       || contains_sub ~sub:"Evaluation error:" output))
 
 let locked_source =
   Printf.sprintf
@@ -190,45 +198,45 @@ let test_locked_direct_accept_o1 _ =
     (ctx_with_inputs [ (authority_txid, 0) ])
 
 let test_locked_missing_default _ =
-  assert_reject ~label:"locked missing authority rejects default"
+  assert_check ~label:"locked missing authority rejects default"
     (compile_locked ~label:"default" locked_source)
     missing_ctx
 
 let test_locked_missing_o1 _ =
-  assert_reject ~label:"locked missing authority rejects O1"
+  assert_check ~label:"locked missing authority rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     missing_ctx
 
 let test_locked_wrong_txid_default _ =
-  assert_reject ~label:"locked wrong txid rejects default"
+  assert_check ~label:"locked wrong txid rejects default"
     (compile_locked ~label:"default" locked_source)
     wrong_txid_ctx
 
 let test_locked_wrong_txid_o1 _ =
-  assert_reject ~label:"locked wrong txid rejects O1"
+  assert_check ~label:"locked wrong txid rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     wrong_txid_ctx
 
 let test_locked_wrong_index_default _ =
-  assert_reject ~label:"locked wrong index rejects default"
+  assert_check ~label:"locked wrong index rejects default"
     (compile_locked ~label:"default" locked_source)
     wrong_index_ctx
 
 let test_locked_wrong_index_o1 _ =
-  assert_reject ~label:"locked wrong index rejects O1"
+  assert_check ~label:"locked wrong index rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     wrong_index_ctx
 
 let test_locked_double_default _ =
-  assert_reject ~label:"locked double spend rejects default"
+  assert_check ~label:"locked double spend rejects default"
     (compile_locked ~label:"default" locked_source)
     double_ctx
 
 let test_locked_double_o1 _ =
-  assert_reject ~label:"locked double spend rejects O1"
+  assert_check ~label:"locked double spend rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     double_ctx

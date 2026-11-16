@@ -14,7 +14,8 @@
     verdicts; check-time refusals (E3010 field conflict, wrong-arity
     head). The full claim leg (sha256 over the redeemer preimage)
     needs G9b and lands there; the refund leg (seller + deadline)
-    lands with the FC06 dispatch rewrite. *)
+    lands with the FC06 dispatch rewrite. Every locked reject carries
+    its kind pin (N9: the script error term). *)
 
 open OUnit2
 
@@ -125,6 +126,19 @@ let assert_reject ~label program data =
     (result.Pluc.status <> Pluc.Exited 0
     && not (contains_sub ~sub:"(con unit ())" output))
 
+(* N9 (lane 91 r7): a named check fires the script error term (the
+   fail-closed miss mechanism on the locked route, probed per cell);
+   a builtin fault never carries the error term. *)
+let assert_check ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
+
 let locked_source =
   {|:- module(htlc_probe, [go/1]).
 :- use_module(cardano_plutus_v3).
@@ -160,34 +174,34 @@ let test_locked_accept_o1 _ =
     good_ctx
 
 let test_locked_reject_unsigned_default _ =
-  assert_reject ~label:"locked htlc buyer-unsigned rejects default"
+  assert_check ~label:"locked htlc buyer-unsigned rejects default"
     (compile_locked ~label:"default" locked_source)
     unsigned_ctx
 
 let test_locked_reject_unsigned_o1 _ =
-  assert_reject ~label:"locked htlc buyer-unsigned rejects O1"
+  assert_check ~label:"locked htlc buyer-unsigned rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     unsigned_ctx
 
 let test_locked_reject_wrong_tag_default _ =
-  assert_reject ~label:"locked htlc wrong-tag datum rejects default"
+  assert_check ~label:"locked htlc wrong-tag datum rejects default"
     (compile_locked ~label:"default" locked_source)
     wrong_tag_ctx
 
 let test_locked_reject_wrong_tag_o1 _ =
-  assert_reject ~label:"locked htlc wrong-tag datum rejects O1"
+  assert_check ~label:"locked htlc wrong-tag datum rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     wrong_tag_ctx
 
 let test_locked_reject_short_default _ =
-  assert_reject ~label:"locked htlc short datum rejects default"
+  assert_check ~label:"locked htlc short datum rejects default"
     (compile_locked ~label:"default" locked_source)
     short_ctx
 
 let test_locked_reject_short_o1 _ =
-  assert_reject ~label:"locked htlc short datum rejects O1"
+  assert_check ~label:"locked htlc short datum rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     short_ctx

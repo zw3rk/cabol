@@ -379,6 +379,18 @@ let test_ledger _ =
     (with_reference (integer 42) good);
   assert_fault ~label:"integer reference default (D2)" program
     (with_reference (integer 42) good);
+  (* N9 (lane 91 r7): D2 drops the reference unwrap probe at the
+     default level, so a non-Constr reference (integer) or a field-less
+     one (short) faults in the unwrapping builtin there. A Constr with
+     fields still unwraps: the tag probe (wrong tag) and the field-kind
+     probe (wrong field) survive at default and fire the script error
+     term, as at O1. *)
+  assert_fault ~label:"short reference default (D2)" program
+    (with_reference short good);
+  assert_check ~label:"wrong reference tag default (tag probe survives D2)" program
+    (with_reference (constr 1 [ bytes "tx"; integer 0 ]) good);
+  assert_check ~label:"wrong reference field default (field probe survives D2)" program
+    (with_reference (constr 0 [ integer 42; integer 0 ]) good);
   assert_check ~label:"short reference O1" program_o1 (with_reference short good);
   assert_check ~label:"wrong reference tag O1" program_o1
     (with_reference (constr 1 [ bytes "tx"; integer 0 ]) good);

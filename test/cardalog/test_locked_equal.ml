@@ -17,7 +17,8 @@
     pre-rewrite FC02 port (inlined below, byte-identical) as the
     bytes/mixed older-route twin and the enrolled FC06 dispatch
     (claim leg held good, tag varied) as the integer twin, all with
-    identical verdicts;
+    identical verdicts; every locked reject carries its kind pin (N9:
+    `=` misses fire the script error term, the Constr unwrap faults);
     E3009/E3010/E3103/CLOG-LC2-E-PARSE refusals. *)
 
 open OUnit2
@@ -105,20 +106,25 @@ let assert_accept ~label program data =
        (String.escaped output))
     (result.Pluc.status = Pluc.Exited 0 && contains_sub ~sub:"(con unit ())" output)
 
-(* A locked Bool-mode miss returns False (fail-closed): non-zero pluc
-   exit, no unit, and no script error term. *)
-let assert_reject ~label program data =
+(* N9 (lane 91 r7): an `=` miss fires the script error term
+   (fail-closed; probed: bytes/bind/mixed/int misses all evaluate the
+   error term, exit 6). A builtin fault never carries the error term.
+   The older-route twins keep verdict-level pins. *)
+let assert_check ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
   assert_bool
-    (Printf.sprintf "%s: expected rejection, output %s" label
+    (Printf.sprintf "%s: expected the script error term, output %s" label
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
-    && not (contains_sub ~sub:"(con unit ())" output))
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
 
 (* A builtin fault (unBData on a Constr redeemer): non-zero exit, no
    unit, and no script error term — the same fault the older route
-   raises on the same input (G1: straight unBData, no kind probe). *)
+   raises on the same input (G1: straight unBData, no kind probe).
+   The fault marker is positive: pluc names the failing builtin
+   (`Type mismatch:`) or the evaluation failure (`Evaluation error:`). *)
 let assert_fault ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
@@ -127,7 +133,9 @@ let assert_fault ~label program data =
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && not (contains_sub ~sub:"(con unit ())" output)
-    && not (contains_sub ~sub:"Encountered error term" output))
+    && not (contains_sub ~sub:"Encountered error term" output)
+    && (contains_sub ~sub:"Type mismatch:" output
+       || contains_sub ~sub:"Evaluation error:" output))
 
 let header =
   {|:- module(equal_probe, [go/1]).
@@ -192,12 +200,12 @@ let test_bytes_accept_o1 _ =
     hello_ctx
 
 let test_bytes_reject_default _ =
-  assert_reject ~label:"locked bytes test wrong message rejects default"
+  assert_check ~label:"locked bytes test wrong message rejects default"
     (compile_locked ~label:"default" locked_bytes_source)
     goodbye_ctx
 
 let test_bytes_reject_o1 _ =
-  assert_reject ~label:"locked bytes test wrong message rejects O1"
+  assert_check ~label:"locked bytes test wrong message rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_bytes_source)
     goodbye_ctx
@@ -214,12 +222,12 @@ let test_bind_accept_o1 _ =
     hello_ctx
 
 let test_bind_reject_default _ =
-  assert_reject ~label:"locked bytes bind wrong message rejects default"
+  assert_check ~label:"locked bytes bind wrong message rejects default"
     (compile_locked ~label:"default" locked_bind_source)
     goodbye_ctx
 
 let test_bind_reject_o1 _ =
-  assert_reject ~label:"locked bytes bind wrong message rejects O1"
+  assert_check ~label:"locked bytes bind wrong message rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_bind_source)
     goodbye_ctx
@@ -236,12 +244,12 @@ let test_mixed_accept_o1 _ =
     hello_ctx
 
 let test_mixed_reject_default _ =
-  assert_reject ~label:"locked mixed Data/bytes mismatch rejects default"
+  assert_check ~label:"locked mixed Data/bytes mismatch rejects default"
     (compile_locked ~label:"default" locked_mixed_source)
     goodbye_ctx
 
 let test_mixed_reject_o1 _ =
-  assert_reject ~label:"locked mixed Data/bytes mismatch rejects O1"
+  assert_check ~label:"locked mixed Data/bytes mismatch rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_mixed_source)
     goodbye_ctx
@@ -269,12 +277,12 @@ let test_int_accept_o1 _ =
     tag0_ctx
 
 let test_int_reject_default _ =
-  assert_reject ~label:"locked int tag mismatch rejects default"
+  assert_check ~label:"locked int tag mismatch rejects default"
     (compile_locked ~label:"default" locked_int_source)
     tag1_ctx
 
 let test_int_reject_o1 _ =
-  assert_reject ~label:"locked int tag mismatch rejects O1"
+  assert_check ~label:"locked int tag mismatch rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_int_source)
     tag1_ctx

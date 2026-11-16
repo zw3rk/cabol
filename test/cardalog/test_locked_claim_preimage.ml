@@ -18,7 +18,8 @@
     Cells: locked accept/reject at default and -O1 through the pinned
     pluc binary; a twin on the enrolled FC06 dispatch (same claim-leg
     rows over the same contexts) with identical verdicts. No library
-    change, so the fingerprint stands. *)
+    change, so the fingerprint stands. Every locked reject carries its
+    kind pin (N9: the script error term). *)
 
 open OUnit2
 
@@ -144,6 +145,19 @@ let assert_reject ~label program data =
     (result.Pluc.status <> Pluc.Exited 0
     && not (contains_sub ~sub:"(con unit ())" output))
 
+(* N9 (lane 91 r7): a named check fires the script error term (the
+   fail-closed miss mechanism on the locked route, probed per cell);
+   a builtin fault never carries the error term. *)
+let assert_check ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
+
 let locked_source =
   {|:- module(htlc_claim_probe, [go/1]).
 :- use_module(cardano_plutus_v3).
@@ -185,78 +199,78 @@ let test_locked_accept_o1 _ =
     (locked_ctx b_good claim_ok_red)
 
 let test_locked_reject_bad_preimage_default _ =
-  assert_reject ~label:"locked claim wrong-preimage rejects default"
+  assert_check ~label:"locked claim wrong-preimage rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_good claim_bad_red)
 
 let test_locked_reject_bad_preimage_o1 _ =
-  assert_reject ~label:"locked claim wrong-preimage rejects O1"
+  assert_check ~label:"locked claim wrong-preimage rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_good claim_bad_red)
 
 let test_locked_reject_unsigned_default _ =
-  assert_reject ~label:"locked claim buyer-unsigned rejects default"
+  assert_check ~label:"locked claim buyer-unsigned rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_unsigned claim_ok_red)
 
 let test_locked_reject_unsigned_o1 _ =
-  assert_reject ~label:"locked claim buyer-unsigned rejects O1"
+  assert_check ~label:"locked claim buyer-unsigned rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_unsigned claim_ok_red)
 
 let test_locked_reject_refund_tag_default _ =
-  assert_reject ~label:"locked claim refund-tag redeemer rejects default"
+  assert_check ~label:"locked claim refund-tag redeemer rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_good refund_red)
 
 let test_locked_reject_refund_tag_o1 _ =
-  assert_reject ~label:"locked claim refund-tag redeemer rejects O1"
+  assert_check ~label:"locked claim refund-tag redeemer rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_good refund_red)
 
 let test_locked_reject_extra_red_default _ =
-  assert_reject ~label:"locked claim over-long redeemer rejects default"
+  assert_check ~label:"locked claim over-long redeemer rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_good claim_extra_red)
 
 let test_locked_reject_extra_red_o1 _ =
-  assert_reject ~label:"locked claim over-long redeemer rejects O1"
+  assert_check ~label:"locked claim over-long redeemer rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_good claim_extra_red)
 
 let test_locked_reject_short_red_default _ =
-  assert_reject ~label:"locked claim short redeemer rejects default"
+  assert_check ~label:"locked claim short redeemer rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_good short_red)
 
 let test_locked_reject_short_red_o1 _ =
-  assert_reject ~label:"locked claim short redeemer rejects O1"
+  assert_check ~label:"locked claim short redeemer rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_good short_red)
 
 let test_locked_reject_wrong_tag_default _ =
-  assert_reject ~label:"locked claim wrong-tag datum rejects default"
+  assert_check ~label:"locked claim wrong-tag datum rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_wrong_tag claim_ok_red)
 
 let test_locked_reject_wrong_tag_o1 _ =
-  assert_reject ~label:"locked claim wrong-tag datum rejects O1"
+  assert_check ~label:"locked claim wrong-tag datum rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_wrong_tag claim_ok_red)
 
 let test_locked_reject_short_datum_default _ =
-  assert_reject ~label:"locked claim short datum rejects default"
+  assert_check ~label:"locked claim short datum rejects default"
     (compile_locked ~label:"default" locked_source)
     (locked_ctx b_short claim_ok_red)
 
 let test_locked_reject_short_datum_o1 _ =
-  assert_reject ~label:"locked claim short datum rejects O1"
+  assert_check ~label:"locked claim short datum rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     (locked_ctx b_short claim_ok_red)

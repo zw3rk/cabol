@@ -10,9 +10,10 @@
     pluc binary; a twin on the older typed route (GEN-6 sha256+signer
     shape) with identical verdicts; check-time refusals (E3009 unbound,
     E3010 mistyped, E3017 arity) and the lower-time atom refusal
-    (E3103). The locked mismatch returns boolean False (the locked Bool
-    convention); the older twin rejects with its named script error —
-    verdicts identical, mechanisms documented. *)
+    (E3103). The locked mismatch fires the script error term (N9, probed:
+    `Evaluation error: Encountered error term`, exit 6); the older twin
+    rejects with its named script error — verdicts identical, mechanisms
+    documented. *)
 
 open OUnit2
 
@@ -87,16 +88,18 @@ let assert_accept ~label program data =
        (String.escaped output))
     (result.Pluc.status = Pluc.Exited 0 && contains_sub ~sub:"(con unit ())" output)
 
-(* A locked Bool-mode miss returns False (fail-closed): non-zero pluc
-   exit, no unit, and no script error term. *)
-let assert_reject ~label program data =
+(* N9 (lane 91 r7): a locked miss fires the script error term
+   (fail-closed; probed: wrong preimage evaluates the error term, exit 6).
+   A builtin fault never carries the error term. *)
+let assert_check ~label program data =
   let result = pluc_run ~label program data in
   let output = pluc_blob result in
   assert_bool
-    (Printf.sprintf "%s: expected rejection, output %s" label
+    (Printf.sprintf "%s: expected the script error term, output %s" label
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
-    && not (contains_sub ~sub:"(con unit ())" output))
+    && contains_sub ~sub:"Encountered error term" output
+    && not (contains_sub ~sub:"Type mismatch:" output))
 
 let preimage = "lane91-g5-probe"
 
@@ -141,12 +144,12 @@ let test_locked_accept_o1 _ =
     good_ctx
 
 let test_locked_reject_default _ =
-  assert_reject ~label:"locked sha256 wrong preimage rejects default"
+  assert_check ~label:"locked sha256 wrong preimage rejects default"
     (compile_locked ~label:"default" locked_source)
     bad_ctx
 
 let test_locked_reject_o1 _ =
-  assert_reject ~label:"locked sha256 wrong preimage rejects O1"
+  assert_check ~label:"locked sha256 wrong preimage rejects O1"
     (compile_locked ~level:(Some Cabol_common.Optimization_level.O1) ~label:"o1"
        locked_source)
     bad_ctx
@@ -220,9 +223,15 @@ let test_twin_accept _ =
     (E.is_unit_success (E.evaluate_validator_with_data arts (twin_ctx ~preimage)))
 
 let test_twin_reject _ =
+  (* N9: the twin's documented kind is its named script error; on the
+     reference evaluator that is the error term. *)
   let arts = compile_older ~label:"twin" twin_source in
-  assert_bool "older twin sha256 wrong preimage rejects"
-    (E.is_failure (E.evaluate_validator_with_data arts (twin_ctx ~preimage:"wrong-guess")))
+  match E.evaluate_validator_with_data arts (twin_ctx ~preimage:"wrong-guess") with
+  | E.Failure "error term" -> ()
+  | outcome ->
+      assert_failure
+        (Printf.sprintf "older twin sha256 wrong preimage: want named script error, got %s"
+           (E.string_of_outcome outcome))
 
 (** {1 Check-time and lower-time refusals} *)
 
