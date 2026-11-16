@@ -1790,6 +1790,30 @@ f6-b2-takeless-data-recv); the `[CBL-86]` backstop stays only for
 live-arm disagreements no sweep shape reaches. Regression:
 test/reg_CBL86_on_size_error.ml (60 tests).
 
+Note 2026-11-17 (lane 86 r9, lane-69 review r15 NEW-ITEM, closed):
+the default (pasted) route lost writes made in a PERFORMed paragraph
+that precede a post-test (TEST AFTER) loop or an EXIT PERFORM CYCLE
+— the caller rest fell back outside the loop's accumulator scope
+(`m1-postuntil-dead` gave 0 for 2, `m1-postvary-dead` 0 for 2,
+`n2-in-post-until` 0 for 1, `m2-times-cycle` 2 for 1; pre-existing
+on main, no lane involvement). Three splice walls in
+`src/cps/transform_perform.ml` are now descended under the loop's
+own push decision (two-self body joins over the post-test checks;
+kernel tails that are nested loop applications, with enclosing-self
+awareness so outer recursions are never force-wrapped;
+transfer-tailed branches absorbed instead of wrapped past the jump,
+which ran on unwind with stale binders); gate-false paths are
+byte-identical. The shared route crashed unlocated (`[BE-CPS-WF]
+Free variable: I`) for an undeclared VARYING counter no caller
+writes: a call site that binds no parameter now keeps the pasted
+expansion instead of building a call around a free variable.
+Default == shared == COBOL on all four shapes and a 41-probe
+matrix (writes before/inside/after TEST AFTER UNTIL, TEST AFTER
+VARYING, n TIMES, inline/out-of-line PERFORM, EXIT PERFORM, EXIT
+PERFORM CYCLE, nested; dead and live IF arms; 1 and many
+iterations; default/b0/-O1/-O0). Regression:
+test/reg_CBL86b_pasted_loop_writes.ml (45 cells).
+
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
 Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked
