@@ -401,8 +401,9 @@ let test_fc06_dispatch_vectors _ =
 
 (** FAM-2 (r7 B6): the split FC06 claim enrolls the validated buyer
     key (no free atom), so it compiles on the public route. Claim-leg
-    verdicts live on the combined dispatch — see the B1 twin matrix
-    and the portfolio FC06 test. *)
+    verdicts are pinned here on the forward route with the 28-byte
+    buyer key as signatory (R2-B3 restores the five BASE assertions;
+    phase-8 rule 4: no behavioural assertion dropped). *)
 let test_fc06_claim_compiles _ =
   let source = read_file fc06_claim_path in
   let out = Cabol_cardalog.Surface.compile ~name:fc06_claim_path source in
@@ -417,7 +418,35 @@ let test_fc06_claim_compiles _ =
                    out.Compile.diagnostics)))
   in
   assert_bool "claim UPLC enrolls the validated buyer key"
-    (contains arts.uplc_text "#82fdbc92")
+    (contains arts.uplc_text "#82fdbc92");
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  let b v = U.B v in
+  assert_bool "claim + preimage and buyer"
+    (eval
+       (fc06_context ~redeemer:(b fc06_preimage) ~signatories:[ fc06_buyer ]
+          ~lower:0));
+  assert_bool "claim -wrong preimage"
+    (not
+       (eval
+          (fc06_context ~redeemer:(b (Bytes.of_string "guess"))
+             ~signatories:[ fc06_buyer ] ~lower:0)));
+  assert_bool "claim -empty preimage"
+    (not
+       (eval
+          (fc06_context ~redeemer:(b Bytes.empty) ~signatories:[ fc06_buyer ]
+             ~lower:0)));
+  assert_bool "claim -buyer absent"
+    (not
+       (eval
+          (fc06_context ~redeemer:(b fc06_preimage)
+             ~signatories:[ frozen_cust ] ~lower:0)));
+  (* Supplying the digest itself must not open the lock: the residual
+     hashes the redeemer rather than comparing it. *)
+  assert_bool "claim -digest as preimage"
+    (not
+       (eval
+          (fc06_context ~redeemer:(b fc06_hashlock) ~signatories:[ fc06_buyer ]
+             ~lower:0)))
 
 (** The split FC06 refund is a locked module enrolling the frozen seller
     key with the 2000 deadline from the original. *)
