@@ -941,17 +941,18 @@ and classify_key_fields fields =
    (flag, width, value) and fails on negatives. The sign branch lets
    nest inside the taken side only (the walk-idiom [if_]: the dead
    side's prims never evaluate). The encoding is injective on all
-   integers, hence equal heads have equal blobs. Anything else
-   (multi-field and Data heads, unbound per-path keys) goes via
-   [serialiseData] of the legacy Constr key (canonical CBOR, injective
-   on Data). Blobs order by [lessThanByteString] and match by
-   [equalsByteString]; sorting groups equal heads adjacently. Sort and
-   dedup touch runtime elements only, so key material is built once per
-   derivation at the cons and never duplicated into a loop. Collect
-   conses with no membership test; the finalizer merge-sorts and
-   counts/sums distinct adjacent runs. The pairwise scan cannot fit
-   256 derivations in budget (per-step floor), hence the sort. *)
-and blob_of_single scope span loc rep raw k =
+   integers, hence equal heads have equal blobs. Multi-scalar heads
+   concatenate the per-field blobs with 4-byte big-endian length
+   prefixes (injective, total, no serialiseData). Data heads and
+   unbound per-path keys go via [serialiseData] of the legacy Constr
+   key (canonical CBOR, injective on Data). Blobs order by
+   [lessThanByteString] and match by [equalsByteString]; sorting groups
+   equal heads adjacently. Key material is built once per derivation
+   at the cons (the sorted result is bound once and shared by the
+   null/head/tail uses); the finalizer merge-sorts and counts/sums
+   distinct adjacent runs. The pairwise scan cannot fit 256
+   derivations in budget (per-step floor), hence the sort. *)
+and bytes_of_single scope span loc rep raw k =
   let i2b magnitude k' =
     with_prim scope span C.PIntegerToByteString
       [ Builder.bool span true; Builder.integer span Z.zero; magnitude ]
@@ -961,22 +962,56 @@ and blob_of_single scope span loc rep raw k =
     i2b magnitude (fun bs ->
         with_prim scope span C.PConsByteString
           [ Builder.integer span sign_byte; bs ]
-          (fun tagged -> with_prim scope span C.PBData [ tagged ] k'))
+          k')
   in
   match rep with
-  | RBytes -> with_prim scope span C.PBData [ raw ] k
+  | RBytes -> k raw
   | RInt ->
       with_prim scope span C.PLt
         [ raw; Builder.integer span Z.zero ]
         (fun is_neg ->
-          let* neg_blob =
+          let* neg_bytes =
             with_prim scope span C.PSub
               [ Builder.integer span Z.zero; raw ]
               (fun mag -> tagged (Z.of_int 255) mag (fun b -> Ok b))
           in
-          let* pos_blob = tagged Z.zero raw (fun b -> Ok b) in
-          k (Builder.if_ span is_neg neg_blob pos_blob))
+          let* pos_bytes = tagged Z.zero raw (fun b -> Ok b) in
+          k (Builder.if_ span is_neg neg_bytes pos_bytes))
   | RData -> lower_error loc "cannot lower: Data head has no blob order"
+
+and blob_of_single scope span loc rep raw k =
+  bytes_of_single scope span loc rep raw (fun bs ->
+      with_prim scope span C.PBData [ bs ] k)
+
+(* Blob of a multi-scalar head: length-prefixed concatenation of the
+   per-field byte blobs (4-byte big-endian lengths). Injective:
+   distinct field tuples differ in some field, whose length-prefixed
+   encoding differs at a determinate offset; lengths are total
+   (non-negative by construction, 4 bytes cover any UPLC value).
+   No [serialiseData], so the reference evaluator runs it too, and
+   far cheaper than CBOR-encoding the legacy Constr key. *)
+and blob_of_fields scope span loc fields k =
+  let zero = Builder.integer span Z.zero in
+  let* empty =
+    with_prim scope span C.PIntegerToByteString
+      [ Builder.bool span true; zero; zero ]
+      (fun bs -> Ok bs)
+  in
+  let rec loop acc = function
+    | [] -> with_prim scope span C.PBData [ acc ] k
+    | (rep, raw) :: rest ->
+        bytes_of_single scope span loc rep raw (fun fb ->
+            with_prim scope span C.PLengthOfByteString [ fb ] (fun len ->
+                with_prim scope span C.PIntegerToByteString
+                  [ Builder.bool span true; Builder.integer span (Z.of_int 4); len ]
+                  (fun lb ->
+                    with_prim scope span C.PAppendByteString [ lb; fb ]
+                      (fun prefixed ->
+                        with_prim scope span C.PAppendByteString
+                          [ acc; prefixed ]
+                          (fun acc' -> loop acc' rest)))))
+  in
+  loop empty fields
 
 (* Blob of an empty head tuple: every derivation shares one head, so
    one constant blob. [integerToByteString] of zero at minimal width
@@ -992,28 +1027,6 @@ and blob_of_const scope span k =
 and blob_of_data scope span data k =
   with_prim scope span C.PSerialiseData [ data ] (fun serialised ->
       with_prim scope span C.PBData [ serialised ] k)
-
-(* Constr(0, [a; b]) pair element and its inverse, for threading two
-   lists through single-argument fixpoints. *)
-and pair_data scope span a b k =
-  with_prim scope span C.PListData [ a ] (fun la ->
-      with_prim scope span C.PListData [ b ] (fun lb ->
-          with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
-              with_prim scope span C.PMkCons [ lb; nil ] (fun bl ->
-                  with_prim scope span C.PMkCons [ la; bl ] (fun al ->
-                      with_prim scope span C.PConstrData
-                        [ Builder.integer span Z.zero; al ]
-                        k)))))
-
-and unpair_data scope span pair k =
-  with_prim scope span C.PUnConstrData [ pair ] (fun pr ->
-      with_prim scope span C.PSndPair [ pr ] (fun fields ->
-          with_prim scope span C.PHeadList [ fields ] (fun la ->
-              with_prim scope span C.PTailList [ fields ] (fun rest ->
-                  with_prim scope span C.PHeadList [ rest ] (fun lb ->
-                      with_prim scope span C.PUnListData [ la ] (fun a ->
-                          with_prim scope span C.PUnListData [ lb ]
-                            (fun b -> k a b)))))))
 
 (* Split one Constr sum element ([blob; value] fields under
    [sum_key_tag]) into its blob head and integer value. *)
@@ -1039,35 +1052,56 @@ and eq_blob scope span hm1 hm2 =
           with_prim scope span C.PEqualsByteString [ b1; b2 ] (fun same ->
               Ok same)))
 
-(* Split a Data list into alternating halves, denoting both. The
-   recursion alternates by construction, so the body holds one null
-   test and binds head and tail for the nonempty branch only (the
-   walk-loop shape, which the backend keeps in the taken branch): a
-   singleton splits to itself and nil. *)
+(* Split a Data list into alternating halves, delivered to a
+   two-argument continuation. The join continuation is a term-level
+   function (no Data pairing round-trip through Constr/ListData):
+   the fix takes the list and the continuation, threading a fresh
+   join per node that captures the head. The recursion alternates by
+   construction, so the body holds one null test and binds head and
+   tail for the nonempty branch only (the walk-loop shape, which the
+   backend keeps in the taken branch): a singleton splits to itself
+   and nil. *)
 and split_seen scope span l k =
   let* nil = mk_nil_data scope span in
   let split = fresh scope "split" in
-  let (self, rest) = (fresh scope "split_self", fresh scope "split_rest") in
-  let* empty = pair_data scope span nil nil (fun p -> Ok p) in
+  let (self, rest, kk) =
+    (fresh scope "split_self", fresh scope "split_rest", fresh scope "split_k")
+  in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
               with_prim scope span C.PTailList [ Builder.var span rest ]
                 (fun t ->
-                  unpair_data scope span
-                    (Builder.app span (C.TVar self) [ t ])
-                    (fun a b ->
-                      with_prim scope span C.PMkCons [ h; b ] (fun hb ->
-                          pair_data scope span hb a (fun p -> Ok p)))))
+                  let a = fresh scope "split_a" in
+                  let b = fresh scope "split_b" in
+                  let* join_body =
+                    with_prim scope span C.PMkCons
+                      [ h; Builder.var span b ]
+                      (fun hb ->
+                        Ok
+                          (Builder.app span (C.TVar kk)
+                             [ hb; Builder.var span a ]))
+                  in
+                  let join = lambda a (lambda b join_body) in
+                  Ok
+                    (Builder.app span (C.TVar self)
+                       [ t; join ])))
         in
-        Ok (Builder.if_ span is_null empty nonempty))
+        Ok
+          (Builder.if_ span is_null
+             (Builder.app span (C.TVar kk)
+                [ nil; nil ])
+             nonempty))
   in
-  unpair_data scope span
+  let a0 = fresh scope "split_a" in
+  let b0 = fresh scope "split_b" in
+  let* top_body = k (Builder.var span a0) (Builder.var span b0) in
+  Ok
     (Builder.let_ span split
-       (fix_app span (lambda self (lambda rest body)))
-       (Builder.app span (Builder.var span split) [ l ]))
-    k
+       (fix_app span (lambda self (lambda rest (lambda kk body))))
+       (Builder.app span (Builder.var span split)
+          [ l; lambda a0 (lambda b0 top_body) ]))
 
 (* Merge two blob-ordered Data lists, denoting the merged list.
    [key_of] extracts the compared blob of one element. *)
@@ -1129,25 +1163,33 @@ and merge_seen scope span key_of l1 l2 k =
 and sort_seen scope span key_of seen k =
   let sort = fresh scope "sort" in
   let (self, rest) = (fresh scope "sort_self", fresh scope "sort_rest") in
+  (* The sorted result is consumed three times downstream (null test,
+     head, tail). Bind it to a variable so the walk and the sort run
+     once: splicing the application would emit and evaluate it once
+     per use. *)
+  let sorted = fresh scope "sort_sorted" in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
         let* nonempty =
           split_seen scope span (Builder.var span rest) (fun a b ->
               with_prim scope span C.PNullList [ b ] (fun b_null ->
-                  let* sorted =
+                  let* merged_sorted =
                     merge_seen scope span key_of
                       (Builder.app span (C.TVar self) [ a ])
                       (Builder.app span (C.TVar self) [ b ])
                       (fun merged -> Ok merged)
                   in
-                  Ok (Builder.if_ span b_null a sorted)))
+                  Ok (Builder.if_ span b_null a merged_sorted)))
         in
         Ok (Builder.if_ span is_null (Builder.var span rest) nonempty))
   in
-  k
+  let* inner = k (Builder.var span sorted) in
+  Ok
     (Builder.let_ span sort
        (fix_app span (lambda self (lambda rest body)))
-       (Builder.app span (Builder.var span sort) [ seen ]))
+       (Builder.let_ span sorted
+          (Builder.app span (Builder.var span sort) [ seen ])
+          inner))
 
 (* Count distinct adjacent runs of a blob-ordered list. *)
 (* Count distinct adjacent runs of a blob-ordered list. The loop
@@ -1741,6 +1783,8 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
             | Some (SH_single (rep, raw)) ->
                 blob_of_single scope span loc rep raw (fun b -> Ok b)
             | Some SH_const -> blob_of_const scope span (fun b -> Ok b)
+            | Some (SH_fields fields) ->
+                blob_of_fields scope span loc fields (fun b -> Ok b)
             | _ ->
                 encode_actuals_key scope span loc bound1 actuals (function
                   | None ->
@@ -1859,6 +1903,8 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
             | Some (SH_single (rep, raw)) ->
                 blob_of_single scope span loc rep raw (fun b -> Ok b)
             | Some SH_const -> blob_of_const scope span (fun b -> Ok b)
+            | Some (SH_fields fields) ->
+                blob_of_fields scope span loc fields (fun b -> Ok b)
             | _ ->
                 encode_actuals_key scope span loc bound1 actuals (function
                   | None ->
