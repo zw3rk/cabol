@@ -1549,8 +1549,10 @@ let f6_n4_literal_zero_nested _ =
 (* Lane 86 r8 N7: the dangling-NOT grammar ambiguity. In
    [ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ...] the NOT clause
    binds to the inner ADD, so the enclosing COMPUTE has no NOT
-   clause; the spelling is a located CABOL-SYNTAX-ERROR (same on
-   BASE, same dangling rule as COBOL), not a lane issue. *)
+   clause and the trailing END-COMPUTE is a located
+   CABOL-SYNTAX-ERROR at the END-COMPUTE position (verified 15:96
+   on the probe layout, same on BASE, same dangling rule as COBOL)
+   — not a lane issue. *)
 let f6_n7_dangling_not _ =
   expect_syntax_error ~label:"f6-n7-dangling-not"
     ~source:(prog
@@ -1559,7 +1561,8 @@ let f6_n7_dangling_not _ =
          \       01 S PIC 9 VALUE 9.\n\
          \       01 Z PIC 9 VALUE 2."
        "       MAIN.\n\
-         \       COMPUTE A = 10 / Z ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ADD 1 TO S.")
+         \       COMPUTE A = 10 / Z ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE.\n\
+         \       GOBACK RETURNING A.")
 
 (* Lane 86 r3: loop-div0-depth1.cabol. A divisor take with no
    enclosing loop lowers locally (the take's own loop handles the
