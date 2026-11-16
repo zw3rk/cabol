@@ -613,20 +613,31 @@ end.
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
-  (* The older surface keeps its route with or without the uses line:
-     both compile to the same UPLC. *)
+  (* FAM-1 retirement (lane 88 r9): the older surface keeps its
+     (non-locked) classification with or without the uses line, and both
+     spellings retire identically — located 1:1 PASC-SURFACE-RETIRED,
+     no artifact — instead of compiling to the same UPLC. *)
   assert_bool "older surface must not route locked"
     (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
     (not (Ep_compile.is_locked_surface with_uses));
-  let uplc src =
-    match (Cabol_pascard.Pascard.compile_source src)
-            .Cabol_backend.Compile.artifacts with
-    | Some a -> a.Cabol_backend.Backend_artifacts.uplc_text
-    | None -> assert_failure "older-surface source did not compile"
+  let assert_retired label src =
+    let outcome = Cabol_pascard.Pascard.compile_source src in
+    assert_bool (label ^ ": no artifact")
+      (match outcome.Cabol_backend.Compile.artifacts with
+       | None -> true
+       | Some _ -> false);
+    let codes =
+      List.map
+        (fun (d : Cabol_backend.Diagnostic.t) -> d.code)
+        outcome.Cabol_backend.Compile.diagnostics
+    in
+    assert_bool
+      (label ^ ": carries PASC-SURFACE-RETIRED, got: " ^ String.concat ", " codes)
+      (List.mem "PASC-SURFACE-RETIRED" codes)
   in
-  assert_equal ~msg:"same UPLC with and without the uses line"
-    (uplc plain) (uplc with_uses)
+  assert_retired "plain older surface retires" plain;
+  assert_retired "older surface with uses retires" with_uses
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
@@ -804,7 +815,7 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
-          "dispatch: older surface with uses keeps its route (same UPLC)"
+          "dispatch: older surface with uses keeps its route (both retire)"
           >:: test_dispatch_uses_older_surface_same_uplc;
           "dispatch: retired record spelling refused"
           >:: test_dispatch_retired_record_spelling_refused;
