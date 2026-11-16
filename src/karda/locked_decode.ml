@@ -37,20 +37,23 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
   in
   let unused = H.fresh_var "lk_unused" in
   reset_openings ();
+  reset_shared ();
   let source_lines = Locked_emit.source_line_lengths source in
+  let body =
+    emit_stmts ~path ~source_lines
+      ~anchor_span:checked.cp_combinator_span
+      ~env:[ (rawctx_name, "ctx", RData) ]
+      ~txinfo:unused ~own_policy:None
+      ~is_r2:(checked.cp_kind = KAnyPurpose)
+      checked.cp_stmts checked.cp_final
+      ~k_result:(fun result ->
+        C.TIf (C.TVar result,
+          C.THalt (C.TValue C.VUnit),
+          C.TError "karda: the validator returned false"))
+  in
   let cps_program =
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
-      ~body:
-        (emit_stmts ~path ~source_lines
-           ~anchor_span:checked.cp_combinator_span
-           ~env:[ (rawctx_name, "ctx", RData) ]
-           ~txinfo:unused ~own_policy:None
-           ~is_r2:(checked.cp_kind = KAnyPurpose)
-           checked.cp_stmts checked.cp_final
-           ~k_result:(fun result ->
-             C.TIf (C.TVar result,
-               C.THalt (C.TValue C.VUnit),
-               C.TError "karda: the validator returned false")))
+      ~body:(wrap_shared body)
       ()
   in
   let backend_purpose =

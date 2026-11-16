@@ -60,6 +60,63 @@ let emit_isolated (build : unit -> C.term) : C.term =
   restore_openings saved;
   term
 
+(* ------------------------------------------------------------------ *)
+(* Per-program shared closed walker skeletons (lane 90 r7 ITEM 2).    *)
+(* ------------------------------------------------------------------ *)
+
+(** The locked lowering re-emits its whole walker scaffolding (the fix
+    skeleton, the null/head/tail plumbing, the opening [rev] pass) at
+    every materializer and combinator instance. Same-stem copies are
+    body-identical modulo binder ids; only small leaves vary per use (a
+    kind-validation primop, the compared scalar, the reduced flag). A
+    shared skeleton floats once per compiled program and takes the
+    varying parts as lambda arguments; each use applies it. The floats
+    are closed (lambda calculus over builtins only — no primop effects),
+    so hoisting them above every use preserves verdicts: every use still
+    evaluates its own extracts, untags and per-row validations in the
+    same order. Fragments are keyed by compile-time shape (the [is_eq] /
+    [sum] / element-contract selectors live in the key); value-varying
+    leaves ride as arguments. Bound by [wrap_shared] around the whole
+    policy body, in key order (Hashtbl.fold order is process-random, so
+    the wrap sorts: identical sources stay byte-identical across runs).
+    Reset per compilation next to [reset_openings]. *)
+let shared_frags : (string, C.var * C.term) Hashtbl.t = Hashtbl.create 16
+
+let reset_shared () = Hashtbl.clear shared_frags
+
+let shared_fix (key : string) (build : unit -> C.term) : C.var =
+  match Hashtbl.find_opt shared_frags key with
+  | Some (v, _) -> v
+  | None ->
+      let v = H.fresh_var "lk_shared" in
+      Hashtbl.add shared_frags key (v, build ());
+      v
+
+let wrap_shared (body : C.term) : C.term =
+  let frags =
+    Hashtbl.fold (fun key frag acc -> (key, frag) :: acc) shared_frags []
+  in
+  let ordered =
+    List.sort (fun (k1, _) (k2, _) -> String.compare k1 k2) frags
+  in
+  List.fold_left (fun acc (_, (v, fix)) -> C.TLet (v, fix, acc)) body ordered
+
+(** The per-use return: [fun r -> k r] as a term, so a shared skeleton
+    discharges its result through a lambda argument instead of a
+    baked-in continuation. The lambda body jumps to the use-site [TLetCont]
+    exactly as the unshared walker's [TContApp] did. *)
+let ret_lambda (k : C.cont) : C.term =
+  let rp = H.fresh_var "lk_ret" in
+  C.TApp
+    (C.TValue (C.VBuiltin "lambda"), [ C.TVar rp; C.TContApp (k, [ C.TVar rp ]) ])
+
+(** A curried lambda nest over [params] with [body]. *)
+let rec lam_nest (params : C.var list) (body : C.term) : C.term =
+  match params with
+  | [] -> body
+  | p :: rest ->
+      C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar p; lam_nest rest body ])
+
 (** Active check policy for this lowering. Default is every class on, and
     every branch below takes the pre-existing term in that case. *)
 let active_policy = ref Cabol_common.Check_policy.all_on
@@ -872,43 +929,47 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
     reversal pass opens every combinator (and closes every view walk), so
     nested combinations stay aligned. Ledger lists are tiny; the extra
     pass is linear. *)
+let rev_walker_shared () : C.var =
+  shared_fix "rev" (fun () ->
+      let o_self = H.fresh_var "lk_rev_self" in
+      let o_lst = H.fresh_var "lk_rev_lst" in
+      let o_acc = H.fresh_var "lk_rev_acc" in
+      let o_ret = H.fresh_var "lk_rev_ret" in
+      let o_empty = H.fresh_var "lk_rev_empty" in
+      let k_o_empty = H.fresh_cont "lk_rev_k_empty" in
+      let o_head = H.fresh_var "lk_rev_head" in
+      let o_tail = H.fresh_var "lk_rev_tail" in
+      let acc1 = H.fresh_var "lk_rev_acc1" in
+      let body =
+        H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+          (H.bind_primop C.PMkCons [ C.TVar o_head; C.TVar o_acc ] acc1
+             (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+                (C.TApp
+                   ( C.TVar o_self,
+                     [ C.TVar o_tail; C.TVar acc1; C.TVar o_ret ] ))))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_ret ] walker_body ] ))
+
 let rev_rows ~lst ~k_out =
+  let shared = rev_walker_shared () in
   let k_result = H.fresh_cont "lk_rev_k_out" in
   let result = H.fresh_var "lk_rev_result" in
-  let o_self = H.fresh_var "lk_rev_self" in
-  let o_walker = H.fresh_var "lk_rev_walker" in
-  let o_lst = H.fresh_var "lk_rev_lst" in
-  let o_acc = H.fresh_var "lk_rev_acc" in
-  let o_empty = H.fresh_var "lk_rev_empty" in
-  let k_o_empty = H.fresh_cont "lk_rev_k_empty" in
-  let o_head = H.fresh_var "lk_rev_head" in
-  let o_tail = H.fresh_var "lk_rev_tail" in
-  let acc1 = H.fresh_var "lk_rev_acc1" in
-  let body =
-    H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
-      (H.bind_primop C.PMkCons [ C.TVar o_head; C.TVar o_acc ] acc1
-         (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-            (C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar acc1 ]))))
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-      C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_acc; walker_body ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ], k_out result,
     (let nil = H.fresh_var "lk_rev_nil" in
      H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-       (C.TLet (o_walker, fix,
-          C.TApp (C.TVar o_walker, [ C.TVar lst; C.TVar nil ])))))
+       (C.TApp
+          ( C.TVar shared,
+            [ C.TVar lst; C.TVar nil; ret_lambda k_result ] ))))
 
 (** Extension F (r2 lane 90): per-row ledger walks. TxInfo.inputs (field
     0) lists TxIn cells — Constr [TxOutRef; ...] whose TxOutRef (field 0)
