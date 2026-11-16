@@ -1550,6 +1550,7 @@ let paid_to_shared () : C.var =
       let xs = H.fresh_var "lk_paid_xs" in
       let acc = H.fresh_var "lk_paid_acc" in
       let o_key = H.fresh_var "lk_paid_key" in
+      let o_ed = H.fresh_var "lk_paid_ed" in
       let o_ret = H.fresh_var "lk_paid_ret" in
       let hd = H.fresh_var "lk_paid_hd" in
       let tl = H.fresh_var "lk_paid_tl" in
@@ -1559,15 +1560,13 @@ let paid_to_shared () : C.var =
       let lov = H.fresh_var "lk_paid_lov" in
       let matched = H.fresh_var "lk_paid_match" in
       let acc2 = H.fresh_var "lk_paid_acc2" in
-      let empty_bs = H.fresh_var "lk_paid_empty_bs" in
-      let ed = H.fresh_var "lk_paid_ed" in
       (* The lovelace of one output value: the ("","") entry, native assets
          skipped, absent reading 0. *)
       let lovelace_of val_var k_lov_term =
         let pairs_v = H.fresh_var "lk_paid_pairs" in
         C.TLet (lov,
-          H.value_of_asset_lookup ~policy_data_term:(C.TVar ed)
-            ~name_data_term:(C.TVar ed)
+          H.value_of_asset_lookup ~policy_data_term:(C.TVar o_ed)
+            ~name_data_term:(C.TVar o_ed)
             (H.bind_primop C.PUnMapData [ C.TVar val_var ] pairs_v
                (C.TVar pairs_v)),
           k_lov_term)
@@ -1633,10 +1632,18 @@ let paid_to_shared () : C.var =
                H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
                  (C.TApp
                     ( C.TVar self,
-                      [ C.TVar tl; C.TVar acc2; C.TVar o_key; C.TVar o_ret ] )),
+                      [ C.TVar tl;
+                        C.TVar acc2;
+                        C.TVar o_key;
+                        C.TVar o_ed;
+                        C.TVar o_ret ] )),
                C.TApp
                  ( C.TVar self,
-                   [ C.TVar tl; C.TVar acc; C.TVar o_key; C.TVar o_ret ] ))))
+                   [ C.TVar tl;
+                     C.TVar acc;
+                     C.TVar o_key;
+                     C.TVar o_ed;
+                     C.TVar o_ret ] ))))
       in
       let walker_body =
         C.TLetCont (k_null, [ is_empty ],
@@ -1647,16 +1654,9 @@ let paid_to_shared () : C.var =
                 (H.bind_primop C.PTailList [ C.TVar xs ] tl step) ),
           C.TPrimApp (C.PNullList, [ C.TVar xs ], k_null))
       in
-      let fix =
-        C.TApp
-          ( C.TValue (C.VBuiltin "fix"),
-            [ lam_nest [ self; xs; acc; o_key; o_ret ] walker_body ] )
-      in
-      (* The empty-bytes Data the lovelace lookup keys on: a closed value,
-         bound once per program rather than per use (pure, no effects). *)
-      H.bind_primop C.PBData
-        [ C.TValue (C.VByteString (Bytes.of_string "")) ] empty_bs
-        (C.TLet (ed, C.TVar empty_bs, fix)))
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ self; xs; acc; o_key; o_ed; o_ret ] walker_body ] ))
 
 let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
     ~(k_out : C.var -> C.term) : C.term =
@@ -1665,19 +1665,25 @@ let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
   let k_result = H.fresh_cont "lk_paid_k_result" in
   let result = H.fresh_var "lk_paid_result" in
   let outs = H.fresh_var "lk_paid_outs" in
+  let empty_bs = H.fresh_var "lk_paid_empty_bs" in
+  let ed = H.fresh_var "lk_paid_ed" in
   C.TLetCont (k_result, [ result ], k_out result,
-    with_tx_field ~txinfo ~idx:Schema.TxInfo.outputs (fun fld_d ->
-        (if ledger_on () && keep_kind () then
-           expect_data_kind ~cell:fld_d ~want:2 ~reject:r_list
-             ~unwrapped:outs
-         else fun body ->
-           H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
-          (C.TApp
-             ( C.TVar shared,
-               [ C.TVar outs;
-                 C.TVar key_b;
-                 C.TValue (C.VInt 0);
-                 ret_lambda k_result ]))))
+    H.bind_primop C.PBData
+      [ C.TValue (C.VByteString (Bytes.of_string "")) ] empty_bs
+      (C.TLet (ed, C.TVar empty_bs,
+         with_tx_field ~txinfo ~idx:Schema.TxInfo.outputs (fun fld_d ->
+             (if ledger_on () && keep_kind () then
+                expect_data_kind ~cell:fld_d ~want:2 ~reject:r_list
+                  ~unwrapped:outs
+              else fun body ->
+                H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
+               (C.TApp
+                  ( C.TVar shared,
+                    [ C.TVar outs;
+                      C.TValue (C.VInt 0);
+                      C.TVar key_b;
+                      C.TVar ed;
+                      ret_lambda k_result ]))))))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)
