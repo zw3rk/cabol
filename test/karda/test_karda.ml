@@ -6771,8 +6771,14 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
   assert_bool "K1D terminal require has no invented use-site binder"
     (not (List.mem "require" locations.use_site_names));
   let decoded = public_fc01_decode_source_map public in
-  assert_equal ~msg:"one stable matches declaration and three retained node uses"
-    4 (List.length (List.filter
+  (* Lane 97: the stable "matches" loop label lived on the paid walk's
+     duplicate-scan fixpoint (dup_xs, renamed by label_source_loop because
+     it carried the filter/matches site and was used 3x). The dedup walk
+     is removed (every output counts), so no lambda carries that site with
+     2+ uses and the label no longer materializes; the Karda matches
+     concept itself still maps (matches-datum field mapping below). *)
+  assert_equal ~msg:"no retained matches loop label after dedup removal"
+    0 (List.length (List.filter
       (fun mapping -> mapping.Cabol_backend.Source_map_v3.name = "matches")
       decoded.Cabol_backend.Source_map_v3.named_mappings));
   assert_bool "K1D public source map retains the real output path"
@@ -6819,6 +6825,8 @@ let test_k1d_public_fc01_live_context_matrix _ =
       ("sufficient target payment before deadline", [ ("fc01-target", 5) ], 9, false);
       ("wrong address only", [ ("wrong", 99) ], 10, false);
       ("split target outputs", [ ("fc01-target", 2); ("fc01-target", 3) ], 10, true);
+      (* Lane 97: equal amounts both count — 3 + 3 = 6 >= 5 accepts. *)
+      ("equal target outputs", [ ("fc01-target", 3); ("fc01-target", 3) ], 10, true);
       ("exactly eight outputs", ("fc01-target", 5) ::
         List.init 7 (fun _ -> ("wrong", 0)), 10, true);
       ("ninth output walks until null", ("fc01-target", 5) ::

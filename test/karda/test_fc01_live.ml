@@ -191,15 +191,18 @@ let expected_generated_site_names () =
         [ ("paid_sum_identity", 0) ];
       group "karda-fc01-live_paid_enough"
         [ ("paid_threshold_k", 0); ("paid_threshold_acc", 0); ("paid_threshold_result", 0); ("paid_threshold_ok", 0) ];
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list is gone;
+         the shared advance join continuation replaces it. *)
       group "karda-fc01-live_selected"
         [ ("paid_loop", 0); ("paid_loop_self", 0); ("paid_loop_xs", 0); ("paid_loop_acc", 0);
-          ("paid_loop_seen", 0); ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0); ("paid_loop_remaining", 0) ];
+          ("paid_advance_k", 0); ("paid_advance_acc", 0);
+          ("paid_loop_null_k", 0); ("paid_loop_is_nil", 0); ("paid_loop_remaining", 0) ];
       group "karda-fc01-live_outputs-overflow"
         [ ("paid_overflow_bound_k", 0); ("paid_overflow_bound", 0) ];
       group "karda-fc01-live_selected"
-        [ ("paid_loop_decrement_k", 0); ("paid_loop_remaining2", 0); ("paid_seen_init_k", 0); ("paid_seen_init", 0) ];
-      group "karda-fc01-live_paid-paid_lovelace"
-        [ ("paid_state_k", 0); ("paid_next_acc_k", 0); ("paid_next_acc", 0); ("paid_next_seen", 0) ];
+        [ ("paid_loop_decrement_k", 0); ("paid_loop_remaining2", 0) ];
+      (* Lane 97: the paid_state_k/paid_next_* step machinery is gone with
+         the seen-list; the advance continuation above replaces it. *)
       group "karda-fc01-live_selected"
         [ ("paid_loop_tail_k", 0); ("paid_loop_tail", 0) ];
       group "karda-fc01-live_projection-fused"
@@ -216,11 +219,10 @@ let expected_generated_site_names () =
       group "karda-fc01-live_projection-fused"
         [ ("paid_projection_cred_fields_k", 0); ("paid_projection_cred_fields", 0); ("paid_projection_pkh_data_k", 0); ("paid_projection_pkh_data", 0);
           ("paid_projection_pkh_k", 0); ("paid_projection_pkh", 0) ];
+      (* Lane 97: the byte-identity dup walk and seen-cons roles are
+         gone; every matching output contributes. *)
       group "karda-fc01-live_matches"
-        [ ("paid_filter_equals_k", 0); ("paid_filter_matches", 0); ("paid_dup_loop", 0); ("paid_dup_self", 0);
-          ("paid_dup_xs", 0); ("paid_dup_null_k", 0); ("paid_dup_nil", 0); ("paid_dup_head_k", 0);
-          ("paid_dup_head", 0); ("paid_dup_eq_k", 0); ("paid_dup_eq", 0); ("paid_dup_tail_k", 0);
-          ("paid_dup_tail", 0); ("paid_seen_cons_k", 0); ("paid_seen_cons", 0) ];
+        [ ("paid_filter_equals_k", 0); ("paid_filter_matches", 0) ];
       group "karda-fc01-live_paid-paid_lovelace"
         [ ("paid_value_outer_k", 0); ("paid_value_outer", 0); ("paid_value_sym_loop", 0); ("paid_value_sym_self", 0);
           ("paid_value_sym_xs", 0); ("paid_value_sym_acc", 0); ("paid_value_sym_null_k", 0); ("paid_value_sym_nil", 0);

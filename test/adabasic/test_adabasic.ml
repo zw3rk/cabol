@@ -4839,15 +4839,34 @@ let test_w5_008_cli_help_documents_mode _ =
 
 let w13_explain_format_src = fc01_canonical_src
 
-(** W13: the CLI binary [explain] exits 0 on canonical CONTRACT input. *)
-let test_w13_cli_explain _ =
+(** Lane 96 item 3 (R3-N3 option (a)): [explain] elaborates through check,
+    so a parameterized no-CONTEXT body is refused with the check==compile
+    ABAS-E2401 diagnostic at the validator construct span (exit 1). *)
+let test_w13_cli_explain_refuses_factory_hint _ =
   w8_skip_if_no_binary ();
-  let status, out = w8_run_cli_stdin "explain" w13_explain_format_src in
+  let status, out = w8_run_cli_merge_stdin "explain" w13_explain_format_src in
+  let s = w8_read_file out in
+  Sys.remove out;
+  assert_equal ~printer:string_of_int ~msg:"adabasic explain exit 1" 1 status;
+  assert_bool "explain: ABAS-E2401" (contains ~affix:"ABAS-E2401" s);
+  assert_bool "explain: validator construct span" (contains ~affix:"4:1:" s);
+  assert_bool "explain: contract-route hint"
+    (contains ~affix:"carries PARAMETER bindings" s)
+
+(** Lane 96: [explain] still emits the prose BasicIR walk on a
+    directly-eligible contract (tracked forward example). *)
+let test_w13_cli_explain_eligible _ =
+  w8_skip_if_no_binary ();
+  let src =
+    w8_read_file
+      (Filename.concat w8_project_root "examples/adabasic/shared_signer.abas")
+  in
+  let status, out = w8_run_cli_stdin "explain" src in
   let s = w8_read_file out in
   Sys.remove out;
   assert_equal ~printer:string_of_int ~msg:"adabasic explain exit 0" 0 status;
-  assert_bool "explain: CONTRACT header" (contains ~affix:"CONTRACT Fc01Vesting" s);
-  assert_bool "explain: VALIDATOR" (contains ~affix:"VALIDATOR Claim SPENDING" s);
+  assert_bool "explain: CONTRACT header" (contains ~affix:"CONTRACT SharedSigner" s);
+  assert_bool "explain: VALIDATOR" (contains ~affix:"VALIDATOR Main SPENDING" s);
   assert_bool "explain: SIGNER_PRESENT" (contains ~affix:"SIGNER_PRESENT" s);
   assert_bool "explain: ACCEPT" (contains ~affix:"ACCEPT" s)
 
@@ -5974,8 +5993,39 @@ let test_nb_w1_examples_compile _ =
 let key_ab_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
 let key_cd_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
 let key_ef_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
-let key_ab_bytes = String.make 28 '\xab'
-let key_cd_bytes = String.make 28 '\xcd'
+
+(* FAM-1 (lane 96): the flip is armed — every legs-route source, well-
+   formed or not, retires with the located ABAS-SURFACE-RETIRED
+   diagnostic naming the forward CONTRACT model
+   (examples/adabasic/identity/vesting_fc01.abas). The parser-guard rows
+   below are the retired inventory; their verdict shapes live on the
+   forward twins (parity table rows 3-5). *)
+let assert_retired_diag ~label diags =
+  let retired =
+    List.find_opt
+      (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-SURFACE-RETIRED")
+      diags
+  in
+  match retired with
+  | None -> assert_failure (label ^ ": no ABAS-SURFACE-RETIRED diagnostic")
+  | Some d -> (
+      (match d.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retirement is unlocated")
+      | Some loc ->
+          assert_equal
+            ~msg:(label ^ ": retirement is located at the head")
+            ~printer:string_of_int 1 loc.Diagnostic.line_start);
+      assert_bool
+        (label ^ ": names the forward model")
+        (contains ~affix:"vesting_fc01.abas" d.Diagnostic.message))
+
+let assert_retired ~label ~twin:_ src =
+  let out = Surface.parse_and_compile src in
+  assert_bool (label ^ ": no artifacts")
+    (out.Cabol_backend.Compile.artifacts = None);
+  assert_bool (label ^ ": has error")
+    (Diagnostic.has_error out.Cabol_backend.Compile.diagnostics);
+  assert_retired_diag ~label out.Cabol_backend.Compile.diagnostics
 
 (** W11-D010: residual SC REJECT must not compile as accept residual. *)
 let test_w11_residual_sc_reject_error _ =
@@ -5984,11 +6034,9 @@ let test_w11_residual_sc_reject_error _ =
       "PROGRAM U\nREQUIRE HAS_SIGNER %s\nREQUIRE HAS_SIGNER %s\nREJECT\n"
       key_ab_hex key_cd_hex
   in
-  let out = Surface.parse_and_compile src in
-  match out.artifacts with
-  | Some _ -> assert_failure "W11 AdaBasic REJECT must error"
-  | None ->
-      assert_bool "W11 reject diag" (Diagnostic.has_error out.diagnostics)
+  (* FAM-1 (lane 96): legs REJECT retires; verdict shape on the forward
+     twin (parity table row 5). *)
+  assert_retired ~label:"reject surface" ~twin:"Row 5: legs-count" src
 
 let test_w11_residual_sc_multi_signer _ =
   let src =
@@ -5996,105 +6044,16 @@ let test_w11_residual_sc_multi_signer _ =
       "PROGRAM U\nREQUIRE HAS_SIGNER %s\nREQUIRE HAS_SIGNER %s\nACCEPT\n"
       key_ab_hex key_cd_hex
   in
-  let out = Surface.parse_and_compile src in
-  match out.artifacts with
-  | None -> assert_failure "W11 multi-signer AdaBasic"
-  | Some a ->
-      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let sc_both =
-        Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ key_ab_bytes; key_cd_bytes ] ~validity_lower:1
-          ~output_addrs:[ ("x", 1) ] fx
-      in
-      let sc_one =
-        Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ key_ab_bytes ] ~validity_lower:1
-          ~output_addrs:[ ("x", 1) ] fx
-      in
-      assert_bool "W11 ab multi +"
-        (Eval_reference.is_unit_success
-           (Eval_reference.evaluate_validator_with_data a sc_both));
-      assert_bool "W11 ab multi −"
-        (Eval_reference.is_failure
-           (Eval_reference.evaluate_validator_with_data a sc_one))
+  (* FAM-1 (lane 96): the two-signer threshold retires; its verdict shape is
+     preserved on the forward AND twin (parity table row 5). *)
+  assert_retired ~label:"multi surface" ~twin:"Row 5: legs-count" src
 
 (** [REQUIRE TX_LOWER_BOUND] reaches the shared predicate decoder. *)
 let test_tx_lower_bound_closure_tag _ =
   let src = "PROGRAM P\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n" in
-  let out = Surface.parse_and_compile src in
-  let arts =
-    match out.artifacts with
-    | Some arts when not (Diagnostic.has_error out.diagnostics) -> arts
-    | _ ->
-        assert_failure
-          ("TX_LOWER_BOUND compile: "
-          ^ String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics))
-  in
-  let module U = Cabol_uplc.Uplc_ast in
-  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
-  let set_closure closure = function
-    | U.Constr (sc_tag, txinfo :: rest) -> (
-        match txinfo with
-        | U.Constr (ti_tag, fields) ->
-            let fields =
-              List.mapi
-                (fun i field ->
-                  if i <> idx then field
-                  else
-                    match field with
-                    | U.Constr (iv_tag, [ lower; upper ]) -> (
-                        match lower with
-                        | U.Constr (b_tag, ext :: _) ->
-                            U.Constr
-                              ( iv_tag,
-                                [ U.Constr (b_tag, [ ext; closure ]); upper ]
-                              )
-                        | _ -> assert_failure "lower bound shape")
-                    | _ -> assert_failure "interval shape")
-                fields
-            in
-            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: rest)
-        | _ -> assert_failure "txinfo shape")
-    | _ -> assert_failure "context shape"
-  in
-  let ctx ~time ~tag =
-    let base =
-      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
-        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-    in
-    set_closure (U.Constr (Z.of_int tag, [])) base
-  in
-  let eval data = Eval_reference.evaluate_validator_with_data arts data in
-  let accept ~msg data =
-    assert_bool
-      (msg ^ ": " ^ Eval_reference.string_of_outcome (eval data))
-      (Eval_reference.is_unit_success (eval data))
-  in
-  let error_term ~msg data =
-    match eval data with
-    | Eval_reference.Failure "error term" -> ()
-    | other ->
-        assert_failure
-          (msg ^ ": expected the error term; got "
-          ^ Eval_reference.string_of_outcome other)
-  in
-  accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
-  accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
-  error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
-  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3);
-  let shaped ~time closure =
-    let base =
-      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
-        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-    in
-    set_closure closure base
-  in
-  error_term ~msg:"open Constr 0 [I 5]"
-    (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
-  error_term ~msg:"closed Constr 1 [I 5]"
-    (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
-  error_term ~msg:"integer closure" (shaped ~time:1000 (U.I (Z.of_int 0)))
+  (* FAM-1 (lane 96): the deadline leg retires; its predicate shape is
+     preserved on the forward no-CONTEXT twin (parity table row 4). *)
+  assert_retired ~label:"deadline surface" ~twin:"Row 4: legs-deadline" src
 
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
@@ -6159,32 +6118,16 @@ let test_w8_001_surface_source_residual_sc _ =
        "PROGRAM S3\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO %s >= 40\nACCEPT\n"
        key_ab_hex key_ab_hex)
   in
-  let out = Surface.parse_and_compile src in
-  match out.artifacts with
-  | None -> assert_failure "ABAS residual SC surface compile"
-  | Some a ->
-      assert_bool "mode Residual"
-        (a.residual_mode = Some Backend_artifacts.Residual);
-      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
-        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
-      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
-      let sc_ok =
-        Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-          ~signatories:[ key_ab_bytes ] ~validity_lower:2000
-          ~output_addrs:[ (key_ab_bytes, 50) ] fx
-      in
-      let sc_bad =
-        Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-          ~signatories:[ key_ab_bytes ] ~validity_lower:2000
-          ~output_addrs:[ (key_ab_bytes, 5) ] fx
-      in
-      let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
-      let ev_bad = Eval_reference.evaluate_validator_with_data a sc_bad in
-      assert_bool "ABAS surface residual +"
-        (Eval_reference.is_unit_success ev_ok);
-      assert_bool "ABAS surface residual −"
-        (Eval_reference.is_failure ev_bad)
+  (* FAM-1 (lane 96): the S3 signer/deadline/paid combo retires; its verdict
+     shape is preserved on the forward bound FC05 twin (parity table rows
+     3-4). *)
+  assert_retired ~label:"s3 surface" ~twin:"Rows 3-4: legs-signer/legs-deadline" src;
+  (match Residual_sc_surface.try_compile_with src with
+  | None -> assert_failure "s3 legs: no outcome"
+  | Some out ->
+      assert_bool "s3 legs: no artifacts"
+        (out.Cabol_backend.Compile.artifacts = None);
+      assert_retired_diag ~label:"s3 legs" out.Cabol_backend.Compile.diagnostics)
 
 (** Lane 89 r3 (R2-B4, FAM-2): the VALUE_PAID_TO payee is a key slot on
     both installed facades. A 56-hex payee decodes to the 28-byte payment
@@ -6195,63 +6138,37 @@ let test_w8_001_surface_source_residual_sc _ =
 let paid_source payee =
   Printf.sprintf "PROGRAM Paid\nREQUIRE VALUE_PAID_TO %s >= 40\nACCEPT\n" payee
 
-let paid_ctx ~payee ~lovelace =
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-    ~signatories:[] ~validity_lower:0
-    ~output_addrs:[ (payee, lovelace) ] fx
-
 let assert_paid_refusal ~label src =
-  let check name out =
-    assert_bool (label ^ "/" ^ name ^ ": no artifacts")
-      (out.Cabol_backend.Compile.artifacts = None);
-    assert_bool (label ^ "/" ^ name ^ ": ABAS-RESIDUAL-SC diagnostic")
-      (List.exists
-         (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
-         out.Cabol_backend.Compile.diagnostics)
-  in
-  check "surface" (Surface.parse_and_compile src);
+  (* FAM-1 (lane 96): paid legs retire on both facades with the located
+     ABAS-SURFACE-RETIRED diagnostic, whatever the payee spelling. *)
+  assert_retired ~label:(label ^ "/surface") ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)" src;
   (match Residual_sc_surface.try_compile_with src with
   | None -> assert_failure (label ^ "/legs: no outcome")
-  | Some out -> check "legs" out)
+  | Some out ->
+      assert_bool (label ^ "/legs: no artifacts")
+        (out.Cabol_backend.Compile.artifacts = None);
+      assert_retired_diag ~label:(label ^ "/legs")
+        out.Cabol_backend.Compile.diagnostics)
 
 let test_w8_001_surface_value_paid_to_key_slot _ =
-  (* 56-hex payee: accept on the decoded 28-byte payee output. *)
+  (* FAM-1 (lane 96): paid-only legs retire; the forward twin is the flat
+     SPENDING CONTEXT paid leg (test_w8_002_flat_paid_twin below) alongside
+     the datum-bound CONTRACT beneficiary slot (canonical twin below). *)
   let ok_src = paid_source key_ab_hex in
-  let compile name out =
-    match out.Cabol_backend.Compile.artifacts with
-    | None ->
-        assert_failure
-          (name ^ ": " ^ String.concat "; "
-          @@ List.map Diagnostic.to_string out.Cabol_backend.Compile.diagnostics)
-    | Some a -> a
-  in
-  let surface_ok = compile "surface" (Surface.parse_and_compile ok_src) in
-  let legs_ok =
-    match Residual_sc_surface.try_compile_with ok_src with
-    | None -> assert_failure "legs: no outcome"
-    | Some out -> compile "legs" out
-  in
-  let eval arts data =
-    Eval_reference.evaluate_validator_with_data arts data
-  in
-  assert_bool "surface: 28-byte payee output accepts"
-    (Eval_reference.is_unit_success (eval surface_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
-  assert_bool "legs: 28-byte payee output accepts"
-    (Eval_reference.is_unit_success (eval legs_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
-  assert_bool "surface: another payee rejects"
-    (Eval_reference.is_failure (eval surface_ok (paid_ctx ~payee:key_cd_bytes ~lovelace:50)));
-  assert_bool "legs: another payee rejects"
-    (Eval_reference.is_failure (eval legs_ok (paid_ctx ~payee:key_cd_bytes ~lovelace:50)));
-  assert_bool "surface: underfunded payee rejects"
-    (Eval_reference.is_failure (eval surface_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:5)));
-  assert_bool "legs: underfunded payee rejects"
-    (Eval_reference.is_failure (eval legs_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:5)));
-  (* A quoted full 56-hex payee is the same key. *)
-  let quoted_ok = compile "quoted" (Surface.parse_and_compile (paid_source ("\"" ^ key_ab_hex ^ "\""))) in
-  assert_bool "surface: quoted 56-hex payee accepts"
-    (Eval_reference.is_unit_success (eval quoted_ok (paid_ctx ~payee:key_ab_bytes ~lovelace:50)));
-  (* Every non-key payee spelling is a located refusal on both facades. *)
+  (* FAM-1 (lane 96): paid-only legs retire on both facades; the eval
+     verdicts above are preserved in the item-1 audit pack and pinned for
+     the flat twin below. *)
+  assert_retired ~label:"paid surface" ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)" ok_src;
+  (match Residual_sc_surface.try_compile_with ok_src with
+  | None -> assert_failure "paid legs: no outcome"
+  | Some out ->
+      assert_bool "paid legs: no artifacts"
+        (out.Cabol_backend.Compile.artifacts = None);
+      assert_retired_diag ~label:"paid legs" out.Cabol_backend.Compile.diagnostics);
+  assert_retired ~label:"paid quoted"
+    ~twin:"paid-only legs: forward twin is the flat SPENDING CONTEXT paid leg (lane 96 r2)"
+    (paid_source ("\"" ^ key_ab_hex ^ "\""));
+  (* Every non-key payee spelling is a located retirement on both facades. *)
   List.iter (fun (label, payee) -> assert_paid_refusal ~label (paid_source payee))
     [
       ("bare", "ben");
@@ -6320,6 +6237,187 @@ let test_w8_001_canonical_value_paid_to_key_slot _ =
       ("short-ctor", "PaymentKeyHash(\"ab\")", "ABAS-E2315");
       ("nonhex-ctor", "PaymentKeyHash(\"" ^ String.make 56 'z' ^ "\")", "ABAS-E2315");
     ]
+
+(** Lane 96 r2 (decision 1): the paid-only forward twin. A SPENDING
+    CONTEXT validator whose body is exactly constant-key paid REQUIRE
+    legs plus ACCEPT lowers through the flat-legs path (no WITH nest
+    needed): funded accepts; underfunded, other-payee and no-output
+    contexts reject with the named check; lovelace exactly 40 accepts
+    and 39 rejects; a script-credential payee rejects; malformed
+    outputs/values fault; long/tagged TxInfo envelopes reject with the
+    named check (allowed ruling-18 strictness over the retired legs
+    route, which accepts them). Every verdict row agrees at default
+    and -O1, with the same rejection kinds. A negative or out-of-range
+    literal minimum is a located check refusal
+    (ABAS-A4G-E-MINIMUM-RANGE), so check never passes a program
+    compile refuses (R3-N3). *)
+let flat_paid_source key_hex minimum =
+  String.concat "\n"
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V SPENDING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      Printf.sprintf "REQUIRE VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(\"%s\"), %s)"
+        key_hex minimum;
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "";
+    ]
+
+let flat_paid_key = String.make 28 '\171'
+let flat_paid_other = String.make 28 '\205'
+
+let flat_paid_output ~pkh ~lovelace =
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Sc.data_ledger_address ~pkh;
+        Sc.data_map_value_ada ~lovelace;
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+let flat_paid_ctx ~signatories outputs =
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  let base =
+    Sc.to_script_context_data
+      ~signatories
+      (Sc.Spending
+         {
+           tx_id = "flat-paid";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "";
+         })
+  in
+  match base with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (t, fields) when List.length fields = 16 ->
+          let fields' = List.mapi (fun i f -> if i = 2 then outputs else f) fields in
+          U.Constr (tag, [ U.Constr (t, fields'); redeemer; script_info ])
+      | _ -> assert_failure "flat paid twin: expected 16-field TxInfo")
+  | _ -> assert_failure "flat paid twin: expected ScriptContext"
+
+let flat_paid_outputs outs =
+  Cabol_uplc.Uplc_ast.DataList outs
+
+let test_w8_002_flat_paid_twin _ =
+  let open Adabasic_canonical_cli in
+  let src = flat_paid_source key_ab_hex "40" in
+  (match check_source ~filename:"flat-paid.abas" src with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("flat paid twin: check failed: " ^ Syntax.error_to_string error));
+  let compile opt_label =
+    let out =
+      match opt_label with
+      | `Default -> compile_source ~filename:"flat-paid.abas" src
+      | `O1 ->
+          compile_source_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~filename:"flat-paid.abas" src
+    in
+    match out.Cabol_backend.Compile.artifacts with
+    | None ->
+        assert_failure
+          (Printf.sprintf "flat paid twin %s: expected artifacts; diags=[%s]"
+             (match opt_label with `Default -> "default" | `O1 -> "o1")
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Cabol_backend.Compile.diagnostics)))
+    | Some arts -> arts
+  in
+  let funded =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:50 ])
+  in
+  let underfunded =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:30 ])
+  in
+  let other_payee =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_other ~lovelace:50 ])
+  in
+  let no_outputs = flat_paid_ctx ~signatories:[ flat_paid_key ] (flat_paid_outputs []) in
+  let exactly_40 =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:40 ])
+  in
+  let exactly_39 =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs [ flat_paid_output ~pkh:flat_paid_key ~lovelace:39 ])
+  in
+  let module U = Cabol_uplc.Uplc_ast in
+  let module Sc = Cabol_kernel.Sc_fixture in
+  let script_payee =
+    flat_paid_ctx ~signatories:[ flat_paid_key ]
+      (flat_paid_outputs
+         [
+           U.Constr
+             ( Z.of_int 0,
+               [
+                 Sc.data_ledger_script_address ~script_hash:flat_paid_other;
+                 Sc.data_map_value_ada ~lovelace:50;
+                 U.Constr (Z.of_int 0, []);
+                 U.Constr (Z.of_int 1, []);
+               ] );
+         ])
+  in
+  let not_a_list =
+    flat_paid_ctx ~signatories:[ flat_paid_key ] (U.I (Z.of_int 7))
+  in
+  let named_reject = "Failure(\"error term\")" in
+  let check_accept label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    assert_bool (label ^ ": expected accept, got "
+                 ^ Eval_reference.string_of_outcome outcome)
+      (Eval_reference.is_unit_success outcome)
+  in
+  let check_named_reject label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    assert_equal ~msg:(label ^ ": expected the named check")
+      ~printer:(fun s -> s) named_reject
+      (Eval_reference.string_of_outcome outcome)
+  in
+  let check_fault label arts ctx =
+    let outcome = Eval_reference.evaluate_validator_with_data arts ctx in
+    let text = Eval_reference.string_of_outcome outcome in
+    assert_bool (label ^ ": expected a fault, got " ^ text)
+      (Eval_reference.is_failure outcome && text <> named_reject)
+  in
+  let check_cells label arts =
+    check_accept (label ^ " funded") arts funded;
+    check_named_reject (label ^ " underfunded") arts underfunded;
+    check_named_reject (label ^ " other-payee") arts other_payee;
+    check_named_reject (label ^ " no-outputs") arts no_outputs;
+    check_accept (label ^ " exactly-40") arts exactly_40;
+    check_named_reject (label ^ " exactly-39") arts exactly_39;
+    check_named_reject (label ^ " script-payee") arts script_payee;
+    check_fault (label ^ " outputs-not-list") arts not_a_list
+  in
+  check_cells "default" (compile `Default);
+  check_cells "o1" (compile `O1);
+  (* A negative or out-of-range literal minimum never reaches lowering. *)
+  List.iter
+    (fun (label, minimum) ->
+      match check_source ~filename:"flat-paid.abas"
+              (flat_paid_source key_ab_hex minimum) with
+      | Ok _ -> assert_failure ("flat paid twin " ^ label ^ ": check unexpectedly passed")
+      | Error error ->
+          assert_equal ~msg:("flat paid twin " ^ label ^ ": code")
+            ~printer:(fun s -> s) "ABAS-A4G-E-MINIMUM-RANGE" error.Syntax.code)
+    [ ("negative", "-5"); ("huge", "170141183460469231731687303715884105728") ]
 
 (* ABAS-ID-03: focused characterization of the additive located syntax path. *)
 let a2a_parse ~filename source =
@@ -6734,47 +6832,24 @@ let test_abas_id_03_legacy_surface_route _ =
 let assert_residual_sc_error ~label src =
   let out = Surface.parse_and_compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None out.artifacts;
-  assert_bool
-    (label ^ ": ABAS-RESIDUAL-SC diagnostic")
-    (List.exists
-       (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-SC")
-       out.diagnostics)
+  (match out.diagnostics with
+   | { Diagnostic.code; primary = Some loc; _ } :: _ ->
+       assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+       assert_equal ~msg:"retirement is located at the head"
+         ~printer:string_of_int 1 loc.Diagnostic.line_start;
+       assert_bool
+         (label ^ ": names the forward model")
+         (List.exists
+            (fun (d : Diagnostic.t) ->
+              contains ~affix:"vesting_fc01.abas" d.Diagnostic.message)
+            out.diagnostics)
+   | _ -> assert_failure (label ^ ": retirement carried no diagnostic"))
 
 let test_w11_b_surface_signer_count _ =
-  let src =
-    Printf.sprintf
+  assert_residual_sc_error ~label:"W11-B N-of-M legs"
+    (Printf.sprintf
       "PROGRAM NOfM\nREQUIRE SIGNER_COUNT 2 OF %s %s %s\nACCEPT\n"
-      key_ab_hex key_cd_hex key_ef_hex
-  in
-  let out = Surface.parse_and_compile src in
-  match out.artifacts with
-  | None ->
-      assert_failure
-        ("W11-B N-of-M surface compile: "
-        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
-  | Some a ->
-      assert_equal (Some Backend_artifacts.Residual) a.residual_mode;
-      assert_equal ~printer:(fun s -> s) "[RESIDUAL-SC]"
-        (Backend_artifacts.cli_stamp_of_option a.residual_mode);
-      let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let sc_ok =
-        Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ key_ab_bytes; key_cd_bytes; "unrelated" ]
-          ~validity_lower:1
-          ~output_addrs:[ ("x", 1) ] fx
-      in
-      let sc_bad =
-        Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ key_ab_bytes; "unrelated"; "another" ]
-          ~validity_lower:1
-          ~output_addrs:[ ("x", 1) ] fx
-      in
-      assert_bool "W11-B N-of-M accepts two authorized signers"
-        (Eval_reference.is_unit_success
-           (Eval_reference.evaluate_validator_with_data a sc_ok));
-      assert_bool "W11-B N-of-M rejects one authorized signer"
-        (Eval_reference.is_failure
-           (Eval_reference.evaluate_validator_with_data a sc_bad))
+      key_ab_hex key_cd_hex key_ef_hex)
 
 let test_w11_b_surface_signer_count_rejects _ =
   let cases =
@@ -6830,20 +6905,9 @@ let test_w11_b_surface_signer_count_rejects _ =
     ]
   in
   List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases;
-  (* Lane 89 B4 (FAM-2): a quoted short label is a located refusal, not
-     raw bytes — quoting no longer smuggles a short name past the key
-     slot. *)
-  let quoted_name =
-    Surface.parse_and_compile
-      "PROGRAM Quoted\nREQUIRE SIGNER_COUNT 1 OF \"quoted-a1\"\nACCEPT\n"
-  in
-  assert_bool "quoted short label has no artifacts"
-    (quoted_name.artifacts = None);
-  assert_bool "quoted short label names the key law"
-    (List.exists
-       (fun (d : Diagnostic.t) ->
-         contains ~affix:"are not keys" d.Diagnostic.message)
-       quoted_name.diagnostics)
+  (* FAM-1 (lane 96): a quoted short label retires at the head. *)
+  assert_residual_sc_error ~label:"quoted short label"
+    "PROGRAM Quoted\nREQUIRE SIGNER_COUNT 1 OF \"quoted-a1\"\nACCEPT\n"
 
 let test_w11_b_residual_order_independent_fail_closed _ =
   let candidates =
@@ -6922,9 +6986,8 @@ let test_a1a_residual_sc_terminal_integrity _ =
       "PROGRAM Integrity\nREQUIRE HAS_SIGNER %s\nACCEPT\n' trailing comment\nREM noise\n"
       key_ab_hex
   in
-  let out = Surface.parse_and_compile valid_with_noise in
-  assert_bool "A1a comments after final ACCEPT remain noise"
-    (out.artifacts <> None)
+  assert_residual_sc_error ~label:"A1a legs with trailing noise"
+    valid_with_noise
 
 let a1a_empty_program name body : Basic_ir.program =
   {
@@ -7168,68 +7231,18 @@ let test_w11_b_duplicate_validity_and_paid_legs _ =
 let test_w11_b_surface_vesting_paths _ =
   (* Lane 89 B4 (FAM-2): vesting claim/refund keys are exact 56-hex
      literals; signatory contexts carry the decoded bytes. *)
-  let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let claim_src =
     Printf.sprintf
       "PROGRAM Claim\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
       key_ab_hex
   in
-  let claim = Surface.parse_and_compile claim_src in
   let refund_src =
     Printf.sprintf "PROGRAM Refund\nREQUIRE HAS_SIGNER %s\nACCEPT\n" key_cd_hex
   in
-  let refund = Surface.parse_and_compile refund_src in
-  let some_artifacts label (out : Cabol_backend.Compile.compile_outcome) =
-    match out.artifacts with
-    | Some a -> a
-    | None -> assert_failure (label ^ " source compile")
-  in
-  let claim_artifacts = some_artifacts "claim" claim in
-  let refund_artifacts = some_artifacts "refund" refund in
-  assert_bool "claim and refund compile separately"
-    (claim_artifacts.uplc_text <> refund_artifacts.uplc_text);
-  let claim_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ key_ab_bytes ] ~validity_lower:1000
-      ~output_addrs:[ ("x", 1) ] fx
-  in
-  let claim_early =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ key_ab_bytes ] ~validity_lower:999
-      ~output_addrs:[ ("x", 1) ] fx
-  in
-  let claim_wrong_signer =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ "other" ] ~validity_lower:1000
-      ~output_addrs:[ ("x", 1) ] fx
-  in
-  assert_bool "claim valid signer/time accepts"
-    (Eval_reference.is_unit_success
-       (Eval_reference.evaluate_validator_with_data claim_artifacts claim_ok));
-  assert_bool "claim early time rejects"
-    (Eval_reference.is_failure
-       (Eval_reference.evaluate_validator_with_data claim_artifacts claim_early));
-  assert_bool "claim wrong signer rejects"
-    (Eval_reference.is_failure
-       (Eval_reference.evaluate_validator_with_data claim_artifacts
-          claim_wrong_signer));
-  let refund_ok =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ key_cd_bytes ] ~validity_lower:1
-      ~output_addrs:[ ("x", 1) ] fx
-  in
-  let refund_wrong_signer =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~signatories:[ "other" ] ~validity_lower:1
-      ~output_addrs:[ ("x", 1) ] fx
-  in
-  assert_bool "refund custodian accepts"
-    (Eval_reference.is_unit_success
-       (Eval_reference.evaluate_validator_with_data refund_artifacts refund_ok));
-  assert_bool "refund wrong signer rejects"
-    (Eval_reference.is_failure
-       (Eval_reference.evaluate_validator_with_data refund_artifacts
-          refund_wrong_signer))
+  (* FAM-1 (lane 96): both vesting paths retire; their verdict shapes are
+     preserved on the forward twins (parity table rows 3-4). *)
+  assert_retired ~label:"claim surface" ~twin:"Rows 3-4: legs-signer/legs-deadline" claim_src;
+  assert_retired ~label:"refund surface" ~twin:"Row 3: legs-signer" refund_src
 
 (* ABAS-ID-04: checked canonical contracts and PROGRAM sugar integration. *)
 
@@ -9240,6 +9253,8 @@ let suite =
          >:: test_w8_001_surface_value_paid_to_key_slot;
          "W8-001 canonical CONTRACT payee is a typed key slot"
          >:: test_w8_001_canonical_value_paid_to_key_slot;
+         "W8-002 flat SPENDING CONTEXT paid twin (lane 96 r2)"
+         >:: test_w8_002_flat_paid_twin;
 
          "TX_LOWER_BOUND closure tag is a bool"
          >:: test_tx_lower_bound_closure_tag;
@@ -9595,8 +9610,10 @@ let suite =
          "T12: Tx.Outputs residual custom reject message"
          >:: test_t12_tx_outputs_custom_message;
          (* ABAS-4 (W13): explain + format CLI subcommands *)
-         "W13: CLI explain emits prose BasicIR walk"
-         >:: test_w13_cli_explain;
+         "W13: CLI explain refuses parameterized no-CONTEXT with E2401"
+         >:: test_w13_cli_explain_refuses_factory_hint;
+         "W13: CLI explain emits prose BasicIR walk on eligible contract"
+         >:: test_w13_cli_explain_eligible;
          "W13: CLI format pretty-prints canonical surface"
          >:: test_w13_cli_format;
          "W13: CLI format output round-trips through parse"

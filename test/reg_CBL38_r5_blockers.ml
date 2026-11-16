@@ -60,7 +60,13 @@ let shell_quote s =
   Buffer.add_char buf '\'';
   Buffer.contents buf
 
-let compile exe src opt =
+(** Lane 95 r3 B1: the datum-none dispatch for spending ignorers
+    (TLet-unit shape) changes HEAD bytes vs BASE. The byte-identity leg
+    below pins blocker behavior, not the preamble, so the HEAD side
+    compiles with [CABOL_DEBUG_DATUMNONE_DISABLE=1] (pre-95 bytes;
+    lane 95 r2 CBL62/CBL66-68 precedent). Refusal/hook legs always run
+    on the gate-on dispatch. *)
+let compile ?(no_datumnone = false) exe src opt =
   let dir = Filename.get_temp_dir_name () in
   let cabol = Filename.temp_file ~temp_dir:dir "r5cell" ".cabol" in
   let uplc = Filename.temp_file ~temp_dir:dir "r5cell" ".uplc" in
@@ -69,7 +75,8 @@ let compile exe src opt =
   close_out oc;
   let hook = Sys.getenv_opt "CABOL_DEBUG_OPERAND_KIND" in
   let cmd =
-    Printf.sprintf "CABOL_DEBUG_OPERAND_KIND=%s %s compile %s -o %s%s"
+    Printf.sprintf "%sCABOL_DEBUG_OPERAND_KIND=%s %s compile %s -o %s%s"
+      (if no_datumnone then "CABOL_DEBUG_DATUMNONE_DISABLE=1 " else "")
       (match hook with None -> "" | Some h -> shell_quote h)
       (shell_quote exe) (shell_quote cabol) (shell_quote uplc)
       (if opt = "1" then " -O 1" else "")
@@ -116,7 +123,7 @@ let assert_head_refuses ~rule ~src ~opt ~code ~message =
         && List.for_all (fun part -> starts_with part err) parts)
 
 let assert_same_outcome ~rule ~src ~opt =
-  match (compile head_exe src opt, compile base_exe src opt) with
+  match (compile ~no_datumnone:true head_exe src opt, compile base_exe src opt) with
   | Compiled head_uplc, Compiled base_uplc ->
       let read_all path =
         let ic = open_in_bin path in

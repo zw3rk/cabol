@@ -260,6 +260,10 @@ let test_fc05_dispatch_vectors _ =
        (eval
           (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
              ~outputs:[ frozen_ben, 5 ] ~lower:1000 ())));
+  assert_bool "claim +equal payouts"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+          ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ()));
   assert_bool "claim −early validity"
     (not
        (eval

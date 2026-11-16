@@ -104,16 +104,14 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop", 0);
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list is gone;
+         the shared advance join continuation replaces it, in use-site
+         order after paid_loop_is_nil. *)
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
-      ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_loop", "paid_seen_init_k", 0);
-      ("c5_claim_paid_loop", "paid_seen_init", 0);
-      ("c5_claim_paid_sum", "paid_state_k", 0);
-      ("c5_claim_paid_sum", "paid_next_acc_k", 0);
-      ("c5_claim_paid_sum", "paid_next_acc", 0);
-      ("c5_claim_paid_sum", "paid_next_seen", 0);
+      ("c5_claim_paid_loop", "paid_advance_k", 0);
+      ("c5_claim_paid_loop", "paid_advance_acc", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
       ("c5_claim_paid_loop", "paid_loop_tail", 0);
       ("c5_claim_output_projection", "paid_projection_head_k", 0);
@@ -160,19 +158,8 @@ let expected_claim_use_site_names =
       ("c5_claim_output_projection", "paid_projection_pkh", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_loop", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_self", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_xs", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_null_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_nil", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_head_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_head", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_eq_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_eq", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_tail_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_tail", 0);
-      ("c5_claim_beneficiary_filter", "paid_seen_cons_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_seen_cons", 0);
+      (* Lane 97: the byte-identity dup walk and seen-cons roles are
+         gone; every matching output contributes. *)
       ("c5_claim_paid_sum", "paid_value_outer_k", 0);
       ("c5_claim_paid_sum", "paid_value_outer", 0);
       ("c5_claim_paid_sum", "paid_value_sym_loop", 0);
@@ -426,16 +413,14 @@ let expected_dispatch_use_site_names =
       ("c5_claim_paid_loop", "paid_loop", 0);
       ("c5_claim_paid_loop", "paid_loop_self", 0);
       ("c5_claim_paid_loop", "paid_loop_xs", 0);
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list is gone;
+         the shared advance join continuation replaces it, in use-site
+         order after paid_loop_is_nil. *)
       ("c5_claim_paid_loop", "paid_loop_acc", 0);
-      ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_loop", "paid_seen_init_k", 0);
-      ("c5_claim_paid_loop", "paid_seen_init", 0);
-      ("c5_claim_paid_sum", "paid_state_k", 0);
-      ("c5_claim_paid_sum", "paid_next_acc_k", 0);
-      ("c5_claim_paid_sum", "paid_next_acc", 0);
-      ("c5_claim_paid_sum", "paid_next_seen", 0);
+      ("c5_claim_paid_loop", "paid_advance_k", 0);
+      ("c5_claim_paid_loop", "paid_advance_acc", 0);
       ("c5_claim_paid_loop", "paid_loop_tail_k", 0);
       ("c5_claim_paid_loop", "paid_loop_tail", 0);
       ("c5_claim_output_projection", "paid_projection_head_k", 0);
@@ -482,19 +467,8 @@ let expected_dispatch_use_site_names =
       ("c5_claim_output_projection", "paid_projection_pkh", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_equals_k", 0);
       ("c5_claim_beneficiary_filter", "paid_filter_matches", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_loop", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_self", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_xs", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_null_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_nil", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_head_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_head", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_eq_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_eq", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_tail_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_dup_tail", 0);
-      ("c5_claim_beneficiary_filter", "paid_seen_cons_k", 0);
-      ("c5_claim_beneficiary_filter", "paid_seen_cons", 0);
+      (* Lane 97: the byte-identity dup walk and seen-cons roles are
+         gone; every matching output contributes. *)
       ("c5_claim_paid_sum", "paid_value_outer_k", 0);
       ("c5_claim_paid_sum", "paid_value_outer", 0);
       ("c5_claim_paid_sum", "paid_value_sym_loop", 0);
@@ -1072,7 +1046,7 @@ let test_runtime_matrix _ =
     (context ~redeemer_int:1
        ~signatories:[ Cancel_plan.custodian_key; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[] ~lower:0) true;
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct values. *)
+  (* Lane 97: every output counts — these rows stay distinct (harmless). *)
   let eight_outputs = List.init 8 (fun i -> Claim_plan.beneficiary_key, i + 1) in
   let nine_outputs = List.init 9 (fun i -> Claim_plan.beneficiary_key, i + 1) in
   assert_result compiled "claim eight outputs accept"

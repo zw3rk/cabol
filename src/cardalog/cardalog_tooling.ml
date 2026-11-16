@@ -448,12 +448,11 @@ let reference_json (reference : Reference_executor.t) =
           field "tx_output_residual_sum_multiplicity"
             (status limitations.tx_output_residual_sum_multiplicity);
           field "tx_output_residual_sum_multiplicity_reason" (str
-            "the reference model materializes tx_output with Set semantics \
-             (duplicate identical outputs collapse to one row) and since the \
-             S1 ABI migration the shared on-chain residual paid-value walk \
-             deduplicates byte-identical outputs the same way (a \
-             PEqualsData seen-list over the outputs fold), so duplicate \
-             identical outputs no longer diverge") ]) ]
+            "the reference model admits one tx_output row per output index \
+             (byte-identical outputs are distinct rows) and sums every \
+             output, and the shared on-chain residual paid-value walk sums \
+             every output the same way, so duplicate identical outputs \
+             count on both sides") ]) ]
 
 let typed_row_json (row : Cardano_relations.typed_external_row) =
   obj [ field "id" (str row.id); field "values" (str (Fact_catalog.string_of_tuple row.values));

@@ -312,6 +312,10 @@ let test_shared_nothing_prefix _ =
          Lane 48r3 C1(b) (2026-11-03): dropping the redundant
          field-level kind test on nested payload fields removes one
          headList descent at O3 (16/3/29 -> 16/3/28); O0-O2 unchanged.
+         The F2 verdicts below still pin the behavior.
+         Lane 97 (paid-sum dedup fix, 2026-11-14): the byte-identity
+         dup walk is gone, removing its headList descent at every level
+         (O0-O2 16/3/27 -> 16/3/26, O3 16/3/28 -> 16/3/27).
          The F2 verdicts below still pin the behavior. *)
       (match level with
       | OL.O0 | OL.O1 | OL.O2 ->
@@ -320,12 +324,12 @@ let test_shared_nothing_prefix _ =
           assert_equal
             ~msg:"f1/envelope/decode sites pin the shared envelope"
             ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
-            (16, 3, 27) (decode_counts uplc)
+            (16, 3, 26) (decode_counts uplc)
       | OL.O3 ->
           assert_equal
             ~msg:"f1/envelope/decode sites pin the shared envelope"
             ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
-            (16, 3, 28) (decode_counts uplc));
+            (16, 3, 27) (decode_counts uplc));
       assert_bool "f1/envelope/no legacy outer-guard envelope"
         (not (contains uplc (encode_token "datum_shape_maybe_pair"))))
     [ OL.O0; OL.O1; OL.O2; OL.O3 ]

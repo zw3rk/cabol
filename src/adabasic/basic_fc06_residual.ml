@@ -348,7 +348,7 @@ let compile_claim_source_with ~requested_optimization ~filename ~source ~buyer ~
   safe { Syntax.start = { filename; line = 1; column = 0 };
          stop = { filename; line = 1; column = 0 } }
     (fun () ->
-      let* contract = Basic_check.check_source ~filename source in
+      let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
       let* plan = compile_claim_plan ~filename ~source contract buyer digest in
       compile_plan ?requested_optimization plan)
 
@@ -359,7 +359,7 @@ let compile_refund_source_with ~requested_optimization ~filename ~source ~seller
   safe { Syntax.start = { filename; line = 1; column = 0 };
          stop = { filename; line = 1; column = 0 } }
     (fun () ->
-      let* contract = Basic_check.check_source ~filename source in
+      let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
       let* plan = compile_refund_plan ~filename ~source contract seller deadline in
       compile_plan ?requested_optimization plan)
 

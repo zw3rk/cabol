@@ -42,6 +42,14 @@ let guard_purpose = function
   | None | Some Core.Any ->
       invalid_arg "basic_context_residual: R1/R2 has no guard purpose"
 
+let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on check_policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let ledger_checks_of (check_policy : Cabol_common.Check_policy.t) :
+    Fragment.ledger_checks =
+  if ledger_projected check_policy then `Purpose_tag_only else `All
+
 let datum_element typ =
   match typ with
   | Core.PaymentKeyHash | Core.TxId | Core.ByteString -> Ok Fragment.Datum_bytes
@@ -232,9 +240,36 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
           | _ ->
               error_at span malformed_core
                 "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings")
-      | _ ->
-          error_at span malformed_core
-            "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings")
+      | _ -> (
+          (* Flat-legs forward twin (FAM-2): a constant PaymentKeyHash key
+             and integer-literal minimum lower to the constant-credential
+             fragment. Check refuses negative and out-of-range literal
+             minimums first (R3-N3), so only representable minimums arrive;
+             the credential length is likewise check-pinned. *)
+          match
+            Basic_core_residual.keyhash_literal beneficiary,
+            Basic_core_residual.paid_minimum minimum
+          with
+          | Some credential, Some need
+            when Bytes.length credential = 28 ->
+              fragment_result span
+                (Enrolled.bounded_value_paid_to_at_least
+                   ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                   ~beneficiary_credential:credential ~minimum:need
+                   ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
+                   ~projection_site:
+                     (fragment_site (leg_prefix ^ "-paid-project") span)
+                   ~filter_site:(fragment_site (leg_prefix ^ "-paid-filter") span)
+                   ~sum_site:(fragment_site (leg_prefix ^ "-paid-sum") span)
+                   ~threshold_site:
+                     (fragment_site (leg_prefix ^ "-paid-threshold") span)
+                   ~overflow_site:
+                     (fragment_site (leg_prefix ^ "-paid-overflow") span)
+                   ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+                   ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+          | _ ->
+              error_at span malformed_core
+                "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and minimum bindings"))
   | Core.Sha2_256_equals { preimage; digest } -> (
       match name_binding preimage, name_binding digest with
       | Some preimage_binding, Some digest_binding -> (
@@ -875,7 +910,15 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
    projections may wrap it; the legs keep their context-owned dispatch. *)
 let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
     ~envelope_site ~envelope_reject ~decoder_use_site ~stable_projection_site
-    ~context_reject build =
+    ~context_reject ~(ledger_checks : Fragment.ledger_checks) build =
+  (* Lane 96 r4 (ruling 18 opt-out): with [`Purpose_tag_only] the shared
+     context decode projects raw (the datum envelope checks stay — the
+     datum is user data); the legs and their rejects are unchanged. *)
+  let decode_context =
+    match ledger_checks with
+    | `All -> Fragment.with_decoded_context
+    | `Purpose_tag_only -> Fragment.with_projected_context
+  in
   let field_site (field : Core.record_field) =
     fragment_site ("datum-" ^ field.field_name) field.span
   in
@@ -917,9 +960,9 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
          context decode runs once inside it for the legs. *)
       fragment_result record.span
         (let* decoded =
-           Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
-             ~scope ~context_var:"ctx" ~decoder_use_site
-             ~stable_projection_site ~reject:context_reject
+           decode_context ~purpose:Fragment.Guard_spending ~scope
+             ~context_var:"ctx" ~decoder_use_site ~stable_projection_site
+             ~reject:context_reject
              ~body:(fun context -> legs_of_context context)
          in
          Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
@@ -936,9 +979,8 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
            ~reject:envelope_reject
            ~body:(fun envelope ->
              let* decoded =
-               Fragment.with_decoded_context
-                 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
-                 ~decoder_use_site ~stable_projection_site
+               decode_context ~purpose:Fragment.Guard_spending ~scope
+                 ~context_var:"ctx" ~decoder_use_site ~stable_projection_site
                  ~reject:context_reject
                  ~body:(fun context -> legs_of_context context)
              in
@@ -1017,19 +1059,171 @@ let wrap_parameter_decodes decodes inner =
         (Builder.prim sp d.param_op [ Builder.var sp d.param_binder ] d.param_cont))
     decodes inner
 
-let lower_validator operands (contract : Core.contract) (validator : Core.validator) =
-  if validator.context = None then
-    error_at validator.span malformed_core
-      "Basic_context_residual requires a CONTEXT validator"
-  else if validator.purpose <> Some Core.Spending then
-    error_at validator.span malformed_core
-      "Basic_context_residual currently supports SPENDING CONTEXT validators"
-  else
-    let* nest =
-      parse_nest
-        ~allow_direct_datum:(validator.parameters <> [])
-        contract validator.body
+(* Flat paid REQUIRE legs (decision l96-r2 (1)): a SPENDING CONTEXT
+   validator whose body is exactly paid REQUIRE legs and a terminal
+   ACCEPT — no WITH nest, no MATCH dispatch — lowers leg-by-leg through
+   [lower_requires] with no datum binders. Constant keys and minimums
+   lower through the constant-literal paid arm above. Anything else
+   (signer/validity/hashlock legs, non-REQUIRE statements, a missing
+   ACCEPT) is not flat and keeps the nest refusal below, preserving the
+   round-2 F1 additive-only pins on flat signer bodies. *)
+let flat_leg_supported (expression : Core.expr) =
+  match expression.Core.node with
+  | Core.Value_paid_to_at_least _ -> true
+  | _ -> false
+
+let flat_legs_body (body : Core.statement list) =
+  match List.rev body with
+  | { Core.node = Core.Accept; span = accept_span; _ } :: reversed -> (
+      let legs = List.rev reversed in
+      if
+        legs <> []
+        && List.for_all
+             (function
+               | { Core.node = Core.Require expression; _ } ->
+                   flat_leg_supported expression
+               | _ -> false)
+             legs
+      then Some (legs, accept_span)
+      else None)
+  | _ -> None
+
+(* Flat paid legs over a projected context (lane 96 r4, ruling 18
+   opt-out): the constant-credential paid fold reads the raw projected
+   outputs; the purpose gate discharges tag-only at [term]. Reject
+   strings, site names and nesting order match [lower_requires]
+   exactly; only the repeated envelope decodes are gone. *)
+let lower_flat_requires_in_context _operands _scope ~leg_prefix success
+    statements =
+  let role (expression : Core.expr) =
+    match expression.node with
+    | Core.Value_paid_to_at_least _ -> "paid"
+    | _ -> "unsupported"
+  in
+  let rec walk seen = function
+    | [] -> Ok []
+    | { Core.node = Core.Require expr; _ } :: rest -> (
+        let role = role expr in
+        let previous = List.length (List.filter (( = ) role) seen) in
+        let prefix =
+          if previous = 0 then leg_prefix
+          else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous
+        in
+        let* tail = walk (role :: seen) rest in
+        match expr.Core.node with
+        | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+            match
+              Basic_core_residual.keyhash_literal beneficiary,
+              Basic_core_residual.paid_minimum minimum
+            with
+            | Some credential, Some need
+              when Bytes.length credential = 28 ->
+                Ok
+                  ((fun context inner ->
+                     Enrolled.bounded_value_paid_to_at_least_in_context
+                       ~bounds:Enrolled.bounds ~context
+                       ~beneficiary_credential:credential ~minimum:need
+                       ~loop_site:
+                         (fragment_site (prefix ^ "-paid-loop") expr.Core.span)
+                       ~projection_site:
+                         (fragment_site (prefix ^ "-paid-project")
+                            expr.Core.span)
+                       ~filter_site:
+                         (fragment_site (prefix ^ "-paid-filter")
+                            expr.Core.span)
+                       ~sum_site:
+                         (fragment_site (prefix ^ "-paid-sum") expr.Core.span)
+                       ~threshold_site:
+                         (fragment_site (prefix ^ "-paid-threshold")
+                            expr.Core.span)
+                       ~overflow_site:
+                         (fragment_site (prefix ^ "-paid-overflow")
+                            expr.Core.span)
+                       ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
+                       ~overflow_reject:"AdaBasic CONTEXT output overflow"
+                       ~success:inner)
+                   :: tail)
+            | _ ->
+                error_at expr.Core.span malformed_core
+                  "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and \
+                   minimum bindings")
+        | _ ->
+            error_at expr.Core.span malformed_core
+              "unsupported REQUIRE in CONTEXT validator (expected signer, \
+               validity, paid, or hashlock leg)")
+    | offender :: _ ->
+        (* LD-A2 (lane 89): the offending statement carries the position. *)
+        error_at offender.Core.span malformed_core
+          "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"
+  in
+  let* steps = walk [] statements in
+  Ok (fun context ->
+    let rec apply inner = function
+      | [] -> Ok inner
+      | step :: rest ->
+          let* rest_fragment = apply inner rest in
+          step context rest_fragment
     in
+    apply success steps)
+
+let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
+    operands (_contract : Core.contract) (validator : Core.validator) legs
+    accept_span =
+  let* scope =
+    fragment_result validator.span
+      (Fragment.make_scope
+         (Printf.sprintf "adabasic-context-%s"
+            (String.lowercase_ascii validator.name)))
+  in
+  let* success =
+    fragment_result accept_span
+      (Fragment.unit_success ~scope
+         ~site:(fragment_site "flat-accept" accept_span))
+  in
+  if ledger_projected check_policy then
+    let* steps =
+      lower_flat_requires_in_context operands scope ~leg_prefix:"flat"
+        success legs
+    in
+    let* fragment =
+      fragment_result validator.span
+        (Fragment.with_projected_context
+           ~purpose:(guard_purpose validator.purpose) ~scope
+           ~context_var:"ctx"
+           ~decoder_use_site:(fragment_site "flat-project" validator.span)
+           ~stable_projection_site:None
+           ~reject:"AdaBasic CONTEXT purpose mismatch" ~body:steps)
+    in
+    Ok (fragment, [], true)
+  else
+    (* Lane 96 r4 item 2: the spent-reference intent is recorded around
+       the legs and discharged FUSED into the purpose gate walk (the
+       gate proves ScriptInfo tag and arity first, then proves the head
+       reference well-formed in the same walk): malformed envelopes
+       reach the gate's named checks first (restoring named rejects on
+       ctx:arity2 and si:kind_int, where the outer guard faulted), and
+       the duplicate ScriptContext/ScriptInfo decode is gone. *)
+    let* inner =
+      lower_requires operands scope [] ~leg_prefix:"flat" success legs
+    in
+    let* spent =
+      fragment_result validator.span
+        (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+           ~site:(fragment_site "spent-ref" validator.span)
+           ~reject:Basic_spent_ref.reject_message ~success:inner)
+    in
+    let* fragment =
+      fragment_result validator.span
+        (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
+           ~scope ~context_var:"ctx"
+           ~site:(fragment_site "purpose" validator.span)
+           ~reject:"AdaBasic CONTEXT purpose mismatch" ~success:spent)
+    in
+    Ok (fragment, [], true)
+
+let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
+    operands (_contract : Core.contract) (validator : Core.validator) nest =
+  let ledger_checks = ledger_checks_of check_policy in
     let purpose = guard_purpose validator.purpose in
     let* scope =
       fragment_result validator.span
@@ -1122,6 +1316,7 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
               nest_datum_fields_in_context ~scope record ~envelope_site
                 ~envelope_reject ~decoder_use_site:decoder_site
                 ~stable_projection_site:(Some decoder_site) ~context_reject
+                ~ledger_checks
                 (fun datum_binders ->
                   lower_match_in_context operands ~scope
                     ~datum_binders:(parameter_binders @ datum_binders)
@@ -1141,6 +1336,7 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
                     ~decoder_use_site:
                       (fragment_site "context-decode" record.span)
                     ~stable_projection_site:None ~context_reject
+                    ~ledger_checks
                     (fun datum_binders ->
                       lower_requires_in_context operands scope
                         (parameter_binders @ datum_binders) ~leg_prefix:"datum"
@@ -1149,7 +1345,30 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT"))
     in
-    Ok (fragment, parameter_decodes)
+    Ok (fragment, parameter_decodes, false)
+
+let lower_validator ?(check_policy = Cabol_common.Check_policy.all_on)
+    operands (contract : Core.contract) (validator : Core.validator) =
+  if validator.context = None then
+    error_at validator.span malformed_core
+      "Basic_context_residual requires a CONTEXT validator"
+  else if validator.purpose <> Some Core.Spending then
+    error_at validator.span malformed_core
+      "Basic_context_residual currently supports SPENDING CONTEXT validators"
+  else if validator.parameters <> [] then
+    let* nest =
+      parse_nest ~allow_direct_datum:true contract validator.body
+    in
+    lower_nested_validator ~check_policy operands contract validator nest
+  else
+    match flat_legs_body validator.body with
+    | Some (legs, accept_span) ->
+        lower_flat_validator ~check_policy operands contract validator legs
+          accept_span
+    | None ->
+        let* nest = parse_nest ~allow_direct_datum:false contract validator.body in
+        lower_nested_validator ~check_policy operands contract validator nest
+
 
 let backend_input ~filename ~source ~(parameterized : bool) program locs =
   { Input.program;
@@ -1191,11 +1410,19 @@ let spent_ref_guard (validator : Core.validator) body =
     Basic_spent_ref.guard ~context_var:"ctx" body
   else body
 
-let compile_contract ?requested_optimization ~output_file ~filename ~source
-    ~(script_params : Config.script_param list) (contract : Core.contract) =
+let compile_contract ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source ~(script_params : Config.script_param list)
+    (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
       let parameters = validator.parameters in
+      (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the
+         spent-reference check is dropped and the purpose gate
+         discharges tag-only; the datum, redeemer, parameters and the
+         program's own REQUIRE checks always stay. *)
+      let projected = ledger_projected check_policy in
+      let ledger_checks = ledger_checks_of check_policy in
       (* The declared names ARE the leading CPS binder names (binder-order
          law): the sidecar's entry names, the PARAMETER section names, and
          the CPS binders are one and the same, in declaration order; `ctx`
@@ -1205,15 +1432,24 @@ let compile_contract ?requested_optimization ~output_file ~filename ~source
           parameters
       in
       let operands = ref [] in
-      let* fragment, parameter_decodes =
-        lower_validator operands contract validator
+      let* fragment, parameter_decodes, spent_nested =
+        lower_validator ~check_policy operands contract validator
+      in
+      let term =
+        if projected then Fragment.term ~ledger_checks fragment
+        else Fragment.term fragment
+      in
+      (* Lane 96 r4 item 2: the flat route fuses the spent check into
+         the discharged gate walk, so no outer guard; the nested route
+         keeps the outer guard; the projected route drops it (item 1). *)
+      let guarded =
+        if projected || spent_nested then term
+        else spent_ref_guard validator term
       in
       let program =
         Builder.program ~name:(contract.name ^ "-context")
           ~params:(parameter_names @ [ "ctx" ])
-          ~body:
-            (wrap_parameter_decodes parameter_decodes
-               (spent_ref_guard validator (Fragment.term fragment)))
+          ~body:(wrap_parameter_decodes parameter_decodes guarded)
           ()
       in
       let* explicit =
@@ -1265,10 +1501,11 @@ let compile_contract ?requested_optimization ~output_file ~filename ~source
       error_at span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
-let compile_source_for_output_with ?requested_optimization ?(script_params : Config.script_param list = [])
+let compile_source_for_output_with ?requested_optimization ?(check_policy = Cabol_common.Check_policy.all_on)
+    ?(script_params : Config.script_param list = [])
     ~output_file ~filename ~source contract =
   try
-    compile_contract ?requested_optimization ~output_file ~filename ~source ~script_params contract
+    compile_contract ?requested_optimization ~check_policy ~output_file ~filename ~source ~script_params contract
   with
   | exn ->
       error_at
@@ -1277,13 +1514,13 @@ let compile_source_for_output_with ?requested_optimization ?(script_params : Con
         backend_failure
         (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
 
-let compile_source_for_output ?script_params ~output_file ~filename ~source __p1 =
-  compile_source_for_output_with ?script_params ~output_file ~filename ~source __p1
+let compile_source_for_output ?check_policy ?script_params ~output_file ~filename ~source __p1 =
+  compile_source_for_output_with ?check_policy ?script_params ~output_file ~filename ~source __p1
 
-let compile_source_with ?requested_optimization ?(script_params : Config.script_param list = []) ~filename
+let compile_source_with ?requested_optimization ?check_policy ?(script_params : Config.script_param list = []) ~filename
     ~source contract =
-  compile_source_for_output_with ?requested_optimization ?script_params:(Some script_params)
+  compile_source_for_output_with ?requested_optimization ?check_policy ?script_params:(Some script_params)
     ~output_file:(filename ^ ".uplc") ~filename ~source contract
-let compile_source ?script_params ~filename ~source __p1 =
-  compile_source_with ?script_params ~filename ~source __p1
+let compile_source ?check_policy ?script_params ~filename ~source __p1 =
+  compile_source_with ?check_policy ?script_params ~filename ~source __p1
 

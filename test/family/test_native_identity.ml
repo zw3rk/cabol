@@ -259,9 +259,16 @@ let test_adabasic _ =
   let module A = Cabol_adabasic in
   let module F03 = A.Basic_fc03_residual in
   let module F05 = A.Basic_fc05_residual in
+  (* Lane 96 (check == compile): plain [check_source] refuses the
+     parameterized single-validator FC03 body with the E2401 factory hint,
+     exactly as plain [compile] does. The factory route applies its enrolled
+     check with the single-validator rule skipped
+     ([Basic_fc03_residual.compile_source] calls [Basic_check.check_source
+     ~skip_single_validator_rule:true]), so the precheck mirrors the factory. *)
   let checked_fc03 =
     get_result "AdaBasic FC03 check_source" A.Syntax.error_to_string
-      (A.Basic_check.check_source ~filename:"family_fc03.abas" adabasic_fc03_source)
+      (A.Basic_check.check_source ~skip_single_validator_rule:true
+         ~filename:"family_fc03.abas" adabasic_fc03_source)
   in
   ignore checked_fc03;
   let fc03 = get_result "AdaBasic FC03 compile_source" F03.error_to_string
@@ -285,9 +292,16 @@ let test_adabasic _ =
        (adabasic_context ~redeemer:0 ~signatories:[ "A" ] ~validity_lower:0
           ~outputs:[]));
 
+  (* Same factory mirroring as the FC03 precheck above: plain [check_source]
+     refuses the multi-validator file with the E2401 multi hint (plain
+     [compile] compiles one validator), while the Claim/Cancel factory route
+     applies its enrolled check with the single-validator rule skipped
+     ([Basic_fc05_residual.compile] calls [Basic_check.check_source
+     ~skip_single_validator_rule:true]). *)
   let checked_fc05 =
     get_result "AdaBasic FC05 check_source" A.Syntax.error_to_string
-      (A.Basic_check.check_source ~filename:"family_fc05.abas" adabasic_fc05_source)
+      (A.Basic_check.check_source ~skip_single_validator_rule:true
+         ~filename:"family_fc05.abas" adabasic_fc05_source)
   in
   ignore checked_fc05;
   let claim = get_result "AdaBasic FC05 Claim compile_source" F05.error_to_string

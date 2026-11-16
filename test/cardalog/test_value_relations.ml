@@ -408,9 +408,9 @@ let test_sum_input_asset_mirrors_inputs _ =
          ^ String.concat "; " (List.map F.string_of_tuple rows))
 
 let test_duplicate_identical_asset_rows_count_once_in_the_sum _ =
-  (* Set semantics: two byte-identical fixture rows collapse to one, so
-     the summed total is 2, not 4 — the tx_output Set law carried over to
-     the value relations. *)
+  (* Set semantics: two byte-identical asset fixture rows collapse to one,
+     so the summed total is 2, not 4. Asset fixtures keep Set
+     materialization; only the tx_output tables admit per-index rows. *)
   let analysis =
     analyze ~output_assets:
       [

@@ -333,19 +333,17 @@ let expected_fc01_use_site_names =
       ("c4i_paid_threshold", "paid_threshold_acc", 0);
       ("c4i_paid_threshold", "paid_threshold_result", 0);
       ("c4i_paid_threshold", "paid_threshold_ok", 0);
+      (* Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list is gone;
+         the shared advance join continuation replaces it, in use-site
+         order after paid_loop_is_nil. *)
       ("c4i_paid_loop", "paid_loop", 0);
       ("c4i_paid_loop", "paid_loop_self", 0);
       ("c4i_paid_loop", "paid_loop_xs", 0);
       ("c4i_paid_loop", "paid_loop_acc", 0);
-      ("c4i_paid_loop", "paid_loop_seen", 0);
       ("c4i_paid_loop", "paid_loop_null_k", 0);
       ("c4i_paid_loop", "paid_loop_is_nil", 0);
-      ("c4i_paid_loop", "paid_seen_init_k", 0);
-      ("c4i_paid_loop", "paid_seen_init", 0);
-      ("c4i_paid_sum", "paid_state_k", 0);
-      ("c4i_paid_sum", "paid_next_acc_k", 0);
-      ("c4i_paid_sum", "paid_next_acc", 0);
-      ("c4i_paid_sum", "paid_next_seen", 0);
+      ("c4i_paid_loop", "paid_advance_k", 0);
+      ("c4i_paid_loop", "paid_advance_acc", 0);
       ("c4i_paid_loop", "paid_loop_tail_k", 0);
       ("c4i_paid_loop", "paid_loop_tail", 0);
       ("c4i_output_projection", "paid_projection_head_k", 0);
@@ -390,21 +388,10 @@ let expected_fc01_use_site_names =
       ("c4i_output_projection", "paid_projection_pkh_data", 0);
       ("c4i_output_projection", "paid_projection_pkh_k", 0);
       ("c4i_output_projection", "paid_projection_pkh", 0);
+      (* Lane 97: the byte-identity dup walk and seen-cons roles are
+         gone; every matching output contributes. *)
       ("c4i_beneficiary_filter", "paid_filter_equals_k", 0);
       ("c4i_beneficiary_filter", "paid_filter_matches", 0);
-      ("c4i_beneficiary_filter", "paid_dup_loop", 0);
-      ("c4i_beneficiary_filter", "paid_dup_self", 0);
-      ("c4i_beneficiary_filter", "paid_dup_xs", 0);
-      ("c4i_beneficiary_filter", "paid_dup_null_k", 0);
-      ("c4i_beneficiary_filter", "paid_dup_nil", 0);
-      ("c4i_beneficiary_filter", "paid_dup_head_k", 0);
-      ("c4i_beneficiary_filter", "paid_dup_head", 0);
-      ("c4i_beneficiary_filter", "paid_dup_eq_k", 0);
-      ("c4i_beneficiary_filter", "paid_dup_eq", 0);
-      ("c4i_beneficiary_filter", "paid_dup_tail_k", 0);
-      ("c4i_beneficiary_filter", "paid_dup_tail", 0);
-      ("c4i_beneficiary_filter", "paid_seen_cons_k", 0);
-      ("c4i_beneficiary_filter", "paid_seen_cons", 0);
       ("c4i_paid_sum", "paid_value_outer_k", 0);
       ("c4i_paid_sum", "paid_value_outer", 0);
       ("c4i_paid_sum", "paid_value_sym_loop", 0);

@@ -103,8 +103,16 @@ let span_erased_core_render contract =
   |> List.map erase_location_suffix
   |> String.concat "\n"
 
+(* Lane 96: the three shipped fixtures are factory-owned bodies — bare check
+   refuses them (ABAS-E2401). The format round-trip preserves the enrolled
+   meaning, so the signature comparison runs on the enrolled route: the
+   factory's own [Basic_check.check_source] call with
+   [~skip_single_validator_rule:true]. *)
 let checked_signature ~filename source =
-  match Cabol_adabasic.Basic_check.check_source ~filename source with
+  match
+    Cabol_adabasic.Basic_check.check_source ~skip_single_validator_rule:true
+      ~filename source
+  with
   | Ok contract -> span_erased_core_render contract
   | Error error -> assert_failure (Cabol_adabasic.Syntax.error_to_string error)
 

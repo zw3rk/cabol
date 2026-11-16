@@ -283,10 +283,10 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
       false
 
-(* PARITY GAP (lane 89 r2): the FAM-1 retirement is gated off until
-   forward parity (see [Residual_sc_surface.retirement_enabled]); no
-   narrowing guard is installed on any CLI command. Re-arm with the
-   retirement. *)
+(* FAM-1 (lane 96): the retirement is armed (see
+   [Residual_sc_surface.retirement_enabled]); the narrowing arm retires
+   through [Residual_sc_surface], so no extra narrowing guard is
+   installed on any CLI command. *)
 
 let cmd_parse path =
   match read_file path with

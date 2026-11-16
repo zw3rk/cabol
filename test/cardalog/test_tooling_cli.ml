@@ -423,8 +423,11 @@ let test_representative_evidence _ =
        generated name and retire two previously retained-unemitted
        ones: 111/110 -> 113/108.
        Limit removal, 2026-10-14: the paid walk no longer emits the
-       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106. *)
-    assert_source_map_counts json ~mapped:110 ~retained:106;
+       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106.
+       Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list/dup-walk
+       sites are gone from the O1 lowering (BASE reproduces 110/106).
+       Mapped 110 -> 99. Retained 106 -> 99. *)
+    assert_source_map_counts json ~mapped:99 ~retained:99;
     assert_unavailable_reason json
   in
   let check_fc03 json =
@@ -478,8 +481,12 @@ let test_representative_evidence _ =
        plus claim and cancel signer-bound walks) add 21 mapped + 12
        retained-unemitted: 131/128 -> 152/140.
        Limit removal, 2026-10-14: those cap counters are not emitted.
-       Mapped 152 -> 131. Retained 140 -> 128. *)
-    assert_source_map_counts json ~mapped:131 ~retained:128;
+       Mapped 152 -> 131. Retained 140 -> 128.
+       Lane 97 (paid-sum dedup fix, 2026-11-14): the flagship fc05 plan
+       elaborates the same paid-walk sites, so it loses the same
+       seen/dup sites (BASE reproduces 131/128). Mapped 131 -> 120.
+       Retained 128 -> 121. *)
+    assert_source_map_counts json ~mapped:120 ~retained:121;
     assert_unavailable_reason json
   in
   (* Ruling 25: evidence-count fidelity pins the O1 lowering. *)
@@ -537,11 +544,11 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
     assert_equal "" flagged.stdout;
     assert_bool "refusal names the input file" (contains flagged.stderr path))
 
-(** The tx_output Set-multiplicity parity (S1: the model deduplicates
-    duplicate identical outputs AND the shared residual paid-value walk
-    dedups byte-identical outputs) is surfaced to CLI consumers: the plan
-    JSON's reference limitations carry the status plus the reason, not
-    just the internal Cardano_relations.explain text. *)
+(** The tx_output per-row-multiplicity parity (L97: the model admits one
+    row per output index AND the shared residual paid-value walk sums every
+    output) is surfaced to CLI consumers: the plan JSON's reference
+    limitations carry the status plus the reason, not just the internal
+    Cardano_relations.explain text. *)
 let test_plan_json_carries_tx_output_residual_limitation _ =
   with_file ".clog" fc01 (fun path ->
     let json = json_root (run [ "plan"; path; "--flagship"; "fc01" ]) in
@@ -558,10 +565,10 @@ let test_plan_json_carries_tx_output_residual_limitation _ =
         let reason =
           json_string "tx_output_residual_sum_multiplicity_reason" limitations
         in
-        assert_bool "reason names the Set model side"
-          (contains reason "Set");
-        assert_bool "reason names the residual dedup parity"
-          (contains reason "deduplicates byte-identical outputs"))
+        assert_bool "reason names the per-row model side"
+          (contains reason "one tx_output row per output index");
+        assert_bool "reason names the every-output residual parity"
+          (contains reason "sums every output the same way"))
       associations)
 
 (** Default bounded-auth compile/explain on a missing file refuse cleanly. *)
