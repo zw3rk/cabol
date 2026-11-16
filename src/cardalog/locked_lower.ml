@@ -819,11 +819,21 @@ and inline_clauses scope ?(owned_reader = false) (span : Builder.span)
         Ok (disjunct :: collected))
       (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
   in
-  Ok
-    (List.fold_left
-       (fun otherwise disjunct ->
-         Builder.if_ span disjunct (true_term span) otherwise)
-       (false_term span) (List.rev disjuncts))
+  (* A single-disjunct inline is already a Bool (clause bodies end in
+     the caller's Bool continuation, true on success, false on miss),
+     so the [if D True False] shell is an identity coercion the backend
+     cannot see through (its condition is a whole-chain application of
+     unknown static type): return it directly. The same holds for the
+     innermost shell of a multi-disjunct chain. Trial order is
+     unchanged: the last clause is still tried first. *)
+  match List.rev disjuncts with
+  | [] -> Ok (false_term span)
+  | first :: rest ->
+      Ok
+        (List.fold_left
+           (fun otherwise disjunct ->
+             Builder.if_ span disjunct (true_term span) otherwise)
+           first rest)
 
 and inline_clause scope ?(owned_reader = false) (span : Builder.span)
     (loc : Syntax.span) bound (clause : T.clause) actuals k =
