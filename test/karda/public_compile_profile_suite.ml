@@ -1082,9 +1082,15 @@ let test_source_mutation_changes_public_artifact _ =
          and/masked/len/reduce/sig/vec/paid/nil; value-varying leaves
          ride as lambda args so verdicts and fault order are
          unchanged per the 49-row survey at 0 diffs and the 84-row
-         pairs at 0 flips). *)
+         pairs at 0 flips).
+         Lane 90 r7 term joins, 2026-11-17: baseline
+         18d7ddb18381f31d39f72a9a0ea63fca ->
+         d51dec3aa32680d57ba68c053bab9026 (term-level dispatch/LAnd
+         thunks over the shared fragments; CLI==API byte-identical
+         per the rebuilt-tree profile run; verdicts per the survey
+         and the pairs). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "18d7ddb18381f31d39f72a9a0ea63fca"
+        ~printer:(fun s -> s) "d51dec3aa32680d57ba68c053bab9026"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1155,9 +1161,13 @@ let test_source_mutation_changes_public_artifact _ =
          Lane 90 r7 sharing, 2026-11-16: mutant
          4b0437dabcb49e3ee0619a966c5e1e94 ->
          3db836c769d492c87cedb140e8816ac8 (same sharing cause as the
-         baseline above; verdicts per the route suites). *)
+         baseline above; verdicts per the route suites).
+         Lane 90 r7 term joins, 2026-11-17: mutant
+         3db836c769d492c87cedb140e8816ac8 ->
+         bbde2aecf9c5758a4d7f98f9c6f8ac4f (same term-join cause as
+         the baseline above; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "3db836c769d492c87cedb140e8816ac8"
+        ~printer:(fun s -> s) "bbde2aecf9c5758a4d7f98f9c6f8ac4f"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1536,11 +1546,16 @@ let unwrap_double_cbor_compiled_code hex =
     Lane 90 r7 sharing (2026-11-16): the shared walker fragments
     shrink the always-accept identity to 959 bytes (verdict unchanged
     per the route suites and the family matrix: own-ok accepts,
-    malformed rejects). *)
-let fc00_aiken_flat_byte_length = 959
+    malformed rejects).
+    Lane 90 r7 term joins (2026-11-17): the term-level dispatch/LAnd
+    thunks (TLet+TApp over shared fragments, not TLetCont) shrink
+    the always-accept identity to 696 bytes (CLI==API byte-identical
+    per the rebuilt-tree profile run; verdict unchanged per the
+    49-row survey at 0 diffs and the 84-row pairs at 0 flips). *)
+let fc00_aiken_flat_byte_length = 696
 
 let fc00_aiken_flat_sha256 =
-  "5106257d9175f693c4da0568a4c5915b4d763d586df5483fef518f211db91654"
+  "9cc45bf634ed70056ba93b9801da576385ab069531c09e958252266261ccabfe"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
