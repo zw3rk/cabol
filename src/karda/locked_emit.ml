@@ -110,6 +110,17 @@ let ret_lambda (k : C.cont) : C.term =
   C.TApp
     (C.TValue (C.VBuiltin "lambda"), [ C.TVar rp; C.TContApp (k, [ C.TVar rp ]) ])
 
+(** Shared closed VALUES (not walkers): the empty Data list every walker
+    application threads as its accumulator seed, and the reduce starts.
+    Rebuilding them per use costs a primop application each; floating
+    them once per program is pure (no effects) and every use already
+    evaluates the same construction at the same point. Each fragment is
+    a closed term evaluating to the value; uses reference its variable. *)
+let shared_nil () : C.var =
+  shared_fix "const:nil" (fun () ->
+      let v = H.fresh_var "lk_nil" in
+      H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] v (C.TVar v))
+
 (** A curried lambda nest over [params] with [body]. *)
 let rec lam_nest (params : C.var list) (body : C.term) : C.term =
   match params with
@@ -709,116 +720,145 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     value_view.ml's fold_list fix chain — the null check lives INSIDE
     the walker body (the outermost lambda parameter is consumed by
     `fix`, so the walker applies with [list; accumulator]). *)
-let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
-    ~(k_out : C.cont) ~(lst : C.var) ~(strict : bool) : C.term =
-  let self = H.fresh_var "lk_in_self" in
-  let walker = H.fresh_var "lk_in_walker" in
-  let walk_lst = H.fresh_var "lk_in_lst" in
-  let acc = H.fresh_var "lk_in_acc" in
-  let is_empty = H.fresh_var "lk_in_empty" in
-  let k_empty = H.fresh_cont "lk_in_k_empty" in
-  let head = H.fresh_var "lk_in_head" in
-  let raw = H.fresh_var "lk_in_raw" in
-  let len = H.fresh_var "lk_in_len" in
-  let len_ok = H.fresh_var "lk_in_len_ok" in
-  let matched = H.fresh_var "lk_in_match" in
-  let k_match = H.fresh_cont "lk_in_k_match" in
-  let tail = H.fresh_var "lk_in_tail" in
-  let yes = H.fresh_var "lk_in_yes" in
-  let hash_msg =
-    "karda locked surface: a PubKeyHash element is not 28 bytes"
+let signatory_match_shared ~(elem : byte_elem) ~(strict : bool) () : C.var =
+  let key =
+    (match elem with
+     | BEHash28 -> "h28"
+     | BEPlain -> "plain"
+     | BERow -> "row")
+    ^ if strict then ":strict" else ":loose"
   in
-  let body =
-    let equals =
-      C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)
-    in
-    let validate =
-      match elem with
-      | BEHash28 when strict ->
-          (* KRD-10: a scalar walk over a payment-key list validates
-             every element. B1: both walk terms are thunks — OCaml let
-             is eager, so a hoisted term would allocate (and shift
-             numbering) on arms that discard it. Each arm below runs at
-             most one thunk. *)
-          let walk_core () =
-            H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
-              (H.bind_primop
-                 C.PEq
-                 [ C.TVar len;
-                   C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
-                 len_ok
-                 (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
-          in
-          let compare () =
-            H.bind_primop C.PUnBData [ C.TVar head ] raw (walk_core ())
-          in
-          (* Both on: the kind test wraps the same unB and length-28 walk.
-             The helper binds that unwrap itself and hands it to the walk,
-             so there is exactly one faulting operation. Fault-guards off
-             keeps that walk and drops only the kind test.
-             Ledger off compares the cells and does not build the walk. *)
-          if ledger_on () && keep_kind () then
-            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
-              ~unwrapped:raw (walk_core ())
-          else if ledger_on () then compare ()
-          else equals
-      | BEHash28 ->
-          (* A vector walk over a payment-key list compares bytewise, so
-             teaching short labels survive (D2/item-4: the pluc value
-             battery and dispatch fixtures pin short-label accepts). A
-             short element can never equal a 28-byte key, so verdicts
-             agree with the strict walk wherever the ledger is
-             well-formed; only malformed-ledgers differ, and there the
-             vector walk tolerates. The compile-time FAM-2 refusal
-             (scalar quoted strings never test a key list) is unchanged. *)
-          equals
-      | BEPlain ->
-          let _validated = H.fresh_var "lk_in_bytes" in
-          H.bind_primop C.PUnBData [ C.TVar head ] _validated equals
-      | BERow ->
-          (* Extension F: per-row lists never flow into membership — the
-             checker refuses them located. This arm is unreachable. *)
-          invalid_arg "locked_surface: membership over a per-row list"
-    in
-    let inspect =
-      H.bind_primop C.PHeadList [ C.TVar walk_lst ] head validate
-    in
-    let on_match =
-      C.TIf (C.TVar matched,
-        H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
-          (C.TLet (yes, C.TValue (C.VBool true),
-             C.TApp (C.TVar self, [ C.TVar tail; C.TVar yes ]))),
-        H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
-          (C.TApp (C.TVar self, [ C.TVar tail; C.TVar acc ])))
-    in
-    C.TLetCont (k_match, [ matched ], on_match, inspect)
-  in
-  let walker_body =
-    C.TLetCont (k_empty, [ is_empty ],
-      C.TIf (C.TVar is_empty, C.TContApp (k_out, [ C.TVar acc ]), body),
-      C.TPrimApp (C.PNullList, [ C.TVar walk_lst ], k_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar walk_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar acc; walker_body ]) ]) ]) ])
-  in
-  C.TLet (walker, fix,
-    C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VBool false) ]))
+  shared_fix ("sig:" ^ key) (fun () ->
+      let self = H.fresh_var "lk_in_self" in
+      let walk_lst = H.fresh_var "lk_in_lst" in
+      let acc = H.fresh_var "lk_in_acc" in
+      let o_needle = H.fresh_var "lk_in_needle" in
+      let o_ret = H.fresh_var "lk_in_ret" in
+      let is_empty = H.fresh_var "lk_in_empty" in
+      let k_empty = H.fresh_cont "lk_in_k_empty" in
+      let head = H.fresh_var "lk_in_head" in
+      let raw = H.fresh_var "lk_in_raw" in
+      let len = H.fresh_var "lk_in_len" in
+      let len_ok = H.fresh_var "lk_in_len_ok" in
+      let matched = H.fresh_var "lk_in_match" in
+      let k_match = H.fresh_cont "lk_in_k_match" in
+      let tail = H.fresh_var "lk_in_tail" in
+      let yes = H.fresh_var "lk_in_yes" in
+      let hash_msg =
+        "karda locked surface: a PubKeyHash element is not 28 bytes"
+      in
+      let body =
+        let equals =
+          C.TPrimApp (C.PEqualsData, [ C.TVar o_needle; C.TVar head ], k_match)
+        in
+        let validate =
+          match elem with
+          | BEHash28 when strict ->
+              (* KRD-10: a scalar walk over a payment-key list validates
+                 every element. B1: both walk terms are thunks — OCaml let
+                 is eager, so a hoisted term would allocate (and shift
+                 numbering) on arms that discard it. Each arm below runs at
+                 most one thunk. *)
+              let walk_core () =
+                H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+                  (H.bind_primop
+                     C.PEq
+                     [ C.TVar len;
+                       C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                     len_ok
+                     (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
+              in
+              let compare () =
+                H.bind_primop C.PUnBData [ C.TVar head ] raw (walk_core ())
+              in
+              (* Both on: the kind test wraps the same unB and length-28 walk.
+                 The helper binds that unwrap itself and hands it to the walk,
+                 so there is exactly one faulting operation. Fault-guards off
+                 keeps that walk and drops only the kind test.
+                 Ledger off compares the cells and does not build the walk. *)
+              if ledger_on () && keep_kind () then
+                expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
+                  ~unwrapped:raw (walk_core ())
+              else if ledger_on () then compare ()
+              else equals
+          | BEHash28 ->
+              (* A vector walk over a payment-key list compares bytewise, so
+                 teaching short labels survive (D2/item-4: the pluc value
+                 battery and dispatch fixtures pin short-label accepts). A
+                 short element can never equal a 28-byte key, so verdicts
+                 agree with the strict walk wherever the ledger is
+                 well-formed; only malformed-ledgers differ, and there the
+                 vector walk tolerates. The compile-time FAM-2 refusal
+                 (scalar quoted strings never test a key list) is unchanged. *)
+              equals
+          | BEPlain ->
+              let _validated = H.fresh_var "lk_in_bytes" in
+              H.bind_primop C.PUnBData [ C.TVar head ] _validated equals
+          | BERow ->
+              (* Extension F: per-row lists never flow into membership — the
+                 checker refuses them located. This arm is unreachable. *)
+              invalid_arg "locked_surface: membership over a per-row list"
+        in
+        let inspect =
+          H.bind_primop C.PHeadList [ C.TVar walk_lst ] head validate
+        in
+        let on_match =
+          C.TIf (C.TVar matched,
+            H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
+              (C.TLet (yes, C.TValue (C.VBool true),
+                 C.TApp
+                   ( C.TVar self,
+                     [ C.TVar tail;
+                       C.TVar yes;
+                       C.TVar o_needle;
+                       C.TVar o_ret ] ))),
+            H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
+              (C.TApp
+                 ( C.TVar self,
+                   [ C.TVar tail;
+                     C.TVar acc;
+                     C.TVar o_needle;
+                     C.TVar o_ret ])))
+        in
+        C.TLetCont (k_match, [ matched ], on_match, inspect)
+      in
+      let walker_body =
+        C.TLetCont (k_empty, [ is_empty ],
+          C.TIf
+            ( C.TVar is_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar walk_lst ], k_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ self; walk_lst; acc; o_needle; o_ret ] walker_body ] ))
 
 (** Scalar membership: the complete validated walk's result continues.
-    Scalar key walks are strict (KRD-10 element shape); the vector fold
-    below passes [strict:false] for its per-needle inner walks. *)
+    The needle rides as a shared-walker argument; a non-variable needle
+    binds once so the walk still evaluates it exactly once (every caller
+    passes a variable today). Scalar key walks are strict (KRD-10 element
+    shape); the vector fold below passes [strict:false] for its
+    per-needle inner walks. *)
 let scalar_membership ~(elem : byte_elem) ~(needle : C.term) ~(lst : C.var)
     ~(k_found : C.var -> C.term) ~(strict : bool) : C.term =
+  let shared = signatory_match_shared ~elem ~strict () in
   let k_out = H.fresh_cont "lk_in_k_out" in
   let found = H.fresh_var "lk_in_found" in
-  C.TLetCont (k_out, [ found ], k_found found,
-    signatory_match_term ~elem ~needle ~k_out ~lst ~strict)
+  let apply needle_var =
+    C.TLetCont (k_out, [ found ], k_found found,
+      C.TApp
+        ( C.TVar shared,
+          [ C.TVar lst;
+            C.TValue (C.VBool false);
+            C.TVar needle_var;
+            ret_lambda k_out ] ))
+  in
+  match needle with
+  | C.TVar v -> apply v
+  | _ ->
+      let nv = H.fresh_var "lk_in_needle" in
+      C.TLet (nv, needle, apply nv)
 
 (** The complete signatories extraction: TxInfo.signatories (field 8).
     [chooseData] must say the field is a list before [unListData]. *)
@@ -850,67 +890,84 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
     vector counts 0);
     otherwise &/ (all-hold; the empty vector vacuously holds, matching the
     corpus's recorded list.all reading). *)
+let vector_membership_shared ~(sum : bool) ~(elem : byte_elem) () : C.var =
+  let key =
+    (if sum then "vec:sum:" else "vec:all:")
+    ^ (match elem with
+       | BEHash28 -> "h28"
+       | BEPlain -> "plain"
+       | BERow -> "row")
+  in
+  shared_fix key (fun () ->
+      let o_self = H.fresh_var "lk_vec_self" in
+      let o_lst = H.fresh_var "lk_vec_lst" in
+      let o_acc = H.fresh_var "lk_vec_acc" in
+      let o_sigs = H.fresh_var "lk_vec_sigs" in
+      let o_ret = H.fresh_var "lk_vec_ret" in
+      let o_empty = H.fresh_var "lk_vec_empty" in
+      let k_o_empty = H.fresh_cont "lk_vec_k_empty" in
+      let o_head = H.fresh_var "lk_vec_head" in
+      let o_tail = H.fresh_var "lk_vec_tail" in
+      let flag = H.fresh_var "lk_vec_flag" in
+      let k_flag = H.fresh_cont "lk_vec_k_flag" in
+      let new_acc = H.fresh_var "lk_vec_acc1" in
+      let k_add = H.fresh_cont "lk_vec_k_add" in
+      let one = H.fresh_var "lk_vec_one" in
+      let zero = H.fresh_var "lk_vec_zero" in
+      let false_v = H.fresh_var "lk_vec_false" in
+      let body =
+        let inspect =
+          H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+            (scalar_membership ~elem ~needle:(C.TVar o_head) ~lst:o_sigs
+               ~strict:false
+               ~k_found:(fun b -> C.TContApp (k_flag, [ C.TVar b ])))
+        in
+        let update =
+          if sum then
+            C.TLetCont (k_add, [ new_acc ],
+              H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+                (C.TApp
+                   ( C.TVar o_self,
+                     [ C.TVar o_tail; C.TVar new_acc; C.TVar o_ret ] )),
+              C.TIf (C.TVar flag,
+                C.TLet (one, C.TValue (C.VInt 1),
+                  C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)),
+                C.TLet (zero, C.TValue (C.VInt 0),
+                  C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar zero ], k_add))))
+          else
+            H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+              (C.TIf (C.TVar flag,
+                 C.TApp
+                   ( C.TVar o_self,
+                     [ C.TVar o_tail; C.TVar o_acc; C.TVar o_ret ] ),
+                 C.TLet (false_v, C.TValue (C.VBool false),
+                   C.TApp
+                     ( C.TVar o_self,
+                       [ C.TVar o_tail;
+                         C.TVar false_v;
+                         C.TVar o_ret ] ))))
+        in
+        C.TLetCont (k_flag, [ flag ], update, inspect)
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_sigs; o_ret ] walker_body ] ))
+
 let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
     ~(needle_list : C.var) ~(signatories : C.var) ~(k_out : C.var -> C.term)
     : C.term =
+  let shared = vector_membership_shared ~sum ~elem () in
   let k_result = H.fresh_cont "lk_vec_k_out" in
   let result = H.fresh_var "lk_vec_result" in
-  let o_self = H.fresh_var "lk_vec_self" in
-  let o_walker = H.fresh_var "lk_vec_walker" in
-  let o_lst = H.fresh_var "lk_vec_lst" in
-  let o_acc = H.fresh_var "lk_vec_acc" in
-  let o_empty = H.fresh_var "lk_vec_empty" in
-  let k_o_empty = H.fresh_cont "lk_vec_k_empty" in
-  let o_head = H.fresh_var "lk_vec_head" in
-  let o_tail = H.fresh_var "lk_vec_tail" in
-  let flag = H.fresh_var "lk_vec_flag" in
-  let k_flag = H.fresh_cont "lk_vec_k_flag" in
-  let new_acc = H.fresh_var "lk_vec_acc1" in
-  let k_add = H.fresh_cont "lk_vec_k_add" in
-  let one = H.fresh_var "lk_vec_one" in
-  let zero = H.fresh_var "lk_vec_zero" in
-  let false_v = H.fresh_var "lk_vec_false" in
   let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
-  let body =
-    let inspect =
-      H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
-        (scalar_membership ~elem ~needle:(C.TVar o_head) ~lst:signatories
-           ~strict:false
-           ~k_found:(fun b -> C.TContApp (k_flag, [ C.TVar b ])))
-    in
-    let update =
-      if sum then
-        C.TLetCont (k_add, [ new_acc ],
-          H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-            (C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar new_acc ])),
-          C.TIf (C.TVar flag,
-            C.TLet (one, C.TValue (C.VInt 1),
-              C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)),
-            C.TLet (zero, C.TValue (C.VInt 0),
-              C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar zero ], k_add))))
-      else
-        H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-          (C.TIf (C.TVar flag,
-             C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar o_acc ]),
-             C.TLet (false_v, C.TValue (C.VBool false),
-               C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar false_v ]))))
-    in
-    C.TLetCont (k_flag, [ flag ], update, inspect)
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-      C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_acc; walker_body ]) ]) ]) ])
-  in
   (* the needle list arrives ALREADY the untagged list (the LInVec arm
      normalizes every needle shape through emit_as_list's repr consult,
      round-2 ITEM11): the walk starts on it directly — a non-list needle
@@ -918,8 +975,12 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
      unconditional UnListData here re-untagged RList needles (a bound
      tx`signatories view) into a CEK error on every context. *)
   C.TLetCont (k_result, [ result ], k_out result,
-    C.TLet (o_walker, fix,
-      C.TApp (C.TVar o_walker, [ C.TVar needle_list; start ])))
+    C.TApp
+      ( C.TVar shared,
+        [ C.TVar needle_list;
+          start;
+          C.TVar signatories;
+          ret_lambda k_result ]))
 
 (** Extension F: order normalization. Per-row walks prepend, so a
     materialized walk list runs reversed; every combinator below consumes
@@ -965,11 +1026,9 @@ let rev_rows ~lst ~k_out =
   let k_result = H.fresh_cont "lk_rev_k_out" in
   let result = H.fresh_var "lk_rev_result" in
   C.TLetCont (k_result, [ result ], k_out result,
-    (let nil = H.fresh_var "lk_rev_nil" in
-     H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-       (C.TApp
-          ( C.TVar shared,
-            [ C.TVar lst; C.TVar nil; ret_lambda k_result ] ))))
+    C.TApp
+      ( C.TVar shared,
+        [ C.TVar lst; C.TVar (shared_nil ()); ret_lambda k_result ] ))
 
 (** Extension F (r2 lane 90): per-row ledger walks. TxInfo.inputs (field
     0) lists TxIn cells — Constr [TxOutRef; ...] whose TxOutRef (field 0)
@@ -1062,14 +1121,12 @@ let walk_inputs ~txinfo ~proj ~k_out =
     with_tx_field ~txinfo ~idx:Schema.TxInfo.inputs (fun fld_d ->
         let o_lst = H.fresh_var "lk_row_lst" in
         H.bind_primop C.PUnListData [ C.TVar fld_d ] o_lst
-          (let nil = H.fresh_var "lk_row_nil" in
-           H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-             (C.TApp
-                ( C.TVar shared,
-                  [ C.TVar o_lst;
-                    C.TVar nil;
-                    proj;
-                    ret_lambda k_result ])))))
+          (C.TApp
+             ( C.TVar shared,
+               [ C.TVar o_lst;
+                 C.TVar (shared_nil ());
+                 proj;
+                 ret_lambda k_result ]))))
 
 let walk_mint_rows_shared () : C.var =
   shared_fix "walk_mint" (fun () ->
@@ -1162,14 +1219,12 @@ let walk_mint_rows ~txinfo ~proj ~k_out =
     with_tx_field ~txinfo ~idx:Schema.TxInfo.mint (fun fld_d ->
         let o_pairs = H.fresh_var "lk_mrow_pairs" in
         H.bind_primop C.PUnMapData [ C.TVar fld_d ] o_pairs
-          (let nil = H.fresh_var "lk_mrow_nil" in
-           H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-             (C.TApp
-                ( C.TVar shared,
-                  [ C.TVar o_pairs;
-                    C.TVar nil;
-                    proj;
-                    ret_lambda k_result ])))))
+          (C.TApp
+             ( C.TVar shared,
+               [ C.TVar o_pairs;
+                 C.TVar (shared_nil ());
+                 proj;
+                 ret_lambda k_result ]))))
 
 (** Extension F: the element-wise comparison fold. Over the materialized
     row list — reversed to walk order first, so the output list also
@@ -1229,11 +1284,12 @@ let eq_rows ~lst ~scalar ~is_eq ~k_out =
   let result = H.fresh_var "lk_eq_result" in
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst ~k_out:(fun rl ->
-        (let nil = H.fresh_var "lk_eq_nil" in
-         H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-           (C.TApp
-              ( C.TVar shared,
-                [ C.TVar rl; C.TVar nil; scalar; ret_lambda k_result ] )))))
+        C.TApp
+          ( C.TVar shared,
+            [ C.TVar rl;
+              C.TVar (shared_nil ());
+              scalar;
+              ret_lambda k_result ] )))
 
 (** Extension F: the element-wise conjunction fold. Both sides are
     materialized IData 0/1 lists of the same row domain (the checker only
@@ -1300,14 +1356,12 @@ let and_rows ~a ~b ~k_out =
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst:a ~k_out:(fun ra ->
         rev_rows ~lst:b ~k_out:(fun rb ->
-            (let nil = H.fresh_var "lk_and_nil" in
-             H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-               (C.TApp
-                  ( C.TVar shared,
-                    [ C.TVar ra;
-                      C.TVar rb;
-                      C.TVar nil;
-                      ret_lambda k_result ] ))))))
+            C.TApp
+              ( C.TVar shared,
+                [ C.TVar ra;
+                  C.TVar rb;
+                  C.TVar (shared_nil ());
+                  ret_lambda k_result ] ))))
 
 (** Extension F: the masked-selection fold. The quantity list and the
     IData 0/1 mask walk in lockstep; a nonzero mask conses the row's
@@ -1374,14 +1428,12 @@ let masked_rows ~q ~mask ~k_out =
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst:q ~k_out:(fun rq ->
         rev_rows ~lst:mask ~k_out:(fun rm ->
-            (let nil = H.fresh_var "lk_msk_nil" in
-             H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-               (C.TApp
-                  ( C.TVar shared,
-                    [ C.TVar rq;
-                      C.TVar rm;
-                      C.TVar nil;
-                      ret_lambda k_result ] ))))))
+            C.TApp
+              ( C.TVar shared,
+                [ C.TVar rq;
+                  C.TVar rm;
+                  C.TVar (shared_nil ());
+                  ret_lambda k_result ] ))))
 
 (** Extension F: the four per-row view materializers. *)
 let inputs_txid_list ~txinfo ~k_out =
@@ -1440,136 +1492,149 @@ let mint_quantity_list ~txinfo ~k_out =
     law). No arity is checked on TxOut/Address — the older walk heads
     fields 0/1 without one, and the same contexts must read the same
     way. *)
+let paid_to_shared () : C.var =
+  shared_fix "paid" (fun () ->
+      let r_out =
+        "karda locked surface: paid-to output is not a TxOut (Constr 0)"
+      in
+      let r_addr =
+        "karda locked surface: paid-to address is not Constr 0"
+      in
+      let r_cred =
+        "karda locked surface: paid-to credential tag is not 0 (pubkey) or 1 (script)"
+      in
+      let self = H.fresh_var "lk_paid_self" in
+      let xs = H.fresh_var "lk_paid_xs" in
+      let acc = H.fresh_var "lk_paid_acc" in
+      let o_key = H.fresh_var "lk_paid_key" in
+      let o_ret = H.fresh_var "lk_paid_ret" in
+      let hd = H.fresh_var "lk_paid_hd" in
+      let tl = H.fresh_var "lk_paid_tl" in
+      let k_null = H.fresh_cont "lk_paid_k_null" in
+      let is_empty = H.fresh_var "lk_paid_empty" in
+      let cred_b = H.fresh_var "lk_paid_cred" in
+      let lov = H.fresh_var "lk_paid_lov" in
+      let matched = H.fresh_var "lk_paid_match" in
+      let acc2 = H.fresh_var "lk_paid_acc2" in
+      let empty_bs = H.fresh_var "lk_paid_empty_bs" in
+      let ed = H.fresh_var "lk_paid_ed" in
+      (* The lovelace of one output value: the ("","") entry, native assets
+         skipped, absent reading 0. *)
+      let lovelace_of val_var k_lov_term =
+        let pairs_v = H.fresh_var "lk_paid_pairs" in
+        C.TLet (lov,
+          H.value_of_asset_lookup ~policy_data_term:(C.TVar ed)
+            ~name_data_term:(C.TVar ed)
+            (H.bind_primop C.PUnMapData [ C.TVar val_var ] pairs_v
+               (C.TVar pairs_v)),
+          k_lov_term)
+      in
+      (* Per-output projection: head output Data continues with (cred_b, lov)
+         in scope, or fails closed on a wrong tag. *)
+      let project o_var k_proj_term =
+        let o_pair = H.fresh_var "lk_paid_opair" in
+        let o_tag = H.fresh_var "lk_paid_otag" in
+        let o_flds = H.fresh_var "lk_paid_oflds" in
+        let o_ok = H.fresh_var "lk_paid_ook" in
+        let addr_d = H.fresh_var "lk_paid_addrd" in
+        let rest_o = H.fresh_var "lk_paid_resto" in
+        let val_d = H.fresh_var "lk_paid_vald" in
+        let a_pair = H.fresh_var "lk_paid_apair" in
+        let a_tag = H.fresh_var "lk_paid_atag" in
+        let a_flds = H.fresh_var "lk_paid_aflds" in
+        let a_ok = H.fresh_var "lk_paid_aok" in
+        let cred_d = H.fresh_var "lk_paid_credd" in
+        let c_pair = H.fresh_var "lk_paid_cpair" in
+        let c_tag = H.fresh_var "lk_paid_ctag" in
+        let c_flds = H.fresh_var "lk_paid_cflds" in
+        let is_pub = H.fresh_var "lk_paid_ispub" in
+        let is_script = H.fresh_var "lk_paid_isscript" in
+        H.bind_primop C.PUnConstrData [ C.TVar o_var ] o_pair
+          (H.bind_primop C.PFstPair [ C.TVar o_pair ] o_tag
+            (H.bind_primop C.PEq [ C.TVar o_tag; C.TValue (C.VInt 0) ] o_ok
+              (C.TIf (C.TVar o_ok,
+                 H.bind_primop C.PSndPair [ C.TVar o_pair ] o_flds
+                   (H.bind_primop C.PHeadList [ C.TVar o_flds ] addr_d
+                     (H.bind_primop C.PTailList [ C.TVar o_flds ] rest_o
+                       (H.bind_primop C.PHeadList [ C.TVar rest_o ] val_d
+                         (H.bind_primop C.PUnConstrData [ C.TVar addr_d ] a_pair
+                           (H.bind_primop C.PFstPair [ C.TVar a_pair ] a_tag
+                             (H.bind_primop C.PEq [ C.TVar a_tag; C.TValue (C.VInt 0) ] a_ok
+                               (C.TIf (C.TVar a_ok,
+                                  H.bind_primop C.PSndPair [ C.TVar a_pair ] a_flds
+                                    (H.bind_primop C.PHeadList [ C.TVar a_flds ] cred_d
+                                      (H.bind_primop C.PUnConstrData [ C.TVar cred_d ] c_pair
+                                        (H.bind_primop C.PFstPair [ C.TVar c_pair ] c_tag
+                                          (H.bind_primop C.PSndPair [ C.TVar c_pair ] c_flds
+                                            (H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 0) ] is_pub
+                                              (C.TIf (C.TVar is_pub,
+                                                 H.bind_primop C.PHeadList [ C.TVar c_flds ] cred_d
+                                                   (H.bind_primop C.PUnBData [ C.TVar cred_d ] cred_b
+                                                     (lovelace_of val_d k_proj_term)),
+                                                 H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 1) ] is_script
+                                                   (C.TIf (C.TVar is_script,
+                                                      C.TLet (cred_b, C.TValue (C.VByteString (Bytes.of_string "")),
+                                                        (lovelace_of val_d k_proj_term)),
+                                                      C.TError r_cred))))))))),
+                                  C.TError r_addr)))))))),
+                 C.TError r_out))))
+      in
+      (* Every output counts (user decision 2026-11-14): no dedup — each
+         head output is projected and, on credential match, added. Skip
+         paths (non-matching credential) advance with acc unchanged. *)
+      let step =
+        project hd
+          (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar o_key ]
+             matched
+            (C.TIf (C.TVar matched,
+               H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
+                 (C.TApp
+                    ( C.TVar self,
+                      [ C.TVar tl; C.TVar acc2; C.TVar o_key; C.TVar o_ret ] )),
+               C.TApp
+                 ( C.TVar self,
+                   [ C.TVar tl; C.TVar acc; C.TVar o_key; C.TVar o_ret ] ))))
+      in
+      let walker_body =
+        C.TLetCont (k_null, [ is_empty ],
+          C.TIf
+            ( C.TVar is_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar acc ]),
+              H.bind_primop C.PHeadList [ C.TVar xs ] hd
+                (H.bind_primop C.PTailList [ C.TVar xs ] tl step) ),
+          C.TPrimApp (C.PNullList, [ C.TVar xs ], k_null))
+      in
+      let fix =
+        C.TApp
+          ( C.TValue (C.VBuiltin "fix"),
+            [ lam_nest [ self; xs; acc; o_key; o_ret ] walker_body ] )
+      in
+      (* The empty-bytes Data the lovelace lookup keys on: a closed value,
+         bound once per program rather than per use (pure, no effects). *)
+      H.bind_primop C.PBData
+        [ C.TValue (C.VByteString (Bytes.of_string "")) ] empty_bs
+        (C.TLet (ed, C.TVar empty_bs, fix)))
+
 let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
     ~(k_out : C.var -> C.term) : C.term =
-  let r_out =
-    "karda locked surface: paid-to output is not a TxOut (Constr 0)"
-  in
-  let r_addr =
-    "karda locked surface: paid-to address is not Constr 0"
-  in
-  let r_cred =
-    "karda locked surface: paid-to credential tag is not 0 (pubkey) or 1 (script)"
-  in
   let r_list = "karda locked surface: tx outputs are not a list" in
-  let self = H.fresh_var "lk_paid_self" in
-  let walker = H.fresh_var "lk_paid_walker" in
-  let xs = H.fresh_var "lk_paid_xs" in
-  let acc = H.fresh_var "lk_paid_acc" in
+  let shared = paid_to_shared () in
   let k_result = H.fresh_cont "lk_paid_k_result" in
   let result = H.fresh_var "lk_paid_result" in
-  let hd = H.fresh_var "lk_paid_hd" in
-  let tl = H.fresh_var "lk_paid_tl" in
-  let k_null = H.fresh_cont "lk_paid_k_null" in
-  let is_empty = H.fresh_var "lk_paid_empty" in
-  let cred_b = H.fresh_var "lk_paid_cred" in
-  let lov = H.fresh_var "lk_paid_lov" in
-  let matched = H.fresh_var "lk_paid_match" in
-  let acc2 = H.fresh_var "lk_paid_acc2" in
-  let empty_bs = H.fresh_var "lk_paid_empty_bs" in
-  let ed = H.fresh_var "lk_paid_ed" in
-  (* The lovelace of one output value: the ("","") entry, native assets
-     skipped, absent reading 0. *)
-  let lovelace_of val_var k_lov_term =
-    let pairs_v = H.fresh_var "lk_paid_pairs" in
-    C.TLet (lov,
-      H.value_of_asset_lookup ~policy_data_term:(C.TVar ed)
-        ~name_data_term:(C.TVar ed)
-        (H.bind_primop C.PUnMapData [ C.TVar val_var ] pairs_v
-           (C.TVar pairs_v)),
-      k_lov_term)
-  in
-  (* Per-output projection: head output Data continues with (cred_b, lov)
-     in scope, or fails closed on a wrong tag. *)
-  let project o_var k_proj_term =
-    let o_pair = H.fresh_var "lk_paid_opair" in
-    let o_tag = H.fresh_var "lk_paid_otag" in
-    let o_flds = H.fresh_var "lk_paid_oflds" in
-    let o_ok = H.fresh_var "lk_paid_ook" in
-    let addr_d = H.fresh_var "lk_paid_addrd" in
-    let rest_o = H.fresh_var "lk_paid_resto" in
-    let val_d = H.fresh_var "lk_paid_vald" in
-    let a_pair = H.fresh_var "lk_paid_apair" in
-    let a_tag = H.fresh_var "lk_paid_atag" in
-    let a_flds = H.fresh_var "lk_paid_aflds" in
-    let a_ok = H.fresh_var "lk_paid_aok" in
-    let cred_d = H.fresh_var "lk_paid_credd" in
-    let c_pair = H.fresh_var "lk_paid_cpair" in
-    let c_tag = H.fresh_var "lk_paid_ctag" in
-    let c_flds = H.fresh_var "lk_paid_cflds" in
-    let is_pub = H.fresh_var "lk_paid_ispub" in
-    let is_script = H.fresh_var "lk_paid_isscript" in
-    H.bind_primop C.PUnConstrData [ C.TVar o_var ] o_pair
-      (H.bind_primop C.PFstPair [ C.TVar o_pair ] o_tag
-        (H.bind_primop C.PEq [ C.TVar o_tag; C.TValue (C.VInt 0) ] o_ok
-          (C.TIf (C.TVar o_ok,
-             H.bind_primop C.PSndPair [ C.TVar o_pair ] o_flds
-               (H.bind_primop C.PHeadList [ C.TVar o_flds ] addr_d
-                 (H.bind_primop C.PTailList [ C.TVar o_flds ] rest_o
-                   (H.bind_primop C.PHeadList [ C.TVar rest_o ] val_d
-                     (H.bind_primop C.PUnConstrData [ C.TVar addr_d ] a_pair
-                       (H.bind_primop C.PFstPair [ C.TVar a_pair ] a_tag
-                         (H.bind_primop C.PEq [ C.TVar a_tag; C.TValue (C.VInt 0) ] a_ok
-                           (C.TIf (C.TVar a_ok,
-                              H.bind_primop C.PSndPair [ C.TVar a_pair ] a_flds
-                                (H.bind_primop C.PHeadList [ C.TVar a_flds ] cred_d
-                                  (H.bind_primop C.PUnConstrData [ C.TVar cred_d ] c_pair
-                                    (H.bind_primop C.PFstPair [ C.TVar c_pair ] c_tag
-                                      (H.bind_primop C.PSndPair [ C.TVar c_pair ] c_flds
-                                        (H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 0) ] is_pub
-                                          (C.TIf (C.TVar is_pub,
-                                             H.bind_primop C.PHeadList [ C.TVar c_flds ] cred_d
-                                               (H.bind_primop C.PUnBData [ C.TVar cred_d ] cred_b
-                                                 (lovelace_of val_d k_proj_term)),
-                                             H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 1) ] is_script
-                                               (C.TIf (C.TVar is_script,
-                                                  C.TLet (cred_b, C.TValue (C.VByteString (Bytes.of_string "")),
-                                                    (lovelace_of val_d k_proj_term)),
-                                                  C.TError r_cred))))))))),
-                              C.TError r_addr)))))))),
-             C.TError r_out))))
-  in
-  (* Every output counts (user decision 2026-11-14): no dedup — each
-     head output is projected and, on credential match, added. Skip
-     paths (non-matching credential) advance with acc unchanged. *)
-  let step =
-    project hd
-      (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar key_b ] matched
-        (C.TIf (C.TVar matched,
-           H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
-             (C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc2 ])),
-           C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc ]))))
-  in
-  let walker_body =
-    C.TLetCont (k_null, [ is_empty ],
-      C.TIf (C.TVar is_empty, C.TContApp (k_result, [ C.TVar acc ]),
-        H.bind_primop C.PHeadList [ C.TVar xs ] hd
-          (H.bind_primop C.PTailList [ C.TVar xs ] tl step)),
-      C.TPrimApp (C.PNullList, [ C.TVar xs ], k_null))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar xs;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar acc; walker_body ]) ]) ]) ])
-  in
   let outs = H.fresh_var "lk_paid_outs" in
   C.TLetCont (k_result, [ result ], k_out result,
-    H.bind_primop C.PBData
-      [ C.TValue (C.VByteString (Bytes.of_string "")) ] empty_bs
-      (C.TLet (ed, C.TVar empty_bs,
-         with_tx_field ~txinfo ~idx:Schema.TxInfo.outputs (fun fld_d ->
-             (if ledger_on () && keep_kind () then
-                expect_data_kind ~cell:fld_d ~want:2 ~reject:r_list
-                  ~unwrapped:outs
-              else fun body ->
-                H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
-               (C.TLet (walker, fix,
-                  C.TApp (C.TVar walker,
-                    [ C.TVar outs; C.TValue (C.VInt 0) ])))))))
+    with_tx_field ~txinfo ~idx:Schema.TxInfo.outputs (fun fld_d ->
+        (if ledger_on () && keep_kind () then
+           expect_data_kind ~cell:fld_d ~want:2 ~reject:r_list
+             ~unwrapped:outs
+         else fun body ->
+           H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
+          (C.TApp
+             ( C.TVar shared,
+               [ C.TVar outs;
+                 C.TVar key_b;
+                 C.TValue (C.VInt 0);
+                 ret_lambda k_result ]))))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)
