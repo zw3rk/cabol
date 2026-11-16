@@ -2784,13 +2784,48 @@ let check_cbl84_flow_scope ctx body =
               cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
+            (* Lane 69 r17 (review r15 B2): a loop-exit join's
+               accumulator parameters carry no binder tag (the join is
+               built before the body's installs are known), so an
+               untagged real binder shadows the reaching install and
+               the use gaps instead of refusing — on the pasted route
+               the free variable even survives to BE-CPS-WF. Fill
+               untagged parameters from the loop post-state dominating
+               after the argument (the join's own exit values, which
+               the transfer passes): established names resolve to the
+               body's installs, unestablished ones to the reaching
+               pre-loop install the B1 refresh records. Tagged
+               parameters and joins with no recorded post-state keep
+               today's meaning.
+               The join's body is visited before its argument, so a
+               builder that recorded nothing (e.g. a write dropped as
+               unreachable after a live EXIT) would leave the lazy
+               refresh too late for the body: establish the reach-only
+               post-state eagerly here, from the pre-loop scope, before
+               the body is walked. Order-free (a pure table update from
+               the current scope) and idempotent (settled names are
+               never missing). *)
+            Utils.cbl84_eager_refresh_loop
+              (fun n ->
+                match innermost_denoting scope n with
+                | Some (_, Some q, _) -> Some q
+                | _ -> None)
+              rest;
+            let tails = tail_loop_exits rest in
             let params' =
               List.map
                 (fun p ->
                   ( p,
                     (match List.assoc_opt p tags with
                     | Some q -> Some q
-                    | None -> None),
+                    | None -> (
+                        match
+                          List.find_opt
+                            (fun (n, _) -> same_ident n p)
+                            tails
+                        with
+                        | Some (_, q) -> Some q
+                        | None -> None)),
                     (* Continuation parameters are body-internal
                        binders, not caller-smuggled conduits. *)
                     true ))
@@ -2799,7 +2834,7 @@ let check_cbl84_flow_scope ctx body =
             (* Lane 69 r13: a loop at the argument's tail establishes
                the post-loop reaching installations for the body
                (the argument runs first); parameters bind on top. *)
-            walk (params' @ push_loop_exits scope (tail_loop_exits rest)) cur b;
+            walk (params' @ push_loop_exits scope tails) cur b;
             walk scope cur rest
         | TApp (TValue (VBuiltin "lambda"), args) -> (
             (* A lambda abstraction binds every parameter (last

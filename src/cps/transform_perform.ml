@@ -7346,13 +7346,21 @@ let cbl84_collect_body_occs ~kname ~results body =
           lits' live rest
     | TLetCont (_, params, cont_body, arg) ->
         let tags = Utils.cbl84_binder_tagged s in
+        let tails = Utils.cbl84_tail_loop_exits arg in
         let params_only =
           List.map
             (fun p ->
               ( p,
                 (match List.assoc_opt p tags with
                 | Some q -> Some q
-                | None -> None),
+                | None -> (
+                    match
+                      List.find_opt
+                        (fun (n, _) -> Transform_expr.same_ident n p)
+                        tails
+                    with
+                    | Some (_, q) -> Some q
+                    | None -> None)),
                 true ))
             params
         in
@@ -7385,13 +7393,9 @@ let cbl84_collect_body_occs ~kname ~results body =
            (match strip_located_term arg with
            | TApp (f, _) -> note_call_installs f
            | _ -> ());
-           List.iter
-             (fun (n, q) -> note_write n (Some q))
-             (Utils.cbl84_tail_loop_exits arg)));
+           List.iter (fun (n, q) -> note_write n (Some q)) tails));
         go
-          (params_only
-          @ Utils.cbl84_push_installs scope
-              (Utils.cbl84_tail_loop_exits arg))
+          (params_only @ Utils.cbl84_push_installs scope tails)
           lits' live cont_body;
         go scope lits live arg
     | TApp (TValue (VBuiltin "lambda"), args) -> (

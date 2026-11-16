@@ -185,6 +185,11 @@ val cbl84_record_loop_accumulators : string -> string list -> unit
 
 val cbl84_loop_accumulators_of : string -> string list option
 
+val cbl84_refresh_loop_reach : (string -> int option) -> string -> unit
+
+val cbl84_eager_refresh_loop :
+  (string -> int option) -> Cps_ast.term -> unit
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

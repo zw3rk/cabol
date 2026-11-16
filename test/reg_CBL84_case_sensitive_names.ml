@@ -4252,6 +4252,278 @@ let r17_b1_cells =
         uses)
     r17_b1_loops
 
+(** Lane 69 r17 (review r15 B2): an EXIT PERFORM inside a loop hides
+    the mixed-case use from CBL-84 at the default route (the read
+    crashed with BE-CPS-WF, the MOVE silently compiled) while the
+    budget-0 route refused. The loop-exit join's accumulator
+    parameters carry no binder tag, and the join's body is visited
+    before its argument — untagged parameters now fill from the
+    recorded loop post-state (established names from the body's
+    installs, others from the reaching pre-loop install the B1
+    refresh records). Every loop kind, read and write twins; the
+    in-P read stays default-only (its budget-0 refusal is the
+    pre-existing may-halt, identical on BASE). *)
+let r17_b2_source ~id ~performs ~useline ~ploop ~rbody =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           COMPUTE QQ = 0.\n"
+  ^ performs ^ useline
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ ploop
+  ^ "       R.\n"
+  ^ rbody
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r17_b2_main_source ~id ~useline ~mloop =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           COMPUTE QQ = 0.\n"
+  ^ mloop ^ useline
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           CONTINUE.\n"
+  ^ "       R.\n"
+  ^ "           CONTINUE.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r17_b2_performs = "           PERFORM P.\n           PERFORM P.\n"
+let r17_b2_single = "           PERFORM P.\n"
+let r17_b2_rbody = "           COMPUTE QQ = 2.\n"
+let r17_b2_nobody = "           CONTINUE.\n"
+
+let r17_b2_loops =
+  [
+    ( "TIMES2",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "LIT1-AFTER",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM 1 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "LIT1-BEFORE",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM 1 TIMES\n"
+      ^ "           IF 1 = 1 EXIT PERFORM END-IF\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 2",
+      8 );
+    ( "POST-UNTIL",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "PRE-UNTIL",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM UNTIL QQ > 0\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "POST-VARY",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "PRE-VARY",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "UNK",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           IF L = 0 EXIT PERFORM END-IF\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+    ( "SINGLE",
+      r17_b2_single,
+      "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_nobody,
+      "COMPUTE QQ = 1",
+      8 );
+    (* EXIT CYCLE control: the cycle join never hid the use. *)
+    ( "CYCLE",
+      r17_b2_performs,
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           EXIT PERFORM CYCLE\n"
+      ^ "           END-PERFORM.\n",
+      r17_b2_rbody,
+      "COMPUTE QQ = 1",
+      8 );
+  ]
+
+let r17_b2_cells =
+  List.concat_map
+    (fun (loop, performs, ploop, rbody, bind_needle, bind_offset) ->
+      List.concat_map
+        (fun (use, useline, ref_needle, ref_offset) ->
+          List.map
+            (fun (suffix, budget) ->
+              let tag = "R17-B2-" ^ loop ^ "-" ^ use in
+              let id = "REG-C84-" ^ tag ^ suffix in
+              let source =
+                r17_b2_source ~id ~performs ~useline ~ploop ~rbody
+              in
+              let label = id in
+              (tag ^ suffix) >:: (fun _ ->
+                  let text =
+                    refusal_text_isolated ~label ~source ~budget
+                  in
+                  let ref_idx =
+                    index_of ~label source ref_needle + ref_offset
+                  in
+                  let rline, rcol0 = line_col_of_index source ref_idx in
+                  let didx =
+                    index_of ~label source bind_needle + bind_offset
+                  in
+                  let dline, dcol0 = line_col_of_index source didx in
+                  let expected =
+                    Printf.sprintf
+                      "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                       you mean QQ (declared at %d:%d)? Names are \
+                       case-sensitive."
+                      label rline (rcol0 + 1) dline (dcol0 + 1)
+                  in
+                  assert_equal expected text
+                    ~msg:
+                      (Printf.sprintf "%s: exit-loop reaching install" label)))
+            [ ("", None); ("-b0", Some 0) ])
+        [
+          ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12);
+          ("WRITE", "           MOVE 9 TO qq.\n", "MOVE 9 TO qq", 10);
+        ])
+    r17_b2_loops
+
+(** Lane 69 r17 (review r15 B2, loop-in-MAIN and in-P reads): the
+    same exit-join coverage with the loop inline in MAIN, plus the
+    read after the loop inside the performed paragraph (default
+    route only — budget 0 keeps the pre-existing may-halt, identical
+    on BASE). *)
+let r17_b2_extra_cells =
+  List.concat
+    [
+      List.map
+        (fun (suffix, budget) ->
+          let tag = "R17-B2-MAIN-READ" in
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source =
+            r17_b2_main_source ~id
+              ~useline:"           COMPUTE L = qq.\n"
+              ~mloop:
+                ("           PERFORM 2 TIMES\n"
+                ^ "           COMPUTE QQ = 1\n"
+                ^ "           EXIT PERFORM\n"
+                ^ "           END-PERFORM.\n")
+          in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text = refusal_text_isolated ~label ~source ~budget in
+              let ref_idx = index_of ~label source "COMPUTE L = qq" + 12 in
+              let rline, rcol0 = line_col_of_index source ref_idx in
+              let didx = index_of ~label source "COMPUTE QQ = 1" + 8 in
+              let dline, dcol0 = line_col_of_index source didx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                   you mean QQ (declared at %d:%d)? Names are \
+                   case-sensitive."
+                  label rline (rcol0 + 1) dline (dcol0 + 1)
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: exit-loop reaching install" label)))
+        [ ("", None); ("-b0", Some 0) ];
+      [
+        ("R17-B2-READ-IN-P" >:: fun _ ->
+          let id = "REG-C84-R17-B2-READ-IN-P" in
+          let source =
+            r17_b2_source ~id ~performs:r17_b2_performs
+              ~useline:""
+              ~ploop:
+                ("           PERFORM R.\n"
+                ^ "           PERFORM 2 TIMES\n"
+                ^ "           COMPUTE QQ = 1\n"
+                ^ "           EXIT PERFORM\n"
+                ^ "           END-PERFORM.\n"
+                ^ "           COMPUTE L = qq.\n")
+              ~rbody:r17_b2_rbody
+          in
+          let label = id in
+          let text = refusal_text_isolated ~label ~source ~budget:None in
+          let ref_idx = index_of ~label source "COMPUTE L = qq" + 12 in
+          let rline, rcol0 = line_col_of_index source ref_idx in
+          let didx = index_of ~label source "COMPUTE QQ = 1" + 8 in
+          let dline, dcol0 = line_col_of_index source didx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did you \
+               mean QQ (declared at %d:%d)? Names are case-sensitive."
+              label rline (rcol0 + 1) dline (dcol0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(label ^ ": exit-loop in-paragraph read"));
+      ];
+    ]
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -4287,6 +4559,8 @@ let suite =
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r17_b4_cells;
            r17_b1_cells;
+           r17_b2_cells;
+           r17_b2_extra_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];

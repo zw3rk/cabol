@@ -961,47 +961,19 @@ let cbl84_times_loop_of loop_var =
   | None -> None
   | Some (_, info) -> Some info
 
-(** Lane 69 r15 (review r14 B1b): refresh a TIMES loop's recorded
-    post-state from the term as lowered. The builder scans the body
-    before pasted paragraphs are spliced in, so a body that is (or
-    ends in) a call records nothing and the stale pre-loop install
-    survives. The walks run after every lowering, so re-scan the
-    loop kernel here: a guaranteed (or runtime) body contributes its
-    direct writes and its live calls' installs; a never-running body
-    contributes nothing and the caller's [reach] — the reaching
-    install at this point — passes through for the loop's
-    accumulators. [reach] is the walk's current-state lookup
-    ([last_write] in the collector, the lexical scope in the
-    post-splice walk). Later visits overwrite, as in execution.
-    Lane 69 r17 (review r15 B1): the reach pass-through below runs
-    for every loop kind (TIMES, UNTIL, VARYING), not just TIMES —
-    see the arm below. *)
-let cbl84_refresh_times_loop reach kernel loop_var =
-  (match cbl84_times_loop_of loop_var with
-  | None -> ()
-  | Some (accs, cls) ->
-      let pairs =
-        match cls with
-        | TimesLitLt1 ->
-            List.filter_map
-              (fun n ->
-                match reach n with Some q -> Some (n, q) | None -> None)
-              accs
-        | TimesLitGe1 | TimesRuntime ->
-            cbl84_body_exit_installs
-              ~resolve_call:cbl84_shared_call_installs accs kernel
-      in
-      cbl84_record_loop_exit_var loop_var pairs);
-  (* Lane 69 r17 (review r15 B1): names the loop never establishes
-     live (a body writing them only in literal-dead arms, or never)
-     keep the reaching pre-loop installation — a dead body changes
-     nothing, so the pre-loop install reaches on every path, for
-     every loop kind and trip count. The TIMES recompute above settles
-     the established names first (a runtime/guaranteed body wins for
-     names it writes live); the UNTIL/VARYING builders' pairs stand
-     as recorded. Only names missing from every recorded pair fall
-     back to [reach] (the walk's current-state lookup at the loop),
-     so live writes and literal-0 loops keep today's answers. *)
+(** Lane 69 r15 (review r14 B1b) and r17 (review r15 B1): the
+    reach-only post-state fallback. A loop's builder scans the body
+    before pasted paragraphs are spliced in; names the loop never
+    establishes live (a body writing them only in literal-dead arms,
+    or never) keep the reaching pre-loop installation — a dead body
+    changes nothing, so the pre-loop install reaches on every path,
+    for every loop kind (TIMES, UNTIL, VARYING) and trip count. Only
+    names missing from every recorded pair fall back to [reach] (the
+    walk's current-state lookup ([last_write] in the collector, the
+    lexical scope in the post-splice walk) at the loop), so live
+    writes and literal-0 loops keep today's answers. Later visits
+    overwrite, as in execution. *)
+let cbl84_refresh_loop_reach reach loop_var =
   let accs =
     match cbl84_times_loop_of loop_var with
     | Some (accs, _) -> Some accs
@@ -1024,6 +996,59 @@ let cbl84_refresh_times_loop reach kernel loop_var =
           accs
       in
       cbl84_record_loop_exit_var loop_var missing
+
+(** Lane 69 r17 (review r15 B2): eager loop post-state for a
+    continuation join entered before its loop. The walks visit a
+    [TLetCont] join's body before its argument, so when the argument
+    is a loop application the body's return point resolves before the
+    loop's own refresh runs — and a builder that recorded nothing (a
+    write dropped as unreachable after a live EXIT) leaves an
+    untagged real binder dominating the scope. Refreshing the
+    reach-only fallback here (a pure table update: the kernel rescan
+    still runs lazily) establishes the post-state before the body is
+    visited. Idempotent: names the lazy refresh settles are never
+    missing, and the lazy records prepend after these. *)
+let cbl84_eager_refresh_loop reach arg =
+  let rec strip node =
+    match node with TLocated (_, t) -> strip t | _ -> node
+  in
+  match strip arg with
+  | TLet (lv, _, rest) -> (
+      match strip rest with
+      | TApp (f, _) -> (
+          match strip f with
+          | TVar lv' when lv' = lv -> cbl84_refresh_loop_reach reach lv
+          | _ -> ())
+      | _ -> ())
+  | _ -> ()
+
+(** Refresh a TIMES loop's recorded post-state from the term as
+    lowered (lane 69 r15, review r14 B1b): the walks run after every
+    lowering, so re-scan the loop kernel here — a guaranteed (or
+    runtime) body contributes its direct writes and its live calls'
+    installs; then the reach-only fallback above settles the names
+    the body never establishes live. *)
+let cbl84_refresh_times_loop reach kernel loop_var =
+  (match cbl84_times_loop_of loop_var with
+  | None -> ()
+  | Some (accs, cls) ->
+      let pairs =
+        match cls with
+        | TimesLitLt1 ->
+            List.filter_map
+              (fun n ->
+                match reach n with Some q -> Some (n, q) | None -> None)
+              accs
+        | TimesLitGe1 | TimesRuntime ->
+            cbl84_body_exit_installs
+              ~resolve_call:cbl84_shared_call_installs accs kernel
+      in
+      cbl84_record_loop_exit_var loop_var pairs);
+  (* Lane 69 r17 (review r15 B1): the TIMES recompute above settles
+     the established names first (a runtime/guaranteed body wins for
+     names it writes live); the UNTIL/VARYING builders' pairs stand
+     as recorded. *)
+  cbl84_refresh_loop_reach reach loop_var
 
 (** Lane 69 r13 (review r12 B1): post-loop reaching installations.
     The lowering records, per loop, the (name, installation-seq)
