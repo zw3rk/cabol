@@ -485,6 +485,48 @@ let finish ?(owner = None) ?spending_guard
 let v sp name = Cps_builder.var sp name
 let i sp n = Cps_builder.int sp n
 let iz sp z = Cps_builder.integer sp z
+
+(* D2 (user decision 2026-11-05): a kind probe immediately before an
+   unwrap is a fault guard — at default/O3 the probe is dropped (the
+   builtin faults on the wrong kind) and at -O0/-O1/-O2 the named check
+   runs. The [d2_checks] optional argument on the entries below opts in
+   (default [false] preserves every existing caller byte-for-byte,
+   including the other languages sharing this module): AdaBasic passes
+   [Cabol_common.Check_policy.d2_checks_wanted requested_optimization].
+   Probes allocate [fresh_private] names (raw-private [a4g0d2_] shape,
+   never the public [a4g_] evidence namespace), so the public
+   generated-name set is untouched; with [d2_checks = false] the builder
+   is untouched and the emitted term is identical. *)
+let d2_kind_probe b sp ~label ~value ~want ~reject body =
+  let* kind_k = fresh_private b ~preferred:("a4g0d2_" ^ label ^ "_kind_k") in
+  let* kind = fresh_private b ~preferred:("a4g0d2_" ^ label ^ "_kind") in
+  Ok
+    (Cps_builder.letcont sp kind_k [ kind ]
+       (Cps_builder.if_ sp (v sp kind) body (Cps_builder.error sp reject))
+       (Cps_builder.prim sp C.PChooseData
+          [ v sp value;
+            Cps_builder.bool sp (want = 0);
+            Cps_builder.bool sp (want = 1);
+            Cps_builder.bool sp (want = 2);
+            Cps_builder.bool sp (want = 3);
+            Cps_builder.bool sp (want = 4);
+            Cps_builder.bool sp (want = 5) ]
+          kind_k))
+
+(* D2 companion: the list must be non-empty before a head/tail step, else
+   the named reject. Same opt-in contract as [d2_kind_probe]. *)
+let d2_nonempty b sp ~label ~xs ~reject body =
+  let* null_k =
+    fresh_private b ~preferred:("a4g0d2_" ^ label ^ "_null_k")
+  in
+  let* is_null =
+    fresh_private b ~preferred:("a4g0d2_" ^ label ^ "_is_null")
+  in
+  Ok
+    (Cps_builder.letcont sp null_k [ is_null ]
+       (Cps_builder.if_ sp (v sp is_null)
+          (Cps_builder.error sp reject) body)
+       (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k))
 let bytes sp value = Cps_builder.value sp (C.VByteString (Bytes.copy value))
 
 let lambda name body =
@@ -597,8 +639,9 @@ let rec tails b site ~(from_var : string) ~(n : int) ~(k : string) =
 (* Check a Data constructor field list without projecting from it.  The fixed
    tail chain fails closed on short lists; its single lazy null check rejects
    excess fields without traversing them. *)
-let validate_exact_list b site ~(label : string) ~(from_var : string)
-    ~(expected : int) ~(reject : string) ~(body : C.term) =
+let[@warning "-16"] validate_exact_list b site ~(label : string)
+    ~(from_var : string) ~(expected : int) ~(reject : string)
+    ~(body : C.term) ?(d2_checks = false) =
   let sp = span site in
   let rec build from_var n =
     if n <= 0 then
@@ -621,11 +664,39 @@ let validate_exact_list b site ~(label : string) ~(from_var : string)
         fresh b ~role:("shape_" ^ label ^ "_tail") ~index:n site
       in
       let* rest = build tail (n - 1) in
-      Ok
-        (Cps_builder.letcont sp tail_k [ tail ] rest
-           (Cps_builder.prim sp C.PTailList [ v sp from_var ] tail_k))
+      let step =
+        Cps_builder.letcont sp tail_k [ tail ] rest
+          (Cps_builder.prim sp C.PTailList [ v sp from_var ] tail_k)
+      in
+      (* D2: null-prove every tail step, so a short list rejects by
+         name at -O0/-O1/-O2 instead of faulting the tail builtin.
+         At default/O3 the raw step stands. *)
+      if d2_checks then
+        d2_nonempty b sp ~label:("shape_" ^ label) ~xs:from_var ~reject:reject
+          step
+      else Ok step
   in
   build from_var expected
+
+(* D2 null-proven fixed tail chain: exactly [n] tails, each preceded by
+   a non-emptiness check rejecting [reject]. Used by the datum field
+   projection; every other [tails] caller keeps the raw chain. *)
+let tails_checked b site ~label ~reject ~(from_var : string) ~(n : int)
+    ~(k : string) =
+  let sp = span site in
+  let rec build from_var n =
+    if n <= 0 then Ok (Cps_builder.cont_app sp k [ v sp from_var ])
+    else
+      let* next_k = fresh b ~role:(label ^ "_tail_k") ~index:n site in
+      let* next = fresh b ~role:(label ^ "_tail") ~index:n site in
+      let* body = build next (n - 1) in
+      let step =
+        Cps_builder.letcont sp next_k [ next ] body
+          (Cps_builder.prim sp C.PTailList [ v sp from_var ] next_k)
+      in
+      d2_nonempty b sp ~label ~xs:from_var ~reject:reject step
+  in
+  build from_var n
 
 (* Validate a fixed-length list while retaining one field for the body.  The
    retained field is read at its fixed position, but the remaining tails are
@@ -724,7 +795,8 @@ let validate_exact_list_with_named_fields site
   in
   build from_var 0
 
-let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
+let[@warning "-16"] wrap_context b site n ~reject ~txinfo_validation
+    ~(body : C.term) ?(d2_checks = false) =
   let sp = span site in
   let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
   let* sc_tag = fresh b ~role:"context_tag" ~index:0 site in
@@ -746,7 +818,7 @@ let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
     match txinfo_validation with
     | Some build -> build ~from_var:n.ti_fields ~body
     | None ->
-        validate_exact_list b site ~label:"txinfo" ~from_var:n.ti_fields
+        validate_exact_list b site ~d2_checks ~label:"txinfo" ~from_var:n.ti_fields
           ~expected:(P.TxInfo.treasury_donation + 1) ~reject ~body
   in
   let txinfo_fields_body =
@@ -764,16 +836,27 @@ let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
     Cps_builder.letcont sp txinfo_tag_k [ txinfo_tag ] txinfo_tag_body
       (Cps_builder.prim sp C.PFstPair [ v sp n.ti_pair ] txinfo_tag_k)
   in
-  let txinfo_body =
+  let txinfo_unwrap =
     Cps_builder.letcont sp n.ti_uc_k [ n.ti_pair ] txinfo_pair_body
       (Cps_builder.prim sp C.PUnConstrData [ v sp n.txinfo ] n.ti_uc_k)
+  in
+  (* D2: the TxInfo kind probe drops at default/O3 (the unwrap faults)
+     and runs at -O0/-O1/-O2, rejecting a non-Constr TxInfo by name. *)
+  (* D2: the discharged gate kind-tests TxInfo only under payload, so
+     the TxInfo probe is live on every other path: at default/O3 the
+     unwrap faults, at -O0/-O1/-O2 a non-Constr TxInfo rejects by name. *)
+  let* txinfo_body =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"txinfo" ~value:n.txinfo ~want:0 ~reject:reject
+        txinfo_unwrap
+    else Ok txinfo_unwrap
   in
   let context_after_validation =
     Cps_builder.letcont sp n.txinfo_k [ n.txinfo ] txinfo_body
       (Cps_builder.prim sp C.PHeadList [ v sp n.sc_fields ] n.txinfo_k)
   in
   let* context_validated =
-    validate_exact_list b site ~label:"script_context" ~from_var:n.sc_fields
+    validate_exact_list b site ~d2_checks ~label:"script_context" ~from_var:n.sc_fields
       ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
       ~body:context_after_validation
   in
@@ -792,6 +875,8 @@ let wrap_context b site n ~reject ~txinfo_validation ~(body : C.term) =
     Cps_builder.letcont sp sc_tag_k [ sc_tag ] context_tag_body
       (Cps_builder.prim sp C.PFstPair [ v sp n.sc_pair ] sc_tag_k)
   in
+  (* D2: no context probe here — the discharged gate kind-tests the
+     context on every path, so it would never fire. *)
   Ok
     (Cps_builder.letcont sp n.sc_uc_k [ n.sc_pair ] context_pair_body
        (Cps_builder.prim sp C.PUnConstrData [ v sp b.context_var ] n.sc_uc_k))
@@ -1032,7 +1117,8 @@ let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
          C.TApp (C.TVar loop, [ v sp sig_list ]) ))
     (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
 
-let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
+let[@warning "-16"] signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject
+    ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -1069,6 +1155,13 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
     signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
       ~signatories_data:sig_data names
   in
+  (* D2: kind-probe the signatories before the membership unListData. *)
+  let* core_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"signatories" ~value:sig_data ~want:2
+        ~reject:reject core
+    else Ok core
+  in
   let txinfo_validation ~from_var ~body =
     validate_exact_list_with_field b site ~from_var
       ~expected:(P.TxInfo.treasury_donation + 1)
@@ -1076,8 +1169,8 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
       ~field_k:sig_data_k ~field_var:sig_data ~reject ~body
   in
   let* body =
-    wrap_context b site cn ~reject
-      ~txinfo_validation:(Some txinfo_validation) ~body:core
+    wrap_context b site cn ~d2_checks ~reject
+      ~txinfo_validation:(Some txinfo_validation) ~body:core_checked
   in
   Ok
     (finish b body
@@ -1086,9 +1179,9 @@ let signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject ~success =
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
-let signer_present_bound_with_max_gen ~max_signatories
+let[@warning "-16"] signer_present_bound_with_max_gen ~max_signatories
     ~(overflow_site : site) ~overflow_reject ~scope ~context_var ~pkh_term
-    ~(site : site) ~reject ~success =
+    ~(site : site) ~reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* bound =
@@ -1116,6 +1209,14 @@ let signer_present_bound_with_max_gen ~max_signatories
       ~signatories_data:sig_data ~on_valid:membership ~bound
       cardinality_names
   in
+  (* D2: kind-probe the signatories before the count/membership
+     unListData walks. *)
+  let* cardinality_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"signatories" ~value:sig_data ~want:2
+        ~reject:reject cardinality
+    else Ok cardinality
+  in
   let* cn = context_names b site in
   let txinfo_validation ~from_var ~body =
     validate_exact_list_with_field b site ~from_var
@@ -1124,8 +1225,8 @@ let signer_present_bound_with_max_gen ~max_signatories
       ~field_var:sig_data ~reject ~body
   in
   let* body =
-    wrap_context b site cn ~reject
-      ~txinfo_validation:(Some txinfo_validation) ~body:cardinality
+    wrap_context b site cn ~d2_checks ~reject
+      ~txinfo_validation:(Some txinfo_validation) ~body:cardinality_checked
   in
   Ok
     (finish b body
@@ -1196,33 +1297,38 @@ let reserve_peer_metadata b (peer : fragment) =
   reserve peer.evidence
 
 (** The original constant-key entry point, unchanged for callers. *)
-let signer_present ~scope ~context_var ~pkh ~site ~reject ~success =
+let[@warning "-16"] signer_present ~scope ~context_var ~pkh ~site ~reject
+    ~success ?(d2_checks = false) =
   signer_present_gen ~scope ~context_var
-    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~success
+    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~d2_checks ~success
 
 (** [signer_present] with the key read from a bound variable rather than
     baked in. The variable must hold decoded bytes, which is what
     {!with_datum_field} produces for [Datum_bytes]. *)
-let signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~success =
+let[@warning "-16"] signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject
+    ~success ?(d2_checks = false) =
   let* () = validate_context pkh_var in
   signer_present_gen ~scope ~context_var
-    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
+    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~d2_checks ~success
 
-let signer_present_with_max ~max_signatories ~overflow_site
-    ~overflow_reject ~scope ~context_var ~pkh ~site ~reject ~success =
+let[@warning "-16"] signer_present_with_max ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var ~pkh ~site ~reject
+    ~success ?(d2_checks = false) =
   signer_present_bound_with_max_gen ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var
-    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~success
+    ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~d2_checks ~success
 
-let signer_present_bound_with_max ~max_signatories ~overflow_site
-    ~overflow_reject ~scope ~context_var ~pkh_var ~site ~reject ~success =
+let[@warning "-16"] signer_present_bound_with_max ~max_signatories ~overflow_site
+    ~overflow_reject ~scope ~context_var ~pkh_var ~site ~reject
+    ~success ?(d2_checks = false) =
   let* () = validate_context pkh_var in
   signer_present_bound_with_max_gen ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var
-    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~success
+    ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~d2_checks ~success
 
 let signer_present_in_context_gen ?max_signatories ?overflow_site
-    ?overflow_reject ~context ~pkh_term ~site ~reject ~success () =
+    ?overflow_reject ~context ~pkh_term ~site ~reject ?(d2_checks = false)
+    ~success () =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
@@ -1271,20 +1377,29 @@ let signer_present_in_context_gen ?max_signatories ?overflow_site
           ~overflow_reject ~signatories_data:context.raw_signatories
           ~on_valid:membership ~bound names
   in
-  Ok (finish ~owner:(Some context.owner) b body)
+  (* D2: kind-probe the signatories before the membership/count
+     unListData walks. *)
+  let* body_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"signatories"
+        ~value:context.raw_signatories ~want:2 ~reject:reject body
+    else Ok body
+  in
+  Ok (finish ~owner:(Some context.owner) b body_checked)
 
-let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
-    ~context ~pkh ~site ~reject ~success () =
+let[@warning "-16"] signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
+    ~context ~pkh ~site ~reject ?(d2_checks = false) ~success () =
   signer_present_in_context_gen ?max_signatories ?overflow_site
     ?overflow_reject ~context ~pkh_term:(fun sp -> bytes sp pkh) ~site
-    ~reject ~success ()
+    ~reject ~d2_checks ~success ()
 
 let signer_present_bound_in_context ?max_signatories ?overflow_site
-    ?overflow_reject ~context ~pkh_var ~site ~reject ~success () =
+    ?overflow_reject ~context ~pkh_var ~site ~reject ?(d2_checks = false)
+    ~success () =
   let* () = validate_context pkh_var in
   signer_present_in_context_gen ?max_signatories ?overflow_site
     ?overflow_reject ~context ~pkh_term:(fun sp -> v sp pkh_var) ~site
-    ~reject ~success ()
+    ~reject ~d2_checks ~success ()
 
 let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
     ~(first_branch : fragment) ~second_tag ~second_branch_site
@@ -1365,8 +1480,8 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
    gated inner fragment is not gated twice. [purpose] is required rather
    than defaulted: which purpose a route demands is a decision, and a default
    would let it be made by omission. *)
-let with_decoded_context ~purpose ~scope ~context_var
-    ~decoder_use_site ~stable_projection_site ~reject ~body =
+let[@warning "-16"] with_decoded_context ~purpose ~scope ~context_var
+    ~decoder_use_site ~stable_projection_site ~reject ~body ?(d2_checks = false) =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site decoder_use_site in
@@ -1479,9 +1594,17 @@ let with_decoded_context ~purpose ~scope ~context_var
           Cps_builder.letcont sp ti_tag_k [ ti_tag ] txinfo_tag_body
             (Cps_builder.prim sp C.PFstPair [ v sp ti_pair ] ti_tag_k)
         in
-        let txinfo_body =
+        let txinfo_unwrap =
           Cps_builder.letcont sp ti_uc_k [ ti_pair ] txinfo_pair_body
             (Cps_builder.prim sp C.PUnConstrData [ v sp txinfo ] ti_uc_k)
+        in
+        (* D2: the TxInfo kind probe drops at default/O3 (the unwrap
+           faults) and runs at -O0/-O1/-O2. *)
+        let* txinfo_body =
+          if d2_checks then
+            d2_kind_probe b sp ~label:"txinfo" ~value:txinfo ~want:0
+              ~reject:reject txinfo_unwrap
+          else Ok txinfo_unwrap
         in
         (* The second field is captured from the already validated outer
            list.  Its raw value is never decoded by this prefix. *)
@@ -1507,6 +1630,8 @@ let with_decoded_context ~purpose ~scope ~context_var
           Cps_builder.letcont sp sc_tag_k [ sc_tag ] context_tag_body
             (Cps_builder.prim sp C.PFstPair [ v sp sc_pair ] sc_tag_k)
         in
+        (* D2: no context probe here — the discharged gate kind-tests
+           the context on every path, so it would never fire. *)
         let decoded_body =
           Cps_builder.letcont sp sc_uc_k [ sc_pair ] context_pair_body
             (Cps_builder.prim sp C.PUnConstrData
@@ -1796,7 +1921,7 @@ let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
         | [] -> Ok (Cps_builder.error dispatch_sp reject)
         | branch :: rest ->
             let* exact =
-              validate_exact_list b branch.constr_site
+              validate_exact_list b branch.constr_site ~d2_checks:false
                 ~label:("redeemer_constr_" ^ string_of_int index)
                 ~from_var:redeemer_fields ~expected:branch.constr_arity
                 ~reject ~body:branch.constr_branch.body
@@ -1849,11 +1974,11 @@ let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
           spent_ref = None;
           decoded_context = None })
 
-let dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
-    ~branches ~dispatch_site ~reject =
+let[@warning "-16"] dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
+    ~branches ~dispatch_site ~reject ?(d2_checks = false) =
   with_decoded_context ~purpose ~scope ~context_var
     ~decoder_use_site:projection_site
-    ~stable_projection_site:(Some projection_site) ~reject
+    ~stable_projection_site:(Some projection_site) ~reject ~d2_checks
     ~body:(fun context ->
       dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
         ~reject)
@@ -1961,7 +2086,7 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     one-shot policy: it does not yet require the authority TxOutRef to be
     consumed. *)
 let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
-    ~site ~reject ~success =
+    ~site ~reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MINT-BOUND" ~label:"minting bound"
@@ -2141,12 +2266,23 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
       (Cps_builder.letcont sp mint_k [ mint_data ] run_walk
          (Cps_builder.prim sp C.PHeadList [ v sp last ] mint_k))
   in
+  (* D2: kind-probe TxInfo before its unwrap; the head above is
+     safe on a Constr context (the probe below runs first). *)
+  let txinfo_unwrap =
+    Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k
+  in
+  let* txinfo_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"mint1_txinfo" ~value:ti ~want:0
+        ~reject:reject txinfo_unwrap
+    else Ok txinfo_unwrap
+  in
   let txinfo_fields_body =
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
          (Cps_builder.letcont sp ti_snd_k [ ti_fields ] project_mint
             (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+         txinfo_unwrap_checked)
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
   in
   (* ScriptInfo field 2 carries our own CurrencySymbol. *)
@@ -2168,11 +2304,21 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
          (Cps_builder.prim sp C.PTailList [ v sp st1 ] st2_k))
       (Cps_builder.prim sp C.PTailList [ v sp c_fields ] st1_k)
   in
+  (* D2: kind-probe the context before its unwrap. *)
+  let context_unwrap =
+    Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k
+  in
+  let* context_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"mint1_ctx" ~value:context_var
+        ~want:0 ~reject:reject context_unwrap
+    else Ok context_unwrap
+  in
   let body =
     Cps_builder.letcont sp c_uc_k [ c_pair ]
       (Cps_builder.letcont sp c_snd_k [ c_fields ] project_policy
          (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+      context_unwrap_checked
   in
   Ok
     (finish b body
@@ -2199,7 +2345,7 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
     builtin and the validator fails closed. *)
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~site ~reject ~success =
+    ~index ?max_inputs ~site ~reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-AUTHORITY-BOUND"
@@ -2348,6 +2494,17 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
              [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnListData [ v sp in_data ] list_k)
   in
+  (* D2: kind-probe TxInfo before its unwrap; the head above is
+     safe on a Constr context (the probe below runs first). *)
+  let txinfo_unwrap =
+    Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k
+  in
+  let* txinfo_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"authority_txinfo" ~value:ti ~want:0
+        ~reject:reject txinfo_unwrap
+    else Ok txinfo_unwrap
+  in
   let project_inputs =
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
@@ -2355,14 +2512,24 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
             (Cps_builder.letcont sp in_k [ in_data ] run_walk
                (Cps_builder.prim sp C.PHeadList [ v sp ti_fields ] in_k))
             (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
-         (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
+         txinfo_unwrap_checked)
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
+  in
+  (* D2: kind-probe the context before its unwrap. *)
+  let context_unwrap =
+    Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k
+  in
+  let* context_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"authority_ctx" ~value:context_var
+        ~want:0 ~reject:reject context_unwrap
+    else Ok context_unwrap
   in
   let body =
     Cps_builder.letcont sp c_uc_k [ c_pair ]
       (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
          (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+      context_unwrap_checked
   in
   Ok
     (finish b body
@@ -2587,8 +2754,8 @@ let datum_field_role = "datum_field_value"
     any of its fields. [with_datum_field] deliberately knows only one field
     index, so it cannot reject an otherwise readable constructor with the
     wrong tag or surplus fields. This guard supplies that record-level check. *)
-let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
-    ~site ~reject ~success =
+let[@warning "-16"] guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
+    ~site ~reject ~success ?(d2_checks = false) =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -2642,8 +2809,9 @@ let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
     let* datum_snd_k = n "datum_snd_k" in
     let* datum_fields = n "datum_fields" in
     let* exact_datum =
-      validate_exact_list b site ~label:"datum" ~from_var:datum_fields
-        ~expected:constr_arity ~reject ~body:success.body
+      validate_exact_list b site ~d2_checks ~label:"datum"
+        ~from_var:datum_fields ~expected:constr_arity ~reject
+        ~body:success.body
     in
     let datum_shape =
       Cps_builder.letcont sp datum_tag_k [ datum_tag ]
@@ -2657,17 +2825,39 @@ let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
               [ v sp datum_tag; i sp constr_tag ] datum_tag_eq_k))
         (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ] datum_tag_k)
     in
+    (* D2: kind-probe the datum before its unwrap. The head above is
+       safe: the D2-aware [exact_just] walk proves [maybe_fields]
+       non-empty first (at default/O3 the raw unwrap faults). *)
+    let datum_unwrap =
+      Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k
+    in
+    let* datum_unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"datum" ~value:datum ~want:0 ~reject:reject
+          datum_unwrap
+      else Ok datum_unwrap
+    in
     let decode_datum =
       Cps_builder.letcont sp datum_k [ datum ]
         (Cps_builder.letcont sp datum_uc_k [ datum_pair ] datum_shape
-           (Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k))
+           datum_unwrap_checked)
         (Cps_builder.prim sp C.PHeadList [ v sp maybe_fields ] datum_k)
     in
     let* exact_just =
-      validate_exact_list b site ~label:"maybe_datum" ~from_var:maybe_fields
-        ~expected:1 ~reject ~body:decode_datum
+      validate_exact_list b site ~d2_checks ~label:"maybe_datum"
+        ~from_var:maybe_fields ~expected:1 ~reject ~body:decode_datum
     in
-    let maybe_shape =
+    (* D2: kind-probe the Maybe wrapper before its unwrap. *)
+    let maybe_unwrap =
+      Cps_builder.prim sp C.PUnConstrData [ v sp maybe_datum ] maybe_uc_k
+    in
+    let* maybe_unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"datum_maybe" ~value:maybe_datum ~want:0
+          ~reject:reject maybe_unwrap
+      else Ok maybe_unwrap
+    in
+    let maybe_shape_inner =
       Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
         (Cps_builder.letcont sp maybe_tag_eq_k [ maybe_tag_eq ]
            (Cps_builder.if_ sp (v sp maybe_tag_eq)
@@ -2679,22 +2869,40 @@ let guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
               [ v sp maybe_tag; i sp P.Maybe.just_tag ] maybe_tag_eq_k))
         (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ] maybe_tag_k)
     in
+    let maybe_head =
+      Cps_builder.letcont sp maybe_k [ maybe_datum ]
+        (Cps_builder.letcont sp maybe_uc_k [ maybe_pair ] maybe_shape_inner
+           maybe_unwrap_checked)
+        (Cps_builder.prim sp C.PHeadList [ v sp maybe_tail ] maybe_k)
+    in
+    (* D2: the head is safe only after the tail is proven non-empty. *)
+    let* maybe_shape =
+      if d2_checks then
+        d2_nonempty b sp ~label:"datum_maybe_head" ~xs:maybe_tail ~reject:reject
+          maybe_head
+      else Ok maybe_head
+    in
+    (* D2: no context/ScriptInfo probes or walk checks here — the
+       outer spent guard (D2-aware) and the discharged gate kind-test
+       both before this walk runs. The si-fields tail below is the
+       exception: neither proves the ScriptInfo arity, so a one-field
+       ScriptInfo still reaches it raw. *)
+    let maybe_tail_raw =
+      Cps_builder.letcont sp maybe_tail_k [ maybe_tail ] maybe_shape
+        (Cps_builder.prim sp C.PTailList [ v sp si_fields ] maybe_tail_k)
+    in
+    let* maybe_walk =
+      if d2_checks then
+        d2_nonempty b sp ~label:"datum_si_fields" ~xs:si_fields ~reject:reject
+          maybe_tail_raw
+      else Ok maybe_tail_raw
+    in
     let project =
       Cps_builder.letcont sp si_tail1_k [ si_tail1 ]
         (Cps_builder.letcont sp si_tail2_k [ si_tail2 ]
            (Cps_builder.letcont sp si_k [ si ]
               (Cps_builder.letcont sp si_uc_k [ si_pair ]
-                 (Cps_builder.letcont sp si_snd_k [ si_fields ]
-                    (Cps_builder.letcont sp maybe_tail_k [ maybe_tail ]
-                       (Cps_builder.letcont sp maybe_k [ maybe_datum ]
-                          (Cps_builder.letcont sp maybe_uc_k [ maybe_pair ]
-                             maybe_shape
-                             (Cps_builder.prim sp C.PUnConstrData
-                                [ v sp maybe_datum ] maybe_uc_k))
-                          (Cps_builder.prim sp C.PHeadList [ v sp maybe_tail ]
-                             maybe_k))
-                       (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
-                          maybe_tail_k))
+                 (Cps_builder.letcont sp si_snd_k [ si_fields ] maybe_walk
                     (Cps_builder.prim sp C.PSndPair [ v sp si_pair ] si_snd_k))
                  (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k))
               (Cps_builder.prim sp C.PHeadList [ v sp si_tail2 ] si_k))
@@ -3040,8 +3248,8 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
               spent_ref = None;
               decoded_context = None }
 
-let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
-    ~site ~reject ~body =
+let[@warning "-16"] with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
+    ~site ~reject ~body ?(d2_checks = false) =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   if index < 0 || index >= datum.constr_arity then
@@ -3072,17 +3280,42 @@ let with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
           "datum field binder name disagreed with the reserved name"
     in
     let* to_field =
-      tails b site ~from_var:datum.raw_fields ~n:index ~k:field_list_k
+      if d2_checks then
+        tails_checked b site ~label:"datum_field" ~reject
+          ~from_var:datum.raw_fields ~n:index ~k:field_list_k
+      else
+        tails b site ~from_var:datum.raw_fields ~n:index ~k:field_list_k
     in
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
     in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"datum_field" ~value:field_data ~want
+          ~reject:reject unwrap
+      else Ok unwrap
+    in
+    let head =
+      Cps_builder.letcont sp field_data_k [ field_data ]
+        (Cps_builder.letcont sp value_k [ value_name ] success.body
+           unwrap_checked)
+        (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k)
+    in
+    let* head_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"datum_field" ~xs:field_list ~reject:reject head
+      else Ok head
+    in
     let project =
-      Cps_builder.letcont sp field_list_k [ field_list ]
-        (Cps_builder.letcont sp field_data_k [ field_data ]
-           (Cps_builder.letcont sp value_k [ value_name ] success.body
-              (Cps_builder.prim sp decode [ v sp field_data ] value_k))
-           (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k))
+      Cps_builder.letcont sp field_list_k [ field_list ] head_checked
         to_field
     in
     Ok (finish ~owner:(Some datum.owner) b project)
@@ -3156,8 +3389,8 @@ let adopt_spending_datum_for_context ~(datum : decoded_datum)
     downstream, so [finish] retains outer evidence then callback evidence
     (and likewise for generated names), preserving order, uniqueness and
     ownership. *)
-let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
-    ~site ~reject ~body =
+let[@warning "-16"] with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
+    ~site ~reject ~body ?(d2_checks = false) =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -3266,8 +3499,9 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
       let* datum_snd_k = n "datum_snd_k" in
       let datum_fields = raw_fields in
       let* exact_datum =
-        validate_exact_list b site ~label:"datum" ~from_var:datum_fields
-          ~expected:constr_arity ~reject ~body:callback.body
+        validate_exact_list b site ~d2_checks ~label:"datum"
+          ~from_var:datum_fields ~expected:constr_arity ~reject
+          ~body:callback.body
       in
           let datum_shape =
             Cps_builder.letcont sp datum_tag_k [ datum_tag ]
@@ -3282,20 +3516,42 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
                     [ v sp datum_tag; i sp constr_tag ] datum_tag_eq_k))
               (Cps_builder.prim sp C.PFstPair [ v sp datum_pair ] datum_tag_k)
           in
+          (* D2: kind-probe the datum before its unwrap; the head is
+             safe by the D2-aware [exact_just] walk below. *)
+          let datum_unwrap =
+            Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k
+          in
+          let* datum_unwrap_checked =
+            if d2_checks then
+              d2_kind_probe b sp ~label:"datum" ~value:datum ~want:0
+                ~reject:reject datum_unwrap
+            else Ok datum_unwrap
+          in
           let decode_datum =
             Cps_builder.letcont sp datum_k [ datum ]
               (Cps_builder.letcont sp datum_uc_k [ datum_pair ] datum_shape
-                 (Cps_builder.prim sp C.PUnConstrData [ v sp datum ] datum_uc_k))
+                 datum_unwrap_checked)
               (Cps_builder.prim sp C.PHeadList [ v sp maybe_fields ] datum_k)
           in
           let* exact_just =
-            validate_exact_list b site ~label:"maybe_datum"
+            validate_exact_list b site ~d2_checks ~label:"maybe_datum"
               ~from_var:maybe_fields ~expected:1 ~reject ~body:decode_datum
           in
           (* The old per-field walks each rejected an explicit [Nothing]
              datum; the shared wrapper retains that predicate once, shared
              across every projected field, next to the [Just] test above. *)
-          let maybe_shape =
+          (* D2: kind-probe the Maybe wrapper before its unwrap. *)
+          let maybe_unwrap =
+            Cps_builder.prim sp C.PUnConstrData [ v sp maybe_datum ]
+              maybe_uc_k
+          in
+          let* maybe_unwrap_checked =
+            if d2_checks then
+              d2_kind_probe b sp ~label:"datum_maybe" ~value:maybe_datum
+                ~want:0 ~reject:reject maybe_unwrap
+            else Ok maybe_unwrap
+          in
+          let maybe_shape_inner =
             Cps_builder.letcont sp maybe_tag_k [ maybe_tag ]
               (Cps_builder.letcont sp maybe_tag_eq_k [ maybe_tag_eq ]
                  (Cps_builder.if_ sp (v sp maybe_tag_eq)
@@ -3315,29 +3571,52 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
                     maybe_tag_eq_k))
               (Cps_builder.prim sp C.PFstPair [ v sp maybe_pair ] maybe_tag_k)
           in
+          let maybe_head =
+            Cps_builder.letcont sp maybe_k [ maybe_datum ]
+              (Cps_builder.letcont sp maybe_uc_k [ maybe_pair ]
+                 maybe_shape_inner maybe_unwrap_checked)
+              (Cps_builder.prim sp C.PHeadList [ v sp maybe_tail ] maybe_k)
+          in
+          (* D2: the head is safe only after the tail is proven
+             non-empty. *)
+          let* maybe_shape =
+            if d2_checks then
+              d2_nonempty b sp ~label:"datum_maybe_head" ~xs:maybe_tail
+                ~reject:reject maybe_head
+            else Ok maybe_head
+          in
+          (* D2: no context/ScriptInfo probes or walk checks here — the
+             outer spent guard (D2-aware) and the discharged gate
+             kind-test both before this walk runs. The si-fields tail
+             below is the exception: neither proves the ScriptInfo
+             arity, so a one-field ScriptInfo still reaches it raw. *)
+          let maybe_tail_raw =
+            Cps_builder.letcont sp maybe_tail_k [ maybe_tail ] maybe_shape
+              (Cps_builder.prim sp C.PTailList [ v sp si_fields ]
+                 maybe_tail_k)
+          in
+          let* maybe_walk =
+            if d2_checks then
+              d2_nonempty b sp ~label:"datum_si_fields" ~xs:si_fields
+                ~reject:reject maybe_tail_raw
+            else Ok maybe_tail_raw
+          in
           let project =
             Cps_builder.letcont sp si_tail1_k [ si_tail1 ]
               (Cps_builder.letcont sp si_tail2_k [ si_tail2 ]
                  (Cps_builder.letcont sp si_k [ si ]
                     (Cps_builder.letcont sp si_uc_k [ si_pair ]
                        (Cps_builder.letcont sp si_snd_k [ si_fields ]
-                          (Cps_builder.letcont sp maybe_tail_k [ maybe_tail ]
-                             (Cps_builder.letcont sp maybe_k [ maybe_datum ]
-                                (Cps_builder.letcont sp maybe_uc_k
-                                   [ maybe_pair ] maybe_shape
-                                   (Cps_builder.prim sp C.PUnConstrData
-                                      [ v sp maybe_datum ] maybe_uc_k))
-                                (Cps_builder.prim sp C.PHeadList
-                                   [ v sp maybe_tail ] maybe_k))
-                             (Cps_builder.prim sp C.PTailList
-                                [ v sp si_fields ] maybe_tail_k))
+                          maybe_walk
                           (Cps_builder.prim sp C.PSndPair [ v sp si_pair ]
                              si_snd_k))
                        (Cps_builder.prim sp C.PUnConstrData [ v sp si ]
                           si_uc_k))
                     (Cps_builder.prim sp C.PHeadList [ v sp si_tail2 ] si_k))
-                 (Cps_builder.prim sp C.PTailList [ v sp si_tail1 ] si_tail2_k))
-              (Cps_builder.prim sp C.PTailList [ v sp sc_fields ] si_tail1_k)
+                 (Cps_builder.prim sp C.PTailList [ v sp si_tail1 ]
+                    si_tail2_k))
+              (Cps_builder.prim sp C.PTailList [ v sp sc_fields ]
+                 si_tail1_k)
           in
           let body_term =
             Cps_builder.letcont sp sc_uc_k [ sc_pair ]
@@ -3370,14 +3649,15 @@ let with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
 
     Emitted order is unchanged: purpose gate -> one Maybe/datum envelope
     -> context/TxInfo decode -> dispatch. *)
-let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
+let[@warning "-16"] with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
     ~constr_arity ~envelope_site ~envelope_reject ~decoder_use_site
-    ~stable_projection_site ~context_reject ~body =
+    ~stable_projection_site ~context_reject ~body ?(d2_checks = false) =
   with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
-    ~site:envelope_site ~reject:envelope_reject
+    ~site:envelope_site ~reject:envelope_reject ~d2_checks
     ~body:(fun envelope ->
       with_decoded_context ~purpose:Guard_spending ~scope ~context_var
         ~decoder_use_site ~stable_projection_site ~reject:context_reject
+        ~d2_checks
         ~body:(fun context ->
           let* datum =
             adopt_spending_datum_for_context ~datum:envelope ~context
@@ -3418,11 +3698,13 @@ let with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
     the downstream, so the result retains outer evidence then callback
     evidence (and likewise for generated names), preserving order,
     uniqueness and ownership. *)
-let with_context_then_checked_spending_datum ~purpose ~scope ~context_var
+let[@warning "-16"] with_context_then_checked_spending_datum ~purpose ~scope ~context_var
     ~constr_tag ~constr_arity ~envelope_site ~envelope_reject
-    ~decoder_use_site ~stable_projection_site ~context_reject ~body =
+    ~decoder_use_site ~stable_projection_site ~context_reject
+    ~body ?(d2_checks = false) =
   with_decoded_context ~purpose ~scope ~context_var
     ~decoder_use_site ~stable_projection_site ~reject:context_reject
+    ~d2_checks
     ~body:(fun context ->
       let* () = validate_site envelope_site in
       let* () = validate_message "reject" envelope_reject in
@@ -4751,7 +5033,7 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
            [ v projection_sp context_fields ] redeemer_tail_k)
     in
     let* txinfo_validated =
-      validate_exact_list b projection_site ~label:"txinfo"
+      validate_exact_list b projection_site ~d2_checks:false ~label:"txinfo"
         ~from_var:txinfo_fields
         ~expected:(P.TxInfo.treasury_donation + 1) ~reject
         ~body:redeemer_body
@@ -4786,7 +5068,7 @@ let dispatch_redeemer_int ~scope ~context_var ~projection_site ~first_tag
            [ v projection_sp context_fields ] txinfo_k)
     in
     let* context_validated =
-      validate_exact_list b projection_site ~label:"script_context"
+      validate_exact_list b projection_site ~d2_checks:false ~label:"script_context"
         ~from_var:context_fields
         ~expected:(P.ScriptContext.script_info_idx + 1) ~reject
         ~body:context_after_validation
@@ -5224,7 +5506,8 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
     ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -5476,9 +5759,16 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
       Cps_builder.letcont threshold_sp threshold_k [ final_count ]
         core_terms.threshold_body core_terms.validation
     in
+    (* D2: kind-probe the signatories before the count unListData. *)
+    let* core_checked =
+      if d2_checks then
+        d2_kind_probe b (span loop_site) ~label:"signatories" ~value:sig_data
+          ~want:2 ~reject:reject core
+      else Ok core
+    in
     let* body =
-      wrap_context b loop_site cn ~reject
-        ~txinfo_validation:(Some txinfo_validation) ~body:core
+      wrap_context b loop_site cn ~d2_checks ~reject
+        ~txinfo_validation:(Some txinfo_validation) ~body:core_checked
     in
     Ok
     (finish b body
@@ -5489,7 +5779,8 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
     ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_authorized authorized in
@@ -5632,7 +5923,14 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
       Cps_builder.letcont threshold_sp threshold_k [ final_count ]
         core_terms.threshold_body core_terms.validation
     in
-    Ok (finish ~owner:(Some context.owner) b body)
+    (* D2: kind-probe the signatories before the count unListData. *)
+    let* body_checked =
+      if d2_checks then
+        d2_kind_probe b loop_sp ~label:"signatories"
+          ~value:context.raw_signatories ~want:2 ~reject:reject body
+      else Ok body
+    in
+    Ok (finish ~owner:(Some context.owner) b body_checked)
 
 (* S-C gap01: a live CountUnique threshold must not be negative — a negative
    [threshold <= count] is trivially true and would accept with no authorized
@@ -5669,7 +5967,7 @@ let threshold_nonnegative_guard b ~threshold_var ~site ~reject body =
 let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
     ~context_var ~authorized ~threshold_var ?max_signatories ~loop_site
     ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+    ~overflow_reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -5895,8 +6193,16 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
     Cps_builder.letcont threshold_sp threshold_k [ final_count ]
       core_terms.threshold_body projected_core
   in
+  (* D2: kind-probe the signatories before the count unListData. *)
+  let* core_checked =
+    if d2_checks then
+      d2_kind_probe b loop_sp ~label:"signatories" ~value:sig_data ~want:2
+        ~reject:reject core
+    else Ok core
+  in
   let* body =
-    wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+    wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
+      ~body:core_checked
   in
   Ok
     (finish b body
@@ -5905,10 +6211,10 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
-let bounded_authorized_signer_count_at_least_bound_in_context ~context
+let[@warning "-16"] bounded_authorized_signer_count_at_least_bound_in_context ~context
     ~authorized ~threshold_var ?max_signatories ~loop_site ~membership_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
-    () =
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ?(d2_checks = false) ~success () =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_context threshold_var in
@@ -6052,7 +6358,14 @@ let bounded_authorized_signer_count_at_least_bound_in_context ~context
     Cps_builder.letcont threshold_sp threshold_k [ final_count ]
       core_terms.threshold_body guarded
   in
-  Ok (finish ~owner:(Some context.owner) b body)
+  (* D2: kind-probe the signatories before the count unListData. *)
+  let* body_checked =
+    if d2_checks then
+      d2_kind_probe b loop_sp ~label:"signatories"
+        ~value:context.raw_signatories ~want:2 ~reject:reject body
+    else Ok body
+  in
+  Ok (finish ~owner:(Some context.owner) b body_checked)
 
 type validity_private_names = {
   validity_arity_tail1_k : string;
@@ -6725,8 +7038,8 @@ let validity_starts_after_bound_in_context ~context ~deadline_var ~site ~reject
   validity_starts_at_or_after_in_context_gen ~strict:true ~context
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
-let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
-    ~success =
+let[@warning "-16"] validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
+    ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -6776,7 +7089,8 @@ let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
       after_field
   in
   let* body =
-    wrap_context b site cn ~reject ~txinfo_validation:None ~body:core
+    wrap_context b site cn ~d2_checks ~reject ~txinfo_validation:None
+      ~body:core
   in
   Ok
     (finish b body
@@ -6786,31 +7100,34 @@ let validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
            map_generated_names = false })
 
 (** The original constant-deadline entry point, unchanged for callers. *)
-let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
-    ~success =
+let[@warning "-16"] validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
+    ~success ?(d2_checks = false) =
   validity_starts_gen ~strict:false ~scope ~context_var
-    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
+    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~d2_checks ~success
 
-let validity_starts_after ~scope ~context_var ~deadline ~site ~reject ~success =
+let[@warning "-16"] validity_starts_after ~scope ~context_var ~deadline ~site ~reject
+    ~success ?(d2_checks = false) =
   validity_starts_gen ~strict:true ~scope ~context_var
-    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
+    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~d2_checks ~success
 
 (** [validity_starts_at_or_after] with the deadline read from a bound
     variable. The variable must hold a decoded integer, which is what
     {!with_datum_field} produces for [Datum_int]. *)
-let validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
-    ~reject ~success =
+let[@warning "-16"] validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
+    ~reject ~success ?(d2_checks = false) =
   let* () = validate_context deadline_var in
   validity_starts_gen ~strict:false ~scope ~context_var
-    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~d2_checks
+    ~success
 
 (** Strict counterpart of [validity_starts_at_or_after_bound].  The effective
     interval lower endpoint must be greater than the live deadline. *)
-let validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
-    ~success =
+let[@warning "-16"] validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
+    ~success ?(d2_checks = false) =
   let* () = validate_context deadline_var in
   validity_starts_gen ~strict:true ~scope ~context_var
-    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
+    ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~d2_checks
+    ~success
 
 (* S1 ABI migration: the outputs walk decodes the REAL Plutus V3 ledger
    shapes, not the DEF-011 teaching encoding:
@@ -7734,7 +8051,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context ~context
 let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+    ~overflow_reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -7778,7 +8095,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
         ~overflow_reject ~success ~wrap_outputs names
     in
     let* body =
-      wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:core
+      wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
+        ~body:core
     in
     Ok
     (finish b body
@@ -7790,7 +8108,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+    ~overflow_reject ~success ?(d2_checks = false) =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -7841,7 +8159,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
     paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
   in
   let* body =
-    wrap_context b loop_site cn ~reject ~txinfo_validation:None ~body:guarded
+    wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
+      ~body:guarded
   in
   Ok
     (finish b body

@@ -126,7 +126,7 @@ let build_lowered (plan : Plan.candidate) =
        stays the planner's finite bound and is not a walk cap.
        Limit removal, 2026-10-14. *)
     match
-      Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+      Enrolled.bounded_authorized_signer_count_at_least ~d2_checks:false ~bounds:Enrolled.bounds
         ~scope ~context_var:"ctx" ~authorized:plan.authorized_bytes ~threshold
         ~loop_site:(site "c7_loop" plan.spans.present_rule)
         ~membership_site:(site "c7_membership" plan.spans.authorized_goal)

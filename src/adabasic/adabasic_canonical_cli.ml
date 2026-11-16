@@ -707,6 +707,11 @@ let parameterized_structural_plan =
 let compile_parameterized_structural ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
     ~source (contract : Core.contract) (validator : Core.validator) plan =
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let operands = ref [] in
   let use role binding span =
     let operand = Runtime.Cps_spans.operand ~role ~binding ~span in
@@ -719,9 +724,16 @@ let compile_parameterized_structural ?requested_optimization
      always stay. *)
   let projected = ledger_projected check_policy in
   let ledger_checks = ledger_checks_of check_policy in
-  let decode_context =
-    if projected then Fragment.with_projected_context
-    else Fragment.with_decoded_context
+  (* D2: the decoded branch carries the decided kind checks; the
+     projected (opt-out) branch keeps raw walks. *)
+  let decode_context ~purpose ~scope ~context_var ~decoder_use_site
+      ~stable_projection_site ~reject ~body =
+    if projected then
+      Fragment.with_projected_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~body
+    else
+      Fragment.with_decoded_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   let result =
     match plan with
@@ -744,7 +756,7 @@ let compile_parameterized_structural ?requested_optimization
                ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
                ~body:(fun context ->
                  Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
-                   ~overflow_site:
+                   ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
                      "AdaBasic parameterized Cancel signatory list exceeds approved MAX 8"
@@ -792,6 +804,7 @@ let compile_parameterized_structural ?requested_optimization
                ~body:(fun context ->
                  let* signed =
                    Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                     ~d2_checks
                      ~overflow_site:
                        (fragment_site "signer-overflow" signer_span)
                      ~overflow_reject:
@@ -877,7 +890,7 @@ let compile_parameterized_structural ?requested_optimization
                      ~success:paid
                  in
                  Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
-                   ~overflow_site:
+                   ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
                      "AdaBasic parameterized Claim signatory list exceeds approved MAX 8"
@@ -1169,14 +1182,26 @@ let compile_structural_validator ?requested_optimization
     | stmt :: _ -> e2401_outcome ~span:stmt.span
     | [] -> e2401_outcome ~span:validator.span
   in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
      envelope decode projects raw and the gate discharges tag-only; the
      program's own signer/validity checks always stay. *)
   let projected = ledger_projected check_policy in
   let ledger_checks = ledger_checks_of check_policy in
-  let decode_context =
-    if projected then Fragment.with_projected_context
-    else Fragment.with_decoded_context
+  (* D2: the decoded branch carries the decided kind checks; the
+     projected (opt-out) branch keeps raw walks. *)
+  let decode_context ~purpose ~scope ~context_var ~decoder_use_site
+      ~stable_projection_site ~reject ~body =
+    if projected then
+      Fragment.with_projected_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~body
+    else
+      Fragment.with_decoded_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   match validator.purpose with
   | Some
@@ -1268,7 +1293,7 @@ let compile_structural_validator ?requested_optimization
                            ~stable_projection_site:None
                            ~reject:"AdaBasic shared signer: script purpose mismatch"
                            ~body:(fun context ->
-                             Fragment.signer_present_in_context
+                             Fragment.signer_present_in_context ~d2_checks
                                ~max_signatories
                                ~overflow_site:
                                  (fragment_site "signer-overflow" require.span)
@@ -1334,7 +1359,7 @@ let compile_structural_validator ?requested_optimization
                                 mismatch"
                              ~body:(fun context ->
                                Fragment.signer_present_in_context ~context
-                                 ~pkh
+                                 ~d2_checks ~pkh
                                  ~site:
                                    (fragment_site "signer" require.span)
                                  ~reject:
@@ -1343,7 +1368,7 @@ let compile_structural_validator ?requested_optimization
                       else
                         let* legs =
                           fragment_result_string require.span
-                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks ~pkh
                                ~overflow_site:(fragment_site "signer-overflow" require.span)
                                ~overflow_reject:"AdaBasic signatory overflow"
                                ~site:(fragment_site "signer" require.span)
@@ -1414,7 +1439,7 @@ let compile_structural_validator ?requested_optimization
                       else
                         fragment_result_string require.span
                           (Fragment.validity_starts_at_or_after ~scope
-                             ~context_var:"ctx" ~deadline:(Z.to_int bound)
+                             ~context_var:"ctx" ~d2_checks ~deadline:(Z.to_int bound)
                              ~site:(fragment_site "validity" require.span)
                              ~reject:"AdaBasic shared valid-from REQUIRE failed"
                              ~success)

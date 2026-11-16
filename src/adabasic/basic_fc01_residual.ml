@@ -338,14 +338,14 @@ let fragment_result span result =
         message = Fragment.error_code e ^ ": " ^ Fragment.error_message e })
     result
 
-let lower plan =
+let lower ?(d2_checks = false) plan =
   let* scope = fragment_result plan.validator.Core.span
     (Fragment.make_scope "adabasic-a4h-fc01") in
   let* success = fragment_result plan.sites.accept
     (Fragment.unit_success ~scope
        ~site:(fragment_site "fc01-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.decoder
-    (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+    (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
        ~decoder_use_site:(fragment_site "fc01-decoder" plan.sites.decoder)
        ~stable_projection_site:None
        ~reject:"AdaBasic FC01 malformed ScriptContext"
@@ -354,13 +354,13 @@ let lower plan =
            ~deadline:(Z.to_int plan.policy.deadline)
            ~site:(fragment_site "fc01-validity" plan.sites.validity)
            ~reject:"AdaBasic FC01 validity REQUIRE failed" ~success in
-         Fragment.signer_present_in_context
+         Fragment.signer_present_in_context ~d2_checks
            ~max_signatories:plan.max_signatories ~context
            ~pkh:plan.policy.beneficiary
            ~site:(fragment_site "fc01-signer" plan.sites.signer)
            ~reject:"AdaBasic FC01 signer REQUIRE failed" ~success:valid ())) in
   Ok (Builder.program ~name:"Fc01Vesting-fc01" ~params:["ctx"]
-        ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+        ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
 
 let backend_input plan program locs =
   { Input.program; source_files = [{ path = plan.filename; content = Some plan.source }];
@@ -377,7 +377,12 @@ let backend_config () =
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
 let compile_plan ?requested_optimization plan =
-  let* program, fragment = lower plan in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
+  let* program, fragment = lower ~d2_checks plan in
   let* explicit = fragment_result plan.validator.Core.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
   let program, locs =

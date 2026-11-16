@@ -1634,7 +1634,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
               in
               ( i + 1,
                 get
-                  (Enrolled.signer_present_in_context
+                  (Enrolled.signer_present_in_context ~d2_checks:false
                     ~bounds:Enrolled.bounds
                      ~overflow_site:(tx_site ("m8-member-" ^ string_of_int i) line)
                      ~overflow_reject:"CardaLog signatories exceed enrolled bound"
@@ -1646,7 +1646,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
           | M_var v ->
               ( i + 1,
                 get
-                  (Enrolled.signer_present_bound_in_context
+                  (Enrolled.signer_present_bound_in_context ~d2_checks:false
                     ~bounds:Enrolled.bounds
                      ~overflow_site:
                        (tx_site
@@ -1676,14 +1676,14 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
       | None -> accept
       | Some (Dd_lit d, line) ->
           get
-            (Fragment.validity_starts_at_or_after ~scope ~context_var:ctx
+            (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:ctx
                ~deadline:d ~site:(tx_site "m8-validity" line)
                ~reject:"cardalog: the validity range starts before the \
                         required time"
                ~success:accept)
       | Some (Dd_var v, line) ->
           get
-            (Fragment.validity_starts_at_or_after_bound ~scope
+            (Fragment.validity_starts_at_or_after_bound ~d2_checks:false ~scope
                ~context_var:ctx ~deadline_var:(lookup v)
                ~site:(tx_site ("m8-validity-" ^ v) line)
                ~reject:
@@ -1705,7 +1705,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
               in
               ( i + 1,
                 get
-                  (Enrolled.signer_present
+                  (Enrolled.signer_present ~d2_checks:false
                     ~bounds:Enrolled.bounds ~scope ~context_var:ctx
                      ~pkh:(Bytes.of_string pkh)
                      ~overflow_site:(tx_site ("m8-member-" ^ string_of_int i) line)
@@ -1716,7 +1716,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
           | M_var v ->
               ( i + 1,
                 get
-                  (Enrolled.signer_present_bound
+                  (Enrolled.signer_present_bound ~d2_checks:false
                     ~bounds:Enrolled.bounds
                      ~overflow_site:
                        (tx_site
@@ -1738,7 +1738,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
     if not p.p_mint_one then inner
     else
       get
-        (Enrolled.minting_exactly_one_token
+        (Enrolled.minting_exactly_one_token ~d2_checks:false
           ~bounds:Enrolled.bounds ~scope ~context_var:ctx
            ~site:(script_site "m8-mint-one" p.p_script_line)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
@@ -1748,7 +1748,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
     | None -> inner
     | Some (tx_id, index) ->
         get
-          (Enrolled.minting_authority_input_spent
+          (Enrolled.minting_authority_input_spent ~d2_checks:false
             ~bounds:Enrolled.bounds ~scope ~context_var:ctx
              ~tx_id:(Bytes.of_string tx_id) ~index
              ~site:(script_site "m8-mint-authority" p.p_script_line)
@@ -1856,7 +1856,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
     match remaining with
     | [] -> body bound
     | fb :: rest ->
-        Fragment.with_datum_field_in_decoded ~datum
+        Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum
           ~index:fb.fb_index ~element:fb.fb_kind
           ~site:
             (script_site
@@ -1889,11 +1889,11 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
                predicate in the shared wrapper below belongs to projecting
                paths only. *)
             let* inner = body [] in
-            Fragment.guard_spending_datum_constr ~scope ~context_var:ctx
+            Fragment.guard_spending_datum_constr ~d2_checks:false ~scope ~context_var:ctx
               ~constr_tag:0 ~constr_arity:arity ~site:shape_site
               ~reject:shape_reject ~success:inner
         | _ :: _ ->
-            Fragment.with_spending_datum_checked ~scope ~context_var:ctx
+            Fragment.with_spending_datum_checked ~d2_checks:false ~scope ~context_var:ctx
               ~constr_tag:0 ~constr_arity:arity ~site:shape_site
               ~reject:shape_reject
               ~body:(fun datum -> bind_datum_fields ds datum fields [] body))
@@ -1913,7 +1913,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
      this shape: a standalone fragment cannot consume an owned one. *)
   let fragment_baseline () =
     get
-      (Fragment.with_decoded_context ~purpose:guard ~scope ~context_var:ctx
+      (Fragment.with_decoded_context ~d2_checks:false ~purpose:guard ~scope ~context_var:ctx
          ~decoder_use_site:decoder_site ~stable_projection_site:None
          ~reject:context_reject
          ~body:(fun _context ->
@@ -1941,7 +1941,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
         | [] -> fragment_baseline ()
         | _ :: _ ->
             get
-              (Fragment.with_context_then_checked_spending_datum
+              (Fragment.with_context_then_checked_spending_datum ~d2_checks:false
                  ~purpose:guard ~scope
                  ~context_var:ctx ~constr_tag:0 ~constr_arity:arity
                  ~envelope_site:shape_site ~envelope_reject:shape_reject
@@ -1959,7 +1959,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
               Ok (core_in_context context bound))
         in
         get
-          (Fragment.with_decoded_context ~purpose:guard ~scope
+          (Fragment.with_decoded_context ~d2_checks:false ~purpose:guard ~scope
              ~context_var:ctx ~decoder_use_site:decoder_site
              ~stable_projection_site:None ~reject:context_reject ~body)
   in

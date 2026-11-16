@@ -2423,13 +2423,13 @@ let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?ou
     with
     | [ Literal_validity (deadline, span) ] ->
         get_at span
-          (F.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+          (F.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx" ~deadline
              ~site:(span_site "narrow-validity" span)
              ~reject:"karda: the validity lower bound is before the deadline"
              ~success)
     | [ Bound_validity (leaf, span) ] ->
         get_at span
-          (F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
+          (F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var:"ctx"
              ~deadline_var:(binder_of_leaf leaf)
              ~site:(span_site "narrow-validity" span)
              ~reject:"karda: the validity lower bound is before the deadline"
@@ -2440,7 +2440,7 @@ let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?ou
     List.fold_left
       (fun acc (key, span) ->
         get_at span
-          (E.signer_present ~bounds:E.bounds
+          (E.signer_present ~d2_checks:false ~bounds:E.bounds
              ~overflow_site:(span_site "narrow-signers-literal-overflow" span)
              ~overflow_reject:"tx.signatories length exceeds the enrolled bound" ~scope ~context_var:"ctx"
              ~pkh:(Bytes.of_string key)
@@ -2455,7 +2455,7 @@ let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?ou
     List.fold_left
       (fun acc (leaf, span) ->
         get_at span
-          (E.signer_present_bound ~bounds:E.bounds
+          (E.signer_present_bound ~d2_checks:false ~bounds:E.bounds
              ~overflow_site:(span_site "narrow-signers-max8" span)
              ~overflow_reject:
                "karda: tx.signatories length exceeds the checked bound"
@@ -2604,7 +2604,7 @@ let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?ou
     | Some (schema, line) ->
         let span = span_of_line line in
         get_at span
-          (F.guard_spending_datum_constr ~scope ~context_var:"ctx"
+          (F.guard_spending_datum_constr ~d2_checks:false ~scope ~context_var:"ctx"
              ~constr_tag:schema.constr_tag ~constr_arity:schema.constr_arity
              ~site:(span_site "narrow-datum-schema" span)
              ~reject:

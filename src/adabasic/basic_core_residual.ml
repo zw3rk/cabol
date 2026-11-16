@@ -85,11 +85,18 @@ let compile_fragment_with ?requested_optimization ?(payload_gate = false)
      match the payload gate: explicit where the fused checks used to run
      outside this prefix, legacy faults elsewhere. Lane 98 (Fable r3
      N2): when the intent is fused into the gate walk ([~spent_fused])
-     the outer guard is redundant and skipped. *)
+     the outer guard is redundant and skipped.
+     Lane 99 (D2): the D2 decided checks ride the level, like the
+     policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let body =
     if validator.purpose = Some Core.Spending && validator.context <> None
        && not spent_fused
-    then Basic_spent_ref.guard ~fault_guards:payload_gate ~context_var:"ctx" body
+    then
+      Basic_spent_ref.guard ~fault_guards:payload_gate ~d2_checks
+        ~context_var:"ctx" body
     else body
   in
   let program =
@@ -340,14 +347,16 @@ let enrolled_requirement_body (validator : Core.validator) =
       Some ([], None, accept_span)
   | _ -> None
 
-let lower_requirement ~scope (statement : Core.statement) requirement success =
+let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
+    requirement success =
   let require_site = site (Printf.sprintf "require-%d" statement.id) statement.span in
   match requirement with
   | Signer pkh ->
       fragment_result statement.span
         (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
            ~overflow_site:require_site ~overflow_reject:"AdaBasic signatory overflow"
-           ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success)
+           ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
+           ~success)
   | Redeemer_message message ->
       fragment_result statement.span
         (Fragment.redeemer_message_is ~scope ~context_var:"ctx" ~message
@@ -357,12 +366,12 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
       fragment_result statement.span
         (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~tx_id ~index ~site:require_site
-           ~reject:"AdaBasic authority REQUIRE failed" ~success)
+           ~reject:"AdaBasic authority REQUIRE failed" ~d2_checks ~success)
   | Mints_exactly_one ->
       fragment_result statement.span
         (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~site:require_site
-           ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~success)
+           ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~d2_checks ~success)
   | Sha2_256 digest ->
       fragment_result statement.span
         (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
@@ -378,16 +387,16 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
     continuation, so the shared path below only admits bodies made of these
     two legs — anything else is a compile-time trap, as unreachable as the
     [invalid_arg] purposes above. *)
-let lower_requirement_in_context ~context (statement : Core.statement)
-    requirement success =
+let lower_requirement_in_context ~context ?(d2_checks = false)
+    (statement : Core.statement) requirement success =
   let require_site =
     site (Printf.sprintf "require-%d" statement.id) statement.span
   in
   match requirement with
   | Signer pkh ->
       Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context ~pkh
-        ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success
-        ()
+        ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
+        ~success ()
   | Redeemer_message message ->
       Fragment.redeemer_message_is_in_context ~context ~message
         ~site:require_site
@@ -400,6 +409,11 @@ let lower_requirement_in_context ~context (statement : Core.statement)
 let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) requirements
     signer accept_span =
+  (* D2 (user decision 2026-11-05): the decided kind checks run exactly
+     when the level-keyed policy would keep them. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let* scope =
     fragment_result validator.span
       (Fragment.make_scope "adabasic-checked-core")
@@ -432,7 +446,7 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
       List.fold_right
         (fun (statement, requirement) result ->
           let* success = result in
-          lower_requirement ~scope statement requirement success)
+          lower_requirement ~scope ~d2_checks statement requirement success)
         requirements (Ok success)
   in
   let* bounded =
@@ -444,14 +458,14 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~scope ~context_var:"ctx"
              ~decoder_use_site:(site "shared-context-decoder" validator.span)
              ~stable_projection_site:None
-             ~reject:"AdaBasic signatory-bound guard failed"
+             ~reject:"AdaBasic signatory-bound guard failed" ~d2_checks
              ~body:(fun context ->
                let* legs =
                  List.fold_right
                    (fun (statement, requirement) result ->
                      let* success = result in
-                     lower_requirement_in_context ~context statement
-                       requirement success)
+                     lower_requirement_in_context ~context ~d2_checks
+                       statement requirement success)
                    requirements (Ok success)
                in
                Enrolled.bounded_authorized_signer_count_at_least_in_context
@@ -466,7 +480,7 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
                  ~reject:"AdaBasic signatory-bound guard failed"
                  ~overflow_reject:
                    "AdaBasic signatory list exceeds approved MAX 8"
-                 ~success:legs))
+                 ~d2_checks ~success:legs))
     | Some pkh, Some Core.Spending ->
         fragment_result validator.span
           (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
@@ -479,7 +493,7 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~reject:"AdaBasic signatory-bound guard failed"
              ~overflow_reject:
                "AdaBasic signatory list exceeds approved MAX 8"
-             ~success:folded)
+             ~d2_checks ~success:folded)
     | _ -> Ok folded
   in
   (* Lane 98 r2 (fused spent-ref on the enrolled arm, ruling 18): a Spending
@@ -820,7 +834,29 @@ let decode_signatories_projected supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let decode_signatories supply span ~context_var ~signers_var body =
+(* D2 (user decision 2026-11-05): a kind probe immediately before an
+   unwrap is a fault guard — at default/O3 the probe is dropped (the
+   builtin faults on the wrong kind) and at -O0/-O1/-O2 the named check
+   runs. Names come from the shared counter but are never recorded in
+   the source map, so evidence and generated-name accounting are
+   untouched; with [d2_checks = false] nothing is allocated. *)
+let fresh_private supply label =
+  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
+  supply.next <- supply.next + 1;
+  name
+
+let d2_kind_probe sp supply ~label ~value ~want ~reject body =
+  let kind_k = fresh_private supply (label ^ "_kind_k") in
+  let kind = fresh_private supply (label ^ "_kind") in
+  let branch i = Builder.bool sp (i = want) in
+  Builder.letcont sp kind_k [ kind ]
+    (Builder.if_ sp (Builder.var sp kind) body (Builder.error sp reject))
+    (Builder.prim sp Cabol_cps.Cps_ast.PChooseData
+       [ Builder.var sp value;
+         branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+       kind_k)
+let decode_signatories supply span ~context_var ~signers_var
+    ?(d2_checks = false) body =
   let sp = Runtime.builder_span span in
   let sc_pair_k = fresh supply "context_unconstr_k" span in
   let sc_pair = fresh supply "context_pair" span in
@@ -841,10 +877,20 @@ let decode_signatories supply span ~context_var ~signers_var body =
   let tx_fields = fresh supply "txinfo_fields" span in
   let signers_data = fresh supply "signatories_data" span in
   let signers_k = fresh supply "signatories_list_k" span in
-  let after_signers =
+  (* D2: kind-probe the signatories before the unListData. The gate
+     kind-tests the context but never the signatories, so this probe
+     is live; at default/O3 the raw unwrap faults. *)
+  let after_signers_unwrap =
     Builder.letcont sp signers_k [ signers_var ] body
       (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
          [ Builder.var sp signers_data ] signers_k)
+  in
+  let after_signers =
+    if d2_checks then
+      d2_kind_probe sp supply ~label:"signatories" ~value:signers_data
+        ~want:2 ~reject:"AdaBasic Boolean REQUIRE failed"
+        after_signers_unwrap
+    else after_signers_unwrap
   in
   let tx_fields_body =
     checked_field supply span ~shape_label:"TxInfo" ~field_label:"signatories"
@@ -852,6 +898,18 @@ let decode_signatories supply span ~context_var ~signers_var body =
       ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
       ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
       ~field_var:signers_data after_signers
+  in
+  (* D2: kind-probe the TxInfo before its unwrap; the gate proves it
+     under payload alone, so this probe is live on the boolean route. *)
+  let tx_unwrap =
+    Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+      [ Builder.var sp txinfo ] tx_pair_k
+  in
+  let tx_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe sp supply ~label:"txinfo" ~value:txinfo ~want:0
+        ~reject:"AdaBasic Boolean REQUIRE failed" tx_unwrap
+    else tx_unwrap
   in
   let tx_decode =
     Builder.letcont sp tx_pair_k [ tx_pair ]
@@ -868,8 +926,7 @@ let decode_signatories supply span ~context_var ~signers_var body =
                tx_equal_k))
          (Builder.prim sp Cabol_cps.Cps_ast.PFstPair
             [ Builder.var sp tx_pair ] tx_tag_k))
-      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
-         [ Builder.var sp txinfo ] tx_pair_k)
+      tx_unwrap_checked
   in
   let sc_fields_body =
     checked_field supply span ~shape_label:"ScriptContext"
@@ -896,6 +953,7 @@ let decode_signatories supply span ~context_var ~signers_var body =
           [ Builder.var sp sc_pair ] sc_tag_k))
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
+
 
 let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
   not (Cabol_common.Check_policy.class_on check_policy
@@ -953,13 +1011,21 @@ let compile_boolean_with ?requested_optimization
      the purpose tag, and the spent-reference check is dropped. The
      program's own signer-membership checks always stay. *)
   let projected = ledger_projected check_policy in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let decoded =
     if projected then
       decode_signatories_projected supply require_span ~context_var
         ~signers_var checked
     else decode_signatories supply require_span ~context_var ~signers_var
-      checked
+      ~d2_checks checked
   in
+  (* The gate below kind-tests the context and ScriptInfo first, so the
+     guard needs no D2 probes here; its reference checks stay as they
+     are. *)
   let gated =
     if projected then decoded
     else Basic_spent_ref.guard ~gated:true ~context_var decoded
@@ -1069,8 +1135,8 @@ let enrolled_require_reject = function
   | Validity _ -> "AdaBasic validity REQUIRE failed"
   | Paid _ -> "AdaBasic paid REQUIRE failed"
 
-let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
-    success =
+let lower_enrolled_leg ~scope ~prefix ~reject ?(d2_checks = false)
+    (statement : Core.statement) leg success =
   let role =
     match leg with
     | Signer _ -> "signer"
@@ -1086,11 +1152,11 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
            ~overflow_site:
              (site (Printf.sprintf "%s-signer-overflow" prefix) statement.span)
            ~overflow_reject:"AdaBasic signatory overflow" ~site:require_site
-           ~reject ~success)
+           ~reject ~d2_checks ~success)
   | Validity deadline ->
       fragment_result statement.span
         (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
-           ~site:require_site ~reject ~success)
+           ~site:require_site ~reject ~d2_checks ~success)
   | Paid (beneficiary_credential, minimum) ->
       fragment_result statement.span
         (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope
@@ -1106,7 +1172,8 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
              (site (Printf.sprintf "%s-paid-threshold" prefix) statement.span)
            ~overflow_site:
              (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
-           ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
+           ~reject ~overflow_reject:"AdaBasic output overflow" ~d2_checks
+           ~success)
 
 (** GEN-4/GEN-5/GEN-11: compile-time unfold of a finite DAG of
     non-recursive FUNCTION helpers. Substitute parameters for arguments;
@@ -1330,6 +1397,9 @@ let inline_helpers (contract : Core.contract) =
 let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (if_statement : Core.statement) condition
     then_requires accept_span else_message =
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let* scope =
     fragment_result if_statement.span
       (Fragment.make_scope "adabasic-checked-if")
@@ -1345,14 +1415,14 @@ let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (c
         let prefix =
           if index = 0 then "if-then" else Printf.sprintf "if-then-%d" index
         in
-        lower_enrolled_leg ~scope ~prefix
+        lower_enrolled_leg ~scope ~prefix ~d2_checks
           ~reject:(enrolled_require_reject leg) statement leg success)
       (List.mapi (fun index item -> (index, item)) then_requires)
       (Ok success)
   in
   let* fragment =
     lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
-      if_statement condition then_fragment
+      ~d2_checks if_statement condition then_fragment
   in
   (* Lane 98 (Fable r3 N2, ruling 18): the core IF arm checks the spent
      output reference too. The intent is recorded around the enrolled

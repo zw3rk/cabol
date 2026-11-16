@@ -34,6 +34,7 @@ val signer_present :
   site:site ->
   reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val signer_present_bound :
@@ -46,6 +47,7 @@ val signer_present_bound :
   site:site ->
   reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val signer_present_in_context :
@@ -56,6 +58,7 @@ val signer_present_in_context :
   pkh:bytes ->
   site:site ->
   reject:string ->
+  ?d2_checks:bool ->
   success:fragment ->
   unit ->
   (fragment, error) result
@@ -68,6 +71,7 @@ val signer_present_bound_in_context :
   pkh_var:string ->
   site:site ->
   reject:string ->
+  ?d2_checks:bool ->
   success:fragment ->
   unit ->
   (fragment, error) result
@@ -86,6 +90,7 @@ val bounded_authorized_signer_count_at_least :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val bounded_authorized_signer_count_at_least_in_context :
@@ -101,6 +106,7 @@ val bounded_authorized_signer_count_at_least_in_context :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least :
@@ -118,6 +124,7 @@ val bounded_value_paid_to_at_least :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least_bound :
@@ -135,6 +142,7 @@ val bounded_value_paid_to_at_least_bound :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least_in_context :
@@ -178,6 +186,7 @@ val minting_authority_input_spent :
   site:site ->
   reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result
 
 val minting_exactly_one_token :
@@ -187,4 +196,5 @@ val minting_exactly_one_token :
   site:site ->
   reject:string ->
   success:fragment ->
+  ?d2_checks:bool ->
   (fragment, error) result

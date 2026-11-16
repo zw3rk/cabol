@@ -124,7 +124,7 @@ let rec lower_ops ~context ~redeemer_binders ~datum_binders
           success rest
       in
       let pkh_var = binder_of ~role:"datum" ~index:field.index datum_binders in
-      E.signer_present_bound_in_context ~bounds:E.bounds
+      E.signer_present_bound_in_context ~d2_checks:false ~bounds:E.bounds
         ~overflow_site:{ site with stable_name = site.stable_name ^ "-overflow" }
         ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
         ~context ~pkh_var ~site ~reject ~success:inner ()
@@ -249,7 +249,7 @@ let rec bind_datum_fields ~datum fields body =
   match fields with
   | [] -> body []
   | field :: rest ->
-      F.with_datum_field_in_decoded ~datum ~index:field.index
+      F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:field.index
         ~element:field.element ~site:field.site ~reject:field.reject
         ~body:(fun binder ->
           bind_datum_fields ~datum rest (fun binders ->
@@ -299,7 +299,7 @@ let build_fragment (plan : plan) : (F.fragment, F.error) result =
      shared Nothing predicate covers every arm that projects datum fields;
      arms that project no datum field (unknown redeemer tags) carry no
      per-arm Nothing test. Reject messages are unchanged. *)
-  F.with_spending_datum_checked_in_context ~scope
+  F.with_spending_datum_checked_in_context ~d2_checks:false ~scope
     ~context_var:plan.context_var ~constr_tag:plan.datum_constr_tag
     ~constr_arity:plan.datum_constr_arity ~envelope_site:plan.datum_guard_site
     ~envelope_reject:plan.datum_guard_reject

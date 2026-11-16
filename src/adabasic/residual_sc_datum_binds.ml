@@ -39,12 +39,13 @@ let make ~scope ~make_site ~index ~element ~site_name use reject_of =
           db_reject = reject_of field; db_line = line }
 
 (* Bind one projected field around the inner fragment. *)
-let rec bind_all datum inner = function
+let rec bind_all ?(d2_checks = false) datum inner = function
   | [] -> Ok inner
   | bind :: rest ->
-      let* rest_frag = bind_all datum inner rest in
+      let* rest_frag = bind_all ~d2_checks datum inner rest in
       Fragment.with_datum_field_in_decoded ~datum ~index:bind.db_index
         ~element:bind.db_element ~site:bind.db_site ~reject:bind.db_reject
+        ~d2_checks
         ~body:(fun _ -> Ok rest_frag)
 
 (** Project every collected bind from one shared Spending datum walk: the
@@ -55,7 +56,7 @@ let rec bind_all datum inner = function
     per-field walks produced, so the observable failure order is unchanged.
     No bound field means no datum walk at all, exactly as before; otherwise
     one shared walk with one projection per bound field. *)
-let wrap ~scope ~make_site ~arity ~inner binds =
+let wrap ~scope ~make_site ~arity ~inner ?(d2_checks = false) binds =
   match binds with
   | [] -> Ok inner
   | first :: _ ->
@@ -63,4 +64,4 @@ let wrap ~scope ~make_site ~arity ~inner binds =
         ~arity
         ~site:(make_site "datum-bind" first.db_line)
         ~reject:first.db_reject
-        ~body:(fun datum -> bind_all datum inner binds)
+        ~body:(fun datum -> bind_all ~d2_checks datum inner binds)

@@ -58,7 +58,7 @@ let build_lowered ?output_file ?(validate = true) plan =
     | Error error -> fragment_error plan "scope" error
   in
   let* fragment =
-    match Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+    match Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
             ~decoder_use_site:(site "lc2_context_decode" plan.spans.signatory)
             ~stable_projection_site:(Some (site "lc2_signatory_site" plan.spans.signatory))
             ~reject:"LC2 malformed ScriptContext"
@@ -66,7 +66,7 @@ let build_lowered ?output_file ?(validate = true) plan =
               match Fragment.unit_success ~scope ~site:(site "lc2_terminal_success" plan.spans.finish) with
               | Error error -> Error error
               | Ok finish ->
-                  Fragment.bounded_authorized_signer_count_at_least_in_context
+                  Fragment.bounded_authorized_signer_count_at_least_in_context ~d2_checks:false
                     ~context
                     ~authorized:plan.eligible_keys ~threshold:1
                     ?max_signatories:None

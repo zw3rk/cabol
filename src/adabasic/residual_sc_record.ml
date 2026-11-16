@@ -821,6 +821,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
             get
               (Fragment.validity_starts_at_or_after ~scope
                  ~context_var:"ctx" ~deadline
+                 ~d2_checks:
+                   (Cabol_common.Check_policy.d2_checks_wanted
+                      requested_optimization)
                  ~site:(site "record-deadline-literal" line)
                  ~reject:
                    "adabasic: validity lower bound is before the deadline"
@@ -831,6 +834,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                 get
                   (Fragment.validity_starts_at_or_after_bound ~scope
                      ~context_var:"ctx" ~deadline_var
+                     ~d2_checks:
+                       (Cabol_common.Check_policy.d2_checks_wanted
+                          requested_optimization)
                      ~site:(site "record-deadline-datum" line)
                      ~reject:
                        "adabasic: validity lower bound is before the datum \
@@ -844,6 +850,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                 get
                   (Fragment.validity_starts_at_or_after_bound ~scope
                      ~context_var:"ctx" ~deadline_var
+                     ~d2_checks:
+                       (Cabol_common.Check_policy.d2_checks_wanted
+                          requested_optimization)
                      ~site:(site "record-deadline-redeemer" line)
                      ~reject:
                        "adabasic: validity lower bound is before the \
@@ -863,6 +872,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                     (Fragment.signer_present ~scope ~context_var:"ctx"
                        ~pkh:(Bytes.of_string pkh) ~site:signer_site
                        ~reject:"adabasic: required signer is absent"
+                       ~d2_checks:
+                         (Cabol_common.Check_policy.d2_checks_wanted
+                            requested_optimization)
                        ~success:acc),
                   index + 1 )
             | Record_signer_datum field -> (
@@ -873,6 +885,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                            ~context_var:"ctx" ~pkh_var ~site:signer_site
                            ~reject:
                              "adabasic: the datum beneficiary is not a signer"
+                           ~d2_checks:
+                             (Cabol_common.Check_policy.d2_checks_wanted
+                                requested_optimization)
                            ~success:acc),
                       index + 1 )
                 | None ->
@@ -887,6 +902,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                            ~reject:
                              "adabasic: the key named by the redeemer did not \
                               sign"
+                           ~d2_checks:
+                             (Cabol_common.Check_policy.d2_checks_wanted
+                                requested_optimization)
                            ~success:acc),
                       index + 1 )
                 | None ->
@@ -937,6 +955,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                      ~index:field.rfield_index
                      ~element:(element_of field.rfield_kind)
                      ~site:(field_site field) ~reject:(field_reject field)
+                     ~d2_checks:
+                       (Cabol_common.Check_policy.d2_checks_wanted
+                          requested_optimization)
                      ~body:(fun _ -> Ok rest_frag))
           in
           get
@@ -976,6 +997,9 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
            ~decoder_use_site:(site "record-decode" rp.record_context_line)
            ~stable_projection_site:None
            ~reject:"adabasic: the script context is malformed"
+           ~d2_checks:
+             (Cabol_common.Check_policy.d2_checks_wanted
+                requested_optimization)
            ~body:(fun context ->
              let deadline_frag inner =
                match find_deadline () with
