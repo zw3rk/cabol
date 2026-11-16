@@ -1769,9 +1769,20 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     When it is supplied, exceeding that author-declared bound rejects rather
     than truncating. There is no teaching ceiling. This is the mint half of a
     one-shot policy: it does not yet require the authority TxOutRef to be
-    consumed. *)
+    consumed.
+
+    Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the mint tail walks off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. The ScriptInfo policy
+    projection is per-leg and unchanged. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
-    ~site ~reject ?fail_term ~success =
+    ?ti_fields_var ~site ~reject ?fail_term ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MINT-BOUND" ~label:"minting bound"
@@ -1955,6 +1966,9 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
       claim_mint_steps (index - 1)
   in
   let* () = claim_mint_steps P.TxInfo.mint in
+  let mint_ti_fields =
+    match ti_fields_var with Some v -> v | None -> ti_fields
+  in
   let project_mint =
     let rec tails current index body =
       if index = 0 then body
@@ -1965,7 +1979,7 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
           (Cps_builder.prim sp C.PTailList [ v sp current ] k)
     in
     let last = Printf.sprintf "%s_m%d" mint_data 1 in
-    tails ti_fields P.TxInfo.mint
+    tails mint_ti_fields P.TxInfo.mint
       (Cps_builder.letcont sp mint_k [ mint_data ] run_walk
          (Cps_builder.prim sp C.PHeadList [ v sp last ] mint_k))
   in
@@ -1977,6 +1991,12 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
          (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
   in
+  let after_policy =
+    (* Shared envelope: the mint tail already walks off the upstream
+       fields list, so the per-leg TxInfo decode is dropped; otherwise
+       decode as before. *)
+    match ti_fields_var with Some _ -> project_mint | None -> txinfo_fields_body
+  in
   (* ScriptInfo field 2 carries our own CurrencySymbol. *)
   let project_policy =
     Cps_builder.letcont sp st1_k [ st1 ]
@@ -1986,7 +2006,7 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
                (Cps_builder.letcont sp si_snd_k [ si_fields ]
                   (Cps_builder.letcont sp pol_k [ pol_data ]
                      (Cps_builder.letcont sp polb_k [ policy_bytes ]
-                        txinfo_fields_body
+                        after_policy
                         (Cps_builder.prim sp C.PUnBData
                            [ v sp pol_data ] polb_k))
                      (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] pol_k))
@@ -2033,9 +2053,19 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     TxOut]] with [TxOutRef = Constr 0 [TxId ByteString, Integer]] (S1 ABI
     migration; was the DEF-011 teaching [Constr 0 [B; I; TxOut]] flat
     form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
-    builtin and the validator fails closed. *)
+    builtin and the validator fails closed.
+
+    Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the inputs tail walks off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~site ~reject ?fail_term ~success =
+    ~index ?max_inputs ?ti_fields_var ~site ~reject ?fail_term ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-AUTHORITY-BOUND"
@@ -2191,21 +2221,30 @@ let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
              [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnListData [ v sp in_data ] list_k)
   in
+  let inputs_tail fields_var =
+    Cps_builder.letcont sp in_k [ in_data ] run_walk
+      (Cps_builder.prim sp C.PHeadList [ v sp fields_var ] in_k)
+  in
   let project_inputs =
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
-         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
-            (Cps_builder.letcont sp in_k [ in_data ] run_walk
-               (Cps_builder.prim sp C.PHeadList [ v sp ti_fields ] in_k))
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ] (inputs_tail ti_fields)
             (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
          (Cps_builder.prim sp C.PUnConstrData [ v sp ti ] ti_uc_k))
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
   in
   let body =
-    Cps_builder.letcont sp c_uc_k [ c_pair ]
-      (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
-         (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
-      (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+    match ti_fields_var with
+    | Some v ->
+        (* Shared envelope: the inputs tail already walks off the
+           upstream fields list, so the per-leg ScriptContext and TxInfo
+           decode is not emitted at all. *)
+        inputs_tail v
+    | None ->
+        Cps_builder.letcont sp c_uc_k [ c_pair ]
+          (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
+             (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
+          (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
   in
   Ok
     (finish b body

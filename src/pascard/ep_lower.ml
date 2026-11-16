@@ -378,7 +378,8 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       let frag =
         match
           Frag.minting_exactly_one_token ~scope ~context_var:c.ctx_var
-            ?max_policies:None ~site:(site "mint")
+            ?max_policies:None ~ti_fields_var:ti_fields_var
+            ~site:(site "mint")
             ~reject:"pascard locked: mint is not exactly one token"
             ?fail_term:(if top then None else Some fail)
             ~success:leaf
@@ -417,6 +418,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         match
           Frag.minting_authority_input_spent ~scope ~context_var:c.ctx_var
             ~tx_id:(Bytes.of_string txid) ~index ?max_inputs:None
+            ~ti_fields_var:ti_fields_var
             ~site:(site "authority")
             ~reject:"pascard locked: authority input not spent"
             ?fail_term:(if top then None else Some fail)

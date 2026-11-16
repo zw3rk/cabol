@@ -828,6 +828,7 @@ let one_token_fragment ~max_policies =
   let done_f = get (F.unit_success ~scope:sc ~site:(site "mint1-finish" 40)) in
   get
     (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies
+       ?ti_fields_var:None
        ~site:(site "mint1" 41) ~reject:"not a one-token mint" ?fail_term:None
        ~success:done_f)
 
@@ -904,12 +905,14 @@ let one_shot_fragment () =
   let mint_leg =
     get
       (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
+         ?ti_fields_var:None
          ~site:(site "oneshot-mint" 51) ~reject:"not a one-token mint" ?fail_term:None
          ~success:done_f)
   in
   get
     (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
        ~tx_id:(Bytes.of_string "auth-tx") ~index:1 ~max_inputs:8
+       ?ti_fields_var:None
        ~site:(site "oneshot-authority" 52) ~reject:"authority not spent once" ?fail_term:None
        ~success:mint_leg)
 
@@ -1017,12 +1020,14 @@ let one_shot_exact_fragment () =
   let mint_leg =
     get
       (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
+         ?ti_fields_var:None
          ~site:(site "exact-mint" 71) ~reject:"not a one-token mint" ?fail_term:None
          ~success:done_f)
   in
   get
     (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
        ~tx_id:(Bytes.of_string fc04_authority_txid) ~index:0 ~max_inputs:8
+       ?ti_fields_var:None
        ~site:(site "exact-authority" 72) ~reject:"authority not spent once" ?fail_term:None
        ~success:mint_leg)
 
@@ -1664,7 +1669,8 @@ let test_mint_claims_derived_names _ =
          ~reject:"too early" ~success:done_f)
   in
   match
-    F.minting_exactly_one_token ?max_policies:None ~scope:sc
+    F.minting_exactly_one_token ?max_policies:None ?ti_fields_var:None
+      ~scope:sc
       ~context_var:"ctx" ~site:mint_site ~reject:"mint shape" ?fail_term:None
       ~success:downstream
   with
@@ -4567,6 +4573,7 @@ let test_minting_optional_bound _ =
   let done_f = get (F.unit_success ~scope:sc ~site:(site "mint-bound-done" 40)) in
   let call ?max_policies () =
     F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ?max_policies
+      ?ti_fields_var:None
       ~site:(site "mint-bound" 41) ~reject:"not a one-token mint"
       ?fail_term:None ~success:done_f
   in

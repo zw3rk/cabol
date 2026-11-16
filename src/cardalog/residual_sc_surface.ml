@@ -2189,7 +2189,8 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
     else
       get
         (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-           ?max_policies:None ~site:(site "record-mint-one" 1)
+           ?max_policies:None ?ti_fields_var:None
+           ~site:(site "record-mint-one" 1)
            ~reject:"cardalog: policy must mint exactly one token"
            ?fail_term:None ~success:inner)
   in
@@ -2200,6 +2201,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
         get
           (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
              ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+             ?ti_fields_var:None
              ~site:(site "record-authority" 1)
              ~reject:"cardalog: authority reference must be spent exactly once"
              ?fail_term:None ~success:inner)

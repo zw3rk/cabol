@@ -197,11 +197,21 @@ val minting_policy_is :
     [reject], so the leg honors [or]/[not]/[if] exactly like the signer
     leg; the duplicate-policy entry stays a located reject (a second entry
     for our policy is a malformed Value), and bound overflow and builtin
-    faults are unchanged. [None] keeps every site bit-identical. *)
+    faults are unchanged. [None] keeps every site bit-identical.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the mint tail
+    walks off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    The ScriptInfo policy projection is per-leg and unchanged. Omitted,
+    the envelopes decode as before. *)
 val minting_exactly_one_token :
   scope:scope ->
   context_var:string ->
   ?max_policies:int ->
+  ?ti_fields_var:string ->
   site:site ->
   reject:string ->
   ?fail_term:Cabol_cps.Cps_ast.term ->
@@ -231,13 +241,22 @@ val minting_exactly_one_token :
     [fail_term], when [Some t], runs [t] on the leg-false verdict (the
     reference is absent) instead of the located [reject], so the leg
     honors [or]/[not]/[if]; the exactly-once duplicate stays a located
-    reject. [None] keeps every site bit-identical. *)
+    reject. [None] keeps every site bit-identical.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the inputs tail
+    walks off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    Omitted, the envelopes decode as before. *)
 val minting_authority_input_spent :
   scope:scope ->
   context_var:string ->
   tx_id:bytes ->
   index:int ->
   ?max_inputs:int ->
+  ?ti_fields_var:string ->
   site:site ->
   reject:string ->
   ?fail_term:Cabol_cps.Cps_ast.term ->

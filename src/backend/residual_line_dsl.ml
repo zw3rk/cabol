@@ -333,7 +333,8 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
         else
           get
             (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-               ?max_policies:None ~site:(site "fc04-mint-one" 2)
+               ?max_policies:None ?ti_fields_var:None
+               ~site:(site "fc04-mint-one" 2)
                ~reject:(fe.fe_id ^ ": policy must mint exactly one token")
                ?fail_term:None ~success:inner)
       in
@@ -344,6 +345,7 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
             get
               (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
                  ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
+                 ?ti_fields_var:None
                  ~site:(site "fc04-authority" 3)
                  ~reject:
                    (fe.fe_id ^ ": authority reference must be spent exactly once")

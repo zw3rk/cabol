@@ -90,9 +90,10 @@ let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ ~context
 let minting_authority_input_spent ~bounds:_ ~scope ~context_var ~tx_id ~index
     ~site ~reject ~success =
   F.minting_authority_input_spent ~scope ~context_var ~tx_id ~index
-    ?max_inputs:None ~site ~reject ?fail_term:None ~success
+    ?max_inputs:None ?ti_fields_var:None ~site ~reject ?fail_term:None
+    ~success
 
 let minting_exactly_one_token ~bounds:_ ~scope ~context_var ~site ~reject
     ~success =
-  F.minting_exactly_one_token ~scope ~context_var ?max_policies:None ~site
-    ~reject ?fail_term:None ~success
+  F.minting_exactly_one_token ~scope ~context_var ?max_policies:None
+    ?ti_fields_var:None ~site ~reject ?fail_term:None ~success

@@ -1561,7 +1561,8 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
       (* F2: FC04 one-shot authority leg. The tx_id resolved to 32 bytes;
          placeholders never reach this constructor (PAS-11). *)
       of_frag
-        (F.minting_authority_input_spent ?max_inputs:None ~scope ~context_var
+        (F.minting_authority_input_spent ?max_inputs:None ?ti_fields_var:None
+           ~scope ~context_var
            ~tx_id:(Bytes.of_string tx_id) ~index
            ~site:(case_site ~tag ~role:"authority" use_span)
            ~reject:"pascard: authority input not spent" ?fail_term:None
@@ -1570,7 +1571,8 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
     when purpose = F.Guard_minting ->
       (* F2: FC04 exactly-one-mint leg (alone or above the authority leg). *)
       of_frag
-        (F.minting_exactly_one_token ?max_policies:None ~scope ~context_var
+        (F.minting_exactly_one_token ?max_policies:None ?ti_fields_var:None
+           ~scope ~context_var
            ~site:(case_site ~tag ~role:"mint" use_span)
            ~reject:"pascard: mint is not exactly one token" ?fail_term:None
            ~success)
