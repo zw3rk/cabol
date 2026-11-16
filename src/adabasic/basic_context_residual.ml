@@ -1260,6 +1260,78 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     in
     Ok (fragment, [], true)
 
+(** Lane 99 r2 item 3 (q2 d1): the nest paid-leg admission for
+    check==compile. In an admitted datum nest the paid legs must name
+    visible beneficiary and minimum bindings — exactly the [lower_require]
+    rule: both operands elaborate to [Core.Name] whose binding resolves
+    against the parameters and the datum record fields ([same_binding], as
+    the lowering compares). [Ok ()] when every paid leg resolves (or there
+    is none); [Error error] with the exact leg triple otherwise. Non-paid
+    legs keep today's check behavior. *)
+let nest_paid_legs_admitted (validator : Core.validator) (nest : nest) :
+    (unit, error) result =
+  let record =
+    match nest with
+    | Direct_datum { record; _ } | Matched_redeemer { record; _ } -> record
+  in
+  (* The leg binders, exactly as [lower_nested_validator] resolves them:
+     the declared parameters, then one binding per datum record field. *)
+  let visible =
+    validator.Core.parameters
+    @ List.map
+        (fun (field : Core.record_field) ->
+          {
+            Core.declared_name = field.Core.field_name;
+            typ = field.Core.typ;
+            kind = Core.Parameter;
+            span = field.Core.span;
+          })
+        record.Core.fields
+  in
+  let resolves binding =
+    List.exists (fun candidate -> same_binding candidate binding) visible
+  in
+  let check_expression (expression : Core.expr) =
+    match expression.Core.node with
+    | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+        match name_binding beneficiary, name_binding minimum with
+        | Some beneficiary_binding, Some minimum_binding ->
+            if resolves beneficiary_binding && resolves minimum_binding then
+              Ok ()
+            else
+              error_at expression.Core.span malformed_core
+                "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings"
+        | _ ->
+            error_at expression.Core.span malformed_core
+              "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and \
+               minimum bindings")
+    | _ -> Ok ()
+  in
+  let check_statements statements =
+    List.fold_left
+      (fun acc (statement : Core.statement) ->
+        match acc with
+        | Error _ -> acc
+        | Ok () -> (
+            match statement.Core.node with
+            | Core.Require expression -> check_expression expression
+            | _ -> Ok ()))
+      (Ok ()) statements
+  in
+  let* () =
+    match nest with
+    | Direct_datum { body; _ } -> check_statements body
+    | Matched_redeemer { arms; default_body; _ } ->
+        let* () = check_statements default_body in
+        List.fold_left
+          (fun acc (arm : Core.match_arm) ->
+            match acc with
+            | Error _ -> acc
+            | Ok () -> check_statements arm.Core.body)
+          (Ok ()) arms
+  in
+  Ok ()
+
 let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     ?(d2_checks = false) operands (_contract : Core.contract)
     (validator : Core.validator) nest =

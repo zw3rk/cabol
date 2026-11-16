@@ -46,6 +46,12 @@ val flat_legs_body :
   Basic_core.statement list ->
   (Basic_core.statement list * Syntax.span) option
 
+(** Lane 99 r2 item 3 (q2 d1): the nest paid-leg admission for
+    check==compile (paid legs must name visible beneficiary/minimum
+    bindings). Shared with the check post-pass. *)
+val nest_paid_legs_admitted :
+  Basic_core.validator -> nest -> (unit, error) result
+
 val compile_source :
   ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->

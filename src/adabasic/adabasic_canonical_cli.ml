@@ -603,6 +603,36 @@ let chain_equivalent_outcome ~filename ~contract_name validator_name
   else lowering_error_outcome ~span:error.Syntax.span ~inner:error.Syntax.code
     ~message:error.Syntax.message
 
+(** Lane 99 r2 item 3 (q2 multi): the `check` subcommand reports the same
+    outcome `compile` reports for check-detected refusals: the
+    chain-equivalent wrap for the single-hint class, the contract-route
+    wrap for the multi-hint class (E2401 + command notes), the exact echo
+    otherwise. This is the shared home of the [compile_source_for_output_with]
+    check-echo arms, so the two subcommands agree triple-for-triple. *)
+let check_subcommand_outcome ~filename (program : Syntax_ast.program)
+    (detailed : Basic_check.detailed_error) : Compile.compile_outcome =
+  match
+    ( item3_lowering_validator program,
+      detailed.error.Syntax.code,
+      detailed.multi_notes )
+  with
+  | Some validator_name, "ABAS-E2401", _ ->
+      let contract_name =
+        Syntax_ast.identifier_name program.Syntax_ast.envelope.Syntax_ast.name
+      in
+      chain_equivalent_outcome ~filename ~contract_name validator_name
+        detailed.error
+  | None, "ABAS-E2401", Some notes ->
+      (* The check-side multi-hint refusal carries its command notes;
+         reproduce the lowering outcome byte-identically (ABAS-LOWER wrap +
+         message + notes) so check == compile holds for multi files exactly
+         as for the single-hint class. *)
+      contract_route_outcome ~span:detailed.error.Syntax.span
+        ~message:detailed.error.Syntax.message ~notes
+  | _ ->
+      exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing
+        detailed.error
+
 let ledger_projected (policy : Cabol_common.Check_policy.t) =
   not (Cabol_common.Check_policy.class_on policy
          Cabol_common.Check_policy.Ledger_context)
@@ -2001,31 +2031,10 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
           match
             Basic_check.check_with_filename_detailed ~filename program
           with
-          | Error detailed -> (
-              match
-                ( item3_lowering_validator program,
-                  detailed.error.Syntax.code,
-                  detailed.multi_notes )
-              with
-              | Some validator_name, "ABAS-E2401", _ ->
-                  let contract_name =
-                    Syntax_ast.identifier_name
-                      program.Syntax_ast.envelope.Syntax_ast.name
-                  in
-                  chain_equivalent_outcome ~filename ~contract_name
-                    validator_name detailed.error
-              | None, "ABAS-E2401", Some notes ->
-                  (* Lane 96 (R3-N3 option (a)): the check-side multi-hint
-                     refusal carries its command notes; reproduce the
-                     lowering outcome byte-identically (ABAS-LOWER wrap +
-                     message + notes) so check == compile holds for multi
-                     files exactly as for the single-hint class. *)
-                  contract_route_outcome
-                    ~span:detailed.error.Syntax.span
-                    ~message:detailed.error.Syntax.message ~notes
-              | _ ->
-                  exact_error_outcome
-                    ~origin:Cabol_backend.Diagnostic.Typing detailed.error)
+          | Error detailed ->
+              (* Lane 99 r2 item 3: the shared check-echo home, so `check`
+                 and `compile` report check-detected refusals identically. *)
+              check_subcommand_outcome ~filename program detailed
           | Ok contract ->
               compile_checked_contract ?requested_optimization ~check_policy:policy
                 ~output_file ~filename ~script_params_path source contract))

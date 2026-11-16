@@ -1184,6 +1184,57 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
+(** Lane 99 r2 item 3 (q2 b5-CERTIFYING/VOTING/PROPOSING): the boundary
+    admission for check==compile. [Ok ()] when this route would lower the
+    validator; [Error error] with the exact refusal triple otherwise — but
+    only for validators this route would see (CERTIFYING/VOTING/PROPOSING
+    CONTEXT, no parameters); anything else is [Ok ()] (not ours to
+    judge). Later lowering failures (unknown record and below) keep
+    today's check behavior. *)
+let admission_for_check (contract : Core.contract)
+    (validator : Core.validator) : (unit, Syntax.error) result =
+  match validator.Core.purpose with
+  | Some (Core.Certifying | Core.Voting | Core.Proposing)
+    when validator.Core.context <> None && validator.Core.parameters = [] -> (
+      let family, family_name, leg_names =
+        match validator.Core.purpose with
+        | Some Core.Certifying -> (`Certifying, "CERTIFYING", "CERT_*")
+        | Some Core.Voting -> (`Voting, "VOTING", "VOTER_*")
+        | _ -> (`Proposing, "PROPOSING", "PROPOSAL_*")
+      in
+      (* FUNCTION-mediated operands resolve after the shared unfold,
+         exactly as [try_compile_with] sees them. *)
+      let validator =
+        Basic_core_residual.inline_validator contract.functions validator
+      in
+      let refuse message =
+        Error (mk_error validator.Core.span malformed_core message)
+      in
+      let refuse_body () =
+        refuse
+          (Printf.sprintf
+             "a %s CONTEXT validator decodes its policy payload with WITH \
+              PAYLOAD AS <record> and states %s REQUIRE legs before ACCEPT"
+             family_name leg_names)
+      in
+      (* Empty ACCEPT belongs to the core/context purpose gate, not this
+         boundary — stay out so check==compile holds for the opt-out
+         context-accept shapes. *)
+      (match validator.Core.body with
+      | [ { Core.node = Core.Accept; _ } ] -> Ok ()
+      | _ ->
+      match payload_body validator with
+      | None -> refuse_body ()
+      | Some (_, inner) -> (
+          match family_legs family [] inner with
+          | None | Some ([], _) ->
+              refuse
+                (Printf.sprintf
+                   "a %s CONTEXT payload body states only %s REQUIRE legs \
+                    before ACCEPT" family_name leg_names)
+          | Some _ -> Ok ())))
+  | _ -> Ok ()
+
 let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   match (validator.Core.purpose, validator.Core.context) with

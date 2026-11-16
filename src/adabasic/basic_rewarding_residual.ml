@@ -1128,6 +1128,49 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
+(** Lane 99 r2 item 3 (q2 b4-4): the boundary admission for
+    check==compile. [Ok ()] when this route would lower the validator;
+    [Error error] with the exact refusal triple otherwise — but only for
+    validators this route would see (REWARDING CONTEXT, no parameters);
+    anything else is [Ok ()] (not ours to judge). Later lowering
+    failures (unknown record and below) keep today's check behavior. *)
+let admission_for_check (contract : Core.contract)
+    (validator : Core.validator) : (unit, Syntax.error) result =
+  if
+    validator.Core.purpose <> Some Core.Rewarding
+    || validator.Core.context = None
+    || validator.Core.parameters <> []
+  then Ok ()
+  else
+    (* FUNCTION-mediated operands resolve after the shared unfold, exactly
+       as [try_compile_with] sees them. *)
+    let validator =
+      Basic_core_residual.inline_validator contract.functions validator
+    in
+    let refuse message = Error (mk_error validator.Core.span malformed_core message) in
+    (* Empty ACCEPT belongs to the core/context purpose gate, not this
+       boundary — stay out so check==compile holds for the opt-out
+       context-accept shapes. *)
+    (match validator.Core.body with
+    | [ { Core.node = Core.Accept; _ } ] -> Ok ()
+    | _ ->
+    match payload_body validator with
+    | None ->
+        refuse
+          "a REWARDING CONTEXT validator decodes its policy payload with \
+           WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
+           ACCEPT"
+    | Some (_, inner) -> (
+        (* The route refuses only a non-REWARD leg mix here; an empty leg
+           list reaches the lowering below, so check stays out exactly as
+           today. *)
+        match reward_legs [] inner with
+        | None ->
+            refuse
+              "a REWARDING CONTEXT payload body states only REWARD_* REQUIRE \
+               legs before ACCEPT"
+        | Some _ -> Ok ()))
+
 let try_compile_with ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
     ~source (contract : Core.contract) (validator : Core.validator) =

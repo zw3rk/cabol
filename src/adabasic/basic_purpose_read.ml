@@ -1693,6 +1693,26 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
           Some (if later then int_span else key_span)
       | _ -> None
     in
+    (* Lane 99 r2 item 3 (q2 multi): plain `compile` refuses every
+       multi-validator contract at the contract level — the lowering
+       chain answers with the multi-validator outcome before any route
+       runs — so bare check refuses with that same triple at the same
+       (first-validator) span, with the same command notes. Contract-route
+       and factory callers pass [~skip_single_validator_rule] and decide
+       multi files downstream, exactly as the single-validator rule. *)
+    (if
+       List.length contract.Core.validators > 1
+       && not skip_single_validator_rule
+     then
+       let primary =
+         match contract.Core.validators with
+         | first :: _ -> first.Core.span
+         | [] -> validator.Core.span
+       in
+       fail_multi primary
+         (multi_hint_message ~contract_name contract)
+         (multi_hint_notes
+            ~filename:primary.Syntax.start.filename ~contract_name contract));
     (match purpose with
      | None ->
          walk_s ignore_stmt
@@ -1927,9 +1947,66 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                   validator.span
                   Basic_context_residual.purpose_gate_message
             | _ -> (
-                match ctx_admission with
-                | Ok _ -> ()
-                | Error ctx_error -> (
+                (* Lane 99 r2 item 3 (q2 b4-4, b5-1,
+                   b5-CERTIFYING/VOTING/PROPOSING): the purpose-boundary
+                   admission. A boundary route that would refuse the
+                   validator owns the triple (it claims before the context
+                   route in the chain); admitted shapes fall through to
+                   the existing logic below. *)
+                let boundary_error =
+                  match purpose with
+                  | Some Core.Rewarding
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_rewarding_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | Some Core.Minting
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_minting_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | Some (Core.Certifying | Core.Voting | Core.Proposing)
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_governance_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | _ -> None
+                in
+                match boundary_error with
+                | Some error ->
+                    fail_lowered_as error.Syntax.code error.Syntax.span
+                      error.Syntax.message
+                | None -> (
+                    match ctx_admission with
+                    | Ok nest -> (
+                        (* Lane 99 r2 item 3 (q2 d1): parameterized CONTEXT
+                           validators dispatch to the context route before
+                           the chain, so the route's nest paid-leg rule
+                           decides alone — refuse its triple. Non-parameterized
+                           nests belong to the value/datum routes (their
+                           operand laws differ), so check stays out. *)
+                        match purpose with
+                        | Some Core.Spending
+                          when has_context && has_parameters -> (
+                            match
+                              Basic_context_residual.nest_paid_legs_admitted
+                                routed_validator nest
+                            with
+                            | Ok () -> ()
+                            | Error error ->
+                                fail_lowered_as error.Syntax.code
+                                  error.Syntax.span error.Syntax.message)
+                        | _ -> ())
+                    | Error ctx_error -> (
                     match purpose with
                     | Some Core.Spending when has_parameters ->
                         (* Row 1: parameterized CONTEXT validators dispatch
@@ -1950,6 +2027,32 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                         | None ->
                             let gap = ref false in
                             gap_in_stmts ~for_minting:false gap body;
+                            (* Lane 99 r2 item 3 (q2 f2): a paid leg outside
+                               the flat paid path and outside any datum
+                               nest no route lowers (the value/datum routes
+                               need a WITH DATUM nest, the general route has
+                               no paid reader): the validator falls to the
+                               context route's nest-shape triple, exactly as
+                               compile reports it. *)
+                            let has_top_paid =
+                              List.exists
+                                (fun (statement : Core.statement) ->
+                                  match statement.Core.node with
+                                  | Core.Require expression -> (
+                                      match expression.Core.node with
+                                      | Core.Value_paid_to_at_least _ -> true
+                                      | _ -> false)
+                                  | _ -> false)
+                                body
+                            in
+                            let has_datum_with =
+                              List.exists
+                                (fun (statement : Core.statement) ->
+                                  match statement.Core.node with
+                                  | Core.With_as (_, Core.Record _, _) -> true
+                                  | _ -> false)
+                                body
+                            in
                             (* The validity-end route owns WITH-narrowed
                                bodies carrying a fence leg (its riders may
                                be gap nodes), so check defers to its own
@@ -1981,8 +2084,11 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                                   | _ -> false)
                             in
                             if
-                              (!gap && not enrolled_ok && not validity_owns)
+                              ((!gap && not enrolled_ok && not validity_owns)
                               || has_top_match
+                              || (has_top_paid && has_context
+                                  && not has_datum_with && not enrolled_ok
+                                  && not validity_owns))
                             then
                               fail_lowered_as ctx_error.Syntax.code
                                 ctx_error.Syntax.span ctx_error.Syntax.message
@@ -2005,7 +2111,7 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                            the chain falls to the purpose-match E2402. *)
                         fail_lowered_as unlowered_purpose_code validator.span
                           unlowered_purpose_message
-                    | _ -> ())));
+                    | _ -> ()))));
          (* Lane 99 item 3 row 4: the redeemer clash — refuse after the
             routing refusals above (compile fails at routing first, so
             the clash names only bodies that would otherwise lower). *)
