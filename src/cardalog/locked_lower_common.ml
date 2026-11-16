@@ -867,9 +867,22 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
         List.init len (fun i ->
             match List.nth_opt m i with Some b -> b | None -> true)
   in
+  (* Only a skip-arity walk with an unread position binds a dummy;
+     take/fold walks always bind every head. Splitting the cache key
+     any wider needlessly duplicates shared walks (on pipelines
+     without CSE the duplicates nest past the flat-encoder limit), so
+     a full mask shares the unmasked key. *)
   let mask_bits =
     let m = eff_mask (max arity walk_arity) in
-    String.init (List.length m) (fun i -> if List.nth m i then '1' else '0')
+    let partial =
+      match mode with
+      | Bool ->
+          let _, _, skip_arity_here = constr_skips scope mode type_head in
+          skip_arity_here && List.exists (fun b -> not b) m
+      | Fold _ | Count _ -> false
+    in
+    if not partial then ""
+    else String.init (List.length m) (fun i -> if List.nth m i then '1' else '0')
   in
   let cache_key =
     match (mode, term_var scrutinee) with
