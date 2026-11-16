@@ -214,11 +214,11 @@ let invalid_route_expectations =
        moved span; CLI probe 2026-11-14: CLOG-LC2-E-PARSE 19:1-19:1). *)
     ("FC04/nft-mint-one-shot", ("CLOG-LC2-E-PARSE", (19, 1, 19, 1)));
     ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
-    (* Fee-hunt reshape (lane 91, r4, session 2): the FC06 locked
-       module is 54 lines (hoisted dispatch/7), so the appended "@@@"
-       mutant lexes at 56:1 (same code, moved span; CLI probe
-       2026-11-15: CLOG-LC2-E-PARSE 56:1-56:1). *)
-    ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (56, 1, 56, 1)));
+    (* B1 arity gates (lane 91, r7): the FC06 locked module is 70
+       lines (exact-arity gates on both legs), so the appended "@@@"
+       mutant lexes at 72:1 (same code, moved span; CLI probe
+       2026-11-16: CLOG-LC2-E-PARSE 72:1-72:1). *)
+    ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
     ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (21, 1, 21, 1))) ]
 
 let test_all_enrolled_invalid_routes_are_owned _ =
