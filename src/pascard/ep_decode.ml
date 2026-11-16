@@ -785,20 +785,23 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
                       (fun head_bs ->
                         equals_bytes b ~left:head_bs ~right:key
                           (fun equal ->
-                            (* found' = found || equal. *)
+                            (* Lane 88 r9: found' = found || equal in one
+                               test. Case split on (found, equal): (T,T)
+                               and (F,T) recurse true; (T,F) recurses the
+                               true [found]; (F,F) recurses false. The old
+                               outer [if found] shortcut saved nothing (the
+                               head projection and validation above already
+                               ran) and cost an extra branch plus a third
+                               self-call. Validation still runs on every
+                               element, including after a match. *)
                             C.TIf
-                              ( v b found,
+                              ( v b equal,
                                 C.TApp
                                   ( C.TVar self,
                                     [ v b tail; bool b true ] ),
-                                C.TIf
-                                  ( v b equal,
-                                    C.TApp
-                                      ( C.TVar self,
-                                        [ v b tail; bool b true ] ),
-                                    C.TApp
-                                      ( C.TVar self,
-                                        [ v b tail; bool b false ] ) )))),
+                                C.TApp
+                                  ( C.TVar self,
+                                    [ v b tail; v b found ] ) ))),
                     C.TPrimApp (C.PTailList, [ v b xs ], tk) ),
                 C.TPrimApp (C.PHeadList, [ v b xs ], hk) ) ),
         C.TPrimApp (C.PNullList, [ v b xs ], nk) )
