@@ -946,12 +946,10 @@ and classify_key_fields fields =
    prefixes (injective, total, no serialiseData). Data heads and
    unbound per-path keys go via [serialiseData] of the legacy Constr
    key (canonical CBOR, injective on Data). Blobs order by
-   [lessThanByteString] and match by [equalsByteString]; sorting groups
-   equal heads adjacently. Key material is built once per derivation
-   at the cons (the sorted result is bound once and shared by the
-   null/head/tail uses); the finalizer merge-sorts and counts/sums
-   distinct adjacent runs. The pairwise scan cannot fit 256
-   derivations in budget (per-step floor), hence the sort. *)
+   [lessThanByteString] and match by [equalsByteString]; the sum
+   finalizer merge-sorts and totals distinct adjacent runs. Counts no
+   longer sort: the Bloom leaf keeps exactly the distinct keys (see
+   below), so the count finalizer only measures the tail. *)
 and bytes_of_single scope span loc rep raw k =
   let i2b magnitude k' =
     with_prim scope span C.PIntegerToByteString
@@ -1051,6 +1049,225 @@ and eq_blob scope span hm1 hm2 =
       with_prim scope span C.PUnBData [ hm2 ] (fun b2 ->
           with_prim scope span C.PEqualsByteString [ b1; b2 ] (fun same ->
               Ok same)))
+
+(* {1 Presence-filter Key_derived counts (lane 94 r9: F10)} *)
+
+(* Presence filter geometry: [filter_len] flag bytes, two indices per
+   head modulo [filter_len]. Distinct heads spread over the index
+   pairs, so a false hit (exact scan that finds nothing) is rare on
+   duplicate-free walks; every true duplicate is still caught by the
+   exact scan, so the Set count stays exact on all inputs. The filter
+   head carries [filter_tag], a Constr tag no legacy key uses
+   (0 legacy tuple, 1 sum, 2 unbound rowkey), keeping the filter
+   bytes identifiable. Only builtins the project evaluator implements
+   are used. *)
+and filter_len = Z.of_int 4096
+and filter_mod = Z.of_int 4096
+and filter_tag = Z.of_int 3
+and filter_last = Z.of_int 4095
+and token_mod = Z.of_int 65536
+
+(* [filter_len] zero bytes: integerToByteString of zero at width. *)
+and filter_zero scope span k =
+  with_prim scope span C.PIntegerToByteString
+    [ Builder.bool span true
+    ; Builder.integer span filter_len
+    ; Builder.integer span Z.zero ]
+    k
+
+(* Wrap filter bytes as the seen-list head element. *)
+and filter_wrap scope span fbytes k =
+  with_prim scope span C.PBData [ fbytes ] (fun fdata ->
+      with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
+          with_prim scope span C.PMkCons [ fdata; nil ] (fun fields ->
+              with_prim scope span C.PConstrData
+                [ Builder.integer span filter_tag; fields ]
+                k)))
+
+(* The filter head for a fresh seen list. *)
+and filter_head scope span k =
+  filter_zero scope span (fun bytes -> filter_wrap scope span bytes k)
+
+(* Unwrap the filter bytes of a filter head element. *)
+and filter_bytes scope span fhead k =
+  with_prim scope span C.PUnConstrData [ fhead ] (fun pr ->
+      with_prim scope span C.PSndPair [ pr ] (fun fields ->
+          with_prim scope span C.PHeadList [ fields ] (fun fdata ->
+              with_prim scope span C.PUnBData [ fdata ] k)))
+
+(* The filter with flag byte j set (value 1). A three-piece splice;
+   the empty suffix at the last byte is not sliced (out of range). *)
+and flag_set scope span fbytes j k =
+  with_prim scope span C.PIntegerToByteString
+    [ Builder.bool span true
+    ; Builder.integer span Z.zero
+    ; Builder.integer span Z.zero ]
+    (fun empty ->
+      with_prim scope span C.PConsByteString
+        [ Builder.integer span Z.one; empty ]
+        (fun one ->
+          with_prim scope span C.PSliceByteString
+            [ Builder.integer span Z.zero; j; fbytes ]
+            (fun prefix ->
+              with_prim scope span C.PAdd
+                [ j; Builder.integer span Z.one ]
+                (fun j1 ->
+                  with_prim scope span C.PSub
+                    [ Builder.integer span filter_len; j1 ]
+                    (fun slen ->
+                      let* suffix_full =
+                        with_prim scope span C.PSliceByteString
+                          [ j1; slen; fbytes ]
+                          (fun s -> Ok s)
+                      in
+                      let* suffix =
+                        if_eq scope span RInt j
+                          (Builder.integer span filter_last)
+                          ~then_:empty ~else_:suffix_full
+                      in
+                      with_prim scope span C.PAppendByteString
+                        [ one; suffix ]
+                        (fun onesuf ->
+                          with_prim scope span C.PAppendByteString
+                            [ prefix; onesuf ] k))))))
+
+(* One head field's index token: byte strings mix first, last and
+   length bytes (guarded: empty strings token 0); integers reduce
+   modulo 2^16 (total on negatives). *)
+and field_token scope span loc rep raw k =
+  match rep with
+  | RInt ->
+      with_prim scope span C.PMod
+        [ raw; Builder.integer span token_mod ]
+        k
+  | RBytes ->
+      (* Byte-string content token: first + last byte + length
+         (empty strings token 0 via a lazy guard: the index path is
+         out of range on empty). *)
+      with_prim scope span C.PLengthOfByteString [ raw ] (fun len ->
+          let* then_t = k (Builder.integer span Z.zero) in
+          let* else_t =
+            with_prim scope span C.PIndexByteString
+              [ raw; Builder.integer span Z.zero ]
+              (fun b0 ->
+                with_prim scope span C.PSub
+                  [ len; Builder.integer span Z.one ]
+                  (fun last ->
+                    with_prim scope span C.PIndexByteString [ raw; last ]
+                      (fun blast ->
+                        with_prim scope span C.PAdd [ b0; blast ] (fun s ->
+                            with_prim scope span C.PAdd [ s; len ]
+                              (fun tok -> k tok)))))
+          in
+          if_eq scope span RInt len
+            (Builder.integer span Z.zero)
+            ~then_:then_t ~else_:else_t)
+  | RData ->
+      lower_error loc "cannot lower: Data head has no filter token"
+
+(* Two filter indices for a typed head: single scalars split one
+   token; multi-scalar heads mix every field token with weights 1 and
+   (position+1) (adds only). Const heads share (0, 0): the first
+   derivation misses, the rest hit and skip. *)
+and head_indices scope span loc shape k =
+  match shape with
+  | SH_const -> k (Builder.integer span Z.zero) (Builder.integer span Z.zero)
+  | SH_single (rep, raw) ->
+      field_token scope span loc rep raw (fun t ->
+          with_prim scope span C.PMod
+            [ t; Builder.integer span filter_mod ]
+            (fun i1 ->
+              with_prim scope span C.PQuotient
+                [ t; Builder.integer span filter_mod ]
+                (fun q ->
+                  with_prim scope span C.PMod
+                    [ q; Builder.integer span filter_mod ]
+                    (fun i2 -> k i1 i2))))
+  | SH_fields fields ->
+      (* Multi-scalar heads mix every field token by addition. *)
+      let rec sum acc = function
+        | [] ->
+            with_prim scope span C.PMod
+              [ acc; Builder.integer span filter_mod ]
+              (fun i -> k i i)
+        | (rep, raw) :: rest ->
+            field_token scope span loc rep raw (fun t ->
+                with_prim scope span C.PAdd [ acc; t ] (fun acc' ->
+                    sum acc' rest))
+      in
+      sum (Builder.integer span Z.zero) fields
+  | SH_data -> lower_error loc "cannot lower: Data head has no filter index"
+
+(* Whether both flag bytes are set (nonzero): a possible duplicate
+   (exact scan decides); otherwise a certain miss (no scan). *)
+and filter_hit scope span fbytes i1 i2 =
+  with_prim scope span C.PIndexByteString [ fbytes; i1 ] (fun b1 ->
+      with_prim scope span C.PIndexByteString [ fbytes; i2 ] (fun b2 ->
+          with_prim scope span C.PEq
+            [ b1; Builder.integer span Z.zero ]
+            (fun z1 ->
+              with_prim scope span C.PEq
+                [ b2; Builder.integer span Z.zero ]
+                (fun z2 ->
+                  Ok
+                    (Builder.if_ span z1
+                       (Builder.bool span false)
+                       (Builder.if_ span z2
+                          (Builder.bool span false)
+                          (Builder.bool span true)))))))
+
+(* Cons the updated filter head and the new key tail. *)
+and miss_cons scope span x fbytes k =
+  filter_wrap scope span fbytes (fun fhead' ->
+      with_prim scope span C.PMkCons [ fhead'; x ] k)
+
+(* Cons a typed head key onto the seen list unless it is already
+   there. The seen list is nil or carries the filter head; the tail
+   holds exactly the distinct keys, so the final count is its length.
+   A set filter means a possible duplicate: the exact legacy scan
+   keeps the count exact (skip when found). An unset filter means a
+   new head: set the flags and cons. *)
+and bloom_cons scope span key i1 i2 seen =
+  with_prim scope span C.PNullList [ seen ] (fun is_null ->
+      let* init =
+        filter_zero scope span (fun bytes ->
+            flag_set scope span bytes i1 (fun f1 ->
+                flag_set scope span f1 i2 (fun f2 ->
+                    filter_wrap scope span f2 (fun fh ->
+                        with_prim scope span C.PMkNilData
+                          [ Builder.unit span ]
+                          (fun nil ->
+                            with_prim scope span C.PMkCons [ key; nil ]
+                              (fun one ->
+                                with_prim scope span C.PMkCons [ fh; one ]
+                                  (fun two -> Ok two)))))))
+      in
+      let* live =
+        with_prim scope span C.PHeadList [ seen ] (fun fhead ->
+            with_prim scope span C.PTailList [ seen ] (fun rest ->
+                filter_bytes scope span fhead (fun fbytes ->
+                    let* both = filter_hit scope span fbytes i1 i2 in
+                    let* x =
+                      with_prim scope span C.PMkCons [ key; rest ]
+                        (fun x -> Ok x)
+                    in
+                    let* consed =
+                      with_prim scope span C.PMkCons [ fhead; x ]
+                        (fun hxx -> Ok hxx)
+                    in
+                    let* hit =
+                      skip_seen_key scope span key rest ~skip:seen
+                        ~count:consed
+                    in
+                    let* miss =
+                      flag_set scope span fbytes i1 (fun f1 ->
+                          flag_set scope span f1 i2 (fun f2 ->
+                              miss_cons scope span x f2
+                                (fun consed -> Ok consed)))
+                    in
+                    Ok (Builder.if_ span both hit miss))))
+      in
+      Ok (Builder.if_ span is_null init live))
 
 (* Split a Data list into alternating halves, delivered to a
    two-argument continuation. The join continuation is a term-level
@@ -1759,52 +1976,34 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                         (fun fields ->
                           with_prim scope span C.PConstrData
                             [ Builder.integer span unbound_key_tag; fields ]
-                            cons_key)))
+                            (fun key ->
+                              bloom_cons scope span key
+                                (Builder.integer span Z.zero)
+                                (Builder.integer span Z.zero)
+                                seen))))
           | Some headkey -> (
               match key with
-              | Key_derived ->
-                  with_prim scope span C.PMkCons [ headkey; seen ]
-                    (fun consed ->
-                      skip_seen_key scope span headkey seen ~skip:seen
-                        ~count:consed)
-            | Key_direct ->
-                with_prim scope span C.PListData [ rowkey ] (fun rowkey_data ->
-                    with_prim scope span C.PMkCons [ rowkey_data; seen ]
-                      (fun consed ->
-                        skip_seen_key scope span rowkey_data seen ~skip:seen
-                          ~count:consed))
-            | Key_marker -> cons_key headkey))
+              | Key_derived -> (
+                  match shape with
+                  | Some ((SH_single _ | SH_fields _ | SH_const) as s) ->
+                      head_indices scope span loc s (fun i1 i2 ->
+                          bloom_cons scope span headkey i1 i2 seen)
+                  | _ ->
+                      bloom_cons scope span headkey
+                        (Builder.integer span Z.zero)
+                        (Builder.integer span Z.zero)
+                        seen)
+              | Key_direct ->
+                  with_prim scope span C.PListData [ rowkey ]
+                    (fun rowkey_data ->
+                      with_prim scope span C.PMkCons [ rowkey_data; seen ]
+                        (fun consed ->
+                          skip_seen_key scope span rowkey_data seen
+                            ~skip:seen ~count:consed))
+              | Key_marker -> cons_key headkey))
       in
       match key with
-      | Key_direct -> legacy ()
-      | Key_derived ->
-          let* blob =
-            match shape with
-            | Some (SH_single (rep, raw)) ->
-                blob_of_single scope span loc rep raw (fun b -> Ok b)
-            | Some SH_const -> blob_of_const scope span (fun b -> Ok b)
-            | Some (SH_fields fields) ->
-                blob_of_fields scope span loc fields (fun b -> Ok b)
-            | _ ->
-                encode_actuals_key scope span loc bound1 actuals (function
-                  | None ->
-                      with_prim scope span C.PListData [ rowkey ]
-                        (fun rowkey_data ->
-                          with_prim scope span C.PMkNilData
-                            [ Builder.unit span ] (fun nil ->
-                              with_prim scope span C.PMkCons
-                                [ rowkey_data; nil ] (fun fields ->
-                                  with_prim scope span C.PConstrData
-                                    [ Builder.integer span unbound_key_tag;
-                                      fields ]
-                                    (fun key ->
-                                      blob_of_data scope span key
-                                        (fun b -> Ok b)))))
-                  | Some headkey ->
-                      blob_of_data scope span headkey (fun b -> Ok b))
-          in
-          with_prim scope span C.PMkCons [ blob; seen ] (fun consed ->
-              Ok consed)
+      | Key_direct | Key_derived -> legacy ()
       | Key_marker -> Ok seen
 
 (* Sum one complete derivation: cons its key (value plus identity)
@@ -1971,6 +2170,19 @@ and choose_leaf_key scope kind name arity actuals =
         else Key_derived
       with Static_bail -> Key_derived)
 
+(* Finish one Key_derived count. An empty walk counts zero. Otherwise
+   the seen list carries the presence-filter head and the tail holds
+   exactly the distinct keys (the Bloom leaf skips every repeat), so
+   the count is the tail length with no sort at any size. *)
+and count_derived scope span seen k =
+  with_prim scope span C.PNullList [ seen ] (fun is_null ->
+      let* nonempty =
+        with_prim scope span C.PTailList [ seen ] (fun rest ->
+            count_length scope span rest k)
+      in
+      Ok
+        (Builder.if_ span is_null (Builder.integer span Z.zero) nonempty))
+
 and lower_count scope (span : Builder.span) (loc : Syntax.span)
     bound ~inner:(inner : T.goal) ~result:(result : string) ?(mode = Bool) k =
   match inner with
@@ -2021,11 +2233,7 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
             | Key_direct ->
                 count_length scope span seen_final (fun total -> Ok total)
             | Key_derived ->
-                sort_seen scope span
-                  (fun elem -> Ok elem)
-                  seen_final
-                  (fun sorted ->
-                    dedup_count scope span sorted (fun total -> Ok total))
+                count_derived scope span seen_final (fun total -> Ok total)
           in
           out_unify scope ~mode span loc bound (T.A_var result) RInt
             total (fun bound' -> k bound')
