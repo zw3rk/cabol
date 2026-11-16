@@ -704,6 +704,33 @@ let legacy_retire_diagnostics ~filename : Diagnostic.t list =
       ~origin:Diagnostic.Parser ~language_id ();
   ]
 
+(** FAM-1 (lane 88 r9): retirement of the older routes. The locked surface
+    is the one forward form; every other v2 route (the Menhir
+    script-record owner and the canonical v2 surface) retires at the
+    product route with a located diagnostic naming the locked forward
+    form, and never produces an artifact. Nongoal sources keep their
+    nongoal diagnostics (they belong to no route); legacy sources keep
+    the legacy retirement above. *)
+let surface_retire_code = "PASC-SURFACE-RETIRED"
+
+let surface_retire_message ~route : string =
+  Printf.sprintf
+    "%s surface is retired (FAM-1); migrate to the locked surface - see \
+     examples/pascard/README.md for the supported shape (uses PlutusV3;, \
+     typed params, entry casts) - or, if you are writing locked syntax, \
+     add the locked header the dispatch expects"
+    route
+
+let surface_retire_diagnostics ~filename ~route : Diagnostic.t list =
+  [
+    Diagnostic.error ~code:surface_retire_code
+      ~message:(surface_retire_message ~route)
+      ~primary:
+        { filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
+      ~origin:Diagnostic.Parser ~language_id ();
+  ]
+
+
 let legacy_surface_tokens (src : string) : Parser.token list =
   List.rev (fold_surface_tokens src ~f:(fun st tok -> tok :: st) [])
 
@@ -771,6 +798,19 @@ let non_locked_route ~filename src =
     | Error _ -> Some "nongoal"
     | Ok Route_script_record -> Some "menhir"
     | Ok Route_canonical_current -> Some "canonical"
+
+(** Older-route classifier for retirement: [Some route] for a genuine
+    older-route source (the Menhir script-record family or the canonical
+    v2 surface), [None] for legacy (retired above), nongoal (keeps its
+    diagnostics), and the locked forward surface. *)
+let retired_route ~filename src : string option =
+  if looks_like_legacy_surface src then None
+  else if Ep_compile.is_locked_surface src then None
+  else
+    match select_current_route ~filename src with
+    | Error _ -> None
+    | Ok Route_script_record -> Some "menhir script-record"
+    | Ok Route_canonical_current -> Some "canonical v2"
 
 let switch_diagnostic (err : Ep_lex.error) =
   Diagnostic.error ~code:"PASC-CHECK-CLASS" ~message:err.message
@@ -907,6 +947,13 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
       diagnostics = legacy_retire_diagnostics ~filename;
     }
   else
+    match retired_route ~filename src with
+    | Some route ->
+        {
+          artifacts = None;
+          diagnostics = surface_retire_diagnostics ~filename ~route;
+        }
+    | None -> (
     match select_current_route ~filename src with
   | Error hit -> nongoal_outcome hit
   | Ok Route_script_record -> (
@@ -940,7 +987,7 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
         ~surface:"the canonical v2 surface has no params line"
         (fun () ->
           Canonical_v2.compile_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
-            src)
+            src))
 
 let compile_source_v2 ?config ?purpose ?filename ?output_file ?params_sidecar
     ?check_policy __p1 =
@@ -1058,10 +1105,14 @@ let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
   | Ok _ -> (
       if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
       else
-        match select_current_route ~filename src with
-        | Error hit -> (nongoal_outcome hit).diagnostics
-        | Ok Route_script_record -> menhir_check_source ~filename src
-        | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src)
+        match retired_route ~filename src with
+        | Some route -> surface_retire_diagnostics ~filename ~route
+        | None -> (
+          match select_current_route ~filename src with
+          | Error hit -> (nongoal_outcome hit).diagnostics
+          | Ok Route_script_record -> menhir_check_source ~filename src
+          | Ok Route_canonical_current ->
+              Canonical_v2.check_source ~filename src))
 
 (** Syntax-only parse result for either supported current family. Private to
     the product unit: the public facade ([Pascard]) does not re-export it, and
@@ -1090,6 +1141,9 @@ let parse_source ?(filename = "<input>") (src : string) :
   if looks_like_legacy_surface src then
     Error (legacy_retire_diagnostics ~filename)
   else
+    match retired_route ~filename src with
+    | Some route -> Error (surface_retire_diagnostics ~filename ~route)
+    | None -> (
     match select_current_route ~filename src with
     | Error hit -> Error (nongoal_outcome hit).diagnostics
     | Ok Route_script_record when Ep_compile.is_locked_surface src ->
@@ -1106,7 +1160,7 @@ let parse_source ?(filename = "<input>") (src : string) :
     | Ok Route_canonical_current -> (
         match Canonical_v2.parse ~filename src with
         | Ok parsed -> Ok (Parsed_canonical_current parsed)
-        | Error err -> Error (diagnostics_of_bridge_error ~filename err)))
+        | Error err -> Error (diagnostics_of_bridge_error ~filename err))))
 
 let check_file (path : string) : Diagnostic.t list =
   match
