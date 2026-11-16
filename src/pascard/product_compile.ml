@@ -799,16 +799,18 @@ let non_locked_route ~filename src =
     | Ok Route_script_record -> Some "menhir"
     | Ok Route_canonical_current -> Some "canonical"
 
-(** Older-route classifier for retirement: [Some route] for a genuine
-    older-route source (the Menhir script-record family or the canonical
-    v2 surface), [None] for legacy (retired above), nongoal (keeps its
-    diagnostics), and the locked forward surface. *)
+(** Older-route classifier for retirement: [Some route] for every
+    non-locked, non-legacy source (the Menhir script-record family, the
+    canonical v2 surface, and nongoal inputs, which belong to no route
+    and can only migrate to the locked forward surface), [None] for
+    legacy (retired above) and the locked forward surface. Matches the
+    USAGE.md per-route contract. *)
 let retired_route ~filename src : string option =
   if looks_like_legacy_surface src then None
   else if Ep_compile.is_locked_surface src then None
   else
     match select_current_route ~filename src with
-    | Error _ -> None
+    | Error _ -> Some "nongoal"
     | Ok Route_script_record -> Some "menhir script-record"
     | Ok Route_canonical_current -> Some "canonical v2"
 
