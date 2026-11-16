@@ -1,11 +1,12 @@
-## 2026-11-15 CardaLog FAM-1 r5 item-1 attribution + prefix-walk fix — IN PROGRESS (lane 91, session 1)
+## 2026-11-15 CardaLog FAM-1 r5 item-1 attribution + prefix-walk fix — DONE (lane 91, r5)
 
 - **Attribution (measured, ledger-context off, witness bytes).**
   Sequential peels (one check class/leg removed at a time, exact
   telescoping sums) plus full-context one-removal variants:
   - FC02 (old 285B, twin-off 351B, residue +66): purpose 96 /
-    message-eq 19-20 / message-read 5 / signature 186-217 /
-    min-scaffold 14. Old-route removals refused
+    message-eq 19-20 / message-read 5 / signature 186-217 (includes
+    the runtime per-element 28-byte key-width validation, no
+    short-circuit) / min-scaffold 14. Old-route removals refused
     (CLOG-LC2-E-SHAPE: authorization rule must contain exactly one
     negated deny goal), so no old-side marginals exist. Purpose is
     same-check: old rejects a rewarding purpose with correct message
@@ -15,7 +16,10 @@
     (G2-form+Key-equality twin measures byte-identical to enrolled
     at default, 351B). Allowance 0; uncaused 66B.
   - FC04 (old 360B, twin-off 505B, residue +145; -O1 old 651B vs
-    721B, residue +70): authority 197 (old 138) / mint-check 121 /
+    721B, residue +70; N3: the old bytes are the library-seam
+    artifact via Surface.compile_with — the BASE CLI refuses
+    port.clog with CLOG-E2001, so no public-route old program
+    exists): authority 197 (old 138) / mint-check 121 /
     mint-read 56 (old mint leg total 132) / head+purpose 117 /
     min-scaffold 14. Purpose pair: purpose-carrying 346 vs
     purpose-free 251 (95B) and 401 vs 309 (92B). Old route already
@@ -27,7 +31,9 @@
   - FC06 (old 808B, twin-off 883B, residue +75): refund leg 383 /
     claim leg 249 (preimage 67 + sha 7 + sign/head rest) /
     tag+dispatch-call 20 / head+datum+purpose 218 / min-scaffold
-    14. Full-context: validity pair 339, both-sigs 282, sha 7.
+    14. Full-context: validity pair 339, both-sigs 282 (includes the
+    runtime per-element 28-byte key-width validation on both signer
+    walks, no short-circuit), sha 7.
     Old FC06 port (`Fc06_dispatch_family`: "purpose gate ->
     datum envelope -> context") already gates purpose, checks the
     strict Constr-0/4 datum envelope, and dispatches both legs, so
@@ -51,6 +57,14 @@
   unchanged. Durable test:
   `test_locked_mint_once.ml` prefix-probe verdicts + 340B bound
   (pre-fix 407B).
+- **F1 checks-off disclosure (r7; rulings 02/09/18):** with
+  ledger-context off, the twin additionally accepts three shapes the
+  base route faulted or rejected: too-short ledger lists (a list
+  shorter than the walked prefix is an evaluator fault; ruling 02),
+  one-bound validity intervals (ruling 09), and ScriptContext tag 1
+  (ruling 18). All three stay inside the opted-out class; the
+  checks-on rows keep the full shape. See USAGE.md
+  `--unchecked=ledger-context`.
 - **Remaining uncaused residues (next):** FC04 145/70 (authority
   197 vs 138; mint 177 vs 132; head 117), FC06 75 (validity
   interval decode 339; claim/refund sign walks), FC02 66

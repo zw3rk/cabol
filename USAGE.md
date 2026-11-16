@@ -234,6 +234,12 @@ by design, and `--unchecked=ledger-context` restores the old raw bind.
 CardaLog proves the `TxInfo` envelope (tag 0, exactly 16 fields) in the
 variable head itself when no body read decodes the transaction; a body
 read keeps the lane-71 skip so the walk runs once.
+With `ledger-context` off, the lowering additionally accepts three
+shapes the base route faulted or rejected (rulings 02/09/18): ledger
+lists shorter than the walked prefix (evaluator fault), one-bound
+validity intervals, and `ScriptContext` tag 1. All three stay inside
+the opted-out class; the checks-on rows keep the full shape (GAPS F1
+checks-off disclosure).
 
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and

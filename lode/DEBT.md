@@ -3580,3 +3580,19 @@ granularity from `named-language` (name_count 228) to
 `test_tooling_cli` granularity pin records the downgrade, not an
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
+
+### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
+
+**OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
+(`src/cardalog/locked_lower_common.ml`) unwraps each mint entry key
+with bare `PUnBData` and compares it to the policy, but never applies
+the declared 28-byte width the way the signatory-element walk does
+(`decode_to` + `with_width` via `list_element_width`: every element
+checked, no short-circuit). Verdict-neutral in practice while the
+compared policy is ledger-bound (28 bytes: a non-28-byte mint key can
+never equal it, so the comparison already fails closed), and the
+39-vector FC04 battery shows identical old-vs-twin verdicts. The fix
+is small in code (wrap the key with the 28-length assertion) but
+grows FC04 bytes against an already-missed cap and needs a fee
+re-measure for no verdict gain, so it is deferred. Close by adding
+the width assertion if a verdict case ever requires it.
