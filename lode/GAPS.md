@@ -90,6 +90,35 @@
   totality-lane coordination, or a CPS Case node), each with
   the family-wide 5-language BASE/HEAD sweep. Retirement
   stays OFF.
+- **F5/F6 landed (session 3, committed 25cd144ab signed):**
+  the dead heads were bound-but-never-used at EMISSION (all-opt
+  bisection: dead with every o3 pass off): descending to a deep
+  read binds intermediate heads nothing wants. `decode_constr`
+  skip-arity walk (`project`, ledger-context off only, where
+  readers are provably pattern-only) binds just read heads and
+  leaves a unit dummy at ignored positions; the mask (pattern +
+  record/si-slot readers, conservative) joins the decoded-fields
+  cache key; take/fold walks always bind. F6 drops the dead
+  last-level tail. Twin-off now FC02 268, FC04 431, FC06 643
+  (old 285/360/808): FC02/FC06 PASS with margin; FC04 residue
+  71/26. Verdicts identical old/on/off on every vector.
+- **F2 REVERTED (session 3, in 25cd144ab):** terminal-miss
+  error aborted fold rows — 4 locked_m3 failures (own hash
+  joins/spending, sum at script, at-script rows: accept->
+  reject). The terminal cell leaks into fold-row bodies (its
+  own doc requires "no enclosing fold"); a row miss must
+  filter the row, not abort the script. F1 tree m3 47/47 OK,
+  F2 tree 4 failures, post-revert 47/47 OK. Proper fix needs
+  lane-94 coordination (clear terminal in walk_list_fold /
+  walk_map_fold row bodies). F2's -4/-7/-19B forfeited.
+- **F5 key fix (session 3, committed 5bda9690e):** splitting
+  the cache key on every pattern mask duplicated shared walks
+  on pipelines without CSE; fc06 on-O1 nested past pluc's flat
+  limit (506KB text, unencodable). Split only when a dummy is
+  actually bound (partial skip mask); all-full masks share the
+  unmasked key (old sharing exactly). on-O1 flat-encodes again
+  (3629); checks-on back at F1 bytes (650/848/1347).
+  Retirement stays OFF (FC04 71/26 remains).
 
 ## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
 
