@@ -134,6 +134,11 @@
 :- argument(ledger_mint_redeemer_present/1, 1, tx_info, in).
 :- determinism(ledger_mint_redeemer_present/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): the minting policy has no clause here (see
+% the header), so the companion check is explicitly empty: the spend leg
+% that needs it rejects loudly instead of a silent false leg.
+ledger_mint_redeemer_present(_) :- 1 = 0.
+
 % The head exposes the complete outer V3 path of the source's Ledger
 % spending validator: the spent output reference, the ignored Void
 % redeemer, and the ignored Void datum are named schema-checked ignores -

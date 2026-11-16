@@ -94,6 +94,14 @@
 :- argument(seller/1, 1, payment_key_hash, in).
 :- determinism(seller/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): BUYER and SELLER are derived from the
+% off-chain mint form and no values are provisioned in this artifact, so
+% the clauses are explicitly empty: the gated legs reject loudly instead
+% of silent false legs.
+buyer(_) :- 1 = 0.
+
+seller(_) :- 1 = 0.
+
 % ADMIN is fixed in the source (line 144); pkh/1 validates the 56-hex
 % literal and stores the decoded 28-byte value (LD-D4). buyer/1 and
 % seller/1 are intentionally clauseless deployment relations (see header):

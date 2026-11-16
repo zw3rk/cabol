@@ -182,6 +182,18 @@
 :- argument(owner_pkh/1, 1, payment_key_hash, out).
 :- determinism(owner_pkh/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): expiry and owner are contract parameters
+% and no values are provisioned in this artifact, so the clauses are
+% explicitly empty: the guarded legs reject loudly instead of silent
+% false legs. (:- param documents the deployment story, but the locked
+% lowering does not bind deployment parameters yet.) The out-mode call
+% sites need a producer, so the empty clauses carry literal heads; the
+% bodies always fail, so the literals never materialize and the legs
+% still reject exactly as before.
+expiry(0) :- 1 = 0.
+
+owner_pkh(pkh('00000000000000000000000000000000000000000000000000000000')) :- 1 = 0.
+
 % Redeemer tags in source declaration order, pinned by the README "Spend
 % endpoints" table and the repo's own drivers: rewardVote = Constr 0 [],
 % recoverExpired = Constr 1 [] (rewardVote.ts, recoverExpired.ts).

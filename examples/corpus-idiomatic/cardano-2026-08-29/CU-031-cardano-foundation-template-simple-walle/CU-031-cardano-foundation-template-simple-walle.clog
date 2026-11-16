@@ -88,6 +88,11 @@
 :- argument(funds_owner/1, 1, payment_key_hash, in).
 :- determinism(funds_owner/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): the owner key is fixed at deployment and no
+% value is provisioned in this artifact, so the clause is explicitly empty:
+% owner-gated legs reject loudly instead of a silent false leg.
+funds_owner(_) :- 1 = 0.
+
 execute_tx_tag(0).
 withdraw_tag(1).
 

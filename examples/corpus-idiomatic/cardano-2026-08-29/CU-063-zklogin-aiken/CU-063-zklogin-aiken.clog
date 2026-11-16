@@ -109,9 +109,19 @@
 :- predicate(validity_entirely_before_epoch/1).
 :- argument(validity_entirely_before_epoch/1, 1, tx_info, in).
 :- determinism(validity_entirely_before_epoch/1, semidet).
+
+% r7 (lane 91, B4/CLOG-E3013): the validity-window check is not ported
+% (see the header), so the clause is explicitly empty: the spend leg
+% rejects loudly instead of a silent false leg.
+validity_entirely_before_epoch(_) :- 1 = 0.
 :- predicate(groth16_proof_verifies/1).
 :- argument(groth16_proof_verifies/1, 1, tx_info, in).
 :- determinism(groth16_proof_verifies/1, semidet).
+
+% r7 (lane 91, B4/CLOG-E3013): Groth16 verification is not ported (off-chain
+% remainder, see the header), so the clause is explicitly empty: the spend
+% leg rejects loudly instead of a silent false leg.
+groth16_proof_verifies(_) :- 1 = 0.
 
 % The head exposes the complete outer V3 path used by this validator. The
 % redeemer and the spent datum are named ignores exactly as the source

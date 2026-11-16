@@ -105,6 +105,11 @@
 :- argument(token_receiver/1, 1, payment_key_hash, in).
 :- determinism(token_receiver/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): the receiver key is fixed at deployment and
+% no value is provisioned in this artifact, so the clause is explicitly
+% empty: receiver-gated legs reject loudly instead of a silent false leg.
+token_receiver(_) :- 1 = 0.
+
 % The head exposes the spending purpose; the spent datum option stays a
 % named underscore exactly as the source ignores it (_datum_opt:
 % Option<Data>, source line 26): the schema still validates the position

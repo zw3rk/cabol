@@ -113,6 +113,12 @@
 :- argument(guess_verified/1, 1, tx_info, in).
 :- determinism(guess_verified/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): guess verification lives in the off-chain
+% remainder (see the header) and is not ported, so the clause is
+% explicitly empty: the guarded leg rejects loudly instead of a silent
+% false leg.
+guess_verified(_) :- 1 = 0.
+
 % The head exposes the complete outer V3 path used by this validator
 % (CLG-04): spending purpose, with _Redeemer and _Datum as named ignores
 % (the source pattern-matches neither on-chain - mkValidator _ hs cs _,

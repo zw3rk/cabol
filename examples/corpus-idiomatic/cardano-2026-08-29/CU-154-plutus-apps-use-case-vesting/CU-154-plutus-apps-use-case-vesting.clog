@@ -123,6 +123,12 @@
 :- argument(vesting_owner/1, 1, payment_key_hash, in).
 :- determinism(vesting_owner/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): the vesting owner key is fixed off-chain
+% (mustBeSignedBy, see the header) and no value is provisioned in this
+% artifact, so the clause is explicitly empty: the guarded leg rejects
+% loudly instead of a silent false leg.
+vesting_owner(_) :- 1 = 0.
+
 % The expressible conjunct: the deployed owner's key signs the spending
 % transaction (source line 145). The signer enumeration is the imported,
 % bounded tx_signer/2 walk (CLG-06); vesting_owner/1 then tests the key.
@@ -137,6 +143,11 @@
 :- predicate(unvested_value_preserved/1).
 :- argument(unvested_value_preserved/1, 1, tx_info, in).
 :- determinism(unvested_value_preserved/1, semidet).
+
+% r7 (lane 91, B4/CLOG-E3013): the value-preservation check is not ported
+% (see the header), so the clause is explicitly empty: the guarded leg
+% rejects loudly instead of a silent false leg.
+unvested_value_preserved(_) :- 1 = 0.
 
 owner_signed(TxInfo) :-
     tx_signer(TxInfo, Owner),
