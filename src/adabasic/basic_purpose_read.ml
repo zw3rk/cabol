@@ -1618,7 +1618,12 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                         [parameterized_arithmetic_plan], [structural_ok],
                         [enrolled_ok], [boolean_ok] or [if_ok] compiles
                         through that route on every name, so check passes
-                        it on every name. Every other parameterized shape
+                        it on every name — with one documented exception:
+                        [structural_ok] is operand-blind, so single
+                        validity legs with parameter operands pass check
+                        while bare compile needs literals
+                        (DEBT-ABAS-LD-A2-RESIDUAL row 6, lane 98 r2 item
+                        (c)). Every other parameterized shape
                         keeps pre-flip check behavior; multi-validator
                         files keep today's check. *)
                      let owned =

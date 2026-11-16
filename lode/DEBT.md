@@ -1147,8 +1147,13 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    under non-catalog names, compile-refuse under every name).
    Name-verdicts uniform and check==compile on all 18x8 q2 matrix
    cells (`T/l98-adabasic/probe/matrix.json`). The catalog-name
-   dependence is gone: the hint text still appears only where the
-   envelope admits a catalog name, exactly as `compile` emits it.
+   dependence is gone for verdicts on owned, row-5 and legs-shaped
+   bodies: the hint text still appears only where the envelope admits
+   a catalog name, exactly as `compile` emits it. It persists where the
+   residual exclusions below meet the factory hint: under a catalog name
+   (e.g. `Authorize`) bare `check` refuses with the hint at 3:1, while
+   under other names it passes and bare `compile` refuses at the first
+   leg (lane l98 r2 item (b)).
    **Still open (all check 0 while bare compile refuses
    `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
    with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
@@ -1169,6 +1174,13 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    `TRUE` (`test_abas_id_04_typed_conditions_and_comparisons`,
    `test_lovelace_is_nominal`), or a comparison against a Boolean
    literal (`REQUIRE Ready = TRUE`, ox_f07 display-free policy pin);
+   single validity legs with parameter operands (`PARAMETER D AS
+   PosixTime` + `REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(D)` +
+   `ACCEPT`: `structural_ok` in `basic_purpose_read.ml` is operand-blind
+   so check passes, while bare `compile` needs a literal deadline and
+   refuses `ABAS-E2401` at 5:1; the single signer-operand twin compiles
+   bare and is not a split — `test_spn_parameterized_exempt` pins the
+   check-accept; lane l98 r2 item (c));
    `REQUIRE`-only bodies with a non-`ACCEPT` terminal
    (`REQUIRE X = 1` + `REJECT`).
 
@@ -1233,6 +1245,22 @@ at both levels. The D2 rule (user decision 2026-11-05, structural
 faults only at default, named checks at -O1) wants these to become
 named rejections at -O1; pre-existing on every route including BASE,
 so recorded here, not fixed in lane l98.
+
+### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
+
+Fable r1 review N4 (pre-existing, shared builder, not this lane): the
+lane-96 item-2b `with_spent_ref_checked` intent (recorded on every
+forward Spending arm, discharged fused into the gate walk) checks the
+TxOutRef SHAPE (Constr tag 0, exactly two fields, bytes then integer)
+but not the TxId VALUE: 31-byte, 33-byte and empty ids, and a negative
+index, all accept at default and -O1 on every checked row
+(review-r1 q1-head.json `ref-id-long33` / `ref-id-short31` /
+`ref-id-empty` / `ref-idx-neg` cells). Pinned as the intended boundary
+in `test_eq_spent_ref.ml` (`test_fixture_accepts_well_formed`: "accepts
+a short id", "accepts a negative index"). If ruling 18's "well-formed
+reference" is meant to include the 32-byte id, the fix belongs in the
+shared `PP.Txoutref` set / `Basic_spent_ref` builder — not in this
+lane (lane l98 r2 item (d)).
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
