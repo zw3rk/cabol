@@ -981,147 +981,195 @@ let rev_rows ~lst ~k_out =
     exit). Only the projected widths decode: an unread width is ignored
     (the older route's envelope-only strictness). Lists build reversed
     (prepend); sums, counts and lockstep masks do not observe order. *)
-let walk_inputs ~txinfo ~per_input ~k_out =
-  (* [per_input txid_v index_v continue] validates the two outref cells,
-     then calls [continue] with the single Data cell to cons. *)
+let walk_inputs_shared () : C.var =
+  shared_fix "walk_inputs" (fun () ->
+      let o_self = H.fresh_var "lk_row_self" in
+      let o_lst = H.fresh_var "lk_row_lst" in
+      let o_acc = H.fresh_var "lk_row_acc" in
+      let o_proj = H.fresh_var "lk_row_proj" in
+      let o_ret = H.fresh_var "lk_row_ret" in
+      let o_empty = H.fresh_var "lk_row_empty" in
+      let k_o_empty = H.fresh_cont "lk_row_k_empty" in
+      let o_head = H.fresh_var "lk_row_head" in
+      let o_tail = H.fresh_var "lk_row_tail" in
+      let in_flds = H.fresh_var "lk_row_in_flds" in
+      let in_ref = H.fresh_var "lk_row_in_ref" in
+      let ref_flds = H.fresh_var "lk_row_ref_flds" in
+      let txid_d = H.fresh_var "lk_row_txid" in
+      let index_d = H.fresh_var "lk_row_index" in
+      let step_elem = H.fresh_var "lk_row_elem" in
+      let acc1 = H.fresh_var "lk_row_acc1" in
+      (* The per-row continue, as a term: cons the projected cell, tail
+         the list, recurse with every walker argument threaded. *)
+      let continue_lam =
+        lam_nest [ step_elem ]
+          (H.bind_primop C.PMkCons [ C.TVar step_elem; C.TVar o_acc ] acc1
+             (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+                (C.TApp
+                   ( C.TVar o_self,
+                     [ C.TVar o_tail;
+                       C.TVar acc1;
+                       C.TVar o_proj;
+                       C.TVar o_ret ] ))))
+      in
+      let body =
+        H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+          (H.unpack_constr_fields o_head in_flds
+             (H.access_field_at in_flds 0 in_ref
+                (H.unpack_constr_fields in_ref ref_flds
+                   (H.access_field_at ref_flds 0 txid_d
+                      (H.access_field_at ref_flds 1 index_d
+                         (C.TApp
+                            ( C.TVar o_proj,
+                              [ C.TVar txid_d;
+                                C.TVar index_d;
+                                continue_lam ] )))))))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_proj; o_ret ] walker_body ] ))
+
+(** The per-use projection leaf: [validate] decodes the one cell this
+    view projects (the fault the unshared walk raised), then jumps to the
+    walker's continue with the original cell. [second] selects the second
+    row cell (input index, mint quantity); otherwise the first (input
+    txid, mint policy). *)
+let proj_leaf ~(prefix : string) ~(second : bool)
+    ~(validate : C.var -> C.var -> C.term) : C.term =
+  let pt = H.fresh_var (prefix ^ "_pt") in
+  let pi = H.fresh_var (prefix ^ "_pi") in
+  let pk = H.fresh_var (prefix ^ "_pk") in
+  lam_nest [ pt; pi; pk ] (validate (if second then pi else pt) pk)
+
+let walk_inputs ~txinfo ~proj ~k_out =
+  (* [proj] is the per-use projection leaf ([proj_leaf]): it validates
+     the one cell this view projects, then jumps to the walker's
+     continue with the original cell — the same primop on the same cell
+     the unshared walk ran. *)
+  let shared = walk_inputs_shared () in
   let k_result = H.fresh_cont "lk_row_k_out" in
   let result = H.fresh_var "lk_row_result" in
-  let o_self = H.fresh_var "lk_row_self" in
-  let o_walker = H.fresh_var "lk_row_walker" in
-  let o_lst = H.fresh_var "lk_row_lst" in
-  let o_acc = H.fresh_var "lk_row_acc" in
-  let o_empty = H.fresh_var "lk_row_empty" in
-  let k_o_empty = H.fresh_cont "lk_row_k_empty" in
-  let o_head = H.fresh_var "lk_row_head" in
-  let o_tail = H.fresh_var "lk_row_tail" in
-  let in_flds = H.fresh_var "lk_row_in_flds" in
-  let in_ref = H.fresh_var "lk_row_in_ref" in
-  let ref_flds = H.fresh_var "lk_row_ref_flds" in
-  let txid_d = H.fresh_var "lk_row_txid" in
-  let index_d = H.fresh_var "lk_row_index" in
-  let acc1 = H.fresh_var "lk_row_acc1" in
-  let body =
-    H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
-      (H.unpack_constr_fields o_head in_flds
-         (H.access_field_at in_flds 0 in_ref
-            (H.unpack_constr_fields in_ref ref_flds
-               (H.access_field_at ref_flds 0 txid_d
-                  (H.access_field_at ref_flds 1 index_d
-                     (per_input txid_d index_d (fun elem ->
-                          H.bind_primop C.PMkCons [ elem; C.TVar o_acc ] acc1
-                            (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-                               (C.TApp
-                                  (C.TVar o_self,
-                                   [ C.TVar o_tail; C.TVar acc1 ]))))))))))
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-      C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_acc; walker_body ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ],
     rev_rows ~lst:result ~k_out,
     with_tx_field ~txinfo ~idx:Schema.TxInfo.inputs (fun fld_d ->
+        let o_lst = H.fresh_var "lk_row_lst" in
         H.bind_primop C.PUnListData [ C.TVar fld_d ] o_lst
           (let nil = H.fresh_var "lk_row_nil" in
            H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-             (C.TLet (o_walker, fix,
-                C.TApp (C.TVar o_walker, [ C.TVar o_lst; C.TVar nil ]))))))
+             (C.TApp
+                ( C.TVar shared,
+                  [ C.TVar o_lst;
+                    C.TVar nil;
+                    proj;
+                    ret_lambda k_result ])))))
 
-let walk_mint_rows ~txinfo ~per_row ~k_out =
-  (* [per_row policy_v qty_v continue] validates the row cells, then calls
-     [continue] with the single Data cell to cons. *)
+let walk_mint_rows_shared () : C.var =
+  shared_fix "walk_mint" (fun () ->
+      let o_self = H.fresh_var "lk_mrow_self" in
+      let o_pairs = H.fresh_var "lk_mrow_pairs" in
+      let o_acc = H.fresh_var "lk_mrow_acc" in
+      let o_proj = H.fresh_var "lk_mrow_proj" in
+      let o_ret = H.fresh_var "lk_mrow_ret" in
+      let o_empty = H.fresh_var "lk_mrow_empty" in
+      let k_o_empty = H.fresh_cont "lk_mrow_k_empty" in
+      let o_head = H.fresh_var "lk_mrow_head" in
+      let o_tail = H.fresh_var "lk_mrow_tail" in
+      let policy_d = H.fresh_var "lk_mrow_policy" in
+      let inner_d = H.fresh_var "lk_mrow_inner" in
+      let inner_pairs = H.fresh_var "lk_mrow_inner_pairs" in
+      let i_self = H.fresh_var "lk_mrow_i_self" in
+      let i_lst = H.fresh_var "lk_mrow_i_lst" in
+      let i_acc = H.fresh_var "lk_mrow_i_acc" in
+      let i_empty = H.fresh_var "lk_mrow_i_empty" in
+      let k_i_empty = H.fresh_cont "lk_mrow_i_k_empty" in
+      let i_head = H.fresh_var "lk_mrow_i_head" in
+      let i_tail = H.fresh_var "lk_mrow_i_tail" in
+      let qty_d = H.fresh_var "lk_mrow_qty" in
+      let step_elem = H.fresh_var "lk_mrow_elem" in
+      let acc1 = H.fresh_var "lk_mrow_acc1" in
+      (* The inner per-row continue, as a term: cons the projected cell,
+         tail the inner list, recurse the inner walk. *)
+      let inner_continue_lam =
+        lam_nest [ step_elem ]
+          (H.bind_primop C.PMkCons [ C.TVar step_elem; C.TVar i_acc ] acc1
+             (H.bind_primop C.PTailList [ C.TVar i_lst ] i_tail
+                (C.TApp (C.TVar i_self, [ C.TVar i_tail; C.TVar acc1 ]))))
+      in
+      let inner_body =
+        H.bind_primop C.PHeadList [ C.TVar i_lst ] i_head
+          (H.bind_primop C.PSndPair [ C.TVar i_head ] qty_d
+             (C.TApp
+                ( C.TVar o_proj,
+                  [ C.TVar policy_d; C.TVar qty_d; inner_continue_lam ])))
+      in
+      let inner_walker_body =
+        C.TLetCont (k_i_empty, [ i_empty ],
+          C.TIf (C.TVar i_empty,
+            (* inner list exhausted: resume the outer walk with the
+               accumulated rows, threading every outer argument. *)
+            C.TApp
+              ( C.TVar o_self,
+                [ C.TVar o_tail;
+                  C.TVar i_acc;
+                  C.TVar o_proj;
+                  C.TVar o_ret ] ),
+            inner_body),
+          C.TPrimApp (C.PNullList, [ C.TVar i_lst ], k_i_empty))
+      in
+      let inner_fix =
+        C.TApp (C.TValue (C.VBuiltin "fix"), [ lam_nest [ i_self; i_lst; i_acc ] inner_walker_body ])
+      in
+      let outer_body =
+        H.bind_primop C.PHeadList [ C.TVar o_pairs ] o_head
+          (H.bind_primop C.PTailList [ C.TVar o_pairs ] o_tail
+             (H.bind_primop C.PFstPair [ C.TVar o_head ] policy_d
+                (H.bind_primop C.PSndPair [ C.TVar o_head ] inner_d
+                   (H.bind_primop C.PUnMapData [ C.TVar inner_d ] inner_pairs
+                      (C.TApp
+                         ( inner_fix,
+                           [ C.TVar inner_pairs; C.TVar o_acc ]))))))
+      in
+      let outer_walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              outer_body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_pairs ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_pairs; o_acc; o_proj; o_ret ] outer_walker_body ] ))
+
+let walk_mint_rows ~txinfo ~proj ~k_out =
+  (* [proj] is the per-use projection leaf ([proj_leaf]): it validates
+     the one cell this view projects, then jumps to the walker's
+     continue with the original cell — the same primop on the same cell
+     the unshared walk ran. *)
+  let shared = walk_mint_rows_shared () in
   let k_result = H.fresh_cont "lk_mrow_k_out" in
   let result = H.fresh_var "lk_mrow_result" in
-  let o_self = H.fresh_var "lk_mrow_self" in
-  let o_walker = H.fresh_var "lk_mrow_walker" in
-  let o_pairs = H.fresh_var "lk_mrow_pairs" in
-  let o_acc = H.fresh_var "lk_mrow_acc" in
-  let o_empty = H.fresh_var "lk_mrow_empty" in
-  let k_o_empty = H.fresh_cont "lk_mrow_k_empty" in
-  let o_head = H.fresh_var "lk_mrow_head" in
-  let o_tail = H.fresh_var "lk_mrow_tail" in
-  let policy_d = H.fresh_var "lk_mrow_policy" in
-  let inner_d = H.fresh_var "lk_mrow_inner" in
-  let inner_pairs = H.fresh_var "lk_mrow_inner_pairs" in
-  let i_self = H.fresh_var "lk_mrow_i_self" in
-  let i_walker = H.fresh_var "lk_mrow_i_walker" in
-  let i_lst = H.fresh_var "lk_mrow_i_lst" in
-  let i_acc = H.fresh_var "lk_mrow_i_acc" in
-  let i_empty = H.fresh_var "lk_mrow_i_empty" in
-  let k_i_empty = H.fresh_cont "lk_mrow_i_k_empty" in
-  let i_head = H.fresh_var "lk_mrow_i_head" in
-  let i_tail = H.fresh_var "lk_mrow_i_tail" in
-  let qty_d = H.fresh_var "lk_mrow_qty" in
-  let acc1 = H.fresh_var "lk_mrow_acc1" in
-  let inner_body =
-    H.bind_primop C.PHeadList [ C.TVar i_lst ] i_head
-      (H.bind_primop C.PSndPair [ C.TVar i_head ] qty_d
-         (per_row policy_d qty_d (fun elem ->
-              H.bind_primop C.PMkCons [ elem; C.TVar i_acc ] acc1
-                (H.bind_primop C.PTailList [ C.TVar i_lst ] i_tail
-                   (C.TApp (C.TVar i_self, [ C.TVar i_tail; C.TVar acc1 ]))))))
-  in
-  let inner_walker_body =
-    C.TLetCont (k_i_empty, [ i_empty ],
-      C.TIf (C.TVar i_empty,
-        (* inner list exhausted: resume the outer walk with the
-           accumulated rows. *)
-        C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar i_acc ]),
-        inner_body),
-      C.TPrimApp (C.PNullList, [ C.TVar i_lst ], k_i_empty))
-  in
-  let inner_fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar i_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar i_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar i_acc; inner_walker_body ]) ]) ]) ])
-  in
-  let outer_body =
-    H.bind_primop C.PHeadList [ C.TVar o_pairs ] o_head
-      (H.bind_primop C.PTailList [ C.TVar o_pairs ] o_tail
-         (H.bind_primop C.PFstPair [ C.TVar o_head ] policy_d
-            (H.bind_primop C.PSndPair [ C.TVar o_head ] inner_d
-               (H.bind_primop C.PUnMapData [ C.TVar inner_d ] inner_pairs
-                  (C.TLet (i_walker, inner_fix,
-                     C.TApp
-                       (C.TVar i_walker,
-                        [ C.TVar inner_pairs; C.TVar o_acc ])))))))
-  in
-  let outer_walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), outer_body),
-      C.TPrimApp (C.PNullList, [ C.TVar o_pairs ], k_o_empty))
-  in
-  let outer_fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_pairs;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_acc; outer_walker_body ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ],
     rev_rows ~lst:result ~k_out,
     with_tx_field ~txinfo ~idx:Schema.TxInfo.mint (fun fld_d ->
+        let o_pairs = H.fresh_var "lk_mrow_pairs" in
         H.bind_primop C.PUnMapData [ C.TVar fld_d ] o_pairs
           (let nil = H.fresh_var "lk_mrow_nil" in
            H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-             (C.TLet (o_walker, outer_fix,
-                C.TApp (C.TVar o_walker, [ C.TVar o_pairs; C.TVar nil ]))))))
+             (C.TApp
+                ( C.TVar shared,
+                  [ C.TVar o_pairs;
+                    C.TVar nil;
+                    proj;
+                    ret_lambda k_result ])))))
 
 (** Extension F: the element-wise comparison fold. Over the materialized
     row list — reversed to walk order first, so the output list also
@@ -1314,31 +1362,43 @@ let masked_rows ~q ~mask ~k_out =
 (** Extension F: the four per-row view materializers. *)
 let inputs_txid_list ~txinfo ~k_out =
   let raw = H.fresh_var "lk_row_tx_raw" in
-  walk_inputs ~txinfo
-    ~per_input:(fun txid_v _index_v k ->
-      H.bind_primop C.PUnBData [ C.TVar txid_v ] raw (k (C.TVar txid_v)))
-    ~k_out
+  let leaf =
+    proj_leaf ~prefix:"lk_row_tx" ~second:false
+      ~validate:(fun cell k ->
+        H.bind_primop C.PUnBData [ C.TVar cell ] raw
+          (C.TApp (C.TVar k, [ C.TVar cell ])))
+  in
+  walk_inputs ~txinfo ~proj:leaf ~k_out
 
 let inputs_index_list ~txinfo ~k_out =
   let raw = H.fresh_var "lk_row_ix_raw" in
-  walk_inputs ~txinfo
-    ~per_input:(fun _txid_v index_v k ->
-      H.bind_primop C.PUnIData [ C.TVar index_v ] raw (k (C.TVar index_v)))
-    ~k_out
+  let leaf =
+    proj_leaf ~prefix:"lk_row_ix" ~second:true
+      ~validate:(fun cell k ->
+        H.bind_primop C.PUnIData [ C.TVar cell ] raw
+          (C.TApp (C.TVar k, [ C.TVar cell ])))
+  in
+  walk_inputs ~txinfo ~proj:leaf ~k_out
 
 let mint_policy_list ~txinfo ~k_out =
   let raw = H.fresh_var "lk_mrow_pol_raw" in
-  walk_mint_rows ~txinfo
-    ~per_row:(fun policy_v _qty_v k ->
-      H.bind_primop C.PUnBData [ C.TVar policy_v ] raw (k (C.TVar policy_v)))
-    ~k_out
+  let leaf =
+    proj_leaf ~prefix:"lk_mrow_pol" ~second:false
+      ~validate:(fun cell k ->
+        H.bind_primop C.PUnBData [ C.TVar cell ] raw
+          (C.TApp (C.TVar k, [ C.TVar cell ])))
+  in
+  walk_mint_rows ~txinfo ~proj:leaf ~k_out
 
 let mint_quantity_list ~txinfo ~k_out =
   let raw = H.fresh_var "lk_mrow_qty_raw" in
-  walk_mint_rows ~txinfo
-    ~per_row:(fun _policy_v qty_v k ->
-      H.bind_primop C.PUnIData [ C.TVar qty_v ] raw (k (C.TVar qty_v)))
-    ~k_out
+  let leaf =
+    proj_leaf ~prefix:"lk_mrow_qty" ~second:true
+      ~validate:(fun cell k ->
+        H.bind_primop C.PUnIData [ C.TVar cell ] raw
+          (C.TApp (C.TVar k, [ C.TVar cell ])))
+  in
+  walk_mint_rows ~txinfo ~proj:leaf ~k_out
 
 (** Extension A (r2 lane 90; r3 B6 per-output fix under user decision
     2026-11-14 "Every output counts"): the outputs paid-to sum. The
