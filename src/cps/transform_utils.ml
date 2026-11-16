@@ -660,6 +660,32 @@ let cbl84_loop_counter_intro_of para name =
 let cbl84_is_loop_counter_intro q =
   List.exists (fun (_, qq) -> qq = q) !cbl84_loop_counter_intro
 
+(** Lane 69 r17 (review r15 B1): accumulator names per loop, for
+    every loop kind. The UNTIL/VARYING builders record the body's exit
+    installs at build time but cannot know the reaching pre-loop
+    installation (pasted callees splice in later, and the pre-loop
+    state belongs to the caller); the walks refresh the TIMES entries
+    from the lowered term (see [cbl84_refresh_times_loop]). Recording
+    the accumulator list lets the refresh carry the reaching pre-loop
+    installation for every name a dead-only body never establishes
+    live — a dead body changes nothing, so the pre-loop install is
+    the reaching one on every path, for every trip count (a literal-0
+    loop already behaves this way; a runtime/guaranteed loop with a
+    dead-only body is no different for such names). *)
+let cbl84_loop_accumulators : (string * string list) list ref = ref []
+
+let cbl84_record_loop_accumulators loop_var accs =
+  cbl84_loop_accumulators := (loop_var, accs) :: !cbl84_loop_accumulators
+
+let cbl84_loop_accumulators_of loop_var =
+  match
+    List.find_opt
+      (fun (v, _) -> v = loop_var)
+      !cbl84_loop_accumulators
+  with
+  | None -> None
+  | Some (_, accs) -> Some accs
+
 let cbl84_dead_binder_installs : int list ref = ref []
 
 let cbl84_record_dead_binder q =
@@ -946,9 +972,12 @@ let cbl84_times_loop_of loop_var =
     install at this point — passes through for the loop's
     accumulators. [reach] is the walk's current-state lookup
     ([last_write] in the collector, the lexical scope in the
-    post-splice walk). Later visits overwrite, as in execution. *)
+    post-splice walk). Later visits overwrite, as in execution.
+    Lane 69 r17 (review r15 B1): the reach pass-through below runs
+    for every loop kind (TIMES, UNTIL, VARYING), not just TIMES —
+    see the arm below. *)
 let cbl84_refresh_times_loop reach kernel loop_var =
-  match cbl84_times_loop_of loop_var with
+  (match cbl84_times_loop_of loop_var with
   | None -> ()
   | Some (accs, cls) ->
       let pairs =
@@ -962,7 +991,39 @@ let cbl84_refresh_times_loop reach kernel loop_var =
             cbl84_body_exit_installs
               ~resolve_call:cbl84_shared_call_installs accs kernel
       in
-      cbl84_record_loop_exit_var loop_var pairs
+      cbl84_record_loop_exit_var loop_var pairs);
+  (* Lane 69 r17 (review r15 B1): names the loop never establishes
+     live (a body writing them only in literal-dead arms, or never)
+     keep the reaching pre-loop installation — a dead body changes
+     nothing, so the pre-loop install reaches on every path, for
+     every loop kind and trip count. The TIMES recompute above settles
+     the established names first (a runtime/guaranteed body wins for
+     names it writes live); the UNTIL/VARYING builders' pairs stand
+     as recorded. Only names missing from every recorded pair fall
+     back to [reach] (the walk's current-state lookup at the loop),
+     so live writes and literal-0 loops keep today's answers. *)
+  let accs =
+    match cbl84_times_loop_of loop_var with
+    | Some (accs, _) -> Some accs
+    | None -> cbl84_loop_accumulators_of loop_var
+  in
+  match accs with
+  | None -> ()
+  | Some accs ->
+      let recorded = cbl84_loop_exit_var_of loop_var in
+      let missing =
+        List.filter_map
+          (fun n ->
+            if
+              List.exists
+                (fun (n', _) -> cbl84_same_ident n' n)
+                recorded
+            then None
+            else
+              match reach n with Some q -> Some (n, q) | None -> None)
+          accs
+      in
+      cbl84_record_loop_exit_var loop_var missing
 
 (** Lane 69 r13 (review r12 B1): post-loop reaching installations.
     The lowering records, per loop, the (name, installation-seq)
@@ -1068,6 +1129,7 @@ let cbl84_tables_clear () =
   cbl84_loop_exit_installs := [];
   cbl84_loop_exit_installs_by_var := [];
   cbl84_times_loops := [];
+  cbl84_loop_accumulators := [];
   cbl84_loop_counter_intro := [];
   cbl84_dead_binder_installs := [];
   cbl84_dead_arm_nodes := [];

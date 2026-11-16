@@ -179,6 +179,12 @@ val cbl84_record_times_loop :
 
 val cbl84_times_loop_of : string -> (string list * cbl84_times_class) option
 
+(** Lane 69 r17 (review r15 B1): accumulator names per loop, for
+    every loop kind (see the .ml comments). Diagnostic-only. *)
+val cbl84_record_loop_accumulators : string -> string list -> unit
+
+val cbl84_loop_accumulators_of : string -> string list option
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

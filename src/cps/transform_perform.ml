@@ -4035,9 +4035,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let body_term = transform_stmts body_ctx body in
   (* Lane 69 r13 (review r12 B1): the body's reaching installs
      for the post-loop scope (see [cbl84_record_loop_exit_var];
-     the counter keeps today's resolution). *)
+     the counter keeps today's resolution).
+     Lane 69 r17 (review r15 B1): the accumulator list for the
+     walk-time refresh (see [Utils.cbl84_refresh_times_loop]) — a
+     dead-only body establishes nothing, so the walks carry the
+     reaching pre-loop installation for the missing names. *)
   let loop_exits = cbl84_body_exit_installs accumulators body_term in
   loop_exits_slot := loop_exits;
+  Utils.cbl84_record_loop_accumulators loop_var accumulators;
   Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for
      the code after the loop (review r7 B3) — the join of the entry
@@ -4083,7 +4088,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   (* Lane 69 r13 (review r12 B1): the loop's reaching installs
      for the post-loop scope, keyed by loop variable name (see
      [cbl84_record_loop_exit_var]; the counter keeps today's
-     resolution). *)
+     resolution).
+     Lane 69 r17 (review r15 B1): the accumulator list is recorded
+     with the body's installs above; no second record is needed. *)
   Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   let loop_app = TApp (mk_var loop_var, from_term :: accumulator_inits) in
   wrap_with_exit_join
@@ -4307,9 +4314,14 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   in
   let body_term = transform_stmts body_ctx body in
   (* Lane 69 r13 (review r12 B1): the body's reaching installs for
-     the post-loop scope (see [cbl84_record_loop_exit_var]). *)
+     the post-loop scope (see [cbl84_record_loop_exit_var]).
+     Lane 69 r17 (review r15 B1): the mutated-name list for the
+     walk-time refresh (see [Utils.cbl84_refresh_times_loop]) — a
+     dead-only body establishes nothing, so the walks carry the
+     reaching pre-loop installation for the missing names. *)
   let loop_exits = cbl84_body_exit_installs mutated body_term in
   loop_exits_slot := loop_exits;
+  Utils.cbl84_record_loop_accumulators loop_var mutated;
   Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the

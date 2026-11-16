@@ -4089,6 +4089,169 @@ let r15_b2_nomain_bad =
     assert_equal expected text
       ~msg:(label ^ ": exact spelling never a misspelling"))
 
+(** Lane 69 r17 (review r15 B1): a loop body writing the name only in
+    a literal-dead arm changes nothing — the reaching pre-loop
+    installation answers on the default and budget-0 routes (default
+    used to name MAIN's stale write). All loop kinds, read and write
+    twins reusing [r15_times_source]. The no-R write twin is read-only
+    here: its default-route silent compile is pre-existing (b0 refuses
+    11:20) and out of this blocker's scope. *)
+let r17_b1_loops =
+  [
+    ( "TIMES",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "TIMES-N",
+      "       01 N PIC 9 VALUE 2.\n",
+      "           PERFORM R.\n"
+      ^ "           PERFORM N TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "TIMES-0",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 0 TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "POST-UNTIL",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "PRE-UNTIL",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM UNTIL QQ > 0\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "POST-VARY",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "PRE-VARY",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 2",
+      8 );
+    ( "PWRITE",
+      "",
+      "           COMPUTE QQ = 1.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           CONTINUE.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    ( "LIVE-DEAD",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           COMPUTE QQ = 1\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 3 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 1",
+      8 );
+    (* Unknown-guard control: the live unknown arm's write wins at
+       both pins (the documented unknown-branch rule, untouched). *)
+    ( "UNK",
+      "",
+      "           PERFORM R.\n"
+      ^ "           PERFORM 2 TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           IF L = 0 COMPUTE QQ = 3 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           COMPUTE QQ = 2.\n",
+      "COMPUTE QQ = 3",
+      8 );
+    (* No reaching write but MAIN's: both pins name it. *)
+    ( "NOR",
+      "",
+      "           PERFORM 2 TIMES\n"
+      ^ "           IF 1 = 2 COMPUTE QQ = 1 END-IF\n"
+      ^ "           END-PERFORM.\n",
+      "           CONTINUE.\n",
+      "COMPUTE QQ = 0",
+      8 );
+  ]
+
+let r17_b1_cells =
+  List.concat_map
+    (fun (loop, ws_extra, pbody, rbody, bind_needle, bind_offset) ->
+      let uses =
+        if loop = "NOR" then
+          [ ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12) ]
+        else
+          [
+            ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12);
+            ("WRITE", "           MOVE 9 TO qq.\n", "MOVE 9 TO qq", 10);
+          ]
+      in
+      List.concat_map
+        (fun (use, useline, ref_needle, ref_offset) ->
+          List.map
+            (fun (suffix, budget) ->
+              let tag = "R17-B1-" ^ loop ^ "-" ^ use in
+              let id = "REG-C84-" ^ tag ^ suffix in
+              let source =
+                r15_times_source ~id ~ws_extra ~useline ~pbody ~rbody
+              in
+              let label = id in
+              (tag ^ suffix) >:: (fun _ ->
+                  let text =
+                    refusal_text_isolated ~label ~source ~budget
+                  in
+                  let ref_idx =
+                    index_of ~label source ref_needle + ref_offset
+                  in
+                  let rline, rcol0 = line_col_of_index source ref_idx in
+                  let didx =
+                    index_of ~label source bind_needle + bind_offset
+                  in
+                  let dline, dcol0 = line_col_of_index source didx in
+                  let expected =
+                    Printf.sprintf
+                      "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+                       you mean QQ (declared at %d:%d)? Names are \
+                       case-sensitive."
+                      label rline (rcol0 + 1) dline (dcol0 + 1)
+                  in
+                  assert_equal expected text
+                    ~msg:
+                      (Printf.sprintf "%s: dead-arm loop reaching install"
+                         label)))
+            [ ("", None); ("-b0", Some 0) ])
+        uses)
+    r17_b1_loops
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -4123,6 +4286,7 @@ let suite =
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r17_b4_cells;
+           r17_b1_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
