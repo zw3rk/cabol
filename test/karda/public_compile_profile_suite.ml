@@ -1074,9 +1074,17 @@ let test_source_mutation_changes_public_artifact _ =
          eeef51bfbddea268f771d8e48ef64636 (the Spending narrow
          validates the retired subject shapes as ruling-18 requires;
          verdicts unchanged per the pairs, the survey and the route
-         suites). *)
+         suites).
+         Lane 90 r7 sharing, 2026-11-16: baseline
+         eeef51bfbddea268f771d8e48ef64636 ->
+         18d7ddb18381f31d39f72a9a0ea63fca (locked walker skeletons
+         shared as topological fragments -- rev/inputs/mint/eq/ne/
+         and/masked/len/reduce/sig/vec/paid/nil; value-varying leaves
+         ride as lambda args so verdicts and fault order are
+         unchanged per the 49-row survey at 0 diffs and the 84-row
+         pairs at 0 flips). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "eeef51bfbddea268f771d8e48ef64636"
+        ~printer:(fun s -> s) "18d7ddb18381f31d39f72a9a0ea63fca"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1143,9 +1151,13 @@ let test_source_mutation_changes_public_artifact _ =
          Lane 90 r4 narrowing, 2026-11-15: mutant
          3225aa91f4205e2b30023f02a9417b94 ->
          4b0437dabcb49e3ee0619a966c5e1e94 (same narrow-require cause
-         as the baseline above; verdicts per the route suites). *)
+         as the baseline above; verdicts per the route suites).
+         Lane 90 r7 sharing, 2026-11-16: mutant
+         4b0437dabcb49e3ee0619a966c5e1e94 ->
+         3db836c769d492c87cedb140e8816ac8 (same sharing cause as the
+         baseline above; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "4b0437dabcb49e3ee0619a966c5e1e94"
+        ~printer:(fun s -> s) "3db836c769d492c87cedb140e8816ac8"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1520,11 +1532,15 @@ let unwrap_double_cbor_compiled_code hex =
     221-byte bytes behind by design (verdicts agree with the retired
     residual on the full ledgershape mutant space at default and -O1,
     kinds agree at -O1 and everywhere but the 12 D2 envelope-kind
-    rows at default). *)
-let fc00_aiken_flat_byte_length = 1076
+    rows at default).
+    Lane 90 r7 sharing (2026-11-16): the shared walker fragments
+    shrink the always-accept identity to 959 bytes (verdict unchanged
+    per the route suites and the family matrix: own-ok accepts,
+    malformed rejects). *)
+let fc00_aiken_flat_byte_length = 959
 
 let fc00_aiken_flat_sha256 =
-  "97b88eb43c7f860c0c74b9a384a1bffb16b10f17ceca0039484c29a983aa203f"
+  "5106257d9175f693c4da0568a4c5915b4d763d586df5483fef518f211db91654"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
