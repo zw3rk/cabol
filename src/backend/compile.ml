@@ -686,11 +686,16 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                preserves its syntactic pattern (sharing would hide the
                [(force (builtin ifThenElse))] head — that cascade is what
                exploded O3 when the pre-pass leaked into it). Gated to
-               pascard non-O3 runs: O3 and every other language take the
-               identical code path as before. *)
+               pascard O1 runs only: O0 keeps its documented
+               no-optimization transparency (b05 pins O0 maps), O2/O3 keep
+               their native pipelines byte-identical, and every other
+               language takes the identical code path as before. O1
+               (identity+deadbind, no reduction) is the one level that
+               cannot reduce the frontend's administrative redexes, so it
+               alone gets the reduction prepass. *)
             let pre_pass =
               input.language_id = "pascard"
-              && optimization <> Cabol_common.Optimization_level.O3
+              && optimization = Cabol_common.Optimization_level.O1
             in
             let pre_opt_term =
               if pre_pass then
