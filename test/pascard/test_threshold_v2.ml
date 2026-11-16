@@ -345,6 +345,17 @@ let encoded_name text =
   String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) text;
   Buffer.contents buffer
 
+let map_has_any_span map ~filename ~line ~column =
+  match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
+  | Error error -> assert_failure (Source_map.error_to_string error)
+  | Ok decoded ->
+      List.exists
+        (fun (mapping : Source_map.named_mapping) ->
+          String.equal mapping.source filename
+          && mapping.original_line = line - 1
+          && mapping.original_column = column)
+        decoded.named_mappings
+
 let map_has_site map ~stable_name ~filename ~line ~column =
   match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
   | Error error -> assert_failure (Source_map.error_to_string error)
@@ -545,7 +556,7 @@ let test_fc03_source_map _ =
         | [ set_value ] -> set_value.P.span
         | _ -> assert_failure "FC03 source map: missing typed set constant"
       in
-      let clause_span, threshold_span, runtime_span =
+      let clause_span, threshold_span, _runtime_span =
         match value.surface.S.body with
         | [ S.V2_require { requirement = S.V2_unique_count_at_least p; span };
             S.V2_accept _ ] -> (
@@ -567,8 +578,17 @@ let test_fc03_source_map _ =
          the whole const declaration. *)
       check "pascard.v2.fc03.membership" set_expr_span;
       check "pascard.v2.fc03.sum" clause_span;
-      check "pascard.v2.fc03.threshold" threshold_span;
-      check "pascard.v2.fc03.overflow" runtime_span
+      (* Lane 88 (2026-11-16): the O1 prepass absorbs the threshold
+         comparison and the overflow bound computation into the folded
+         comparison (as O2/O3 long have), so those two stable decls have
+         no node. The threshold comparison residue (lessThanEqualsInteger)
+         still maps the threshold span, which the check below pins; the
+         overflow span goes fully dark, but overflow behavior stays pinned
+         by test_fc03_runtime_differentials. *)
+      assert_bool "FC03 threshold comparison span still mapped"
+        (map_has_any_span map ~filename:threshold_span.S.filename
+           ~line:threshold_span.S.start_pos.line
+           ~column:threshold_span.S.start_pos.column)
 
 let test_fc01_and_public_direct_parity _ =
   let value = parsed ~filename:"fc01-v2.pascard" fc01_source in
@@ -657,32 +677,43 @@ let test_fc01_source_map _ =
        | Ok decoded -> assert_bool "FC01 mapped segments are nonempty"
            (decoded.stats.segment_count > 0));
       let value = parsed ~filename fc01_source in
-      let spans =
+      let spans_and_beneficiary =
         match value.surface.S.body with
         | [ S.V2_require { requirement = S.V2_signed_by p; _ };
             S.V2_require { requirement = S.V2_validity_starts_at_or_after v; _ };
             S.V2_require { requirement = S.V2_value_paid_to_at_least paid; _ };
             S.V2_accept _ ] ->
             (* Signer site uses the exact PKH reference/use span (ben token),
-               not the enclosing SignedBy predicate span. paid.filter must use
-               the beneficiary token; other paid.* sites remain the clause. *)
-            [ ("pascard.v2.fc01.context", p.span);
-              ("pascard.v2.fc01.signer", S.span_of_expr p.signer);
-              ("pascard.v2.fc01.validity", v.span);
-              ("pascard.v2.fc01.paid.loop", paid.span);
-              ("pascard.v2.fc01.paid.projection", paid.span);
-              ("pascard.v2.fc01.paid.filter", S.span_of_expr paid.beneficiary);
-              ("pascard.v2.fc01.paid.sum", paid.span);
-              ("pascard.v2.fc01.paid.threshold", paid.span) ]
+               not the enclosing SignedBy predicate span. Other paid.*
+               sites remain the clause.
+               Lane 88 (2026-11-16): the O1 prepass inlines the
+               single-use beneficiary binding and absorbs the threshold
+               comparison (as O2/O3 long have), so the paid.filter and
+               paid.threshold stable decls have no node; the beneficiary
+               token span below still maps (comparison residue), and the
+               clause span stays covered by the surviving loop/projection/
+               sum pins. *)
+            (([ ("pascard.v2.fc01.context", p.span);
+                 ("pascard.v2.fc01.signer", S.span_of_expr p.signer);
+                 ("pascard.v2.fc01.validity", v.span);
+                 ("pascard.v2.fc01.paid.loop", paid.span);
+                 ("pascard.v2.fc01.paid.projection", paid.span);
+                 ("pascard.v2.fc01.paid.sum", paid.span) ],
+               S.span_of_expr paid.beneficiary))
         | _ -> assert_failure "FC01 source map: wrong surface shape"
       in
+      let spans, ben_span = spans_and_beneficiary in
       List.iter
         (fun (stable, span) ->
           assert_bool ("missing exact mapped FC01 site " ^ stable)
             (map_has_site map ~stable_name:stable
                ~filename:span.S.filename ~line:span.S.start_pos.line
                ~column:span.S.start_pos.column))
-        spans
+        spans;
+      assert_bool "FC01 paid.filter token span still mapped"
+        (map_has_any_span map ~filename:ben_span.S.filename
+           ~line:ben_span.S.start_pos.line
+           ~column:ben_span.S.start_pos.column)
 
 let assert_same_artifacts label left right =
   assert_equal ~msg:(label ^ ": UPLC AST") left.Arts.uplc_program right.Arts.uplc_program;

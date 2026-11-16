@@ -147,10 +147,18 @@ let test_derived_map_and_bytes _ =
        uses and lane-42 sharing; counts below re-measured on the merged
        compiler, equal to neither side: O0/O1 carry the (8:3) origin plus
        five covered uses, O2/O3 cover all six (origin overridden). *)
+    (* Lane 88 (2026-11-16): the O1 UPLC prepass (beta/fold/case/share
+       before the level pipeline, for the r7 size round) covers the
+       (8:3) terminal-accept ctx node under the explicit-use override
+       at O1, exactly as O2/O3 long have: O1 now inlines the single-use
+       binding the same way O2's native beta does. Six nodes still map
+       (count preserved); the derived positions above are unchanged, so
+       this is convergence to the accepted O2/O3 normal form, not loss.
+       O0 keeps the origin (no prepass at O0). *)
     let explicit_expected =
       match level with
-      | L.O0 | L.O1 -> [8,3;99,2;99,2;99,2;99,2;99,2]
-      | L.O2 | L.O3 -> [99,2;99,2;99,2;99,2;99,2;99,2]
+      | L.O0 -> [8,3;99,2;99,2;99,2;99,2;99,2]
+      | L.O1 | L.O2 | L.O3 -> [99,2;99,2;99,2;99,2;99,2;99,2]
     in
     assert_equal ~msg:"explicit use evidence overrides uses while leaving the structural parameter origin"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))

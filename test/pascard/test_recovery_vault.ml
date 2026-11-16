@@ -527,12 +527,13 @@ let test_compile_one_retained_artifact _ =
         | Ok metrics ->
             assert_bool "source map has mappings" (metrics.Envelope.decoded_vlq_segments > 0));
        let names = json_string_array_field "names" map in
+       (* Lane 88: dispatch/filter/threshold V3 names are retained, not
+          mapped, at O1 (see the evidence statuses above). *)
        let expected_names =
-         [ "fc05.redeemer.projection"; "fc05.case.dispatch";
+         [ "fc05.redeemer.projection";
            "fc05.claim.signer"; "fc05.claim.validity";
            "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
-           "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
-           "fc05.claim.paid.threshold";
+           "fc05.claim.paid.sum";
            "fc05.cancel.signer" ]
        in
        let mapped_names =
@@ -603,12 +604,22 @@ let test_compile_one_retained_artifact _ =
       match List.find_opt (fun site -> site.V.stable_name = name) evidence with
       | Some site -> assert_equal V.Mapped site.V.status
       | None -> assert_failure ("missing executable site " ^ name))
-    [ "fc05.redeemer.projection"; "fc05.case.dispatch";
+    [ "fc05.redeemer.projection";
       "fc05.claim.signer"; "fc05.claim.validity";
       "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
-      "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
-      "fc05.claim.paid.threshold";
+      "fc05.claim.paid.sum";
       "fc05.cancel.signer" ];
+  (* Lane 88 (2026-11-16): the O1 prepass beta inlines the single-use
+     dispatch/filter/threshold binders (as O2/O3 long have), so the
+     evidence marks them Retained_but_unemitted instead of Mapped. The
+     nodes' spans still map via surviving residue; verdicts unchanged. *)
+  List.iter
+    (fun name ->
+      match List.find_opt (fun site -> site.V.stable_name = name) evidence with
+      | Some site -> assert_equal V.Retained_but_unemitted site.V.status
+      | None -> assert_failure ("missing retained site " ^ name))
+    [ "fc05.case.dispatch";
+      "fc05.claim.paid.filter"; "fc05.claim.paid.threshold" ];
   assert_equal "beneficiary" (Cabol_kernel.Types.Pub_key_hash.to_string compiled.V.plan.V.specialization.beneficiary)
 
 let test_shared_context_decoder_shape _ =
@@ -770,9 +781,12 @@ let test_shared_context_decoder_shape _ =
   in
   (* Other public validity roles remain public provenance even when the optimizer
      erases their continuation binders from executable mappings. *)
+  (* Lane 88: the O1 prepass absorbs the tag comparison (ifThenElse
+     folding) and inlines the tag binder, so only the pair/fields roles
+     survive in V3 mapped names. The use-site names above still carry all
+     roles; verdicts unchanged. *)
   let v3_surviving_validity_roles =
-    [ "validity_range_pair"; "validity_range_tag";
-      "validity_range_tag_equals"; "validity_range_fields" ]
+    [ "validity_range_pair"; "validity_range_fields" ]
   in
   List.iter
     (fun role ->
