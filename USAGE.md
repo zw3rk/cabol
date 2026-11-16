@@ -352,7 +352,14 @@ name the route; all refusals are located `file:line:col` diagnostics):
   structural honour `ledger-context` off exactly as the general route
   does (raw projection, tag-only purpose gate, no spent-reference
   check; the datum, redeemer, parameters and the program's own
-  `REQUIRE` checks always stay). Every other off class still refuses
+  `REQUIRE` checks always stay) — except the core `IF` and enrolled
+  `REQUIRE` shapes, which have no projected lowering and refuse with
+  located `[ABAS-CHECK-ROUTE] route core refuses unchecked check
+  classes: ledger-context ...` instead of compiling (never the
+  misleading `E2401`/`CTX-CORE` of routes that never owned those
+  bodies); the CONTEXT purpose-gated `ACCEPT` shape is the exception,
+  falling through to the context route that honours the opt-out.
+  Every other off class still refuses
   on those routes, naming only the unhonoured classes
   (`[ABAS-CHECK-ROUTE] route ...`, located).
   Pure, value, datum, validity-end, rewarding,
@@ -369,18 +376,34 @@ name the route; all refusals are located `file:line:col` diagnostics):
   vesting names) gets the contract-route hint (`[ABAS-E2401]` at the
   validator span naming the exact `adabasic contract compile
   --validator ...` command); any other unowned single-validator body
-  gets `[ABAS-E2401]` at the first construct, and multi-validator files
-  the multi message. Refusal is selected by body ownership, never by
-  validator name: bodies a route owns — the FC05 `Claim`/`Cancel`
-  structural plans, the FC01 `WITH` port, literal single-leg shapes,
-  enrolled/boolean/`IF` bodies — check and compile on the bare route
-  for every validator name
+  made only of `REQUIRE` legs before a terminal `ACCEPT` gets
+  `[ABAS-E2401]` at the first leg — except legs that lean on live
+  evaluation-only spellings (a function call in the source legs, a bare
+  policy input, the constant `TRUE`, or a comparison against a Boolean
+  literal) and except a lone `IN`-membership leg — and
+  multi-validator files get the multi
+  message. For the factory-hint, row-5 and legs-shaped bodies, refusal
+  is selected by body ownership, never by validator name: bodies a route
+  owns — the FC05 `Claim`/`Cancel` structural plans, the FC01 `WITH`
+  port, literal single-leg shapes, enrolled/boolean/`IF` bodies — check
+  and compile on the bare route for every validator name
   (`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`
-  checks and compiles bare). Bare `check` never passes a program
-  `compile` refuses for the factory-hint and row-5 shapes (same code,
-  text and span; compile wraps refusals in `[ABAS-LOWER]` with command
-  notes); the residual check-pass/compile-refuse splits outside those
-  shapes are listed in `lode/DEBT.md` (`DEBT-ABAS-LD-A2-RESIDUAL`).
+  checks and compiles bare); unowned legs-shaped bodies refuse under
+  every name too (the hint text appears only where the envelope admits
+  a catalog name, exactly as `compile` emits it). The residual exclusion
+  shapes below still consult the catalog name for the hint: under a
+  catalog name bare `check` refuses with the hint, under other names it
+  passes while `compile` refuses. Bare `check` never
+  passes a program `compile` refuses for the factory-hint, row-5 and
+  legs-shaped bodies (same code, text and span; compile wraps refusals
+  in `[ABAS-LOWER]` with command notes); the residual
+  check-pass/compile-refuse splits outside those shapes — bodies with
+  `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH`, lone `IN`-membership legs,
+  legs over function calls, bare policy inputs, `TRUE` or comparisons
+  against a Boolean literal, single validity legs with parameter
+  operands, and `REQUIRE`-only bodies with a
+  non-`ACCEPT` terminal — are listed in `lode/DEBT.md`
+  (`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
