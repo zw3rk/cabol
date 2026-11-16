@@ -1,8 +1,11 @@
 (** FC03's bounded fixture bridge.
 
-    The source spelling used by this module is deliberately bridge-local:
-    [pkh_<lowercase-even-hex>] is an injective encoding of the raw nominal
-    [Pub_key_hash] bytes.  It is not an extension to general CardaLog syntax. *)
+    The emitted required_signer facts use the validated double-quoted
+    lowercase-hex key spelling (FAM-2: 28-byte keys build; any other
+    length refuses at check with CLOG-E2013).  The [pkh_<lowercase-even-hex>]
+    codec stays the injective bridge-local encoding of raw nominal
+    [Pub_key_hash] bytes for row evidence.  Neither spelling is an
+    extension to general CardaLog syntax. *)
 
 type error = {
   code : string;
