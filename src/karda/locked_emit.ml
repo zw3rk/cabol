@@ -1230,13 +1230,18 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
           ret_lambda k_result ]))
 
 (** Extension F: order normalization. Per-row walks prepend, so a
-    materialized walk list runs reversed; every combinator below consumes
-    reversed lists and prepends again, which would flip the element order
-    back and forth and misalign lockstep pairs on multi-row inputs (the
-    FC04 unrelated-policy leg). The invariant is walk order everywhere: a
-    reversal pass opens every combinator (and closes every view walk), so
-    nested combinations stay aligned. Ledger lists are tiny; the extra
-    pass is linear. *)
+    materialized walk list runs in reverse walk order; view walks emit
+    that order directly (no closing reversal: it only cancelled the
+    combinator's opening pass). Every combinator below still opens with a
+    reversal pass (reverse-walk-order back to walk order) and folds with
+    prepend, so every materialized list runs in reverse walk order
+    uniformly and lockstep pairs stay aligned on multi-row inputs (the
+    FC04 unrelated-policy leg). No consumer observes absolute order:
+    sums, counts and membership fold it away, element-wise and lockstep
+    combines are relative, and first[/field[ read datum cells, never
+    walk outputs (audit: no corpus program heads or indexes a
+    materialized row list). Ledger lists are tiny; the remaining passes
+    are linear. *)
 let rev_walker_shared () : C.var =
   shared_fix "rev" (fun () ->
       let o_self = H.fresh_var "lk_rev_self" in
@@ -1359,12 +1364,14 @@ let walk_inputs ~txinfo ~proj ~k_out =
   (* [proj] is the per-use projection leaf ([proj_leaf]): it validates
      the one cell this view projects, then jumps to the walker's
      continue with the original cell — the same primop on the same cell
-     the unshared walk ran. *)
+     the unshared walk ran. The walker's prepend-order list flows to the
+     continuation directly: every combinator opens with its own reversal
+     pass, so a closing reversal here would only cancel it. *)
   let shared = walk_inputs_shared () in
   let k_result = H.fresh_cont "lk_row_k_out" in
   let result = H.fresh_var "lk_row_result" in
   C.TLetCont (k_result, [ result ],
-    rev_rows ~lst:result ~k_out,
+    k_out result,
     with_tx_field ~txinfo ~idx:Schema.TxInfo.inputs (fun fld_d ->
         let o_lst = H.fresh_var "lk_row_lst" in
         H.bind_primop C.PUnListData [ C.TVar fld_d ] o_lst
@@ -1457,12 +1464,14 @@ let walk_mint_rows ~txinfo ~proj ~k_out =
   (* [proj] is the per-use projection leaf ([proj_leaf]): it validates
      the one cell this view projects, then jumps to the walker's
      continue with the original cell — the same primop on the same cell
-     the unshared walk ran. *)
+     the unshared walk ran. The walker's prepend-order list flows to the
+     continuation directly: every combinator opens with its own reversal
+     pass, so a closing reversal here would only cancel it. *)
   let shared = walk_mint_rows_shared () in
   let k_result = H.fresh_cont "lk_mrow_k_out" in
   let result = H.fresh_var "lk_mrow_result" in
   C.TLetCont (k_result, [ result ],
-    rev_rows ~lst:result ~k_out,
+    k_out result,
     with_tx_field ~txinfo ~idx:Schema.TxInfo.mint (fun fld_d ->
         let o_pairs = H.fresh_var "lk_mrow_pairs" in
         H.bind_primop C.PUnMapData [ C.TVar fld_d ] o_pairs
@@ -1474,8 +1483,9 @@ let walk_mint_rows ~txinfo ~proj ~k_out =
                  ret_lambda k_result ]))))
 
 (** Extension F: the element-wise comparison fold. Over the materialized
-    row list — reversed to walk order first, so the output list also
-    runs in walk order — each element meets the scalar as Data
+    row list — reverse-walk-ordered, reversed to walk order first, so the
+    output list also runs in reverse walk order like every materialized
+    list — each element meets the scalar as Data
     (equalsData): rows and quoted-string, key-hash or declared-field
     scalars all arrive as Data cells. The consed bit is IData 1/0
     (flipped for `<>`). *)
