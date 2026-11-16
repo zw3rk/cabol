@@ -1,0 +1,605 @@
+(** Lane 86 r9 (NEW-ITEM, found by the lane-69 review r15): the
+    default (pasted) route lost writes made in a PERFORMed paragraph
+    that precede a post-test (TEST AFTER) loop or an EXIT PERFORM
+    CYCLE — the caller rest fell back outside the loop's accumulator
+    scope — while the b0 (shared) route gave the COBOL value (and
+    crashed unlocated on an undeclared VARYING counter).
+
+    Each cell compiles in-process at O3 (default), O1 and O0 and at
+    call budget 0 (shared path, forked child like reg_CBL58) and
+    evaluates the UPLC with the exact nix [pluc] binary, asserting the
+    exact COBOL value. Shapes: paragraph writes before (via a
+    PERFORMed setter) / inside (dead and live IF arms) / after
+    (trailing write) TEST AFTER UNTIL, TEST AFTER VARYING, n TIMES
+    loops, inline loops, nested loops, paragraph chains, EXIT PERFORM
+    and EXIT PERFORM CYCLE, one and many iterations. *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+let pluc_bin =
+  "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+let require_pluc () =
+  if Sys.command (Printf.sprintf "test -x %s" (Filename.quote pluc_bin)) <> 0
+  then
+    failwith
+      "reg_CBL86b_pasted_loop_writes requires the exact pluc binary; \
+       install the nix dev shell (direnv exec) and retry"
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let compile_source ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = level }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+(** Compile with [CABOL_DEBUG_PERFORM_CALL_BUDGET] set to [budget] in a
+    forked child only (OUnit2 fails tests that mutate their own
+    environment). Mirrors reg_CBL58 / reg_CBL86_on_size_error. *)
+let compile_isolated ~label ~source ~budget level =
+  let out_path = Filename.temp_file "reg_c86b_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_c86b_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      try
+        (match budget with
+        | Some n ->
+            Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+              (string_of_int n)
+        | None -> ());
+        let uplc = compile_source ~label ~source level in
+        let oc = open_out_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_out_noerr oc)
+          (fun () -> output_string oc uplc);
+        exit 0
+      with exn ->
+        (try
+           let oc = open_out_bin err_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () ->
+               let detail =
+                 match exn with
+                 | Transform_error.Error err ->
+                     Transform_error.to_string err
+                 | _ -> Printexc.to_string exn
+               in
+               output_string oc detail)
+         with Sys_error _ -> ());
+        exit 1)
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      match status with
+      | Unix.WEXITED 0 -> (
+          let uplc = read_file out_path in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          uplc)
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "unknown error"
+          in
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg))
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_c86b_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_c86b_" ".out" in
+      let stderr_path = Filename.temp_file "reg_c86b_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "%s --timeout 60 %s --arg %s > %s 2> %s"
+                 (Filename.quote pluc_bin)
+                 (Filename.quote uplc_path)
+                 (Filename.quote arg) (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+(* Spending context with an empty datum (programs ignore their arg). *)
+let spending_arg = "(con data (Constr 0 []))"
+
+let prog ws_division main_paragraphs =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+    \       CONTRACT-ID. LOOP86B.\n\
+    \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+    \       DATA DIVISION.\n\
+    \       WORKING-STORAGE SECTION.\n\
+     %s\n\
+    \       PROCEDURE DIVISION.\n\
+     %s\n\
+    \       END CONTRACT LOOP86B.\n"
+    ws_division main_paragraphs
+
+let ws_plain = "       01 L PIC 9(3) VALUE 0."
+let ws_decl_i = "       01 L PIC 9(3) VALUE 0.\n       01 I PIC 9(2) VALUE 0."
+
+let main_twice p_body extra_paras =
+  Printf.sprintf
+    "       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+     %s\
+    \           PERFORM P.\n\
+    \           PERFORM P.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+     %s\
+     %s\
+    \       R.\n\
+    \           COMPUTE QQ = 2.\n"
+    "" p_body extra_paras
+
+let main_inline stmts =
+  Printf.sprintf
+    "       MAIN-LOGIC.\n%s       COMPUTE L = QQ.\n       GOBACK RETURNING L.\n"
+    stmts
+
+(** Assert the exact COBOL value at default and shared (b0) routes,
+    O3/O1/O0 (O0 only at the default budget: the matrix evidence
+    covers O0 x b0). *)
+let check_value ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun (level, budget) ->
+      let uplc = compile_isolated ~label ~source ~budget level in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (%s, budget %s): value" label
+             (Opt.to_string level)
+             (match budget with None -> "default" | Some n -> string_of_int n))
+        expected first)
+    [
+      (Opt.O3, None);
+      (Opt.O3, Some 0);
+      (Opt.O1, None);
+      (Opt.O1, Some 0);
+      (Opt.O0, None);
+    ]
+
+let cell name ws body expected =
+  name >:: fun _ -> check_value ~label:name ~source:(prog ws body) ~expected
+
+let cell_inline name ws stmts expected =
+  name >:: fun _ ->
+  check_value ~label:name ~source:(prog ws (main_inline stmts)) ~expected
+
+let int n = Printf.sprintf "(program 1.1.0 (con integer %d))" n
+
+let ta_dead =
+  "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+  \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+  \           END-PERFORM.\n"
+
+let ta_live =
+  "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+  \           COMPUTE QQ = 1\n\
+  \           END-PERFORM.\n"
+
+let tav_dead =
+  "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+  \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+  \           END-PERFORM.\n"
+
+let tav_live =
+  "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+  \           COMPUTE QQ = 1\n\
+  \           END-PERFORM.\n"
+
+let trail3 = "           COMPUTE QQ = 3.\n"
+let perform_r = "           PERFORM R.\n"
+
+let suite =
+  "reg_CBL86b_pasted_loop_writes"
+  >::: [
+         (* The four review-r15 shapes. *)
+         cell "m1-postuntil-dead" ws_plain (main_twice (perform_r ^ ta_dead) "") (int 2);
+         cell "m1-postvary-dead" ws_plain (main_twice (perform_r ^ tav_dead) "") (int 2);
+         cell "n2-in-post-until"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "m2-times-cycle"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM CYCLE\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         (* TEST AFTER UNTIL matrix. *)
+         cell "a1-ta-dead" ws_plain (main_twice (perform_r ^ ta_dead) "") (int 2);
+         cell "a2-ta-live" ws_plain (main_twice (perform_r ^ ta_live) "") (int 1);
+         cell "a3-ta-dead-trail" ws_plain (main_twice (perform_r ^ ta_dead ^ trail3) "") (int 3);
+         cell "a4-ta-live-trail" ws_plain (main_twice (perform_r ^ ta_live ^ trail3) "") (int 3);
+         cell "a5-ta-nested-times"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "a6-ta-ifelse"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 ELSE COMPUTE QQ = 4 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 4);
+         cell "a7-ta-live-if"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           IF 1 = 1 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "a8-ta-counter"
+           ws_decl_i
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL I > 2\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 ELSE ADD 1 TO I END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         (* TEST AFTER VARYING matrix. *)
+         cell "b1-tav-dead" ws_plain (main_twice (perform_r ^ tav_dead) "") (int 2);
+         cell "b2-tav-live" ws_plain (main_twice (perform_r ^ tav_live) "") (int 1);
+         cell "b3-tav-dead-trail" ws_plain (main_twice (perform_r ^ tav_dead ^ trail3) "") (int 3);
+         cell "b4-tav-dead-3iter"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 2\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "b5-tav-dead-decl" ws_decl_i (main_twice (perform_r ^ tav_dead) "") (int 2);
+         (* TIMES matrix. *)
+         cell "c1-times-live"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "c2-times-cycle"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM CYCLE\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "c3-times1-cycle"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 1 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM CYCLE\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "c4-times-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "c5-times-dead-trail"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n\
+                \           COMPUTE QQ = 3.\n")
+              "")
+           (int 3);
+         cell "c6-times-exit"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "c7-times-exit-deadarm"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           IF 1 = 2 EXIT PERFORM END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "c8-times3-live"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 3 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         (* TEST BEFORE controls. *)
+         cell "d1-tb-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST BEFORE UNTIL 1 = 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "d2-tb-counter"
+           ws_decl_i
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST BEFORE UNTIL I > 1\n\
+                \           ADD 1 TO I\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "d3-tbv-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST BEFORE VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "d4-tbv-live"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST BEFORE VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+                \           COMPUTE QQ = 1\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         (* Inline loops in MAIN. *)
+         cell_inline "e1-inline-ta-dead" ws_plain
+           "           COMPUTE QQ = 0.\n\
+           \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+           \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+           \           END-PERFORM.\n"
+           (int 0);
+         cell_inline "e2-inline-ta-dead2" ws_plain
+           "           COMPUTE QQ = 2.\n\
+           \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+           \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+           \           END-PERFORM.\n"
+           (int 2);
+         cell_inline "e3-inline-cycle" ws_plain
+           "           COMPUTE QQ = 0.\n\
+           \           PERFORM 2 TIMES\n\
+           \           COMPUTE QQ = 1\n\
+           \           EXIT PERFORM CYCLE\n\
+           \           END-PERFORM.\n"
+           (int 1);
+         cell_inline "e4-inline-ta-nested" ws_plain
+           "           COMPUTE QQ = 2.\n\
+           \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+           \           PERFORM 2 TIMES\n\
+           \           COMPUTE QQ = 1\n\
+           \           END-PERFORM\n\
+           \           END-PERFORM.\n"
+           (int 1);
+         cell_inline "e5-inline-tav-dead" ws_decl_i
+           "           COMPUTE QQ = 2.\n\
+           \           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+           \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+           \           END-PERFORM.\n"
+           (int 2);
+         cell_inline "e6-inline-tb-dead" ws_plain
+           "           COMPUTE QQ = 2.\n\
+           \           PERFORM WITH TEST BEFORE UNTIL 1 = 1\n\
+           \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+           \           END-PERFORM.\n"
+           (int 2);
+         cell_inline "e7-inline-times-live" ws_plain
+           "           COMPUTE QQ = 0.\n\
+           \           PERFORM 2 TIMES\n\
+           \           COMPUTE QQ = 1\n\
+           \           END-PERFORM.\n"
+           (int 1);
+         (* Nested loops and paragraph chains. *)
+         cell "f1-ta-ta-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "f2-times-ta-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "f3-ta-times-dead"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           PERFORM 2 TIMES\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "f4-chain-s"
+           ws_plain
+           (main_twice "           PERFORM R.\n           PERFORM S.\n"
+              "       S.\n\
+              \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+              \           IF 1 = 2 COMPUTE QQ = 1 END-IF\n\
+              \           END-PERFORM.\n")
+           (int 2);
+         (* EXIT PERFORM. *)
+         cell "g1-ta-exit"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "g2-ta-exit-else"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           IF 1 = 2 COMPUTE QQ = 1 ELSE EXIT PERFORM END-IF\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 2);
+         cell "g3-ta-nested-exit"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+                \           PERFORM 2 TIMES\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM\n\
+                \           END-PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "g4-tb-exit"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST BEFORE UNTIL 1 = 2\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "g5-tav-exit"
+           ws_plain
+           (main_twice
+              (perform_r
+              ^ "           PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 1\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+       ]
+
+let () = run_test_tt_main suite

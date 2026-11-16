@@ -389,6 +389,17 @@
  (action
   (run %{test})))
 
+; Lane 86 r9 NEW-ITEM: pasted-route loop-continuation value drops
+; (TEST AFTER / EXIT PERFORM CYCLE writes from performed paragraphs,
+; default and shared routes). Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86b_pasted_loop_writes)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86b_pasted_loop_writes)
+ (action
+  (run %{test})))
+
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
  (name reg_M13_alpha_freshened_inline)
