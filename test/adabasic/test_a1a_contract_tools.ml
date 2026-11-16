@@ -362,7 +362,7 @@ let test_plain_compile_names_contract_route _ =
       in
       check ~label:"vesting" vesting_source
         (Printf.sprintf
-           "%s:4:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
+           "%s:4:1: error: [ABAS-LOWER] plain `compile` binds no \
             validator policy; validator `Claim` carries PARAMETER bindings \
             for the contract route\n\
             note: adabasic contract compile --validator Vesting %s -o %s \
@@ -373,7 +373,7 @@ let test_plain_compile_names_contract_route _ =
            (Filename.quote "Vesting.uplc"));
       check ~label:"recovery" recovery_source
         (Printf.sprintf
-           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+           "%s:3:1: error: [ABAS-LOWER] plain `compile` compiles \
             one validator; contract `RecoveryVault` declares 2 validators \
             (Claim, Cancel): compile one with the contract route\n\
             note: adabasic contract compile --validator Claim %s -o %s \
@@ -386,7 +386,7 @@ let test_plain_compile_names_contract_route _ =
            (Filename.quote "Cancel.uplc"));
       check ~label:"multisig" authorize_source
         (Printf.sprintf
-           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
+           "%s:3:1: error: [ABAS-LOWER] plain `compile` binds no \
             validator policy; validator `Authorize` carries PARAMETER \
             bindings for the contract route\n\
             note: adabasic contract compile --validator Authorize %s -o %s \
@@ -427,7 +427,7 @@ let test_factory_hint_only_when_envelope_admits _ =
         assert_equal ~msg:(label ^ ": stdout") "" stdout;
         assert_equal ~msg:(label ^ ": exact old refusal")
           (Printf.sprintf
-             "%s:%s: error: [ABAS-LOWER] [ABAS-E2401] checked validator body \
+             "%s:%s: error: [ABAS-LOWER] checked validator body \
               has no supported AdaBasic lowering\n"
              path span)
           stderr;
@@ -472,7 +472,7 @@ let test_multi_validator_without_catalog_names_has_no_contract_route _ =
         ^ "VALIDATOR Shut SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
       let expected =
         Printf.sprintf
-          "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+          "%s:3:1: error: [ABAS-LOWER] plain `compile` compiles \
            one validator; contract `TwoWays` declares 2 validators (Open, \
            Shut): there is no contract route for these validators\n"
           multi_other
@@ -504,7 +504,7 @@ let test_multi_validator_without_catalog_names_has_no_contract_route _ =
       assert_equal ~msg:"mixed: stdout" "" stdout;
       assert_equal ~msg:"mixed: exact refusal"
         (Printf.sprintf
-           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+           "%s:3:1: error: [ABAS-LOWER] plain `compile` compiles \
             one validator; contract `MixedWays` declares 2 validators \
             (Claim, Open): there is no contract route for these \
             validators\n"

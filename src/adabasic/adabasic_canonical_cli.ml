@@ -454,13 +454,17 @@ let require_intrinsic = Basic_purpose_read.require_intrinsic
 
 let checked_signer_list_max = Basic_purpose_read.checked_signer_list_max
 
-let lowering_error_outcome ~span ~inner ~message =
+(* Lane 99 item 4 (DEBT-DEFECTS-3): the message carries the bare problem
+   text. The location travels in [primary] and the envelope code in
+   [code], so [Diagnostic.to_string] renders each once — the inner
+   "[<code>]" prefix doubled the code on every lowering diagnostic. The
+   [~inner] label stays so call sites still name the refusing route. *)
+let lowering_error_outcome ~span ~inner:_inner ~message =
   {
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
-          ~message:(Printf.sprintf "[%s] %s" inner message)
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER" ~message
           ~primary:(Runtime.builder_span span)
           ~origin:Cabol_backend.Diagnostic.Lowering ~language_id:"adabasic" ();
       ];
@@ -513,8 +517,7 @@ let contract_route_outcome ~span ~message ~notes =
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
-          ~message:(Printf.sprintf "[ABAS-E2401] %s" message)
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER" ~message
           ~primary:(Runtime.builder_span span)
           ~notes ~origin:Cabol_backend.Diagnostic.Lowering
           ~language_id:"adabasic" ();

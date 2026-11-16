@@ -444,11 +444,15 @@ let test_chain_additive_only_comparison_only_stays_e2401 () =
       assert_failure
         "comparison-only body must not compile (no new form used: additive law)"
   | { artifacts = None; diagnostics; _ } ->
+      (* Lane 99 item 4 (DEBT-DEFECTS-3): the E2401-law refusal renders
+         with the bare message under code ABAS-LOWER. *)
       assert_bool
-        "expected the ABAS-E2401 refusal among the diagnostics"
+        "expected the E2401-law refusal among the diagnostics"
         (List.exists
            (fun diagnostic ->
-              includes diagnostic.Diagnostic.message "[ABAS-E2401]")
+              String.equal diagnostic.Diagnostic.code "ABAS-LOWER"
+              && includes diagnostic.Diagnostic.message
+                   "checked validator body has no supported AdaBasic lowering")
            diagnostics)
 
 (* P3 (review round 3, N1): [PARAMETER A AS INT / LET X = A + 1 /
@@ -479,11 +483,15 @@ let test_chain_additive_only_legacy_let_arith_stays_e2401 () =
         "legacy LET-arith body must not compile through the arithmetic plan \
          (no COMPUTE used: additive law, round-2 finding N1)"
   | { artifacts = None; diagnostics; _ } ->
+      (* Lane 99 item 4 (DEBT-DEFECTS-3): the E2401-law refusal renders
+         with the bare message under code ABAS-LOWER. *)
       assert_bool
-        "expected the ABAS-E2401 refusal among the diagnostics"
+        "expected the E2401-law refusal among the diagnostics"
         (List.exists
            (fun diagnostic ->
-              includes diagnostic.Diagnostic.message "[ABAS-E2401]")
+              String.equal diagnostic.Diagnostic.code "ABAS-LOWER"
+              && includes diagnostic.Diagnostic.message
+                   "checked validator body has no supported AdaBasic lowering")
            diagnostics)
 
 (* ------------------------------------------------------------------ *)

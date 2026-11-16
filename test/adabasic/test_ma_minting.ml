@@ -239,10 +239,18 @@ let assert_reject_error_term ~label arts ctx =
       assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ ": expected reject")
 
-let assert_code_and_position ~label ~code ~line ~column (d, text) =
+(* Lane 99 item 4 (DEBT-DEFECTS-3): lowering diagnostics render with
+   the bare message under code ABAS-LOWER, so route rows pin the code
+   field plus the route's bare shape text ([~needle]); check-side rows
+   keep pinning their exact code. *)
+let assert_code_and_position ~label ~code ~line ~column ?(needle = "")
+    (d, text) =
+  let needle = if needle = "" then code else needle in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) code
+    d.Diagnostic.code;
   assert_bool
-    (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
-    (contains ~needle:code text);
+    (Printf.sprintf "%s: expected %s, got [%s]" label needle text)
+    (contains ~needle text);
   match d.Diagnostic.primary with
   | None -> assert_failure (label ^ ": expected a located diagnostic")
   | Some loc ->
@@ -648,8 +656,8 @@ let test_check_diagnostics _ =
     (contains ~needle:"NoSuch" unknown.message)
 
 (* The route's fail-closed refusals: a WITH PAYLOAD minting body that does
-   not state MINTS_OWN_* legs gets a located ABAS-MA-CORE diagnostic
-   naming the shape (never a silent accept). *)
+   not state MINTS_OWN_* legs gets a located ABAS-LOWER diagnostic
+   carrying the route's bare shape text (never a silent accept). *)
 let test_route_refusals_located _ =
   (* A mixed leg (a non-minting predicate) refuses the body. *)
   let mixed_src =
@@ -662,7 +670,8 @@ let test_route_refusals_located _ =
         "        REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "        ACCEPT";
         "    END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_code_and_position ~label:"mixed leg" ~code:"ABAS-MA-CORE" ~line:7
+  assert_code_and_position ~label:"mixed leg" ~code:"ABAS-LOWER" ~line:7
+    ~needle:"a MINTING CONTEXT payload body states only MINTS_OWN_* REQUIRE legs before ACCEPT"
     ~column:1
     (compile_error ~label:"mixed leg" mixed_src);
   (* A payload body with no legs at all (ACCEPT-only) refuses the same way. *)
@@ -674,8 +683,9 @@ let test_route_refusals_located _ =
         "        ACCEPT";
         "    END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_code_and_position ~label:"payload without legs"
-    ~code:"ABAS-MA-CORE" ~line:6 ~column:1
+  assert_code_and_position ~label:"payload without legs" ~code:"ABAS-LOWER"
+    ~line:6 ~column:1
+    ~needle:"a MINTING CONTEXT payload body states only MINTS_OWN_* REQUIRE legs before ACCEPT"
     (compile_error ~label:"payload without legs" empty_src)
 
 (* The minting-context datum gate (WO-R3-MA mission item 3): a datum-module

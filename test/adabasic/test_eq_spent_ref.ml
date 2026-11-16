@@ -466,8 +466,10 @@ let test_n2_enrolled_arm _ =
       (List.map Cabol_backend.Diagnostic.to_string
          out.Cabol_backend.Compile.diagnostics)
   in
-  assert_bool "enrolled arm unchecked: no ABAS-CHECK-ROUTE"
-    (contains_sub text "ABAS-CHECK-ROUTE")
+  (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is bare, so
+     the refusal is pinned by its mechanism words, not the inner code. *)
+  assert_bool "enrolled arm unchecked: route refusal"
+    (contains_sub text "refuses unchecked check classes")
 
 let suite =
   "EQ spent output reference"

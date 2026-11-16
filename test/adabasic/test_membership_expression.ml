@@ -222,18 +222,20 @@ let test_structured_has_signer_let_if _ =
        assert_bool "check names ABAS-E2401" (contains_substr s "[ABAS-E2401]");
        assert_bool "refusal located at the validator construct"
          (contains_substr s "has-signer-let.abas:3:1"));
-  (* The facade echoes the chain envelope: ABAS-LOWER wraps the ABAS-E2401
-     hint (the a1a-established `[ABAS-LOWER] [ABAS-E2401]` shape). *)
+  (* The facade echoes the chain envelope: ABAS-LOWER carries the bare
+     message (item 4 makes the message bare); the E2401 law stays pinned
+     by the check side above. *)
   let out = compile structured_has_signer in
   assert_bool "compile must not produce artifacts"
     (Option.is_none out.Cabol_backend.Compile.artifacts);
   (match out.Cabol_backend.Compile.diagnostics with
   | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
       assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
-      assert_bool "compile names ABAS-E2401"
-        (contains_substr
-           (Cabol_backend.Diagnostic.to_string diag)
-           "[ABAS-E2401]");
+      assert_bool "compile message is bare (no inner code prefix)"
+        (not
+           (contains_substr
+              (Cabol_backend.Diagnostic.to_string diag)
+              "[ABAS-E2401]"));
       assert_equal ~msg:"compile refusal at the validator construct"
         ~printer:string_of_int 3 loc.Cabol_backend.Diagnostic.line_start
   | _ -> assert_failure "compile carried no diagnostic")

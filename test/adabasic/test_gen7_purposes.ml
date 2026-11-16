@@ -95,13 +95,20 @@ let assert_public_artifacts ~label ~filename source =
   | _ ->
       assert_failure (label ^ ": expected compile artifacts; diags=[" ^ text ^ "]")
 
-let assert_e2402 ~label ~filename source =
+(* Lane 99 item 4 (DEBT-DEFECTS-3): the E2402-law refusal renders with
+   the bare message under code ABAS-LOWER; the distinctive purpose text
+   below is what pins the law. *)
+(* The empty (CONTEXT-free) ACCEPT shape is refused by the check-side
+   purpose arm and echoed exactly (code ABAS-E2402); the CONTEXT ACCEPT
+   shape falls to the chain wrap (code ABAS-LOWER). Both carry the same
+   bare purpose text. *)
+let assert_e2402 ~label ~filename ?(code = "ABAS-LOWER") source =
   let outcome = Canonical.compile_source ~filename source in
   let text = diagnostic_text outcome in
   assert_bool (label ^ ": no artifacts; diags=[" ^ text ^ "]")
     (outcome.Compile.artifacts = None);
-  assert_bool (label ^ ": must be ABAS-E2402: " ^ text)
-    (contains ~needle:"ABAS-E2402" text);
+  assert_bool (label ^ ": must be " ^ code ^ ": " ^ text)
+    (contains ~needle:code text);
   assert_bool (label ^ ": must name unsupported purpose lowering: " ^ text)
     (contains ~needle:"checked validator purpose has no supported AdaBasic lowering"
        text);
@@ -272,7 +279,7 @@ let test_spending_accept_keeps_structural_gate _ =
        (Eval.evaluate_validator_with_data arts (minting_ctx ~entries:[])))
 
 let test_empty_minting_accept_stays_e2402 _ =
-  assert_e2402 ~label:"empty MINTING ACCEPT"
+  assert_e2402 ~label:"empty MINTING ACCEPT" ~code:"ABAS-E2402"
     ~filename:"anymint-empty.abas"
     (accept_source ~name:"AnyMintEmpty" ~purpose:"MINTING")
 

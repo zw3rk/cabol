@@ -451,8 +451,6 @@ let test_comment_mutation_preserves_uplc _ =
    multi-validator routing) so the lowering wrapper still owns them. *)
 let lower_diag_code = "ABAS-LOWER"
 
-let lower_inner = "ABAS-E2401"
-
 let assert_final_lower ~label ~filename source =
   let out = compile_cli ~filename source in
   assert_bool (label ^ ": no artifacts") (out.Compile.artifacts = None);
@@ -463,7 +461,9 @@ let assert_final_lower ~label ~filename source =
       assert_equal ~msg:(label ^ ": outer ABAS-LOWER") lower_diag_code d.code;
       assert_equal ~msg:(label ^ ": origin lowering") Diagnostic.Lowering
         d.origin;
-      assert_bool (label ^ ": inner ABAS-E2401") (includes d.message lower_inner);
+      (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is bare. *)
+      assert_bool (label ^ ": bare message")
+        (not (includes d.message "[ABAS-"));
       assert_bool (label ^ ": has primary") (Option.is_some d.primary)
 
 let test_zero_validator_final _ =
@@ -721,8 +721,9 @@ let assert_exact_e2401_lowering ~label ~filename out ~line ~col_start ~col_end =
       assert_equal ~msg:(label ^ ": only one diagnostic") [] rest;
       assert_equal ~msg:(label ^ ": outer code") "ABAS-LOWER" d.code;
       assert_equal ~msg:(label ^ ": origin") Diagnostic.Lowering d.origin;
-      assert_bool (label ^ ": inner ABAS-E2401")
-        (includes d.message "ABAS-E2401");
+      (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is bare. *)
+      assert_bool (label ^ ": bare message")
+        (not (includes d.message "[ABAS-"));
       assert_bool (label ^ ": stable message")
         (includes d.message
            "checked validator body has no supported AdaBasic lowering");

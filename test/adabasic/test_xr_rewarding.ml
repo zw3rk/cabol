@@ -240,10 +240,18 @@ let assert_reject_error_term ~label arts ctx =
       assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ ": expected reject")
 
-let assert_code_and_position ~label ~code ~line ~column (d, text) =
+(* Lane 99 item 4 (DEBT-DEFECTS-3): lowering diagnostics render with
+   the bare message under code ABAS-LOWER, so route rows pin the code
+   field plus the route's bare shape text ([~needle]); check-side rows
+   keep pinning their exact code. *)
+let assert_code_and_position ~label ~code ~line ~column ?(needle = "")
+    (d, text) =
+  let needle = if needle = "" then code else needle in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) code
+    d.Diagnostic.code;
   assert_bool
-    (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
-    (contains ~needle:code text);
+    (Printf.sprintf "%s: expected %s, got [%s]" label needle text)
+    (contains ~needle text);
   match d.Diagnostic.primary with
   | None -> assert_failure (label ^ ": expected a located diagnostic")
   | Some loc ->
@@ -811,8 +819,9 @@ let test_check_diagnostics _ =
     (contains ~needle:"NoSuch" unknown.message)
 
 (* The route's fail-closed refusals: a claimed REWARDING CONTEXT validator
-   whose body is not the sanctioned shape gets a located ABAS-XR-CORE
-   diagnostic naming the shape (never a silent accept). EP-ADABASIC M1: a
+   whose body is not the sanctioned shape gets a located ABAS-LOWER
+   diagnostic carrying the route's bare shape text (never a silent
+   accept). EP-ADABASIC M1: a
    spending-style datum decode is a purpose-specific read under the wrong
    named purpose, so the checker refuses it (ABAS-E2312) before the route
    runs. That pin flipped on purpose. *)
@@ -837,7 +846,8 @@ let test_route_refusals_located _ =
         "        REQUIRE REWARD_WITHDRAWN_PRESENT()"; "        ACCEPT";
         "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_code_and_position ~label:"no payload decode" ~code:"ABAS-XR-CORE"
+  assert_code_and_position ~label:"no payload decode" ~code:"ABAS-LOWER"
+    ~needle:"a REWARDING CONTEXT validator decodes its policy payload with WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before ACCEPT"
     ~line:3 ~column:1
     (compile_error ~label:"no payload decode" plain_src);
   (* A mixed leg (a non-rewarding predicate) refuses the body. *)
@@ -850,7 +860,8 @@ let test_route_refusals_located _ =
         "        REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "        ACCEPT";
         "    END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_code_and_position ~label:"mixed leg" ~code:"ABAS-XR-CORE" ~line:6
+  assert_code_and_position ~label:"mixed leg" ~code:"ABAS-LOWER" ~line:6
+    ~needle:"a REWARDING CONTEXT payload body states only REWARD_* REQUIRE legs before ACCEPT"
     ~column:1
     (compile_error ~label:"mixed leg" mixed_src)
 

@@ -281,10 +281,18 @@ let assert_reject_policy_error ~label arts ctx =
           "error term" m
     | _ -> assert_failure (label ^ ": expected a failure message")
 
-let assert_code_and_position ~label ~code ~line ~column (d, text) =
+(* Lane 99 item 4 (DEBT-DEFECTS-3): lowering diagnostics render with
+   the bare message under code ABAS-LOWER, so route rows pin the code
+   field plus the route's bare shape text ([~needle]); check-side rows
+   keep pinning their exact code. *)
+let assert_code_and_position ~label ~code ~line ~column ?(needle = "")
+    (d, text) =
+  let needle = if needle = "" then code else needle in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) code
+    d.Diagnostic.code;
   assert_bool
-    (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
-    (contains ~needle:code text);
+    (Printf.sprintf "%s: expected %s, got [%s]" label needle text)
+    (contains ~needle text);
   match d.Diagnostic.primary with
   | None -> assert_failure (label ^ ": expected a located diagnostic")
   | Some loc ->
@@ -793,8 +801,9 @@ let test_function_name_collision _ =
 
 (* The route's fail-closed refusals: a governance CONTEXT body that does
    not decode WITH PAYLOAD AS <record> over that purpose's own legs gets a
-   located ABAS-XA-CORE diagnostic naming the shape (never a silent
-   accept). EP-ADABASIC M1: a mixed family is a purpose-specific read under
+   located ABAS-LOWER diagnostic carrying the route's bare shape text
+   (never a silent accept). EP-ADABASIC M1: a mixed family is a
+   purpose-specific read under
    the wrong named purpose, so the checker refuses it (ABAS-E2312) before
    the route runs. That pin flipped on purpose. *)
 let test_route_refusals_located _ =
@@ -813,7 +822,8 @@ let test_route_refusals_located _ =
     source_lines ~purpose:"VOTING" ~record:"VotePayload"
       ~fields:[ "Who AS Credential" ] []
   in
-  assert_code_and_position ~label:"payload without legs" ~code:"ABAS-XA-CORE"
+  assert_code_and_position ~label:"payload without legs" ~code:"ABAS-LOWER"
+    ~needle:"a VOTING CONTEXT payload body states only VOTER_* REQUIRE legs before ACCEPT"
     ~line:6 ~column:1
     (compile_error ~label:"payload without legs" empty_src);
   (* A non-payload body (an enrolled-style REQUIRE under the purpose line)
@@ -825,7 +835,8 @@ let test_route_refusals_located _ =
         "        REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "        ACCEPT";
         "END VALIDATOR"; "END CONTRACT"; "" ]
   in
-  assert_code_and_position ~label:"non-payload body" ~code:"ABAS-XA-CORE"
+  assert_code_and_position ~label:"non-payload body" ~code:"ABAS-LOWER"
+    ~needle:"a PROPOSING CONTEXT validator decodes its policy payload with WITH PAYLOAD AS <record> and states PROPOSAL_* REQUIRE legs before ACCEPT"
     ~line:3 ~column:1
     (compile_error ~label:"non-payload body" non_payload_src)
 

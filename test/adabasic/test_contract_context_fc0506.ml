@@ -502,8 +502,10 @@ END CONTRACT
       | [] -> assert_failure "expected a diagnostic"
       | d :: _ -> (
           assert_equal ~msg:"public lower envelope" "ABAS-LOWER" d.code;
-          assert_bool "inner CONTEXT core code in message"
-            (includes d.message "ABAS-CTX-CORE");
+          (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is
+             bare — no inner "[ABAS-…]" code prefix. *)
+          assert_bool "message is bare (no inner code prefix)"
+            (not (includes d.message "[ABAS-"));
           assert_bool "message forbids ACCEPT default"
             (includes d.message "WHEN OTHER"
              && includes d.message "REJECT"

@@ -577,14 +577,14 @@ let test_unsupported_parameter_type_refused_located _ =
   let outcome = compile_with None bad in
   assert_bool "unsupported parameter type has no artifact"
     (outcome.Compile.artifacts = None);
-  (* The route wraps the CONTEXT-lowering refusal as ABAS-LOWER with the
-     inner ABAS-CTX-CORE code in the message (the pre-lane wrapper
-     convention). *)
+  (* Lane 99 item 4 (DEBT-DEFECTS-3): the route refusal renders as
+     ABAS-LOWER with the bare message naming the unsupported PARAMETER
+     type (no inner ABAS-CTX-CORE prefix). *)
   assert_bool "unsupported parameter type refusal"
     (has_code outcome.Compile.diagnostics "ABAS-LOWER"
      && List.exists
           (fun (d : Diagnostic.t) ->
-            contains ~needle:"ABAS-CTX-CORE" d.Diagnostic.message)
+            contains ~needle:"unsupported PARAMETER type" d.Diagnostic.message)
           outcome.Compile.diagnostics);
   let d = first_diagnostic outcome.Compile.diagnostics in
   (match d.Diagnostic.primary with
