@@ -319,13 +319,8 @@ let test_explicit_routes_reject_opposite_surfaces _ =
       assert_equal ~msg:"program alias refuses PARAMETER Claim with status 1"
         1 legacy_code;
       assert_equal ~msg:"program alias refusal stdout empty" "" legacy_stdout;
-      (* Lane 99 item 4 (DEBT-DEFECTS-3): the canonical refusal renders
-         with the bare message under code ABAS-LOWER; the contract-route
-         pointer below is what pins it. *)
-      assert_bool "program alias refusal names the contract route"
-        (code_present legacy_stderr "ABAS-LOWER"
-         && find_substring legacy_stderr "contract compile --validator" 0
-            <> None);
+      assert_bool "program alias refusal names canonical ABAS-E2401"
+        (code_present legacy_stderr "ABAS-E2401");
       assert_no_outputs legacy_output true;
       let accept_source =
         Filename.temp_file "adabasic-explicit-accept-" ".abas"
@@ -1060,13 +1055,8 @@ let test_source_and_legacy_rejection _ =
       assert_equal ~msg:"PARAMETER Claim refused on generic compile with status 1"
         1 generic_code;
       assert_equal ~msg:"generic Claim refusal stdout empty" "" generic_stdout;
-      (* Lane 99 item 4 (DEBT-DEFECTS-3): the canonical refusal renders
-         with the bare message under code ABAS-LOWER; the contract-route
-         pointer below is what pins it. *)
-      assert_bool "generic refusal names the contract route"
-        (code_present generic_stderr "ABAS-LOWER"
-         && find_substring generic_stderr "contract compile --validator" 0
-            <> None);
+      assert_bool "generic refusal names canonical ABAS-E2401"
+        (code_present generic_stderr "ABAS-E2401");
       assert_no_outputs output false;
       let typed_code, _typed_stdout, _typed_stderr =
         run_cli (canonical_claim_args output ~source:source_path ())

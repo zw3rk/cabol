@@ -1167,18 +1167,16 @@ let test_bare_check_refuses_unlowered_contract _ =
         (contains s multi_hint_message);
       assert_bool "bare check refusal at the first validator span"
         (contains s "recovery_vault_fc05.abas:3:1"));
-  (* The facade echoes the chain envelope: ABAS-LOWER carries the bare
-     multi-hint message (item 4 makes the message bare; the
-     a1a-established shape for the single-hint class). *)
+  (* The facade echoes the chain envelope: ABAS-LOWER wraps the ABAS-E2401
+     multi-hint (the a1a-established shape for the single-hint class). *)
   let out = A.Surface.parse_and_compile source in
   assert_bool "bare compile must not produce artifacts"
     (Option.is_none out.Cabol_backend.Compile.artifacts);
   (match out.Cabol_backend.Compile.diagnostics with
   | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
       assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
-      assert_bool "bare compile carries no inner code prefix"
-        (not
-           (contains (Cabol_backend.Diagnostic.to_string diag) "[ABAS-E2401]"));
+      assert_bool "bare compile names ABAS-E2401"
+        (contains (Cabol_backend.Diagnostic.to_string diag) "[ABAS-E2401]");
       assert_bool "bare compile carries the multi-validator message"
         (contains
            (Cabol_backend.Diagnostic.to_string diag)

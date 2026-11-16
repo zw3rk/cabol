@@ -454,17 +454,19 @@ let require_intrinsic = Basic_purpose_read.require_intrinsic
 
 let checked_signer_list_max = Basic_purpose_read.checked_signer_list_max
 
-(* Lane 99 item 4 (DEBT-DEFECTS-3): the message carries the bare problem
-   text. The location travels in [primary] and the envelope code in
-   [code], so [Diagnostic.to_string] renders each once — the inner
-   "[<code>]" prefix doubled the code on every lowering diagnostic. The
-   [~inner] label stays so call sites still name the refusing route. *)
-let lowering_error_outcome ~span ~inner:_inner ~message =
+(* Lane 99 r2 B1 (review r1): the lowering envelope keeps the inner
+   route code in the human text — `[ABAS-LOWER] [<route-code>] <text>` —
+   exactly as USAGE.md:330-363 and examples/adabasic/README.md document
+   and as the contract route renders. The structured fields keep code and
+   span separately (code ABAS-LOWER, primary span); the human
+   [Diagnostic.to_string] still shows both codes. *)
+let lowering_error_outcome ~span ~inner ~message =
   {
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER" ~message
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
+          ~message:(Printf.sprintf "[%s] %s" inner message)
           ~primary:(Runtime.builder_span span)
           ~origin:Cabol_backend.Diagnostic.Lowering ~language_id:"adabasic" ();
       ];
@@ -517,7 +519,8 @@ let contract_route_outcome ~span ~message ~notes =
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER" ~message
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
+          ~message:(Printf.sprintf "[ABAS-E2401] %s" message)
           ~primary:(Runtime.builder_span span)
           ~notes ~origin:Cabol_backend.Diagnostic.Lowering
           ~language_id:"adabasic" ();

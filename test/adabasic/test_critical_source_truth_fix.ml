@@ -320,9 +320,8 @@ let test_context_purpose_precedes_lowerer_selection _ =
   | [ diagnostic ] ->
       assert_equal "ABAS-LOWER" diagnostic.code;
       assert_equal Diagnostic.Lowering diagnostic.origin;
-      (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is bare. *)
       assert_equal
-        "checked validator purpose has no supported AdaBasic lowering"
+        "[ABAS-E2402] checked validator purpose has no supported AdaBasic lowering"
         diagnostic.message;
       (match diagnostic.primary with
        | None -> assert_failure "unsupported CONTEXT purpose lacks primary"

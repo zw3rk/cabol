@@ -1148,18 +1148,24 @@ let admission_for_check (contract : Core.contract)
       Basic_core_residual.inline_validator contract.functions validator
     in
     let refuse message = Error (mk_error validator.Core.span malformed_core message) in
-    (* Empty ACCEPT belongs to the core/context purpose gate, not this
-       boundary — stay out so check==compile holds for the opt-out
-       context-accept shapes. *)
+    (* Empty ACCEPT belongs to the core/context purpose gate, and
+       payload-free bodies made only of REWARD_* legs belong to the
+       general route — stay out so check==compile holds for those and
+       for the opt-out context-accept shapes. Only a payload-free body
+       with a non-REWARD leg (the b4-4 class) is this boundary's located
+       refusal. *)
     (match validator.Core.body with
     | [ { Core.node = Core.Accept; _ } ] -> Ok ()
     | _ ->
     match payload_body validator with
-    | None ->
-        refuse
-          "a REWARDING CONTEXT validator decodes its policy payload with \
-           WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
-           ACCEPT"
+    | None -> (
+        match reward_legs [] validator.Core.body with
+        | Some _ -> Ok ()
+        | None ->
+            refuse
+              "a REWARDING CONTEXT validator decodes its policy payload with \
+               WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
+               ACCEPT")
     | Some (_, inner) -> (
         (* The route refuses only a non-REWARD leg mix here; an empty leg
            list reaches the lowering below, so check stays out exactly as

@@ -358,7 +358,8 @@ let test_named_tx_reads_allowed_everywhere _ =
   assert_equal ~msg:"MINTING signer: line" ~printer:string_of_int 3
     error.Syntax.span.Syntax.start.Syntax.line;
   assert_equal ~msg:"MINTING signer: message" ~printer:(fun s -> s)
-    "checked validator purpose has no supported AdaBasic lowering"
+    "[ABAS-E2402] checked validator purpose has no supported AdaBasic \
+     lowering"
     error.Syntax.message;
   ignore
     (check_ok ~filename:"m1.abas"

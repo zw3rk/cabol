@@ -1217,14 +1217,20 @@ let admission_for_check (contract : Core.contract)
               PAYLOAD AS <record> and states %s REQUIRE legs before ACCEPT"
              family_name leg_names)
       in
-      (* Empty ACCEPT belongs to the core/context purpose gate, not this
-         boundary — stay out so check==compile holds for the opt-out
-         context-accept shapes. *)
+      (* Empty ACCEPT belongs to the core/context purpose gate, and
+         payload-free bodies made only of the purpose's own legs belong
+         to the general route — stay out so check==compile holds for
+         those and for the opt-out context-accept shapes. Only a
+         payload-free body with another leg (the b5-CERT/VOTING/PROPOSING
+         class) is this boundary's located refusal. *)
       (match validator.Core.body with
       | [ { Core.node = Core.Accept; _ } ] -> Ok ()
       | _ ->
       match payload_body validator with
-      | None -> refuse_body ()
+      | None -> (
+          match family_legs family [] validator.Core.body with
+          | Some _ -> Ok ()
+          | None -> refuse_body ())
       | Some (_, inner) -> (
           match family_legs family [] inner with
           | None | Some ([], _) ->

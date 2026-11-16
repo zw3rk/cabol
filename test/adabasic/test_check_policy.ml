@@ -418,8 +418,7 @@ let test_opt_out_refusals _ =
 
 (** Lane 98 (Fable r3 N1): the core IF and enrolled shapes have no
     projected lowering. With ledger-context off they refuse with the
-    located route refusal naming the route and class (code ABAS-LOWER,
-    bare message per DEBT-DEFECTS-3) — never the misleading
+    located [ABAS-CHECK-ROUTE] naming the class — never the misleading
     E2401/CTX-CORE of routes that never owned these bodies — at default
     and -O1. The checked builds still compile. *)
 let core_if_src =
@@ -457,9 +456,7 @@ let check_route_refusal ~route ~filename src =
               ~filename src
       in
       let text = diag_text outcome.Cabol_backend.Compile.diagnostics in
-      assert_bool
-        (route ^ ": route refusal")
-        (contains text "refuses unchecked check classes");
+      assert_bool (route ^ ": no ABAS-CHECK-ROUTE") (contains text "ABAS-CHECK-ROUTE");
       assert_bool (route ^ ": names the class") (contains text "ledger-context");
       assert_bool (route ^ ": route") (contains text ("route " ^ route));
       assert_bool (route ^ ": misleading E2401") (not (contains text "E2401"));

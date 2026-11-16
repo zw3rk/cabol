@@ -1323,14 +1323,14 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
       if Option.is_none !failure then
         failure := Some ({ Syntax.code = code; span; message }, None)
     in
-    (* Lane 99 items 3-4: a check refusal mirroring a lowering-chain
-       refusal carries the chain envelope itself — code ABAS-LOWER with
-       the route's bare message text at the same span (item 4 makes the
-       lowering message bare, so the mirror stays byte-identical) — and
-       the compile echo (exact) reproduces it. Mirrors
-       Adabasic_canonical_cli.context_lowering_outcome. *)
-    let fail_lowered_as _inner_code span inner_message =
-      fail_as "ABAS-LOWER" span inner_message
+    (* Lane 99 item 3 + r2 B1: a check refusal mirroring a lowering-chain
+       refusal carries the chain envelope itself — code ABAS-LOWER with the
+       "[<route-code>] <route-message>" text at the same span — so the
+       compile echo (exact) reproduces byte-identically what the chain
+       wraps. Mirrors Adabasic_canonical_cli.context_lowering_outcome. *)
+    let fail_lowered_as inner_code span inner_message =
+      fail_as "ABAS-LOWER" span
+        (Printf.sprintf "[%s] %s" inner_code inner_message)
     in
     let fail_multi span message notes =
       if Option.is_none !failure then

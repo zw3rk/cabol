@@ -382,10 +382,9 @@ let test_fixture_has_no_compile_route _ =
       let output = Filename.concat directory "gate.uplc" in
       let result = run_cli ~directory [ "compile"; sample; "-o"; output ] in
       assert_equal ~msg:result.stderr 1 result.status;
-      (* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering message is bare. *)
       assert_bool "plain compile names the body lowering refusal"
         (contains result.stderr
-           "[ABAS-LOWER] checked validator body has no supported AdaBasic \
+           "[ABAS-E2401] checked validator body has no supported AdaBasic \
             lowering");
       assert_bool "no contract command for a non-catalog validator"
         (not (contains result.stderr "contract compile --validator")))

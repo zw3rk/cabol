@@ -87,12 +87,7 @@ let compile_none ~filename src =
     (Option.is_none out.Compile.artifacts);
   String.concat "; " (List.map Diagnostic.to_string out.Compile.diagnostics)
 
-(* Lane 96 row 5: a SPENDING parameterized no-CONTEXT body whose check
-   error is not the factory hint is rebuilt (not echoed) by compile, so
-   the compile side carries code ABAS-LOWER; [~compile_code] pins that
-   rebuild while the check side keeps the exact code. *)
-let expect_refusal ~label ~code ~line ~needle ?(compile_code = "") src =
-  let compile_code = if compile_code = "" then code else compile_code in
+let expect_refusal ~label ~code ~line ~needle src =
   let error = check_error ~filename:"ld-a2.abas" src in
   assert_equal ~msg:(label ^ ": code") code error.Syntax.code;
   assert_equal ~msg:(label ^ ": line") line error.Syntax.span.start.line;
@@ -102,8 +97,8 @@ let expect_refusal ~label ~code ~line ~needle ?(compile_code = "") src =
   (* The same refusal surfaces through compile (check runs first). *)
   let text = compile_none ~filename:"ld-a2.abas" src in
   assert_bool
-    (label ^ ": compile surfaces " ^ compile_code)
-    (contains ~needle:compile_code text)
+    (label ^ ": compile surfaces " ^ code)
+    (contains ~needle:code text)
 
 (* B3: the out-of-range literal law points at the literal token itself;
    pin the column as well as the line. *)
@@ -489,7 +484,7 @@ let test_r1_param_sha2_refused _ =
 
 let test_spn_param_sha2_name_refused _ =
   expect_refusal ~label:"B3 param SPN sha2 name" ~code:"ABAS-E2401" ~line:5
-    ~needle:"no supported AdaBasic lowering" ~compile_code:"ABAS-LOWER"
+    ~needle:"no supported AdaBasic lowering"
     (source
        [ "VALIDATOR V SPENDING"; "PARAMETER H AS ByteString" ]
        [ Printf.sprintf "REQUIRE SHA2_256_EQ(H, \"%s\")" digest_hex; "ACCEPT" ])
@@ -712,13 +707,10 @@ let compile_text ~filename src =
     (Option.is_none out.Compile.artifacts);
   String.concat "; " (List.map Diagnostic.to_string out.Compile.diagnostics)
 
-(* Lane 99 item 4 (DEBT-DEFECTS-3): the lowering envelope renders with
-   the bare message under code ABAS-LOWER; the position pins below are
-   what prove the refusal is located at the construct. *)
 let expect_ctx_core ~label ~line src =
   let text = compile_text ~filename:"ld-a2.abas" src in
-  assert_bool (label ^ ": ABAS-LOWER code")
-    (contains ~needle:"ABAS-LOWER" text);
+  assert_bool (label ^ ": CTX-CORE code")
+    (contains ~needle:"ABAS-CTX-CORE" text);
   assert_bool
     (label ^ ": position at line " ^ string_of_int line ^ ", not 1:1")
     (contains ~needle:("ld-a2.abas:" ^ string_of_int line ^ ":") text);
@@ -781,23 +773,22 @@ let test_ctx_core_bare_match_position _ =
 (* Lane 99 item 3 (DEBT-ABAS-LD-A2-RESIDUAL rows 1-4): check == compile
    on every CONTEXT shape no route owns. Check refuses with the same
    located diagnostic compile gave while check passed — the chain
-   envelope (code ABAS-LOWER, the route's bare message text, the route's
-   span; item 4 makes the lowering message bare) — and compile echoes
-   it verbatim (the lowering chain never runs), so both sides below pin
-   the envelope. Row 4 (the novel clash code, with no lowering
-   counterpart) keeps its bare triple. Rows that lower keep passing
-   both sides (controls). *)
+   envelope (code ABAS-LOWER, "[<route-code>] <route-message>" text, the
+   route's span) — and compile echoes it verbatim (the lowering chain
+   never runs), so both sides below pin the envelope. Row 4 (the novel
+   clash code, with no lowering counterpart) keeps the bare triple.
+   Rows that lower keep passing both sides (controls). *)
 
-(* Item 4 (DEBT-DEFECTS-3): the lowering envelope message is bare, so
-   both sides pin the bare route text under code ABAS-LOWER. *)
 let ctx_with_message =
-  "CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH REDEEMER"
+  "[ABAS-CTX-CORE] CONTEXT validator body must be WITH … SCRIPT, WITH \
+   DATUM, MATCH REDEEMER"
 
 let ctx_purpose_message =
-  "Basic_context_residual currently supports SPENDING CONTEXT validators"
+  "[ABAS-CTX-CORE] Basic_context_residual currently supports SPENDING \
+   CONTEXT validators"
 
 let e2402_message =
-  "checked validator purpose has no supported AdaBasic lowering"
+  "[ABAS-E2402] checked validator purpose has no supported AdaBasic lowering"
 
 let clash_message =
   "Ctx.Redeemer is read both as a PaymentKeyHash (bytes) and as an \
