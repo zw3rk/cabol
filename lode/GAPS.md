@@ -603,6 +603,31 @@ diagnostics.
   and prefix `|` refused by name (LD-K1); purpose comes from the
   purpose combinator, `purpose:` headers are refused (LD-K3).
   Supersedes the LD-K2 canonical-array endpoint above for Karda.
+  **Lane l90 r8 twin-cost allowance rows (2026-11-17, post-merge `88c0b8de1`,
+  evidence `T/l90-karda/r8/ruling_evidence.md` + `mutant_vectors.json` +
+  `probe_isolation.json`):** per-pair overage (off − old) with the per-check
+  breakdown for the controller's r8 rulings (1)/(2). Ruling (1) o1 keep_kind
+  probe set, off-basis bytes/fee with probe-caused mutant counts (lock names
+  where old lacks AND probeless reverts): FC01-refund +101B/+5226.0, probe
+  111B/5627.1, 0 caused — NO allowance; FC02 +223B/+11591.2, probe
+  111B/5627.1, 0 caused — NO; FC04 +153B/+17583.0, probe 38B/1932.3, 0 caused
+  (no discriminators) — NO; FC05-claim +371B/+17297.6, probe 111B/5627.1, 0
+  caused — NO; FC05-port +385B/+40114.0, probe 264B/26540.6, 4 datum-node rows
+  caused — PARTIAL (264 < 385, residue uncaused); FC06-port +180B/+22584.3,
+  probe 264B/26540.6, 4 datum-node rows caused — PASS at set level (controller
+  to confirm set-level vs strict-subset reading); FC06-refund +210B/+10726.0,
+  probe 149B/7559.4, 0 caused — NO; shared_paid_to +203B/+8310.3, probe
+  111B/5627.1, 0 caused — NO; vector_paid_to +326B/+15253.1, probe
+  111B/5627.1, 0 caused — NO. Ruling (2) default purpose-narrow: old route
+  named-rejects all 90 wrong-purpose vectors (9 pairs × 5 purposes × 2 levels),
+  so purpose bytes are DUPLICATED everywhere — NO allowance for any pair
+  (FC06-port +46B, FC05-port +65B, FC01-refund +20B default stand); dispatch
+  structure never allowance. Unconditional shape-check namings (lock names,
+  old accepts/faults, probeless still names — outside (1)/(2) as written,
+  ADDENDUM 5 "datum/redeemer shape gates" question for the controller):
+  FC01-refund 27 (21 old-accept), FC02 28 (22), FC05-claim 27 (21), FC05-port
+  27 (15), FC06-port 27 (15), FC06-refund 28 (17), shared_paid_to 27 (21),
+  vector_paid_to 31 (26), FC04 0 — identical default/o1.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in
