@@ -602,7 +602,7 @@ let indexed_output_datum_field_source_facts theorem =
 let indexed_output_source_fact_projection_blocks
     ?(max_output_projection_index = max_int) theorem =
   match theorem.conclusion with
-  | BlasterAcceptsImplies _ -> ("", "")
+  | BlasterAcceptsImplies _ -> ""
   | BlasterPredicatesImplyAccepts predicates ->
       let output_projection_lines predicate lines =
         match indexed_output_predicate_index predicate with
@@ -611,142 +611,129 @@ let indexed_output_source_fact_projection_blocks
             []
         | _ -> lines
       in
-      let projection_lines, clear_lines =
+      let projection_lines =
         predicates
         |> List.mapi (fun index predicate ->
              let fact_name = Printf.sprintf "hSource%d" (index + 1) in
              match predicate with
              | BlasterInputAtScriptHash _ ->
                  Some
-                   ( [ Printf.sprintf
+                   [ Printf.sprintf
                          "    try have %sIndexedInput := %s\n"
                          fact_name
-                         fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                         fact_name ]
              | BlasterInputAtScriptHashDatumFieldEquals _ ->
                  Some
-                   ( [ Printf.sprintf
+                   [ Printf.sprintf
                          "    try have %sIndexedScript := %s.left\n"
                          fact_name
                          fact_name;
                        Printf.sprintf
                          "    try have %sIndexedDatumField := %s.right\n"
                          fact_name
-                         fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                         fact_name ]
              | BlasterInputAtScriptHashLovelaceTotalQuantity _ ->
                  Some
-                   ( [ Printf.sprintf
+                   [ Printf.sprintf
                          "    try have %sIndexedScript := %s.left\n"
                          fact_name
                          fact_name;
                        Printf.sprintf
                          "    try have %sIndexedLovelace := %s.right\n"
                          fact_name
-                         fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                         fact_name ]
              | BlasterInputAtScriptHashAssetTotalQuantity _ ->
                  Some
-                   ( [ Printf.sprintf
+                   [ Printf.sprintf
                          "    try have %sIndexedScript := %s.left\n"
                          fact_name
                          fact_name;
                        Printf.sprintf
                          "    try have %sIndexedAsset := %s.right\n"
                          fact_name
-                         fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                         fact_name ]
              | BlasterCurrentSpendingUtxoIsInput input_index ->
                  let input_ref_name =
                    input_out_ref_record_name input_index
                  in
                  Some
-                   ( [ Printf.sprintf
+                   [ Printf.sprintf
                          "    try have %sIndexedOwnInput : %s = ownTxOutRef := by simpa using %s\n"
                          fact_name
                          input_ref_name
-                         fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                         fact_name ]
              | BlasterOutputAtScriptHash _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedOutput := %s\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedOutput := %s\n"
+                          fact_name
+                          fact_name ])
              | BlasterOutputAtScriptHashDatumFieldEquals _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedScript := %s.left\n"
-                           fact_name
-                           fact_name;
-                         Printf.sprintf
-                           "    try have %sIndexedDatumField := %s.right\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedScript := %s.left\n"
+                          fact_name
+                          fact_name;
+                        Printf.sprintf
+                          "    try have %sIndexedDatumField := %s.right\n"
+                          fact_name
+                          fact_name ])
              | BlasterOutputAtScriptHashLovelaceTotalQuantity _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedScript := %s.left\n"
-                           fact_name
-                           fact_name;
-                         Printf.sprintf
-                           "    try have %sIndexedLovelace := %s.right\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedScript := %s.left\n"
+                          fact_name
+                          fact_name;
+                        Printf.sprintf
+                          "    try have %sIndexedLovelace := %s.right\n"
+                          fact_name
+                          fact_name ])
              | BlasterOutputAtScriptHashAssetTotalQuantity _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedScript := %s.left\n"
-                           fact_name
-                           fact_name;
-                         Printf.sprintf
-                           "    try have %sIndexedAsset := %s.right\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedScript := %s.left\n"
+                          fact_name
+                          fact_name;
+                        Printf.sprintf
+                          "    try have %sIndexedAsset := %s.right\n"
+                          fact_name
+                          fact_name ])
              | BlasterOutputAtAddress _
              | BlasterOutputAtAddressLovelaceAtLeast _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedOutput := %s\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedOutput := %s\n"
+                          fact_name
+                          fact_name ])
              | BlasterOutputAtAddressAssetTotalQuantity _ ->
                  Some
-                   ( output_projection_lines predicate
-                       [ Printf.sprintf
-                           "    try have %sIndexedAddress := %s.left\n"
-                           fact_name
-                           fact_name;
-                         Printf.sprintf
-                           "    try have %sIndexedAsset := %s.right\n"
-                           fact_name
-                           fact_name ],
-                     Printf.sprintf "    try clear %s\n" fact_name )
+                   (output_projection_lines predicate
+                      [ Printf.sprintf
+                          "    try have %sIndexedAddress := %s.left\n"
+                          fact_name
+                          fact_name;
+                        Printf.sprintf
+                          "    try have %sIndexedAsset := %s.right\n"
+                          fact_name
+                          fact_name ])
              | _ -> None)
         |> List.filter_map (fun projection -> projection)
-        |> List.split
+        |> List.concat
       in
-      let projection_lines = List.concat projection_lines in
-      (* The per-predicate `try clear hSourceN` lines are intentionally not
-         emitted: the obligation validator enforces the source hypotheses,
-         and clearing them lets the closing tactic falsify with a vacuous
-         context (see the note in theorem_projection_fact_lines). The
-         projected Indexed facts stay; the originals stay with them. *)
-      let _ = clear_lines in
+      (* No per-predicate `try clear hSourceN` lines are generated: the
+         obligation validator enforces the source hypotheses, and clearing
+         them lets the closing tactic falsify with a vacuous context (see
+         the note in theorem_projection_fact_lines). The projected Indexed
+         facts are added; the originals stay with them. *)
       if projection_lines = [] then
-        ("", "")
+        ""
       else
-        ("  all_goals\n" ^ String.concat "" projection_lines, "")
+        "  all_goals\n" ^ String.concat "" projection_lines
 
 let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
     ~projection =
@@ -848,7 +835,7 @@ let theorem_source_fact_name index hypothesis =
   else
     Printf.sprintf "hSource%d" (index + 1)
 
-let theorem_can_clear_projection_facts ~program theorem =
+let theorem_skips_indexed_projection_blocks ~program theorem =
   match theorem.conclusion with
   | BlasterPredicatesImplyAccepts _ ->
       entry_paragraph_is_unconditional_accept program
@@ -2227,16 +2214,16 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             fact_names
             fact_names
       in
-      let output_slot_fact_projection, output_slot_fact_clear =
+      let output_slot_fact_projection =
         if
           ((has_input_bound_guard && input_facts <> [])
            || (has_output_bound_guard && output_facts <> []))
-          && not (theorem_can_clear_projection_facts ~program theorem)
+          && not (theorem_skips_indexed_projection_blocks ~program theorem)
         then
           indexed_output_source_fact_projection_blocks
             ~max_output_projection_index:output_split_count theorem
         else
-          ("", "")
+          ""
       in
       let indexed_script_hash_rewrite_simp =
         let predicates =
@@ -2925,7 +2912,6 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ simple_redeemer_constr_split
       ^ validity_range_split
       ^ signatory_split
-      ^ output_slot_fact_clear
       ^ projected_data_equality_simp
       ^ indexed_script_hash_rewrite_simp
       ^ indexed_asset_quantity_rewrite_simp
@@ -3047,10 +3033,11 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let projection_facts =
     theorem_projection_fact_lines ~program ~applied_name theorem
   in
-  (* Unconditional ACCEPT residual: projection clear drops source hyps that
-     structural splits still simp. Residual is (lam _ unit) so isSuccessful is
-     trivial after dsimp — skip OCCURS list splits entirely (measured 2026-07-31:
-     pure ACCEPT + OCCURS splits after clear => Unknown identifier hSourceN).
+  (* Unconditional ACCEPT residual: the entry paragraph is a bare ACCEPT, so
+     there is no context structure for the structural splits to analyze —
+     skip them entirely. (The keeps-fix retains every obligation
+     hypothesis, so no clear-based justification remains; the skip stands
+     on the trivial residual alone: isSuccessful is trivial after dsimp.)
      Does NOT authorize product-closing defect fixtures by gutting PROCEDURE. *)
   let structural_splits =
     if entry_paragraph_is_unconditional_accept program then

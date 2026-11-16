@@ -277,9 +277,10 @@ baseline `44348396`); all S1–S8 findings fixed:
   the datum (CLI baked values cross-validated + loud warnings). AdaBasic
   FC01 sources can state Beneficiary/Deadline literals which must agree
   with CLI (mismatch = located refusal). CardaLog canonical-source refusal
-  located+explanatory; `tx_output` Set-vs-bag resolved (Set semantics;
-  residual dedups identical outputs; limitation now `supported` in plan
-  JSON).
+  located+explanatory; `tx_output` multiplicity resolved per-output-row
+  (one row per output index; both the reference model and the residual
+  walk sum every output; limitation stays `supported` in plan JSON with a
+  truthful reason — user decision 2026-11-14, lane 97 r2).
 - **S4 — comments inert everywhere.** All comment-substring mode sniffing
   removed: Karda MODE directive + `--mode` flag; CardaLog `MODE HOST-FOLD.`
   pragma + dispatch by parsed state; AdaBasic/PasCard MODE directives via

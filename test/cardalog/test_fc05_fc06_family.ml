@@ -209,6 +209,11 @@ let test_fc05_dispatch_vectors _ =
        (eval
           (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
              ~outputs:[ "ben", 5 ] ~lower:1000 ())));
+  (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
+  assert_bool "claim +equal payouts"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+          ~outputs:[ "ben", 20; "ben", 20 ] ~lower:1000 ()));
   assert_bool "claim −early validity"
     (not
        (eval

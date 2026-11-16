@@ -6824,11 +6824,16 @@ let validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
                   entry with the empty currency symbol 0x and empty token
                   name 0x; every other policy/token entry is skipped.
 
-   The sum is over DISTINCT outputs: identical serialized TxOut Data count
-   once (Set semantics, matching the verified CardaLog reference model of
-   tx_output — two byte-identical UTxO entries to the beneficiary must not
-   double the paid total). Deduplication is by [PEqualsData] against a
-   seen-list threaded through the fold. Malformed shapes fail closed: a
+   The sum is over EVERY output (one row per list element): two outputs
+   paying the same amount both count, including byte-identical TxOuts.
+   On the Cardano ledger a transaction's outputs form a list, not a set:
+   two identical outputs are legal and are distinct UTxOs distinguished
+   by their index, and both pay the beneficiary. The family SPECs state
+   the threshold over the paid total (e.g. valuePaidTo(ben) >= min) and
+   are silent on byte-identity, so every matching output contributes
+   (lane l97-paidsum: the earlier Set-semantics seen-list dedup by
+   [PEqualsData] was a wrong-verdict defect on equal amounts).
+   Malformed shapes fail closed: a
    non-Constr TxOut/Address/Credential, or a non-Map Value, errors the
    builtin at UPLC runtime and the validator fails; a Constr with the
    WRONG tag — a TxOut or Address other than Constr 0, or a Credential
@@ -6849,16 +6854,11 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_loop_self : string;
   paid_loop_xs : string;
   paid_loop_acc : string;
-  paid_loop_seen : string;
   paid_loop_null_k : string;
   paid_loop_is_nil : string;
   paid_remaining : remaining_counter_names option;
-  paid_seen_init_k : string;
-  paid_seen_init : string;
-  paid_state_k : string;
-  paid_next_acc_k : string;
-  paid_next_acc : string;
-  paid_next_seen : string;
+  paid_advance_k : string;
+  paid_adv_acc : string;
   paid_loop_tail_k : string;
   paid_loop_tail : string;
   paid_projection_head_k : string;
@@ -6907,20 +6907,6 @@ type bounded_value_paid_to_at_least_core_names = {
   paid_projection_pkh : string;
   paid_filter_equals_k : string;
   paid_filter_matches : string;
-  (* distinct-output dedup walk (Set semantics) *)
-  paid_dup_loop : string;
-  paid_dup_self : string;
-  paid_dup_xs : string;
-  paid_dup_null_k : string;
-  paid_dup_nil : string;
-  paid_dup_head_k : string;
-  paid_dup_head : string;
-  paid_dup_eq_k : string;
-  paid_dup_eq : string;
-  paid_dup_tail_k : string;
-  paid_dup_tail : string;
-  paid_seen_cons_k : string;
-  paid_seen_cons : string;
   (* Value = Map CS (Map TN Integer): nested distinct-walk sums the Ada entry *)
   paid_value_outer_k : string;
   paid_value_outer : string;
@@ -6997,9 +6983,10 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* self = loop "loop_self" in
   let* xs = loop "loop_xs" in
   let* acc = loop "loop_acc" in
-  let* seen = loop "loop_seen" in
   let* null_k = loop "loop_null_k" in
   let* is_nil = loop "loop_is_nil" in
+  let* advance_k = loop "advance_k" in
+  let* adv_acc = loop "advance_acc" in
   let* remaining_opt =
     match bound with
     | Walk_unbounded -> Ok None
@@ -7011,12 +6998,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
         let* remaining2 = loop "loop_remaining2" in
         Ok (Some { remaining; remaining2; decrement_k; bound_k; over_bound })
   in
-  let* seen_init_k = loop "seen_init_k" in
-  let* seen_init = loop "seen_init" in
-  let* state_k = sum "state_k" in
-  let* next_acc_k = sum "next_acc_k" in
-  let* next_acc = sum "next_acc" in
-  let* next_seen = sum "next_seen" in
   let* tail_k = loop "loop_tail_k" in
   let* tail = loop "loop_tail" in
   let* head_k = proj "head_k" in
@@ -7061,19 +7042,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
   let* pkh = proj "pkh" in
   let* eq_k = filt "filter_equals_k" in
   let* matches = filt "filter_matches" in
-  let* dup_loop = filt "dup_loop" in
-  let* dup_self = filt "dup_self" in
-  let* dup_xs = filt "dup_xs" in
-  let* dup_null_k = filt "dup_null_k" in
-  let* dup_nil = filt "dup_nil" in
-  let* dup_head_k = filt "dup_head_k" in
-  let* dup_head = filt "dup_head" in
-  let* dup_eq_k = filt "dup_eq_k" in
-  let* dup_eq = filt "dup_eq" in
-  let* dup_tail_k = filt "dup_tail_k" in
-  let* dup_tail = filt "dup_tail" in
-  let* seen_cons_k = filt "seen_cons_k" in
-  let* seen_cons = filt "seen_cons" in
   let* value_outer_k = sum "value_outer_k" in
   let* value_outer = sum "value_outer" in
   let* value_sym_loop = sum "value_sym_loop" in
@@ -7138,16 +7106,11 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_loop_self = self;
       paid_loop_xs = xs;
       paid_loop_acc = acc;
-      paid_loop_seen = seen;
       paid_loop_null_k = null_k;
       paid_loop_is_nil = is_nil;
       paid_remaining = remaining_opt;
-      paid_seen_init_k = seen_init_k;
-      paid_seen_init = seen_init;
-      paid_state_k = state_k;
-      paid_next_acc_k = next_acc_k;
-      paid_next_acc = next_acc;
-      paid_next_seen = next_seen;
+      paid_advance_k = advance_k;
+      paid_adv_acc = adv_acc;
       paid_loop_tail_k = tail_k;
       paid_loop_tail = tail;
       paid_projection_head_k = head_k;
@@ -7192,19 +7155,6 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_projection_pkh = pkh;
       paid_filter_equals_k = eq_k;
       paid_filter_matches = matches;
-      paid_dup_loop = dup_loop;
-      paid_dup_self = dup_self;
-      paid_dup_xs = dup_xs;
-      paid_dup_null_k = dup_null_k;
-      paid_dup_nil = dup_nil;
-      paid_dup_head_k = dup_head_k;
-      paid_dup_head = dup_head;
-      paid_dup_eq_k = dup_eq_k;
-      paid_dup_eq = dup_eq;
-      paid_dup_tail_k = dup_tail_k;
-      paid_dup_tail = dup_tail;
-      paid_seen_cons_k = seen_cons_k;
-      paid_seen_cons = seen_cons;
       paid_value_outer_k = value_outer_k;
       paid_value_outer = value_outer;
       paid_value_sym_loop = value_sym_loop;
@@ -7286,16 +7236,11 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let self = names.paid_loop_self in
   let xs = names.paid_loop_xs in
   let acc = names.paid_loop_acc in
-  let seen = names.paid_loop_seen in
   let null_k = names.paid_loop_null_k in
   let is_nil = names.paid_loop_is_nil in
   let paid_remaining = names.paid_remaining in
-  let seen_init_k = names.paid_seen_init_k in
-  let seen_init = names.paid_seen_init in
-  let state_k = names.paid_state_k in
-  let next_acc_k = names.paid_next_acc_k in
-  let next_acc = names.paid_next_acc in
-  let next_seen = names.paid_next_seen in
+  let advance_k = names.paid_advance_k in
+  let adv_acc = names.paid_adv_acc in
   let tail_k = names.paid_loop_tail_k in
   let tail = names.paid_loop_tail in
   let head_k = names.paid_projection_head_k in
@@ -7340,19 +7285,6 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let pkh = names.paid_projection_pkh in
   let eq_k = names.paid_filter_equals_k in
   let matches = names.paid_filter_matches in
-  let dup_loop = names.paid_dup_loop in
-  let dup_self = names.paid_dup_self in
-  let dup_xs = names.paid_dup_xs in
-  let dup_null_k = names.paid_dup_null_k in
-  let dup_nil = names.paid_dup_nil in
-  let dup_head_k = names.paid_dup_head_k in
-  let dup_head = names.paid_dup_head in
-  let dup_eq_k = names.paid_dup_eq_k in
-  let dup_eq = names.paid_dup_eq in
-  let dup_tail_k = names.paid_dup_tail_k in
-  let dup_tail = names.paid_dup_tail in
-  let seen_cons_k = names.paid_seen_cons_k in
-  let seen_cons = names.paid_seen_cons in
   let value_outer_k = names.paid_value_outer_k in
   let value_outer = names.paid_value_outer in
   let value_sym_loop = names.paid_value_sym_loop in
@@ -7406,19 +7338,22 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let add_k = names.paid_sum_add_k in
   let acc2 = names.paid_sum_acc2 in
   let ada_symbol = bytes sum_sp (Bytes.of_string "") in
-  (* Advance the outputs fold with [next_acc]/[next_seen].  Parameter order
-     after the list is (acc, seen, remaining?) and the fix below wraps the
-     body in exactly that order. *)
-  let advance_branch =
+  (* Advance the outputs fold: a single shared join point
+     ([advance_k] over [adv_acc]) so the remaining-counter decrement is
+     emitted once, not once per path.  Every output counts (one row per
+     list element): the match path adds this output's Ada and the skip
+     paths (script credential, non-matching party) advance with the
+     accumulator unchanged.  Parameter order after the list is
+     (acc, remaining?) and the fix below wraps the body in exactly that
+     order. *)
+  let advance_body =
     let sp = loop_sp in
     match paid_remaining with
-    | None ->
-        Cps_builder.app sp (C.TVar self)
-          [ v sp tail; v sp next_acc; v sp next_seen ]
+    | None -> Cps_builder.app sp (C.TVar self) [ v sp tail; v sp adv_acc ]
     | Some r ->
         Cps_builder.letcont sp r.decrement_k [ r.remaining2 ]
           (Cps_builder.app sp (C.TVar self)
-             [ v sp tail; v sp next_acc; v sp next_seen; v sp r.remaining2 ])
+             [ v sp tail; v sp adv_acc; v sp r.remaining2 ])
           (Cps_builder.prim sp C.PSub
              [ v sp r.remaining; i sp 1 ] r.decrement_k)
   in
@@ -7568,8 +7503,8 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
                                              (Cps_builder.if_ filter_sp
                                                 (v filter_sp matches)
                                                 value_walk_start
-                                                (Cps_builder.cont_app filter_sp
-                                                   next_acc_k
+                                                (Cps_builder.cont_app
+                                                   filter_sp advance_k
                                                    [ v filter_sp acc ]))
                                              (Cps_builder.prim filter_sp
                                                 C.PEqualsByteString
@@ -7590,7 +7525,8 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
                                     (* Script credential: no comparable
                                        hash — skip the output, do not
                                        fail. *)
-                                    (Cps_builder.cont_app filter_sp next_acc_k
+                                    (Cps_builder.cont_app filter_sp
+                                       advance_k
                                        [ v filter_sp acc ])
                                     (Cps_builder.error filter_sp reject))
                                  (Cps_builder.prim filter_sp C.PEq
@@ -7641,61 +7577,24 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
       (Cps_builder.prim sp C.PUnConstrData
          [ v sp head ] txout_pair_k)
   in
-  (* Distinct-output walk (Set semantics): before decoding, check whether
-     this exact serialized TxOut Data was already counted.  A duplicate
-     advances the fold with the accumulator and seen-list unchanged.  This
-     is the applied fix-point over the seen-list only; [tail] is bound by
-     the enclosing [tail_k] so [advance_branch] can recurse on it. *)
-  let dup_walk_body =
-    let sp = filter_sp in
-    Cps_builder.letcont sp dup_null_k [ dup_nil ]
-      (Cps_builder.if_ sp (v sp dup_nil)
-         projection_branch
-         (Cps_builder.letcont sp dup_head_k [ dup_head ]
-            (Cps_builder.letcont sp dup_eq_k [ dup_eq ]
-               (Cps_builder.if_ sp (v sp dup_eq)
-                  (Cps_builder.cont_app sp state_k [ v sp acc; v sp seen ])
-                  (Cps_builder.letcont sp dup_tail_k [ dup_tail ]
-                     (Cps_builder.app sp (C.TVar dup_self) [ v sp dup_tail ])
-                     (Cps_builder.prim sp C.PTailList
-                        [ v sp dup_xs ] dup_tail_k)))
-               (Cps_builder.prim sp C.PEqualsData
-                  [ v sp head; v sp dup_head ] dup_eq_k))
-            (Cps_builder.prim sp C.PHeadList [ v sp dup_xs ] dup_head_k)))
-      (Cps_builder.prim sp C.PNullList [ v sp dup_xs ] dup_null_k)
-  in
-  let dup_walk =
-    let sp = filter_sp in
-    Cps_builder.let_ sp dup_loop
-      (fix_term sp (lambda dup_self (lambda dup_xs dup_walk_body)))
-      (Cps_builder.app sp (C.TVar dup_loop) [ v sp seen ])
-  in
   (* Per-element composition.  [head] is bound outermost because the
-     seen-list cons and the dedup comparison both consume it; [tail] next,
-     because [advance_branch] recurses on it.  The join points sit inside
-     their bodies: state_k (fold advance with the next accumulator and
-     seen-list), next_acc_k (accumulator chosen, extend the seen-list with
-     the distinct head), value_total_k (this output's Ada total, add it
-     and advance).  Each join point is introduced with the next join
-     point's chain as its producer; the dup walk is the entry. *)
+     projection decodes it; [tail] next, because [advance_branch] recurses
+     on it.  The join points sit inside their bodies: value_total_k (this
+     output's Ada total, add it and advance).  The projection branch is
+     the entry: every output is decoded and, on a party match, its Ada
+     added — identical outputs count once each. *)
   let per_element =
     let sp = sum_sp in
     Cps_builder.letcont projection_sp head_k [ head ]
       (Cps_builder.letcont loop_sp tail_k [ tail ]
-         (Cps_builder.letcont sp state_k [ next_acc; next_seen ]
-            advance_branch
-            (Cps_builder.letcont sp next_acc_k [ next_acc ]
-               (Cps_builder.letcont filter_sp seen_cons_k [ seen_cons ]
-                  (Cps_builder.cont_app filter_sp state_k
-                     [ v filter_sp next_acc; v filter_sp seen_cons ])
-                  (Cps_builder.prim filter_sp C.PMkCons
-                     [ v filter_sp head; v filter_sp seen ] seen_cons_k))
-               (Cps_builder.letcont sp value_total_k [ value_total ]
-                  (Cps_builder.letcont sp add_k [ acc2 ]
-                     (Cps_builder.cont_app sp next_acc_k [ v sp acc2 ])
-                     (Cps_builder.prim sp C.PAdd
-                        [ v sp acc; v sp value_total ] add_k))
-                  dup_walk)))
+         (Cps_builder.letcont loop_sp advance_k [ adv_acc ]
+            advance_body
+            (Cps_builder.letcont sp value_total_k [ value_total ]
+               (Cps_builder.letcont sp add_k [ acc2 ]
+                  (Cps_builder.cont_app sp advance_k [ v sp acc2 ])
+                  (Cps_builder.prim sp C.PAdd
+                     [ v sp acc; v sp value_total ] add_k))
+               projection_branch))
          (Cps_builder.prim loop_sp C.PTailList [ v loop_sp xs ] tail_k))
       (Cps_builder.prim projection_sp C.PHeadList [ v projection_sp xs ] head_k)
   in
@@ -7708,30 +7607,22 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   let fix_body =
     let sp = loop_sp in
     match paid_remaining with
-    | None ->
-        fix_term sp
-          (lambda self
-             (lambda xs (lambda acc (lambda seen recursive_loop_body))))
+    | None -> fix_term sp (lambda self (lambda xs (lambda acc recursive_loop_body)))
     | Some { remaining; _ } ->
         fix_term sp
           (lambda self
-             (lambda xs
-                (lambda acc
-                   (lambda seen
-                      (lambda remaining recursive_loop_body)))))
+             (lambda xs (lambda acc (lambda remaining recursive_loop_body))))
   in
   let start_args =
     let sp = loop_sp in
     match bound with
-    | Walk_unbounded -> [ v sp outputs; v sp acc0; v sp seen_init ]
-    | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; iz sp n ]
+    | Walk_unbounded -> [ v sp outputs; v sp acc0 ]
+    | Walk_at_most n -> [ v sp outputs; v sp acc0; iz sp n ]
   in
   let recursive_loop_binding =
     let sp = loop_sp in
-    Cps_builder.letcont sp seen_init_k [ seen_init ]
-      (Cps_builder.let_ sp loop fix_body
-         (Cps_builder.app sp (C.TVar loop) start_args))
-      (Cps_builder.prim sp C.PMkNilData [ Cps_builder.unit sp ] seen_init_k)
+    Cps_builder.let_ sp loop fix_body
+      (Cps_builder.app sp (C.TVar loop) start_args)
   in
   let loop_body = Cps_builder.let_ sum_sp acc0 (i sum_sp 0) recursive_loop_binding in
   let output_core =

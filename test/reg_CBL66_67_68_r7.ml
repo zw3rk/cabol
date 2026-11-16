@@ -160,18 +160,20 @@ let contains needle hay =
     ([CABOL_DEBUG_UPLC_DISABLE=totprec], lane 34),
     [--unchecked=payload-shape] (lane 48 payload-shape gate),
     [CABOL_DEBUG_D2_DISABLE=1] (lane 57 D2 kind-probe drops, user decision
-    2026-11-05) and [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4
-    roundtrip removals, controller decision lane 60 round 3), so the
-    switched HEAD bytes reproduce the pre-delta L37F bytes. The L37F
-    side stays unswitched, and every refusal-message pin and every
-    other assertion is untouched. The env assignments are threaded per
-    child process ([~extra_env]); the test process environment is never
-    mutated. *)
+    2026-11-05), [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4
+    roundtrip removals, controller decision lane 60 round 3) and
+    [CABOL_DEBUG_DATUMNONE_DISABLE=1] (lane 95 r2 datum-none ignorer
+    dispatch), so the switched HEAD bytes reproduce the pre-delta L37F
+    bytes. The L37F side stays unswitched, and every refusal-message pin
+    and every other assertion is untouched. The switched artifacts are
+    compare-only. The env assignments are threaded per child process
+    ([~extra_env]); the test process environment is never mutated. *)
 let head_sw_env =
   [
     "CABOL_DEBUG_UPLC_DISABLE=totprec";
     "CABOL_DEBUG_D2_DISABLE=1";
     "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+    "CABOL_DEBUG_DATUMNONE_DISABLE=1";
   ]
 
 let head_sw_args = [ "--unchecked=payload-shape" ]

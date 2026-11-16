@@ -236,20 +236,15 @@ let expected_public_use_sites = [
     fixed_use_site "loop" "paid_loop_self" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_xs" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_acc" 0 8 1 14 12;
-    fixed_use_site "loop" "paid_loop_seen" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_null_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_is_nil" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_advance_k" 0 8 1 14 12;
+    fixed_use_site "loop" "paid_advance_acc" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_remaining" 0 8 1 14 12;
     fixed_use_site "overflow" "paid_overflow_bound_k" 0 8 46 8 47;
     fixed_use_site "overflow" "paid_overflow_bound" 0 8 46 8 47;
     fixed_use_site "loop" "paid_loop_decrement_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_remaining2" 0 8 1 14 12;
-    fixed_use_site "loop" "paid_seen_init_k" 0 8 1 14 12;
-    fixed_use_site "loop" "paid_seen_init" 0 8 1 14 12;
-    fixed_use_site "sum" "paid_state_k" 0 10 5 10 34;
-    fixed_use_site "sum" "paid_next_acc_k" 0 10 5 10 34;
-    fixed_use_site "sum" "paid_next_acc" 0 10 5 10 34;
-    fixed_use_site "sum" "paid_next_seen" 0 10 5 10 34;
     fixed_use_site "loop" "paid_loop_tail_k" 0 8 1 14 12;
     fixed_use_site "loop" "paid_loop_tail" 0 8 1 14 12;
     fixed_use_site "projection" "paid_projection_head_k" 0 10 9 10 24;
@@ -297,19 +292,6 @@ let expected_public_use_sites = [
     fixed_use_site "projection" "paid_projection_pkh" 0 10 9 10 24;
     fixed_use_site "filter" "paid_filter_equals_k" 0 9 6 9 41;
     fixed_use_site "filter" "paid_filter_matches" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_loop" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_self" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_xs" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_null_k" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_nil" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_head_k" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_head" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_eq_k" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_eq" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_tail_k" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_dup_tail" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_seen_cons_k" 0 9 6 9 41;
-    fixed_use_site "filter" "paid_seen_cons" 0 9 6 9 41;
     fixed_use_site "sum" "paid_value_outer_k" 0 10 5 10 34;
     fixed_use_site "sum" "paid_value_outer" 0 10 5 10 34;
     fixed_use_site "sum" "paid_value_sym_loop" 0 10 5 10 34;
@@ -1235,7 +1217,13 @@ let test_reference_and_compiled_agree _ =
       ["beneficiary"], 100, ["beneficiary"], [9];
       ["beneficiary"], 100, ["other"], [20];
       [], 100, ["beneficiary"], [10];
-      ["beneficiary"], 99, ["beneficiary"], [10] ]
+      ["beneficiary"], 99, ["beneficiary"], [10];
+      (* Lane 97: equal amounts both count — 5 + 5 meets the minimum 10,
+         4 + 4 does not. The reference evaluator and the compiled CEK
+         must agree on all of these. *)
+      ["beneficiary"], 100, ["beneficiary"; "beneficiary"], [5; 5];
+      ["beneficiary"], 100, ["beneficiary"; "beneficiary"], [4; 4];
+      ["beneficiary"], 100, ["beneficiary"; "beneficiary"; "beneficiary"], [3; 3; 4] ]
   in
   List.iter
     (fun (signers, validity, addresses, amounts) ->

@@ -404,3 +404,42 @@ matrix. The existing full prepared-CEK matrix is a qualification run, not a
 receipt writer, until B5.2 is complete. Do not run heavyweight targets
 concurrently on the shared host. Pass the required small Dune job limit through
 aggregate targets.
+
+## Lane 93 r4 smoke-triage outcome (2026-11-14)
+
+Generator `9d9ebff80` (keeps every obligation hypothesis; Fable review
+r2-r3 ACCEPT) plus output-identical cleanup `1234d5454` corrected the
+r3 record: 45 rows previously listed Valid
+on a monotone argument were Valid under the r1 generator only. All 45
+were rerun under HEAD at r2 bounds (prep-fuel 10000, solver-timeout 3,
+maxHeartbeats 80000000, per-module lake bound 1200 s). Full 128-row
+table: lane report `T/muse/btriage-r4/report.md` (scratch).
+
+- 44 Valid under HEAD (11 from r2/r3 HEAD runs + 33 r4 reruns).
+- 22 Falsified-vacuous-by-S-02A: Lean counterexamples use ScriptInfo
+  datum None, which real pluc rejects at the preamble check; pending
+  lane 95 ("ignorers accept"), not merged as of this note. Lean
+  predicate and codegen untouched.
+- 45 Timeout-upstream-Prepared-hang (optimizer spin; smallest confirmed
+  fixture policy-id-accepts, 5673 B; reproducer R1).
+- 5 Timeout-upstream-Theorems-solver on keeps-enlarged goals:
+  output-address-lovelace-total + reference-input-address-lovelace-total
+  burn the full bound at solver-timeout 3 (r3 exclusive), 30 and 120;
+  bitwise-bytestring, count-signatures-in, function-datum-hash burn at
+  t=3 (shared slot; exclusive confirmation queued). No counterexample
+  demonstrated for any of the five; final word waits on the lane-95
+  merge+rerun.
+- 12 OTHER-upstream-tactic/solver, all with archived reproducers
+  (`T/btriage/r4/upstream/`, not filed): R1 Prepared hang, R2
+  `createPredQualifierAppAux` on the opaque ScriptContext->PubKeyHash
+  external, R3 unescaped non-ASCII OWNER-ADDRESS bytes in the SMT string
+  literal, R4/threshold + append-bytestring silent `unsolved goals`
+  non-closure identical at solver-timeout 3 and 30 (tactic
+  incompleteness, not solver timeout), 8x `BitVec`/`Fin` "instance
+  parameters not supported" on kept byte/BLS-model hypotheses.
+
+Truthfully: Prepared is not proved for the 45 hang rows, and no proof
+exists for the 5 Theorems-timeout and 12 OTHER rows — they are classified
+upstream limits with reproducers, not Valid claims. 0 compiler
+accept/reject defects: no Falsified row shows a program accepting what
+it must reject or vice versa.

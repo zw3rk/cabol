@@ -1,3 +1,119 @@
+## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
+
+- **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic
+  review-r1 N1):** the paid-sum folds summed DISTINCT outputs: two
+  beneficiary outputs paying the same amount counted once, so equal-amount
+  rows wrongly rejected although the paid sum met the minimum (AdaBasic
+  FC05 claim `[20,20]`, `[25,25]`, `[10,10,10,10]`, `[13,13,14]`,
+  `[20,20,1]`, `[25,other 7,25]` vs minimum 40 — "Encountered error
+  term"; distinct-amount rows accepted). Root cause: a seen-list +
+  `PEqualsData` dedup over serialized TxOut Data (or asset outputs)
+  threaded through the fold, documented as "Set semantics".
+- **FIXED in lane 97 (branch `family/paid-sum-equal-20261114`):** every
+  matching output counts (one row per list element), including
+  byte-identical outputs — the ledger's outputs form a list, not a set,
+  and the family SPECs state the threshold over the paid total while
+  silent on byte-identity (user decision 2026-11-14: "every output
+  counts"; byte-identical outputs are distinct rows, identity includes
+  the output index; `[20,20]` sums to 40). Fixed in `src/backend/residual_sc_fragment.ml`
+  (shared `bounded_value_paid_to_at_least` core: AdaBasic claim/port,
+  Karda claim/port/FC01-live/FamilyPolicy, PasCard family claim, CardaLog
+  family claim/dispatch/shared sum), `src/backend/residual_sc_pred.ml`
+  (W6-003 walk), `src/pascard/value_predicates.ml` (`output_sum_leg` for
+  V2 `AssetPaidToAtLeast`), and the `src/kernel/sc_predicates.ml`
+  `value_paid_to` reference oracle. Equal-amount matrices now accept on
+  every route (bare/contract, O3/O1); no fee rise on programs whose BASE
+  verdict was already correct (defect-path artifacts shrink; e.g. v2 FC05
+  Claim CPU 16,453,637 -> 15,835,599). Evidence: lane report
+  `T/muse/l97-paidsum/report.md` and probes under `T/l97-paidsum/r1/`.
+- **OPEN (lane 94 owns, do not fix here):**
+  `src/cardalog/locked_fold.ml` `cons_value` dedups by integer VALUE
+  (broader than the byte-identity dedup above): a locked-module sum over
+  `tx_output` rejects `[20,20]` even with different serializations.
+  Probe `T/l97-paidsum/r1/matrix_lockedmod.py` + `locked_mod.clog`
+  demonstrates it; relayed to lane 94 (branch
+  `family/cardalog-count-20261114`, ruling: sum over distinct bindings,
+  direct tx_output rows by row identity).
+- **FIXED in lane 97 r2 (same branch):** the CardaLog reference model
+  (`src/cardalog/cardano_relations.ml` `materialize_typed`) admitted one
+  row per DISTINCT output tuple and the shipped `cardalog plan` JSON /
+  `explain` text claimed parity with the on-chain walk on that basis —
+  false after the r1 fix (model rejected, chain accepted `[3,3]` vs 5).
+  The `tx_output` tables (shared with the `tx_output_lovelace` view of
+  the same ledger outputs) now admit one row per fixture occurrence —
+  rows distinct by output index — so the model sums every output exactly
+  like the residual walk; status stays `Supported` with a truthful
+  reason. Other fixture tables keep Set materialization (declared
+  multiplicity stays Set everywhere).
+- **DISCLOSED (kept, not a defect on ledger contexts):** PasCard V2
+  `SpendsAssetAtLeast` (`input_sum_leg` in
+  `src/pascard/value_predicates.ml`) still dedups byte-identical
+  `TxInInfo` via a serialized seen-list. Two inputs sharing one
+  `TxOutRef` are not a valid ledger transaction, so the dedup is dead on
+  reachable contexts (verdicts identical); removing it would re-emit
+  every `SpendsAssetAtLeast` program's UPLC bytes (fingerprints, fees),
+  so it stays as dead code rather than churn. Outside the "every output"
+  decision's wording (inputs, not outputs).
+
+## 2026-11-14 CABOL datum role sharp edges (lane 95 r2 N3)
+
+- **OPEN (pre-existing, not introduced by lane 95).**
+  `Linkage_role.payload_name` resolves the datum role of an untagged
+  script-info group positionally (one named child is the payload; two
+  named children are leading Constr field then payload). Two sharp
+  edges, confirmed by reviewer probes on BASE and HEAD alike:
+  (a) a REDEFINES alias counted as a child — FIXED in lane 95 r2
+  (aliases occupy no position and are now skipped, so a datum group
+  followed by its own REDEFINES alias resolves to the base group;
+  pinned by `test_v3_preamble_spending_redefines_datum` — reads
+  through the base group then take the real datum (well-formed Just
+  accepts), while reads through the alias keep generic REDEFINES
+  storage semantics (alias picture over base storage), so a base
+  group and an alias whose pictures disagree (e.g. 1-field Constr
+  group vs bare int) read different Data shapes: no tracked corpus
+  source declares either shape, and the reviewer probes cover both);
+  (b) a datum group declared before a named SPENDING-REF
+  (`rd-datum-first`): positionally the declaration reads as
+  leading-field-then-payload, so the TxOutRef bytes are bound as the
+  datum (always-fault on Just; on HEAD the reader path rejects
+  Nothing named). Names are arbitrary — no checkable rule
+  distinguishes intent here — so the compiler follows the contract
+  and this shape stays a user error, not a silent rebind. Refusing
+  it at compile time would need name-based heuristics (larger than
+  the helper, fragile, and a new rejection of BASE-compiling
+  programs); no tracked corpus source declares either shape
+  (surveyed all 696), so nothing in the corpus depends on them.
+  `T/l95-datumnone/review-r1/probes/rd-redef-root-base.cabol`,
+  `rd-datum-first.cabol`.
+
+## 2026-11-14 CABOL datum-less spends — slice limitation closed (lane 95)
+
+- **RESOLVED (lane 95, commit `3678856c9`; user decision 2026-11-13
+  "ignorers accept, readers reject").** `generate_v3_preamble`'s
+  Spending arm ran `validate_constr` over the V3 `Maybe Datum`
+  against `Just` for every SPENDING program whose LINKAGE
+  script-info group is untagged — added in `bd5981404` as a slice
+  limitation ("keeps Nothing unsupported in this slice"), pinned by
+  `test/test_v3_preamble.ml` "Nothing datum" `assert_reject` — so a
+  datum-ignoring program (CABOL range fixture,
+  `test/contracts/blaster_range_accepts_theorem_test.cabol`; CABOL
+  FC00 port with `SPEND-DATUM FILLER`) rejected a ledger-valid
+  datum-less spend (`SpendingScript TxOutRef (Maybe Datum)`,
+  `Constr 1 []`, CIP-69) that PasCard, AdaBasic, Karda, and CardaLog
+  all accept. Now: an untagged SPENDING program that never reads its
+  datum (no datum LINKAGE reference in the lowered body on any path,
+  no datum-root presence probe; a FILLER-only datum group is not a
+  read) accepts both Just and Nothing, while a program that reads a
+  datum field still rejects Nothing fail-closed with the named check
+  (`S-02A: Spending datum is not Just` kept). Malformed Maybe shapes
+  still reject with the named `S-02A` checks at every level; the
+  tagged M4 walker path is unchanged. Pinned by the converted
+  "Nothing datum" `assert_accept` plus a reader twin that keeps
+  `assert_reject`, both at default and `-O1`.
+- Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
+  ignorers accept) and the lane 93 survey
+  (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use

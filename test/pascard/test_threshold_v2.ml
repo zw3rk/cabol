@@ -610,11 +610,12 @@ let test_fc01_runtime_differentials _ =
   assert_eval "FC01 payment below threshold" "reject" arts
     (data ~outputs:[(ben_key, 39)] [ben_key]);
   assert_eval "FC01 malformed context projection" "reject" arts (U.I Z.zero);
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct rows so
-     the eight in-bounds outputs sum past the threshold. *)
+  (* Lane 97: every output counts — including byte-identical ones. *)
   let eight_outputs = List.init 8 (fun i -> (ben_key, i + 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
     (data ~outputs:eight_outputs [ben_key]);
+  assert_eval "FC01 eight identical outputs sum" "accept" arts
+    (data ~outputs:(List.init 8 (fun _ -> (ben_key, 5))) [ben_key]);
   (* Limit removal, 2026-10-14: the paid walk reads the whole output list. *)
   assert_eval "canonical FC01 ninth output accepts" "accept" arts
     (data ~outputs:(eight_outputs @ [(ben_key, 5)]) [ben_key]);
