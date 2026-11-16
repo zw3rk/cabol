@@ -35,17 +35,18 @@
    zero tracked users and stay out of scope.
 
    Tests (cells, all through the pinned pluc under direnv):
-   + cred_agrees[_o1] — const credential agrees with the verbatim
-     older twin on match/mismatch/script-same-bytes/malformed
-     (default, -O1).
+   + cred_agrees[_o1] — const credential keeps the expected table on
+     the locked route (match/mismatch/script-same-bytes/malformed);
+     the verbatim older twin is retired (default, -O1).
    + lit_refused — a quoted-literal credential is refused (B2,
-     PASC-P5-E005 naming PaymentKeyHash) while the older hex-literal
-     twin still compiles.
-   + spending_si_agrees[_o1] — a Spending ScriptInfo rejects on both
-     routes (runtime gates; default, -O1).
+     PASC-P5-E005 naming PaymentKeyHash); the older hex-literal twin
+     is retired with the route.
+   + spending_si_agrees[_o1] — a Spending ScriptInfo rejects on the
+     locked route (runtime gate; default, -O1); the older twin is
+     retired.
    + spending_cast_loosening — RewardCredIs under a SpendingScript
-     cast compiles on locked but runtime-rejects, while the older
-     route refuses the non-Rewarding purpose (E013).
+     cast compiles on locked but runtime-rejects; the older route's
+     non-Rewarding-purpose refusal (E013) is retired with the route.
    + or_terminal — a mismatching or-left RewardCredIs runs the right
      branch (B1; locked-only, the older routes have no connectives).
    + reward_connectives — [not] and [if]/[else] over the
@@ -118,6 +119,37 @@ let compile_cli ~label ~opt src =
         (try Sys.remove uplc_path with Sys_error _ -> ());
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_reward_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_reward_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_reward_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code ?message src =
@@ -385,21 +417,21 @@ let rewarding_base =
 
 let rewarding_ctx cred = set_scriptinfo (U.Constr (Z.of_int 2, [ cred ]))
 
-(* + the const credential agrees with the verbatim older twin. *)
+(* + the const credential keeps the expected table on the locked
+   route; the verbatim older twin is retired. *)
 let run_cred_agrees ~label ~opt =
+  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
+     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     Cross-route agreement was proven pre-retirement. *)
+  assert_cli_retired ~label:("older cred twin retired " ^ label) ~opt twin_const_src;
   let locked =
     compile_cli ~label:("locked cred " ^ label) ~opt locked_const_src
-  in
-  let twin =
-    compile_cli ~label:("older cred twin " ^ label) ~opt twin_const_src
   in
   List.iter
     (fun (name, cred, want) ->
       let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
       assert_verdict ("locked-cred/" ^ name) want
-        (evaluate ("locked-cred/" ^ name) locked arg);
-      assert_verdict ("twin-cred/" ^ name) want
-        (evaluate ("twin-cred/" ^ name) twin arg))
+        (evaluate ("locked-cred/" ^ name) locked arg))
     [
       ("match-accepts", pubkey_cred target_bytes, Accept);
       ("mismatch-rejects", pubkey_cred other_bytes, Reject);
@@ -418,33 +450,25 @@ let test_cred_agrees_o1 _ = run_cred_agrees ~label:"-O1" ~opt:"1"
 
 (* + B2: a quoted-literal credential is refused on the locked
    surface (a key slot takes only a PaymentKeyHash const or a declared
-   key constant), while the older hex-literal twin keeps compiling —
-   the decided E005 code and posture with the locked
-   PaymentKeyHash('hex') spelling named. *)
+   key constant) — the decided E005 code and posture with the locked
+   PaymentKeyHash('hex') spelling named; the older hex-literal twin is
+   retired with the route. *)
 let test_lit_refused _ =
   assert_cli_refuses ~label:"locked literal credential"
     ~code:"PASC-P5-E005" ~message:"PaymentKeyHash" locked_lit_src;
-  (* The older hex-literal twin is unaffected. *)
-  let twin = compile_cli ~label:"older lit twin" ~opt:"" twin_lit_src in
-  let arg = arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base) in
-  assert_verdict "twin-lit/match-accepts" Accept
-    (evaluate "twin-lit/match-accepts" twin arg)
+  (* The older hex-literal twin no longer compiles. *)
+  assert_cli_retired ~label:"older lit twin retired" ~opt:"" twin_lit_src
 
-(* + a Spending ScriptInfo rejects on both routes (the runtime
-   gates: the Rewarding-shape walk on locked, S-02 on the older
-   route). *)
+(* + a Spending ScriptInfo rejects on the locked route (the runtime
+   gate: the Rewarding-shape walk); the older twin is retired. *)
 let run_spending_si_agrees ~label ~opt =
+  assert_cli_retired ~label:("older spending-si twin retired " ^ label) ~opt twin_const_src;
   let locked =
     compile_cli ~label:("locked spending-si " ^ label) ~opt locked_const_src
   in
-  let twin =
-    compile_cli ~label:("older spending-si twin " ^ label) ~opt twin_const_src
-  in
   let arg = arg_of_data rewarding_base in
   assert_verdict "locked-spending-si/rejects" Reject
-    (evaluate "locked-spending-si/rejects" locked arg);
-  assert_verdict "twin-spending-si/rejects" Reject
-    (evaluate "twin-spending-si/rejects" twin arg)
+    (evaluate "locked-spending-si/rejects" locked arg)
 
 let test_spending_si_agrees _ = run_spending_si_agrees ~label:"default" ~opt:""
 
@@ -452,8 +476,8 @@ let test_spending_si_agrees_o1 _ =
   run_spending_si_agrees ~label:"-O1" ~opt:"1"
 
 (* + RewardCredIs under a locked SpendingScript cast compiles (the
-   one-directional loosening) but runtime-rejects, while the older
-   route refuses the non-Rewarding purpose at compile time (E013). *)
+   one-directional loosening) but runtime-rejects; the older route's
+   non-Rewarding-purpose refusal (E013) is retired with the route. *)
 let test_spending_cast_loosening _ =
   let locked =
     compile_cli ~label:"locked spending-cast" ~opt:"" locked_spending_src
@@ -468,7 +492,7 @@ let test_spending_cast_loosening _ =
     (evaluate "locked-spending-cast/runtime-rejects" locked arg);
   assert_verdict "locked-spending-cast-O1/runtime-rejects" Reject
     (evaluate "locked-spending-cast-O1/runtime-rejects" locked1 arg);
-  assert_cli_refuses ~label:"older non-rewarding purpose" ~code:"PASC-P5-E013"
+  assert_cli_retired ~label:"older non-rewarding purpose retired" ~opt:""
     twin_spending_src
 
 (* + a mismatching or-left RewardCredIs runs the right branch (B1):
@@ -579,12 +603,12 @@ let test_refusals _ =
 let suite =
   "ep-rewarding"
   >::: [
-         "const credential agrees on both routes" >:: test_cred_agrees;
-         "const credential agrees at -O1" >:: test_cred_agrees_o1;
-         "quoted-literal credential refused (B2)" >:: test_lit_refused;
-         "spending ScriptInfo rejects on both routes" >:: test_spending_si_agrees;
-         "spending ScriptInfo rejects at -O1" >:: test_spending_si_agrees_o1;
-         "spending-cast loosening (locked runtime-reject, older E013)"
+         "const credential holds on locked, twin retired" >:: test_cred_agrees;
+         "const credential holds at -O1, twin retired" >:: test_cred_agrees_o1;
+         "quoted-literal credential refused (B2), twin retired" >:: test_lit_refused;
+         "spending ScriptInfo rejects on locked, twin retired" >:: test_spending_si_agrees;
+         "spending ScriptInfo rejects at -O1, twin retired" >:: test_spending_si_agrees_o1;
+         "spending-cast loosening (locked runtime-reject, old retired)"
          >:: test_spending_cast_loosening;
          "or-left mismatch runs the right branch" >:: test_or_terminal;
          "not/if over the reward-credential leg (B1)"

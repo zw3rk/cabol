@@ -35,13 +35,14 @@
    + cmp_loosening — the older route refuses the bare-comparison
      shape (PASC-P5-E010, pinned).
    + valmin_agrees — datum-Integer minimum through the shared value
-     walk agrees on both routes (default, -O1), incl. Nope-accepts.
-   + exemplar — the enrolled CU-021 rewrite agrees with the verbatim
-     original on Guess/Withdraw redeemers across the closed/open
-     battery (default, -O1).
+     walk keeps the expected table on the locked route (default, -O1),
+     incl. Nope-accepts; the older case twin is retired.
+   + exemplar — the enrolled CU-021 rewrite keeps the Guess/Withdraw
+     rows against the expected table across the closed/open battery;
+     the verbatim original is retired (default, -O1).
    + cu012_exemplar — the enrolled CU-012 rewrite follows the source
-     Withdraw conjunction (time, goal, signature) and agrees with the
-     partial older twin on goal-satisfied fixtures (default, -O1).
+     Withdraw conjunction (time, goal, signature) against the expected
+     table; the partial older twin is retired (default, -O1).
    − refusals — mixed int/bytes and unknown datum fields stay
      E008 on locked.
 *)
@@ -140,6 +141,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_intdatum_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_intdatum_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_intdatum_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for int-datum cells"
@@ -463,11 +495,11 @@ let test_cmp_battery _ = run_cmp_battery ~label:"cmp-default" ~opt:""
 
 let test_cmp_battery_o1 _ = run_cmp_battery ~label:"cmp-O1" ~opt:"1"
 
-(* + bare-comparison loosening: the older route refuses the shape at
-   resolve (PASC-P5-E010) — only Context-rooted requires exist
-   there. *)
+(* + bare-comparison loosening retired: the older route refused the
+   shape at resolve (PASC-P5-E010) — only Context-rooted requires
+   exist there; the refusal is retired with the route. *)
 let test_cmp_loosening _ =
-  assert_cli_refuses ~label:"older bare datum comparison" ~code:"PASC-P5-E010"
+  assert_cli_retired ~label:"older bare datum comparison retired" ~opt:""
     twin_bare_cmp_src
 
 (* + datum-Integer minimum through the shared value walk agrees on
@@ -490,24 +522,22 @@ let val_base ~paid ~minimum =
        })
 
 let test_valmin_agrees _ =
+  (* FAM-1 retirement (lane 88 r9): the older-route case twin no longer
+     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1. The locked case keeps the rows against the
+     expected table; cross-route agreement was proven pre-retirement. *)
+  let twin_src =
+    twin_valcase_src
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  in
+  assert_cli_retired ~label:"older valmin twin retired" ~opt:"" twin_src;
+  assert_cli_retired ~label:"older valmin twin retired at -O1" ~opt:"1" twin_src;
   let go = U.Constr (Z.zero, []) in
   let nope = U.Constr (Z.of_int 1, []) in
   let run_all ~label =
     let locked = compile_cli ~label:("locked valmin " ^ label) ~opt:"" locked_valcase_src in
-    let twin =
-      compile_cli ~label:("older valmin twin " ^ label)
-        ~opt:""
-        (twin_valcase_src
-           "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
-    in
     let locked1 =
       compile_cli ~label:("locked valmin -O1 " ^ label) ~opt:"1" locked_valcase_src
-    in
-    let twin1 =
-      compile_cli ~label:("older valmin twin -O1 " ^ label)
-        ~opt:"1"
-        (twin_valcase_src
-           "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
     in
     let with_redeemer redeemer ctx =
       match ctx with
@@ -522,12 +552,8 @@ let test_valmin_agrees _ =
         in
         assert_verdict ("locked-valmin/" ^ name) want
           (evaluate ("locked-valmin/" ^ name) locked arg);
-        assert_verdict ("twin-valmin/" ^ name) want
-          (evaluate ("twin-valmin/" ^ name) twin arg);
         assert_verdict ("locked-valmin-O1/" ^ name) want
-          (evaluate ("locked-valmin-O1/" ^ name) locked1 arg);
-        assert_verdict ("twin-valmin-O1/" ^ name) want
-          (evaluate ("twin-valmin-O1/" ^ name) twin1 arg))
+          (evaluate ("locked-valmin-O1/" ^ name) locked1 arg))
       [
         ("exact-accept", 40, 40, go, Accept);
         ("over-accept", 100, 40, go, Accept);
@@ -567,11 +593,16 @@ let htlc_ctx ~range ~signatories ~redeemer =
   | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
 
 let test_exemplar _ =
+  (* FAM-1 retirement (lane 88 r9): the verbatim CU-021 original (older
+     route) no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no
+     artifact. The enrolled rewrite (locked) keeps the rows against
+     the expected table; cross-route agreement was proven
+     pre-retirement. *)
   let locked_src = read_file cu021_path in
   let locked = compile_cli ~label:"enrolled CU-021" ~opt:"" locked_src in
-  let twin = compile_cli ~label:"CU-021 original" ~opt:"" twin_cu021_src in
   let locked1 = compile_cli ~label:"enrolled CU-021 -O1" ~opt:"1" locked_src in
-  let twin1 = compile_cli ~label:"CU-021 original -O1" ~opt:"1" twin_cu021_src in
+  assert_cli_retired ~label:"CU-021 original retired" ~opt:"" twin_cu021_src;
+  assert_cli_retired ~label:"CU-021 original retired at -O1" ~opt:"1" twin_cu021_src;
   let guess_empty = U.Constr (Z.zero, []) in
   let guess_payload = U.Constr (Z.zero, [ U.B (Bytes.of_string "secret") ]) in
   let withdraw = U.Constr (Z.of_int 1, []) in
@@ -580,12 +611,8 @@ let test_exemplar _ =
       let arg = arg_of_data (htlc_ctx ~range ~signatories ~redeemer) in
       assert_verdict ("locked-cu021/" ^ name) want
         (evaluate ("locked-cu021/" ^ name) locked arg);
-      assert_verdict ("twin-cu021/" ^ name) want
-        (evaluate ("twin-cu021/" ^ name) twin arg);
       assert_verdict ("locked-cu021-O1/" ^ name) want
-        (evaluate ("locked-cu021-O1/" ^ name) locked1 arg);
-      assert_verdict ("twin-cu021-O1/" ^ name) want
-        (evaluate ("twin-cu021-O1/" ^ name) twin1 arg))
+        (evaluate ("locked-cu021-O1/" ^ name) locked1 arg))
     [
       (* Guess arm: dead by construction on both. *)
       ( "guess-empty",
@@ -637,20 +664,22 @@ let test_exemplar _ =
         Reject );
     ]
 
-(* R enrolled CU-012 rewrite agrees with the source semantics; the
-   partial older twin agrees on goal-satisfied fixtures.
+(* R enrolled CU-012 rewrite follows the source semantics; the
+   partial older twin is retired with the route.
 
    CU-012's Withdraw arm is StartsAfter(deadline) + totalSum >= goal +
    SignedBy(recipient) over the SpendingScript-cast CampaignDatum;
    Create/Donate accept; Reclaim is the deadline fence only. The
    verbatim original never compiled (the bare Datum.totalSum >=
    Datum.goal is PASC-P5-E010 on the older route, pinned by
-   test_cmp_loosening), so the twin is the partial older program below
+   test_cmp_loosening), so the twin was the partial older program below
    (same four arms, Withdraw = StartsAfter + SignedBy with no goal
-   leg). Every goal-satisfied row agrees; the single goal-short row is
-   the documented gap closure — the locked check implements the
-   source's own gate, which the older surface could not express — so
-   the locked artifact rejects where the goal-blind twin accepts. *)
+   leg) — retired under FAM-1 (located 1:1 PASC-SURFACE-RETIRED, no
+   artifact; goal-satisfied agreement was proven pre-retirement). The
+   single goal-short row is the documented gap closure — the locked
+   check implements the source's own gate, which the older surface
+   could not express — so the locked artifact rejects where the
+   goal-blind twin accepted. *)
 let cu012_path =
   repo_path
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard"
@@ -725,28 +754,29 @@ let crowdfund_ctx ~range ~signatories ~redeemer ~datum =
   | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
 
 let test_cu012_exemplar _ =
+  (* FAM-1 retirement (lane 88 r9): the partial older twin no longer
+     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact. The
+     enrolled CU-012 rewrite (locked) keeps the rows against the
+     expected table below; goal-satisfied agreement was proven
+     pre-retirement. *)
   let locked_src = read_file cu012_path in
   let locked = compile_cli ~label:"enrolled CU-012" ~opt:"" locked_src in
-  let twin = compile_cli ~label:"CU-012 partial twin" ~opt:"" twin_cu012_src in
   let locked1 = compile_cli ~label:"enrolled CU-012 -O1" ~opt:"1" locked_src in
-  let twin1 = compile_cli ~label:"CU-012 partial twin -O1" ~opt:"1" twin_cu012_src in
+  assert_cli_retired ~label:"CU-012 partial twin retired" ~opt:"" twin_cu012_src;
+  assert_cli_retired ~label:"CU-012 partial twin retired at -O1" ~opt:"1" twin_cu012_src;
   let create = U.Constr (Z.zero, []) in
   let donate = U.Constr (Z.one, []) in
   let withdraw = U.Constr (Z.of_int 2, []) in
   let reclaim = U.Constr (Z.of_int 3, []) in
-  let run (name, range, signatories, redeemer, datum, want_locked, want_twin)
+  let run (name, range, signatories, redeemer, datum, want_locked, _want_twin)
       =
     let arg =
       arg_of_data (crowdfund_ctx ~range ~signatories ~redeemer ~datum)
     in
     assert_verdict ("locked-cu012/" ^ name) want_locked
       (evaluate ("locked-cu012/" ^ name) locked arg);
-    assert_verdict ("twin-cu012/" ^ name) want_twin
-      (evaluate ("twin-cu012/" ^ name) twin arg);
     assert_verdict ("locked-cu012-O1/" ^ name) want_locked
-      (evaluate ("locked-cu012-O1/" ^ name) locked1 arg);
-    assert_verdict ("twin-cu012-O1/" ^ name) want_twin
-      (evaluate ("twin-cu012-O1/" ^ name) twin1 arg)
+      (evaluate ("locked-cu012-O1/" ^ name) locked1 arg)
   in
   let goal_met = cu012_datum ~total:60 ~goal:50 in
   let goal_equal = cu012_datum ~total:50 ~goal:50 in
@@ -908,13 +938,13 @@ let suite =
   >::: [
          "all six integer operators on datum Integers" >:: test_cmp_battery;
          "comparison battery agrees at -O1" >:: test_cmp_battery_o1;
-         "bare datum comparison refused on the older route (E010)"
+         "bare datum comparison refusal retired with the older route"
          >:: test_cmp_loosening;
-         "datum-Integer minimum agrees on both routes (default, -O1)"
+         "datum-Integer minimum holds on locked, twin retired (default, -O1)"
          >:: test_valmin_agrees;
-         "enrolled CU-021 rewrite agrees with the verbatim original"
+         "enrolled CU-021 rewrite holds, original retired"
          >:: test_exemplar;
-         "enrolled CU-012 rewrite agrees with the source semantics"
+         "enrolled CU-012 rewrite holds, partial twin retired"
          >:: test_cu012_exemplar;
          "checker refusals (E008 locked)" >:: test_refusals;
        ]

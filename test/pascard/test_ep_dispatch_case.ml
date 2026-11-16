@@ -13,8 +13,9 @@
    + dispatch_rejects_unmatched — Constr 9, Constr 9 [I 42], int/bytes/
      list/map redeemers and Constr 0 [I 42] (arity gate) reject.
    + dispatch_twin_agrees — the older-route twin (canonical shape, same
-     2-arm accept dispatch) shows identical verdicts on the whole battery
-     at default and -O1.
+     2-arm accept dispatch) is retired (located 1:1 PASC-SURFACE-RETIRED,
+     no artifact, at default and -O1); the locked side keeps the whole
+     battery against the expected table.
    + dispatch_signed_arm — dispatch composes with SignedBy: the signed
      arm accepts/rejects on the signer while the bare arm accepts.
    − dispatch_duplicate_tag / dispatch_scrutinee / dispatch_empty_arm —
@@ -117,6 +118,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_dispatch_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_dispatch_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_dispatch_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for dispatch cells"
@@ -363,28 +395,17 @@ let test_dispatch_accepts_matched_tags _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_dispatch_twin_agrees _ =
-  (* The older-route original shows identical verdicts on the whole
-     battery at default and -O1: each cell below evaluates the same
-     argument on both artifacts and requires agreement, and each side
-     independently matches the expected table. *)
+  (* FAM-1 retirement (lane 88 r9): the older-route original no longer
+     compiles — it fails with located 1:1 PASC-SURFACE-RETIRED and no
+     artifact at default and -O1. The locked side keeps the whole
+     battery against the expected table below; cross-route agreement
+     was proven pre-retirement. *)
+  assert_cli_retired ~label:"twin/default retired" ~opt:"" cu016_original_src;
+  assert_cli_retired ~label:"twin/-O1 retired" ~opt:"1" cu016_original_src;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_accept_src in
-  let twin_default = compile_cli ~label:"twin/default" ~opt:"" cu016_original_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_accept_src in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" cu016_original_src in
   run_battery ~label:"locked/default" locked_default;
-  run_battery ~label:"twin/default" twin_default;
-  run_battery ~label:"locked/-O1" locked_o1;
-  run_battery ~label:"twin/-O1" twin_o1;
-  List.iter
-    (fun (name, redeemer, _want) ->
-      let arg = arg_of_data (with_redeemer redeemer) in
-      let lv = evaluate ("agree/default/" ^ name) locked_default arg in
-      let tv = evaluate ("agree/default/" ^ name) twin_default arg in
-      assert_verdict ("agree/default/" ^ name) lv tv;
-      let lv1 = evaluate ("agree/-O1/" ^ name) locked_o1 arg in
-      let tv1 = evaluate ("agree/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("agree/-O1/" ^ name) lv1 tv1)
-    battery
+  run_battery ~label:"locked/-O1" locked_o1
 
 let test_dispatch_signed_arm _ =
   let owner_hex = encode_hex (Bytes.of_string Ctx.ben28) in
@@ -522,7 +543,7 @@ let () =
     >::: [
            "dispatch: matched tags accept (default, -O1)"
            >:: test_dispatch_accepts_matched_tags;
-           "dispatch: older-route twin agrees (default, -O1)"
+           "dispatch: older-route twin retired, locked battery holds"
            >:: test_dispatch_twin_agrees;
            "dispatch: signed arm composes" >:: test_dispatch_signed_arm;
            "dispatch: reject arm selects" >:: test_dispatch_reject_arm;

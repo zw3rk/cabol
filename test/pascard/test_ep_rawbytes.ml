@@ -12,9 +12,10 @@
 
    A 32-byte raw datum digest makes the whole-redeemer Sha256 leg
    live (the preimage is the whole raw-bytes redeemer). The twin
-   story: the older route refuses datum digests at compile time
-   (PASC-P5-E022, cap-5 precedent) — pinned, not agreed. Output-cast
-   Bytes fields agree with the older positional BytesField twin
+   story: the older route refused datum digests at compile time
+   (PASC-P5-E022, cap-5 precedent) — the refusal is retired with the
+   route. Output-cast Bytes fields keep the expected table on the
+   locked route; the older positional BytesField twin is retired
    (both raw).
 
    No tracked program enrolls here (the FC06 Claim needs the field
@@ -24,10 +25,11 @@
    + raw_digest[_o1] — 32-byte raw digest with whole-redeemer
      preimage: match/mismatch/28-byte/truncated-field (default, -O1).
    + raw_eq[_o1] — raw field equality against a literal (default, -O1).
-   + output_raw_agrees[_o1] — output-cast Bytes field agrees with the
-     older positional twin (default, -O1).
-   + datum_digest_twin_refuses — the older route refuses the datum
-     digest it cannot express (E022).
+   + output_raw_agrees[_o1] — output-cast Bytes field keeps the
+     expected table on the locked route; the older positional twin
+     is retired (default, -O1).
+   + datum_digest_twin_refuses — the older route's datum-digest
+     refusal (E022) is retired with the route.
    − no new checker refusals: raw fields admit everywhere bytes do
      (fail-closed at evaluation).
 *)
@@ -115,6 +117,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_rawbytes_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_rawbytes_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_rawbytes_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for raw-bytes cells"
@@ -432,16 +465,10 @@ let test_raw_eq _ = run_raw_eq ~label:"default" ~opt:""
 
 let test_raw_eq_o1 _ = run_raw_eq ~label:"-O1" ~opt:"1"
 
-(* + the output-cast raw field agrees with the positional older twin
-   (both raw; the ladder shape). *)
-let run_output_raw_agrees ~label ~opt =
-  let locked =
-    compile_cli ~label:("locked output raw " ^ label) ~opt locked_output_raw_src
-  in
-  let twin =
-    compile_cli ~label:("older output raw twin " ^ label)
-      ~opt
-      {|program OutputRawTwin;
+(* Older-route positional twin for the output-cast raw field (the
+   ladder shape). Retired under FAM-1. *)
+let twin_output_raw_src =
+  {|program OutputRawTwin;
 params Context
 purpose spending
 begin
@@ -449,6 +476,18 @@ begin
   accept
 end.
 |}
+
+(* + the output-cast raw field keeps the expected table on the locked
+   route (raw; the ladder shape). The older positional twin is
+   retired. *)
+let run_output_raw_agrees ~label ~opt =
+  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
+     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     Cross-route agreement was proven pre-retirement. *)
+  assert_cli_retired ~label:("older output raw twin retired " ^ label) ~opt
+    twin_output_raw_src;
+  let locked =
+    compile_cli ~label:("locked output raw " ^ label) ~opt locked_output_raw_src
   in
   let h28 = Bytes.of_string (String.make 28 'h') in
   let z28 = Bytes.to_string (Bytes.of_string (String.make 28 'z')) in
@@ -474,9 +513,7 @@ end.
     (fun (name, datum_value, signatories, want) ->
       let arg = go datum_value signatories in
       assert_verdict ("locked-output-raw/" ^ name) want
-        (evaluate ("locked-output-raw/" ^ name) locked arg);
-      assert_verdict ("twin-output-raw/" ^ name) want
-        (evaluate ("twin-output-raw/" ^ name) twin arg))
+        (evaluate ("locked-output-raw/" ^ name) locked arg))
     [
       ( "match-accepts",
         U.Constr (Z.of_int 2, [ U.Constr (Z.zero, [ U.B h28 ]) ]),
@@ -493,9 +530,10 @@ let test_output_raw_agrees _ = run_output_raw_agrees ~label:"default" ~opt:""
 
 let test_output_raw_agrees_o1 _ = run_output_raw_agrees ~label:"-O1" ~opt:"1"
 
-(* + the older route refuses the datum digest it cannot express. *)
+(* + the older route's datum-digest refusal (E022) is retired with the
+   route. *)
 let test_datum_digest_twin_refuses _ =
-  assert_cli_refuses ~label:"older datum digest" ~code:"PASC-P5-E022"
+  assert_cli_retired ~label:"older datum digest retired" ~opt:""
     twin_datum_digest_src
 
 (* + a raw field in an int slot stays E008. *)
@@ -528,10 +566,10 @@ let suite =
          "raw digest makes the leg live at -O1" >:: test_raw_digest_o1;
          "raw equality against a literal" >:: test_raw_eq;
          "raw equality against a literal at -O1" >:: test_raw_eq_o1;
-         "output-cast raw agrees with the twin" >:: test_output_raw_agrees;
-         "output-cast raw agrees with the twin at -O1"
+         "output-cast raw holds on locked, twin retired" >:: test_output_raw_agrees;
+         "output-cast raw holds on locked at -O1, twin retired"
          >:: test_output_raw_agrees_o1;
-         "older datum digest refused (E022)" >:: test_datum_digest_twin_refuses;
+         "older datum-digest refusal retired with the route" >:: test_datum_digest_twin_refuses;
          "raw field in int slot refused (E008)" >:: test_raw_int_slot_refuses;
        ]
 

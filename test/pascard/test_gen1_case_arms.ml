@@ -1,26 +1,15 @@
 (* GEN-1 — case-arm legality is the supported-require conjunction, not
    Claim/Cancel/Refund English labels. Two SignedBy+accept arms dispatch on
-   the user's constructor tags. *)
+   the user's constructor tags. Retired under FAM-1 (lane 88 r9): both
+   sources below are older-route (canonical v2) programs, so both fail at
+   the product route with located 1:1 PASC-SURFACE-RETIRED and no
+   artifact. The dispatch behavior lives on the locked route:
+   test_ep_dispatch_case.ml (same batch) keeps the whole battery against
+   its expected table. *)
 
 open OUnit2
 
-module Eval = Cabol_backend.Eval_reference
-module Arts = Cabol_backend.Backend_artifacts
-module Fx = Cabol_kernel.Sc_fixture
-module U = Cabol_uplc.Uplc_ast
 module Diag = Cabol_backend.Diagnostic
-
-(* FAM-2 (user decision 2026-11-03): ben/cust are the family's frozen
-   credentials; vectors carry the decoded 28-byte keys. *)
-let decode_frozen_hex hex =
-  match Cabol_backend.Residual_line_dsl.decode_hex hex with
-  | Some bytes -> Bytes.to_string bytes
-  | None -> assert_failure ("bad frozen hex " ^ hex)
-
-(* The dispatch pair uses synthetic keys (gen-scaffolding, not family
-   credentials). *)
-let pkh_ben = decode_frozen_hex "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
-let pkh_cust = decode_frozen_hex "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
 
 let consts_block =
   "const ben: PaymentKeyHash = \
@@ -72,14 +61,31 @@ let compile src = Cabol_pascard.Pascard.compile_source src
 let diagnostics_text (ds : Diag.t list) =
   String.concat "\n" (List.map Diag.to_string ds)
 
-let compile_ok label src =
+(** FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+    must fail at the product route with located 1:1
+    [PASC-SURFACE-RETIRED] naming the locked form, and produce no
+    artifact. *)
+let assert_retired ~msg src =
   let out = compile src in
-  match out.Cabol_backend.Compile.artifacts with
-  | Some artifact -> artifact
-  | None ->
+  assert_equal ~msg:(msg ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let diags = out.Cabol_backend.Compile.diagnostics in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
+      diags
+  in
+  match matching with
+  | [] ->
       assert_failure
-        (label ^ " did not compile: " ^ diagnostics_text
-           out.Cabol_backend.Compile.diagnostics)
+        (msg ^ ": missing PASC-SURFACE-RETIRED among "
+        ^ diagnostics_text diags)
+  | d :: _ -> (
+      match d.Diag.primary with
+      | None -> assert_failure (msg ^ ": diagnostic missing primary span")
+      | Some loc ->
+          assert_equal ~msg:(msg ^ ": primary line") 1 loc.Diag.line_start;
+          assert_equal ~msg:(msg ^ ": primary column") 1 loc.Diag.col_start)
 
 let contains_ci haystack needle =
   let h = String.lowercase_ascii haystack in
@@ -91,90 +97,18 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-let mentions_claim_cancel (d : Diag.t) =
-  let text = d.Diag.message ^ " " ^ d.Diag.code in
-  contains_ci text "claim" || contains_ci text "cancel" || contains_ci text "refund"
-
-let data_constr tag fields = U.Constr (Z.of_int tag, fields)
-
-let spending_data ~signatories =
-  Fx.to_script_context_data ~signatories ~validity_lower:0
-    ~output_addrs:[ (pkh_ben, 40) ]
-    (Fx.Spending
-       { tx_id = "gen1-go-stop"; out_index = 0; redeemer_int = 0;
-         deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
-         datum_beneficiary = pkh_ben })
-
-let with_redeemer redeemer = function
-  | U.Constr (tag, [ txinfo; _; script_info ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
-  | data -> data
-
-let go_redeemer = data_constr 0 []
-let stop_redeemer = data_constr 1 []
-
-let ctx ~redeemer ~signatories =
-  spending_data ~signatories |> with_redeemer redeemer
-
-let accept artifact label data =
-  match Eval.evaluate_validator_with_data artifact data with
-  | Eval.Success (Eval.VConst U.Unit) -> ()
-  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
-  | Eval.Unsupported message ->
-      assert_failure (label ^ " unsupported: " ^ message)
-  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
-
-let reject artifact label data =
-  match Eval.evaluate_validator_with_data artifact data with
-  | Eval.Failure _ -> ()
-  | Eval.Unsupported message ->
-      assert_failure (label ^ " unsupported: " ^ message)
-  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
-
-(* − Go/Stop must not be PASC-P5-E019 about claim/cancel. *)
+(* − Go/Stop is retired with the older route: the canonical-v2
+   case-arm program fails with located 1:1 PASC-SURFACE-RETIRED and no
+   artifact (the pre-retirement E019/E016 catalog pins are moot — the
+   retirement gate fires before any catalog check). *)
 let test_go_stop_is_not_claim_cancel_e019 _ =
-  let out = compile go_stop_source in
-  let e019 =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E019")
-      out.Cabol_backend.Compile.diagnostics
-  in
-  List.iter
-    (fun (d : Diag.t) ->
-      assert_bool
-        ("Go/Stop must not be PASC-P5-E019 about claim/cancel: " ^ d.Diag.message)
-        (not (mentions_claim_cancel d)))
-    e019;
-  assert_bool
-    ("Go/Stop must not fail as a claim/cancel catalog: "
-    ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
-    (match out.Cabol_backend.Compile.artifacts with
-     | Some _ -> true
-     | None ->
-         not
-           (List.exists
-              (fun (d : Diag.t) ->
-                String.equal d.Diag.code "PASC-P5-E019" && mentions_claim_cancel d
-                || String.equal d.Diag.code "PASC-P5-E016"
-                   && mentions_claim_cancel d)
-              out.Cabol_backend.Compile.diagnostics))
+  assert_retired ~msg:"Go/Stop retired" go_stop_source
 
-(* + compile_source produces artifacts; matching Constr tag accepts. *)
+(* + the Go/Stop dispatch behavior lives on the locked route
+   (test_ep_dispatch_case.ml keeps the whole battery against its
+   expected table); the older-route program is retired. *)
 let test_go_stop_compiles_and_dispatches_on_tags _ =
-  let compiled = compile_ok "Go/Stop SignedBy+accept" go_stop_source in
-  assert_equal ~msg:"Go/Stop residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_bool "Go/Stop produced UPLC" (String.length compiled.Arts.uplc_text > 0);
-  accept compiled "Go + ben" (ctx ~redeemer:go_redeemer ~signatories:[ pkh_ben ]);
-  reject compiled "Go + cust" (ctx ~redeemer:go_redeemer ~signatories:[ pkh_cust ]);
-  accept compiled "Stop + cust"
-    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_cust ]);
-  reject compiled "Stop + ben"
-    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_ben ]);
-  reject compiled "unknown Constr 2"
-    (ctx ~redeemer:(data_constr 2 []) ~signatories:[ pkh_ben ]);
-  reject compiled "int redeemer is not a constructor"
-    (ctx ~redeemer:(U.I Z.zero) ~signatories:[ pkh_ben ])
+  assert_retired ~msg:"Go/Stop SignedBy+accept retired" go_stop_source
 
 (* − unsupported statement in an arm fail-closes; no vault residual. *)
 let test_unsupported_arm_statement_fail_closes _ =
@@ -194,9 +128,9 @@ let test_unsupported_arm_statement_fail_closes _ =
 
 let suite =
   "gen1-case-arms"
-  >::: [ "Go/Stop is not PASC-P5-E019 about claim/cancel"
+  >::: [ "Go/Stop retired (FAM-1), no claim/cancel catalog"
          >:: test_go_stop_is_not_claim_cancel_e019;
-         "Go/Stop compiles and dispatches on constructor tags"
+         "Go/Stop dispatch retired; behavior lives on the locked route"
          >:: test_go_stop_compiles_and_dispatches_on_tags;
          "unsupported arm statement fail-closes, no vault residual"
          >:: test_unsupported_arm_statement_fail_closes ]

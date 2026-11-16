@@ -30,15 +30,16 @@
    Tests (cells, all through the pinned pluc under direnv):
    + cont_agrees[_o1] — the continuation gate (SignedBy owner,
      strict StartsAfter deadline, both from output 0's inline datum)
-     agrees with the older twin on the accept/reject truth table
-     (default, -O1).
+     keeps the accept/reject truth table on the locked route; the
+     older twin is retired (default, -O1).
    + shape_agrees[_o1] — missing / hash-only / short / long /
-     mistyped-payload datums reject on both routes (default, -O1).
+     mistyped-payload datums reject on the locked route; the older
+     twin is retired (default, -O1).
    + tag_gate — a wrong-tag payload rejects against the default
-     record on locked while the older route ignores tags (recorded
-     divergence); the declared-tag port agrees with the twin.
+     record on locked while the older route ignored tags (recorded
+     divergence); the declared-tag port accepts. The twin is retired.
    + oob_agrees — output index 1 on a single-output context rejects
-     on both routes (default, -O1).
+     on the locked route; the older twin is retired (default, -O1).
    − refusals — unknown fields, bare records as operands, in-branch
      casts, and non-literal indices stay errors on locked.
 *)
@@ -126,6 +127,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_outdatum_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_outdatum_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_outdatum_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for output-datum cells"
@@ -383,21 +415,22 @@ let cont_base ~range ~signatories datum_value =
   in
   set_output_datum 0 datum_value (set_valid_range range base)
 
-(* + the continuation gate agrees with the older twin, default. *)
+(* + the continuation gate keeps the expected table on the locked
+   route, default. The older twin is retired. *)
 let run_cont_agrees ~label ~opt =
+  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
+     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     Cross-route agreement was proven pre-retirement. *)
+  assert_cli_retired ~label:("older cont twin retired " ^ label) ~opt
+    (twin_cont_src 0);
   let locked =
     compile_cli ~label:("locked cont " ^ label) ~opt (locked_cont_src_tag 0 None)
-  in
-  let twin =
-    compile_cli ~label:("older cont twin " ^ label) ~opt (twin_cont_src 0)
   in
   List.iter
     (fun (name, range, signatories, datum_value, want) ->
       let arg = arg_of_data (cont_base ~range ~signatories datum_value) in
       assert_verdict ("locked-cont/" ^ name) want
-        (evaluate ("locked-cont/" ^ name) locked arg);
-      assert_verdict ("twin-cont/" ^ name) want
-        (evaluate ("twin-cont/" ^ name) twin arg))
+        (evaluate ("locked-cont/" ^ name) locked arg))
     [
       ( "accepts",
         test_interval ~lower:1001 ~closed:true,
@@ -435,24 +468,22 @@ let test_cont_agrees _ = run_cont_agrees ~label:"default" ~opt:""
 
 let test_cont_agrees_o1 _ = run_cont_agrees ~label:"-O1" ~opt:"1"
 
-(* + malformed output datums reject on both routes, default and -O1.
-   Missing and hash-only fail the inline gate; short, long, and
-   mistyped payloads fail the exact tag+arity shape. *)
+(* + malformed output datums reject on the locked route, default and
+   -O1. Missing and hash-only fail the inline gate; short, long, and
+   mistyped payloads fail the exact tag+arity shape. The older twin is
+   retired. *)
 let run_shape_agrees ~label ~opt =
+  assert_cli_retired ~label:("older shape twin retired " ^ label) ~opt
+    (twin_cont_src 0);
   let locked =
     compile_cli ~label:("locked shape " ^ label) ~opt (locked_cont_src_tag 0 None)
-  in
-  let twin =
-    compile_cli ~label:("older shape twin " ^ label) ~opt (twin_cont_src 0)
   in
   let range = test_interval ~lower:1001 ~closed:true in
   List.iter
     (fun (name, datum_value) ->
       let arg = arg_of_data (cont_base ~range ~signatories:[ owner28 ] datum_value) in
       assert_verdict ("locked-shape/" ^ name) Reject
-        (evaluate ("locked-shape/" ^ name) locked arg);
-      assert_verdict ("twin-shape/" ^ name) Reject
-        (evaluate ("twin-shape/" ^ name) twin arg))
+        (evaluate ("locked-shape/" ^ name) locked arg))
     [
       ("missing", U.Constr (Z.zero, []));
       ("hash-only", U.Constr (Z.of_int 1, [ U.B (Bytes.of_string owner28) ]));
@@ -479,11 +510,12 @@ let test_shape_agrees_o1 _ = run_shape_agrees ~label:"-O1" ~opt:"1"
 
 (* + the Constr tag is part of the pinned shape: a tag-5 payload with
    the right fields rejects against the default (tag-0) record on
-   locked, while the older route ignores datum tags and accepts
+   locked, while the older route ignored datum tags and accepted
    (recorded divergence, not a narrowing: every tracked pin and
-   program reads tag-0 datums, and the port declares the tag — the
-   explicit-tag program below agrees with the twin). *)
+   program reads tag-0 datums, and the port declares the tag). The
+   older twin is retired. *)
 let test_tag_gate _ =
+  assert_cli_retired ~label:"older tag twin retired" ~opt:"" (twin_cont_src 0);
   let locked =
     compile_cli ~label:"locked tag gate" ~opt:"" (locked_cont_src_tag 0 None)
   in
@@ -491,7 +523,6 @@ let test_tag_gate _ =
     compile_cli ~label:"locked tagged record" ~opt:""
       (locked_cont_src_tag 0 (Some 5))
   in
-  let twin = compile_cli ~label:"older tag twin" ~opt:"" (twin_cont_src 0) in
   let range = test_interval ~lower:1001 ~closed:true in
   let datum_value =
     inline
@@ -503,22 +534,17 @@ let test_tag_gate _ =
   in
   assert_verdict "locked-tag/wrong-tag-rejects" Reject
     (evaluate "locked-tag/wrong-tag-rejects" locked arg);
-  assert_verdict "twin-tag/ignores-tag-accepts" Accept
-    (evaluate "twin-tag/ignores-tag-accepts" twin arg);
   assert_verdict "locked-tagged/declared-tag-accepts" Accept
-    (evaluate "locked-tagged/declared-tag-accepts" locked_tagged arg);
-  assert_verdict "twin-tagged/twin-accepts" Accept
-    (evaluate "twin-tagged/twin-accepts" twin arg)
+    (evaluate "locked-tagged/declared-tag-accepts" locked_tagged arg)
 
-(* + an out-of-range output index rejects on both routes (the walk
+(* + an out-of-range output index rejects on the locked route (the walk
    faults the list builtin; the machine fault is a fail-closed
-   reject). *)
+   reject). The older twin is retired. *)
 let run_oob_agrees ~label ~opt =
+  assert_cli_retired ~label:("older oob twin retired " ^ label) ~opt
+    (twin_cont_src 1);
   let locked =
     compile_cli ~label:("locked oob " ^ label) ~opt (locked_cont_src_tag 1 None)
-  in
-  let twin =
-    compile_cli ~label:("older oob twin " ^ label) ~opt (twin_cont_src 1)
   in
   let range = test_interval ~lower:1001 ~closed:true in
   let arg =
@@ -527,9 +553,7 @@ let run_oob_agrees ~label ~opt =
          (inline (good_datum owner28 1000)))
   in
   assert_verdict "locked-oob/index-1-rejects" Reject
-    (evaluate "locked-oob/index-1-rejects" locked arg);
-  assert_verdict "twin-oob/index-1-rejects" Reject
-    (evaluate "twin-oob/index-1-rejects" twin arg)
+    (evaluate "locked-oob/index-1-rejects" locked arg)
 
 let test_oob_agrees _ = run_oob_agrees ~label:"default" ~opt:""
 
@@ -599,13 +623,13 @@ end.|}
 let suite =
   "ep-output-datum"
   >::: [
-         "continuation gate agrees on both routes" >:: test_cont_agrees;
-         "continuation gate agrees at -O1" >:: test_cont_agrees_o1;
-         "malformed datums reject on both routes" >:: test_shape_agrees;
-         "malformed datums reject at -O1" >:: test_shape_agrees_o1;
-         "Constr tag pinned; declared-tag port agrees" >:: test_tag_gate;
-         "out-of-range output rejects on both routes" >:: test_oob_agrees;
-         "out-of-range output rejects at -O1" >:: test_oob_agrees_o1;
+         "continuation gate holds on locked, twin retired" >:: test_cont_agrees;
+         "continuation gate holds at -O1, twin retired" >:: test_cont_agrees_o1;
+         "malformed datums reject on locked, twin retired" >:: test_shape_agrees;
+         "malformed datums reject at -O1, twin retired" >:: test_shape_agrees_o1;
+         "Constr tag pinned; declared-tag port accepts, twin retired" >:: test_tag_gate;
+         "out-of-range output rejects on locked, twin retired" >:: test_oob_agrees;
+         "out-of-range output rejects at -O1, twin retired" >:: test_oob_agrees_o1;
          "checker refusals (E007/E008/E002 locked)" >:: test_refusals;
        ]
 

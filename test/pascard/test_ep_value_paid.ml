@@ -18,15 +18,16 @@
      minimum) accepts exact/over/split payments and rejects underpaid,
      wrong-credential and empty-output rows (default, -O1).
    + paid_twin_agrees — the older-route twin (the verbatim FC05 claim
-     stem) shows identical verdicts on the whole battery at default
-     and -O1.
+     stem) is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked side keeps the whole battery against
+     the expected table.
    + paid_dedup_agrees — serialized-identical outputs count every
-     output on both routes (lane 97 per-output sums; agreement row).
+     output on the locked route (lane 97 per-output sums).
    + paid_malformed_and_purpose — malformed outputs and non-spending
-     purposes reject on both routes (fail closed).
+     purposes reject on the locked route (fail closed).
    + paid_datum_operands — datum beneficiary/minimum legs (the vault
-     Claim-arm shape) agree with the older-route datum twin on datum
-     contexts (default, -O1).
+     Claim-arm shape) keep the expected table on the locked route; the
+     older-route datum twin is retired (default, -O1).
    + paid_or_terminal — an or-left value leg runs the right branch on
      mismatch (B1): a mismatching value with a satisfied right branch
      accepts (default, -O1).
@@ -34,8 +35,10 @@
      [fail] on a below-minimum verdict (B1; default, -O1).
    − paid_negative_minimum / paid_operand_kinds / paid_arity — located
      checker refusals (E008), no artifact.
-   R paid_exemplar — the enrolled FC05 claim stem rewrite agrees with
-     the verbatim original on the battery (default, -O1). *)
+   R paid_exemplar — the older-route original is retired
+     (PASC-SURFACE-RETIRED, no artifact); the enrolled FC05 claim stem
+     rewrite (locked) keeps the battery against the expected table
+     (default, -O1). *)
 
 open OUnit2
 
@@ -132,6 +135,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_paid_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_paid_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_paid_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for paid cells"
@@ -475,47 +509,33 @@ let test_paid_accepts_exact _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_paid_twin_agrees _ =
-  (* The older-route claim stem shows identical verdicts on the whole
-     battery at default and -O1: each cell below evaluates the same
-     argument on both artifacts and requires agreement, and each side
-     independently matches the expected table. *)
+  (* FAM-1 retirement (lane 88 r9): the older-route claim stem no longer
+     compiles — it fails with located 1:1 PASC-SURFACE-RETIRED and no
+     artifact at default and -O1. The locked side keeps the whole
+     battery against the expected table below; cross-route agreement
+     was proven pre-retirement. *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
+  assert_cli_retired ~label:"twin/default retired" ~opt:""
+    (twin_claim_src owner_hex);
+  assert_cli_retired ~label:"twin/-O1 retired" ~opt:"1"
+    (twin_claim_src owner_hex);
   let locked_default =
     compile_cli ~label:"locked/default" ~opt:"" (locked_claim_src owner_hex)
-  in
-  let twin_default =
-    compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src owner_hex)
   in
   let locked_o1 =
     compile_cli ~label:"locked/-O1" ~opt:"1" (locked_claim_src owner_hex)
   in
-  let twin_o1 =
-    compile_cli ~label:"twin/-O1" ~opt:"1" (twin_claim_src owner_hex)
-  in
   run_battery ~label:"locked/default" locked_default;
-  run_battery ~label:"twin/default" twin_default;
-  run_battery ~label:"locked/-O1" locked_o1;
-  run_battery ~label:"twin/-O1" twin_o1;
-  List.iter
-    (fun (name, outs, _want) ->
-      let arg = arg_of_data (with_outputs outs (base_ctx ())) in
-      let lv = evaluate ("agree/default/" ^ name) locked_default arg in
-      let tv = evaluate ("agree/default/" ^ name) twin_default arg in
-      assert_verdict ("agree/default/" ^ name) lv tv;
-      let lv1 = evaluate ("agree/-O1/" ^ name) locked_o1 arg in
-      let tv1 = evaluate ("agree/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("agree/-O1/" ^ name) lv1 tv1)
-    battery
+  run_battery ~label:"locked/-O1" locked_o1
 
 let test_paid_dedup_agrees _ =
   (* Per-output sums (lane 97 user decision 2026-11-14): serialized-
-     identical outputs count every output on both routes — two identical
-     25-lovelace outputs sum to 50, above the 40 minimum. *)
+     identical outputs count every output — two identical 25-lovelace
+     outputs sum to 50, above the 40 minimum. The older-route twin is
+     retired (pinned in test_paid_twin_agrees). *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
   let locked = compile_cli ~label:"locked/default" ~opt:"" (locked_claim_src owner_hex) in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src owner_hex) in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" (locked_claim_src owner_hex) in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" (twin_claim_src owner_hex) in
   let arg =
     arg_of_data
       (with_outputs [ txout ben28 25; txout ben28 25 ] (base_ctx ()))
@@ -523,38 +543,28 @@ let test_paid_dedup_agrees _ =
   (* Every output counts: 50 above the 40 minimum accepts. *)
   assert_verdict "dedup/locked/default" Accept
     (evaluate "dedup/locked/default" locked arg);
-  assert_verdict "dedup/twin/default" Accept
-    (evaluate "dedup/twin/default" twin arg);
-  let lv = evaluate "dedup/locked/default" locked arg in
-  let tv = evaluate "dedup/twin/default" twin arg in
-  assert_verdict "dedup/agree/default" lv tv;
-  let lv1 = evaluate "dedup/locked/-O1" locked_o1 arg in
-  let tv1 = evaluate "dedup/twin/-O1" twin_o1 arg in
-  assert_verdict "dedup/agree/-O1" lv1 tv1
+  assert_verdict "dedup/locked/-O1" Accept
+    (evaluate "dedup/locked/-O1" locked_o1 arg)
 
 let test_paid_malformed_and_purpose _ =
-  (* Malformed outputs and non-spending purposes reject on both routes:
-     fail closed. *)
+  (* Malformed outputs and non-spending purposes reject on the locked
+     route: fail closed. The older-route twin is retired (pinned in
+     test_paid_twin_agrees). *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
   let locked = compile_cli ~label:"locked/default" ~opt:"" (locked_claim_src owner_hex) in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src owner_hex) in
   let malformed =
     arg_of_data
       (with_outputs [ data_constr 9 []; txout ben28 40 ] (base_ctx ()))
   in
   assert_verdict "malformed/locked" Reject
     (evaluate "malformed/locked" locked malformed);
-  assert_verdict "malformed/twin" Reject
-    (evaluate "malformed/twin" twin malformed);
   let minting =
     arg_of_data
       (with_outputs [ txout ben28 40 ]
          (with_script_info minting_script_info (base_ctx ())))
   in
   assert_verdict "purpose/locked" Reject
-    (evaluate "purpose/locked" locked minting);
-  assert_verdict "purpose/twin" Reject
-    (evaluate "purpose/twin" twin minting)
+    (evaluate "purpose/locked" locked minting)
 
 let with_redeemer redeemer = function
   | U.Constr (tag, [ txinfo; _; script_info ]) ->
@@ -569,12 +579,14 @@ let datum_ctx ?(redeemer = data_constr 0 []) ~ben ~minimum outs =
           (base_ctx ())))
 
 let test_paid_datum_operands _ =
-  (* Datum beneficiary/minimum legs (the vault Claim-arm shape) agree
-     with the older-route datum twin on datum contexts. *)
+  (* Datum beneficiary/minimum legs (the vault Claim-arm shape) keep the
+     expected table on the locked route. The older-route datum twin is
+     retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at default
+     and -O1); cross-route agreement was proven pre-retirement. *)
+  assert_cli_retired ~label:"twin-datum/default retired" ~opt:"" twin_datum_src;
+  assert_cli_retired ~label:"twin-datum/-O1 retired" ~opt:"1" twin_datum_src;
   let locked = compile_cli ~label:"locked-datum/default" ~opt:"" locked_datum_src in
-  let twin = compile_cli ~label:"twin-datum/default" ~opt:"" twin_datum_src in
   let locked_o1 = compile_cli ~label:"locked-datum/-O1" ~opt:"1" locked_datum_src in
-  let twin_o1 = compile_cli ~label:"twin-datum/-O1" ~opt:"1" twin_datum_src in
   let rows =
     [
       ("accept", datum_ctx ~ben:ben28 ~minimum:40 [ txout ben28 40 ], Accept);
@@ -598,18 +610,8 @@ let test_paid_datum_operands _ =
       let arg = arg_of_data ctx in
       assert_verdict ("datum/locked/default/" ^ name) want
         (evaluate ("datum/locked/default/" ^ name) locked arg);
-      assert_verdict ("datum/twin/default/" ^ name) want
-        (evaluate ("datum/twin/default/" ^ name) twin arg);
       assert_verdict ("datum/locked/-O1/" ^ name) want
-        (evaluate ("datum/locked/-O1/" ^ name) locked_o1 arg);
-      assert_verdict ("datum/twin/-O1/" ^ name) want
-        (evaluate ("datum/twin/-O1/" ^ name) twin_o1 arg);
-      let lv = evaluate ("datum/agree/default/" ^ name) locked arg in
-      let tv = evaluate ("datum/agree/default/" ^ name) twin arg in
-      assert_verdict ("datum/agree/default/" ^ name) lv tv;
-      let lv1 = evaluate ("datum/agree/-O1/" ^ name) locked_o1 arg in
-      let tv1 = evaluate ("datum/agree/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("datum/agree/-O1/" ^ name) lv1 tv1)
+        (evaluate ("datum/locked/-O1/" ^ name) locked_o1 arg))
     rows
 
 let test_paid_or_terminal _ =
@@ -710,8 +712,11 @@ let test_paid_arity _ =
     (neg_shell "ValuePaidToAtLeast(ctx.TxInfo, ben)")
 
 let test_paid_exemplar _ =
-  (* The enrolled FC05 claim stem rewrite agrees with the verbatim
-     original on the battery (default, -O1). *)
+  (* FAM-1 retirement (lane 88 r9): the verbatim original (older route)
+     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     The enrolled FC05 claim stem rewrite (locked) keeps the battery
+     against the expected table; cross-route agreement was proven
+     pre-retirement. *)
   assert_bool "enrolled FC05 claim rewrite exists" (Sys.file_exists fc05_claim_path);
   let src = read_file fc05_claim_path in
   assert_bool "rewrite reads the locked value view"
@@ -719,8 +724,10 @@ let test_paid_exemplar _ =
   let uplc = compile_cli ~label:"fc05/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc05/-O1" ~opt:"1" src in
   let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src ben_hex) in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" (twin_claim_src ben_hex) in
+  assert_cli_retired ~label:"verbatim original retired" ~opt:""
+    (twin_claim_src ben_hex);
+  assert_cli_retired ~label:"verbatim original retired at -O1" ~opt:"1"
+    (twin_claim_src ben_hex);
   let at_ben outs =
     let hex_bytes hex =
       let n = String.length hex / 2 in
@@ -736,7 +743,7 @@ let test_paid_exemplar _ =
       (with_signatories [ ben ] (base_ctx ()))
   in
   List.iter
-    (fun (name, _outs, _want) ->
+    (fun (name, _outs, want) ->
       let outs =
         match name with
         | "exact" -> [ 40 ]
@@ -755,12 +762,10 @@ let test_paid_exemplar _ =
                  (with_signatories [ other28 ] (base_ctx ())))
         | _ -> arg_of_data (at_ben outs)
       in
-      let lv = evaluate ("exemplar/default/" ^ name) uplc arg in
-      let tv = evaluate ("exemplar-twin/default/" ^ name) twin arg in
-      assert_verdict ("exemplar/default/" ^ name) lv tv;
-      let lv1 = evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg in
-      let tv1 = evaluate ("exemplar-twin/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("exemplar/-O1/" ^ name) lv1 tv1)
+      assert_verdict ("exemplar/default/" ^ name) want
+        (evaluate ("exemplar/default/" ^ name) uplc arg);
+      assert_verdict ("exemplar/-O1/" ^ name) want
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -769,12 +774,14 @@ let () =
     >::: [
            "paid: exact/over/split accept, rest reject (default, -O1)"
            >:: test_paid_accepts_exact;
-           "paid: older-route twin agrees (default, -O1)"
+           "paid: older-route twin retired, locked battery holds"
            >:: test_paid_twin_agrees;
-           "paid: duplicate outputs agree" >:: test_paid_dedup_agrees;
-           "paid: malformed and purpose reject on both routes"
+           "paid: duplicate outputs count on the locked route"
+           >:: test_paid_dedup_agrees;
+           "paid: malformed and purpose reject on the locked route"
            >:: test_paid_malformed_and_purpose;
-           "paid: datum operands agree" >:: test_paid_datum_operands;
+           "paid: datum operands hold on the locked route, twin retired"
+           >:: test_paid_datum_operands;
            "paid: or-left runs the right branch on mismatch"
            >:: test_paid_or_terminal;
            "paid: not/if over the value leg (B1)"
@@ -782,6 +789,6 @@ let () =
            "paid: negative minimum refused" >:: test_paid_negative_minimum;
            "paid: operand kinds refused" >:: test_paid_operand_kinds;
            "paid: arity refused" >:: test_paid_arity;
-           "paid: FC05 claim exemplar agrees with the original"
+           "paid: FC05 claim rewrite holds, original retired"
            >:: test_paid_exemplar;
          ])

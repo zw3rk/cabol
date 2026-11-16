@@ -23,13 +23,14 @@
      authority-wrong-index, and ignores a foreign policy minting
      alongside (default, -O1).
    + mint_twin_agrees — the older-route twin (the verbatim FC04 port)
-     shows identical verdicts on the whole battery at default and
-     -O1.
+     is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked side keeps the whole battery against
+     the expected table.
    + mint_malformed_and_purpose — a malformed mint Value and a
-     spending ScriptInfo reject on both routes (fail closed).
+     spending ScriptInfo reject on the locked route (fail closed).
    + mint_spending_gate — mint legs under a locked SpendingScript cast
-     compile but reject at runtime (fail closed); the older route
-     refuses the same shape at compile time (PASC-E2330), pinned.
+     compile but reject at runtime (fail closed); the older route's
+     same shape is retired (PASC-SURFACE-RETIRED, pinned).
    + mint_or_terminal — an or-left mint leg runs the right branch on
      mismatch (B1): a mismatching mint with a satisfied right branch
      accepts.
@@ -39,10 +40,12 @@
    + mint_cross_purpose — the purpose gate routes to [fail] under
      connectives, so guarded legs are false in a spending context
      (B1; default, -O1).
-   − mint_refusals — located checker refusals (E008, E2330 on the old
-     route), no artifact.
-   R mint_exemplar — the enrolled FC04 port rewrite agrees with the
-     verbatim original on the battery (default, -O1). *)
+   − mint_refusals — located checker refusals (E008 locked; the old
+     route's E2330 refusal is retired), no artifact.
+   R mint_exemplar — the older-route original is retired
+     (PASC-SURFACE-RETIRED, no artifact); the enrolled FC04 port
+     rewrite (locked) keeps the battery against the expected table
+     (default, -O1). *)
 
 open OUnit2
 
@@ -139,6 +142,37 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
+
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_mint_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_mint_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_mint_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for mint cells"
@@ -437,34 +471,23 @@ let test_mint_accepts_battery _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_mint_twin_agrees _ =
-  (* The older-route FC04 port shows identical verdicts on the whole
-     battery at default and -O1: each cell below evaluates the same
-     argument on both artifacts and requires agreement, and each side
-     independently matches the expected table. *)
+  (* FAM-1 retirement (lane 88 r9): the older-route FC04 port no longer
+     compiles — it fails with located 1:1 PASC-SURFACE-RETIRED and no
+     artifact at default and -O1. The locked side keeps the whole
+     battery against the expected table below; cross-route agreement
+     was proven pre-retirement. *)
+  assert_cli_retired ~label:"twin/default retired" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"twin/-O1 retired" ~opt:"1" twin_mint_src;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
-  let twin_default = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" twin_mint_src in
   run_battery ~label:"locked/default" locked_default;
-  run_battery ~label:"twin/default" twin_default;
-  run_battery ~label:"locked/-O1" locked_o1;
-  run_battery ~label:"twin/-O1" twin_o1;
-  List.iter
-    (fun (name, entries, refs, _want) ->
-      let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
-      let lv = evaluate ("agree/default/" ^ name) locked_default arg in
-      let tv = evaluate ("agree/default/" ^ name) twin_default arg in
-      assert_verdict ("agree/default/" ^ name) lv tv;
-      let lv1 = evaluate ("agree/-O1/" ^ name) locked_o1 arg in
-      let tv1 = evaluate ("agree/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("agree/-O1/" ^ name) lv1 tv1)
-    battery
+  run_battery ~label:"locked/-O1" locked_o1
 
 let test_mint_malformed_and_purpose _ =
-  (* A malformed mint Value and a spending ScriptInfo reject on both
-     routes: fail closed. *)
+  (* A malformed mint Value and a spending ScriptInfo reject on the
+     locked route: fail closed. The older-route twin is retired
+     (pinned in test_mint_twin_agrees). *)
   let locked = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
   let malformed =
     arg_of_data
       (alter_txinfo_field Pv3.TxInfo.mint (data_constr 9 [])
@@ -472,29 +495,26 @@ let test_mint_malformed_and_purpose _ =
   in
   assert_verdict "malformed/locked" Reject
     (evaluate "malformed/locked" locked malformed);
-  assert_verdict "malformed/twin" Reject
-    (evaluate "malformed/twin" twin malformed);
   let spending =
     arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
   in
   assert_verdict "purpose/locked" Reject
-    (evaluate "purpose/locked" locked spending);
-  assert_verdict "purpose/twin" Reject
-    (evaluate "purpose/twin" twin spending)
+    (evaluate "purpose/locked" locked spending)
 
 let test_mint_spending_gate _ =
   (* Mint legs under a locked SpendingScript cast compile but reject
-     at runtime (fail closed); the older route refuses the same shape
-     at compile time (PASC-E2330). The loosening is one-directional:
-     no program the older route accepts changes verdict. *)
+     at runtime (fail closed); the older route's same shape is retired
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact). The loosening was
+     one-directional: no program the older route accepted changes
+     verdict. *)
   let locked = compile_cli ~label:"locked-spending/default" ~opt:"" locked_spending_src in
   let spending =
     arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
   in
   assert_verdict "spending-gate/locked" Reject
     (evaluate "spending-gate/locked" locked spending);
-  assert_cli_refuses ~label:"spending+mint refused on the old route"
-    ~code:"PASC-E2330" old_spending_mint_src
+  assert_cli_retired ~label:"spending+mint retired on the old route"
+    ~opt:"" old_spending_mint_src
 
 let test_mint_or_terminal _ =
   (* An or-left mint leg runs the right branch on mismatch (B1): a
@@ -769,8 +789,11 @@ let test_mint_arity _ =
        (Printf.sprintf "AuthoritySpent(ben, '%s', 0)" txid_hex))
 
 let test_mint_exemplar _ =
-  (* The enrolled FC04 port rewrite agrees with the verbatim original
-     on the battery (default, -O1). *)
+  (* FAM-1 retirement (lane 88 r9): the verbatim original (older route)
+     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     The enrolled FC04 port rewrite (locked) keeps the battery against
+     the expected table; cross-route agreement was proven
+     pre-retirement. *)
   assert_bool "enrolled FC04 port rewrite exists"
     (Sys.file_exists fc04_port_path);
   let src = read_file fc04_port_path in
@@ -779,17 +802,15 @@ let test_mint_exemplar _ =
     && contains src ("AuthoritySpent(ctx.TxInfo, '" ^ txid_hex ^ "', 0)"));
   let uplc = compile_cli ~label:"fc04/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc04/-O1" ~opt:"1" src in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" twin_mint_src in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" twin_mint_src in
+  assert_cli_retired ~label:"verbatim original retired" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"verbatim original retired at -O1" ~opt:"1" twin_mint_src;
   List.iter
-    (fun (name, entries, refs, _want) ->
+    (fun (name, entries, refs, want) ->
       let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
-      let lv = evaluate ("exemplar/default/" ^ name) uplc arg in
-      let tv = evaluate ("exemplar-twin/default/" ^ name) twin arg in
-      assert_verdict ("exemplar/default/" ^ name) lv tv;
-      let lv1 = evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg in
-      let tv1 = evaluate ("exemplar-twin/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("exemplar/-O1/" ^ name) lv1 tv1)
+      assert_verdict ("exemplar/default/" ^ name) want
+        (evaluate ("exemplar/default/" ^ name) uplc arg);
+      assert_verdict ("exemplar/-O1/" ^ name) want
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -798,11 +819,11 @@ let () =
     >::: [
            "mint: battery accepts/rejects (default, -O1)"
            >:: test_mint_accepts_battery;
-           "mint: older-route twin agrees (default, -O1)"
+           "mint: older-route twin retired, locked battery holds"
            >:: test_mint_twin_agrees;
-           "mint: malformed and purpose reject on both routes"
+           "mint: malformed and purpose reject on the locked route"
            >:: test_mint_malformed_and_purpose;
-           "mint: spending gate fail-closed (old refuses E2330)"
+           "mint: spending gate fail-closed (old shape retired)"
            >:: test_mint_spending_gate;
            "mint: or-left runs the right branch on mismatch"
            >:: test_mint_or_terminal;
@@ -814,6 +835,6 @@ let () =
            >:: test_authority_connectives;
            "mint: txid/index kinds refused" >:: test_mint_txid_kinds;
            "mint: arity refused" >:: test_mint_arity;
-           "mint: FC04 port exemplar agrees with the original"
+           "mint: FC04 port rewrite holds, original retired"
            >:: test_mint_exemplar;
          ])
