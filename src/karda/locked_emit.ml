@@ -667,71 +667,100 @@ let validity_checked ~(upper : bool) ~(txinfo : C.var)
     other closure tag, including Constr 2, reads as closed and is not
     rejected. Interval and bound tags are not checked. A non-finite
     extended point takes [infinite]. *)
+let validity_unchecked_shared ~upper : C.var =
+  shared_fix
+    (if upper then "val:u:upper" else "val:u:lower")
+    (fun () ->
+      let o_tx = H.fresh_var "lk_uval_tx" in
+      let o_fin = H.fresh_var "lk_uval_fin" in
+      let o_inf = H.fresh_var "lk_uval_inf" in
+      let bound_idx =
+        if upper then Schema.Interval.upper_bound_idx
+        else Schema.Interval.lower_bound_idx
+      in
+      let open_pair (cell : C.var) (k : C.var -> C.var -> C.term) : C.term =
+        let pair = H.fresh_var "lk_u_pair" in
+        let tag = H.fresh_var "lk_u_tag" in
+        let flds = H.fresh_var "lk_u_flds" in
+        H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
+          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+             (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k tag flds)))
+      in
+      (* The per-use arms ride as lambda arguments, applied at exactly
+         the points the unshared walk evaluated them: [o_fin] takes the
+         adjusted endpoint where the walk jumped to [k_eff]; [o_inf] is
+         a thunk applied to unit where the walk took [infinite]. Both
+         applications beta to the same bodies with the same effect
+         order (the lambda and the unit argument are values). *)
+      let adjust ~(raw : C.var) ~(ctag : C.var) : C.term =
+        let is_open = H.fresh_var "lk_u_open" in
+        let adjusted = H.fresh_var "lk_u_adj" in
+        let opened =
+          H.bind_primop
+            (if upper then C.PSub else C.PAdd)
+            [ C.TVar raw; C.TValue (C.VInt 1) ]
+            adjusted
+            (C.TApp (C.TVar o_fin, [ C.TVar adjusted ]))
+        in
+        H.bind_primop C.PEq [ C.TVar ctag; C.TValue (C.VInt 0) ] is_open
+          (C.TIf
+             ( C.TVar is_open,
+               opened,
+               C.TApp (C.TVar o_fin, [ C.TVar raw ]) ))
+      in
+      let walk =
+        with_tx_field ~txinfo:o_tx ~idx:Schema.TxInfo.valid_range
+          (fun range_d ->
+            let range_flds = H.fresh_var "lk_u_range" in
+            H.unpack_constr_fields range_d range_flds
+              (let bound_d = H.fresh_var "lk_u_bound" in
+               H.access_field_at range_flds bound_idx bound_d
+                 (let bound_flds = H.fresh_var "lk_u_bflds" in
+                  H.unpack_constr_fields bound_d bound_flds
+                    (let ext = H.fresh_var "lk_u_ext" in
+                     H.access_field_at bound_flds
+                       Schema.Interval.Bound.extended_idx ext
+                       (let clos = H.fresh_var "lk_u_clos" in
+                        H.access_field_at bound_flds
+                          Schema.Interval.Bound.closure_idx clos
+                          (open_pair ext (fun etag eflds ->
+                               open_pair clos (fun ctag _cflds ->
+                                   let is_finite = H.fresh_var "lk_u_fin" in
+                                   let raw_d = H.fresh_var "lk_u_rawd" in
+                                   let raw = H.fresh_var "lk_u_raw" in
+                                   let read =
+                                     H.access_field_at eflds
+                                       Schema.Interval.Extended
+                                         .finite_value_idx raw_d
+                                       (H.bind_primop C.PUnIData
+                                          [ C.TVar raw_d ] raw
+                                          (adjust ~raw ~ctag))
+                                   in
+                                   H.bind_primop C.PEq
+                                     [ C.TVar etag;
+                                       C.TValue
+                                         (C.VInt
+                                            Schema.Interval.Extended.finite_tag)
+                                     ]
+                                     is_finite
+                                     (C.TIf
+                                        ( C.TVar is_finite,
+                                          read,
+                                          C.TApp
+                                            ( C.TVar o_inf,
+                                              [ C.TValue C.VUnit ] )))))))))))
+      in
+      lam_nest [ o_tx; o_fin; o_inf ] walk)
+
 let validity_unchecked ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
-  let endpoint = H.fresh_var "lk_u_end" in
-  let k_eff = H.fresh_cont "lk_u_eff" in
-  let bound_idx =
-    if upper then Schema.Interval.upper_bound_idx
-    else Schema.Interval.lower_bound_idx
-  in
-  let open_pair (cell : C.var) (k : C.var -> C.var -> C.term) : C.term =
-    let pair = H.fresh_var "lk_u_pair" in
-    let tag = H.fresh_var "lk_u_tag" in
-    let flds = H.fresh_var "lk_u_flds" in
-    H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
-      (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-         (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k tag flds)))
-  in
-  let adjust ~(raw : C.var) ~(ctag : C.var) : C.term =
-    let is_open = H.fresh_var "lk_u_open" in
-    let adjusted = H.fresh_var "lk_u_adj" in
-    let opened =
-      H.bind_primop
-        (if upper then C.PSub else C.PAdd)
-        [ C.TVar raw; C.TValue (C.VInt 1) ]
-        adjusted
-        (C.TContApp (k_eff, [ C.TVar adjusted ]))
-    in
-    H.bind_primop C.PEq [ C.TVar ctag; C.TValue (C.VInt 0) ] is_open
-      (C.TIf (C.TVar is_open, opened, C.TContApp (k_eff, [ C.TVar raw ])))
-  in
-  let walk =
-    with_tx_field ~txinfo ~idx:Schema.TxInfo.valid_range (fun range_d ->
-        let range_flds = H.fresh_var "lk_u_range" in
-        H.unpack_constr_fields range_d range_flds
-          (let bound_d = H.fresh_var "lk_u_bound" in
-           H.access_field_at range_flds bound_idx bound_d
-             (let bound_flds = H.fresh_var "lk_u_bflds" in
-              H.unpack_constr_fields bound_d bound_flds
-                (let ext = H.fresh_var "lk_u_ext" in
-                 H.access_field_at bound_flds Schema.Interval.Bound.extended_idx
-                   ext
-                   (let clos = H.fresh_var "lk_u_clos" in
-                    H.access_field_at bound_flds
-                      Schema.Interval.Bound.closure_idx clos
-                      (open_pair ext (fun etag eflds ->
-                           open_pair clos (fun ctag _cflds ->
-                               let is_finite = H.fresh_var "lk_u_fin" in
-                               let raw_d = H.fresh_var "lk_u_rawd" in
-                               let raw = H.fresh_var "lk_u_raw" in
-                               let read =
-                                 H.access_field_at eflds
-                                   Schema.Interval.Extended.finite_value_idx
-                                   raw_d
-                                   (H.bind_primop C.PUnIData [ C.TVar raw_d ]
-                                      raw (adjust ~raw ~ctag))
-                               in
-                               H.bind_primop
-                                 C.PEq
-                                 [ C.TVar etag;
-                                   C.TValue
-                                     (C.VInt Schema.Interval.Extended.finite_tag)
-                                 ]
-                                 is_finite
-                                 (C.TIf (C.TVar is_finite, read, infinite ()))))))))))
-  in
-  C.TLetCont (k_eff, [ endpoint ], finite endpoint, walk)
+  let shared = validity_unchecked_shared ~upper in
+  let ep = H.fresh_var "lk_uval_ep" in
+  let u = H.fresh_var "lk_uval_u" in
+  C.TApp
+    ( C.TVar shared,
+      [ C.TVar txinfo; lam_nest [ ep ] (finite ep); lam_nest [ u ] (infinite ()) ]
+    )
 
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
