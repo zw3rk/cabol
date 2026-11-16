@@ -212,14 +212,51 @@ let assert_retired_located ~label src =
              (List.map Cabol_backend.Diagnostic.to_string
                 out.Cabol_backend.Compile.diagnostics)))
 
+let compile_arts ~label src =
+  let out = Cabol_karda.Surface.compile_located ~path:label src in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some a -> a
+  | None ->
+      assert_failure
+        (label ^ ": compile failed: "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+let spending_paid ~output_addrs =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+    ~output_addrs
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
 let test_decoy_paid_fold_does_not_win _ =
-  match legs_of decoy_then_required_paid with
-  | None -> assert_failure "require paid_ok should still recognise the paid fold"
-  | Some legs ->
-      assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
-      (* FAM-1: the selected paid_ok conjunct now refuses through the
-         retired canonical array route. *)
-      assert_retired_located ~label:"decoy-paid-fold" decoy_then_required_paid
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    match legs_of decoy_then_required_paid with
+    | None -> assert_failure "require paid_ok should still recognise the paid fold"
+    | Some legs ->
+        assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
+        (* FAM-1: the selected paid_ok conjunct now refuses through the
+           retired canonical array route. *)
+        assert_retired_located ~label:"decoy-paid-fold" decoy_then_required_paid
+  ) else (
+
+    match legs_of decoy_then_required_paid with
+    | None -> assert_failure "require paid_ok should still recognise the paid fold"
+    | Some legs ->
+        assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
+        let arts =
+          compile_arts ~label:"decoy-paid-fold" decoy_then_required_paid
+        in
+        let eval addrs =
+          Cabol_backend.Eval_reference.evaluate_validator_with_data arts
+            (spending_paid ~output_addrs:addrs)
+        in
+        assert_bool "1 lovelace to the decoy address must not satisfy need=40"
+          (Cabol_backend.Eval_reference.is_failure (eval [ ("ben", 1) ]));
+        assert_bool "40 lovelace to ben satisfies the selected paid_ok conjunct"
+          (Cabol_backend.Eval_reference.is_unit_success (eval [ ("ben", 40) ]))
+  )
+
 
 (** + signer_ok is declared BEFORE paid_ok. A scan that aborts at the first
     non-paid Greater_equal would drop the paid fold; the require names both. *)

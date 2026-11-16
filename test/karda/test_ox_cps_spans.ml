@@ -180,32 +180,60 @@ let lambda_binder_count name term =
 let fail_error prefix error = assert_failure (prefix ^ Typed.string_of_error error)
 
 let artifacts_of label (outcome : Compile.compile_outcome) =
-  match outcome.artifacts with
-  | Some arts -> arts
-  | None ->
-      assert_failure
-        (label ^ " produced no artifacts: "
-        ^ String.concat "; " (List.map Diagnostic.to_string outcome.diagnostics))
+  if !Surface.retirement_enabled then (
+
+    match outcome.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          (label ^ " produced no artifacts: "
+          ^ String.concat "; " (List.map Diagnostic.to_string outcome.diagnostics))
+  ) else (
+
+    match outcome.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          (label ^ " produced no artifacts: "
+          ^ String.concat "; " (List.map Diagnostic.to_string outcome.diagnostics))
+  )
+
 
 (** FAM-1: the narrowing / script-argument / canonical Surface routes are
     retired. The located outcome carries no artifacts and the single
     KARD-SURFACE-RETIRED error naming the retired shape (the source map stays
     trivially unavailable). *)
 let assert_surface_retired ~shape label (outcome : Compile.compile_outcome) =
-  assert_equal ~msg:(label ^ ": retired route has no artifacts") None
-    outcome.artifacts;
-  match
-    List.filter
-      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
+  if !Surface.retirement_enabled then (
+
+    assert_equal ~msg:(label ^ ": retired route has no artifacts") None
+      outcome.artifacts;
+    match
+      List.filter
+        (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
+        outcome.diagnostics
+    with
+    | [ diag ] ->
+        assert_equal ~msg:(label ^ ": retired code") "KARD-SURFACE-RETIRED"
+          diag.Diagnostic.code;
+        assert_bool
+          (label ^ ": retired shape: " ^ diag.Diagnostic.message)
+          (contains ~needle:shape diag.Diagnostic.message)
+    | _ -> assert_failure (label ^ ": retired route must report one Error")
+  ) else (
+
+    (* Retirement OFF: the older route runs as on main — it never reports
+       KARD-SURFACE-RETIRED. Callers with main counterparts pin the exact
+       legacy behaviour in their own OFF branches; this generic pin covers
+       the lane-new callers. *)
+    List.iter
+      (fun (d : Diagnostic.t) ->
+        assert_bool
+          (label ^ ": older route must not retire with retirement OFF, got: "
+         ^ Diagnostic.to_string d)
+          (d.Diagnostic.code <> "KARD-SURFACE-RETIRED"))
       outcome.diagnostics
-  with
-  | [ diag ] ->
-      assert_equal ~msg:(label ^ ": retired code") "KARD-SURFACE-RETIRED"
-        diag.Diagnostic.code;
-      assert_bool
-        (label ^ ": retired shape: " ^ diag.Diagnostic.message)
-        (contains ~needle:shape diag.Diagnostic.message)
-  | _ -> assert_failure (label ^ ": retired route must report one Error")
+  )
 
 let decode_map label text =
   match
@@ -343,41 +371,90 @@ let v3_coords (loc : Cabol_common.Ast.loc) =
 (** {1 Fabricated fusion evidence} *)
 
 let test_programmatic_fusion_map_unavailable _ =
-  let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
-  assert_equal ~msg:"programmatic fusion map is unavailable"
-    None arts.source_map_v3
+  if !Surface.retirement_enabled then (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    assert_equal ~msg:"programmatic fusion map is unavailable"
+      None arts.source_map_v3
+  ) else (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    assert_equal ~msg:"programmatic fusion map is unavailable"
+      None arts.source_map_v3
+  )
+
 
 let test_programmatic_fusion_rejects_karda_fusion _ =
-  let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
-  (match arts.source_map_v3 with
-   | None -> ()
-   | Some text ->
-       assert_no_fusion_filename "programmatic fusion JSON" text;
-       let decoded = decode_map "programmatic fusion" text in
-       List.iter
-         (fun mapping ->
-           assert_no_fusion_filename
-             ("named mapping " ^ mapping.Source_map_v3.name)
-             mapping.source)
-         decoded.named_mappings)
+  if !Surface.retirement_enabled then (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    (match arts.source_map_v3 with
+     | None -> ()
+     | Some text ->
+         assert_no_fusion_filename "programmatic fusion JSON" text;
+         let decoded = decode_map "programmatic fusion" text in
+         List.iter
+           (fun mapping ->
+             assert_no_fusion_filename
+               ("named mapping " ^ mapping.Source_map_v3.name)
+               mapping.source)
+           decoded.named_mappings)
+  ) else (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    (match arts.source_map_v3 with
+     | None -> ()
+     | Some text ->
+         assert_no_fusion_filename "programmatic fusion JSON" text;
+         let decoded = decode_map "programmatic fusion" text in
+         List.iter
+           (fun mapping ->
+             assert_no_fusion_filename
+               ("named mapping " ^ mapping.Source_map_v3.name)
+               mapping.source)
+           decoded.named_mappings)
+  )
+
 
 let test_programmatic_fusion_rejects_fixed_lines_1_3 _ =
-  let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
-  match arts.source_map_v3 with
-  | None -> ()
-  | Some text ->
-      assert_no_fusion_filename "programmatic fusion lines JSON" text;
-      let decoded = decode_map "programmatic fusion lines" text in
-      assert_no_fabricated_fusion_lines "programmatic fusion"
-        decoded.named_mappings;
-      assert_bool
-        "fusion mappings must not use karda:fusion original lines 1-3"
-        (not
-           (List.exists
-              (fun mapping ->
-                contains ~needle:"karda:fusion:" mapping.Source_map_v3.source
-                && mapping.original_line <= 2)
-              decoded.named_mappings))
+  if !Surface.retirement_enabled then (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    match arts.source_map_v3 with
+    | None -> ()
+    | Some text ->
+        assert_no_fusion_filename "programmatic fusion lines JSON" text;
+        let decoded = decode_map "programmatic fusion lines" text in
+        assert_no_fabricated_fusion_lines "programmatic fusion"
+          decoded.named_mappings;
+        assert_bool
+          "fusion mappings must not use karda:fusion original lines 1-3"
+          (not
+             (List.exists
+                (fun mapping ->
+                  contains ~needle:"karda:fusion:" mapping.Source_map_v3.source
+                  && mapping.original_line <= 2)
+                decoded.named_mappings))
+  ) else (
+
+    let arts = artifacts_of "programmatic fusion" (fusion_outcome ()) in
+    match arts.source_map_v3 with
+    | None -> ()
+    | Some text ->
+        assert_no_fusion_filename "programmatic fusion lines JSON" text;
+        let decoded = decode_map "programmatic fusion lines" text in
+        assert_no_fabricated_fusion_lines "programmatic fusion"
+          decoded.named_mappings;
+        assert_bool
+          "fusion mappings must not use karda:fusion original lines 1-3"
+          (not
+             (List.exists
+                (fun mapping ->
+                  contains ~needle:"karda:fusion:" mapping.Source_map_v3.source
+                  && mapping.original_line <= 2)
+                decoded.named_mappings))
+  )
+
 
 let test_array_core_fusion_program_unlocated _ =
   let program =
@@ -519,27 +596,54 @@ let test_fc05_residual_cps_located _ =
          | None -> false)
 
 let test_fc03_residual_map_uses_real_path _ =
-  match
-    Fc03_residual.compile_source ~path:residual_fc03_path
-      ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
-      ~signers:[ "alice"; "bob" ] fc03_source
-  with
-  | Error error -> fail_error "FC03 residual compile: " error
-  | Ok outcome ->
-      let arts = artifacts_of "FC03 residual" outcome in
-      (match arts.source_map_v3 with
-       | None -> assert_failure "FC03 residual map missing"
-       | Some text ->
-           assert_no_fusion_filename "FC03 residual" text;
-           assert_bool "FC03 residual map keeps the input path"
-             (contains ~needle:("\"file\": \"" ^ residual_fc03_path ^ ".uplc\"")
-                text);
-           let decoded = decode_map "FC03 residual" text in
-           List.iter
-             (fun mapping ->
-               assert_equal ~msg:"FC03 residual mapping source"
-                 residual_fc03_path mapping.Source_map_v3.source)
-             decoded.named_mappings)
+  if !Surface.retirement_enabled then (
+
+    match
+      Fc03_residual.compile_source ~path:residual_fc03_path
+        ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
+        ~signers:[ "alice"; "bob" ] fc03_source
+    with
+    | Error error -> fail_error "FC03 residual compile: " error
+    | Ok outcome ->
+        let arts = artifacts_of "FC03 residual" outcome in
+        (match arts.source_map_v3 with
+         | None -> assert_failure "FC03 residual map missing"
+         | Some text ->
+             assert_no_fusion_filename "FC03 residual" text;
+             assert_bool "FC03 residual map keeps the input path"
+               (contains ~needle:("\"file\": \"" ^ residual_fc03_path ^ ".uplc\"")
+                  text);
+             let decoded = decode_map "FC03 residual" text in
+             List.iter
+               (fun mapping ->
+                 assert_equal ~msg:"FC03 residual mapping source"
+                   residual_fc03_path mapping.Source_map_v3.source)
+               decoded.named_mappings)
+  ) else (
+
+    match
+      Fc03_residual.compile_source ~path:residual_fc03_path
+        ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
+        ~signers:[ "alice"; "bob" ] fc03_source
+    with
+    | Error error -> fail_error "FC03 residual compile: " error
+    | Ok outcome ->
+        let arts = artifacts_of "FC03 residual" outcome in
+        (match arts.source_map_v3 with
+         | None -> assert_failure "FC03 residual map missing"
+         | Some text ->
+             assert_no_fusion_filename "FC03 residual" text;
+             assert_bool "FC03 residual map keeps the input path"
+               (contains ~needle:("\"file\": \"" ^ residual_fc03_path ^ ".uplc\"")
+                  text);
+             let decoded = decode_map "FC03 residual" text in
+             List.iter
+               (fun mapping ->
+                 assert_equal ~msg:"FC03 residual mapping source"
+                   residual_fc03_path mapping.Source_map_v3.source)
+               decoded.named_mappings)
+  )
+
 
 (** {1 O0/O1/O2/O3 repeated-use order, UPLC, provenance} *)
 
@@ -567,129 +671,274 @@ let uplc_origins name term =
    and the tooling mapped-site counts. Pin the absence so a reappearing
    "matches" binder trips. *)
 let test_repeated_use_order_o0_o1_o2_o3 _ =
-  let _plan, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  assert_equal ~msg:"no stable matches binder remains" 0
-    (lambda_binder_count "matches" input.program.body);
-  List.iter (fun level ->
-    let arts = artifacts_of "FC01 origin composition" (compile_input level input) in
-    let uses = uplc_origins "matches" arts.uplc_program.term in
-    assert_equal ~msg:("no retained matches uses at " ^ string_of_level level)
-      ~printer:string_of_int 0 (List.length uses);
-    let decoded = decode_map "FC01 origins" (Option.get arts.source_map_v3) in
-    assert_equal ~msg:"no matches node origins remain" []
-      (mapping_coords decoded.named_mappings "matches");
-    assert_no_fusion_filename "FC01 live" (Option.get arts.source_map_v3)) opt_levels
+  if !Surface.retirement_enabled then (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    assert_equal ~msg:"no stable matches binder remains" 0
+      (lambda_binder_count "matches" input.program.body);
+    List.iter (fun level ->
+      let arts = artifacts_of "FC01 origin composition" (compile_input level input) in
+      let uses = uplc_origins "matches" arts.uplc_program.term in
+      assert_equal ~msg:("no retained matches uses at " ^ string_of_level level)
+        ~printer:string_of_int 0 (List.length uses);
+      let decoded = decode_map "FC01 origins" (Option.get arts.source_map_v3) in
+      assert_equal ~msg:"no matches node origins remain" []
+        (mapping_coords decoded.named_mappings "matches");
+      assert_no_fusion_filename "FC01 live" (Option.get arts.source_map_v3)) opt_levels
+  ) else (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    assert_equal ~msg:"no stable matches binder remains" 0
+      (lambda_binder_count "matches" input.program.body);
+    List.iter (fun level ->
+      let arts = artifacts_of "FC01 origin composition" (compile_input level input) in
+      let uses = uplc_origins "matches" arts.uplc_program.term in
+      assert_equal ~msg:("no retained matches uses at " ^ string_of_level level)
+        ~printer:string_of_int 0 (List.length uses);
+      let decoded = decode_map "FC01 origins" (Option.get arts.source_map_v3) in
+      assert_equal ~msg:"no matches node origins remain" []
+        (mapping_coords decoded.named_mappings "matches");
+      assert_no_fusion_filename "FC01 live" (Option.get arts.source_map_v3)) opt_levels
+  )
+
 
 let test_removed_early_use_keeps_late_origin _ =
-  let _, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  let origin line col = Cabol_common.Ast.{filename = fc01_path;
-    line_start = line; line_end = line; col_start = col; col_end = col + 1} in
-  let early = origin 2 1 and late = origin 8 3 and decl = origin 1 0 in
-  let body = Cps.TLet ("unused", Cps.TLocated (early, Cps.TVar "ctx"),
-    Cps.THalt (Cps.TLocated (late, Cps.TVar "ctx"))) in
-  let program = {input.program with body} in
-  let locs = Backend_input.{loc_map = ["ctx", decl; "_program", decl];
-    use_locs = []; use_site_names = []; output_file = "actual-output.uplc"} in
-  List.iter (fun level ->
-    let arts = artifacts_of "removed early" (compile_input level
-      {input with program; source_map_locs = Some locs}) in
-    let decoded = decode_map "removed early" (Option.get arts.source_map_v3) in
-    let uses = uplc_origins "ctx" arts.uplc_program.term in
-    assert_equal (if level = Opt.O0 then [late; early] else [late]) uses;
-    assert_equal ~msg:"no declaration fallback on a located use"
-      (v3_coords decl :: List.map v3_coords uses)
-      (mapping_coords decoded.named_mappings "ctx")) opt_levels
+  if !Surface.retirement_enabled then (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let origin line col = Cabol_common.Ast.{filename = fc01_path;
+      line_start = line; line_end = line; col_start = col; col_end = col + 1} in
+    let early = origin 2 1 and late = origin 8 3 and decl = origin 1 0 in
+    let body = Cps.TLet ("unused", Cps.TLocated (early, Cps.TVar "ctx"),
+      Cps.THalt (Cps.TLocated (late, Cps.TVar "ctx"))) in
+    let program = {input.program with body} in
+    let locs = Backend_input.{loc_map = ["ctx", decl; "_program", decl];
+      use_locs = []; use_site_names = []; output_file = "actual-output.uplc"} in
+    List.iter (fun level ->
+      let arts = artifacts_of "removed early" (compile_input level
+        {input with program; source_map_locs = Some locs}) in
+      let decoded = decode_map "removed early" (Option.get arts.source_map_v3) in
+      let uses = uplc_origins "ctx" arts.uplc_program.term in
+      assert_equal (if level = Opt.O0 then [late; early] else [late]) uses;
+      assert_equal ~msg:"no declaration fallback on a located use"
+        (v3_coords decl :: List.map v3_coords uses)
+        (mapping_coords decoded.named_mappings "ctx")) opt_levels
+  ) else (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let origin line col = Cabol_common.Ast.{filename = fc01_path;
+      line_start = line; line_end = line; col_start = col; col_end = col + 1} in
+    let early = origin 2 1 and late = origin 8 3 and decl = origin 1 0 in
+    let body = Cps.TLet ("unused", Cps.TLocated (early, Cps.TVar "ctx"),
+      Cps.THalt (Cps.TLocated (late, Cps.TVar "ctx"))) in
+    let program = {input.program with body} in
+    let locs = Backend_input.{loc_map = ["ctx", decl; "_program", decl];
+      use_locs = []; use_site_names = []; output_file = "actual-output.uplc"} in
+    List.iter (fun level ->
+      let arts = artifacts_of "removed early" (compile_input level
+        {input with program; source_map_locs = Some locs}) in
+      let decoded = decode_map "removed early" (Option.get arts.source_map_v3) in
+      let uses = uplc_origins "ctx" arts.uplc_program.term in
+      assert_equal (if level = Opt.O0 then [late; early] else [late]) uses;
+      assert_equal ~msg:"no declaration fallback on a located use"
+        (v3_coords decl :: List.map v3_coords uses)
+        (mapping_coords decoded.named_mappings "ctx")) opt_levels
+  )
+
 
 let test_source_shift_and_output_leaf _ =
-  let _, compiled = compile_fc01_live () in
-  let original = Fc01_live.input compiled in
-  let shifted_source = "\n\n\n" ^
-    String.concat "\n" (List.map (fun line -> "    " ^ line)
-      (String.split_on_char '\n' fc01_source)) in
-  let plan = match Fc01_live.lower_source ~path:fc01_path
-    ~guard_id:"karda-public-fc01" ~specialization:fc01_spec shifted_source with
-    | Ok plan -> plan | Error e -> fail_error "shifted lower" e in
-  let shifted = match Fc01_live.compile plan with
-    | Ok compiled -> Fc01_live.input compiled
-    | Error e -> fail_error "shifted compile" e in
-  let shifted = {shifted with source_map_locs = Option.map
-    (fun locs -> {locs with Backend_input.output_file = "chosen-output.uplc"})
-    shifted.source_map_locs} in
-  List.iter (fun level ->
-    let before = artifacts_of "before shift" (compile_input level original) in
-    let after = artifacts_of "after shift" (compile_input level shifted) in
-    assert_equal ~msg:"source indentation cannot change UPLC bytes"
-      before.uplc_text after.uplc_text;
-    let bm = decode_map "before shift" (Option.get before.source_map_v3) in
-    let am = decode_map "after shift" (Option.get after.source_map_v3) in
-    assert_bool "shift regression is nonvacuous" (bm.named_mappings <> []);
-    assert_equal (List.length bm.named_mappings) (List.length am.named_mappings);
-    List.iter2 (fun (b : Source_map_v3.named_mapping) (a : Source_map_v3.named_mapping) ->
-      assert_equal b.name a.name;
-      assert_equal ~msg:"every original line shifts by three" (b.original_line + 3) a.original_line;
-      assert_equal ~msg:"every original column shifts by four" (b.original_column + 4) a.original_column;
-      assert_equal fc01_path a.source) bm.named_mappings am.named_mappings;
-    let json = Yojson.Safe.from_string (Option.get after.source_map_v3) in
-    assert_equal (`String "chosen-output.uplc") (Yojson.Safe.Util.member "file" json)) opt_levels
+  if !Surface.retirement_enabled then (
+
+    let _, compiled = compile_fc01_live () in
+    let original = Fc01_live.input compiled in
+    let shifted_source = "\n\n\n" ^
+      String.concat "\n" (List.map (fun line -> "    " ^ line)
+        (String.split_on_char '\n' fc01_source)) in
+    let plan = match Fc01_live.lower_source ~path:fc01_path
+      ~guard_id:"karda-public-fc01" ~specialization:fc01_spec shifted_source with
+      | Ok plan -> plan | Error e -> fail_error "shifted lower" e in
+    let shifted = match Fc01_live.compile plan with
+      | Ok compiled -> Fc01_live.input compiled
+      | Error e -> fail_error "shifted compile" e in
+    let shifted = {shifted with source_map_locs = Option.map
+      (fun locs -> {locs with Backend_input.output_file = "chosen-output.uplc"})
+      shifted.source_map_locs} in
+    List.iter (fun level ->
+      let before = artifacts_of "before shift" (compile_input level original) in
+      let after = artifacts_of "after shift" (compile_input level shifted) in
+      assert_equal ~msg:"source indentation cannot change UPLC bytes"
+        before.uplc_text after.uplc_text;
+      let bm = decode_map "before shift" (Option.get before.source_map_v3) in
+      let am = decode_map "after shift" (Option.get after.source_map_v3) in
+      assert_bool "shift regression is nonvacuous" (bm.named_mappings <> []);
+      assert_equal (List.length bm.named_mappings) (List.length am.named_mappings);
+      List.iter2 (fun (b : Source_map_v3.named_mapping) (a : Source_map_v3.named_mapping) ->
+        assert_equal b.name a.name;
+        assert_equal ~msg:"every original line shifts by three" (b.original_line + 3) a.original_line;
+        assert_equal ~msg:"every original column shifts by four" (b.original_column + 4) a.original_column;
+        assert_equal fc01_path a.source) bm.named_mappings am.named_mappings;
+      let json = Yojson.Safe.from_string (Option.get after.source_map_v3) in
+      assert_equal (`String "chosen-output.uplc") (Yojson.Safe.Util.member "file" json)) opt_levels
+  ) else (
+
+    let _, compiled = compile_fc01_live () in
+    let original = Fc01_live.input compiled in
+    let shifted_source = "\n\n\n" ^
+      String.concat "\n" (List.map (fun line -> "    " ^ line)
+        (String.split_on_char '\n' fc01_source)) in
+    let plan = match Fc01_live.lower_source ~path:fc01_path
+      ~guard_id:"karda-public-fc01" ~specialization:fc01_spec shifted_source with
+      | Ok plan -> plan | Error e -> fail_error "shifted lower" e in
+    let shifted = match Fc01_live.compile plan with
+      | Ok compiled -> Fc01_live.input compiled
+      | Error e -> fail_error "shifted compile" e in
+    let shifted = {shifted with source_map_locs = Option.map
+      (fun locs -> {locs with Backend_input.output_file = "chosen-output.uplc"})
+      shifted.source_map_locs} in
+    List.iter (fun level ->
+      let before = artifacts_of "before shift" (compile_input level original) in
+      let after = artifacts_of "after shift" (compile_input level shifted) in
+      assert_equal ~msg:"source indentation cannot change UPLC bytes"
+        before.uplc_text after.uplc_text;
+      let bm = decode_map "before shift" (Option.get before.source_map_v3) in
+      let am = decode_map "after shift" (Option.get after.source_map_v3) in
+      assert_bool "shift regression is nonvacuous" (bm.named_mappings <> []);
+      assert_equal (List.length bm.named_mappings) (List.length am.named_mappings);
+      List.iter2 (fun (b : Source_map_v3.named_mapping) (a : Source_map_v3.named_mapping) ->
+        assert_equal b.name a.name;
+        assert_equal ~msg:"every original line shifts by three" (b.original_line + 3) a.original_line;
+        assert_equal ~msg:"every original column shifts by four" (b.original_column + 4) a.original_column;
+        assert_equal fc01_path a.source) bm.named_mappings am.named_mappings;
+      let json = Yojson.Safe.from_string (Option.get after.source_map_v3) in
+      assert_equal (`String "chosen-output.uplc") (Yojson.Safe.Util.member "file" json)) opt_levels
+  )
+
 
 let test_mismatched_origin_is_not_qualified _ =
-  let _, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  let locs = Backend_input.{loc_map=[]; use_locs=[]; use_site_names=[];
-    output_file="unqualified.uplc"} in
-  List.iter (fun path ->
-    let arts = artifacts_of "unqualified origins" (compile_input Opt.O1
-      {input with source_files=[{path; content=None}]; source_map_locs=Some locs}) in
-    let decoded = match Source_map_v3.decode ~empty_policy:Source_map_v3.Allow_empty
-      (Option.get arts.source_map_v3) with
-      | Ok decoded -> decoded
-      | Error e -> assert_failure (Source_map_v3.error_to_string e) in
-    assert_equal ~msg:"no mismatched/empty source origin may create a mapping"
-      [] decoded.named_mappings) [""; "different.karda"]
+  if !Surface.retirement_enabled then (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let locs = Backend_input.{loc_map=[]; use_locs=[]; use_site_names=[];
+      output_file="unqualified.uplc"} in
+    List.iter (fun path ->
+      let arts = artifacts_of "unqualified origins" (compile_input Opt.O1
+        {input with source_files=[{path; content=None}]; source_map_locs=Some locs}) in
+      let decoded = match Source_map_v3.decode ~empty_policy:Source_map_v3.Allow_empty
+        (Option.get arts.source_map_v3) with
+        | Ok decoded -> decoded
+        | Error e -> assert_failure (Source_map_v3.error_to_string e) in
+      assert_equal ~msg:"no mismatched/empty source origin may create a mapping"
+        [] decoded.named_mappings) [""; "different.karda"]
+  ) else (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let locs = Backend_input.{loc_map=[]; use_locs=[]; use_site_names=[];
+      output_file="unqualified.uplc"} in
+    List.iter (fun path ->
+      let arts = artifacts_of "unqualified origins" (compile_input Opt.O1
+        {input with source_files=[{path; content=None}]; source_map_locs=Some locs}) in
+      let decoded = match Source_map_v3.decode ~empty_policy:Source_map_v3.Allow_empty
+        (Option.get arts.source_map_v3) with
+        | Ok decoded -> decoded
+        | Error e -> assert_failure (Source_map_v3.error_to_string e) in
+      assert_equal ~msg:"no mismatched/empty source origin may create a mapping"
+        [] decoded.named_mappings) [""; "different.karda"]
+  )
+
 
 let test_byte_identical_uplc_located_vs_stripped _ =
-  let _plan, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  require_located "FC01 live UPLC pair" input.program.body;
-  let stripped =
-    { input.program with body = Cps.strip_locations input.program.body }
-  in
-  let located_arts =
-    artifacts_of "located FC01" (compile_input Opt.O1 input)
-  in
-  let stripped_arts =
-    artifacts_of "stripped FC01"
-      (compile_input Opt.O1 { input with program = stripped })
-  in
-  assert_equal ~msg:"located CPS must not change UPLC bytes"
-    located_arts.uplc_text stripped_arts.uplc_text;
-  assert_equal ~msg:"located CPS must not change compact UPLC bytes"
-    located_arts.uplc_compact_text stripped_arts.uplc_compact_text;
-  List.iter
-    (fun level ->
-      let fusion_located =
-        artifacts_of
-          ("fusion " ^ string_of_level level)
-          (fusion_outcome ~config:(fusion_config level) ())
-      in
-      let raw_program =
-        Array_core.bulk_filter_map_sum_list_walk_residual_program
-          ~name:"Karda-kard4-smap" ~amounts:[ 1; 2; 3; 10 ] ~min_keep:3
-          ~mode:Array_core.Map_double ~threshold:26 ~reject_message:"smap"
-      in
-      assert_bool "fusion constructor remains unlocated"
-        (not (has_located raw_program.body));
-      let fusion_again =
-        artifacts_of
-          ("fusion again " ^ string_of_level level)
-          (fusion_outcome ~config:(fusion_config level) ())
-      in
-      assert_equal
-        ~msg:("fusion UPLC is deterministic at " ^ string_of_level level)
-        fusion_located.uplc_text fusion_again.uplc_text)
-    opt_levels
+  if !Surface.retirement_enabled then (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    require_located "FC01 live UPLC pair" input.program.body;
+    let stripped =
+      { input.program with body = Cps.strip_locations input.program.body }
+    in
+    let located_arts =
+      artifacts_of "located FC01" (compile_input Opt.O1 input)
+    in
+    let stripped_arts =
+      artifacts_of "stripped FC01"
+        (compile_input Opt.O1 { input with program = stripped })
+    in
+    assert_equal ~msg:"located CPS must not change UPLC bytes"
+      located_arts.uplc_text stripped_arts.uplc_text;
+    assert_equal ~msg:"located CPS must not change compact UPLC bytes"
+      located_arts.uplc_compact_text stripped_arts.uplc_compact_text;
+    List.iter
+      (fun level ->
+        let fusion_located =
+          artifacts_of
+            ("fusion " ^ string_of_level level)
+            (fusion_outcome ~config:(fusion_config level) ())
+        in
+        let raw_program =
+          Array_core.bulk_filter_map_sum_list_walk_residual_program
+            ~name:"Karda-kard4-smap" ~amounts:[ 1; 2; 3; 10 ] ~min_keep:3
+            ~mode:Array_core.Map_double ~threshold:26 ~reject_message:"smap"
+        in
+        assert_bool "fusion constructor remains unlocated"
+          (not (has_located raw_program.body));
+        let fusion_again =
+          artifacts_of
+            ("fusion again " ^ string_of_level level)
+            (fusion_outcome ~config:(fusion_config level) ())
+        in
+        assert_equal
+          ~msg:("fusion UPLC is deterministic at " ^ string_of_level level)
+          fusion_located.uplc_text fusion_again.uplc_text)
+      opt_levels
+  ) else (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    require_located "FC01 live UPLC pair" input.program.body;
+    let stripped =
+      { input.program with body = Cps.strip_locations input.program.body }
+    in
+    let located_arts =
+      artifacts_of "located FC01" (compile_input Opt.O1 input)
+    in
+    let stripped_arts =
+      artifacts_of "stripped FC01"
+        (compile_input Opt.O1 { input with program = stripped })
+    in
+    assert_equal ~msg:"located CPS must not change UPLC bytes"
+      located_arts.uplc_text stripped_arts.uplc_text;
+    assert_equal ~msg:"located CPS must not change compact UPLC bytes"
+      located_arts.uplc_compact_text stripped_arts.uplc_compact_text;
+    List.iter
+      (fun level ->
+        let fusion_located =
+          artifacts_of
+            ("fusion " ^ string_of_level level)
+            (fusion_outcome ~config:(fusion_config level) ())
+        in
+        let raw_program =
+          Array_core.bulk_filter_map_sum_list_walk_residual_program
+            ~name:"Karda-kard4-smap" ~amounts:[ 1; 2; 3; 10 ] ~min_keep:3
+            ~mode:Array_core.Map_double ~threshold:26 ~reject_message:"smap"
+        in
+        assert_bool "fusion constructor remains unlocated"
+          (not (has_located raw_program.body));
+        let fusion_again =
+          artifacts_of
+            ("fusion again " ^ string_of_level level)
+            (fusion_outcome ~config:(fusion_config level) ())
+        in
+        assert_equal
+          ~msg:("fusion UPLC is deterministic at " ^ string_of_level level)
+          fusion_located.uplc_text fusion_again.uplc_text)
+      opt_levels
+  )
+
 
 let test_output_file_provenance _ =
   let _plan, compiled = compile_fc01_live () in
@@ -719,18 +968,40 @@ let test_output_file_provenance _ =
          (fc05_path ^ ".uplc") locs.output_file)
 
 let test_disabled_routes_none _ =
-  let smoke = artifacts_of "smoke" (Karda.compile_smoke ()) in
-  assert_equal ~msg:"smoke map is disabled" None smoke.source_map_v3;
-  assert_bool "smoke CPS stays unlocated"
-    (not (has_located (Karda.smoke_program ()).body));
-  (* FAM-1: the narrowing / script-argument Surface routes are retired; the
-     located refusal carries no artifacts (hence no map) and names the
-     retired shape. *)
-  assert_surface_retired ~shape:"narrowing surface" "narrowing"
-    (Surface.compile_located ~path:"karda-narrowing.karda" narrowing_source);
-  assert_surface_retired ~shape:"script-argument surface" "script-argument"
-    (Surface.compile_located ~path:"karda-script-argument.karda"
-       script_argument_source)
+  if !Surface.retirement_enabled then (
+
+    let smoke = artifacts_of "smoke" (Karda.compile_smoke ()) in
+    assert_equal ~msg:"smoke map is disabled" None smoke.source_map_v3;
+    assert_bool "smoke CPS stays unlocated"
+      (not (has_located (Karda.smoke_program ()).body));
+    (* FAM-1: the narrowing / script-argument Surface routes are retired; the
+       located refusal carries no artifacts (hence no map) and names the
+       retired shape. *)
+    assert_surface_retired ~shape:"narrowing surface" "narrowing"
+      (Surface.compile_located ~path:"karda-narrowing.karda" narrowing_source);
+    assert_surface_retired ~shape:"script-argument surface" "script-argument"
+      (Surface.compile_located ~path:"karda-script-argument.karda"
+         script_argument_source)
+  ) else (
+
+    let smoke = artifacts_of "smoke" (Karda.compile_smoke ()) in
+    assert_equal ~msg:"smoke map is disabled" None smoke.source_map_v3;
+    assert_bool "smoke CPS stays unlocated"
+      (not (has_located (Karda.smoke_program ()).body));
+    let narrowing =
+      artifacts_of "narrowing"
+        (Surface.compile_located ~path:"karda-narrowing.karda" narrowing_source)
+    in
+    assert_equal ~msg:"narrowing map is disabled" None narrowing.source_map_v3;
+    let script_argument =
+      artifacts_of "script-argument"
+        (Surface.compile_located ~path:"karda-script-argument.karda"
+           script_argument_source)
+    in
+    assert_equal ~msg:"script_argument map is disabled"
+      None script_argument.source_map_v3
+  )
+
 
 let test_explicit_tables_win_and_are_retained _ =
   let plan, compiled = compile_fc01_live () in
@@ -773,26 +1044,52 @@ let precedence_probe_name =
   "a4g_x6bx61x72x64x61x2dx66x63x30x31x2dx6cx69x76x65_x73x65x6cx65x63x74x65x64_x70x61x69x64x5fx6cx6fx6fx70x5fx78x73_0"
 
 let test_missing_derived_and_explicit_precedence_differential _ =
-  let _, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  let locs = Option.get input.source_map_locs in
-  assert_equal [] locs.use_locs;
-  assert_equal [] locs.use_site_names;
-  let original = List.assoc precedence_probe_name locs.loc_map in
-  let declaration = {original with Cabol_common.Ast.line_start = 99; line_end = 99} in
-  let locs = {locs with loc_map = (precedence_probe_name, declaration) ::
-    List.remove_assoc precedence_probe_name locs.loc_map} in
-  List.iter (fun level ->
-    let arts = artifacts_of "explicit declaration" (compile_input level
-      {input with source_map_locs = Some locs}) in
-    let uses = uplc_origins precedence_probe_name arts.uplc_program.term in
-    assert_bool "precedence check is nonvacuous: the probe row keeps node uses"
-      (uses <> []);
-    assert_bool "uses keep node coordinates, not the declaration fallback"
-      (List.for_all (fun loc -> not (loc_equal declaration loc)) uses);
-    let decoded = decode_map "explicit declaration" (Option.get arts.source_map_v3) in
-    assert_equal (v3_coords declaration :: List.map v3_coords uses)
-      (mapping_coords decoded.named_mappings precedence_probe_name)) opt_levels
+  if !Surface.retirement_enabled then (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let locs = Option.get input.source_map_locs in
+    assert_equal [] locs.use_locs;
+    assert_equal [] locs.use_site_names;
+    let original = List.assoc precedence_probe_name locs.loc_map in
+    let declaration = {original with Cabol_common.Ast.line_start = 99; line_end = 99} in
+    let locs = {locs with loc_map = (precedence_probe_name, declaration) ::
+      List.remove_assoc precedence_probe_name locs.loc_map} in
+    List.iter (fun level ->
+      let arts = artifacts_of "explicit declaration" (compile_input level
+        {input with source_map_locs = Some locs}) in
+      let uses = uplc_origins precedence_probe_name arts.uplc_program.term in
+      assert_bool "precedence check is nonvacuous: the probe row keeps node uses"
+        (uses <> []);
+      assert_bool "uses keep node coordinates, not the declaration fallback"
+        (List.for_all (fun loc -> not (loc_equal declaration loc)) uses);
+      let decoded = decode_map "explicit declaration" (Option.get arts.source_map_v3) in
+      assert_equal (v3_coords declaration :: List.map v3_coords uses)
+        (mapping_coords decoded.named_mappings precedence_probe_name)) opt_levels
+  ) else (
+
+    let _, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    let locs = Option.get input.source_map_locs in
+    assert_equal [] locs.use_locs;
+    assert_equal [] locs.use_site_names;
+    let original = List.assoc precedence_probe_name locs.loc_map in
+    let declaration = {original with Cabol_common.Ast.line_start = 99; line_end = 99} in
+    let locs = {locs with loc_map = (precedence_probe_name, declaration) ::
+      List.remove_assoc precedence_probe_name locs.loc_map} in
+    List.iter (fun level ->
+      let arts = artifacts_of "explicit declaration" (compile_input level
+        {input with source_map_locs = Some locs}) in
+      let uses = uplc_origins precedence_probe_name arts.uplc_program.term in
+      assert_bool "precedence check is nonvacuous: the probe row keeps node uses"
+        (uses <> []);
+      assert_bool "uses keep node coordinates, not the declaration fallback"
+        (List.for_all (fun loc -> not (loc_equal declaration loc)) uses);
+      let decoded = decode_map "explicit declaration" (Option.get arts.source_map_v3) in
+      assert_equal (v3_coords declaration :: List.map v3_coords uses)
+        (mapping_coords decoded.named_mappings precedence_probe_name)) opt_levels
+  )
+
 
 let test_no_new_wrapped_cps_helper_unit _ =
   let dune_path = Filename.concat project_root "src/karda/dune" in
@@ -804,118 +1101,234 @@ let test_no_new_wrapped_cps_helper_unit _ =
     (not (Sys.file_exists helper_path))
 
 let test_derived_qualifies_only_for_exact_source_path _ =
-  let _plan, compiled = compile_fc01_live () in
-  let input = Fc01_live.input compiled in
-  (match input.source_files with
-   | [ { path; content = Some _ } ] ->
-       assert_equal ~msg:"live input path" fc01_path path
-   | _ -> assert_failure "FC01 live must supply one nonempty source path");
-  List.iter
-    (fun loc ->
-      assert_bool "derived/live loc filename matches the input path"
-        (String.equal loc.Cabol_common.Ast.filename fc01_path);
-      assert_bool "derived loc path is nonempty"
-        (String.trim loc.filename <> ""))
-    (located_locs input.program.body);
-  let arts = Fc01_live.artifact compiled in
-  (match arts.source_map_v3 with
-   | None -> assert_failure "FC01 live map missing"
-   | Some text ->
-       let decoded = decode_map "FC01 derived qualify" text in
-       List.iter
-         (fun mapping ->
-           assert_equal ~msg:"emitted mapping source is the input path"
-             fc01_path mapping.Source_map_v3.source;
-           assert_bool "emitted mapping source is nonempty"
-             (String.trim mapping.source <> ""))
-         decoded.named_mappings);
-  let fusion = artifacts_of "fusion qualify" (fusion_outcome ()) in
-  assert_equal ~msg:"no source path means fusion map stays unavailable"
-    None fusion.source_map_v3
+  if !Surface.retirement_enabled then (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    (match input.source_files with
+     | [ { path; content = Some _ } ] ->
+         assert_equal ~msg:"live input path" fc01_path path
+     | _ -> assert_failure "FC01 live must supply one nonempty source path");
+    List.iter
+      (fun loc ->
+        assert_bool "derived/live loc filename matches the input path"
+          (String.equal loc.Cabol_common.Ast.filename fc01_path);
+        assert_bool "derived loc path is nonempty"
+          (String.trim loc.filename <> ""))
+      (located_locs input.program.body);
+    let arts = Fc01_live.artifact compiled in
+    (match arts.source_map_v3 with
+     | None -> assert_failure "FC01 live map missing"
+     | Some text ->
+         let decoded = decode_map "FC01 derived qualify" text in
+         List.iter
+           (fun mapping ->
+             assert_equal ~msg:"emitted mapping source is the input path"
+               fc01_path mapping.Source_map_v3.source;
+             assert_bool "emitted mapping source is nonempty"
+               (String.trim mapping.source <> ""))
+           decoded.named_mappings);
+    let fusion = artifacts_of "fusion qualify" (fusion_outcome ()) in
+    assert_equal ~msg:"no source path means fusion map stays unavailable"
+      None fusion.source_map_v3
+  ) else (
+
+    let _plan, compiled = compile_fc01_live () in
+    let input = Fc01_live.input compiled in
+    (match input.source_files with
+     | [ { path; content = Some _ } ] ->
+         assert_equal ~msg:"live input path" fc01_path path
+     | _ -> assert_failure "FC01 live must supply one nonempty source path");
+    List.iter
+      (fun loc ->
+        assert_bool "derived/live loc filename matches the input path"
+          (String.equal loc.Cabol_common.Ast.filename fc01_path);
+        assert_bool "derived loc path is nonempty"
+          (String.trim loc.filename <> ""))
+      (located_locs input.program.body);
+    let arts = Fc01_live.artifact compiled in
+    (match arts.source_map_v3 with
+     | None -> assert_failure "FC01 live map missing"
+     | Some text ->
+         let decoded = decode_map "FC01 derived qualify" text in
+         List.iter
+           (fun mapping ->
+             assert_equal ~msg:"emitted mapping source is the input path"
+               fc01_path mapping.Source_map_v3.source;
+             assert_bool "emitted mapping source is nonempty"
+               (String.trim mapping.source <> ""))
+           decoded.named_mappings);
+    let fusion = artifacts_of "fusion qualify" (fusion_outcome ()) in
+    assert_equal ~msg:"no source path means fusion map stays unavailable"
+      None fusion.source_map_v3
+  )
+
 
 let test_route_inventory _ =
-  let require_table label input =
-    assert_bool (label ^ " retains a real source-map table")
-      (match input.Backend_input.source_map_locs with
-       | Some _ -> true
-       | None -> false)
-  in
-  (* Array_core is programmatic: raw CPS is unlocated and its map is
-     disabled. The legacy public constructor shape stays unchanged. *)
-  test_array_core_fusion_program_unlocated ();
-  test_programmatic_fusion_map_unavailable ();
-  (* Fc05_cps is the one public hand-built CPS constructor. It has no source
-     owner, so it remains unlocated. FC01's analogous helper is private and
-     FC03 has no public raw-CPS constructor. *)
-  let hand_cps =
-    match
-      Fc05_cps.program ~name:"ox-b05-route-inventory"
-        ~output_pairs:[ (1, 5) ] ~signer_pairs:[ (1, 1) ] ~action_tag:1
-        ~amount:5 ~deadline:10 ~validity_from:10 ~reject_message:"reject"
-    with
-    | Ok program -> program
-    | Error message -> assert_failure ("Fc05_cps route: " ^ message)
-  in
-  assert_bool "inventory public Fc05_cps stays unlocated"
-    (not (has_located hand_cps.body));
-  (* FC01/FC03/FC05 checked residual routes carry real source evidence. *)
-  test_fc01_residual_cps_located ();
-  test_fc03_residual_map_uses_real_path ();
-  test_fc05_residual_cps_located ();
-  (* FC01/FC03/FC05 live routes carry real parsed source, located CPS, and
-     explicit tables augmented only by missing derived names. *)
-  let _fc01_plan, fc01 = compile_fc01_live () in
-  require_located "inventory FC01 live" (Fc01_live.cps_program fc01).body;
-  require_table "inventory FC01 live" (Fc01_live.input fc01);
-  let _fc03_plan, fc03 = compile_fc03_live () in
-  require_located "inventory FC03 live" (Fc03_live.cps_program fc03).body;
-  require_table "inventory FC03 live" (Fc03_live.input fc03);
-  let _fc05_plan, fc05 = compile_fc05_live () in
-  require_located "inventory FC05 live" (Fc05_live.cps_program fc05).body;
-  require_table "inventory FC05 live" (Fc05_live.input fc05);
-  (* FAM-1: Surface's parsed FC01 arm is a retired canonical route: it refuses
-     with KARD-SURFACE-RETIRED (naming the canonical array route) before any
-     located CPS is produced. *)
-  (match
-     try
-       Ok
-         (Surface.compile_auto ~path:fc01_path
-            ~fc01_specialization:fc01_spec fc01_source)
-     with Invalid_argument message -> Error message
-   with
-   | Ok _ -> assert_failure "surface FC01 retired route must not compile"
-   | Error message ->
-       assert_bool
-         ("surface FC01 expected KARD-SURFACE-RETIRED, got: " ^ message)
-         (contains ~needle:"KARD-SURFACE-RETIRED" message);
-       assert_bool
-         ("surface FC01 expected canonical-array shape, got: " ^ message)
-         (contains ~needle:"canonical array route" message));
-  (* Narrowing and Script_argument are public hand-built routes. Their maps
-     remain explicitly disabled, both directly and through Surface. *)
-  let narrowing =
-    match Narrowing.split narrowing_source with
-    | Ok (Some split) ->
-        artifacts_of "direct narrowing"
-          (Narrowing.compile ~path:"karda-narrowing-direct.karda" split)
-    | Ok None -> assert_failure "narrowing inventory source was not recognized"
-    | Error error -> fail_error "narrowing inventory: " error
-  in
-  assert_equal ~msg:"inventory direct narrowing map is disabled"
-    None narrowing.source_map_v3;
-  let script_argument =
-    match Script_argument.split script_argument_source with
-    | Ok (Some split) ->
-        artifacts_of "direct script_argument"
-          (Script_argument.compile ~path:"karda-script-direct.karda" split)
-    | Ok None ->
-        assert_failure "script_argument inventory source was not recognized"
-    | Error error -> fail_error "script_argument inventory: " error
-  in
-  assert_equal ~msg:"inventory direct script_argument map is disabled"
-    None script_argument.source_map_v3;
-  (* Smoke is also hand-built and map-disabled. *)
-  test_disabled_routes_none ()
+  if !Surface.retirement_enabled then (
+
+    let require_table label input =
+      assert_bool (label ^ " retains a real source-map table")
+        (match input.Backend_input.source_map_locs with
+         | Some _ -> true
+         | None -> false)
+    in
+    (* Array_core is programmatic: raw CPS is unlocated and its map is
+       disabled. The legacy public constructor shape stays unchanged. *)
+    test_array_core_fusion_program_unlocated ();
+    test_programmatic_fusion_map_unavailable ();
+    (* Fc05_cps is the one public hand-built CPS constructor. It has no source
+       owner, so it remains unlocated. FC01's analogous helper is private and
+       FC03 has no public raw-CPS constructor. *)
+    let hand_cps =
+      match
+        Fc05_cps.program ~name:"ox-b05-route-inventory"
+          ~output_pairs:[ (1, 5) ] ~signer_pairs:[ (1, 1) ] ~action_tag:1
+          ~amount:5 ~deadline:10 ~validity_from:10 ~reject_message:"reject"
+      with
+      | Ok program -> program
+      | Error message -> assert_failure ("Fc05_cps route: " ^ message)
+    in
+    assert_bool "inventory public Fc05_cps stays unlocated"
+      (not (has_located hand_cps.body));
+    (* FC01/FC03/FC05 checked residual routes carry real source evidence. *)
+    test_fc01_residual_cps_located ();
+    test_fc03_residual_map_uses_real_path ();
+    test_fc05_residual_cps_located ();
+    (* FC01/FC03/FC05 live routes carry real parsed source, located CPS, and
+       explicit tables augmented only by missing derived names. *)
+    let _fc01_plan, fc01 = compile_fc01_live () in
+    require_located "inventory FC01 live" (Fc01_live.cps_program fc01).body;
+    require_table "inventory FC01 live" (Fc01_live.input fc01);
+    let _fc03_plan, fc03 = compile_fc03_live () in
+    require_located "inventory FC03 live" (Fc03_live.cps_program fc03).body;
+    require_table "inventory FC03 live" (Fc03_live.input fc03);
+    let _fc05_plan, fc05 = compile_fc05_live () in
+    require_located "inventory FC05 live" (Fc05_live.cps_program fc05).body;
+    require_table "inventory FC05 live" (Fc05_live.input fc05);
+    (* FAM-1: Surface's parsed FC01 arm is a retired canonical route: it refuses
+       with KARD-SURFACE-RETIRED (naming the canonical array route) before any
+       located CPS is produced. *)
+    (match
+       try
+         Ok
+           (Surface.compile_auto ~path:fc01_path
+              ~fc01_specialization:fc01_spec fc01_source)
+       with Invalid_argument message -> Error message
+     with
+     | Ok _ -> assert_failure "surface FC01 retired route must not compile"
+     | Error message ->
+         assert_bool
+           ("surface FC01 expected KARD-SURFACE-RETIRED, got: " ^ message)
+           (contains ~needle:"KARD-SURFACE-RETIRED" message);
+         assert_bool
+           ("surface FC01 expected canonical-array shape, got: " ^ message)
+           (contains ~needle:"canonical array route" message));
+    (* Narrowing and Script_argument are public hand-built routes. Their maps
+       remain explicitly disabled, both directly and through Surface. *)
+    let narrowing =
+      match Narrowing.split narrowing_source with
+      | Ok (Some split) ->
+          artifacts_of "direct narrowing"
+            (Narrowing.compile ~path:"karda-narrowing-direct.karda" split)
+      | Ok None -> assert_failure "narrowing inventory source was not recognized"
+      | Error error -> fail_error "narrowing inventory: " error
+    in
+    assert_equal ~msg:"inventory direct narrowing map is disabled"
+      None narrowing.source_map_v3;
+    let script_argument =
+      match Script_argument.split script_argument_source with
+      | Ok (Some split) ->
+          artifacts_of "direct script_argument"
+            (Script_argument.compile ~path:"karda-script-direct.karda" split)
+      | Ok None ->
+          assert_failure "script_argument inventory source was not recognized"
+      | Error error -> fail_error "script_argument inventory: " error
+    in
+    assert_equal ~msg:"inventory direct script_argument map is disabled"
+      None script_argument.source_map_v3;
+    (* Smoke is also hand-built and map-disabled. *)
+    test_disabled_routes_none ()
+  ) else (
+
+    let require_table label input =
+      assert_bool (label ^ " retains a real source-map table")
+        (match input.Backend_input.source_map_locs with
+         | Some _ -> true
+         | None -> false)
+    in
+    (* Array_core is programmatic: raw CPS is unlocated and its map is
+       disabled. The legacy public constructor shape stays unchanged. *)
+    test_array_core_fusion_program_unlocated ();
+    test_programmatic_fusion_map_unavailable ();
+    (* Fc05_cps is the one public hand-built CPS constructor. It has no source
+       owner, so it remains unlocated. FC01's analogous helper is private and
+       FC03 has no public raw-CPS constructor. *)
+    let hand_cps =
+      match
+        Fc05_cps.program ~name:"ox-b05-route-inventory"
+          ~output_pairs:[ (1, 5) ] ~signer_pairs:[ (1, 1) ] ~action_tag:1
+          ~amount:5 ~deadline:10 ~validity_from:10 ~reject_message:"reject"
+      with
+      | Ok program -> program
+      | Error message -> assert_failure ("Fc05_cps route: " ^ message)
+    in
+    assert_bool "inventory public Fc05_cps stays unlocated"
+      (not (has_located hand_cps.body));
+    (* FC01/FC03/FC05 checked residual routes carry real source evidence. *)
+    test_fc01_residual_cps_located ();
+    test_fc03_residual_map_uses_real_path ();
+    test_fc05_residual_cps_located ();
+    (* FC01/FC03/FC05 live routes carry real parsed source, located CPS, and
+       explicit tables augmented only by missing derived names. *)
+    let _fc01_plan, fc01 = compile_fc01_live () in
+    require_located "inventory FC01 live" (Fc01_live.cps_program fc01).body;
+    require_table "inventory FC01 live" (Fc01_live.input fc01);
+    let _fc03_plan, fc03 = compile_fc03_live () in
+    require_located "inventory FC03 live" (Fc03_live.cps_program fc03).body;
+    require_table "inventory FC03 live" (Fc03_live.input fc03);
+    let _fc05_plan, fc05 = compile_fc05_live () in
+    require_located "inventory FC05 live" (Fc05_live.cps_program fc05).body;
+    require_table "inventory FC05 live" (Fc05_live.input fc05);
+    (* Surface's parsed FC01 arm uses the same real located route. *)
+    let surface =
+      artifacts_of "surface FC01"
+        (Surface.compile_auto ~path:fc01_path ~fc01_specialization:fc01_spec
+           fc01_source)
+    in
+    (match surface.source_map_v3 with
+     | None -> assert_failure "surface FC01 map missing"
+     | Some text ->
+         assert_no_fusion_filename "surface FC01" text;
+         assert_bool "surface FC01 output path"
+           (contains ~needle:("\"file\": \"" ^ fc01_path ^ ".uplc\"") text));
+    (* Narrowing and Script_argument are public hand-built routes. Their maps
+       remain explicitly disabled, both directly and through Surface. *)
+    let narrowing =
+      match Narrowing.split narrowing_source with
+      | Ok (Some split) ->
+          artifacts_of "direct narrowing"
+            (Narrowing.compile ~path:"karda-narrowing-direct.karda" split)
+      | Ok None -> assert_failure "narrowing inventory source was not recognized"
+      | Error error -> fail_error "narrowing inventory: " error
+    in
+    assert_equal ~msg:"inventory direct narrowing map is disabled"
+      None narrowing.source_map_v3;
+    let script_argument =
+      match Script_argument.split script_argument_source with
+      | Ok (Some split) ->
+          artifacts_of "direct script_argument"
+            (Script_argument.compile ~path:"karda-script-direct.karda" split)
+      | Ok None ->
+          assert_failure "script_argument inventory source was not recognized"
+      | Error error -> fail_error "script_argument inventory: " error
+    in
+    assert_equal ~msg:"inventory direct script_argument map is disabled"
+      None script_argument.source_map_v3;
+    (* Smoke is also hand-built and map-disabled. *)
+    test_disabled_routes_none ()
+  )
+
 
 let suite =
   "ox-karda-cps-spans"

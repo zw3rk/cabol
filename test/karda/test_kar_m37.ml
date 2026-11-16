@@ -24,12 +24,24 @@ open Cabol_karda
 module Diag = Cabol_backend.Diagnostic
 
 let contains_sub ~sub value =
-  let length = String.length sub in
-  let limit = String.length value - length in
-  let rec loop index =
-    index <= limit && (String.sub value index length = sub || loop (index + 1))
-  in
-  length = 0 || loop 0
+  if !Surface.retirement_enabled then (
+
+    let length = String.length sub in
+    let limit = String.length value - length in
+    let rec loop index =
+      index <= limit && (String.sub value index length = sub || loop (index + 1))
+    in
+    length = 0 || loop 0
+  ) else (
+
+    let length = String.length sub in
+    let limit = String.length value - length in
+    let rec loop index =
+      index <= limit && (String.sub value index length = sub || loop (index + 1))
+    in
+    length = 0 || loop 0
+  )
+
 
 (** FAM-1: every non-locked route is retired. A retired source produces no
     artifact; the outcome carries the located KARD-SURFACE-RETIRED refusal
@@ -84,29 +96,94 @@ let program_family =
 
 (** + M37: the retired Array route refuses through the explicit state — each
     compile carries the located retirement instead of an artifact. *)
+let fingerprint_of_outcome ~label (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.artifacts with
+  | Some arts -> arts.build_fingerprint
+  | None ->
+      assert_failure
+        (label ^ ": expected artifacts, got "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.diagnostics))
+
+let compile_ok ~label source =
+  fingerprint_of_outcome ~label (Surface.compile_located ~path:label source)
+
+(** Canonical one-shot mint program parameterised by the authority txid. *)
+
 let test_M37_staged_compile_explicit_state _ =
-  assert_retired ~label:"m37-a1.karda" program_a;
-  assert_retired ~label:"m37-family.karda" program_family;
-  assert_retired ~label:"m37-a2.karda" program_a
+  if !Surface.retirement_enabled then (
+
+    assert_retired ~label:"m37-a1.karda" program_a;
+    assert_retired ~label:"m37-family.karda" program_family;
+    assert_retired ~label:"m37-a2.karda" program_a
+  ) else (
+
+    let f_a1 = compile_ok ~label:"m37-a1.karda" program_a in
+    let f_family = compile_ok ~label:"m37-family.karda" program_family in
+    let f_a2 = compile_ok ~label:"m37-a2.karda" program_a in
+    assert_equal ~msg:"recompile of A is identical" f_a1 f_a2;
+    assert_bool "family compile differs from A" (f_family <> f_a1)
+  )
+
 
 (** - M37: the retired route is refused before staged classification runs —
     the outcome pins KARD-SURFACE-RETIRED, not the typed KARD-E2219 audit
     refusal. *)
 let test_M37_staged_failure_is_typed _ =
-  assert_retired ~label:"m37-boolred.karda"
-    "by_txid: tx`inputs`txid = \"1111111111111111111111111111111111111111111111111111111111111111\"\n\
-     under_current: tx`mint`policy = script_info`current_policy\n\
-     all_minted: &/ under_current\n\
-     require[\"one-shot mint\"] all_minted"
+  if !Surface.retirement_enabled then (
+
+    assert_retired ~label:"m37-boolred.karda"
+      "by_txid: tx`inputs`txid = \"1111111111111111111111111111111111111111111111111111111111111111\"\n\
+       under_current: tx`mint`policy = script_info`current_policy\n\
+       all_minted: &/ under_current\n\
+       require[\"one-shot mint\"] all_minted"
+  ) else (
+
+    let outcome =
+      Surface.compile_located ~path:"m37-boolred.karda"
+        "by_txid: tx`inputs`txid = \"1111111111111111111111111111111111111111111111111111111111111111\"\n\
+         under_current: tx`mint`policy = script_info`current_policy\n\
+         all_minted: &/ under_current\n\
+         require[\"one-shot mint\"] all_minted"
+    in
+    assert_bool "no artifacts on staged typed failure"
+      (match outcome.artifacts with None -> true | Some _ -> false);
+    (match outcome.diagnostics with
+     | [ diagnostic ] when diagnostic.severity = Diag.Error ->
+         assert_equal "KARD-E2219" diagnostic.code;
+         assert_bool "message is the typed audit refusal"
+           (contains_sub ~sub:"parsed but not lowerable" diagnostic.message)
+     | diagnostics ->
+         assert_failure
+           (Printf.sprintf "expected one Error diagnostic, got %d (%s)"
+              (List.length diagnostics)
+              (String.concat "; " (List.map Diag.to_string diagnostics))))
+  )
+
 
 (** R reg_M37_no_staged_leak — every retired compile refuses with its own
     located retirement; no stale carrier can leak across interleavings. *)
 let reg_M37_no_staged_leak _ =
-  assert_retired ~label:"reg-m37-a1.karda" program_a;
-  assert_retired ~label:"reg-m37-family.karda" program_family;
-  assert_retired ~label:"reg-m37-c.karda" program_c;
-  assert_retired ~label:"reg-m37-a2.karda" program_a;
-  assert_retired ~label:"reg-m37-c2.karda" program_c
+  if !Surface.retirement_enabled then (
+
+    assert_retired ~label:"reg-m37-a1.karda" program_a;
+    assert_retired ~label:"reg-m37-family.karda" program_family;
+    assert_retired ~label:"reg-m37-c.karda" program_c;
+    assert_retired ~label:"reg-m37-a2.karda" program_a;
+    assert_retired ~label:"reg-m37-c2.karda" program_c
+  ) else (
+
+    let f_a1 = compile_ok ~label:"reg-m37-a1.karda" program_a in
+    let f_family = compile_ok ~label:"reg-m37-family.karda" program_family in
+    let f_c = compile_ok ~label:"reg-m37-c.karda" program_c in
+    let f_a2 = compile_ok ~label:"reg-m37-a2.karda" program_a in
+    let f_c2 = compile_ok ~label:"reg-m37-c2.karda" program_c in
+    assert_equal ~msg:"A stable across interleaving" f_a1 f_a2;
+    assert_equal ~msg:"C stable across interleaving" f_c f_c2;
+    assert_bool "A and C artifacts are distinct" (f_a1 <> f_c);
+    assert_bool "family artifact distinct from Array artifacts" (f_family <> f_a1)
+  )
+
 
 let suite =
   "karda M37 explicit staged state" >::: [
