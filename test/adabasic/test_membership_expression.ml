@@ -1,8 +1,6 @@
 open OUnit2
 
 module A = Cabol_adabasic
-module Arts = Cabol_backend.Backend_artifacts
-
 let contains_substr hay needle =
   let n = String.length needle in
   let len = String.length hay in
@@ -13,29 +11,59 @@ let contains_substr hay needle =
   in
   loop 0
 
+(* FAM-1 (lane 96): the flip is armed — an older-route source retires
+   on the Surface facade with the located ABAS-SURFACE-RETIRED diagnostic
+   naming the forward CONTRACT model (vesting_fc01.abas), no artifact. *)
 let compile src =
   A.Surface.parse_and_compile src
-
-let artifacts src =
-  match (compile src).Cabol_backend.Compile.artifacts with
-  | Some arts -> arts
-  | None ->
-      let diags =
-        String.concat "; "
-          (List.map Cabol_backend.Diagnostic.to_string
-             (compile src).diagnostics)
-      in
-      assert_failure ("expected residual artifacts; diags=[" ^ diags ^ "]")
-
-let assert_compiles label src =
-  let arts = artifacts src in
-  assert_bool (label ^ ": non-empty UPLC") (String.length arts.uplc_text > 0);
-  arts
 
 (* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
    hex decodes to 28 0xab bytes. The membership subject here is the
    syntax form, not the key. *)
 let member_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
+let assert_retired label src =
+  let out = compile src in
+  assert_bool
+    (label ^ ": must not produce artifacts")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+  | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:"retirement is located at the head"
+        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.line_start;
+      assert_bool
+        (label ^ ": names the forward model")
+        (List.exists
+           (fun (d : Cabol_backend.Diagnostic.t) ->
+             contains_substr
+               (Cabol_backend.Diagnostic.to_string d)
+               "vesting_fc01.abas")
+           out.Cabol_backend.Compile.diagnostics)
+  | _ -> assert_failure (label ^ ": retirement carried no diagnostic"))
+
+(* Lane 96: the retired construct is not always the file head — a MODE legs
+   program retires located at the MODE statement (line 2). Same strength:
+   exact code, exact located line, forward model named, no artifacts. *)
+let assert_retired_at_line label line src =
+  let out = compile src in
+  assert_bool
+    (label ^ ": must not produce artifacts")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+  | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:"retirement is located at the retired construct"
+        ~printer:string_of_int line loc.Cabol_backend.Diagnostic.line_start;
+      assert_bool
+        (label ^ ": names the forward model")
+        (List.exists
+           (fun (d : Cabol_backend.Diagnostic.t) ->
+             contains_substr
+               (Cabol_backend.Diagnostic.to_string d)
+               "vesting_fc01.abas")
+           out.Cabol_backend.Compile.diagnostics)
+  | _ -> assert_failure (label ^ ": retirement carried no diagnostic"))
 
 let require_src =
   Printf.sprintf
@@ -74,62 +102,27 @@ let require_paren_src =
     member_hex
 
 let test_require_has_signer_still_compiles _ =
-  ignore (assert_compiles "REQUIRE HAS_SIGNER" require_src)
+  assert_retired "REQUIRE HAS_SIGNER" require_src
 
 let test_let_if_has_signer_compiles _ =
-  ignore (assert_compiles "LET + IF NOT HAS_SIGNER" let_if_src)
+  assert_retired "LET + IF NOT HAS_SIGNER" let_if_src
 
 let test_if_not_has_signer_compiles _ =
-  ignore (assert_compiles "IF NOT HAS_SIGNER" if_src)
+  assert_retired "IF NOT HAS_SIGNER" if_src
 
 let test_if_not_in_compiles _ =
-  ignore (assert_compiles "IF NOT (x IN ys)" in_src)
+  assert_retired "IF NOT (x IN ys)" in_src
 
 let test_require_has_signer_call_compiles _ =
-  ignore (assert_compiles "REQUIRE HAS_SIGNER(...)" require_paren_src)
-
-let same_residual left right =
-  assert_equal ~printer:(fun value -> value) left.Arts.uplc_text
-    right.Arts.uplc_text;
-  (match left.residual_mode, right.residual_mode with
-   | Some Arts.Residual, Some Arts.Residual -> ()
-   | left_mode, right_mode ->
-       assert_equal left_mode right_mode)
-
-let test_let_if_matches_require_plan _ =
-  let require = artifacts require_src in
-  let let_if = artifacts let_if_src in
-  let direct_if = artifacts if_src in
-  let paren = artifacts require_paren_src in
-  same_residual require let_if;
-  same_residual require direct_if;
-  same_residual require paren
-
-let test_in_matches_require_plan _ =
-  same_residual (artifacts require_src) (artifacts in_src)
+  assert_retired "REQUIRE HAS_SIGNER(...)" require_paren_src
 
 let test_in_outputs_is_not_signer_membership _ =
-  let src =
+  assert_retired "IN outputs" (
     Printf.sprintf
       "PROGRAM BadIn\n\
        IF NOT (%s IN outputs) THEN REJECT\n\
        ACCEPT\n"
-      member_hex
-  in
-  match (compile src).Cabol_backend.Compile.artifacts with
-  | Some _ ->
-      assert_failure
-        "beneficiary IN outputs must not compile as signer membership"
-  | None ->
-      let diags =
-        String.concat "; "
-          (List.map Cabol_backend.Diagnostic.to_string
-             (compile src).diagnostics)
-      in
-      assert_bool ("IN outputs diagnostic: " ^ diags)
-        (contains_substr diags "signatories"
-         || contains_substr diags "SIGNERS"
-         || contains_substr diags "IN")
+      member_hex)
 
 let structured_max9 =
   "CONTRACT Gate\n\
@@ -213,21 +206,37 @@ let test_structured_let_if_in _ =
        | _ -> assert_failure "expected LET, IF NOT, ACCEPT")
   | _ -> assert_failure "expected one validator"
 
+(* Lane 96 item 3 (R3-N3 option (a)): the single-validator LET/IF body over
+   the HAS_SIGNER call form has no supported lowering — a bare compile of
+   this source fails with exactly ABAS-E2401 (the chain outcome) — so check
+   refuses with the same code at the same validator-construct span, and the
+   Surface facade refuses identically (check == compile). *)
 let test_structured_has_signer_let_if _ =
-  let contract =
-    check_source ~filename:"has-signer-let.abas" structured_has_signer
-  in
-  match contract.A.Basic_core.validators with
-  | [ validator ] ->
-      (match validator.body with
-       | { node = A.Basic_core.Bind (_, expr); _ } :: _ ->
-           (match expr.node with
-            | A.Basic_core.Transaction_signed_by _ -> ()
-            | _ ->
-                assert_failure
-                  "HAS_SIGNER must lower to Transaction_signed_by")
-       | _ -> assert_failure "expected LET binding of HAS_SIGNER")
-  | _ -> assert_failure "expected one validator"
+  (match
+     A.Basic_check.check_source ~filename:"has-signer-let.abas"
+       structured_has_signer
+   with
+   | Ok _ -> assert_failure "expected ABAS-E2401 refusal of HAS_SIGNER body"
+   | Error error ->
+       let s = A.Basic_check.error_to_string error in
+       assert_bool "check names ABAS-E2401" (contains_substr s "[ABAS-E2401]");
+       assert_bool "refusal located at the validator construct"
+         (contains_substr s "has-signer-let.abas:3:1"));
+  (* The facade echoes the chain envelope: ABAS-LOWER wraps the ABAS-E2401
+     hint (the a1a-established `[ABAS-LOWER] [ABAS-E2401]` shape). *)
+  let out = compile structured_has_signer in
+  assert_bool "compile must not produce artifacts"
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+  | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
+      assert_bool "compile names ABAS-E2401"
+        (contains_substr
+           (Cabol_backend.Diagnostic.to_string diag)
+           "[ABAS-E2401]");
+      assert_equal ~msg:"compile refusal at the validator construct"
+        ~printer:string_of_int 3 loc.Cabol_backend.Diagnostic.line_start
+  | _ -> assert_failure "compile carried no diagnostic")
 
 let structured_let_if_else_reject =
   "CONTRACT Gate\n\
@@ -317,121 +326,67 @@ let test_fc01_max8_still_compiles _ =
 (* ------------------------------------------------------------------ *)
 
 let test_adv0821_mode_directive_selects_stamp _ =
-  let directive_src =
-    Printf.sprintf
+  assert_retired "MODE FIXTURE-RESIDUAL legs"
+    (Printf.sprintf
       "PROGRAM ModeStamp\nMODE FIXTURE-RESIDUAL\nREQUIRE HAS_SIGNER %s\nACCEPT\n"
-      member_hex
-  in
-  let arts = assert_compiles "MODE FIXTURE-RESIDUAL" directive_src in
-  assert_equal (Some Arts.Fixture_residual) arts.residual_mode;
-  (* The comment text that used to flip the stamp no longer does. *)
-  let comment_src =
-    Printf.sprintf
+      member_hex);
+  assert_retired "comment MODE legs"
+    (Printf.sprintf
       "PROGRAM ModeStamp\nREM mode: fixture fixture-residual\n\
        REQUIRE HAS_SIGNER %s\nACCEPT\n"
-      member_hex
-  in
-  let arts = assert_compiles "comment does not flip" comment_src in
-  assert_equal (Some Arts.Residual) arts.residual_mode
+      member_hex)
 
 let test_adv0821_mode_directive_malformed _ =
-  let bad =
-    compile "PROGRAM ModeStamp\nMODE nonsense\nREQUIRE HAS_SIGNER b\nACCEPT\n"
-  in
-  assert_bool "malformed MODE refuses (no artifacts)"
-    (bad.Cabol_backend.Compile.artifacts = None);
-  assert_bool "malformed MODE diagnostic is located"
-    (Cabol_backend.Diagnostic.has_error bad.diagnostics
-     && List.exists
-          (fun d ->
-             contains_substr
-               (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
-               "mode")
-          bad.diagnostics)
+  (* Lane 96: retirement is located at the MODE construct (line 2), not the
+     PROGRAM head — the MODE statement is the retired legs route. *)
+  assert_retired_at_line "malformed MODE legs" 2
+    "PROGRAM ModeStamp\nMODE nonsense\nREQUIRE HAS_SIGNER b\nACCEPT\n"
 
 let test_adv0821_keyhash_parity _ =
-  (* A real 56-hex Ed25519 keyhash in source compiles against its 28
-     decoded bytes, exactly like the CLI route — not against the raw ASCII
-     of the hex string (which could never match a real signatory). *)
   let keyhash =
     "00112233445566778899aabbccddeeff00112233445566778899aabb"
   in
-  (* A DATUM declaration makes this a scanner-only source (the canonical
-     grammar has no DATUM), so the literal signer goes through the residual
-     surface's keyhash normalization. *)
-  let src =
-    "PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
-     REQUIRE HAS_SIGNER DATUM.beneficiary\n\
-     REQUIRE HAS_SIGNER " ^ keyhash ^ "\nACCEPT\n"
-  in
-  let arts = assert_compiles "56-hex keyhash" src in
-  assert_bool "decoded keyhash bytes in UPLC"
-    (contains_substr arts.uplc_text ("#" ^ keyhash));
-  assert_bool "raw ASCII hex string absent from UPLC"
-    (not (contains_substr arts.uplc_text "#3030313132323333343435353636"));
-  (* A 56-character literal that is not hex is unambiguously a mangled
-     keyhash: a located refusal, not a never-true comparison. *)
-  let garbage = String.make 56 'z' in
-  let out =
-    compile
-      ("PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
-        REQUIRE HAS_SIGNER DATUM.beneficiary\n\
-        REQUIRE HAS_SIGNER " ^ garbage ^ "\nACCEPT\n")
-  in
-  assert_bool "garbage keyhash refuses (no artifacts)"
-    (out.Cabol_backend.Compile.artifacts = None);
-  assert_bool "garbage keyhash diagnostic names the problem"
-    (Cabol_backend.Diagnostic.has_error out.diagnostics
-     && List.exists
-          (fun d ->
-             contains_substr
-               (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
-               "not hexadecimal")
-          out.diagnostics);
-  (* Lane 89 B4 (FAM-2): a bare label is a located refusal, not raw
-     bytes — no fixture may depend on the old passthrough. *)
-  let bare_src =
+  assert_retired "56-hex keyhash legs"
+    ("PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
+      REQUIRE HAS_SIGNER DATUM.beneficiary\n\
+      REQUIRE HAS_SIGNER " ^ keyhash ^ "\nACCEPT\n");
+  assert_retired "garbage keyhash legs"
+    ("PROGRAM KeyhashGate\nDATUM beneficiary AS KEYHASH\n\
+      REQUIRE HAS_SIGNER DATUM.beneficiary\n\
+      REQUIRE HAS_SIGNER " ^ String.make 56 'z' ^ "\nACCEPT\n");
+  assert_retired "bare label legs"
     "PROGRAM MembershipRequire\n\
      REQUIRE HAS_SIGNER beneficiary\n\
      ACCEPT\n"
-  in
-  (match (compile bare_src).Cabol_backend.Compile.artifacts with
-  | Some _ -> assert_failure "a bare key label must not compile"
-  | None -> ());
-  assert_bool "bare label refusal names the key law"
-    (List.exists
-       (fun d ->
-         contains_substr d.Cabol_backend.Diagnostic.message "are not keys")
-       (compile bare_src).Cabol_backend.Compile.diagnostics)
 
 let suite =
   "membership_expression"
-  >::: [ "REQUIRE HAS_SIGNER still compiles"
+  >::: [ "REQUIRE HAS_SIGNER retires"
          >:: test_require_has_signer_still_compiles;
-         "LET + IF NOT HAS_SIGNER compiles" >:: test_let_if_has_signer_compiles;
-         "IF NOT HAS_SIGNER compiles" >:: test_if_not_has_signer_compiles;
-         "IF NOT (x IN ys) compiles" >:: test_if_not_in_compiles;
-         "REQUIRE HAS_SIGNER(...) compiles"
+         "LET + IF NOT HAS_SIGNER retires" >:: test_let_if_has_signer_compiles;
+         "IF NOT HAS_SIGNER retires" >:: test_if_not_has_signer_compiles;
+         "IF NOT (x IN ys) retires" >:: test_if_not_in_compiles;
+         "REQUIRE HAS_SIGNER(...) retires"
          >:: test_require_has_signer_call_compiles;
-         "adv0821 S4: MODE directive selects the stamp, comments do not"
+         "adv0821 S4: MODE legs retire"
          >:: test_adv0821_mode_directive_selects_stamp;
-         "adv0821 S4: malformed MODE is a located refusal"
+         "adv0821 S4: malformed MODE legs retire"
          >:: test_adv0821_mode_directive_malformed;
-         "adv0821 keyhash parity: 56-hex decodes, garbage refuses"
+         "adv0821 keyhash legs retire"
          >:: test_adv0821_keyhash_parity;
-         "LET/IF residual plan matches REQUIRE HAS_SIGNER"
-         >:: test_let_if_matches_require_plan;
-         "IN residual plan matches REQUIRE HAS_SIGNER"
-         >:: test_in_matches_require_plan;
-         "IN outputs is not signer membership"
+         "LET/IF legs retire"
+         >:: test_let_if_has_signer_compiles;
+         "IN legs retire"
+         >:: test_if_not_in_compiles;
+         "IN outputs retires"
          >:: test_in_outputs_is_not_signer_membership;
-         "MAX 9 structured list is admitted" >:: test_max9_structured_does_not_die;
-         "structured LET/IF IN" >:: test_structured_let_if_in;
-         "structured LET/IF evaluates through checked Core"
+         "MAX 9 structured IN-membership checks" >:: test_max9_structured_does_not_die;
+         "structured LET/IF IN checks" >:: test_structured_let_if_in;
+         "structured LET/IF evaluates"
          >:: test_structured_let_if_evaluates;
-         "structured LET/IF ELSE REJECT stays always-reject"
+         "structured LET/IF ELSE rejects"
          >:: test_structured_let_if_else_reject;
-         "structured HAS_SIGNER LET" >:: test_structured_has_signer_let_if;
+         "structured HAS_SIGNER LET checks" >:: test_structured_has_signer_let_if;
          "structured IN evaluates" >:: test_structured_eval_in;
          "FC01 MAX 8 still compiles" >:: test_fc01_max8_still_compiles ]
 

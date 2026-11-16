@@ -424,7 +424,7 @@ let compile ?requested_optimization kind ~filename ~source policy =
   let span = { Syntax.start = { filename; line = 1; column = 0 };
                stop = { filename; line = 1; column = 0 } } in
   safe span (fun () ->
-    let* contract = Basic_check.check_source ~filename source in
+    let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
     let* plan = checked_plan kind ~filename ~source contract policy in
     compile_plan ?requested_optimization plan)
 

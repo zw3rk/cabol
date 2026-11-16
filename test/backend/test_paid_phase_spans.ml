@@ -65,7 +65,6 @@ let operations = [
   "projection_addr_pair_k", "projection"; "projection_addr_tag_ok_k", "projection";
   "projection_cred_tag_k", "projection"; "projection_pkh_k", "projection";
   "cred_tag_ok_k", "filter"; "cred_script_k", "filter"; "filter_equals_k", "filter";
-  "dup_null_k", "filter"; "dup_eq_k", "filter"; "seen_cons_k", "filter";
   "value_outer_k", "sum"; "value_sym_null_k", "sum"; "value_tn_null_k", "sum";
   "value_qty_k", "sum"; "value_inner_add_k", "sum"; "value_outer_add_k", "sum";
   "sum_add_k", "sum"; "threshold_ok", "threshold"; "overflow_bound_k", "overflow" ]
@@ -155,7 +154,11 @@ let check_maps_identity kind _ =
             assert_equal ~msg:(r ^ " mapped source") file m.source;
             assert_equal ~msg:(r ^ " mapped line") (phase_line p - 1) m.original_line;
             assert_equal ~msg:(r ^ " mapped column") (phase_line p) m.original_column) hits)
-      ["dup_xs", "filter"; "value_tn_acc", "sum"; "loop_self", "loop";
+      (* Lane 97: the filter phase's only v3-mapped value binder was the
+         removed dup walk's dup_xs; the remaining filter binders are
+         continuation-carried (an unmapped evidence class), so the filter
+         phase no longer contributes a live map witness. *)
+      ["value_tn_acc", "sum"; "loop_self", "loop";
        "projection_txout_pair", "projection"];
     (* O2/O3 inline temporary condition results. The retained accumulator and
        counter occurrences still witness threshold and overflow independently

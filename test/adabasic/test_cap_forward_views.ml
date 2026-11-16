@@ -17,12 +17,12 @@
    REF.ID raw bytes.)
    - [SELECT CASE Ctx.Redeemer] with positional binds (narrowed record)
 
-   Every group compiles an old-route twin and a forward program, drives
-   both with matching accept/reject rows at default and -O1, and pins
-   byte-for-byte identical verdict strings (accept, or the same
-   reject/check-vs-evaluator kind). Key material follows each route's own
-   discipline: short labels on the older routes, 28-byte PaymentKeyHash
-   values on the forward surface (FAM-2). *)
+   Every group pins the old-route twin retired (located ABAS-SURFACE-RETIRED
+   naming the forward CONTRACT model, no artifacts) and drives the
+   forward program with matching accept/reject rows at default and -O1,
+   pinning the forward verdicts. Key material follows each route's own
+   discipline: 28-byte PaymentKeyHash values on the forward surface
+   (FAM-2); the short labels of the older routes retired with them. *)
 
 open OUnit2
 
@@ -87,20 +87,9 @@ let fwd_spending ~beneficiary ~signatories ~lower ~tx_id =
        { tx_id; out_index = 0; redeemer_int = 0; deadline_posix_ms = 1000;
          lovelace_have = 1; lovelace_need = 1; datum_beneficiary = beneficiary })
 
-(* An old-route spending context: short labels, as the residual routes
-   have always spelled them. *)
-let old_spending ~signatories ~lower =
-  Fx.to_script_context_data ~signatories ~validity_lower:lower
-    (Fx.Spending
-       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-         deadline_posix_ms = 1000; lovelace_have = 1; lovelace_need = 1;
-         datum_beneficiary = "" })
-
-let old_minting ~signatories =
-  Fx.to_script_context_data ~signatories ~validity_lower:2000
-    (Fx.Minting
-       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 1;
-         lovelace_need = 1 })
+(* Lane 96: the old-route spending/minting contexts (short labels, as the
+   residual routes spelled them) retired with the routes; the forward
+   twins use 28-byte keys (FAM-2) below. *)
 
 let fwd_minting ~signatories ~policy =
   Fx.to_script_context_data ~signatories ~validity_lower:2000
@@ -108,19 +97,64 @@ let fwd_minting ~signatories ~policy =
        { currency_symbol = policy; redeemer_int = 0; lovelace_have = 1;
          lovelace_need = 1 })
 
-(* One twin row: the old-route and forward programs must report the same
-   verdict string at default and at -O1. *)
-let assert_twin label (old_arts, old_o1) old_data (fwd_arts, fwd_o1) fwd_data =
-  let old_default = outcome_string old_arts old_data in
-  let fwd_default = outcome_string fwd_arts fwd_data in
-  assert_equal ~msg:(label ^ " default: old=" ^ old_default ^ " fwd=" ^ fwd_default)
-    ~printer:(fun x -> x)
-    old_default fwd_default;
-  let old_opt = outcome_string old_o1 old_data in
-  let fwd_opt = outcome_string fwd_o1 fwd_data in
-  assert_equal ~msg:(label ^ " o1: old=" ^ old_opt ^ " fwd=" ^ fwd_opt)
-    ~printer:(fun x -> x)
-    old_opt fwd_opt
+(* Lane 96 (FAM-1 flip): the older narrowing/record routes retire (below);
+   the forward twins keep their verdicts. A forward row pins its exact
+   verdict string at default and at -O1 where the suite already did, and the
+   accept direction ("Success(unit)") vs rejection (is_failure) elsewhere —
+   the same idiom as the ref-id check_old pins below. *)
+let assert_fwd_verdicts label (arts, arts_o1) want data =
+  let check level arts =
+    let got = outcome_string arts data in
+    assert_equal ~msg:(label ^ " " ^ level ^ ": got " ^ got)
+      ~printer:(fun x -> x) want got
+  in
+  check "default" arts;
+  check "o1" arts_o1
+
+let assert_fwd_accept label arts data =
+  assert_fwd_verdicts label arts "Success(unit)" data
+
+let assert_fwd_reject label (arts, arts_o1) data =
+  let check level arts =
+    let got = Eval.evaluate_validator_with_data arts data in
+    assert_bool
+      (label ^ " " ^ level ^ ": expected failure, got "
+      ^ Eval.string_of_outcome got)
+      (Eval.is_failure got)
+  in
+  check "default" arts;
+  check "o1" arts_o1
+
+let contains_substr hay needle =
+  let n = String.length needle in
+  let len = String.length hay in
+  let rec loop i =
+    if i + n > len then false
+    else if String.sub hay i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
+(* Lane 96: the older narrowing/record twin retires on the bare public
+   route with the located ABAS-SURFACE-RETIRED diagnostic naming the
+   forward CONTRACT model, and no artifacts. *)
+let assert_old_retired label ~filename source =
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename source
+  in
+  assert_bool
+    (label ^ ": must not produce artifacts")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  match out.Cabol_backend.Compile.diagnostics with
+  | diag :: _ ->
+      let text = Cabol_backend.Diagnostic.to_string diag in
+      assert_bool
+        (label ^ " names ABAS-SURFACE-RETIRED: " ^ text)
+        (contains_substr text "ABAS-SURFACE-RETIRED");
+      assert_bool
+        (label ^ " names the forward model: " ^ text)
+        (contains_substr text "vesting_fc01.abas")
+  | [] -> assert_failure (label ^ ": retirement carried no diagnostic")
 
 (* ---------- key view ---------- *)
 
@@ -143,23 +177,19 @@ let fwd_key_source =
    END CONTRACT\n"
 
 let test_key_view _ =
-  let old_arts = compile_both "old key view" ~filename:"old-key.abas" old_key_source in
+  assert_old_retired "old key view" ~filename:"old-key.abas" old_key_source;
   let fwd_arts = compile_both "forward key view" ~filename:"fwd-key.abas" fwd_key_source in
-  let old_base = old_spending ~signatories:[ "ben" ] ~lower:2000 in
   let fwd_base =
     fwd_spending ~beneficiary:"" ~signatories:[ ben28 ] ~lower:2000 ~tx_id:"tx"
   in
   (* Matching key signs: accept. *)
-  assert_twin "key/match"
-    old_arts (with_redeemer_bytes "ben" old_base)
+  assert_fwd_accept "key/match"
     fwd_arts (with_redeemer_bytes ben28 fwd_base);
   (* Another key signs: reject. *)
-  assert_twin "key/mismatch"
-    old_arts (with_redeemer_bytes "cust" old_base)
+  assert_fwd_reject "key/mismatch"
     fwd_arts (with_redeemer_bytes cust28 fwd_base);
   (* An integer redeemer is not a key: reject (raw unBData faults). *)
-  assert_twin "key/int-redeemer"
-    old_arts (with_redeemer_int 0 old_base)
+  assert_fwd_reject "key/int-redeemer"
     fwd_arts (with_redeemer_int 0 fwd_base)
 
 (* ---------- time view ---------- *)
@@ -183,24 +213,19 @@ let fwd_time_source =
    END CONTRACT\n"
 
 let test_time_view _ =
-  let old_arts = compile_both "old time view" ~filename:"old-time.abas" old_time_source in
+  assert_old_retired "old time view" ~filename:"old-time.abas" old_time_source;
   let fwd_arts = compile_both "forward time view" ~filename:"fwd-time.abas" fwd_time_source in
-  let at_old lower = old_spending ~signatories:[ "anyone" ] ~lower in
   let at_fwd lower =
     fwd_spending ~beneficiary:"" ~signatories:[ ben28 ] ~lower ~tx_id:"tx"
   in
-  assert_twin "time/at"
-    old_arts (with_redeemer_int 2000 (at_old 2000))
+  assert_fwd_accept "time/at"
     fwd_arts (with_redeemer_int 2000 (at_fwd 2000));
-  assert_twin "time/early"
-    old_arts (with_redeemer_int 2000 (at_old 1999))
+  assert_fwd_reject "time/early"
     fwd_arts (with_redeemer_int 2000 (at_fwd 1999));
-  assert_twin "time/late-deadline"
-    old_arts (with_redeemer_int 5000 (at_old 2000))
+  assert_fwd_reject "time/late-deadline"
     fwd_arts (with_redeemer_int 5000 (at_fwd 2000));
   (* A bytes redeemer is not a time: reject (raw unIData faults). *)
-  assert_twin "time/bytes-redeemer"
-    old_arts (with_redeemer_bytes "ben" (at_old 2000))
+  assert_fwd_reject "time/bytes-redeemer"
     fwd_arts (with_redeemer_bytes ben28 (at_fwd 2000))
 
 (* ---------- ref.id view ---------- *)
@@ -226,32 +251,10 @@ let fwd_ref_source =
 let test_ref_id_view _ =
   (* Lane 89 r3: the older narrowing route compares REF.ID raw bytes
      (kept as is); the forward Ref.Id view is TxId-typed, so the
-     PaymentKeyHash positions are located check-time refusals. *)
-  let old_arts = compile_both "old ref.id view" ~filename:"old-ref.abas" old_ref_source in
-  (* The fixture's spent output is tx "tx" index 0: the old route accepts
-     the spent txid listed as a signatory and rejects anyone else. *)
-  let check_old label data accept =
-    let arts, arts_o1 = old_arts in
-    let verdict arts =
-      Eval.string_of_outcome (Eval.evaluate_validator_with_data arts data)
-    in
-    let check level arts =
-      let got = verdict arts in
-      if accept then
-        assert_equal ~msg:(label ^ " " ^ level ^ ": got " ^ got)
-          ~printer:(fun x -> x) "Success(unit)" got
-      else
-        assert_bool
-          (label ^ " " ^ level ^ ": expected failure, got " ^ got)
-          (Eval.is_failure (Eval.evaluate_validator_with_data arts data))
-    in
-    check "default" arts;
-    check "o1" arts_o1
-  in
-  check_old "ref/match" (old_spending ~signatories:[ "tx" ] ~lower:2000) true;
-  check_old "ref/mismatch"
-    (old_spending ~signatories:[ "ben" ] ~lower:2000)
-    false
+     PaymentKeyHash positions are located check-time refusals.
+     Lane 96 (FAM-1 flip): the old route retires; raw-bytes REF.ID
+     comparison survives only as the retired diagnostic below. *)
+  assert_old_retired "old ref.id view" ~filename:"old-ref.abas" old_ref_source
 
 (* ---------- policy view ---------- *)
 
@@ -274,14 +277,12 @@ let fwd_policy_source =
    END CONTRACT\n"
 
 let test_policy_view _ =
-  let old_arts = compile_both "old policy view" ~filename:"old-policy.abas" old_policy_source in
+  assert_old_retired "old policy view" ~filename:"old-policy.abas" old_policy_source;
   let fwd_arts = compile_both "forward policy view" ~filename:"fwd-policy.abas" fwd_policy_source in
   (* The fixture's own policy id signs: accept. *)
-  assert_twin "policy/match"
-    old_arts (old_minting ~signatories:[ "pol" ])
+  assert_fwd_accept "policy/match"
     fwd_arts (fwd_minting ~signatories:[ pol28 ] ~policy:pol28);
-  assert_twin "policy/mismatch"
-    old_arts (old_minting ~signatories:[ "ben" ])
+  assert_fwd_reject "policy/mismatch"
     fwd_arts (fwd_minting ~signatories:[ ben28 ] ~policy:pol28)
 
 (* ---------- narrowed record redeemer (SELECT twin) ---------- *)
@@ -331,55 +332,31 @@ let fwd_match_source =
    END CONTRACT\n"
 
 let test_match_redeemer _ =
-  let old_arts =
-    compile_both "old record redeemer" ~filename:"old-record.abas" old_record_source
-  in
+  (* Lane 96 (FAM-1 flip): the old narrowed record route retires; only
+     the forward dispatch keeps its verdicts. *)
+  assert_old_retired "old record redeemer" ~filename:"old-record.abas" old_record_source;
   let fwd_arts =
     compile_both "forward match redeemer" ~filename:"fwd-match.abas" fwd_match_source
   in
-  let old_base = old_spending ~signatories:[ "ben" ] ~lower:2000 in
   let fwd_base =
     fwd_spending ~beneficiary:ben28 ~signatories:[ ben28 ] ~lower:2000
       ~tx_id:"tx"
   in
-  assert_twin "record/named-signs-in-time"
-    old_arts (with_redeemer_record "ben" 2000 old_base)
+  assert_fwd_accept "record/named-signs-in-time"
     fwd_arts (with_redeemer_record ben28 2000 fwd_base);
-  assert_twin "record/other-named"
-    old_arts (with_redeemer_record "cust" 2000 old_base)
+  assert_fwd_reject "record/other-named"
     fwd_arts (with_redeemer_record cust28 2000 fwd_base);
-  assert_twin "record/deadline-missed"
-    old_arts (with_redeemer_record "ben" 5000 old_base)
+  assert_fwd_reject "record/deadline-missed"
     fwd_arts (with_redeemer_record ben28 5000 fwd_base);
-  (* A wrong-tag redeemer: the old narrowed record binds positionally
-     (tag-blind), so a same-width wrong tag reads the same fields while
-     the forward dispatch falls to CASE ELSE. The verdicts are pinned
-     per side, not equated. *)
-  let assert_verdicts label (arts, arts_o1) want data =
-    let check level arts =
-      let got = outcome_string arts data in
-      assert_equal ~msg:(label ^ " " ^ level ^ ": got " ^ got)
-        ~printer:(fun x -> x) want got
-    in
-    check "default" arts;
-    check "o1" arts_o1
-  in
-  assert_verdicts "record/wrong-tag/old" old_arts "Success(unit)"
-    (with_redeemer_record ~tag:1 "ben" 2000 old_base);
-  assert_verdicts "record/wrong-tag/fwd" fwd_arts "Failure(\"error term\")"
+  (* A wrong-tag redeemer: the forward dispatch falls to CASE ELSE. *)
+  assert_fwd_verdicts "record/wrong-tag/fwd" fwd_arts "Failure(\"error term\")"
     (with_redeemer_record ~tag:1 ben28 2000 fwd_base);
-  (* A wrong-width redeemer: the old raw head faults (evaluator kind)
-     while the forward ELSE rejects (check kind). Both reject. *)
-  assert_verdicts "record/wrong-width/old" old_arts
-    "Failure(\"headList: empty list\")"
-    (with_redeemer (U.Constr (Z.of_int 1, [])) old_base);
-  assert_verdicts "record/wrong-width/fwd" fwd_arts "Failure(\"error term\")"
+  (* A wrong-width redeemer: the forward ELSE rejects (check kind). *)
+  assert_fwd_verdicts "record/wrong-width/fwd" fwd_arts "Failure(\"error term\")"
     (with_redeemer (U.Constr (Z.of_int 1, [])) fwd_base);
-  (* A non-Constr redeemer: both fail closed with the same raw unConstr
-     fault (the forward tag dispatch unwraps before matching). *)
-  assert_twin "record/non-constr"
-    old_arts
-    (with_redeemer (U.I (Z.of_int 5)) old_base)
+  (* A non-Constr redeemer fails closed with the raw unConstr fault (the
+     forward tag dispatch unwraps before matching). *)
+  assert_fwd_reject "record/non-constr"
     fwd_arts
     (with_redeemer (U.I (Z.of_int 5)) fwd_base)
 

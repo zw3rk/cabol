@@ -120,31 +120,27 @@ let value_paid_to ~(sc : U.data) ~(address : string) : (int, error) result =
   | Ok (U.Constr (_, fields) as _ti) -> (
       match List.nth_opt fields P.TxInfo.outputs with
       | Some (U.DataList xs) ->
-          (* Set semantics (S1 parity with the residual walk and the
-             CardaLog reference model): byte-identical duplicate outputs
-             are counted once. *)
-          let rec go acc seen = function
+          (* Lane 97: every output counts (one row per list element). The
+             ledger's outputs form a list, not a set: two byte-identical
+             outputs are distinct UTxOs and both pay the address. *)
+          let rec go acc = function
             | [] ->
                 if Z.fits_int acc then Ok (Z.to_int acc)
                 else
                   Error
                     "Sc_predicates.value_paid_to: aggregate is outside the host integer domain"
-            | o :: rest ->
-                (* structural equality: two byte-identical outputs are the
-                   same Set element even when allocated apart *)
-                if List.mem o seen then go acc seen rest
-                else
-                  match project_txout_address_lovelace o with
-                  | Error e -> Error e
-                  | Ok (addr, n) ->
-                      let acc' =
-                        if String.equal addr address then
-                          Z.add acc (Z.of_int n)
-                        else acc
-                      in
-                      go acc' (o :: seen) rest
+            | o :: rest -> (
+                match project_txout_address_lovelace o with
+                | Error e -> Error e
+                | Ok (addr, n) ->
+                    let acc' =
+                      if String.equal addr address then
+                        Z.add acc (Z.of_int n)
+                      else acc
+                    in
+                    go acc' rest)
           in
-          go Z.zero [] xs
+          go Z.zero xs
       | Some _ -> Error "Sc_predicates.outputs: expected DataList"
       | None -> Error "Sc_predicates.outputs: missing field 2")
   | Ok _ -> Error "Sc_predicates.value_paid_to: TxInfo expected Constr"

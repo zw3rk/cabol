@@ -3,6 +3,11 @@ open Syntax_ast
 module String_map = Basic_check_function.String_map
 module String_set = Set.Make (String)
 type error = Syntax.error
+
+(* Lane 96 (R3-N3 option (a)): see the .mli. Plain errors carry no notes. *)
+type detailed_error = { error : error; multi_notes : string list option }
+
+let detailed_of_error error = { error; multi_notes = None }
 let unknown_type = Basic_type_check.unknown_type
 let duplicate_type = Basic_type_check.duplicate_type
 let duplicate_constructor = Basic_type_check.duplicate_constructor
@@ -2546,13 +2551,18 @@ let reject_recursive_functions definitions =
    (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
    shape, its record synthesized from the mined Family_datums set — see
    basic_datum_module. Programs without the form pass through unchanged. *)
-let rec check_with_filename ?(filename : string option) program =
+let rec check_with_filename ?(filename : string option) ?(skip_single_validator_rule = false) program =
+  check_with_filename_detailed ?filename ~skip_single_validator_rule program
+  |> Result.map_error (fun detailed -> detailed.error)
+
+and check_with_filename_detailed ?(filename : string option) ?(skip_single_validator_rule = false) program =
   match Basic_datum_module.expand ?filename program with
-  | Error error -> Error error
-  | Ok program -> check_expanded program
-and check_expanded program =
+  | Error error -> Error (detailed_of_error error)
+  | Ok program -> check_expanded ~skip_single_validator_rule program
+
+and check_expanded ?(skip_single_validator_rule = false) program =
   match Basic_type_check.resolve_declarations program.type_declarations with
-  | Error error -> Error error
+  | Error error -> Error (detailed_of_error error)
   | Ok resolver ->
       let target =
         match program.target with
@@ -2567,6 +2577,7 @@ and check_expanded program =
         | Some target ->
             error_at target.span unsupported_surface
               (Printf.sprintf "unsupported target %S" target.spelling)
+            |> Result.map_error detailed_of_error
       in
       (match target with
        | Error error -> Error error
@@ -2587,13 +2598,13 @@ and check_expanded program =
                 ~envelope_name:program.envelope.name.spelling ~type_names
                 ~validator_names ~builtin_type_names program.functions
             with
-            | Error error -> Error error
+            | Error error -> Error (detailed_of_error error)
             | Ok (functions, _signatures) ->
                 (match check_functions resolver functions program.functions with
-                 | Error error -> Error error
+                 | Error error -> Error (detailed_of_error error)
                  | Ok checked_functions ->
                      (match reject_recursive_functions checked_functions with
-                      | Error error -> Error error
+                      | Error error -> Error (detailed_of_error error)
                       | Ok () ->
            (* EP-ADABASIC M1: each FUNCTION's reads, enforced per call. *)
            let function_reads =
@@ -2607,12 +2618,13 @@ and check_expanded program =
                    error_at validator.name.span duplicate_binding
                      (Printf.sprintf "duplicate validator %S"
                         validator.name.spelling)
+                   |> Result.map_error detailed_of_error
                  else
                    (match
                       check_validator resolver ~functions ~function_reads
                         validator
                     with
-                    | Error error -> Error error
+                    | Error error -> Error (detailed_of_error error)
                     | Ok checked ->
                         check_validators
                           (String_set.add validator_key names)
@@ -2642,17 +2654,20 @@ and check_expanded program =
                   | validator :: rest -> (
                       match
                         Basic_purpose_read.refuse_unlowered
+                          ~skip_single_validator_rule
                           ~contract_name:contract.Basic_core.name
                           ~contract ~validator
                           ~functions_bodies:contract.Basic_core.functions
+                          ()
                       with
-                      | Some error -> Error error
+                      | Some (error, multi_notes) ->
+                          Error { error; multi_notes }
                       | None -> refuse_unlowered rest)
                 in
                 refuse_unlowered contract.Basic_core.validators)))))
-let check program = check_with_filename program
+let check ?(skip_single_validator_rule = false) program = check_with_filename ~skip_single_validator_rule program
 let check_program = check
-let check_source ~filename source =
+let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> check_with_filename ~filename program
+  | Ok program -> check_with_filename ~skip_single_validator_rule ~filename program

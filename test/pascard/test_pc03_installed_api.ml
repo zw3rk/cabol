@@ -194,7 +194,28 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    bridge still 24c801bb1e880035ed297c678475e207. The src/ diff
    since round-2 HEAD is exactly check_policy.{ml,mli} +
    transform.ml, so no other closure member can have moved. *)
-let pascard_cmi_digest = "bc0b4ec14dfa61189fb02c6cf887f54f"
+(* Lane 95 r2 (datum-none bisection switch): Part A adds
+   [datumnone_disabled_by_env] to [Check_policy] (.mli), so the
+   Check_policy interface CRC moves (73cf525c2355bf68c257dcb6ff770287)
+   and every CMI naming [Check_policy.t] moves with it. Pascard names
+   [Check_policy.t], so Pascard moves bc0b4ec14dfa61189fb02c6cf887f54f
+   -> 111426f211db0009148c1ea85ff1f84f (Interfaces imported row for
+   Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). Transform's .mli is
+   untouched and Lower/bridge name no Check_policy type, so Lower and
+   bridge are unchanged. *)
+(* Lane 96 r4 item 1 (690dd004a, ledger-context opt-out): [suppressed_classes]
+   and [refusal_for] join [Check_policy] (.mli), so the Check_policy
+   interface CRC moves (40bad47276edb4beda6b6a6303865a34) and every CMI
+   naming [Check_policy.t] moves with it. Pascard names [Check_policy.t],
+   so Pascard moves 111426f211db0009148c1ea85ff1f84f ->
+   b21510d8c91be76b553ecb9c6bd69245 (Interfaces imported row for
+   Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). No .mli under src/pascard
+   changed in ab6a0c708..HEAD, so this is an imported-CRC move with no
+   PasCard interface change; Lower and bridge name no Check_policy type
+   in their interfaces, so Lower and bridge are unchanged. *)
+let pascard_cmi_digest = "b21510d8c91be76b553ecb9c6bd69245"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

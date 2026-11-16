@@ -148,19 +148,31 @@ let baseline_interfaces =
        FAM-1 2026-11-13 lane l89: narrowing retirement diagnostics
        ([narrowing_retire_message], [narrowing_retire_outcome]) join the
        interface. Additive only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "36e2cc3c15f480e076f031e716ea2cd5");
+    (* Lane l96 (item 2 flip + item 3 option (a)): [check_source] gains the
+       enrolled-route [?skip_single_validator_rule] gate. Additive only;
+       digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "a861755d210ae903546c36a4e1f5dbc9");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
        digest re-pinned on purpose. *)
-    ("basic_check.mli", "fcd5e5a4aeb1e7a5a34dff10ce23c0d3");
+    (* Lane l96 (item 3 option (a)): [check]/[check_with_filename]/
+       [check_program]/[check_source] gain the enrolled-route
+       [?skip_single_validator_rule] gate, plus [detailed_error] and
+       [check_with_filename_detailed] for the multi-hint echo channel.
+       Additive only; digest re-pinned. *)
+    ("basic_check.mli", "017e0d3e570cc6879539555701ac368d");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        sanctioned PARAMETER section — compile_source/compile_source_for_
        output gain the optional deployment-sidecar path and
        Basic_context_residual threads the bound Backend_config.script_params
-       (SUB-PARAM-1). Additive only; digest re-pinned. *)
-    ("basic_context_residual.mli", "341db0418a7759f85b0cd776ab81e1b7");
+       (SUB-PARAM-1). Additive only; digest re-pinned.
+       Lane 96 r4 item 1 (690dd004a): ledger-context opt-out —
+       compile_source/compile_source_with/compile_source_for_output/
+       compile_source_for_output_with gain the optional [?check_policy]
+       argument. Additive only; digest re-pinned. *)
+    ("basic_context_residual.mli", "04f4e4b6933c22637dfeb19b35f991fe");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.

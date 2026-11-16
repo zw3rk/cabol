@@ -388,6 +388,11 @@ let test_fc05_claim =
         ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
+      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
+      ( "equal beneficiary payments accept",
+        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 20); ("ben", 20) ] (),
+        `Accept );
       ( "underpayment rejects",
         ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 5) ] (),
@@ -412,6 +417,12 @@ let test_fc05_port =
         ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
           ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
+        `Accept );
+      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
+      ( "claim arm equal payments accept",
+        ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
+          ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 20); ("ben", 20) ] (),
         `Accept );
       ( "cancel arm accepts",
         ctx ~redeemer:(data_constr 1 []) ~datum:fc05_datum

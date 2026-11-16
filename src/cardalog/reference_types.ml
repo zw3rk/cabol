@@ -150,13 +150,12 @@ type limitations = {
   aggregates : semantic_status;
   script_context_decoding : semantic_status;
   residual_uplc_lowering : semantic_status;
-  (* Mirrored from Cardano_relations.limitations: both sides now treat
-     duplicate identical outputs as one entry (the reference model
-     materializes tx_output with SET semantics; since the S1 ABI migration
-     the shared on-chain residual paid-value walk deduplicates
-     byte-identical outputs via a PEqualsData seen-list), so the status is
-     Supported. Carried here so the CLI plan JSON (the only consumer-facing
-     view of the reference model) reports it. *)
+  (* Mirrored from Cardano_relations.limitations: both sides count every
+     output (the reference model admits one tx_output row per output index —
+     byte-identical outputs are distinct rows — and the shared on-chain
+     residual paid-value walk sums every output the same way), so the status
+     is Supported. Carried here so the CLI plan JSON (the only
+     consumer-facing view of the reference model) reports it. *)
   tx_output_residual_sum_multiplicity : semantic_status;
 }
 

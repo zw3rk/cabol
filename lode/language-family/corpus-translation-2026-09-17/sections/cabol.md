@@ -2240,6 +2240,32 @@ Lane-37 runtime semantics (same user decision, lane 37, 2026-10-27): a `STRING` 
 **CBL-86 — `ON SIZE ERROR` follows COBOL on the Cardano target (lane 86, 2026-11-13; user decision 2026-11-13).** Before, an arithmetic statement carrying the clause compiled only the `NOT ON SIZE ERROR` branch and silently dropped the `ON SIZE ERROR` body (DEBT-CABOL-ON-SIZE-ERROR-DROPPED, GAP-M5). Now `ADD`, `SUBTRACT` and `COMPUTE` with `ON SIZE ERROR` and/or `NOT ON SIZE ERROR` evaluate once and check the result against each receiving field's `PIC`: the integer digits must hold the result (truncation of excess fraction digits is not a size error) and an unsigned field receiving a negative result does not fit. A fitting result stores and runs the `NOT` body; an overflowing result leaves that field unchanged and runs the `ON` body. With several receiving fields each stores iff it fits and the `ON` body runs iff any one overflows. `DIVIDE` by zero (the `/` operator) with the clause is a size error (`STMT002` is skipped for a literal `/ 0` when either clause is present); without the clause it faults (dynamic divisor) or refuses (`STMT002`, literal divisor) exactly as before. `USAGE DATA` receivers are not `PIC`-bounded, so no check applies to them; unresolvable bounds fail open to today's behaviour. CABOL has no `MULTIPLY`/`DIVIDE` statements, no `GIVING` and no `ROUNDED` phrase: `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a second receiving field. Statements without the clause are byte-identical to main at default, `-O1` and `-O0`. The rule fires on both the pasted and the shared-`PERFORM` path at the default and zero call budgets and inside every inline loop form (`VARYING`, `UNTIL`, `n TIMES`, `WITH TEST AFTER`); handler-body writes inside loops are loop-carried values like any other write (review r2 F3). A NOT-only overflow of a negative result into an unsigned picture stores the low-order digits of its absolute value per the `MOVE` rules (review r5 B2). A with-clause division nested inside inline loops lowers whenever every arm representation stays native and is refused with a located `[CBL-86]` diagnostic only when its arms disagree on a name that held `Data` (or a bytestring) just before the loop (review r5 B1; division by zero faults on the base compiler there). Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply (same gate as CBL-57): the Midnight route behaves exactly as before. Regression: test/reg_CBL86_on_size_error.ml (52 tests with real pluc at O3/O1/O0, default and zero call budgets, incl. fit/no-fit/boundary, signed/unsigned, div-zero, multi-receiver, nested, loop, performed and over-budget shared paragraphs, nested divisor takes with constant/literal/zero/runtime divisors, plus malformed twins and located-refusal cells).
 
 **DON'T** — `ADD 1 TO N ON SIZE ERROR MOVE 0 TO N END-ADD.` as an overflow guard that keeps the old value silently: the guard now works — on overflow `N` keeps its old value and the `ON` body runs — so write the recovery in the `ON` body instead of repeating the store there.
+## Lane 95 addendum (2026-11-14): datum-less spends for datum-ignoring programs
+
+User decision 2026-11-13 ("ignorers accept, readers reject"),
+implemented in `src/cps/transform.ml` (`generate_v3_preamble`'s Spending
+arm plus its helpers, commit `3678856c9`), pinned by
+`test/test_v3_preamble.ml` ("spending datum Nothing: ignorers accept,
+readers reject") and pluc cells at default, `-O1`, and `-O0`.
+
+The F2 table above (row 3: "the S-02A preamble requires Just — Nothing
+fails the script before the body") now holds only for programs that
+read the datum. An untagged SPENDING program that never reads its
+datum accepts a ledger-valid spend whose V3 ScriptInfo datum is
+Nothing (`Constr 1 []`, CIP-69); a program that reads a datum field
+still requires Just, fail-closed with the named
+`S-02A: Spending datum is not Just` check. "Reads the datum" means the
+lowered body references the datum variable (any datum LINKAGE
+item/child or FUNCTION read, on any path including PERFORMed
+paragraphs) or probes the datum root's presence; a FILLER-only datum
+group is not a read. Malformed Maybe shapes (wrong Data kind, a tag
+other than Just/Nothing, wrong field count) still reject with the
+named `S-02A` checks at every level. The tagged M4 walker path is
+unchanged (OPTIONAL children already accept Nothing; non-optional
+children pin their declared shape). This matches the recorded family
+behavior (PasCard, AdaBasic, Karda, CardaLog accept datum-less spends
+for datum-ignoring programs) and `lode/GAPS.md` ox-alpha R-1/R-2
+(2026-08-23).
 
 **LD-C1 — A `*` comment line inside an unfinished statement is a located error (user decision 2026-11-13, lane 92).** A `*` in the first non-whitespace column of its line starts a comment — unless the previous significant token ends a value (an identifier, an integer or string literal, `)`, `TRUE`/`FALSE`, `ZERO`/`ZEROS`/`ZEROES`, `SPACES`, or a level number) and the line is exactly an optional `-`, an integer literal, and the sentence period (`* 7.`, `* -7.`): such a line is indistinguishable from a `*`-multiplication continuation, so it is refused at lex time with `error: [PARSE-044] '*' starts a comment inside an unfinished statement; use *> for a comment or put the operand on the previous line`, located at the `*`. Anything else stays a comment (prose and numbered lists, identifier content such as `* datum.`, bare `*` lines, comments after a period or at file start), and `*>` anywhere stays a comment — the documented escape hatch. Well-formed programs are unchanged (no tracked source changes verdict or UPLC over the tracked sweep). Regression: test/reg_LDC1_star_comment.ml.
 
