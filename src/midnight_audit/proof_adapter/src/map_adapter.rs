@@ -491,10 +491,17 @@ fn u64_element(value: u64) -> Result<AlignedValue, AppError> {
     )
 }
 
-/// One 32-byte disclosed DATA value, packed exactly as the upstream field
-/// encoder packs a single 32-byte atom (the same atom shape as a key limb,
-/// at the Field value width the `update_registry` ABI declares).
+/// One canonical (`< p`) 32-byte disclosed DATA/Field value, packed exactly as
+/// the upstream field encoder packs a single 32-byte atom (the same atom shape
+/// as a key limb, at the Field value width the `update_registry` /
+/// `MAP-DATA-READ` ABIs declare).
 fn field_element(value: &[u8; MAP_FIELD_VALUE_WIDTH_BYTES]) -> Result<AlignedValue, AppError> {
+    if Fr::from_le_bytes(value).is_none() {
+        return Err(map_error(
+            "map-callargs-malformed",
+            "the disclosed Field value is not a canonical < p element",
+        ));
+    }
     aligned_element(value.to_vec(), MAP_FIELD_VALUE_WIDTH_BYTES as u32)
 }
 
@@ -2986,7 +2993,7 @@ mod tests {
         assert_eq!(error.code, "map-program-mismatch");
     }
 
-    const FIELD_PAYLOAD_HEX: &str = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+    const FIELD_PAYLOAD_HEX: &str = "3434343434343434343434343434343434343434343434343434343434343434";
 
     fn insert5_request_ops(value_hex: &str, value_width: u64) -> Vec<Value> {
         vec![
@@ -3012,7 +3019,18 @@ mod tests {
     }
 
     fn field_payload() -> [u8; MAP_FIELD_VALUE_WIDTH_BYTES] {
-        [0xcdu8; MAP_FIELD_VALUE_WIDTH_BYTES]
+        [0x34u8; MAP_FIELD_VALUE_WIDTH_BYTES]
+    }
+
+    #[test]
+    fn field_element_refuses_non_canonical_bytes() {
+        assert_eq!(
+            field_element(&[0xcdu8; MAP_FIELD_VALUE_WIDTH_BYTES])
+                .expect_err("non-canonical >= p bytes must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        assert!(field_element(&field_payload()).is_ok());
     }
 
     fn update_registry_request() -> ValidatedMapRequest {

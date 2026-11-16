@@ -365,11 +365,14 @@ fn check_op_details(ops: &[Value]) -> Result<(), AppError> {
 
 /// Parse one bounded public ledger value for the request profile: the uint64
 /// profile accepts JSON numbers or decimal strings (exactly the legacy
-/// shape), the Field profile accepts exactly 64-hex-char 32-byte values.
-/// Cross-kind values refuse here, before any VM replay.
+/// shape), the Field profile accepts exactly 64-hex-char canonical (`< p`)
+/// 32-byte Field elements. Cross-kind or non-canonical values refuse here,
+/// before any VM replay.
 fn parse_initial_value(value: &Value, profile: &str) -> Option<InitialStateValue> {
     if profile == MAP_PROFILE_C1_FIELD {
-        parse_key_hex(value).map(InitialStateValue::Field32)
+        parse_key_hex(value)
+            .filter(is_canonical_field)
+            .map(InitialStateValue::Field32)
     } else if profile == MAP_PROFILE_C1 {
         parse_u64_field(value).map(InitialStateValue::Uint64)
     } else {
@@ -593,13 +596,20 @@ fn check_call_arguments(arguments: &Value, circuit: &str) -> Result<CallArgument
     let claimed_value = optional_u64("claimedValue")?;
     let new_balance = optional_u64("newBalance")?;
     let insert_value = optional_u64("insertValue")?;
+    // Both `payload` and `claimedFieldValue` validate on EVERY circuit when
+    // present: exactly 64 hex chars encoding a canonical `< p` 32-byte Field
+    // element. Non-canonical `>= p` values refuse here, before any per-circuit
+    // slot check.
     let payload = match obj.get("payload") {
         None => None,
-        Some(value) => Some(parse_key_hex(value).ok_or_else(malformed)?),
+        Some(value) => {
+            let bytes = parse_key_hex(value).ok_or_else(malformed)?;
+            if !is_canonical_field(&bytes) {
+                return Err(malformed());
+            }
+            Some(bytes)
+        }
     };
-    // The Field claim validates on EVERY circuit when present: exactly 64 hex
-    // chars encoding a canonical `< p` 32-byte Field element. Non-canonical
-    // `>= p` values refuse here, before any per-circuit slot check.
     let claimed_field_value = match obj.get("claimedFieldValue") {
         None => None,
         Some(value) => {
@@ -1237,7 +1247,7 @@ mod tests {
         "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
     fn field_hex() -> String {
-        "ab".repeat(32)
+        "2a".repeat(32)
     }
 
     fn insert5_ops(value_hex: &str, value_width: u64) -> serde_json::Value {
@@ -1665,10 +1675,10 @@ mod tests {
     #[test]
     fn field_claim_boundary_p_minus_one_accepts_p_refuses() {
         // `p - 1` is canonical; `p` itself and anything larger are not.
-        // `ab*32` (the legacy DATA payload byte) is non-canonical too.
+        // `ab*32` (non-canonical top byte `0xab >= 0x74`) refuses too.
         let dir = temp_dir("field-canonical");
         let ff = "ff".repeat(32);
-        let ab = field_hex();
+        let ab = "ab".repeat(32);
         for (name, hex, ok) in [
             ("p-minus-one.json", FIELD_P_MINUS_ONE_HEX, true),
             ("ten.json", FIELD_TEN_HEX, true),
@@ -1726,14 +1736,15 @@ mod tests {
         // A `>= p` `claimedFieldValue` refuses even on circuits that never
         // consume it: validation runs before the per-circuit slot check.
         let dir = temp_dir("field-any-circuit");
-        let payload = field_hex();
+        let non_canonical = "ab".repeat(32);
+        let canonical = field_hex();
         for (name, document) in [
             (
                 "read.json",
                 minimal_request(serde_json::json!({ "callArguments": {
                     "accountKey": REQUEST_AB_KEY,
                     "claimedValue": "10",
-                    "claimedFieldValue": payload,
+                    "claimedFieldValue": non_canonical,
                 } })),
             ),
             (
@@ -1751,14 +1762,14 @@ mod tests {
                 "update-registry.json",
                 update_registry_request(serde_json::json!({
                     "accountKey": REQUEST_AB_KEY,
-                    "payload": payload,
+                    "payload": canonical,
                 })),
             ),
         ] {
             let mut document = document;
             if name != "read.json" {
                 document["callArguments"]["claimedFieldValue"] =
-                    serde_json::Value::String(payload.clone());
+                    serde_json::Value::String(non_canonical.clone());
             }
             let path = write_request(&dir, name, document);
             assert_eq!(
@@ -1768,6 +1779,60 @@ mod tests {
                 "map-callargs-malformed"
             );
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_canonical_field_payload_and_initial_state_refuse() {
+        let dir = temp_dir("field-payload-canonical");
+        let ff = "ff".repeat(32);
+        let ab = "ab".repeat(32);
+        for (tag, bad) in [("p", FIELD_P_HEX), ("ff", ff.as_str()), ("ab", ab.as_str())] {
+            let mut bad_payload_req = update_registry_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "payload": bad,
+            }));
+            bad_payload_req["transcriptOps"] = insert5_ops(bad, 32);
+            let p1 = write_request(&dir, &format!("payload-{tag}.json"), bad_payload_req);
+            assert_eq!(
+                read_validated_map_request(&p1)
+                    .expect_err("non-canonical payload must refuse")
+                    .code,
+                "map-callargs-malformed"
+            );
+
+            let mut bad_init_req = update_registry_request(serde_json::json!({
+                "accountKey": REQUEST_AB_KEY,
+                "payload": FIELD_P_MINUS_ONE_HEX,
+            }));
+            bad_init_req["transcriptOps"] = insert5_ops(FIELD_P_MINUS_ONE_HEX, 32);
+            bad_init_req["publicInitialState"] = serde_json::json!({
+                "entries": [{ "key": REQUEST_AB_KEY, "value": bad }]
+            });
+            let p2 = write_request(&dir, &format!("init-{tag}.json"), bad_init_req);
+            assert_eq!(
+                read_validated_map_request(&p2)
+                    .expect_err("non-canonical initial Field32 state must refuse")
+                    .code,
+                "map-initial-state-malformed"
+            );
+        }
+
+        let mut max_ok = update_registry_request(serde_json::json!({
+            "accountKey": REQUEST_AB_KEY,
+            "payload": FIELD_P_MINUS_ONE_HEX,
+        }));
+        max_ok["transcriptOps"] = insert5_ops(FIELD_P_MINUS_ONE_HEX, 32);
+        max_ok["publicInitialState"] = serde_json::json!({
+            "entries": [{ "key": REQUEST_AB_KEY, "value": FIELD_P_MINUS_ONE_HEX }]
+        });
+        let p_ok = write_request(&dir, "p-minus-one-ok.json", max_ok);
+        let validated =
+            read_validated_map_request(&p_ok).expect("p - 1 payload and initial state validate");
+        assert_eq!(
+            hex::encode(validated.payload.expect("payload set")),
+            FIELD_P_MINUS_ONE_HEX
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

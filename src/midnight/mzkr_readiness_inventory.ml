@@ -88,7 +88,8 @@ let slices =
          insert_and_read_registry [insert5-read4, Field] and read_registry [read4, Field] \
          enrolled in proof_adapter) and witness-guarded c3-map-guarded-bytes32-field-v1 \
          (GET-LOCAL-WITNESS + bboard:pk: persistent_hash + key guard, \
-         guarded-insert-present-read plus unguarded helpers) across ZKIR v2 and v3; \
+         guarded-insert-unit, guarded-present-read, guarded-insert-present-read \
+         plus unguarded helpers) across ZKIR v2 and v3; \
          arithmetic RMW credit/debit/transfer stay Uint<64>-specific; \
          dynamic arbitrary key-absence/member() predicate branching and \
          nested/arbitrary maps stay out of scope. Outcome recorded as known gap, \

@@ -175,7 +175,8 @@ let check contract =
                 let check_key_binding map_key_id map_key_ref return_key_ref message =
                   match find_map map_key_id, find_privacy key_id with
                   | Some map_key, Some privacy_key ->
-                      if map_key.name <> privacy_key.name
+                      if map_key.value_type <> Map_input.Bytes32
+                         || map_key.name <> privacy_key.name
                          || not (same_span map_key.span privacy_key.span)
                          || not (same_id map_key_id map_key_ref)
                          || not (same_id map_key_id return_key_ref)
@@ -196,7 +197,8 @@ let check contract =
                 let check_privacy_key_identity map_key_id =
                   match find_map map_key_id, find_privacy key_id with
                   | Some map_key, Some privacy_key ->
-                      if map_key.name <> privacy_key.name
+                      if map_key.value_type <> Map_input.Bytes32
+                         || map_key.name <> privacy_key.name
                          || not (same_span map_key.span privacy_key.span) then
                         fail entry_span "MIDNIGHT-COMPOSITION-KEY-BINDING"
                           "Hash guard and transfer must share the same source key declaration"
