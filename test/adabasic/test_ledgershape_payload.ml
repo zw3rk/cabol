@@ -2,19 +2,12 @@
    route (the public [adabasic compile] route for WITH programs), plus
    lane 61r2 B3 regressions for the general route (the public fallback
    for every named purpose).
-   PARITY GAP (lane 89 r2): restored — the narrowing WITH suite compiles
-   as on main.
-
-   Every case compiles a purpose-specific validator whose body reads
-   nothing from the ScriptInfo payload, then evaluates it with the real
-   [pluc] against a ledger-valid context (must accept) and against
-   single-node payload mutations (must reject). The mutated rows are the
-   fixed holes: the spending datum Maybe envelope, the minting currency
-   kind, the rewarding credential envelope, the certifying index kind and
-   TxCert envelope, the voting Voter envelope, and the proposing
-   index/procedure shapes. Valid alternative tags (Rewarding Credential
-   0|1, Voter 0..2, TxCert 0..10) still accept per the shared envelope
-   law and are not pinned here. *)
+   FAM-1 (lane 96): the flip is armed — every narrowing WITH source
+   below retires with the located ABAS-SURFACE-RETIRED diagnostic naming
+   the forward CONTRACT model. The valid/mutated verdict rows the old
+   route pinned live on the forward twins (the CONTRACT fixtures the
+   ledgershape survey evaluates, plus the parity-table twins). The
+   general-route suite below still compiles and evaluates end to end. *)
 
 open OUnit2
 
@@ -115,30 +108,6 @@ let b s = U.B (Bytes.of_string s)
 let constr tag fields = U.Constr (Z.of_int tag, fields)
 let pkh c = String.make 28 c
 
-let compile_source label src =
-  match Cabol_adabasic.Surface.parse_and_compile src with
-  | out -> (
-      match out.Cabol_backend.Compile.artifacts with
-      | Some arts
-        when not
-               (Cabol_backend.Diagnostic.has_error
-                  out.Cabol_backend.Compile.diagnostics) ->
-          arts.Cabol_backend.Backend_artifacts.uplc_text
-      | _ ->
-          assert_failure
-            (Printf.sprintf "%s: compile failed: %s" label
-               (String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string
-                     out.Cabol_backend.Compile.diagnostics))))
-
-let eval_source label src arg =
-  let uplc = compile_source label src in
-  let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
-  write_file uplc_path uplc;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
-    (fun () -> classify label (run_pluc uplc_path arg))
-
 let assert_verdict label expected actual =
   assert_equal ~msg:label ~printer:show expected actual
 
@@ -195,7 +164,8 @@ let proposing_info =
 
 (* The purpose-specific WITH sources below are the older-route spellings
    of the six test/family/ledgershape/adabasic-unused-*.abas fixtures.
-   PARITY GAP (lane 89 r2): restored — they compile as on main. *)
+   FAM-1 (lane 96): the flip is armed — they retire instead of compiling;
+   the CONTRACT fixtures carry the verdict coverage in the survey. *)
 let source_of_purpose purpose =
   Printf.sprintf
     "PLUTUS V3\nCONTEXT CTX AS SCRIPTCONTEXT\nWITH CTX.SCRIPT AS %s\n  ACCEPT\nEND WITH\n"
@@ -247,20 +217,21 @@ let cases =
               credential; constr 7 [] ] ]) ctx ) ] );
   ]
 
-(* Every case compiles a purpose-specific validator whose body reads
-   nothing from the ScriptInfo payload, then evaluates it with the real
-   [pluc] against a ledger-valid context (must accept) and against
-   single-node payload mutations (must reject). *)
-let test_case (purpose, base, mutated) =
+(* FAM-1 (lane 96): every purpose-specific WITH source retires — no
+   artifact, the located ABAS-SURFACE-RETIRED diagnostic at the head. *)
+let test_case (purpose, _, _) =
   let label = "adabasic/" ^ String.lowercase_ascii purpose in
   let source = source_of_purpose purpose in
-  assert_verdict (label ^ "/valid") Accept
-    (eval_source (label ^ "/valid") source (data_text base));
-  List.iter
-    (fun (name, mutate) ->
-      assert_verdict (label ^ "/" ^ name) Reject
-        (eval_source (label ^ "/" ^ name) source (data_text (mutate base))))
-    mutated
+  let out = Cabol_adabasic.Surface.parse_and_compile source in
+  assert_bool
+    (label ^ " must not produce artifacts")
+    (out.Cabol_backend.Compile.artifacts = None);
+  (match out.Cabol_backend.Compile.diagnostics with
+   | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+       assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+       assert_equal ~msg:"retirement is located at the head"
+         ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.line_start
+   | _ -> assert_failure (label ^ " retirement carried no diagnostic"))
 
 let suite =
   "adabasic ledger-shape payload"

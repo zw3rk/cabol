@@ -360,7 +360,7 @@ let compile_plan ?requested_optimization plan =
 let compile_source_with ~requested_optimization ~filename ~source ~signer_a ~signer_b ~signer_c =
   let span = fallback_span filename in
   safe span (fun () ->
-    let* contract = Basic_check.check_source ~filename source in
+    let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
     let* plan = checked_plan ~filename ~source contract
       { signer_a = Bytes.copy signer_a; signer_b = Bytes.copy signer_b;
         signer_c = Bytes.copy signer_c } in

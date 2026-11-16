@@ -231,9 +231,16 @@ let test_preamble_zero_control _ =
   let _baseline = compile_fixture "size_error_test" in
   let text, mappings = compile_fixture_o1 "size_error_test" in
   List.iter (fun prefix ->
-    let pattern = Str.regexp ("\\[(builtin equalsInteger) " ^ prefix ^ "_[0-9]+ ") in
+    (* Lane 95 r2 N2 orders the Maybe-dispatch Just arm before the
+       Nothing arm at O1, so the first tag compare is no longer the
+       protocol zero; pin the zero constant itself, whose preamble
+       attribution (name "0", MAIN. line 30) is what this control
+       guards. *)
+    let pattern =
+      Str.regexp ("\\[(builtin equalsInteger) " ^ prefix ^ "_[0-9]+ (con integer 0)")
+    in
     let index = Str.search_forward pattern text 0 in
-    let constant_index = Str.match_end () in
+    let constant_index = Str.match_end () - String.length "(con integer 0)" in
     assert_bool ("found preamble tag " ^ prefix) (index >= 0);
     let actual = List.filter_map (function
       | F.SourceMapping {pos; loc; name; _} when pos.line = 1 && pos.column = constant_index -> Some (loc, name)

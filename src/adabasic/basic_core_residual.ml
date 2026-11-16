@@ -69,8 +69,8 @@ let backend_config () =
     residual_mode = Some Artifacts.Residual }
 
 let compile_fragment_with ?requested_optimization ?(payload_gate = false)
-    ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) fragment =
+    ?(spent_fused = false) ~output_file ~filename ~source
+    (contract : Core.contract) (validator : Core.validator) fragment =
   let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
@@ -83,9 +83,12 @@ let compile_fragment_with ?requested_optimization ?(payload_gate = false)
   (* Spending boundary: a SPENDING CONTEXT validator checks the spent
      output reference explicitly (Basic_spent_ref). The fault guards
      match the payload gate: explicit where the fused checks used to run
-     outside this prefix, legacy faults elsewhere. *)
+     outside this prefix, legacy faults elsewhere. Lane 98 (Fable r3
+     N2): when the intent is fused into the gate walk ([~spent_fused])
+     the outer guard is redundant and skipped. *)
   let body =
     if validator.purpose = Some Core.Spending && validator.context <> None
+       && not spent_fused
     then Basic_spent_ref.guard ~fault_guards:payload_gate ~context_var:"ctx" body
     else body
   in
@@ -479,11 +482,29 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~success:folded)
     | _ -> Ok folded
   in
+  (* Lane 98 r2 (fused spent-ref on the enrolled arm, ruling 18): a Spending
+     body with no CONTEXT never reached the outer spent-reference guard
+     ([compile_fragment_with] only guards CONTEXT bodies), so the novel
+     no-CONTEXT enrolled shapes (GEN-6/GEN-11, FC02 port) accepted every
+     malformed TxOutRef. Record the lane-96 item-2b intent around the legs
+     and discharge it fused into the gate walk ([~spent_fused] below),
+     exactly like the core IF arm. Non-Spending bodies keep their route
+     contract, and CONTEXT bodies keep the outer guard. With
+     ledger-context off this route refuses outright, so there is no
+     opt-out artifact to keep byte-identical. *)
+  let* gated =
+    if validator.purpose = Some Core.Spending && validator.context = None then
+      fragment_result validator.span
+        (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+           ~site:(site "spent-ref" validator.span)
+           ~reject:Basic_spent_ref.reject_message ~success:bounded)
+    else Ok bounded
+  in
   let* fragment =
     fragment_result validator.span
       (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
          ~scope ~context_var:"ctx" ~site:(site "purpose" validator.span)
-         ~reject:"AdaBasic validator purpose mismatch" ~success:bounded)
+         ~reject:"AdaBasic validator purpose mismatch" ~success:gated)
   in
   (* Lane 48r3 B2/B3: GEN-7 empty ACCEPT (no legs) proves the TxInfo
      envelope and the payload shapes through the shared payload gate.
@@ -500,8 +521,10 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
     (requirements = [] && purpose_gated_always_accept validator.purpose)
     || has_mints_exactly_one requirements
   in
-  compile_fragment_with ?requested_optimization ~payload_gate ~output_file
-    ~filename ~source contract validator fragment
+  compile_fragment_with ?requested_optimization ~payload_gate
+    ~spent_fused:
+      (validator.purpose = Some Core.Spending && validator.context = None)
+    ~output_file ~filename ~source contract validator fragment
 
 let lower_requirement_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
   lower_requirement_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
@@ -723,6 +746,80 @@ let checked_field supply span ~shape_label ~field_label ~from_var ~expected
   in
   walk tails_names from_var
 
+(** Raw ScriptContext/TxInfo projection for the ledger-context opt-out
+    (lane 96 r4, ruling 18): binds [signers_var] to the live signatories
+    without proving any envelope shape. Malformed shapes fault a
+    builtin instead of ending in an error term — exactly the general
+    route's unchecked projection. *)
+let decode_signatories_projected supply span ~context_var ~signers_var body =
+  let sp = Runtime.builder_span span in
+  let sc_pair_k = fresh supply "projected_context_unconstr_k" span in
+  let sc_pair = fresh supply "projected_context_pair" span in
+  let sc_fields_k = fresh supply "projected_context_fields_k" span in
+  let sc_fields = fresh supply "projected_context_fields" span in
+  let txinfo_k = fresh supply "projected_txinfo_k" span in
+  let txinfo = fresh supply "projected_txinfo" span in
+  let tx_pair_k = fresh supply "projected_txinfo_unconstr_k" span in
+  let tx_pair = fresh supply "projected_txinfo_pair" span in
+  let tx_fields_k = fresh supply "projected_txinfo_fields_k" span in
+  let tx_fields = fresh supply "projected_txinfo_fields" span in
+  let signers_data_k = fresh supply "projected_signatories_head_k" span in
+  let signers_data = fresh supply "projected_signatories_data" span in
+  let signers_k = fresh supply "projected_signatories_list_k" span in
+  let rec tails remaining current continue =
+    match remaining with
+    | [] -> continue current
+    | _ :: rest ->
+        let step_k = fresh supply "projected_signatories_step_k" span in
+        let step = fresh supply "projected_signatories_step" span in
+        Builder.letcont sp step_k [ step ]
+          (tails rest step continue)
+          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+             [ Builder.var sp current ] step_k)
+  in
+  let after_signers =
+    Builder.letcont sp signers_k [ signers_var ] body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
+         [ Builder.var sp signers_data ] signers_k)
+  in
+  let head_signers tail_var =
+    Builder.letcont sp signers_data_k [ signers_data ] after_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp tail_var ] signers_data_k)
+  in
+  (* Raw eighth-field projection: eight tails then the head (the
+     signatories index), faulting on a short list like the general
+     route's unchecked projection. *)
+  let to_signers =
+    tails
+      (List.init Cabol_kernel.Script_context.Layout.TxInfo.signatories
+         (fun _ -> ()))
+      tx_fields head_signers
+  in
+  let tx_fields_body =
+    Builder.letcont sp tx_fields_k [ tx_fields ] to_signers
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp tx_pair ] tx_fields_k)
+  in
+  let tx_body =
+    Builder.letcont sp tx_pair_k [ tx_pair ] tx_fields_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+         [ Builder.var sp txinfo ] tx_pair_k)
+  in
+  let txinfo_body =
+    Builder.letcont sp txinfo_k [ txinfo ] tx_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
+         [ Builder.var sp sc_fields ] txinfo_k)
+  in
+  let sc_fields_body =
+    Builder.letcont sp sc_fields_k [ sc_fields ] txinfo_body
+      (Builder.prim sp Cabol_cps.Cps_ast.PSndPair
+         [ Builder.var sp sc_pair ] sc_fields_k)
+  in
+  Builder.letcont sp sc_pair_k [ sc_pair ] sc_fields_body
+    (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+       [ Builder.var sp context_var ] sc_pair_k)
+
 let decode_signatories supply span ~context_var ~signers_var body =
   let sp = Runtime.builder_span span in
   let sc_pair_k = fresh supply "context_unconstr_k" span in
@@ -800,8 +897,14 @@ let decode_signatories supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let compile_boolean_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) condition require_span accept_span =
+let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on check_policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let compile_boolean_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) condition
+    require_span accept_span =
   let supply = { next = 0; locations = [] } in
   let context_var = "ctx" in
   let signers_var = fresh supply "signatories" require_span in
@@ -845,15 +948,34 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
       (contains_function supply require_span)
       with_shared
   in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the
+     signatories project raw (no envelope checks), the gate proves only
+     the purpose tag, and the spent-reference check is dropped. The
+     program's own signer-membership checks always stay. *)
+  let projected = ledger_projected check_policy in
   let decoded =
-    decode_signatories supply require_span ~context_var ~signers_var checked
+    if projected then
+      decode_signatories_projected supply require_span ~context_var
+        ~signers_var checked
+    else decode_signatories supply require_span ~context_var ~signers_var
+      checked
+  in
+  let gated =
+    if projected then decoded
+    else Basic_spent_ref.guard ~gated:true ~context_var decoded
   in
   let body =
-    Cabol_backend.Purpose_gate.gate_term
-      ~sp:(Runtime.builder_span validator.span) ~context_var
-      ~reject:"AdaBasic validator purpose mismatch"
-      ~purpose:Cabol_backend.Purpose_gate.Spending
-      ~body:(Basic_spent_ref.guard ~gated:true ~context_var decoded)
+    if projected then
+      Cabol_backend.Purpose_gate.gate_term_tag_only
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~reject_tag:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
+    else
+      Cabol_backend.Purpose_gate.gate_term
+        ~sp:(Runtime.builder_span validator.span) ~context_var
+        ~reject:"AdaBasic validator purpose mismatch"
+        ~purpose:Cabol_backend.Purpose_gate.Spending ~body:gated
   in
   let program =
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()
@@ -881,8 +1003,10 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
   in
   Compile.compile_from_cps ?requested_optimization (backend_config ()) input
 
-let compile_boolean ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
-  compile_boolean_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
+let compile_boolean ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5 =
+  compile_boolean_with ?check_policy ~output_file ~filename ~source __p1 __p2
+    __p3 __p4 __p5
 
 type enrolled_leg =
   | Signer of bytes
@@ -1230,7 +1354,18 @@ let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (c
     lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
       if_statement condition then_fragment
   in
-  compile_fragment_with ?requested_optimization ~output_file ~filename ~source contract validator fragment
+  (* Lane 98 (Fable r3 N2, ruling 18): the core IF arm checks the spent
+     output reference too. The intent is recorded around the enrolled
+     legs and discharged fused into the gate walk (the lane-96 item-2b
+     machinery), replacing the outer CONTEXT guard ([~spent_fused]). *)
+  let* fragment =
+    fragment_result if_statement.span
+      (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+         ~site:(site "spent-ref" if_statement.span)
+         ~reject:Basic_spent_ref.reject_message ~success:fragment)
+  in
+  compile_fragment_with ?requested_optimization ~spent_fused:true ~output_file
+    ~filename ~source contract validator fragment
 
 let lower_if_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7 =
   lower_if_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7
@@ -1544,11 +1679,34 @@ let normalize_validator (validator : Core.validator) =
 let normalize_contract (contract : Core.contract) =
   { contract with validators = List.map normalize_validator contract.validators }
 
-let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) =
   let validator = inline_validator contract.functions validator in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off only the
+     Boolean signer path lowers here (raw projection, tag-only gate, no
+     spent reference). Every other shape falls through to the later
+     routes — the general route honours the policy — instead of
+     compiling a checked artifact the policy says to drop. *)
+  let projected = ledger_projected check_policy in
+  (* Lane 98 (Fable r3 N1): with ledger-context off the IF and enrolled
+     REQUIRE shapes have no projected lowering either, so refuse here
+     naming the class ([ABAS-CHECK-ROUTE] at the validator span) instead
+     of falling through to the misleading E2401/CTX-CORE refusals of
+     routes that never owned these bodies. Datum, redeemer, parameters
+     and the program's own REQUIRE checks are unaffected: the refusal
+     names only the unhonoured classes. Lane 98 r2 (Fable r1 B1): the
+     CONTEXT purpose-gated ACCEPT shape is excepted in the enrolled arm
+     below — the context route owns it and honours the opt-out. *)
+  let check_route_refusal () =
+    match Cabol_common.Check_policy.refusal ~route:"core" check_policy with
+    | Some message ->
+        Lowering_error
+          { Syntax.code = "ABAS-CHECK-ROUTE"; span = validator.span; message }
+    | None -> Not_applicable
+  in
   match if_body validator with
-  | Some (if_statement, condition, then_body, else_body) -> (
+  | Some (if_statement, condition, then_body, else_body) when not projected -> (
       match
         enrolled_leg condition, accept_arm then_body, reject_only else_body
       with
@@ -1560,12 +1718,33 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
           | Ok outcome -> Compiled outcome
           | Error error -> Lowering_error error)
       | _ -> Not_applicable)
+  | Some (_, condition, then_body, else_body) -> (
+      (* Only the IF shapes this route owns ON refuse here; any other
+         IF falls through exactly as before (a later route may still
+         take it, e.g. the general route under CONTEXT). *)
+      match
+        enrolled_leg condition, accept_arm then_body,
+        reject_only else_body
+      with
+      | Some _, Some _, Some _ -> check_route_refusal ()
+      | _ -> Not_applicable)
   | None -> (
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
-        (compile_boolean_with ?requested_optimization ~output_file ~filename ~source contract validator
+        (compile_boolean_with ?requested_optimization ~check_policy ~output_file ~filename ~source contract validator
            condition require_span accept_span)
+  | None when projected -> (
+      match enrolled_requirement_body validator with
+      (* Lane 98 r2 (Fable r1 B1): the CONTEXT purpose-gated ACCEPT shape
+         (GEN-7 empty ACCEPT with CONTEXT) is owned by the context route,
+         which honours the opt-out — fall through so it reaches that
+         route. Every other enrolled shape (no-CONTEXT GEN-5/GEN-6/GEN-7/GEN-11
+         and GEN-10 WITH) still refuses here, as BASE did (then with the
+         misleading E2401/E2402/CTX-CORE). *)
+      | Some ([], _, _) when validator.context <> None -> Not_applicable
+      | Some _ -> check_route_refusal ()
+      | None -> Not_applicable)
   | None -> (
   match enrolled_requirement_body validator with
   | Some (requirements, signer, accept_span) -> (

@@ -1134,10 +1134,63 @@ let test_policy_copy_and_identity _ =
   assert_bool "source bound changes artifact"
     (before <> (F.artifact_evidence changed_bound).fingerprint)
 
+(* Lane 96 item 3 (R3-N3 option (a)): the bare two-validator Claim/Cancel
+   contract is refused with the compile code at the construct span. Claim
+   alone checks clean, but the two-validator contract never compiles via
+   plain compile (the lowering answers every multi file with the
+   multi-validator outcome); bare check refuses with that same ABAS-E2401
+   message at the same first-validator span (3:1), and the bare Surface
+   compile refuses with the identical code, text and span (check ==
+   compile). The CLI additionally wraps the outcome in ABAS-LOWER with the
+   contract-route command notes (pinned byte-exactly by
+   test_a1a_contract_tools' recovery case). *)
+let multi_hint_message =
+  "plain `compile` compiles one validator; contract `RecoveryVault` declares \
+   2 validators (Claim, Cancel): compile one with the contract route"
+
+let test_bare_check_refuses_unlowered_contract _ =
+  (match
+     A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source
+   with
+  | Ok _ -> assert_failure "expected bare check to refuse with ABAS-E2401"
+  | Error error ->
+      let s = A.Syntax.error_to_string error in
+      assert_bool "bare check names ABAS-E2401" (contains s "[ABAS-E2401]");
+      assert_bool "bare check carries the multi-validator message"
+        (contains s multi_hint_message);
+      assert_bool "bare check refusal at the first validator span"
+        (contains s "recovery_vault_fc05.abas:3:1"));
+  (* The facade echoes the chain envelope: ABAS-LOWER wraps the ABAS-E2401
+     multi-hint (the a1a-established shape for the single-hint class). *)
+  let out = A.Surface.parse_and_compile source in
+  assert_bool "bare compile must not produce artifacts"
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+  | ({ Cabol_backend.Diagnostic.code; primary = Some loc; _ } as diag) :: _ ->
+      assert_equal ~printer:(fun code -> code) "ABAS-LOWER" code;
+      assert_bool "bare compile names ABAS-E2401"
+        (contains (Cabol_backend.Diagnostic.to_string diag) "[ABAS-E2401]");
+      assert_bool "bare compile carries the multi-validator message"
+        (contains
+           (Cabol_backend.Diagnostic.to_string diag)
+           multi_hint_message);
+      assert_equal ~msg:"bare compile refusal at the first validator span"
+        ~printer:string_of_int 3 loc.Cabol_backend.Diagnostic.line_start
+  | _ -> assert_failure "bare compile carried no diagnostic")
+
+(* Lane 96 item 3: the bare Claim/Cancel source is a factory-owned
+   parameterized no-CONTEXT body — bare check (like bare compile) refuses it
+   with ABAS-E2401 (see test_bare_check_refuses_unlowered_contract above).
+   The reference model is therefore built through the enrolled route: the
+   factory's own Basic_check call with ~skip_single_validator_rule:true
+   (basic_fc05_residual.ml), never the bare public check. *)
 let test_reference_and_compiled_agree _ =
   let compiled = compile_claim () in
   let checked =
-    match A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source with
+    match
+      A.Basic_check.check_source ~skip_single_validator_rule:true
+        ~filename:"recovery_vault_fc05.abas" source
+    with
     | Ok contract -> contract
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in
@@ -1512,6 +1565,8 @@ let suite = "a4g-fc05-residual" >::: [
   "source map references" >:: test_source_map_references;
   "source map exact joins" >:: test_source_map_exact_join_regressions;
   "policy copy and identity" >:: test_policy_copy_and_identity;
+  "bare check refuses unlowered contract with E2401"
+  >:: test_bare_check_refuses_unlowered_contract;
   "reference and compiled agreement" >:: test_reference_and_compiled_agree;
   "malformed rows and failure precedence" >:: test_malformed_rows_and_failure_precedence;
   "source bound admission" >:: test_source_bound_admission;

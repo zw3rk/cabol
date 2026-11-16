@@ -55,6 +55,65 @@
   so it stays as dead code rather than churn. Outside the "every output"
   decision's wording (inputs, not outputs).
 
+## 2026-11-14 CABOL datum role sharp edges (lane 95 r2 N3)
+
+- **OPEN (pre-existing, not introduced by lane 95).**
+  `Linkage_role.payload_name` resolves the datum role of an untagged
+  script-info group positionally (one named child is the payload; two
+  named children are leading Constr field then payload). Two sharp
+  edges, confirmed by reviewer probes on BASE and HEAD alike:
+  (a) a REDEFINES alias counted as a child — FIXED in lane 95 r2
+  (aliases occupy no position and are now skipped, so a datum group
+  followed by its own REDEFINES alias resolves to the base group;
+  pinned by `test_v3_preamble_spending_redefines_datum` — reads
+  through the base group then take the real datum (well-formed Just
+  accepts), while reads through the alias keep generic REDEFINES
+  storage semantics (alias picture over base storage), so a base
+  group and an alias whose pictures disagree (e.g. 1-field Constr
+  group vs bare int) read different Data shapes: no tracked corpus
+  source declares either shape, and the reviewer probes cover both);
+  (b) a datum group declared before a named SPENDING-REF
+  (`rd-datum-first`): positionally the declaration reads as
+  leading-field-then-payload, so the TxOutRef bytes are bound as the
+  datum (always-fault on Just; on HEAD the reader path rejects
+  Nothing named). Names are arbitrary — no checkable rule
+  distinguishes intent here — so the compiler follows the contract
+  and this shape stays a user error, not a silent rebind. Refusing
+  it at compile time would need name-based heuristics (larger than
+  the helper, fragile, and a new rejection of BASE-compiling
+  programs); no tracked corpus source declares either shape
+  (surveyed all 696), so nothing in the corpus depends on them.
+  `T/l95-datumnone/review-r1/probes/rd-redef-root-base.cabol`,
+  `rd-datum-first.cabol`.
+
+## 2026-11-14 CABOL datum-less spends — slice limitation closed (lane 95)
+
+- **RESOLVED (lane 95, commit `3678856c9`; user decision 2026-11-13
+  "ignorers accept, readers reject").** `generate_v3_preamble`'s
+  Spending arm ran `validate_constr` over the V3 `Maybe Datum`
+  against `Just` for every SPENDING program whose LINKAGE
+  script-info group is untagged — added in `bd5981404` as a slice
+  limitation ("keeps Nothing unsupported in this slice"), pinned by
+  `test/test_v3_preamble.ml` "Nothing datum" `assert_reject` — so a
+  datum-ignoring program (CABOL range fixture,
+  `test/contracts/blaster_range_accepts_theorem_test.cabol`; CABOL
+  FC00 port with `SPEND-DATUM FILLER`) rejected a ledger-valid
+  datum-less spend (`SpendingScript TxOutRef (Maybe Datum)`,
+  `Constr 1 []`, CIP-69) that PasCard, AdaBasic, Karda, and CardaLog
+  all accept. Now: an untagged SPENDING program that never reads its
+  datum (no datum LINKAGE reference in the lowered body on any path,
+  no datum-root presence probe; a FILLER-only datum group is not a
+  read) accepts both Just and Nothing, while a program that reads a
+  datum field still rejects Nothing fail-closed with the named check
+  (`S-02A: Spending datum is not Just` kept). Malformed Maybe shapes
+  still reject with the named `S-02A` checks at every level; the
+  tagged M4 walker path is unchanged. Pinned by the converted
+  "Nothing datum" `assert_accept` plus a reader twin that keeps
+  `assert_reject`, both at default and `-O1`.
+- Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
+  ignorers accept) and the lane 93 survey
+  (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
@@ -476,14 +535,16 @@ diagnostics.
   narrowing ideas/constr-case/ledger paths/thresholds/subranges/narrowing
   clause to canonical; keep routes as provenance only). Rationale:
   family-wide surface consolidation; supersedes several per-language LD
-  rows; breaking. AdaBasic lane l89: retirement implemented but GATED OFF
-  pending forward parity (FAM-1 parity rule, user decision 2026-11-13):
-  `Residual_sc_surface.retirement_enabled = ref false`
-  (src/adabasic/residual_sc_surface.ml:35), so the older routes compile
-  exactly as on main and no `ABAS-SURFACE-RETIRED` fires on any route;
-  re-arming is the controller's one-line parity flip. Rewrites, test
-  conversions and verdict-parity evidence done (LD-A3 below). Other
-  languages pending, so the row stays open.
+  rows; breaking. AdaBasic lane l96 (2026-11-14): retirement ARMED at
+  parity — `Residual_sc_surface.retirement_enabled` is an immutable
+  constant `true` (src/adabasic/residual_sc_surface.ml:40), so
+  `ABAS-SURFACE-RETIRED` fires, located, on every older route (CLI, both
+  installed facades, legs). Item-1 parity audit
+  (`T/l96-adabasic/parity-table.md`): 25 of 221 tracked files reach an
+  older route, each with a forward twin and agreeing verdicts/fees; the
+  one twin-less shape (paid-only legs with a constant key) is
+  STOP-reported as a language decision. Other languages pending, so the
+  row stays open.
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
@@ -570,7 +631,35 @@ diagnostics.
   rewritten to the forward CONTRACT surface with verdict parity
   (stricter-by-datum-shape rows listed per ADDENDUM 2); 10 test files
   converted (retirement-diagnostic pins become forward-route pins at
-  re-arm). Full DONE only when the controller flips the gate at parity.
+  re-arm). **DONE for AdaBasic (lane l96, 2026-11-14):** the flip commit
+  armed retirement; the wave-2 conversions route factory-owned bodies
+  through the enrolled/contract route; full `test/adabasic` (95 runners)
+  and `test/family` green; q2 matrices show check==compile on every
+  in-scope cell; the q4 sweep shows 0 BASE-ok -> HEAD-fail outside the
+  twinned factory-owned stems.
+  **Lane l98 follow-up (2026-11-15, Fable r3 N2/N5):** the ruling-18
+  spent-TxOutRef check now covers every forward Spending arm; measured
+  ON deltas, default / -O1 (accept cell fees,
+  `T/l98-adabasic/probe/n2-{pre,post}.json`): structural accept
+  +3389.73/+9448.77, deadline +3463.89/+9492.77, shared signer-present
+  +3412.97/+9448.77, shared valid-from +3463.89/+9492.77, FC05 Cancel
+  +3345.73/+9448.77, FC05 Claim +2880.05/+9492.77, FC06 Refund
+  +3450.03/+9492.77, core IF +3389.74/+9492.77, core enrolled
+  (FC02-port shape, lane l98 r2 item (a)) +3382.81/+9448.76, flat
+  +64/+178 (evidence `T/l98-adabasic/r2/enrolled-cost-{before,after}.json`).
+  The FC05 Claim plan replaces the stale combo pin: ON 32754.93 / 68057.32,
+  OFF 28154.91 / 57641.68 at lane-96 HEAD (OFF unchanged by lane l98; the
+  N2 fused check raised the ON figure to 35634.98 / 77550.09 on the lane-98
+  branch). On the merged tree (main f15e8565b, with lane 97's per-output paid
+  walk): FC05 Claim ON 33041.55 / 71779.11 (flat 629/1353), OFF 25545.18 /
+  51914.69 (flat 487/980); the paid twin ON 24839.97 / 55317.89, OFF
+  19102.93 / 35570.30 (evidence `T/l98-adabasic/r2/claim-cost.json`).
+  FC01 `refund.abas`
+  (lane-96 item 3, N5): BASE default flat 214 / fee 10877.86, -O1 flat
+  476 / fee 25009.72; HEAD default flat 278 / fee 14267.60, -O1 flat
+  655 / fee 34502.49 — deltas +3389.74 / +9492.77, exactly the item-3
+  fused spent-ref cost (identical pre/post flats to the signer twin),
+  nothing else; HEAD OFF flat 161 / fee 8145.63.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF

@@ -29,8 +29,15 @@ ACCEPT
 END VALIDATOR
 END CONTRACT|}
 
+(* Lane 96 item 3: the bare two-validator Claim/Cancel source is refused by
+   bare check (ABAS-E2401 multi-hint); the reference model is built through
+   the enrolled route — the factory's own [Basic_check.check_source] call
+   with [~skip_single_validator_rule:true] — never the bare public check. *)
 let contract () =
-  match A.Basic_check.check_source ~filename:"recovery_vault_fc05.abas" source with
+  match
+    A.Basic_check.check_source ~skip_single_validator_rule:true
+      ~filename:"recovery_vault_fc05.abas" source
+  with
   | Ok contract -> contract
   | Error error -> assert_failure (A.Syntax.error_to_string error)
 
@@ -210,7 +217,10 @@ let test_empty_and_injected_rows _ =
    | Ok _ -> assert_failure "overflow did not reject");
   let bounded_source = replace_once source "UP TO 8" "UP TO 1" in
   let bounded_contract =
-    match A.Basic_check.check_source ~filename:"bounded.abas" bounded_source with
+    match
+      A.Basic_check.check_source ~skip_single_validator_rule:true
+        ~filename:"bounded.abas" bounded_source
+    with
     | Ok checked -> checked
     | Error error -> assert_failure (A.Syntax.error_to_string error)
   in

@@ -443,51 +443,16 @@ let backend_config ~version ~residual_mode =
     residual_mode = Some residual_mode;
   }
 
-let rec keyhash_literal (expression : Core.expr) =
-  match expression.Core.node with
-  | Core.Keyhash bytes -> Some bytes
-  | Core.Parenthesized inner -> keyhash_literal inner
-  | _ -> None
+(* Lane 96: shared-home alias; see Basic_purpose_read. *)
+let keyhash_literal = Basic_purpose_read.keyhash_literal
 
-let rec time_literal (expression : Core.expr) =
-  match expression.Core.node with
-  | Core.Time value -> Some (value, expression.span)
-  | Core.Parenthesized inner -> time_literal inner
-  | _ -> None
+let time_literal = Basic_purpose_read.time_literal
 
-let terminal_accept (validator : Core.validator) =
-  match List.rev validator.body with
-  | { Core.node = Core.Accept; span; _ } :: _ -> Ok span
-  | _ -> Error "validator must terminate with ACCEPT"
+let terminal_accept = Basic_purpose_read.terminal_accept
 
-let require_intrinsic (statement : Core.statement) =
-  match statement.Core.node with
-  | Core.Require expression -> (
-      match expression.Core.node with
-      | Core.Transaction_signed_by { signer } -> Ok (`Signer_key signer)
-      (* SIGNER_PRESENT(TxSigners, "56-hex") is the literal-capable spelling
-         of the same ctx-membership check: the grammar admits a quoted
-         PaymentKeyHash only here, so the teaching route accepts this form
-         (and F1 lowers it identically). The checked list MAX owns the
-         live signatory walk bound. *)
-      | Core.Signer_present { signers; signer } ->
-          Ok (`Signer_present (signers, signer))
-      | Core.Transaction_validity_starts_at_or_after { deadline } ->
-          Ok (`Validity deadline)
-      (* VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, 1000): integer deadline
-         literals type only in this two-argument spelling. *)
-      | Core.Validity_starts_at_or_after { deadline; _ } ->
-          Ok (`Validity deadline)
-      | _ -> Error "unsupported REQUIRE for teaching residual compile")
-  | _ -> Error "expected REQUIRE before ACCEPT"
+let require_intrinsic = Basic_purpose_read.require_intrinsic
 
-(** Checked [LIST OF PaymentKeyHash MAX N] bound for teaching SIGNER_PRESENT. *)
-let checked_signer_list_max (expression : Core.expr) =
-  match expression.Core.typ with
-  | Core.List (_, Core.PaymentKeyHash, max_size)
-    when Z.fits_int max_size && Z.sign max_size >= 0 ->
-      Some (Z.to_int max_size)
-  | _ -> None
+let checked_signer_list_max = Basic_purpose_read.checked_signer_list_max
 
 let lowering_error_outcome ~span ~inner ~message =
   {
@@ -530,41 +495,18 @@ let e2403_outcome ~span =
     check), and a single non-catalog validator with parameters is a
     check/eval-only shape. The hinted [-o] names [<Validator>.uplc] in the
     working directory, never a repo-relative artifact path. *)
-let catalog_policy_flags = function
-  | "claim" -> " --beneficiary-hex <56-hex> --deadline <n> --minimum <n>"
-  | "cancel" -> " --custodian-hex <56-hex>"
-  | "authorize" ->
-      " --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex <56-hex>"
-  | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
-  | _ -> ""
-
-(* Lane 89 r3 (R2-B3): the factory catalog predicate and the overlay
-   envelope check live in [Basic_purpose_read] — the single shared home
-   the LD-A2 check exemption and this file's hint substitution both use.
-   Aliased here so the call sites below read unchanged. *)
+(* Lane 89 r3 (R2-B3) + lane 96: the factory catalog predicate, the overlay
+   envelope check, and the contract-route command builders live in
+   [Basic_purpose_read] — the single shared home the LD-A2 check exemption,
+   the check-side multi-hint message, and this file's hint substitution all
+   use. Aliased here so the call sites below read unchanged. *)
 let is_catalog_validator = Basic_purpose_read.is_catalog_validator
 
 let overlay_envelope_admits = Basic_purpose_read.overlay_envelope_admits
 
 let contract_command ~filename ~contract_name ~single validator_name =
-  let key = String.lowercase_ascii validator_name in
-  let single_claim_vesting =
-    single && String.equal key "claim"
-    && not
-         (String.equal (String.lowercase_ascii contract_name)
-            "familyvaultclaim")
-  in
-  let selector, flags =
-    if single_claim_vesting then ("Vesting", catalog_policy_flags "vesting")
-    else (validator_name, catalog_policy_flags key)
-  in
-  if String.equal flags "" && not single_claim_vesting then None
-  else
-    Some
-      (Printf.sprintf "adabasic contract compile --validator %s %s -o %s%s"
-         selector (Filename.quote filename)
-         (Filename.quote (selector ^ ".uplc"))
-         flags)
+  Basic_purpose_read.contract_command ~filename ~contract_name ~single
+    validator_name
 
 let contract_route_outcome ~span ~message ~notes =
   {
@@ -579,68 +521,26 @@ let contract_route_outcome ~span ~message ~notes =
       ];
   }
 
-(** Lane 50 (r4 N1): the multi-validator hint gate. It mirrors what
+(** Lane 50 (r4 N1) + lane 96: the multi-validator hint gate. It mirrors what
     [contract compile --validator <name>] would do on this file: Claim
     and Cancel route through the FC05 overlay (the contract route
     checks ABAS-A4G-FC05-ENVELOPE there, as the mixed Claim/Open
     fixture demonstrates), so a Claim outside the FC05 Claim-then-
     Cancel envelope gets no command. Authorize/Vesting keep their
-    single-validator overlays (never admitted in a multi file). *)
-let multi_envelope_admits contract name =
-  match String.lowercase_ascii name with
-  | "claim" | "cancel" ->
-      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
-  | "authorize" ->
-      Result.is_ok (Basic_fc03_residual.exact_validator contract)
-  | "vesting" ->
-      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
-  | _ -> false
-
-let multi_validator_outcome ~filename ~span ~contract_name contract names =
-  let commands =
-    List.map
-      (fun name ->
-        let command =
-          if multi_envelope_admits contract name then
-            contract_command ~filename ~contract_name ~single:false name
-          else None
-        in
-        (name, command))
-      names
-  in
-  let notes = List.filter_map snd commands in
-  let routed, unrouted =
-    List.partition (fun (_, command) -> command <> None) commands
-  in
-  let routed = List.map fst routed in
-  let unrouted = List.map fst unrouted in
-  let message =
-    match routed, unrouted with
-    | _, [] ->
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): compile one with the contract route"
-          contract_name (List.length names) (String.concat ", " names)
-    | [], _ ->
-        (* Lane 50 (r2 R2): the contract route re-enters this shape check,
-           so naming it for non-catalog validators points at a route that
-           does not exist for this file. Say so honestly. This outcome is
-           reached from both the plain route and [contract compile
-           --validator <name>], so both stay honest. *)
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): there is no contract route for these \
-           validators"
-          contract_name (List.length names) (String.concat ", " names)
-    | _, _ ->
-        Printf.sprintf
-          "plain `compile` compiles one validator; contract `%s` declares \
-           %d validators (%s): compile %s with the contract route; there \
-           is no contract route for %s"
-          contract_name (List.length names) (String.concat ", " names)
-          (String.concat ", " routed) (String.concat ", " unrouted)
-  in
-  contract_route_outcome ~span ~message ~notes
+    single-validator overlays (never admitted in a multi file).
+    Lane 96: the message and notes live in [Basic_purpose_read] — the
+    single shared home the bare-check multi refusal uses — so check and
+    the lowering chain emit byte-identical text and notes by construction.
+    (The r2 R2 honesty rule survives there: naming the contract route for
+    non-catalog validators points at a route that does not exist for the
+    file, so the no-route variant says so. This outcome is reached from
+    both the plain route and [contract compile --validator <name>], so
+    both stay honest.) *)
+let multi_validator_outcome ~filename ~span ~contract_name contract =
+  contract_route_outcome ~span
+    ~message:(Basic_purpose_read.multi_hint_message ~contract_name contract)
+    ~notes:
+      (Basic_purpose_read.multi_hint_notes ~filename ~contract_name contract)
 
 let parameterized_factory_outcome ~filename ~span ~contract_name name =
   match contract_command ~filename ~contract_name ~single:true name with
@@ -669,8 +569,48 @@ let parameterized_factory_outcome ~filename ~span ~contract_name name =
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
 
-let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source ~version
-    ~residual_mode ~program_name ~purpose fragment =
+(* Lane 96 (R3-N3 option (a)): check newly refuses the single-validator
+   parameterized no-CONTEXT SPENDING bodies the lowering chain used to
+   refuse (DEBT-ABAS-LD-A2-RESIDUAL row 5; pre-flip check passed them and
+   the chain wrapped the refusal in ABAS-LOWER, substituting the factory
+   hint with its command notes where the overlay admits). A bare echo of
+   the check error would drop the wrapper (and the notes), changing plain
+   compile's contract (test_a1a_contract_tools pins the exact bytes), so
+   the echo branch reproduces the chain envelope for exactly this class:
+   the LOWER wrap always, the full factory-hint substitution (command
+   notes included) where check emitted the hint text. Every other check
+   error keeps the exact echo. *)
+let item3_lowering_validator (program : Syntax_ast.program) =
+  match program.Syntax_ast.validators with
+  | [ validator ]
+    when validator.Syntax_ast.parameters <> []
+         && validator.Syntax_ast.context = None
+         && validator.Syntax_ast.purpose = Some Syntax_ast.Spending ->
+      Some (Syntax_ast.identifier_name validator.Syntax_ast.name)
+  | _ -> None
+
+let chain_equivalent_outcome ~filename ~contract_name validator_name
+    (error : Syntax.error) =
+  if
+    String.equal error.Syntax.message
+      (Basic_purpose_read.factory_hint_message ~validator_name)
+  then
+    parameterized_factory_outcome ~filename ~span:error.Syntax.span
+      ~contract_name validator_name
+  else lowering_error_outcome ~span:error.Syntax.span ~inner:error.Syntax.code
+    ~message:error.Syntax.message
+
+let ledger_projected (policy : Cabol_common.Check_policy.t) =
+  not (Cabol_common.Check_policy.class_on policy
+         Cabol_common.Check_policy.Ledger_context)
+
+let ledger_checks_of (policy : Cabol_common.Check_policy.t) :
+    Fragment.ledger_checks =
+  if ledger_projected policy then `Purpose_tag_only else `All
+
+let compile_from_fragment_with_purpose ?requested_optimization
+    ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
+    ~source ~version ~residual_mode ~program_name ~purpose fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
       stop = { filename; line = 1; column = 1 } }
@@ -679,7 +619,8 @@ let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~fil
     fragment_result span (Fragment.to_source_map_locs ~output_file fragment)
   in
   let program =
-    Builder.program ~name:program_name ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+    Builder.program ~name:program_name ~params:[ "ctx" ]
+      ~body:(Fragment.term ~ledger_checks fragment) ()
   in
   let program, locs =
     Runtime.Cps_spans.attach_program
@@ -706,8 +647,10 @@ let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~fil
     program parameter as the context, which is true for ordinary validators
     but false for a parameterized validator before its policy arguments have
     been applied. *)
-let compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source ~version
-    ~program_name ~parameter_vars ~parameter_bindings ~operands fragment =
+let compile_parameterized_fragment ?requested_optimization
+    ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
+    ~source ~version ~program_name ~parameter_vars ~parameter_bindings
+    ~operands fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
       stop = { filename; line = 1; column = 1 } }
@@ -725,7 +668,7 @@ let compile_parameterized_fragment ?requested_optimization ~output_file ~filenam
   in
   let program =
     Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
-      ~body:(Fragment.term fragment) ()
+      ~body:(Fragment.term ~ledger_checks fragment) ()
   in
   let program, locs =
     Runtime.Cps_spans.attach_program
@@ -748,158 +691,41 @@ let compile_parameterized_fragment ?requested_optimization ~output_file ~filenam
        (backend_config ~version ~residual_mode:Artifacts.Residual)
        input)
 
-let same_binding (left : Core.binding) (right : Core.binding) =
-  left.kind = right.kind && left.typ = right.typ
-  && String.equal left.declared_name right.declared_name
-  && left.span = right.span
+(* Lane 96 (R3-N3 option (a)): the plan matchers live in
+   [Basic_purpose_read] (the single shared home check and compile both
+   use); aliased here so the call sites below read unchanged. *)
+let same_binding = Basic_purpose_read.same_binding
 
-let rec names_binding (expression : Core.expr) (binding : Core.binding) =
-  match expression.node with
-  | Core.Name actual -> same_binding actual binding
-  | Core.Parenthesized inner -> names_binding inner binding
-  | _ -> false
-
-let is_parameter typ (binding : Core.binding) =
-  binding.kind = Core.Parameter && binding.typ = typ
-
-let is_lovelace_projection (expression : Core.expr)
-    (output : Core.binding) =
-  match expression.node with
-  | Core.Field_projection (receiver, field) ->
-      String.equal (String.lowercase_ascii field.field_name) "lovelace"
-      && field.typ = Core.Lovelace && names_binding receiver output
-  | _ -> false
-
-type parameterized_structural_plan =
-  | Parameterized_claim of {
-      beneficiary_var : string;
-      deadline_var : string;
-      minimum_var : string;
-      max_outputs : Z.t option;
-      loop_span : Syntax.span;
-      projection_span : Syntax.span;
-      filter_span : Syntax.span;
-      sum_span : Syntax.span;
-      threshold_span : Syntax.span;
-      overflow_span : Syntax.span;
-      signer_span : Syntax.span;
-      validity_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-  | Parameterized_cancel of {
-      custodian_var : string;
-      signer_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-  | Parameterized_refund of {
-      seller_var : string;
-      deadline_var : string;
-      validity_span : Syntax.span;
-      signer_span : Syntax.span;
-      accept_span : Syntax.span;
-    }
-
-let parameter_var index = Printf.sprintf "adabasic_parameter_%d" index
+let parameter_var = Basic_purpose_read.parameter_var
 
 (** Recognize source semantics from checked bindings and statement structure.
     Contract names, validator names, paths, and source bytes are deliberately
     absent from this decision. *)
-let parameterized_structural_plan (validator : Core.validator) =
-  match validator.parameters, validator.body with
-  | [ beneficiary; deadline; minimum ],
-    [ { Core.node = Core.Declare paid; _ };
-      { Core.node = Core.Reduce_transaction_outputs reduction; _ };
-      { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Require validity; _ };
-      { Core.node = Core.Require threshold; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash beneficiary
-         && is_parameter Core.PosixTime deadline
-         && is_parameter Core.Lovelace minimum
-         && paid.kind = Core.Dim && paid.typ = Core.Lovelace
-         && same_binding paid reduction.accumulator
-         && is_lovelace_projection reduction.contribution reduction.output
-         && (match reduction.max_outputs with
-             | None -> true
-             | Some bound -> Z.sign bound >= 0) -> (
-      match
-        reduction.predicate.node, signer.node, validity.node, threshold.node
-      with
-      | Core.Output_paid_to { output; beneficiary = paid_beneficiary },
-        Core.Transaction_signed_by { signer = actual_signer },
-        Core.Transaction_validity_starts_at_or_after
-          { deadline = actual_deadline },
-        Core.Binary (Core.Greater_equal, actual_paid, actual_minimum)
-        when names_binding output reduction.output
-             && names_binding paid_beneficiary beneficiary
-             && names_binding actual_signer beneficiary
-             && names_binding actual_deadline deadline
-             && names_binding actual_paid paid
-             && names_binding actual_minimum minimum ->
-          Some
-            (Parameterized_claim
-               {
-                 beneficiary_var = parameter_var 0;
-                 deadline_var = parameter_var 1;
-                 minimum_var = parameter_var 2;
-                 max_outputs = reduction.max_outputs;
-                 loop_span = reduction.loop_span;
-                 projection_span = reduction.contribution.span;
-                 filter_span = paid_beneficiary.span;
-                 sum_span = reduction.sum_span;
-                 threshold_span = actual_minimum.span;
-                 overflow_span = reduction.bound_span;
-                 signer_span = actual_signer.span;
-                 validity_span = actual_deadline.span;
-                 accept_span;
-               })
-      | _ -> None)
-  | [ custodian ],
-    [ { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash custodian -> (
-      match signer.node with
-      | Core.Transaction_signed_by { signer = actual }
-        when names_binding actual custodian ->
-          Some
-            (Parameterized_cancel
-               { custodian_var = parameter_var 0; signer_span = actual.span; accept_span })
-      | _ -> None)
-  | [ seller; deadline ],
-    [ { Core.node = Core.Require validity; _ };
-      { Core.node = Core.Require signer; _ };
-      { Core.node = Core.Accept; span = accept_span; _ } ]
-    when is_parameter Core.PaymentKeyHash seller
-         && is_parameter Core.PosixTime deadline -> (
-      match validity.node, signer.node with
-      | Core.Transaction_validity_starts_at_or_after
-          { deadline = actual_deadline },
-        Core.Transaction_signed_by { signer = actual_signer }
-        when names_binding actual_deadline deadline
-             && names_binding actual_signer seller ->
-          Some
-            (Parameterized_refund
-               {
-                 seller_var = parameter_var 0;
-                 deadline_var = parameter_var 1;
-                 validity_span = actual_deadline.span;
-                 signer_span = actual_signer.span;
-                 accept_span;
-               })
-      | _ -> None)
-  | _ -> None
+let parameterized_structural_plan =
+  Basic_purpose_read.parameterized_structural_plan
 
-let compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
-    (contract : Core.contract) (validator : Core.validator) plan =
+let compile_parameterized_structural ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) plan =
   let operands = ref [] in
   let use role binding span =
     let operand = Runtime.Cps_spans.operand ~role ~binding ~span in
     operands := operand :: !operands;
     operand.use_name
   in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
+     envelope decode projects raw and the gate discharges tag-only; the
+     datum, redeemer, parameters and the program's own REQUIRE checks
+     always stay. *)
+  let projected = ledger_projected check_policy in
+  let ledger_checks = ledger_checks_of check_policy in
+  let decode_context =
+    if projected then Fragment.with_projected_context
+    else Fragment.with_decoded_context
+  in
   let result =
     match plan with
-    | Parameterized_cancel { custodian_var; signer_span; accept_span } ->
+    | Basic_purpose_read.Parameterized_cancel { custodian_var; signer_span; accept_span } ->
         let* scope =
           fragment_result_string validator.span
             (Fragment.make_scope "adabasic-parameterized-cancel")
@@ -911,7 +737,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string signer_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -928,12 +754,24 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
                    ~success ()))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        (* Lane 98 (Fable r3 N2, ruling 18): the Cancel plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string signer_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" signer_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
+        in
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
           ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
-    | Parameterized_refund
+    | Basic_purpose_read.Parameterized_refund
         { seller_var; deadline_var; validity_span; signer_span; accept_span } ->
         let* scope =
           fragment_result_string validator.span
@@ -946,7 +784,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string validity_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -972,12 +810,24 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                      "AdaBasic parameterized Refund validity REQUIRE failed"
                    ~success:signed))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        (* Lane 98 (Fable r3 N2, ruling 18): the Refund plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string validity_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" validity_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
+        in
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
           ~program_name:(contract.name ^ "-parameterized-refund")
           ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
-    | Parameterized_claim
+    | Basic_purpose_read.Parameterized_claim
         { beneficiary_var; deadline_var; minimum_var; max_outputs; loop_span;
           projection_span; filter_span; sum_span; threshold_span;
           overflow_span; signer_span; validity_span; accept_span } ->
@@ -992,7 +842,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
         in
         let* fragment =
           fragment_result_string signer_span
-            (Fragment.with_decoded_context
+            (decode_context
                ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
                ~decoder_use_site:(fragment_site "purpose" validator.span)
                ~stable_projection_site:None
@@ -1037,7 +887,19 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
                    ~success:valid ()))
         in
-        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
+        (* Lane 98 (Fable r3 N2, ruling 18): the Claim plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string signer_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" signer_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
+        in
+        compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-claim"
           ~program_name:(contract.name ^ "-parameterized-claim")
           ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
@@ -1082,59 +944,11 @@ let rec strip_parens (expression : Core.expr) =
   | Core.Parenthesized inner -> strip_parens inner
   | _ -> expression
 
-let rec is_arith_expression (expression : Core.expr) =
-  match (strip_parens expression).node with
-  | Core.Int _ | Core.Name _ -> true
-  | Core.Unary ((Core.Negate | Core.Positive), inner) ->
-      is_arith_expression inner
-  | Core.Binary
-      ((Multiply | Divide | Mod | Add | Subtract), left, right) ->
-      is_arith_expression left && is_arith_expression right
-  | _ -> false
+(* Lane 96: shared-home alias; see Basic_purpose_read. *)
+let is_arith_comparison = Basic_purpose_read.is_arith_comparison
 
-let is_arith_comparison operator =
-  match operator with
-  | Core.Less | Core.Less_equal | Core.Greater | Core.Greater_equal
-  | Core.Equal | Core.Not_equal ->
-      true
-  | Multiply | Divide | Mod | Add | Subtract | And | Or ->
-      false
-
-(* Recognize the lane-M-A parameterized arithmetic shape: parameters all
-   Integer (at least one), body = AT LEAST ONE COMPUTE bind plus comparison
-   REQUIRE legs in any order, terminal ACCEPT, no CONTEXT. Anything else is
-   [None] and falls through to the existing routes unchanged. The >=1-bind
-   requirement is the additive-only guard: a zero-bind walk would also
-   capture pre-existing programs that use no new form — an accept-only body
-   would lose the legacy route's purpose guard, and a comparison-only body
-   would stop being the ABAS-E2401 it always was. Round-2 review N1: the
-   bind kind required here is [Compute] — set only by the COMPUTE
-   elaboration arm — NOT the generic [Let], which a legacy [LET x = expr]
-   statement also elaborates to (a pure-LET arithmetic body must keep its
-   ABAS-E2401, pinned by the P3 test). *)
-let parameterized_arithmetic_plan (validator : Core.validator) :
-    Core.binding list option =
-  match validator.parameters with
-  | [] -> None
-  | parameters when List.for_all (is_parameter Core.Integer) parameters -> (
-      let rec walk saw_compute = function
-        | [] -> false
-        | [ { Core.node = Core.Accept; _ } ] -> saw_compute
-        | { Core.node = Core.Bind (binding, value); _ } :: rest
-          when binding.Core.kind = Core.Compute
-               && binding.Core.typ = Core.Integer
-               && is_arith_expression value ->
-            walk true rest
-        | { Core.node = Core.Require { Core.node = Core.Binary (op, l, r); _ }; _ }
-          :: rest
-          when is_arith_comparison op
-               && is_arith_expression l
-               && is_arith_expression r ->
-            walk saw_compute rest
-        | _ -> false
-      in
-      if walk false validator.body then Some parameters else None)
-  | _ -> None
+let parameterized_arithmetic_plan =
+  Basic_purpose_read.parameterized_arithmetic_plan
 
 (* Lower one checked arithmetic expression to CPS. [k] receives a VALUE term
    (a literal or a variable); non-leaf nodes bind their result with a fresh
@@ -1347,12 +1161,22 @@ let compile_parameterized_arithmetic ?requested_optimization ~output_file ~filen
     the sole [Z.to_int]). Supported route purpose remains Spending.
     Lane M-A adds the parameterized arithmetic plan ahead of the legacy
     structural shapes. *)
-let compile_structural_validator ?requested_optimization ~output_file ~filename source
-    (contract : Core.contract) (validator : Core.validator) =
+let compile_structural_validator ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    source (contract : Core.contract) (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
     match statements with
     | stmt :: _ -> e2401_outcome ~span:stmt.span
     | [] -> e2401_outcome ~span:validator.span
+  in
+  (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
+     envelope decode projects raw and the gate discharges tag-only; the
+     program's own signer/validity checks always stay. *)
+  let projected = ledger_projected check_policy in
+  let ledger_checks = ledger_checks_of check_policy in
+  let decode_context =
+    if projected then Fragment.with_projected_context
+    else Fragment.with_decoded_context
   in
   match validator.purpose with
   | Some
@@ -1364,8 +1188,9 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
   | Some Core.Spending -> (
       match parameterized_structural_plan validator with
       | Some plan ->
-          compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
-            contract validator plan
+          compile_parameterized_structural ?requested_optimization
+            ~check_policy ~output_file ~filename ~source contract validator
+            plan
       | None -> (
         match parameterized_arithmetic_plan validator with
         | Some parameters ->
@@ -1386,14 +1211,29 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
             in
             let* fragment =
               fragment_result_string validator.span
-                (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                (decode_context ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx"
                    ~decoder_use_site:(fragment_site "purpose" validator.span)
                    ~stable_projection_site:None
                    ~reject:"AdaBasic accept: script purpose mismatch"
                    ~body:(fun _ -> Ok success))
             in
-            compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source
+            (* Lane 98 (Fable r3 N2, ruling 18): the accept arm checks the
+               spent output reference too. The intent is recorded around
+               the decoded envelope and discharged fused into the gate
+               walk (the lane-96 item-2b machinery); the opt-out path
+               keeps no intent (the check is dropped). *)
+            let* fragment =
+              if projected then Ok fragment
+              else
+                fragment_result_string validator.span
+                  (Fragment.with_spent_ref_checked ~scope
+                     ~context_var:"ctx"
+                     ~site:(fragment_site "spent-ref" accept_span)
+                     ~reject:Basic_spent_ref.reject_message ~success:fragment)
+            in
+            compile_from_fragment_with_purpose ?requested_optimization
+              ~ledger_checks ~output_file ~filename ~source
               ~version:"adabasic-structural-accept"
               ~residual_mode:Artifacts.Residual ~program_name:contract.name
               ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -1420,7 +1260,7 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                     in
                     let* fragment =
                       fragment_result_string require.span
-                        (Fragment.with_decoded_context
+                        (decode_context
                            ~purpose:Fragment.Guard_spending ~scope
                            ~context_var:"ctx"
                            ~decoder_use_site:
@@ -1440,7 +1280,22 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                                  "AdaBasic shared signer REQUIRE failed"
                                ~success ()))
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    (* Lane 98 (Fable r3 N2, ruling 18): the Signer_present
+                       arm checks the spent output reference too (the
+                       lane-96 item-3 machinery, fused into the gate walk);
+                       the opt-out path keeps no intent. *)
+                    let* fragment =
+                      if projected then Ok fragment
+                      else
+                        fragment_result_string require.span
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:fragment)
+                    in
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1463,16 +1318,53 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                         (Fragment.unit_success ~scope
                            ~site:(fragment_site "accept" accept_span))
                     in
+                    (* Lane 96 r4 (ruling 18 opt-out): with ledger-context
+                       off the signatories project raw (no envelope walk);
+                       the membership check and its rejects always stay. *)
                     let* fragment =
-                      fragment_result_string require.span
-                        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
-                           ~overflow_site:(fragment_site "signer-overflow" require.span)
-                           ~overflow_reject:"AdaBasic signatory overflow"
-                           ~site:(fragment_site "signer" require.span)
-                           ~reject:"AdaBasic shared signer REQUIRE failed"
-                           ~success)
+                      if projected then
+                        fragment_result_string require.span
+                          (decode_context ~purpose:Fragment.Guard_spending
+                             ~scope ~context_var:"ctx"
+                             ~decoder_use_site:
+                               (fragment_site "purpose" validator.span)
+                             ~stable_projection_site:None
+                             ~reject:
+                               "AdaBasic shared signer: script purpose \
+                                mismatch"
+                             ~body:(fun context ->
+                               Fragment.signer_present_in_context ~context
+                                 ~pkh
+                                 ~site:
+                                   (fragment_site "signer" require.span)
+                                 ~reject:
+                                   "AdaBasic shared signer REQUIRE failed"
+                                 ~success ()))
+                      else
+                        let* legs =
+                          fragment_result_string require.span
+                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                               ~overflow_site:(fragment_site "signer-overflow" require.span)
+                               ~overflow_reject:"AdaBasic signatory overflow"
+                               ~site:(fragment_site "signer" require.span)
+                               ~reject:"AdaBasic shared signer REQUIRE failed"
+                               ~success)
+                        in
+                        (* Lane 96 r4 item 3: the structural signer route
+                           checks the spent output reference too (ruling
+                           18): the intent is recorded around the legs and
+                           discharged fused into the gate walk, exactly
+                           like the flat context route. The opt-out path
+                           above keeps no intent (the check is dropped). *)
+                        fragment_result_string require.span
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:legs)
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1497,15 +1389,51 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
                         (Fragment.unit_success ~scope
                            ~site:(fragment_site "accept" accept_span))
                     in
+                    (* Lane 96 r4 (ruling 18 opt-out): with ledger-context
+                       off the range projects raw (no envelope walk); the
+                       bound check and its rejects always stay. *)
                     let* fragment =
-                      fragment_result_string require.span
-                        (Fragment.validity_starts_at_or_after ~scope
-                           ~context_var:"ctx" ~deadline:(Z.to_int bound)
-                           ~site:(fragment_site "validity" require.span)
-                           ~reject:"AdaBasic shared valid-from REQUIRE failed"
-                           ~success)
+                      if projected then
+                        fragment_result_string require.span
+                          (decode_context ~purpose:Fragment.Guard_spending
+                             ~scope ~context_var:"ctx"
+                             ~decoder_use_site:
+                               (fragment_site "purpose" validator.span)
+                             ~stable_projection_site:None
+                             ~reject:
+                               "AdaBasic shared valid-from: script purpose \
+                                mismatch"
+                             ~body:(fun context ->
+                               Fragment.validity_starts_at_or_after_in_context
+                                 ~context ~deadline:(Z.to_int bound)
+                                 ~site:(fragment_site "validity" require.span)
+                                 ~reject:
+                                   "AdaBasic shared valid-from REQUIRE \
+                                    failed"
+                                 ~success))
+                      else
+                        fragment_result_string require.span
+                          (Fragment.validity_starts_at_or_after ~scope
+                             ~context_var:"ctx" ~deadline:(Z.to_int bound)
+                             ~site:(fragment_site "validity" require.span)
+                             ~reject:"AdaBasic shared valid-from REQUIRE failed"
+                             ~success)
                     in
-                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
+                    (* Lane 98 (Fable r3 N2, ruling 18): the Validity arm
+                       checks the spent output reference too, fused into
+                       the gate walk; the opt-out path keeps no intent. *)
+                    let* fragment =
+                      if projected then Ok fragment
+                      else
+                        fragment_result_string require.span
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:fragment)
+                    in
+                    compile_from_fragment_with_purpose ?requested_optimization
+                      ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-valid-from"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1522,10 +1450,12 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
 
 module RSS = Residual_sc_surface
 
-let check_source ~filename source =
+let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Basic_check.check_with_filename ~filename program
+  | Ok program ->
+      Basic_check.check_with_filename ~skip_single_validator_rule ~filename
+        program
 
 let format_source ~filename source =
   match Syntax_parser.parse ~filename source with
@@ -1559,7 +1489,31 @@ let format_source ~filename source =
                  "format cannot keep this comment in place, and will not \
                   drop it: " ^ comment })
 
-let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
+(* Lane 98 (Fable r3 N6): [explain] retires on the older routes like
+   [compile]/[check]/[eval] — a narrowing or record source gets the
+   located [ABAS-SURFACE-RETIRED] naming the forward model, never the
+   parse-level [ABAS-E2101]. Legacy PROGRAM and non-AdaBasic sources
+   keep their existing diagnostics. *)
+let explain_source ~filename source =
+  match route_source ~filename source with
+  | Narrowing -> (
+      let span =
+        match narrowing_span ~filename source with
+        | Some span -> span
+        | None ->
+            {
+              Syntax.start = { filename; line = 1; column = 1 };
+              stop = { filename; line = 1; column = 1 };
+            }
+      in
+      Error
+        {
+          Syntax.code = "ABAS-SURFACE-RETIRED";
+          span;
+          message = String.trim (narrowing_retire_message ~command:"explain");
+        })
+  | Legacy_program | Not_adabasic | Canonical ->
+      Basic_core_explain.explain_source ~filename source
 
 (** Compile routes recognize structural validator bodies. Checked immutable
     literals stay as [Bind] nodes for explain and host evaluation, but those
@@ -1597,16 +1551,16 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
     | None -> Cabol_common.Check_policy.all_on
     | Some policy -> policy
   in
-  (* A class that is off is implemented on the general route only. Another
-     route that would have compiled refuses, naming itself. With every class
-     on, [keep] returns the route's own outcome. *)
-  let keep ~route ~span outcome =
-    if not (Cabol_common.Check_policy.any_off policy) then outcome
-    else
-      match Cabol_common.Check_policy.refusal ~route policy with
-      | Some message ->
-          lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
-      | None -> outcome
+  (* A class that is off is implemented on the general route and, for
+     [Ledger_context], on the forward routes that project it (structural,
+     core, context, parameterized structural). Another route that would
+     have compiled refuses, naming itself and the unhonoured classes.
+     With every class on, [keep] returns the route's own outcome. *)
+  let keep ~route ~span ?(honoured = []) outcome =
+    match Cabol_common.Check_policy.refusal_for ~route honoured policy with
+    | Some message ->
+        lowering_error_outcome ~span ~inner:"ABAS-CHECK-ROUTE" ~message
+    | None -> outcome
   in
   let contract = Basic_core_residual.normalize_contract contract in
   let contract = Basic_core_residual.inline_helpers contract in
@@ -1621,8 +1575,6 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
         in
         multi_validator_outcome ~filename ~span:primary
           ~contract_name:contract.name contract
-          (List.map (fun (validator : Core.validator) -> validator.Core.name)
-             validators)
     | [ validator ] when validator.Core.parameters <> []
                        && validator.Core.context <> None ->
         (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
@@ -1691,11 +1643,14 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
                 e2401_outcome ~span:validator.span)
         | _ -> (
         match
-          Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
+          Basic_core_residual.try_compile_with ?requested_optimization
+            ~check_policy:policy ~output_file ~filename ~source contract
             validator
         with
         | Basic_core_residual.Compiled outcome ->
-            keep ~route:"core" ~span:validator.span outcome
+            keep ~route:"core" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_core_residual.Lowering_error error ->
             context_lowering_outcome error
         | Basic_core_residual.Not_applicable -> (
@@ -1844,19 +1799,24 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
                     context_lowering_outcome error
                 | Basic_general_cps.Not_applicable -> (
                     match
-                      Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
+                      Ctx.compile_source_for_output_with ?requested_optimization
+                        ~check_policy:policy ~output_file ~filename
                         ~source contract
                     with
                     | Ok outcome ->
-                        keep ~route:"context" ~span:validator.span outcome
+                        keep ~route:"context" ~span:validator.span
+                          ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+                          outcome
                     | Error error -> context_lowering_outcome error))
             | None ->
-                if Cabol_common.Check_policy.any_off policy then
-                  keep ~route:"structural" ~span:validator.span
-                    (e2402_outcome ~span:validator.span)
-                else
-                  compile_structural_validator ?requested_optimization
-                    ~output_file ~filename source contract validator))))
+                (* Lane 96 r4 (ruling 18 opt-out): with only
+                   ledger-context off the structural route projects it;
+                   any other off class keeps the located refusal. *)
+                keep ~route:"structural" ~span:validator.span
+                  ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+                  (compile_structural_validator ?requested_optimization
+                     ~check_policy:policy ~output_file ~filename source
+                     contract validator)))))
         in
         (* --params with no PARAMETER section to bind (every parameterized
            shape was dispatched above): an entry-bearing sidecar is a hard
@@ -1981,9 +1941,9 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
-      (* PARITY GAP (lane 89 r2): the narrowing surface compiles as on
-         main; the retirement inside [Residual_sc_surface] (reached via
-         [RSS.try_compile_with]) is gated off until forward parity. *)
+      (* FAM-1 (lane 96): the narrowing surface is retired; the
+         retirement inside [Residual_sc_surface] (reached via
+         [RSS.try_compile_with]) is armed. *)
       if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
       else if script_params_path <> None then
         sidecar_scope_error_outcome
@@ -2003,9 +1963,34 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       | Error error ->
           exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
-          match Basic_check.check_with_filename ~filename program with
-          | Error error ->
-              exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
+          match
+            Basic_check.check_with_filename_detailed ~filename program
+          with
+          | Error detailed -> (
+              match
+                ( item3_lowering_validator program,
+                  detailed.error.Syntax.code,
+                  detailed.multi_notes )
+              with
+              | Some validator_name, "ABAS-E2401", _ ->
+                  let contract_name =
+                    Syntax_ast.identifier_name
+                      program.Syntax_ast.envelope.Syntax_ast.name
+                  in
+                  chain_equivalent_outcome ~filename ~contract_name
+                    validator_name detailed.error
+              | None, "ABAS-E2401", Some notes ->
+                  (* Lane 96 (R3-N3 option (a)): the check-side multi-hint
+                     refusal carries its command notes; reproduce the
+                     lowering outcome byte-identically (ABAS-LOWER wrap +
+                     message + notes) so check == compile holds for multi
+                     files exactly as for the single-hint class. *)
+                  contract_route_outcome
+                    ~span:detailed.error.Syntax.span
+                    ~message:detailed.error.Syntax.message ~notes
+              | _ ->
+                  exact_error_outcome
+                    ~origin:Cabol_backend.Diagnostic.Typing detailed.error)
           | Ok contract ->
               compile_checked_contract ?requested_optimization ~check_policy:policy
                 ~output_file ~filename ~script_params_path source contract))

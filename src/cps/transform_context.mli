@@ -224,6 +224,15 @@ type context = {
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
       (** Lane 37 (user decision 2026-10-27): first-use record for the
           shared COBOL-digits formatter. See the [.ml] comment. *)
+  datum_presence_probed : bool ref;
+      (** Lane 95 (user decision 2026-11-13): set when the body probes
+          the datum root's presence ([transform_omitted_probe]: [IF
+          <datum-root> IS [NOT] OMITTED] on a non-optional datum, or a
+          tag-optional datum with no allocated flag). A reference cell
+          so every [{ ctx with ... }] copy shares one program-level
+          record; the V3 spending preamble consults it when deciding
+          whether the program reads the datum. See the [.ml]
+          comment. *)
   lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
       (** Lane 37 round 7 (controller decision 1): storage key to
           proven representation proofs, from the write-path

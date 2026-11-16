@@ -2237,6 +2237,33 @@ Lane-37 runtime semantics (same user decision, lane 37, 2026-10-27): a `STRING` 
 
 **DON'T** — `MOVE DN(2) TO GD.` with `20 DN USAGE DATA OCCURS 3 TIMES` and `01 GD.` holding `05 GA PIC 9(5)` / `05 GB PIC X(3)`: it is refused with CBL-85 at the `MOVE` statement instead of faulting at run time (element) or silently keeping the member defaults (scalar); MOVE the value into a `USAGE DATA` item or a `PIC` field.
 
+## Lane 95 addendum (2026-11-14): datum-less spends for datum-ignoring programs
+
+User decision 2026-11-13 ("ignorers accept, readers reject"),
+implemented in `src/cps/transform.ml` (`generate_v3_preamble`'s Spending
+arm plus its helpers, commit `3678856c9`), pinned by
+`test/test_v3_preamble.ml` ("spending datum Nothing: ignorers accept,
+readers reject") and pluc cells at default, `-O1`, and `-O0`.
+
+The F2 table above (row 3: "the S-02A preamble requires Just — Nothing
+fails the script before the body") now holds only for programs that
+read the datum. An untagged SPENDING program that never reads its
+datum accepts a ledger-valid spend whose V3 ScriptInfo datum is
+Nothing (`Constr 1 []`, CIP-69); a program that reads a datum field
+still requires Just, fail-closed with the named
+`S-02A: Spending datum is not Just` check. "Reads the datum" means the
+lowered body references the datum variable (any datum LINKAGE
+item/child or FUNCTION read, on any path including PERFORMed
+paragraphs) or probes the datum root's presence; a FILLER-only datum
+group is not a read. Malformed Maybe shapes (wrong Data kind, a tag
+other than Just/Nothing, wrong field count) still reject with the
+named `S-02A` checks at every level. The tagged M4 walker path is
+unchanged (OPTIONAL children already accept Nothing; non-optional
+children pin their declared shape). This matches the recorded family
+behavior (PasCard, AdaBasic, Karda, CardaLog accept datum-less spends
+for datum-ignoring programs) and `lode/GAPS.md` ox-alpha R-1/R-2
+(2026-08-23).
+
 **LD-C1 — A `*` comment line inside an unfinished statement is a located error (user decision 2026-11-13, lane 92).** A `*` in the first non-whitespace column of its line starts a comment — unless the previous significant token ends a value (an identifier, an integer or string literal, `)`, `TRUE`/`FALSE`, `ZERO`/`ZEROS`/`ZEROES`, `SPACES`, or a level number) and the line is exactly an optional `-`, an integer literal, and the sentence period (`* 7.`, `* -7.`): such a line is indistinguishable from a `*`-multiplication continuation, so it is refused at lex time with `error: [PARSE-044] '*' starts a comment inside an unfinished statement; use *> for a comment or put the operand on the previous line`, located at the `*`. Anything else stays a comment (prose and numbered lists, identifier content such as `* datum.`, bare `*` lines, comments after a period or at file start), and `*>` anywhere stays a comment — the documented escape hatch. Well-formed programs are unchanged (no tracked source changes verdict or UPLC over the tracked sweep). Regression: test/reg_LDC1_star_comment.ml.
 
 **LD-C4 — One canonical spelling per builtin FUNCTION and CALL name; alias spellings are refused with a located error naming the canonical spelling (user decision 2026-11-13, lane 92).** The canonical FUNCTION spellings are the documented names (`SHA-256`, `APPEND-BYTESTRING`, `SLICE-BYTES`, `LENGTH-BYTESTRING`, `EQUALS-BYTES`, `LT-BYTES`, `LESS-THAN-EQUALS-BYTESTRING`, `LE-INTEGER`, `LESS-THAN-INTEGER`, `EQ-DATA`, `EQ-INTEGER`, `INTEGER-TO-BYTESTRING`, `BYTESTRING-TO-INTEGER`, `CONS-BYTES`, `INDEX-BYTES`, `SERIALISE-DATA`, the `AND`/`OR`/`XOR`/`COMPLEMENT`/`SHIFT`/`ROTATE`/`TEST-BIT`/`WRITE-BIT-BYTESTRING` family, `BYTESTRING-AND`/`BYTESTRING-OR`/`BYTESTRING-XOR`, the `VALUE-OF-*`/`SUM-*`/`COUNT-*`/time/BLS families and the remaining single forms); static `CALL` names keep their existing lowercase spellings (`data-equals`, `blake2b_256`). Any other spelling that still names a known builtin (abbreviations such as `APPEND-BYTES`, `SHA2-256`, `VERIFY-ED25519`, `DATA-EQUALS`, case variants, `CALL "blake2b"`) is refused: `error: [TYPE009] FUNCTION APPEND-BYTES is not the canonical spelling; use FUNCTION APPEND-BYTESTRING`, located at the call. Builtin names are case-sensitive (the contract grants case-insensitivity only to data names). A spelling change never changes the compiled UPLC: rewritten tracked sources are byte-identical except CU-020 and CU-043, which are alpha-equivalent only at `-O1` (binder renaming only; same evaluated values). A dynamic `CALL` target with a statically-known `VALUE` that is never written is checked like a literal `CALL` (located TYPE009 naming e.g. `blake2b_256`); a genuinely runtime-valued target dispatches through retired-alias rows mapped to the canonical builtin, so no artifact faults. The Midnight intrinsics (`CALL "GET-LOCAL-WITNESS"`, `FUNCTION PERSISTENT-HASH`) are untouched. Regression: test/reg_LDC4_canonical_spellings.ml; the tracked sources were rewritten to canonical spellings with byte-identical UPLC (modulo the two alpha-only `-O1` exceptions).

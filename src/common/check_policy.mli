@@ -129,6 +129,14 @@ val with_d2_for_level : Optimization_level.t -> t -> t
     builds never set it. *)
 val p4_roundtrip_keep : unit -> bool
 
+(** [datumnone_disabled_by_env ()] is [true] exactly when
+    [CABOL_DEBUG_DATUMNONE_DISABLE=1] is in the process environment: the
+    V3 spending preamble then takes the require-Just datum path even when
+    the body never reads its datum, restoring the pre-lane-95 bytes for
+    cross-version byte-identity comparisons; shipped builds never set
+    it. *)
+val datumnone_disabled_by_env : unit -> bool
+
 (** [--checked] and [--checked=all] beat source and [--unchecked].
     The first source directive for a class supplies the warning location.
     [suppressed] is in [all] order. *)
@@ -174,3 +182,10 @@ val annotate_json : string -> t -> string
 
 (** Located refusal for a route that does not implement the classes. *)
 val refusal : route:string -> t -> string option
+
+(** The off classes, in canonical order. A route that honours a subset of
+    classes refuses only the remainder: [refusal_for ~route classes policy]
+    names the off classes of [policy] outside [classes]. *)
+val suppressed_classes : t -> klass list
+
+val refusal_for : route:string -> klass list -> t -> string option

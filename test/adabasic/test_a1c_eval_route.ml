@@ -23,10 +23,6 @@ open OUnit2
 open Cabol_backend
 open Cabol_adabasic
 
-let ctx ?(signatories = []) ?(validity_lower = 0) () : Surface.eval_context =
-  { Surface.eval_signatories = signatories;
-    Surface.eval_validity_lower = validity_lower }
-
 let accept_src = "PROGRAM A1C-Accept\nACCEPT\n"
 
 let reject_src = "PROGRAM A1C-Reject\nREJECT \"no\"\n"
@@ -37,8 +33,6 @@ let reject_src = "PROGRAM A1C-Reject\nREJECT \"no\"\n"
 let alice_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
 let bob_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
 let carol_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
-let alice_bytes = String.make 28 '\xab'
-let bob_bytes = String.make 28 '\xcd'
 
 let signer_src =
   Printf.sprintf "PROGRAM A1C-Signer\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
@@ -91,6 +85,31 @@ let assert_reject ?context name src =
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
+(* FAM-1 (lane 96): the flip is armed — a PROGRAM-legs source retires on
+   the Surface facade with the located ABAS-SURFACE-RETIRED diagnostic
+   naming the forward CONTRACT model. The eval verdicts these tests
+   pinned live on the forward twins (parity table rows 3-5). *)
+let assert_retired name src =
+  let out = Surface.parse_and_compile src in
+  assert_bool
+    (Printf.sprintf "%s: must not produce artifacts" name)
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  (match out.Cabol_backend.Compile.diagnostics with
+   | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+       assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+       assert_equal ~msg:"retirement is located at the head"
+         ~printer:string_of_int 1
+         loc.Cabol_backend.Diagnostic.line_start;
+       assert_bool
+         (Printf.sprintf "%s: names the forward model" name)
+         (List.exists
+            (fun (d : Cabol_backend.Diagnostic.t) ->
+              includes
+                (Cabol_backend.Diagnostic.to_string d)
+                "vesting_fc01.abas")
+            out.Cabol_backend.Compile.diagnostics)
+   | _ -> assert_failure (name ^ ": retirement carried no diagnostic"))
+
 (* ------------------------------------------------------------------ *)
 (* API half: Surface.parse_and_eval over the compile-accepted corpus. *)
 
@@ -99,36 +118,30 @@ let test_accept_true _ = assert_accept "accept-true" accept_src
 let test_accept_false _ = assert_reject "accept-false" reject_src
 
 let test_always_accept_residual _ =
-  assert_accept "always-accept (residual route)" always_src
+  (* FAM-1 (lane 96): the unconditional-accept legs source retires. *)
+  assert_retired "always-accept (residual route)" always_src
 
-(* Signer policy: rejects under the vacuous context (nobody signed), accepts
-   exactly when alice is a signatory. Before the fix this printed a compile
-   failure — the reproduced bug. *)
+(* Signer policy (FAM-1, lane 96): the legs source retires; the
+   vacuous/present/other verdicts live on the forward twin (parity
+   table row 3: no-CONTEXT TRANSACTION_SIGNED_BY). *)
 let test_signer_vacuous_rejects _ =
-  assert_reject "signer/vacuous" signer_src
+  assert_retired "signer/vacuous" signer_src
 
 let test_signer_accepts_when_present _ =
-  assert_accept "signer/alice" ~context:(ctx ~signatories:[ alice_bytes ] ())
-    signer_src
+  assert_retired "signer/alice" signer_src
 
 let test_signer_rejects_other_signer _ =
-  assert_reject "signer/bob" ~context:(ctx ~signatories:[ bob_bytes ] ())
-    signer_src
+  assert_retired "signer/bob" signer_src
 
-(* Deadline policy: the validity lower bound must reach the walk. *)
+(* Deadline policy (FAM-1, lane 96): the legs source retires. *)
 let test_time_accepts_after_deadline _ =
-  assert_accept "time/2000" ~context:(ctx ~validity_lower:2000 ()) time_src
+  assert_retired "time/2000" time_src
 
 let test_time_rejects_before_deadline _ =
-  assert_reject "time/500" ~context:(ctx ~validity_lower:500 ()) time_src
+  assert_retired "time/500" time_src
 
 let test_signer_count _ =
-  assert_accept "count/alice+bob"
-    ~context:(ctx ~signatories:[ alice_bytes; bob_bytes ] ())
-    count_src;
-  assert_reject "count/alice-only"
-    ~context:(ctx ~signatories:[ alice_bytes ] ())
-    count_src
+  assert_retired "count/legs" count_src
 
 (* The eval Failure for a compiler-REJECTED source must carry the compile
     diagnostics (visible cause), never a bare "compile failed". *)
@@ -152,25 +165,14 @@ let test_keyhash_quote_parity _ =
   let src =
     Printf.sprintf "PROGRAM A1C-KH\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n" hex
   in
-  let decoded = String.init 28 (fun _ -> Char.chr 0xab) in
-  assert_accept "keyhash/56-hex"
-    ~context:(ctx ~signatories:[ decoded ] ())
-    src
+  assert_retired "keyhash/56-hex" src
 
 let test_keyhash_refusal_is_located _ =
   let hex = String.make 56 'z' in
   let src =
     Printf.sprintf "PROGRAM A1C-KHBad\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n" hex
   in
-  let out = Surface.parse_and_compile src in
-  assert_bool "keyhash refusal: no artifacts" (Option.is_none out.artifacts);
-  assert_bool "keyhash refusal: Error diagnostic"
-    (Diagnostic.has_error out.diagnostics);
-  let joined =
-    String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-  in
-  assert_bool "keyhash refusal: names the 56-character keyhash"
-    (includes joined "not hexadecimal")
+  assert_retired "keyhash/garbage" src
 
 (* ------------------------------------------------------------------ *)
 (* CLI half: exit codes + verdict lines over the real binary. *)
