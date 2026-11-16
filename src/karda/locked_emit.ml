@@ -971,7 +971,10 @@ let vector_membership_shared ~(sum : bool) ~(elem : byte_elem) () : C.var =
               H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
                 (C.TApp
                    ( C.TVar o_self,
-                     [ C.TVar o_tail; C.TVar new_acc; C.TVar o_ret ] )),
+                     [ C.TVar o_tail;
+                       C.TVar new_acc;
+                       C.TVar o_sigs;
+                       C.TVar o_ret ] )),
               C.TIf (C.TVar flag,
                 C.TLet (one, C.TValue (C.VInt 1),
                   C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)),
@@ -982,12 +985,16 @@ let vector_membership_shared ~(sum : bool) ~(elem : byte_elem) () : C.var =
               (C.TIf (C.TVar flag,
                  C.TApp
                    ( C.TVar o_self,
-                     [ C.TVar o_tail; C.TVar o_acc; C.TVar o_ret ] ),
+                     [ C.TVar o_tail;
+                       C.TVar o_acc;
+                       C.TVar o_sigs;
+                       C.TVar o_ret ] ),
                  C.TLet (false_v, C.TValue (C.VBool false),
                    C.TApp
                      ( C.TVar o_self,
                        [ C.TVar o_tail;
                          C.TVar false_v;
+                         C.TVar o_sigs;
                          C.TVar o_ret ] ))))
         in
         C.TLetCont (k_flag, [ flag ], update, inspect)
