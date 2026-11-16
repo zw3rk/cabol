@@ -1303,6 +1303,49 @@ let twin83_cells =
             ~msg:(Printf.sprintf "%s: CBL-83 text and location" id)))
     cases
 
+(** Lane 69 r16 (DEBT-NAMECASE-R15-CALL-NOTHING): a dynamic CALL
+    target nothing declares — in any letter case, with or without a
+    USING clause — is a located refusal at the CALL operand naming
+    the undeclared program (it used to lower to a free CPS variable
+    and die unlocated as [BE-CPS-WF]). Default and budget 0. *)
+let call_nothing_cells =
+  let goback = "           GOBACK RETURNING L.\n" in
+  let cases =
+    [
+      ("-lower", "nothing", false, None);
+      ("-lower-b0", "nothing", false, Some 0);
+      ("-upper", "NOTHING", false, None);
+      ("-upper-b0", "NOTHING", false, Some 0);
+      ("-mixed", "NoThInG", false, None);
+      ("-mixed-b0", "NoThInG", false, Some 0);
+      ("-using", "nothing", true, None);
+      ("-using-b0", "nothing", true, Some 0);
+    ]
+  in
+  List.map
+    (fun (suffix, target, with_using, budget) ->
+      let id = "REG-C84-CALL-NOTHING" ^ suffix in
+      let key =
+        if with_using then
+          Printf.sprintf "           CALL %s USING WS-X RETURNING L.\n"
+            target
+        else Printf.sprintf "           CALL %s RETURNING L.\n" target
+      in
+      let source = prog ~id ~main_body:(key ^ goback) ~extra_paras:"" () in
+      ("call-nothing" ^ suffix) >:: (fun _ ->
+          let text = refusal_text_isolated ~label:id ~source ~budget in
+          let needle = "CALL " ^ target in
+          let ref_idx = index_of ~label:id source needle + 5 in
+          let line, col0 = line_col_of_index source ref_idx in
+          let expected =
+            Printf.sprintf "%s.cabol:%d:%d: Invalid CALL usage: Unknown \
+                            function: %s"
+              id line (col0 + 1) target
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: CALL-operand refusal text" id)))
+    cases
+
 (** Midnight targets are unchanged: a case-variant name lowers with no
     CBL-84. Minimal ENTRY-POINT program in the r7_dyn_until shape. *)
 module Midnight_ir = Cabol_midnight.Midnight_ir
@@ -3978,6 +4021,7 @@ let suite =
            [ r15_b2_nomain_default; r15_b2_nomain_bad ];
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
+           call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
            twin83_cells;

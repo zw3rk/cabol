@@ -7722,7 +7722,27 @@ and transform_call_stmt ctx call =
                  Error.raise_located !Utils.current_stmt_loc
                    (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
                       name))))
-  | CallIdentifier id ->
+  | CallIdentifier id -> (
+      (* Lane 69 r16 (DEBT-NAMECASE-R15-CALL-NOTHING): an undeclared
+         dynamic CALL target used to lower to a free CPS variable and
+         die unlocated in the backend ([BE-CPS-WF] Free variable in
+         CPS). Refuse it here instead, located at the CALL operand
+         (the recorded target span, else the CALL statement span),
+         naming the undeclared program — the same contract the static
+         [CallLiteral] path keeps (L13). Declared spellings (any
+         denotation [resolve_bare_decl] finds, including a
+         case-variant one the scope checks own) keep the legacy
+         runtime-dispatch chain below. *)
+      (match Transform_expr.resolve_bare_decl ctx id with
+      | Transform_expr.R_unknown ->
+          let at =
+            match Transform_expr.resolve_id_loc ctx id with
+            | Some _ as loc -> loc
+            | None -> !Utils.current_stmt_loc
+          in
+          Error.raise_located at
+            (Printf.sprintf "Invalid CALL usage: Unknown function: %s" id)
+      | _ -> ());
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
@@ -7779,7 +7799,7 @@ and transform_call_stmt ctx call =
           TPrimApp (PEqualsByteString,
             [id_term; mk_value (VByteString (Bytes.of_string name))], k_eq))
       ) dispatch_table
-        (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
+        (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id)))
   in
   (* Lane 69 r10 (R9-B3): every CALL builder binds [call.returning]
      deep inside its own dispatched term; stamp those binders here
