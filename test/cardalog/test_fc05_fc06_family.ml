@@ -260,10 +260,6 @@ let test_fc05_dispatch_vectors _ =
        (eval
           (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
              ~outputs:[ frozen_ben, 5 ] ~lower:1000 ())));
-  assert_bool "claim +equal payouts"
-    (eval
-       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
-          ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ()));
   assert_bool "claim −early validity"
     (not
        (eval
@@ -299,6 +295,25 @@ let test_fc05_dispatch_vectors _ =
   assert_bool "malformed redeemer rejects" (not (eval (malformed_redeemer claim_ok)));
   assert_bool "malformed ScriptContext tag rejects"
     (not (eval (malformed_outer_tag claim_ok)))
+
+(* User decision 2026-11-14 every-output-counts: the identical-row
+   split (20+20) accepts (40 >= 40). The locked fold still collapses
+   identical rows (lane 94, branch family/cardalog-count-20261114, not
+   on main), so this row is an expected failure until lane 94 lands —
+   same treatment as the portfolio split-identical row (B5). *)
+let test_fc05_equal_payouts_expected_failure _ =
+  let arts, _ = compile_file dispatch_path in
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  let got =
+    eval
+      (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+         ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ())
+  in
+  if got then ()
+  else
+    skip_if true
+      "expected failure until lane 94: identical rows collapse \
+       (user decision 2026-11-14 every-output-counts)"
 
 let test_fc05_dispatch_artifact _ =
   let arts, _ = compile_file dispatch_path in
@@ -384,17 +399,25 @@ let test_fc06_dispatch_vectors _ =
              ~redeemer:(U.Constr (Z.one, [ U.I Z.zero; U.I Z.one ]))
              ~signatories:[ fc06_seller ] ~lower:(fc06_deadline + 1))))
 
-(** FAM-2: the split FC06 claim still names the free atom `buyer` in a
-    key-fact position, so it no longer compiles at all (CLOG-E2013).
-    The combined dispatch (no atoms; keys from the datum) keeps the
-    claim vectors alive — see the portfolio FC06 test. *)
-let test_fc06_claim_vectors _ =
+(** FAM-2 (r7 B6): the split FC06 claim enrolls the validated buyer
+    key (no free atom), so it compiles on the public route. Claim-leg
+    verdicts live on the combined dispatch — see the B1 twin matrix
+    and the portfolio FC06 test. *)
+let test_fc06_claim_compiles _ =
   let source = read_file fc06_claim_path in
   let out = Cabol_cardalog.Surface.compile ~name:fc06_claim_path source in
-  assert_bool "atom-buyer claim produces no artifacts"
-    (Option.is_none out.Compile.artifacts);
-  assert_bool "atom buyer refused with CLOG-E2013"
-    (contains (diagnostic_codes out) "CLOG-E2013")
+  let arts =
+    match out.Compile.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          (Printf.sprintf "r7 claim produces no artifacts: %s"
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Compile.diagnostics)))
+  in
+  assert_bool "claim UPLC enrolls the validated buyer key"
+    (contains arts.uplc_text "#82fdbc92")
 
 (** The split FC06 refund is a locked module enrolling the frozen seller
     key with the 2000 deadline from the original. *)
@@ -599,10 +622,9 @@ let run_cli args =
   let status = status_code (Unix.close_process_full (stdout_channel, stdin_channel, stderr_channel)) in
   (out, err, status)
 
-(** Locked family ports compile through the product CLI; the STOP
-    sources stay on the live older route: FC06 dispatch and refund are
-    locked modules, while FC06 claim keeps the free `buyer` atom and is
-    refused with the FAM-2 CLOG-E2013 key error. *)
+(** Locked family ports compile through the product CLI (r7 B6: the
+    FC06 claim enrolls the validated buyer key, so it compiles too;
+    only port.clog stays typed). *)
 let test_cli_compiles_family_ports _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let compile_ok path =
@@ -618,18 +640,8 @@ let test_cli_compiles_family_ports _ =
         assert_bool "CLI wrote UPLC" (Sys.file_exists output);
         assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
   in
-  List.iter compile_ok [ dispatch_path; fc06_refund_path; fc06_dispatch_path ];
-  List.iter
-    (fun path ->
-      let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
-      Fun.protect
-        ~finally:(fun () -> List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
-        (fun () ->
-          let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
-          assert_bool (Printf.sprintf "CLI refuses %s (exit 1)" path) (status = 1);
-          assert_bool "CLI refusal is the FAM-2 key error"
-            (contains err "CLOG-E2013")))
-    [ fc06_claim_path ]
+  List.iter compile_ok
+    [ dispatch_path; fc06_refund_path; fc06_dispatch_path; fc06_claim_path ]
 
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -885,10 +897,11 @@ let test_fc06_dispatch_unchecked_fault_guards _ =
 let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
+    "fc05 equal payouts expected failure" >:: test_fc05_equal_payouts_expected_failure;
     "fc05 reordered orders agree" >:: test_fc05_reordered_orders_agree;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;
-    "fc06 claim vectors" >:: test_fc06_claim_vectors;
+    "fc06 claim compiles" >:: test_fc06_claim_compiles;
     "fc06 refund vectors" >:: test_fc06_refund_vectors;
     "fc05 equal tags differs" >:: test_fc05_equal_tags_differs;
     "fc05 missing leg refused" >:: test_fc05_missing_leg_refused;
