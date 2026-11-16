@@ -3696,13 +3696,16 @@ does not attempt. Probes:
 `b2-search-all-exact.cbl` (MAIN variant compiles),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
 
-### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (open, pre-existing)
+### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
 
-`CALL nothing` (undeclared, any case) still dies with
+`CALL nothing` (undeclared, any case) died with
 `[BE-CPS-WF] Free variable in CPS (compiler bug): nothing` on BASE
-and HEAD alike. Pre-existing, outside the lane's 2026-11-11 brief
-("a name nothing declares keeps today's diagnostic"). A crash class:
-route to a located refusal in a follow-up. Probe:
+and HEAD alike. Lane 69 r16 refuses the `CallIdentifier` arm's
+`R_unknown` target located at the CALL operand
+(`src/cps/transform.ml`, `Invalid CALL usage: Unknown function: ...`,
+same contract as the static L13 path); cells
+`call-nothing-{lower,upper,mixed,using}[-b0]` in
+`test/reg_CBL84_case_sensitive_names.ml`. Probe:
 `T/namecase/review-r14/probes/c6-undeclared-lower.cbl`.
 
 ## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
