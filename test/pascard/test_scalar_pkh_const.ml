@@ -255,7 +255,7 @@ let retire_cli_path () =
             failwith
               "PASCARD_PUBLIC_CLI unset and project root not found — run \
                via @test/pascard/runtest"
-          else loop directory
+          else loop parent
       in
       let root = loop (Filename.dirname Sys.executable_name) in
       let candidate =
