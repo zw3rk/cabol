@@ -579,29 +579,56 @@ let test_enrolled_fc07_installed_route_publishes_typed_artifact _ =
 (** Declared datum arities that cannot hold of one runtime value stay on the
     owned lowering diagnostic and publish nothing. *)
 let test_fc07_invalid_arity_is_structured_and_artifact_free _ =
-  with_temp_dir "fc07-invalid-arity" (fun root ->
-      let invalid = Filename.concat root "invalid-arity.karda" in
-      write invalid
-        "plutus: v3\n\
-         ctx: ScriptContext\n\
-         GiftDatum: [beneficiary: PaymentKeyHash]\n\
-         VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
-         \n\
-         s: Spending $ ctx`script\n\
-         d: GiftDatum $ s`datum\n\
-         v: VestingDatum $ s`datum\n\
-         \n\
-         signed: d`beneficiary in ctx`tx`signatories\n\
-         require[\"gift failed\"] signed\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      (* FAM-1 item 5: the narrowing shape is retired — the arity
-         mismatch below never reaches the old E2615 check; the retired
-         narrowing-surface refusal names first_line (1,1,1,1). *)
-      assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
-        ~expected_span:(Some (1, 1, 1, 1)) result)
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    with_temp_dir "fc07-invalid-arity" (fun root ->
+        let invalid = Filename.concat root "invalid-arity.karda" in
+        write invalid
+          "plutus: v3\n\
+           ctx: ScriptContext\n\
+           GiftDatum: [beneficiary: PaymentKeyHash]\n\
+           VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+           \n\
+           s: Spending $ ctx`script\n\
+           d: GiftDatum $ s`datum\n\
+           v: VestingDatum $ s`datum\n\
+           \n\
+           signed: d`beneficiary in ctx`tx`signatories\n\
+           require[\"gift failed\"] signed\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        (* FAM-1 item 5: the narrowing shape is retired — the arity
+           mismatch below never reaches the old E2615 check; the retired
+           narrowing-surface refusal names first_line (1,1,1,1). *)
+        assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
+          ~expected_span:(Some (1, 1, 1, 1)) result)
+  ) else (
+
+    (* Retirement OFF: the older FC07 arity check reports KARD-E2615 as
+       on main. *)
+    with_temp_dir "fc07-invalid-arity" (fun root ->
+        let invalid = Filename.concat root "invalid-arity.karda" in
+        write invalid
+          "plutus: v3\n\
+           ctx: ScriptContext\n\
+           GiftDatum: [beneficiary: PaymentKeyHash]\n\
+           VestingDatum: [beneficiary: PaymentKeyHash; deadline: PosixTime]\n\
+           \n\
+           s: Spending $ ctx`script\n\
+           d: GiftDatum $ s`datum\n\
+           v: VestingDatum $ s`datum\n\
+           \n\
+           signed: d`beneficiary in ctx`tx`signatories\n\
+           require[\"gift failed\"] signed\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        assert_closed_diagnostic ~expected_code:"KARD-E2615"
+          ~expected_span:(Some (8, 1, 8, 1)) result)
+  )
 
 let test_invalid_source_is_closed_and_artifact_free _ =
   with_temp_dir "invalid" (fun root ->
@@ -617,32 +644,65 @@ let test_invalid_source_is_closed_and_artifact_free _ =
         ~expected_span:(Some (15, 1, 15, 1)) result)
 
 let test_semantic_diagnostic_comes_from_check_phase _ =
-  with_temp_dir "semantic" (fun root ->
-      let invalid = Filename.concat root "semantic.karda" in
-      write invalid "ok: tx`signatories = 1\nrequire[\"typed\"] ok\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      (* FAM-1 item 5: the canonical array shape is retired — the old
-         E2304 check never runs; the refusal names the first
-         declaration span (1,1,1,23). *)
-      assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
-        ~expected_span:(Some (1, 1, 1, 23)) result)
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    with_temp_dir "semantic" (fun root ->
+        let invalid = Filename.concat root "semantic.karda" in
+        write invalid "ok: tx`signatories = 1\nrequire[\"typed\"] ok\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        (* FAM-1 item 5: the canonical array shape is retired — the old
+           E2304 check never runs; the refusal names the first
+           declaration span (1,1,1,23). *)
+        assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
+          ~expected_span:(Some (1, 1, 1, 23)) result)
+  ) else (
+
+    (* Retirement OFF: the older check phase reports KARD-E2304 as on
+       main. *)
+    with_temp_dir "semantic" (fun root ->
+        let invalid = Filename.concat root "semantic.karda" in
+        write invalid "ok: tx`signatories = 1\nrequire[\"typed\"] ok\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        assert_closed_diagnostic ~expected_code:"KARD-E2304"
+          ~expected_span:(Some (1, 5, 1, 23)) result)
+  )
 
 let test_lowering_diagnostic_comes_from_lowering_phase _ =
-  with_temp_dir "lowering" (fun root ->
-      let invalid = Filename.concat root "lowering.karda" in
-      write invalid
-        "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      (* FAM-1 item 5: retired like the check-phase shape above; the
-         refusal names the first declaration span (1,1,1,25). *)
-      assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
-        ~expected_span:(Some (1, 1, 1, 25)) result)
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    with_temp_dir "lowering" (fun root ->
+        let invalid = Filename.concat root "lowering.karda" in
+        write invalid
+          "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        (* FAM-1 item 5: retired like the check-phase shape above; the
+           refusal names the first declaration span (1,1,1,25). *)
+        assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
+          ~expected_span:(Some (1, 1, 1, 25)) result)
+  ) else (
+
+    (* Retirement OFF: the older lowering phase reports KARD-E2216 as on
+       main. *)
+    with_temp_dir "lowering" (fun root ->
+        let invalid = Filename.concat root "lowering.karda" in
+        write invalid
+          "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n";
+        let output = outputs root in
+        let result = run_compile ~source:invalid output in
+        assert_no_artifacts output;
+        assert_no_publication_residue root;
+        assert_closed_diagnostic ~expected_code:"KARD-E2216"
+          ~expected_span:(Some (1, 1, 1, 25)) result)
+  )
 
 let test_source_output_aliases_preserve_source _ =
   with_temp_dir "source-aliases" (fun root ->
@@ -1585,22 +1645,43 @@ let compare_structured_with_cli ~label ~source_text ~expected_code
 
 (** R4: structured origins + CLI code/span for syntax/check/lowering. *)
 let test_structured_diagnostics_match_cli_json _ =
-  compare_structured_with_cli ~label:"diag-syntax"
-    ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2800"
-    ~expected_span:(15, 1, 15, 1)
-    ~expected_origin:Cabol_backend.Diagnostic.Parser ();
-  (* FAM-1 item 5: both retired shapes refuse from the API and the
-     CLI with KARD-SURFACE-RETIRED at Parser origin (raise_typed); the
-     spans are the retired-shape spans, identical on both sides. *)
-  compare_structured_with_cli ~label:"diag-check"
-    ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
-    ~expected_code:"KARD-SURFACE-RETIRED" ~expected_span:(1, 1, 1, 23)
-    ~expected_origin:Cabol_backend.Diagnostic.Parser ();
-  compare_structured_with_cli ~label:"diag-lowering"
-    ~source_text:
-      "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
-    ~expected_code:"KARD-SURFACE-RETIRED" ~expected_span:(1, 1, 1, 25)
-    ~expected_origin:Cabol_backend.Diagnostic.Parser ()
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    compare_structured_with_cli ~label:"diag-syntax"
+      ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2800"
+      ~expected_span:(15, 1, 15, 1)
+      ~expected_origin:Cabol_backend.Diagnostic.Parser ();
+    (* FAM-1 item 5: both retired shapes refuse from the API and the
+       CLI with KARD-SURFACE-RETIRED at Parser origin (raise_typed); the
+       spans are the retired-shape spans, identical on both sides. *)
+    compare_structured_with_cli ~label:"diag-check"
+      ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
+      ~expected_code:"KARD-SURFACE-RETIRED" ~expected_span:(1, 1, 1, 23)
+      ~expected_origin:Cabol_backend.Diagnostic.Parser ();
+    compare_structured_with_cli ~label:"diag-lowering"
+      ~source_text:
+        "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
+      ~expected_code:"KARD-SURFACE-RETIRED" ~expected_span:(1, 1, 1, 25)
+      ~expected_origin:Cabol_backend.Diagnostic.Parser ()
+  ) else (
+
+    (* Retirement OFF: API and CLI agree on the older diagnostics. The
+       lane's locked lexer reports the stray '@' as KARD-E2800 (measured
+       on the lane's FC00 port: line 15), not main's KARD-E2001. *)
+    compare_structured_with_cli ~label:"diag-syntax"
+      ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2800"
+      ~expected_span:(15, 1, 15, 1)
+      ~expected_origin:Cabol_backend.Diagnostic.Parser ();
+    compare_structured_with_cli ~label:"diag-check"
+      ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
+      ~expected_code:"KARD-E2304" ~expected_span:(1, 5, 1, 23)
+      ~expected_origin:Cabol_backend.Diagnostic.Typing ();
+    compare_structured_with_cli ~label:"diag-lowering"
+      ~source_text:
+        "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
+      ~expected_code:"KARD-E2216" ~expected_span:(1, 1, 1, 25)
+      ~expected_origin:Cabol_backend.Diagnostic.Lowering ()
+  )
 
 (** R4 HIGH: unwrap FC00 compiledCode Flat and pin Aiken-independent golden
     size/sha256 (pluc encoder bytes preserved; no pluc parse-only oracle). *)
