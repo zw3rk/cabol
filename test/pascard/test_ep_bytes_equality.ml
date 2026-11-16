@@ -122,6 +122,36 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
+(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
+   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form, and produce no artifact. *)
+let assert_cli_retired ~label src =
+  let src_path = Filename.temp_file "ep_bytes_ret" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_bytes_ret" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_bytes_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1, got: " ^ log)
+        (contains log ":1:1:"))
+
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for bytes cells"
     (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
@@ -360,66 +390,44 @@ let test_message_accepts_match _ =
        (arg_of_data (at_sigs ~signatories:[] (Ctx.bstr "Hello, World!"))))
 
 let test_message_twin_agrees _ =
-  (* The older-route original shows identical verdicts on the whole
-     battery at default and -O1: each cell below evaluates the same
-     argument on both artifacts and requires agreement, and each side
-     independently matches the expected table. *)
+  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
+     compiles — it fails with located 1:1 PASC-SURFACE-RETIRED and no
+     artifact at default and -O1. The locked side keeps the whole
+     battery against the expected table below; cross-route agreement
+     was proven pre-retirement (the 102-pair battery pins the forward
+     verdicts). *)
   let owner_hex = encode_hex (Bytes.of_string Ctx.ben28) in
+  assert_cli_retired ~label:"twin/default retired" (twin_msg_src owner_hex);
   let locked_default =
     compile_cli ~label:"locked/default" ~opt:"" (locked_msg_src owner_hex)
-  in
-  let twin_default =
-    compile_cli ~label:"twin/default" ~opt:"" (twin_msg_src owner_hex)
   in
   let locked_o1 =
     compile_cli ~label:"locked/-O1" ~opt:"1" (locked_msg_src owner_hex)
   in
-  let twin_o1 =
-    compile_cli ~label:"twin/-O1" ~opt:"1" (twin_msg_src owner_hex)
-  in
   run_battery ~label:"locked/default" locked_default;
-  run_battery ~label:"twin/default" twin_default;
   run_battery ~label:"locked/-O1" locked_o1;
-  run_battery ~label:"twin/-O1" twin_o1;
+  let arg =
+    arg_of_data (at_sigs ~signatories:[] (Ctx.bstr "Hello, World!"))
+  in
   List.iter
-    (fun (name, redeemer, _want) ->
-      let arg = arg_of_data (with_redeemer redeemer) in
-      let lv = evaluate ("agree/default/" ^ name) locked_default arg in
-      let tv = evaluate ("agree/default/" ^ name) twin_default arg in
-      assert_verdict ("agree/default/" ^ name) lv tv;
-      let lv1 = evaluate ("agree/-O1/" ^ name) locked_o1 arg in
-      let tv1 = evaluate ("agree/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("agree/-O1/" ^ name) lv1 tv1)
-    battery;
-  List.iter
-    (fun (tag, uplc_l, uplc_t) ->
-      let arg =
-        arg_of_data (at_sigs ~signatories:[] (Ctx.bstr "Hello, World!"))
-      in
-      let lv = evaluate (tag ^ "/owner-absent") uplc_l arg in
-      let tv = evaluate (tag ^ "/owner-absent") uplc_t arg in
-      assert_verdict (tag ^ "/owner-absent/agree") lv tv)
-    [ ("agree/default", locked_default, twin_default);
-      ("agree/-O1", locked_o1, twin_o1) ]
+    (fun (tag, uplc) ->
+      assert_verdict (tag ^ "/owner-absent") Reject
+        (evaluate (tag ^ "/owner-absent") uplc arg))
+    [ ("locked/default", locked_default); ("locked/-O1", locked_o1) ]
 
 let test_message_nonbytes_reject _ =
-  (* Non-bytes redeemers fault in unBData on both routes: fail closed. *)
+  (* Non-bytes redeemers fault in unBData on the locked route: fail
+     closed. The older-route twin is retired (pinned above). *)
   let owner_hex = encode_hex (Bytes.of_string Ctx.ben28) in
   let locked = compile_cli ~label:"locked/default" ~opt:"" (locked_msg_src owner_hex) in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_msg_src owner_hex) in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" (locked_msg_src owner_hex) in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" (twin_msg_src owner_hex) in
   List.iter
     (fun (name, redeemer) ->
       let arg = arg_of_data (with_redeemer redeemer) in
       assert_verdict ("locked/default/" ^ name) Reject
         (evaluate ("locked/default/" ^ name) locked arg);
-      assert_verdict ("twin/default/" ^ name) Reject
-        (evaluate ("twin/default/" ^ name) twin arg);
       assert_verdict ("locked/-O1/" ^ name) Reject
-        (evaluate ("locked/-O1/" ^ name) locked_o1 arg);
-      assert_verdict ("twin/-O1/" ^ name) Reject
-        (evaluate ("twin/-O1/" ^ name) twin_o1 arg))
+        (evaluate ("locked/-O1/" ^ name) locked_o1 arg))
     nonbytes_battery
 
 let test_bytes_not_equal _ =
@@ -454,8 +462,10 @@ let test_message_bad_path_refused _ =
     (neg_shell "ctx.Bogus = 'Hello, World!'")
 
 let test_message_exemplar _ =
-  (* The enrolled FC02 rewrite agrees with the verbatim original on the
-     battery (default, -O1); the report carries the full twin table. *)
+  (* FAM-1 retirement (lane 88 r9): the verbatim original (older route)
+     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
+     The enrolled FC02 rewrite (locked) keeps the battery against the
+     expected table; cross-route agreement was proven pre-retirement. *)
   assert_bool "enrolled FC02 rewrite exists" (Sys.file_exists fc02_path);
   let src = read_file fc02_path in
   assert_bool "rewrite reads the locked redeemer as bytes"
@@ -463,8 +473,8 @@ let test_message_exemplar _ =
   let uplc = compile_cli ~label:"fc02/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc02/-O1" ~opt:"1" src in
   let owner_hex = "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898" in
-  let twin = compile_cli ~label:"twin/default" ~opt:"" (twin_msg_src owner_hex) in
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" (twin_msg_src owner_hex) in
+  assert_cli_retired ~label:"verbatim original retired"
+    (twin_msg_src owner_hex);
   let owner_bytes =
     let hex = owner_hex in
     let n = String.length hex / 2 in
@@ -482,14 +492,12 @@ let test_message_exemplar _ =
     | _ -> assert_failure "fixture is not a ScriptContext"
   in
   List.iter
-    (fun (name, redeemer, _want) ->
+    (fun (name, redeemer, want) ->
       let arg = arg_of_data (at_owner redeemer) in
-      let lv = evaluate ("exemplar/default/" ^ name) uplc arg in
-      let tv = evaluate ("exemplar-twin/default/" ^ name) twin arg in
-      assert_verdict ("exemplar/default/" ^ name) lv tv;
-      let lv1 = evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg in
-      let tv1 = evaluate ("exemplar-twin/-O1/" ^ name) twin_o1 arg in
-      assert_verdict ("exemplar/-O1/" ^ name) lv1 tv1)
+      assert_verdict ("exemplar/default/" ^ name) want
+        (evaluate ("exemplar/default/" ^ name) uplc arg);
+      assert_verdict ("exemplar/-O1/" ^ name) want
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -498,15 +506,15 @@ let () =
     >::: [
            "bytes: message accepts match, rejects the rest (default, -O1)"
            >:: test_message_accepts_match;
-           "bytes: older-route twin agrees (default, -O1)"
+           "bytes: older-route twin retired, locked battery holds"
            >:: test_message_twin_agrees;
-           "bytes: non-bytes redeemers reject on both routes"
+           "bytes: non-bytes redeemers reject on the locked route"
            >:: test_message_nonbytes_reject;
            "bytes: '<>' accepts mismatch, rejects match"
            >:: test_bytes_not_equal;
            "bytes: ordering refused" >:: test_message_ordering_refused;
            "bytes: mixed operands refused" >:: test_message_mixed_refused;
            "bytes: non-redeemer path refused" >:: test_message_bad_path_refused;
-           "bytes: FC02 exemplar agrees with the original"
+           "bytes: FC02 rewrite holds, original retired"
            >:: test_message_exemplar;
          ])
