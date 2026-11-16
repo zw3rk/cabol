@@ -339,16 +339,28 @@ let named_source purpose lines =
     @ [ "END VALIDATOR"; "END CONTRACT"; "" ])
 
 let test_named_tx_reads_allowed_everywhere _ =
-  (* Transaction reads are not purpose-specific: they check under a
-     non-spending purpose too. *)
-  ignore
-    (check_ok ~filename:"m1.abas"
-       (named_source "MINTING"
-          [
-            "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
-            ^ "\"))";
-            "ACCEPT";
-          ]));
+  (* Transaction reads are not purpose-specific: a redeemer read checks
+     under SPENDING too. A signer leg never enrolls under MINTING
+     (DEBT-ABAS-LD-A2-RESIDUAL item 2, closed by lane 99 item 3): check
+     refuses with the same located diagnostic compile gives — the chain
+     envelope at the validator span — instead of passing. *)
+  let error =
+    check_error ~filename:"m1.abas"
+      (named_source "MINTING"
+         [
+           "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
+           ^ "\"))";
+           "ACCEPT";
+         ])
+  in
+  assert_equal ~msg:"MINTING signer: code" ~printer:(fun s -> s) "ABAS-LOWER"
+    error.Syntax.code;
+  assert_equal ~msg:"MINTING signer: line" ~printer:string_of_int 3
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:"MINTING signer: message" ~printer:(fun s -> s)
+    "[ABAS-E2402] checked validator purpose has no supported AdaBasic \
+     lowering"
+    error.Syntax.message;
   ignore
     (check_ok ~filename:"m1.abas"
        (named_source "SPENDING" [ "REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")";

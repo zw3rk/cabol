@@ -1387,6 +1387,12 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     in
     Ok (fragment, parameter_decodes, false)
 
+(* Lane 99 item 3 (LD-A2 rows 1-2): the purpose-gate triple, shared with
+   the check post-pass ([Basic_purpose_read]) so check refuses exactly
+   what compile refuses. *)
+let purpose_gate_message =
+  "Basic_context_residual currently supports SPENDING CONTEXT validators"
+
 let lower_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     ?(d2_checks = false) operands (contract : Core.contract)
     (validator : Core.validator) =
@@ -1394,8 +1400,7 @@ let lower_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     error_at validator.span malformed_core
       "Basic_context_residual requires a CONTEXT validator"
   else if validator.purpose <> Some Core.Spending then
-    error_at validator.span malformed_core
-      "Basic_context_residual currently supports SPENDING CONTEXT validators"
+    error_at validator.span malformed_core purpose_gate_message
   else if validator.parameters <> [] then
     let* nest =
       parse_nest ~allow_direct_datum:true contract validator.body

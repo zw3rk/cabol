@@ -770,6 +770,624 @@ let test_ctx_core_bare_match_position _ =
        ])
 
 (* ------------------------------------------------------------------ *)
+(* Lane 99 item 3 (DEBT-ABAS-LD-A2-RESIDUAL rows 1-4): check == compile
+   on every CONTEXT shape no route owns. Check refuses with the same
+   located diagnostic compile gave while check passed — the chain
+   envelope (code ABAS-LOWER, "[<route-code>] <route-message>" text, the
+   route's span) — and compile echoes it verbatim (the lowering chain
+   never runs), so both sides below pin the envelope. Row 4 (the novel
+   clash code, with no lowering counterpart) keeps the bare triple.
+   Rows that lower keep passing both sides (controls). *)
+
+let ctx_with_message =
+  "[ABAS-CTX-CORE] CONTEXT validator body must be WITH … SCRIPT, WITH \
+   DATUM, MATCH REDEEMER"
+
+let ctx_purpose_message =
+  "[ABAS-CTX-CORE] Basic_context_residual currently supports SPENDING \
+   CONTEXT validators"
+
+let e2402_message =
+  "[ABAS-E2402] checked validator purpose has no supported AdaBasic lowering"
+
+let clash_message =
+  "Ctx.Redeemer is read both as a PaymentKeyHash (bytes) and as an \
+   Integer or PosixTime in require positions of one validator (for \
+   example Ctx.Redeemer IN Ctx.Signers together with Ctx.ValidityStart \
+   >= Ctx.Redeemer); the two Data unwraps cannot both succeed, so the \
+   validator always faults at runtime"
+
+let lines body_lines = String.concat "\n" (body_lines @ [ "" ])
+
+(* The full triple must match on both sides: code, line, column and the
+   bare message text. *)
+let expect_exact_parity ~label ~code ~line ~column ~message src =
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": check code") ~printer:(fun s -> s) code
+    error.Syntax.code;
+  assert_equal ~msg:(label ^ ": check line") line
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:(label ^ ": check column") column
+    error.Syntax.span.Syntax.start.Syntax.column;
+  assert_equal ~msg:(label ^ ": check message") ~printer:(fun s -> s) message
+    error.Syntax.message;
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  let expected =
+    Printf.sprintf "ld-a2.abas:%d:%d: error: [%s] %s" line column code
+      message
+  in
+  assert_equal ~msg:(label ^ ": compile triple") ~printer:(fun s -> s)
+    expected text
+
+(* Row 1: parameterized bare ACCEPT under CONTEXT. *)
+let row1_spending_params_accept =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "PARAMETER K AS PaymentKeyHash";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row1_spending_params_accept _ =
+  expect_exact_parity ~label:"row1 spending params accept"
+    ~code:"ABAS-LOWER" ~line:6 ~column:1 ~message:ctx_with_message
+    row1_spending_params_accept
+
+let row1_other_params_accept purpose =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      purpose ^ " CONTEXT Ctx";
+      "PARAMETER K AS PaymentKeyHash";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row1_other_params_accept _ =
+  List.iter
+    (fun purpose ->
+      expect_exact_parity ~label:("row1 " ^ purpose ^ " params accept")
+        ~code:"ABAS-LOWER" ~line:3 ~column:1
+        ~message:ctx_purpose_message
+        (row1_other_params_accept purpose))
+    [ "MINTING"; "CERTIFYING"; "REWARDING"; "VOTING"; "PROPOSING" ]
+
+let row1_params_paid =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "PARAMETER K AS PaymentKeyHash";
+      "REQUIRE VALUE_PAID_TO_AT_LEAST(K, 40)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row1_params_paid _ =
+  expect_exact_parity ~label:"row1 params paid" ~code:"ABAS-LOWER"
+    ~line:6 ~column:1 ~message:ctx_with_message row1_params_paid
+
+let row1_params_match =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 ()";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "PARAMETER K AS PaymentKeyHash";
+      "MATCH Ctx.REDEEMER";
+      "WHEN AS Claim";
+      "ACCEPT";
+      "WHEN OTHER";
+      "REJECT \"no\"";
+      "END MATCH";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row1_params_match _ =
+  expect_exact_parity ~label:"row1 params match" ~code:"ABAS-LOWER"
+    ~line:7 ~column:1 ~message:ctx_with_message row1_params_match
+
+(* Row 2: unowned MINTING CONTEXT legs fall to the purpose-match E2402. *)
+let row2_minting_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_signer _ =
+  expect_exact_parity ~label:"row2 minting signer" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_sig
+
+let row2_minting_signer_mints =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_signer_mints _ =
+  expect_exact_parity ~label:"row2 minting signer+mints" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_signer_mints
+
+let row2_minting_sha2 =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE SHA2_256_EQ(\"secret\", \"" ^ digest_hex ^ "\")";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_sha2 _ =
+  expect_exact_parity ~label:"row2 minting sha2" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_sha2
+
+let row2_minting_redeemer =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_redeemer _ =
+  expect_exact_parity ~label:"row2 minting redeemer" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_redeemer
+
+let row2_minting_after =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_after _ =
+  expect_exact_parity ~label:"row2 minting validity" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_after
+
+let row2_minting_if_signer =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "IF TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex ^ "\")) THEN";
+      "ACCEPT";
+      "ELSE";
+      "REJECT \"no\"";
+      "END IF";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_if_signer _ =
+  expect_exact_parity ~label:"row2 minting if signer" ~code:"ABAS-LOWER"
+    ~line:3 ~column:1 ~message:e2402_message row2_minting_if_signer
+
+let row2_minting_bare_match =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 ()";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "MATCH Ctx.REDEEMER";
+      "WHEN AS Claim";
+      "ACCEPT";
+      "WHEN OTHER";
+      "REJECT \"no\"";
+      "END MATCH";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_bare_match _ =
+  expect_exact_parity ~label:"row2 minting bare match" ~code:"ABAS-LOWER"
+    ~line:4 ~column:1 ~message:e2402_message row2_minting_bare_match
+
+let row2_minting_mints_ok =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_mints_compiles _ =
+  ignore (check_ok ~filename:"ld-a2.abas" row2_minting_mints_ok);
+  ignore (compile_ok ~filename:"ld-a2.abas" row2_minting_mints_ok)
+
+let row2_minting_accept_ok =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V MINTING";
+      "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row2_minting_accept_compiles _ =
+  ignore (check_ok ~filename:"ld-a2.abas" row2_minting_accept_ok);
+  ignore (compile_ok ~filename:"ld-a2.abas" row2_minting_accept_ok)
+
+(* Row 3: unowned SPENDING CONTEXT legs fall to the context route. *)
+let row3_spending_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_signer _ =
+  expect_exact_parity ~label:"row3 spending signer" ~code:"ABAS-LOWER"
+    ~line:5 ~column:1 ~message:ctx_with_message row3_spending_sig
+
+let row3_spending_after =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(1000)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_after _ =
+  expect_exact_parity ~label:"row3 spending validity-after"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_after
+
+let row3_spending_atorafter =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_atorafter _ =
+  expect_exact_parity ~label:"row3 spending validity-at-or-after"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_atorafter
+
+let row3_spending_combo =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\")) AND TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_combo _ =
+  expect_exact_parity ~label:"row3 spending bool combo"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_combo
+
+let row3_spending_mixed =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"), 40)";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_mixed _ =
+  expect_exact_parity ~label:"row3 spending paid+signer"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_mixed
+
+let row3_spending_dim_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "DIM X AS INTEGER";
+      "X = 1";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_dim_sig _ =
+  expect_exact_parity ~label:"row3 spending dim+signer"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_dim_sig
+
+let row3_spending_branch_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "IF 1 < 2 THEN";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "ELSE";
+      "REJECT \"no\"";
+      "END IF";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_branch_sig _ =
+  expect_exact_parity ~label:"row3 spending branch signer"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_branch_sig
+
+let row3_spending_mints =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_mints _ =
+  expect_exact_parity ~label:"row3 spending mints" ~code:"ABAS-LOWER"
+    ~line:5 ~column:1 ~message:ctx_with_message row3_spending_mints
+
+let row3_spending_auth =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "CONST AuthTx AS TxId = \
+       \"1111111111111111111111111111111111111111111111111111111111111111\"";
+      "CONST AuthIx AS Integer = 0";
+      "REQUIRE TRANSACTION_AUTHORITY_SPENT(AuthTx, AuthIx)";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_auth _ =
+  expect_exact_parity ~label:"row3 spending authority"
+    ~code:"ABAS-LOWER" ~line:7 ~column:1 ~message:ctx_with_message
+    row3_spending_auth
+
+let row3_spending_bind_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "DIM X AS Boolean";
+      "X = TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex ^ "\"))";
+      "REQUIRE X";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_spending_bind_sig _ =
+  expect_exact_parity ~label:"row3 spending bind signer"
+    ~code:"ABAS-LOWER" ~line:5 ~column:1 ~message:ctx_with_message
+    row3_spending_bind_sig
+
+let row3_bare_match =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 ()";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "MATCH Ctx.REDEEMER";
+      "WHEN AS Claim";
+      "ACCEPT";
+      "WHEN OTHER";
+      "REJECT \"no\"";
+      "END MATCH";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_bare_match _ =
+  expect_exact_parity ~label:"row3 spending bare match"
+    ~code:"ABAS-LOWER" ~line:6 ~column:1 ~message:ctx_with_message
+    row3_bare_match
+
+let row3_match_gap =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 ()";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "MATCH Ctx.REDEEMER";
+      "WHEN AS Claim";
+      "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ key_hex
+      ^ "\"))";
+      "ACCEPT";
+      "WHEN OTHER";
+      "REJECT \"no\"";
+      "END MATCH";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_match_gap _ =
+  expect_exact_parity ~label:"row3 match arm signer"
+    ~code:"ABAS-LOWER" ~line:6 ~column:1 ~message:ctx_with_message
+    row3_match_gap
+
+let row3_with_datum_sig =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE D AS RECORD";
+      "Ben AS PaymentKeyHash";
+      "END TYPE";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "WITH DATUM AS D";
+      "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
+      "ACCEPT";
+      "END WITH";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row3_with_datum_sig _ =
+  expect_exact_parity ~label:"row3 with datum signer"
+    ~code:"ABAS-LOWER" ~line:8 ~column:1 ~message:ctx_with_message
+    row3_with_datum_sig
+
+(* Row 4: the redeemer clash — named check-time refusal. *)
+let row4_clash =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE Ctx.Redeemer IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart >= Ctx.Redeemer";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row4_clash _ =
+  expect_exact_parity ~label:"row4 redeemer clash" ~code:"ABAS-E2405"
+    ~line:6 ~column:30 ~message:clash_message row4_clash
+
+let row4_clash_any =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "ANY CONTEXT Ctx";
+      "REQUIRE Ctx.Redeemer IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart >= Ctx.Redeemer";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row4_clash_any _ =
+  expect_exact_parity ~label:"row4 redeemer clash any" ~code:"ABAS-E2405"
+    ~line:6 ~column:30 ~message:clash_message row4_clash_any
+
+let row4_single_views_ok =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "VALIDATOR V";
+      "SPENDING CONTEXT Ctx";
+      "REQUIRE Ctx.Redeemer IN Ctx.Signers";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+    ]
+
+let test_row4_single_views_compile _ =
+  ignore (check_ok ~filename:"ld-a2.abas" row4_single_views_ok);
+  ignore (compile_ok ~filename:"ld-a2.abas" row4_single_views_ok)
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "LD-A2 check-compile parity"
@@ -827,6 +1445,35 @@ let suite =
          >:: test_name_any_ctx_param_accept_refused;
          "CTX-CORE bare read position" >:: test_ctx_core_bare_read_position;
          "CTX-CORE bare match position" >:: test_ctx_core_bare_match_position;
+         "row1 spending params accept" >:: test_row1_spending_params_accept;
+         "row1 other params accept" >:: test_row1_other_params_accept;
+         "row1 params paid" >:: test_row1_params_paid;
+         "row1 params match" >:: test_row1_params_match;
+         "row2 minting signer" >:: test_row2_minting_signer;
+         "row2 minting signer+mints" >:: test_row2_minting_signer_mints;
+         "row2 minting sha2" >:: test_row2_minting_sha2;
+         "row2 minting redeemer" >:: test_row2_minting_redeemer;
+         "row2 minting validity" >:: test_row2_minting_after;
+         "row2 minting if signer" >:: test_row2_minting_if_signer;
+         "row2 minting bare match" >:: test_row2_minting_bare_match;
+         "row2 minting mints compiles" >:: test_row2_minting_mints_compiles;
+         "row2 minting accept compiles" >:: test_row2_minting_accept_compiles;
+         "row3 spending signer" >:: test_row3_spending_signer;
+         "row3 spending validity-after" >:: test_row3_spending_after;
+         "row3 spending validity-at-or-after" >:: test_row3_spending_atorafter;
+         "row3 spending bool combo" >:: test_row3_spending_combo;
+         "row3 spending paid+signer" >:: test_row3_spending_mixed;
+         "row3 spending dim+signer" >:: test_row3_spending_dim_sig;
+         "row3 spending branch signer" >:: test_row3_spending_branch_sig;
+         "row3 spending mints" >:: test_row3_spending_mints;
+         "row3 spending authority" >:: test_row3_spending_auth;
+         "row3 spending bind signer" >:: test_row3_spending_bind_sig;
+         "row3 spending bare match" >:: test_row3_bare_match;
+         "row3 match arm signer" >:: test_row3_match_gap;
+         "row3 with datum signer" >:: test_row3_with_datum_sig;
+         "row4 redeemer clash" >:: test_row4_clash;
+         "row4 redeemer clash any" >:: test_row4_clash_any;
+         "row4 single views compile" >:: test_row4_single_views_compile;
          "CTX flat paid checks and compiles"
          >:: test_ctx_flat_paid_checks_and_compiles;
          "CTX flat paid negative minimum refused"
