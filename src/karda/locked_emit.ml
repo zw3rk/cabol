@@ -83,7 +83,27 @@ let emit_isolated (build : unit -> C.term) : C.term =
 let shared_frags : (string, C.var * C.term * C.var list) Hashtbl.t =
   Hashtbl.create 16
 
-let reset_shared () = Hashtbl.clear shared_frags
+(** Program-scope TxInfo field floats (lane 90 r7 ITEM 2, second wave).
+    [with_tx_field] memoizes a field extraction only inside one
+    [emit_isolated] copy (the openings table is restored at every copy
+    boundary so siblings never reuse a copy-local binder). A field the
+    policy reads N times is therefore extracted N times — e.g. the
+    mint field once per mint view. These floats bind each
+    repeatedly-read field ONCE, right after the arity check that
+    validated the TxInfo shape, and every later read reuses the bound
+    variable. The floated primops are exactly the bare unwrap the
+    inline path emits ([unpack_constr_fields] is a bare
+    [PUnConstrData] + [PSndPair]; the kind probes wrap use sites, not
+    the extraction), so the check set is unchanged — only evaluation
+    timing can move earlier, which the verdict battery covers. Keyed
+    by (txinfo var, idx): a nested ScriptContext cast rebinds the
+    transaction under a fresh var and correctly misses. Cleared per
+    compilation next to [shared_frags]. *)
+let shared_txflds : ((C.var * int), C.var) Hashtbl.t = Hashtbl.create 8
+
+let reset_shared () =
+  Hashtbl.clear shared_frags;
+  Hashtbl.clear shared_txflds
 
 (** [deps] names the other shared fragments this one references (a nested
     shared use inside the skeleton, e.g. the vector fold's inner scalar
@@ -266,13 +286,22 @@ let ledger_payload_require (message : string) =
   | _ -> false
 
 (** A TxInfo field already headed by the arity walk, or a fresh extract. *)
+let lookup_shared_txfield (txinfo : C.var) (idx : int) : C.var option =
+  Hashtbl.find_opt shared_txflds (txinfo, idx)
+
+let store_shared_txfield (txinfo : C.var) (idx : int) (v : C.var) : unit =
+  Hashtbl.replace shared_txflds (txinfo, idx) v
+
 let with_tx_field ~(txinfo : C.var) ~(idx : int) (k : C.var -> C.term) : C.term
     =
-  match opening_slot txinfo idx with
+  match lookup_shared_txfield txinfo idx with
   | Some var -> k var
-  | None ->
-      let dest = H.fresh_var "lk_tx_fld" in
-      H.extract_txinfo_field txinfo idx dest (k dest)
+  | None -> (
+      match opening_slot txinfo idx with
+      | Some var -> k var
+      | None ->
+          let dest = H.fresh_var "lk_tx_fld" in
+          H.extract_txinfo_field txinfo idx dest (k dest))
 
 let add_tx_idx (idx : int) (acc : int list) : int list =
   if List.mem idx acc then acc else acc @ [ idx ]
@@ -328,6 +357,107 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
       List.fold_left (fun a e -> expr_tx_fields e a) acc elems
   | LByteSlice (a, b, c) ->
       expr_tx_fields c (expr_tx_fields b (expr_tx_fields a acc))
+
+let rec expr_tx_fields_counted (e : lexpr) (acc : (int * int) list) :
+    (int * int) list =
+  (* Dup-keeping mirror of [expr_tx_fields] for float-candidate
+     counting: same clause coverage, but every occurrence counts (the
+     deduping [add_tx_idx] would hide repeats). Coverage must stay in
+     lockstep with [expr_tx_fields]; a missed form only loses sharing
+     (safe fallback: inline extraction), never correctness. *)
+  let bump idx acc =
+    match List.assoc_opt idx acc with
+    | Some _ ->
+        List.map (fun (i, m) -> if i = idx then (i, m + 1) else (i, m)) acc
+    | None -> (idx, 1) :: acc
+  in
+  match e with
+  | LTxSignatories -> bump Schema.TxInfo.signatories acc
+  | LValidityFrom | LValidityTo -> bump Schema.TxInfo.valid_range acc
+  | LInputsTxid | LInputsIndex -> bump Schema.TxInfo.inputs acc
+  | LMintPolicy | LMintQuantity -> bump Schema.TxInfo.mint acc
+  | LMintAsset _ | LMintCountAt ->
+      bump Schema.TxInfo.inputs (bump Schema.TxInfo.mint acc)
+  | LMintCount -> bump Schema.TxInfo.mint acc
+  | LPaidTo key ->
+      bump Schema.TxInfo.outputs (expr_tx_fields_counted key acc)
+  | LBool _ | LInt _ | LBytes _ | LName _ -> acc
+  | LIn (a, b, _)
+  | LInVec (a, b, _)
+  | LEqVec (a, b, _, _)
+  | LAndVec (a, b)
+  | LWhere (a, b)
+  | LCmpInt (_, a, b)
+  | LEqBytes (a, b)
+  | LNeBytes (a, b)
+  | LEqBool (a, b)
+  | LNeBool (a, b)
+  | LAnd (a, b)
+  | LOr (a, b)
+  | LAdd (a, b)
+  | LByteAt (a, b)
+  | LByteConcat (a, b) ->
+      expr_tx_fields_counted b (expr_tx_fields_counted a acc)
+  | LSumVec a
+  | LAllVec a
+  | LNot a
+  | LConstrTag a
+  | LConstrFields a
+  | LCount a
+  | LFirst a
+  | LField (a, _)
+  | LByteLen a
+  | LByteInt a
+  | LSha256 a ->
+      expr_tx_fields_counted a acc
+  | LCast { csubject = a; _ } | LNominalField (a, _) | LDataKind a ->
+      expr_tx_fields_counted a acc
+  | LMul (a, b) -> expr_tx_fields_counted b (expr_tx_fields_counted a acc)
+  | LBytesList (elems, _) ->
+      List.fold_left (fun a e -> expr_tx_fields_counted e a) acc elems
+  | LByteSlice (a, b, c) ->
+      expr_tx_fields_counted c
+        (expr_tx_fields_counted b (expr_tx_fields_counted a acc))
+
+let tx_field_use_counts (stmts : checked_stmt list) (final : lexpr option) :
+    (int * int) list =
+  (* Static emitted-use counts per TxInfo field, mirroring the
+     emitter's statement walk (same nested-cast stop: a nested
+     ScriptContext cast rebinds the transaction, and its own CBind arm
+     counts its own scope) AND the emitter's flag skips (a trusted
+     purpose/ledger require the emitter drops under the active policy
+     contributes no emitted use — floating its fields would bind dead
+     weight that still faults). A floated field is therefore always
+     referenced: no dead bindings, no added faults beyond timing. *)
+  let rec walk acc = function
+    | [] -> (
+        match final with
+        | None -> acc
+        | Some fe -> expr_tx_fields_counted fe acc)
+    | CBind (_, LCast { cctx = Some _; _ }, _) :: _ -> acc
+    | CBind (_, value, _) :: rest -> walk (expr_tx_fields_counted value acc) rest
+    | CRequire (message, cond, _, origin) :: rest ->
+        if
+          (not (purpose_on () && purpose_tag_on ()))
+          && origin = Adapter_require
+          && purpose_require message
+        then walk acc rest
+        else if
+          (not (ledger_on ()))
+          && origin = Adapter_require
+          && ledger_payload_require message
+        then walk acc rest
+        else walk (expr_tx_fields_counted cond acc) rest
+    | CExpr (value, _) :: rest -> walk (expr_tx_fields_counted value acc) rest
+    | CConstrDecl _ :: rest -> walk acc rest
+    | COn { con_scrut; con_arms; _ } :: rest ->
+        let acc = expr_tx_fields_counted con_scrut acc in
+        let acc =
+          List.fold_left (fun a (_, _, _, stmts) -> walk a stmts) acc con_arms
+        in
+        walk acc rest
+  in
+  walk [] stmts
 
 let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
     int list =
@@ -1864,6 +1994,35 @@ let project_field ~(cell : C.var) ~(idx : int) (k : C.var -> C.term) : C.term =
   in
   open_cell ~cell ~guard:false use
 
+let bind_shared_txfields ~(txinfo : C.var) ~(counts : (int * int) list)
+    (k : unit -> C.term) : C.term =
+  (* Bind each repeatedly-read TxInfo field once, right after the
+     arity check (whose [needed] walk validated the shape), and record
+     the variable program-wide: every later [with_tx_field] for the
+     same (var, idx) reuses it instead of re-extracting per isolated
+     copy. Only idxs read at least twice float (a singleton would be a
+     dead-or-duplicate bind); the [counts] walk mirrors the emitter's
+     flag skips, so every floated field is referenced. Uses the same
+     bare unwrap the inline path emits. *)
+  let repeated =
+    List.sort_uniq compare
+      (List.fold_left
+         (fun acc (idx, n) -> if n >= 2 then idx :: acc else acc)
+         [] counts)
+  in
+  let rec loop = function
+    | [] -> k ()
+    | idx :: rest ->
+        (* [project_field] emits the same bare unwrap the inline path
+           uses (no kind probe; use sites keep their own), and primes
+           the openings memo as a side benefit: later same-cell opens
+           reuse the tag/fields binders instead of unwrapping again. *)
+        project_field ~cell:txinfo ~idx (fun v ->
+            store_shared_txfield txinfo idx v;
+            loop rest)
+  in
+  loop repeated
+
 (** Explicit cast of a kind-checked cell.
 
     An unopened cell is [chooseData] constructor, then one [unConstrData].
@@ -3163,7 +3322,9 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
           project_field ~cell:d ~idx:cx.tx_idx (fun tx ->
               check_txinfo_cell ~txinfo:tx ~tag:cx.tx_tag ~arity:cx.tx_arity
                 ~needed (fun () ->
-                  let continue si_opt =
+                  bind_shared_txfields ~txinfo:tx
+                    ~counts:(tx_field_use_counts rest final) (fun () ->
+                      let continue si_opt =
                     match si_opt with
                     | Some si when body_mentions_mint rest final ->
                         derive_own_policy ~txinfo:tx ~scriptinfo:si
@@ -3207,7 +3368,7 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
                           continue (Some si))
-                  | _ -> continue None)))
+                  | _ -> continue None))))
   | CBind (name, value, vty) :: rest ->
       if vty = TBoolVec || vty = TStatic then
         (* A vector binding materializes nothing: its only consumers are

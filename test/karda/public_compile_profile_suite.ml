@@ -1088,9 +1088,14 @@ let test_source_mutation_changes_public_artifact _ =
          d51dec3aa32680d57ba68c053bab9026 (term-level dispatch/LAnd
          thunks over the shared fragments; CLI==API byte-identical
          per the rebuilt-tree profile run; verdicts per the survey
-         and the pairs). *)
+         and the pairs).
+         Lane 90 r7 txfield floats, 2026-11-17: baseline
+         d51dec3aa32680d57ba68c053bab9026 ->
+         8f77654cb80ce9af2caaff367fb18eca (program-scope TxInfo field
+         floats; CLI==API byte-identical per the rebuilt-tree profile
+         run; verdicts per the survey and the pairs). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "d51dec3aa32680d57ba68c053bab9026"
+        ~printer:(fun s -> s) "8f77654cb80ce9af2caaff367fb18eca"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1165,9 +1170,13 @@ let test_source_mutation_changes_public_artifact _ =
          Lane 90 r7 term joins, 2026-11-17: mutant
          3db836c769d492c87cedb140e8816ac8 ->
          bbde2aecf9c5758a4d7f98f9c6f8ac4f (same term-join cause as
-         the baseline above; verdicts per the route suites). *)
+         the baseline above; verdicts per the route suites).
+         Lane 90 r7 txfield floats, 2026-11-17: mutant
+         bbde2aecf9c5758a4d7f98f9c6f8ac4f ->
+         9855968dba84af82b458d1e9626c3f34 (same float cause as the
+         baseline above; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "bbde2aecf9c5758a4d7f98f9c6f8ac4f"
+        ~printer:(fun s -> s) "9855968dba84af82b458d1e9626c3f34"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1551,11 +1560,15 @@ let unwrap_double_cbor_compiled_code hex =
     thunks (TLet+TApp over shared fragments, not TLetCont) shrink
     the always-accept identity to 696 bytes (CLI==API byte-identical
     per the rebuilt-tree profile run; verdict unchanged per the
-    49-row survey at 0 diffs and the 84-row pairs at 0 flips). *)
-let fc00_aiken_flat_byte_length = 696
+    49-row survey at 0 diffs and the 84-row pairs at 0 flips).
+    Lane 90 r7 txfield floats (2026-11-17): program-scope TxInfo
+    field floats shrink the identity to 460 bytes (pluc-flat ==
+    blueprint-unwrap verified; verdicts per the survey at 0 diffs
+    and the pairs at 0 flips). *)
+let fc00_aiken_flat_byte_length = 460
 
 let fc00_aiken_flat_sha256 =
-  "9cc45bf634ed70056ba93b9801da576385ab069531c09e958252266261ccabfe"
+  "88038616cb009ffd442a8bd6ce725fce6f71b6821404fd38649cf76461725770"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
