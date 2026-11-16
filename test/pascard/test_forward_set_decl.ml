@@ -136,6 +136,26 @@ let assert_compile_retired ~label src =
       assert_bool (label ^ ": names the locked form")
         (contains_substring msg "locked surface")))
 
+(* r10 item 4: the source parses nowhere, so the product route reports
+   the precise PASC-P5-E004 (never the retired diagnostic). *)
+let assert_compile_e004 ~label src =
+  let out =
+    try Cabol_pascard.Pascard.compile_source src
+    with exn ->
+      assert_failure
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_equal ~msg:(label ^ ": artifacts=None") None
+    out.Cabol_backend.Compile.artifacts;
+  let codes =
+    List.map
+      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.code)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ ": compile carries PASC-P5-E004, got: " ^ String.concat ", " codes)
+    (List.mem "PASC-P5-E004" codes)
+
 let test_forward_set_parse_pretty_resolve_compile _ =
   let filename = "forward-authorizer-set.pascard" in
   (match B.of_v2_bridged ~filename forward_set_source with
@@ -178,8 +198,9 @@ let test_forward_action_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"RecoveryAction" ~line:3 err);
-  (* FAM-1 retirement: public compile retires before the E004 check. *)
-  assert_compile_retired ~label forward_action_as_set_source
+  (* r10 item 4: public compile reports the precise E004 (the source
+     parses nowhere) instead of retiring. *)
+  assert_compile_e004 ~label forward_action_as_set_source
 
 let test_unknown_named_still_e004 _ =
   let label = "FutureNominal as set" in
@@ -191,8 +212,9 @@ let test_unknown_named_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"FutureNominal" ~line:3 err);
-  (* FAM-1 retirement: public compile retires before the E004 check. *)
-  assert_compile_retired ~label unknown_named_as_set_source
+  (* r10 item 4: public compile reports the precise E004 (the source
+     parses nowhere) instead of retiring. *)
+  assert_compile_e004 ~label unknown_named_as_set_source
 
 let suite =
   "pascard-forward-set-decl"

@@ -105,6 +105,47 @@ let assert_cli_parse_retired ~label ~route_label source =
             (not (contains ~sub:old stderr)))
         [ "PASC-E2001"; "PASC-P5-E010"; "PASC-P5-E012"; "PASC-E2503" ])
 
+(** r10 item 4: [pascard parse] refuses a source that parses on no route
+    with the precise located owned diagnostic (code + line + col) — never
+    the retired diagnostic. Stdout stays empty. *)
+let assert_cli_parse_precise ~label ~code ~line ~col source =
+  with_temp_source ~prefix:"pasc_parse_r1_prec_" source (fun path ->
+      let status, stdout, stderr = cli_parse path in
+      assert_bool
+        (label ^ ": precise parse must exit nonzero, got "
+        ^ string_of_int status)
+        (status <> 0);
+      assert_equal ~msg:(label ^ ": precise parse keeps stdout empty")
+        ~printer:(fun s -> s) "" (String.trim stdout);
+      assert_bool (label ^ ": precise code, got: " ^ stderr)
+        (contains ~sub:("[" ^ code ^ "]") stderr);
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ stderr)
+        (contains ~sub:(Printf.sprintf ":%d:%d:" line col) stderr))
+
+(** r10 item 4: [Pascard.check_source] refuses a source that parses on no
+    route with exactly the precise owned Error (code + line + col). *)
+let assert_check_source_precise ~label ~code ~line ~col source =
+  let diags = P.check_source source in
+  assert_bool (label ^ ": check_source reports an Error") (Diag.has_error diags);
+  let errors = errors_of diags in
+  let matching =
+    List.filter (fun (d : Diag.t) -> String.equal d.Diag.code code) errors
+  in
+  assert_bool
+    (label ^ ": check_source carries " ^ code ^ ", got: "
+    ^ String.concat ", " (List.map (fun d -> d.Diag.code) errors))
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": column") col loc.Diag.col_start)
+    matching
+
 (** [Pascard.check_source] refuses an older-route source with exactly the
     retirement Error located at line 1 (never the old owned codes). *)
 let assert_check_source_retired ~label source =
@@ -218,11 +259,13 @@ let test_cli_parse_retires_fc07_script_record _ =
     ~route_label:"menhir script-record surface is retired"
     script_record_positive_source
 
-(* —— 2. Malformed script-record negative: retired, never Menhir-owned —— *)
+(* —— 2. Malformed script-record negative: precise, Menhir-owned —— *)
 
-let test_cli_parse_retires_malformed_script_record _ =
-  assert_cli_parse_retired ~label:"parse malformed script-record"
-    ~route_label:"menhir script-record surface is retired"
+let test_cli_parse_precise_malformed_script_record _ =
+  (* r10 item 4: the malformed subrange parses nowhere, so [pascard parse]
+     reports the owned [PASC-E2001] at 4:21 (was retired in r9). *)
+  assert_cli_parse_precise ~label:"parse malformed script-record"
+    ~code:"PASC-E2001" ~line:4 ~col:21
     malformed_script_record_source
 
 (* —— 3. Retired before typing: no syntax-only pass, check agrees —— *)
@@ -243,9 +286,11 @@ let test_cli_parse_retires_canonical_current _ =
 
 (* —— 5. Malformed canonical-current negative: retired —— *)
 
-let test_cli_parse_retires_malformed_canonical_current _ =
-  assert_cli_parse_retired ~label:"parse malformed canonical"
-    ~route_label:"canonical v2 surface is retired"
+let test_cli_parse_precise_malformed_canonical_current _ =
+  (* r10 item 4: the truncated source parses nowhere, so [pascard parse]
+     reports the owned [PASC-P5-E012] at 5:1 (was retired in r9). *)
+  assert_cli_parse_precise ~label:"parse malformed canonical"
+    ~code:"PASC-P5-E012" ~line:5 ~col:1
     malformed_canonical_source
 
 (* —— 6. Controller family-census contract (acceptance guard): check_source
@@ -256,9 +301,13 @@ let test_check_source_family_census _ =
   let fc07 = read_text fc07_port in
   assert_bool "check_source accepts locked FC07 with no Error"
     (errors_of (P.check_source ~filename:fc07_port fc07) = []);
-  assert_check_source_retired ~label:"check malformed script-record"
+  (* r10 item 4: both malformed shapes parse nowhere — precise owned
+     errors, not retirement (were retired in r9). *)
+  assert_check_source_precise ~label:"check malformed script-record"
+    ~code:"PASC-E2001" ~line:4 ~col:21
     malformed_script_record_source;
-  assert_check_source_retired ~label:"check malformed canonical"
+  assert_check_source_precise ~label:"check malformed canonical"
+    ~code:"PASC-P5-E012" ~line:5 ~col:1
     malformed_canonical_source
 
 let () =
@@ -266,12 +315,12 @@ let () =
     ("parse-route-ownership-r1"
     >::: [ "cli_parse_retires_fc07_script_record"
            >:: test_cli_parse_retires_fc07_script_record;
-           "cli_parse_retires_malformed_script_record"
-           >:: test_cli_parse_retires_malformed_script_record;
+           "cli_parse_precise_malformed_script_record"
+           >:: test_cli_parse_precise_malformed_script_record;
            "cli_parse_retires_semantic_script_record"
            >:: test_cli_parse_retires_semantic_script_record;
            "cli_parse_retires_canonical_current"
            >:: test_cli_parse_retires_canonical_current;
-           "cli_parse_retires_malformed_canonical_current"
-           >:: test_cli_parse_retires_malformed_canonical_current;
+           "cli_parse_precise_malformed_canonical_current"
+           >:: test_cli_parse_precise_malformed_canonical_current;
            "check_source_family_census" >:: test_check_source_family_census ])

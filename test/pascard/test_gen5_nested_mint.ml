@@ -294,6 +294,33 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  let d = List.hd matching in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
+
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
     (Fx.Spending
@@ -461,10 +488,14 @@ let test_older_spending_mint_retired _ =
   assert_retired ~label:"older spending mint" retired_spending_mint_source
 
 let test_older_recursive_retired _ =
-  assert_retired ~label:"older recursive helper" retired_recursive_source
+  (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
+  assert_precise ~label:"older recursive helper" ~code:"PASC-E2405" ~line:7
+    ~col:8 retired_recursive_source
 
 let test_older_mutual_retired _ =
-  assert_retired ~label:"older mutual helpers" retired_mutual_source
+  (* r10 item 4: parses nowhere (recursive call) → precise E024. *)
+  assert_precise ~label:"older mutual helpers" ~code:"PASC-P5-E024" ~line:6
+    ~col:3 retired_mutual_source
 
 let suite =
   "gen5-nested-mint"

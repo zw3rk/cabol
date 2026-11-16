@@ -325,14 +325,20 @@ name the route; all refusals are located `file:line:col` diagnostics):
   surface (`uses PlutusV3;`, `plutus v3;`,
   `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
   `test/family/locked_fc01/family_vesting_claim.pascard`) is the only
-  compiling route. Canonical v2, menhir script-record/narrowing and
-  nongoal refuse `compile` and `check` with located 1:1
+  compiling route. Canonical v2 and menhir script-record/narrowing refuse
+  `compile`, `check` and `parse` with located 1:1
   `[PASC-SURFACE-RETIRED]`, which names the locked form and produces no
-  artifact; the legacy line-DSL surface refuses with
-  `[PASC-CLI-LEGACY-RETIRE]` (archived samples under
-  `examples/pascard/legacy/` are not compiled). `--unchecked` on a
-  retired route refuses first (`[PASC-CHECK-ROUTE] route ...` names the
-  retired route), so the classes cannot be turned off there.
+  artifact — but only for sources that parse on the retired route (the
+  route's own parse entry succeeds). A source that is neither valid locked
+  nor parses on a retired older route — unlexable bytes, nongoal
+  exclusions (`PASC-E24xx`), and any other lex/parse/resolve failure —
+  refuses with its precise located lex/parse diagnostic (code,
+  `file:line:col`) instead; the retired diagnostic never masks it. The
+  legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
+  (archived samples under `examples/pascard/legacy/` are not compiled).
+  `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
+  route ...` names the retired route), so the classes cannot be turned
+  off there.
 - AdaBasic general route (locked fixture, general programs, R2):
   honours (same D2 note). `contract compile` / `compile-contract`:
   refuses a command-line `--unchecked` class with a located error

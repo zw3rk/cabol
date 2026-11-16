@@ -193,6 +193,37 @@ let assert_compile_retired ~label ~route_label src =
           assert_equal ~msg:(label ^ ": retire primary column") 1
             loc.Diag.col_start)
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired.
+   The owning route is unchanged (a script-record-family diagnostic),
+   so the preflight-fold ownership this test guards is preserved. *)
+let assert_compile_precise ~label ~code ~line ~col src =
+  let outcome = P.compile_source src in
+  assert_bool (label ^ ": no artifact")
+    (match outcome.Compile.artifacts with None -> true | Some _ -> false);
+  assert_bool (label ^ ": reports an error")
+    (Diag.has_error outcome.Compile.diagnostics);
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      outcome.Compile.diagnostics
+  in
+  (match matching with
+  | [] ->
+      assert_failure
+        (label ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+  | _ -> ());
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": column") col loc.Diag.col_start)
+    matching
+
 let test_m24_pos_preflight_routes_both_families _ =
   (* Canonical family: no script-record tokens → canonical owner retires
      with the canonical v2 label at 1:1 and no artifact. *)
@@ -240,22 +271,23 @@ let test_reg_M24_preflight_fold _ =
   assert_compile_retired ~label:"clean canonical"
     ~route_label:"canonical v2 surface is retired" canonical_source;
   (* … and a mid-body lex error in a script-record source is still owned
-     by the script-record route — now a located retirement refusal —
-     never silently reclassified to the canonical family by a swallowed
-     preflight exception. *)
-  assert_compile_retired ~label:"lex-broken script-record"
-    ~route_label:"menhir script-record surface is retired"
+     by the script-record route — now the precise located lex diagnostic
+     (E1001 at 9:4), never silently reclassified to the canonical family
+     by a swallowed preflight exception, and never masked by retirement. *)
+  assert_compile_precise ~label:"lex-broken script-record"
+    ~code:"PASC-E1001" ~line:9 ~col:4
     script_record_lex_error_source;
   (* Locked subjects: clean sources compile. *)
   assert_compiles_clean ~label:"locked datum" locked_datum_source;
   assert_compiles_clean ~label:"locked minimal" locked_minimal_source;
-  (* … and a mid-body lex error in a locked source is loudly retired with
+  (* … and a mid-body lex error in a locked source is loudly refused with
      no artifact — never silently reclassified to a compiling family by a
      swallowed preflight exception. The broken locked shape is not locked
-     surface (its lexer rejects it), so it falls back to the retired
-     script-record route, which names the menhir surface at 1:1. *)
-  assert_compile_retired ~label:"lex-broken locked"
-    ~route_label:"menhir script-record surface is retired"
+     surface (its lexer rejects it), so the chooser falls back to the
+     script-record route, whose parse entry reports the precise located
+     diagnostic (E2001 at 4:22) — never the retired diagnostic. *)
+  assert_compile_precise ~label:"lex-broken locked"
+    ~code:"PASC-E2001" ~line:4 ~col:22
     locked_lex_error_source
 
 let () =

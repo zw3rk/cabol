@@ -104,6 +104,48 @@ let assert_cli_retired ~label src =
       assert_bool (label ^ ": located at 1:1, got: " ^ log)
         (contains ~sub:":1:1:" log))
 
+(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   precise located diagnostic (code + line + col) — never retired. *)
+let assert_cli_precise ~label ~code ~line ~col src =
+  let path = Filename.temp_file "ox_e10_precise_" ".pascard" in
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc = path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove map with Sys_error _ -> ());
+      let out_p = Filename.temp_file "ox_e10_precise_out" ".txt" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote path) (Filename.quote uplc)
+             (Filename.quote out_p))
+      in
+      let log =
+        let ic = open_in_bin out_p in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_p with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc) in
+      let no_map = not (Sys.file_exists map) in
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove map with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) (no_uplc && no_map);
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (contains ~sub:("[" ^ code ^ "]") log);
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (contains ~sub:(Printf.sprintf ":%d:%d:" line col) log))
+
 (** WO required source — public-default Menhir script-record path. *)
 let valid_bounded_vesting =
   String.concat "\n"
@@ -874,7 +916,10 @@ let malformed_col_start = 18
 let malformed_col_end = 19
 
 let test_malformed_subrange_check_parser _ =
-  assert_cli_retired ~label:"malformed range older route"
+  (* r10 item 4: the malformed subrange parses nowhere (menhir E2001
+     at 4:21) → precise (was retired in r9). *)
+  assert_cli_precise ~label:"malformed range older route"
+    ~code:"PASC-E2001" ~line:4 ~col:21
     malformed_subrange_source;
   let filename = "malformed_subrange.pascard" in
   let lib = Pascard.check_source ~filename locked_malformed_range_source in
@@ -1810,13 +1855,16 @@ accept
    canonical E010; the canonical-shaped probe below keeps E010. *)
 let arb_retired_code = "PASC-CLI-LEGACY-RETIRE"
 
-(* FAM-1 retirement (lane 88 r9): the V2/E010 arbitration pin is
-   retired with the route. The older-route spelling must fail at the
-   public CLI with [PASC-SURFACE-RETIRED]; the library keeps the
-   arbitration shape (exactly one owned product error, never the
-   residual scanner). *)
+(* FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
+   item 4): the garbled V2/E010 arbitration pin parses nowhere, so both
+   the public CLI and the library report the precise canonical E010.
+   The arbitration shape is kept (exactly one owned product error,
+   never the residual scanner). *)
 let test_v2_arb_scanner_earlier_keeps_canonical _ =
-  assert_cli_retired ~label:"scanner-earlier older route"
+  (* r10 item 4: the garbled body parses nowhere (canonical E010 at
+     3:1) → precise on both legs (was retired in r9). *)
+  assert_cli_precise ~label:"scanner-earlier older route"
+    ~code:"PASC-P5-E010" ~line:3 ~col:1
     arb_scanner_earlier_source;
   with_temp_source ~prefix:"ox_e10_arb_early_" arb_scanner_earlier_source
     (fun path ->
@@ -1829,8 +1877,8 @@ let test_v2_arb_scanner_earlier_keeps_canonical _ =
       assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
         (List.length errors);
       let first = List.hd errors in
-      assert_equal ~msg:"retired route keeps the product refusal"
-        ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" first.Diag.code;
+      assert_equal ~msg:"precise route keeps the product refusal"
+        ~printer:(fun s -> s) "PASC-P5-E010" first.Diag.code;
       assert_bool "residual scanner does not own the product error"
         (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
       (try Sys.remove uplc with _ -> ());

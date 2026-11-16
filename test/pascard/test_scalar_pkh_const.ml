@@ -302,6 +302,45 @@ let assert_cli_retired ~label src =
       assert_bool (label ^ ": located at 1:1, got: " ^ log)
         (retire_contains log ":1:1:"))
 
+(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   precise located diagnostic (code + line + col) — never retired. *)
+let assert_cli_precise ~label ~code ~line ~col src =
+  let cli = retire_cli_path () in
+  let src_path = Filename.temp_file "scalar_precise" ".pascard" in
+  let oc = open_out_bin src_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "scalar_precise" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "scalar_precise" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log =
+        let ic = open_in_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (retire_contains log ("[" ^ code ^ "]"));
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (retire_contains log (Printf.sprintf ":%d:%d:" line col)))
+
 let test_valid_scalar_const_binds _ =
   assert_cli_retired ~label:"valid scalar const older route" valid_source;
   let arts = assert_compile_ok "valid scalar const" locked_valid_source in
@@ -500,7 +539,9 @@ let test_unused_scalar_const_route_invariant _ =
     not a teaching atom. This is a user-requested behaviour change. *)
 let test_residual_undeclared_bare_name_refuses _ =
   let src = program ~const_lines:"" ~signer:"bne" in
-  assert_cli_retired ~label:"undeclared bne older route" src;
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"undeclared bne older route" ~code:"PASC-P5-E028"
+    ~line:5 ~col:31 src;
   (* Locked twin: bare undeclared name refuses [PASC-EP-E008] naming the
      identifier in single quotes (measured via the product CLI before
      conversion). The flat declare-const/PAS-08 guidance has no locked
@@ -569,9 +610,12 @@ let test_hex_shaped_bare_name_refused _ =
   (* Locked twins: letter-start hex runs lex as idents, so the refusal is
      [PASC-EP-E008] at line 6 (measured via the product CLI before
      conversion; flat [PASC-P5-E005] → locked [PASC-EP-E008]). *)
-  assert_cli_retired ~label:"56-hex ident older route"
+  (* r10 item 4: parse nowhere → precise E005 (were retired in r9). *)
+  assert_cli_precise ~label:"56-hex ident older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:31
     (signed_by_ident hex56_ident);
-  assert_cli_retired ~label:"55-hex ident older route"
+  assert_cli_precise ~label:"55-hex ident older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:31
     (signed_by_ident hex55_ident);
   assert_located_refusal ~label:"56-hex ident" ~code:"PASC-EP-E008" ~line:6
     (locked_signed_by_ident hex56_ident);
@@ -612,9 +656,12 @@ let test_hex_shaped_set_member_no_locked_spelling_flagged _ =
   assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
   assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
   assert_equal ~msg:"57-hex ident width" 57 (String.length hex57_ident);
+  (* r10 item 4: unquoted hex members parse nowhere → precise E005
+     (were retired in r9). *)
   List.iter
     (fun (label, ident) ->
-      assert_cli_retired ~label:(label ^ " older route")
+      assert_cli_precise ~label:(label ^ " older route") ~code:"PASC-P5-E005"
+        ~line:4 ~col:40
         (set_member_program ident))
     [
       ("56-hex set member", hex56_ident);
@@ -626,9 +673,13 @@ let test_hex_shaped_set_member_no_locked_spelling_flagged _ =
    locked surface has no bounded sets; the refusal class has no locked
    spelling. Both older-route spellings are pinned retired. *)
 let test_set_short_labels_no_locked_spelling_flagged _ =
+  (* r10 item 4: undeclared members parse nowhere → precise E028
+     (were retired in r9). *)
   List.iter
     (fun label ->
-      assert_cli_retired ~label:("set(" ^ label ^ ") older route")
+      assert_cli_precise
+        ~label:("set(" ^ label ^ ") older route") ~code:"PASC-P5-E028"
+        ~line:4 ~col:40
         (set_member_program label))
     [ "bne"; "ben" ]
 
@@ -676,7 +727,9 @@ let test_declared_bne_const_accepted _ =
    has no bounded sets or [CountUnique]; the refusal class has no locked
    spelling. The older-route spelling is pinned retired. *)
 let test_set_const_name_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"set as signer older route"
+  (* r10 item 4: parses nowhere (set in key slot) → precise E005. *)
+  assert_cli_precise ~label:"set as signer older route" ~code:"PASC-P5-E005"
+    ~line:6 ~col:31
     {|program SetAsSigner;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 1;
@@ -720,7 +773,9 @@ begin
 end.|}
       ben_hex ben_hex
   in
-  assert_cli_retired ~label:"duplicate scalar older route" src;
+  (* r10 item 4: parses nowhere (duplicate const) → precise E001. *)
+  assert_cli_precise ~label:"duplicate scalar older route"
+    ~code:"PASC-P5-E001" ~line:4 ~col:1 src;
   assert_located_refusal ~label:"duplicate scalar" ~code:"PASC-EP-E013" ~line:8
     locked_duplicate_scalar_const
 
@@ -728,7 +783,9 @@ end.|}
    locked surface has no bounded sets; the collision class has no locked
    spelling. The older-route spelling is pinned retired. *)
 let test_scalar_set_name_collision_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"scalar/set name clash older route"
+  (* r10 item 4: parses nowhere (name clash) → precise E001. *)
+  assert_cli_precise ~label:"scalar/set name clash older route"
+    ~code:"PASC-P5-E001" ~line:5 ~col:1
     (Printf.sprintf
        {|program ScalarSetClash;
 params Context
@@ -745,7 +802,9 @@ end.|}
    declaration cannot collide on the locked route (verified: the locked
    twin compiles). The older-route spelling is pinned retired. *)
 let test_scalar_param_name_collision_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"const/param clash older route"
+  (* r10 item 4: parses nowhere (param clash) → precise E001. *)
+  assert_cli_precise ~label:"const/param clash older route"
+    ~code:"PASC-P5-E001" ~line:3 ~col:1
     (Printf.sprintf
        {|program ParamClash;
 params Context
@@ -771,7 +830,9 @@ begin
 end.|}
 
 let test_wrong_const_type_lovelace _ =
-  assert_cli_retired ~label:"wrong type older route"
+  (* r10 item 4: parses nowhere (quoted Lovelace const) → precise E005. *)
+  assert_cli_precise ~label:"wrong type older route" ~code:"PASC-P5-E005"
+    ~line:3 ~col:23
     (Printf.sprintf
        {|program WrongType;
 params Context
@@ -812,7 +873,9 @@ begin
 end.|}
 
 let test_boolean_type_kw_reaches_e004 _ =
-  assert_cli_retired ~label:"Boolean type kw older route"
+  (* r10 item 4: parses nowhere (Boolean const type) → precise E004. *)
+  assert_cli_precise ~label:"Boolean type kw older route" ~code:"PASC-P5-E004"
+    ~line:3 ~col:23
     {|program BoolTypeKw;
 params Context
 const flag: Boolean = true;
@@ -840,7 +903,9 @@ end.|}
     ben_hex
 
 let test_unquoted_pkh_initializer_rejected _ =
-  assert_cli_retired ~label:"unquoted pkh init older route"
+  (* r10 item 4: parses nowhere (unquoted const) → precise E005. *)
+  assert_cli_precise ~label:"unquoted pkh init older route"
+    ~code:"PASC-P5-E005" ~line:3 ~col:29
     (Printf.sprintf
        {|program UnquotedPkh;
 params Context
@@ -868,7 +933,9 @@ begin
 end.|}
 
 let test_bare_ident_initializer_rejected _ =
-  assert_cli_retired ~label:"bare ident init older route"
+  (* r10 item 4: parses nowhere (bare ident const) → precise E005. *)
+  assert_cli_precise ~label:"bare ident init older route" ~code:"PASC-P5-E005"
+    ~line:3 ~col:29
     {|program BareIdentInit;
 params Context
 const ben: PaymentKeyHash = other;
@@ -893,7 +960,9 @@ begin
 end.|}
 
 let test_pkh_integer_initializer_rejected _ =
-  assert_cli_retired ~label:"pkh integer init older route"
+  (* r10 item 4: parses nowhere (integer const) → precise E005. *)
+  assert_cli_precise ~label:"pkh integer init older route"
+    ~code:"PASC-P5-E005" ~line:3 ~col:29
     {|program PkhIntInit;
 params Context
 const ben: PaymentKeyHash = 1;
@@ -916,7 +985,9 @@ begin
 end.|}
 
 let test_pkh_boolean_initializer_rejected _ =
-  assert_cli_retired ~label:"pkh Boolean init older route"
+  (* r10 item 4: parses nowhere (Boolean const) → precise E010. *)
+  assert_cli_precise ~label:"pkh Boolean init older route"
+    ~code:"PASC-P5-E010" ~line:3 ~col:29
     {|program PkhBoolInit;
 params Context
 const ben: PaymentKeyHash = true;
@@ -939,7 +1010,9 @@ end.|}
     ben_hex
 
 let test_pkh_initializer_extra_token_rejected _ =
-  assert_cli_retired ~label:"pkh init extra token older route"
+  (* r10 item 4: parses nowhere (extra token) → precise E010. *)
+  assert_cli_precise ~label:"pkh init extra token older route"
+    ~code:"PASC-P5-E010" ~line:3 ~col:88
     (Printf.sprintf
        {|program PkhExtraTok;
 params Context
@@ -1244,7 +1317,9 @@ end.|}
 
 let test_malformed_hex_length_at_literal _ =
   let bad = String.make 55 '0' in
-  assert_cli_retired ~label:"pkh wrong length older route"
+  (* r10 item 4: parses nowhere (short hex const) → precise E005. *)
+  assert_cli_precise ~label:"pkh wrong length older route"
+    ~code:"PASC-P5-E005" ~line:3 ~col:29
     (Printf.sprintf
        {|program BadLen;
 params Context
@@ -1259,7 +1334,9 @@ end.|}
 
 let test_malformed_hex_nonhex_at_literal _ =
   let bad = String.make 55 '0' ^ "g" in
-  assert_cli_retired ~label:"pkh nonhex older route"
+  (* r10 item 4: parses nowhere (non-hex const) → precise E005. *)
+  assert_cli_precise ~label:"pkh nonhex older route" ~code:"PASC-P5-E005"
+    ~line:3 ~col:29
     (Printf.sprintf
        {|program BadHex;
 params Context
@@ -1465,7 +1542,9 @@ end.|}
   (* FLAG (FAM-1, no locked spelling): the related-declaration note.
      The older-route spelling is pinned retired; the locked twin (shared
      with the duplicate test) reports the repeat once with no note. *)
-  assert_cli_retired ~label:"duplicate scalar older route (note)" src;
+  (* r10 item 4: parses nowhere (duplicate const) → precise E001. *)
+  assert_cli_precise ~label:"duplicate scalar older route (note)"
+    ~code:"PASC-P5-E001" ~line:4 ~col:1 src;
   assert_located_refusal ~label:"duplicate scalar (note twin)"
     ~code:"PASC-EP-E013" ~line:8 locked_duplicate_scalar_const
 

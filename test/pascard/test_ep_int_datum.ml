@@ -173,6 +173,38 @@ let assert_cli_retired ~label ~opt src =
       assert_bool (label ^ ": located at 1:1, got: " ^ log)
         (contains log ":1:1:"))
 
+(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   precise located diagnostic (code + line + col) — never retired. *)
+let assert_cli_precise ~label ~opt ~code ~line ~col src =
+  let src_path = Filename.temp_file "ep_intdatum_precise" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "ep_intdatum_precise" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "ep_intdatum_precise" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (contains log ("[" ^ code ^ "]"));
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (contains log (Printf.sprintf ":%d:%d:" line col)))
+
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for int-datum cells"
     (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
@@ -499,8 +531,10 @@ let test_cmp_battery_o1 _ = run_cmp_battery ~label:"cmp-O1" ~opt:"1"
    shape at resolve (PASC-P5-E010) — only Context-rooted requires
    exist there; the refusal is retired with the route. *)
 let test_cmp_loosening _ =
-  assert_cli_retired ~label:"older bare datum comparison retired" ~opt:""
-    twin_bare_cmp_src
+  (* r10 item 4: the bare-Context requirement parses nowhere (unknown
+     v2 requirement "Datum", E010 at 9:11) → precise (was retired). *)
+  assert_cli_precise ~label:"older bare datum comparison precise" ~opt:""
+    ~code:"PASC-P5-E010" ~line:9 ~col:11 twin_bare_cmp_src
 
 (* + datum-Integer minimum through the shared value walk agrees on
    both routes (default, -O1). The vesting-shaped fixture datum
@@ -938,7 +972,7 @@ let suite =
   >::: [
          "all six integer operators on datum Integers" >:: test_cmp_battery;
          "comparison battery agrees at -O1" >:: test_cmp_battery_o1;
-         "bare datum comparison refusal retired with the older route"
+         "bare datum comparison refusal precise (E010, parses nowhere)"
          >:: test_cmp_loosening;
          "datum-Integer minimum holds on locked, twin retired (default, -O1)"
          >:: test_valmin_agrees;

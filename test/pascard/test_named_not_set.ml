@@ -72,17 +72,9 @@ let assert_bridge_e004 ~label ~type_name ~line err =
       assert_equal ~msg:(label ^ ": bridge end column") col_end
         p.S.end_pos.S.column
 
-let contains_substring hay needle =
-  try
-    ignore (Str.search_forward (Str.regexp_string needle) hay 0);
-    true
-  with Not_found -> false
-
-(* FAM-1 retirement (lane 88 r9): a canonical-shaped source retires at
-   the product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
-   canonical v2 surface and the locked form, and no artifact — the old
-   per-construct refusal never runs. *)
-let assert_compile_retired ~label src =
+(* r10 item 4: the source parses nowhere, so the product route reports
+   the precise PASC-P5-E004 (never the retired diagnostic). *)
+let assert_compile_precise_e004 ~label src =
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with exn ->
@@ -91,37 +83,14 @@ let assert_compile_retired ~label src =
   in
   assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
-  assert_bool (label ^ ": compile reports an error")
-    (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics);
   let codes =
     List.map
       (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.code)
       out.Cabol_backend.Compile.diagnostics
   in
   assert_bool
-    (label ^ ": compile carries PASC-SURFACE-RETIRED, got: "
-    ^ String.concat ", " codes)
-    (List.mem "PASC-SURFACE-RETIRED" codes);
-  (match
-     List.find_opt
-       (fun (d : Cabol_backend.Diagnostic.t) ->
-         d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
-       out.Cabol_backend.Compile.diagnostics
-   with
-  | None -> assert_failure (label ^ ": retire diagnostic missing")
-  | Some diag -> (
-      (match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": retire start line") 1
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": retire start column") 1
-            loc.Cabol_backend.Diagnostic.col_start);
-      let msg = diag.Cabol_backend.Diagnostic.message in
-      assert_bool (label ^ ": names the canonical v2 surface")
-        (contains_substring msg "canonical v2 surface is retired");
-      assert_bool (label ^ ": names the locked form")
-        (contains_substring msg "locked surface")))
+    (label ^ ": compile carries PASC-P5-E004, got: " ^ String.concat ", " codes)
+    (List.mem "PASC-P5-E004" codes)
 
 let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
   (match B.of_v2_string ~filename src with
@@ -132,8 +101,9 @@ let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
            "%s: SURFACE_OK (named non-set must refuse at bridge); pretty=%S"
            label pretty)
   | Error err -> assert_bridge_e004 ~label ~type_name ~line err);
-  (* FAM-1 retirement: public compile retires before the E004 check. *)
-  assert_compile_retired ~label src
+  (* r10 item 4: public compile reports the precise E004 (the source
+     parses nowhere) instead of retiring. *)
+  assert_compile_precise_e004 ~label src
 
 let test_action_type_not_bounded_set _ =
   assert_named_not_set_refusal ~label:"RecoveryAction as set"

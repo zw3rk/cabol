@@ -1,9 +1,9 @@
 (* R3 mint wave (residual-closure 2026-10-05, lane MP) — pascard era-clause
    mint-view dotted requires, retired under FAM-1 (lane 88 r9).
 
-   Every source in this file is an older-route (era-clause) program, so
-   every one now fails at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] naming the locked form, and produces no
+   The parsing sources in this file are older-route (era-clause)
+   programs, so they fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] naming the locked form, and produce no
    artifact. The value behavior these cells pinned pre-retirement
    (own-policy singleton accept; quantity-2 / two-token / absent-policy
    / authority-absent / wrong-index rejects; foreign-policy ignore;
@@ -13,8 +13,8 @@
    proven pre-retirement. The route-specific refusal pins below
    (PASC-E2330 purpose/surface gate, PASC-E2308 unknown dotted path,
    PASC-P5-E010 TxId decode, the PC-LOWER Spending-gate posture) are
-   superseded by the retirement diagnostic — the retirement gate fires
-   before any route dispatch. *)
+   precise at the product route (r10 item 4): the route's own parse
+   entry refuses those sources, so the retirement gate never fires. *)
 
 open OUnit2
 
@@ -47,6 +47,32 @@ let assert_retired ~msg src =
       | Some loc ->
           assert_equal ~msg:(msg ^ ": primary line") 1 loc.Diag.line_start;
           assert_equal ~msg:(msg ^ ": primary column") 1 loc.Diag.col_start)
+
+(** r10 item 4: [src] parses on no route (the route's own parse entry
+    refuses it), so the product route reports the precise located
+    diagnostic (code + line + col) — never the retired diagnostic. *)
+let assert_precise ~msg ~code ~line ~col src =
+  let outcome = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(msg ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let diags = outcome.Cabol_backend.Compile.diagnostics in
+  let matching =
+    List.filter (fun (d : Diag.t) -> String.equal d.Diag.code code) diags
+  in
+  (match matching with
+  | [] ->
+      assert_failure
+        (msg ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; " (List.map Diag.to_string diags))
+  | _ -> ());
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (msg ^ ": diagnostic missing primary span")
+      | Some loc ->
+          assert_equal ~msg:(msg ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(msg ^ ": column") col loc.Diag.col_start)
+    matching
 
 (** The PAS-17 shell-4 era-clause minting program: bare params, declared
     minting purpose, dotted mint-view legs. [legs] are the require lines. *)
@@ -99,9 +125,11 @@ let test_authority_txid_dotted_value_level _ =
 (* ------------------------------------------------------------------ *)
 
 let test_wrong_purpose_located _ =
-  (* The PASC-E2330 purpose refusal is retired with the route (the
-     retirement gate fires before any route dispatch). *)
-  assert_retired ~msg:"mints-one under spending retired"
+  (* r10 item 4: the menhir parse entry refuses the wrong-purpose leg
+     (E2330), so the product route reports it precisely — retired only
+     where the route parses. *)
+  assert_precise ~msg:"mints-one under spending precise" ~code:"PASC-E2330"
+    ~line:6 ~col:11
     (shell4 ~purpose_line:(Some "purpose spending") ~legs:[ mints_one_leg ])
 
 let test_missing_purpose_located _ =
@@ -116,39 +144,47 @@ let test_missing_purpose_located _ =
         "end.";
         "" ]
   in
-  (* The PASC-E2330 missing-purpose refusal is retired with the route. *)
-  assert_retired ~msg:"mints-one with no purpose line retired" src
+  (* r10 item 4: the menhir parse entry refuses the purposeless leg
+     (E2330 at 5:11) — precise, not retired. *)
+  assert_precise ~msg:"mints-one with no purpose line precise"
+    ~code:"PASC-E2330" ~line:5 ~col:11 src
 
 let test_unknown_no_operand_path_located _ =
-  (* The PASC-E2308 unknown-path refusal is retired with the route. *)
-  assert_retired ~msg:"unknown no-operand dotted path retired"
+  (* r10 item 4: the menhir parse entry refuses the unknown path
+     (E2308 at 6:11) — precise, not retired. *)
+  assert_precise ~msg:"unknown no-operand dotted path precise"
+    ~code:"PASC-E2308" ~line:6 ~col:11
     (shell4 ~purpose_line:None ~legs:[ "require Context.Tx.Whatever();" ])
 
 let test_unknown_quoted_txid_path_located _ =
-  (* The PASC-E2308 unknown-path refusal is retired with the route. *)
-  assert_retired ~msg:"unknown quoted-TxId dotted path retired"
+  (* r10 item 4: the menhir parse entry refuses the unknown path
+     (E2308 at 6:11) — precise, not retired. *)
+  assert_precise ~msg:"unknown quoted-TxId dotted path precise"
+    ~code:"PASC-E2308" ~line:6 ~col:11
     (shell4 ~purpose_line:None
        ~legs:
          [ Printf.sprintf "require Context.Tx.Whatever(\"%s\", 0);"
              authority_txid_hex ])
 
 let test_txid_decode_law_located _ =
-  (* Short source TxId: the exact CU-201 class — was refused located at
-     the literal (PASC-P5-E010), never padded or fabricated; the
-     refusal is retired with the route. *)
-  assert_retired ~msg:"short txid retired"
+  (* Short source TxId: the exact CU-201 class — refused located at
+     the literal (PASC-P5-E010 at 6:37), never padded or fabricated;
+     r10 item 4 keeps it precise (the menhir parse entry refuses it). *)
+  assert_precise ~msg:"short txid precise" ~code:"PASC-P5-E010" ~line:6
+    ~col:37
     (shell4 ~purpose_line:None
        ~legs:[ "require Context.Tx.AuthoritySpent(\"abc123\", 0);" ]);
-  (* 64 chars but not hex: likewise retired. *)
-  assert_retired ~msg:"nonhex txid retired"
+  (* 64 chars but not hex: likewise precise. *)
+  assert_precise ~msg:"nonhex txid precise" ~code:"PASC-P5-E010" ~line:6
+    ~col:37
     (shell4 ~purpose_line:None
        ~legs:
          [ Printf.sprintf "require Context.Tx.AuthoritySpent(\"%s\", 0);"
              (String.make 63 '1' ^ "g") ])
 
 let test_record_surface_mint_view_refuses_located _ =
-  (* The record surface's lattice had no mint views (PASC-E2330 naming
-     the shell); the refusal is retired with the route. *)
+  (* The record surface's lattice had no mint views (PASC-E2330 at 7:11
+     naming the shell); r10 item 4 keeps it precise (parse refuses). *)
   let src =
     String.concat "\n"
       [ "program RecordMint;";
@@ -162,7 +198,8 @@ let test_record_surface_mint_view_refuses_located _ =
         "end.";
         "" ]
   in
-  assert_retired ~msg:"mint view on the record surface retired" src
+  assert_precise ~msg:"mint view on the record surface precise"
+    ~code:"PASC-E2330" ~line:7 ~col:11 src
 
 (* ------------------------------------------------------------------ *)
 (* Retired: lattice stability around the new forms                     *)
@@ -241,14 +278,14 @@ let suite =
   [ "era mints-one retired (FAM-1)" >:: test_mints_one_dotted_value_level;
     "era authority+mints idiom retired (FAM-1)"
     >:: test_authority_txid_dotted_value_level;
-    "wrong purpose retired (was E2330)" >:: test_wrong_purpose_located;
-    "missing purpose retired (was E2330)" >:: test_missing_purpose_located;
-    "unknown no-operand path retired (was E2308)"
+    "wrong purpose precise (E2330)" >:: test_wrong_purpose_located;
+    "missing purpose precise (E2330)" >:: test_missing_purpose_located;
+    "unknown no-operand path precise (E2308)"
     >:: test_unknown_no_operand_path_located;
-    "unknown quoted-TxId path retired (was E2308)"
+    "unknown quoted-TxId path precise (E2308)"
     >:: test_unknown_quoted_txid_path_located;
-    "txid decode law retired (was E010)" >:: test_txid_decode_law_located;
-    "record-surface mint view retired (was E2330)"
+    "txid decode law precise (E010)" >:: test_txid_decode_law_located;
+    "record-surface mint view precise (E2330)"
     >:: test_record_surface_mint_view_refuses_located;
     "SignedBy under minting retired (was PC-LOWER gate)"
     >:: test_signedby_under_minting_stays_sanctioned;

@@ -205,8 +205,10 @@ let assert_cli_refusal ~label ~index =
         (label ^ ": stderr carries " ^ overflow_code)
         (contains stderr overflow_code))
 
-(* FAM-1 retirement: the older-route spelling fails at the product
-   route with located 1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* r10 item 4: the older-route spelling parses nowhere (the authority
+   index must be finite), so the product route reports the precise
+   PASC-P5-E010 at the index start (line 5, col 105 for both overflow
+   spellings) — never the retired diagnostic. *)
 let assert_cli_retired ~label ~index =
   if not (Sys.file_exists pascard_exe) then
     assert_failure
@@ -228,9 +230,9 @@ let assert_cli_retired ~label ~index =
       let code, _stdout, stderr = run_cli [ "compile"; path; "-o"; uplc ] in
       assert_equal ~msg:(label ^ ": exit") 1 code;
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc));
-      assert_bool (label ^ ": stderr carries PASC-SURFACE-RETIRED")
-        (contains stderr "PASC-SURFACE-RETIRED");
-      assert_bool (label ^ ": located at 1:1") (contains stderr ":1:1:"))
+      assert_bool (label ^ ": stderr carries PASC-P5-E010")
+        (contains stderr "PASC-P5-E010");
+      assert_bool (label ^ ": located at 5:105") (contains stderr ":5:105:"))
 
 let test_boundary_max_int_plus_one_api _ =
   assert_no_overflow_compile ~label:"max_int+1 api" ~index:max_int_plus_one

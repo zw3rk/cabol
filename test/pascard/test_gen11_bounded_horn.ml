@@ -309,6 +309,33 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  let d = List.hd matching in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
+
 let spending_ctx ?(signatories = [ pkh_ben ]) ?(validity_lower = 0)
     ?(outputs = [ (pkh_ben, 40) ]) ?(redeemer_bytes = "") () =
   let base =
@@ -553,7 +580,9 @@ let test_older_extra_ghost_retired _ =
   assert_retired ~label:"older extra ghost" retired_extra_ghost_source
 
 let test_older_recursive_retired _ =
-  assert_retired ~label:"older recursive helper" retired_recursive_source
+  (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
+  assert_precise ~label:"older recursive helper" ~code:"PASC-E2405" ~line:7
+    ~col:8 retired_recursive_source
 
 let suite =
   "gen11-bounded-horn"

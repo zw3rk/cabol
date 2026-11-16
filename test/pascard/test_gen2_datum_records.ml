@@ -76,6 +76,41 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostics (code + every (line, col)) — never
+   the retired diagnostic. *)
+let assert_precise_multi ~label ~code ~locs src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  let got =
+    List.filter_map
+      (fun (d : Diag.t) ->
+        match d.Diag.primary with
+        | None -> assert_failure (label ^ ": no primary location")
+        | Some loc -> Some (loc.Diag.line_start, loc.Diag.col_start))
+      matching
+  in
+  assert_equal ~msg:(label ^ ": locations")
+    ~printer:(fun l ->
+      String.concat ";"
+        (List.map (fun (ln, c) -> Printf.sprintf "%d:%d" ln c) l))
+    (List.sort compare locs) (List.sort compare got)
+
 let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
@@ -573,18 +608,26 @@ let test_older_box_retired _ =
   assert_retired ~label:"older Box record" retired_box_source
 
 let test_older_no_record_owner_retired _ =
-  assert_retired ~label:"older Datum.owner without record"
+  (* r10 item 4: parses nowhere (no record declared) → precise E023s. *)
+  assert_precise_multi ~label:"older Datum.owner without record"
+    ~code:"PASC-P5-E023"
+    ~locs:[ (7, 39); (8, 52); (12, 39) ]
     retired_no_record_owner_source
 
 let test_older_no_record_beneficiary_retired _ =
-  assert_retired ~label:"older Datum.beneficiary without record"
+  (* r10 item 4: parses nowhere (no record declared) → precise E023s. *)
+  assert_precise_multi ~label:"older Datum.beneficiary without record"
+    ~code:"PASC-P5-E023"
+    ~locs:[ (7, 39); (8, 5); (9, 68); (9, 49); (13, 39) ]
     retired_no_record_beneficiary_source
 
 let test_older_vault_retired _ =
   assert_retired ~label:"older vault record" retired_vault_record_source
 
 let test_older_missing_field_retired _ =
-  assert_retired ~label:"older missing field" retired_missing_field_source
+  (* r10 item 4: parses nowhere (unknown field) → precise E023. *)
+  assert_precise_multi ~label:"older missing field" ~code:"PASC-P5-E023"
+    ~locs:[ (11, 39) ] retired_missing_field_source
 
 let test_older_swapped_record_retired _ =
   assert_retired ~label:"older swapped record" retired_swapped_record_source

@@ -107,31 +107,30 @@ let test_m28_pos_parse_errors_stay_e010_true_location _ =
     "PASC-P5-E010" d2.S.code;
   assert_equal ~msg:"lex error at true line" ~printer:string_of_int 5
     d2.S.primary.S.start_pos.S.line;
-  (* FAM-1 retirement (lane 88 r9): the canonical compile route retires
-     the broken canonical-shaped source — located 1:1
-     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no artifact —
-     instead of the old located [PASC-P5-E010]. *)
+  (* r10 item 4: the broken canonical-shaped source parses nowhere, so
+     the canonical compile route reports the precise located [PASC-P5-E010]
+     (missing ';' at 6:3) — no artifact, never the retired diagnostic. *)
   let outcome = P.compile_source syntax_error_source in
   assert_bool "canonical route refuses the broken source"
     (match outcome.Cabol_backend.Compile.artifacts with
     | None -> true
     | Some _ -> false);
-  let retired =
+  let precise =
     List.find_opt
-      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-P5-E010")
       outcome.Cabol_backend.Compile.diagnostics
   in
-  (match retired with
-  | None -> assert_failure "canonical route lost the retirement diagnostic"
+  (match precise with
+  | None -> assert_failure "canonical route lost the precise E010 diagnostic"
   | Some d ->
       let line, col =
         match d.Diag.primary with
         | Some loc -> (loc.Diag.line_start, loc.Diag.col_start)
         | None -> (0, 0)
       in
-      assert_equal ~msg:"retirement located at 1:1"
+      assert_equal ~msg:"precise E010 located at 6:3"
         ~printer:(fun (l, c) -> Printf.sprintf "%d:%d" l c)
-        (1, 1) (line, col);
+        (6, 3) (line, col);
       let msg = d.Diag.message in
       let has sub =
         let n = String.length sub and m = String.length msg in
@@ -142,14 +141,8 @@ let test_m28_pos_parse_errors_stay_e010_true_location _ =
         in
         go 0
       in
-      assert_bool "retirement names the canonical v2 surface"
-        (has "canonical v2 surface is retired");
-      assert_bool "retirement names the locked form" (has "locked surface"));
-  assert_bool "canonical route never reports the old E010"
-    (not
-       (List.exists
-          (fun (d : Diag.t) -> d.Diag.code = "PASC-P5-E010")
-          outcome.Cabol_backend.Compile.diagnostics));
+      assert_bool "precise error names the missing separator"
+        (has "expected ';'"));
   (* A locked syntax error surfaces as the locked parse error, located. *)
   let locked_typo =
     {|program M28LockedTypo;

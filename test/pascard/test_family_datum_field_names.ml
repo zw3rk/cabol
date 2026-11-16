@@ -46,10 +46,11 @@ let compile_ok label src =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-(* FAM-1 retirement (lane 88 r9): a canonical-shaped inline source retires
-   at the product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
-   canonical v2 surface and the locked form, and no artifact — the old
-   per-construct located refusal never runs. *)
+(* FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
+   item 4): a canonical-shaped inline source that parses retires at the
+   product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface and the locked form, and no artifact. A source
+   that parses nowhere keeps its precise located refusal instead. *)
 let assert_retired_refusal ~label src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
@@ -95,6 +96,37 @@ let assert_retired_refusal ~label src =
       assert_bool (label ^ ": names the canonical v2 surface")
         (has "canonical v2 surface is retired");
       assert_bool (label ^ ": names the locked form") (has "locked surface"))
+
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise_refusal ~label ~code ~line ~col src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let diags = out.Cabol_backend.Compile.diagnostics in
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        String.equal d.Cabol_backend.Diagnostic.code code)
+      diags
+  in
+  (match matching with
+  | [] ->
+      assert_failure
+        (label ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string diags))
+  | _ -> ());
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": column") col
+            loc.Cabol_backend.Diagnostic.col_start)
+    matching
 
 module Pv3 = Cabol_common.Plutus_v3
 
@@ -224,9 +256,10 @@ let test_claim_signed_by_custodian_reads_index_1 _ =
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
-  (* FAM-1 retirement: the undeclared [owner] field never reaches the old
-     E023 check — the canonical shape retires at 1:1 first. *)
-  assert_retired_refusal ~label:"unknown Datum.owner retired" src
+  (* r10 item 4: the undeclared [owner] field parses nowhere (E023 at
+     13:39) → precise at the product route, not retired. *)
+  assert_precise_refusal ~label:"unknown Datum.owner precise" ~code:"PASC-P5-E023"
+    ~line:13 ~col:39 src
 
 let test_vault_pascard_still_binds_frozen_abi _ =
   let src = read_file (Filename.concat fc05_cell "vault.pascard") in

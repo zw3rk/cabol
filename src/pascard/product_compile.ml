@@ -799,20 +799,31 @@ let non_locked_route ~filename src =
     | Ok Route_script_record -> Some "menhir"
     | Ok Route_canonical_current -> Some "canonical"
 
-(** Older-route classifier for retirement: [Some route] for every
-    non-locked, non-legacy source (the Menhir script-record family, the
-    canonical v2 surface, and nongoal inputs, which belong to no route
-    and can only migrate to the locked forward surface), [None] for
-    legacy (retired above) and the locked forward surface. Matches the
+(** Older-route classifier for retirement (ADDENDUM 4(1), r10 item 4):
+    [Some route] for a non-locked, non-legacy source that PARSES on a
+    retired older route — probed with the route's own parse entry (the
+    same notion of "parse" as [parse_source]/[pascard parse]: Menhir
+    [menhir_of_string_detailed] for the script-record family,
+    [Canonical_v2.parse] (bridge + resolve) for the canonical v2
+    surface). [None] for legacy (retired above), the locked forward
+    surface, and every source that parses nowhere (unlexable bytes,
+    nongoal exclusions, lex/parse/resolve failures): those keep their
+    precise located diagnostics through the normal path. Matches the
     USAGE.md per-route contract. *)
 let retired_route ~filename src : string option =
   if looks_like_legacy_surface src then None
   else if Ep_compile.is_locked_surface src then None
   else
     match select_current_route ~filename src with
-    | Error _ -> Some "nongoal"
-    | Ok Route_script_record -> Some "menhir script-record"
-    | Ok Route_canonical_current -> Some "canonical v2"
+    | Error _ -> None
+    | Ok Route_script_record -> (
+        match Parse_checked.menhir_of_string_detailed ~filename src with
+        | Ok _ -> Some "menhir script-record"
+        | Error _ -> None)
+    | Ok Route_canonical_current -> (
+        match Canonical_v2.parse ~filename src with
+        | Ok _ -> Some "canonical v2"
+        | Error _ -> None)
 
 let switch_diagnostic (err : Ep_lex.error) =
   Diagnostic.error ~code:"PASC-CHECK-CLASS" ~message:err.message

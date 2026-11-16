@@ -2,13 +2,16 @@
    identifiers in key-hash slots are a located refusal, not silence and
    no longer a teaching atom.
 
-   FAM-1 retirement (lane 88 r9): the older-route spellings below
-   ([program X; params Context ...]) retire at the product route with
-   located 1:1 [PASC-SURFACE-RETIRED] and no artifact — one retire-pin
-   per old spelling. Every behavior with a locked spelling keeps its
-   assertion on the locked twin (flat code → locked code noted
-   inline); behaviors with no locked spelling are pinned retired and
-   FLAGged explicitly:
+   FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
+   item 4): an older-route spelling that parses on a retired route
+   retires at the product route with located 1:1 [PASC-SURFACE-RETIRED]
+   and no artifact — one retire-pin per old spelling. A spelling that
+   parses nowhere (unresolvable names, wrong slots) keeps its precise
+   located flat diagnostic at the product route (one precise-pin per
+   old spelling, [assert_cli_precise]). Every behavior with a locked
+   spelling keeps its assertion on the locked twin (flat code → locked
+   code noted inline); behaviors with no locked spelling are pinned
+   (retired or precise per the parse rule) and FLAGged explicitly:
 
    - bare undeclared names (key slots, int slots, digest): flat
      [PASC-P5-E028] → locked [PASC-EP-E008] (int slots already refused
@@ -175,6 +178,48 @@ let assert_cli_retired ~label src =
       assert_bool (label ^ ": located at 1:1, got: " ^ log)
         (contains ~sub:":1:1:" log))
 
+(* r10 item 4: [src] parses on no route (neither valid locked nor valid
+   older-route), so the product CLI reports the precise located
+   lex/parse diagnostic — never the retired diagnostic. *)
+let assert_cli_precise ~label ~code ~line ~col src =
+  let cli = cli_path () in
+  let src_path = Filename.temp_file "undeclared_precise" ".pascard" in
+  let oc = open_out_bin src_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "undeclared_precise" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let out_path = Filename.temp_file "undeclared_precise" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log =
+        let ic = open_in_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc_path) in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (contains ~sub:("[" ^ code ^ "]") log);
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (contains
+           ~sub:(Printf.sprintf ":%d:%d:" line col)
+           log))
+
 (** Locked refusal content: [PASC-EP-E008] names the identifier in
     single quotes (the flat route used double quotes).
     Resolution runs before optimization, so every cell holds at default
@@ -219,7 +264,9 @@ let test_signed_by_undeclared_refuses _ =
     ~name:"owner" locked_bad_owner_src
 
 let test_signed_by_undeclared_retired _ =
-  assert_cli_retired ~label:"SignedBy(owner) older route" bad_owner_src
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"SignedBy(owner) older route"
+    ~code:"PASC-P5-E028" ~line:4 ~col:31 bad_owner_src
 
 (* The historical teaching signatory never compiles on either route. *)
 let test_signed_by_undeclared_rejects_teaching_signatory _ =
@@ -254,7 +301,9 @@ let test_hex_shaped_undeclared_refuses _ =
     locked_hex_shaped_src
 
 let test_hex_shaped_undeclared_retired _ =
-  assert_cli_retired ~label:"56-hex ident older route" hex_shaped_src
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"56-hex ident older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:31 hex_shaped_src
 
 (* Declared consts stay warning-free. *)
 let test_declared_const_no_warning _ =
@@ -314,7 +363,9 @@ end.|}
    MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs and Sha256Of).
    The older-route spelling is pinned retired. *)
 let test_asset_symbol_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"currency symbol older route"
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"currency symbol older route"
+    ~code:"PASC-P5-E028" ~line:4 ~col:40
     {|program UndeclaredProbe;
 params Context
 begin
@@ -336,7 +387,9 @@ let test_int_undeclared_refuses _ =
     (shell "" "  require(StartsAtOrAfter(ctx.TxInfo.Validity, noday));\n")
 
 let test_int_undeclared_retired _ =
-  assert_cli_retired ~label:"deadline older route" int_slot_old_src
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"deadline older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:44 int_slot_old_src
 
 (* Datum fields refuse. *)
 let datum_field_old_src =
@@ -377,7 +430,9 @@ let test_datum_field_undeclared_refuses _ =
     ~name:"nofield" locked_datum_field_src
 
 let test_datum_field_undeclared_retired _ =
-  assert_cli_retired ~label:"Datum.nofield older route" datum_field_old_src
+  (* r10 item 4: parses nowhere → precise E023 (was retired in r9). *)
+  assert_cli_precise ~label:"Datum.nofield older route" ~code:"PASC-P5-E023"
+    ~line:7 ~col:37 datum_field_old_src
 
 (* Context names resolve: a requirement naming a context the params line
    did not declare refuses on the locked route with [PASC-EP-E008]
@@ -411,13 +466,17 @@ let test_context_undeclared_refuses _ =
     locked_context_src
 
 let test_context_undeclared_retired _ =
-  assert_cli_retired ~label:"context older route" context_old_src
+  (* r10 item 4: parses nowhere → precise E002 (was retired in r9). *)
+  assert_cli_precise ~label:"context older route" ~code:"PASC-P5-E002"
+    ~line:2 ~col:8 context_old_src
 
 (* FLAG (FAM-1, no locked spelling): CountUnique set names. The locked
    surface has no bounded sets or [CountUnique]. The older-route
    spelling is pinned retired. *)
 let test_set_name_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"set name older route"
+  (* r10 item 4: parses nowhere → precise E004 (was retired in r9). *)
+  assert_cli_precise ~label:"set name older route" ~code:"PASC-P5-E004"
+    ~line:5 ~col:59
     {|program SetProbe;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
@@ -430,7 +489,9 @@ end.|}
    surface has no [set(...)] syntax. The older-route spelling is pinned
    retired. *)
 let test_set_member_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"set member older route"
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"set member older route" ~code:"PASC-P5-E028"
+    ~line:4 ~col:40
     {|program SetMemberProbe;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
@@ -454,13 +515,17 @@ let test_digest_undeclared_refuses _ =
     (shell "" "  require(Sha256(ctx.TxInfo, secret));\n")
 
 let test_digest_undeclared_retired _ =
-  assert_cli_retired ~label:"digest older route" digest_old_src
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"digest older route" ~code:"PASC-P5-E028"
+    ~line:4 ~col:35 digest_old_src
 
 (* FLAG (FAM-1, no locked spelling): OwnHashIs expected credential. The
    locked surface has no [OwnHashIs] predicate. The older-route spelling
    is pinned retired. *)
 let test_own_hash_expected_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"OwnHashIs older route"
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"OwnHashIs older route" ~code:"PASC-P5-E028"
+    ~line:5 ~col:29
     {|program UndeclaredProbe;
 params Context
 purpose spending
@@ -473,7 +538,9 @@ end.|}
    surface has no [WithdrawsFrom] predicate. The older-route spelling
    is pinned retired. *)
 let test_withdraws_cred_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"WithdrawsFrom older route"
+  (* r10 item 4: parses nowhere → precise E028 (was retired in r9). *)
+  assert_cli_precise ~label:"WithdrawsFrom older route" ~code:"PASC-P5-E028"
+    ~line:5 ~col:36
     {|program UndeclaredProbe;
 params Context
 purpose rewarding
@@ -525,7 +592,9 @@ let test_txid_undeclared_name_refuses _ =
        out.Compile.diagnostics)
 
 let test_txid_undeclared_name_retired _ =
-  assert_cli_retired ~label:"TxId(mytxid) older route"
+  (* r10 item 4: parses nowhere → precise E010 (was retired in r9). *)
+  assert_cli_precise ~label:"TxId(mytxid) older route" ~code:"PASC-P5-E010"
+    ~line:5 ~col:37
     (txid_old_shell "mytxid")
 
 let test_txid_unquoted_hex_refuses _ =
@@ -544,7 +613,9 @@ let test_txid_unquoted_hex_retired _ =
   let hex64 =
     "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   in
-  assert_cli_retired ~label:"TxId(hex64) older route" (txid_old_shell hex64)
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"TxId(hex64) older route" ~code:"PASC-P5-E005"
+    ~line:5 ~col:37 (txid_old_shell hex64)
 
 let txid_const_old_src =
   Printf.sprintf
@@ -587,7 +658,9 @@ let test_txid_declared_const_refuses _ =
     locked_txid_const_src
 
 let test_txid_declared_const_retired _ =
-  assert_cli_retired ~label:"TxId(const) older route" txid_const_old_src
+  (* r10 item 4: parses nowhere → precise E010 (was retired in r9). *)
+  assert_cli_precise ~label:"TxId(const) older route" ~code:"PASC-P5-E010"
+    ~line:6 ~col:37 txid_const_old_src
 
 (* R2 lane (review B2, 2026-11-03) — Sha256 digest of an undeclared
    hex-alphabet name: flat [PASC-P5-E005] → locked [PASC-EP-E008]
@@ -629,7 +702,9 @@ let test_digest_hex8_refuses _ =
     (digest_shell "deadbeef") 6
 
 let test_digest_hex8_retired _ =
-  assert_cli_retired ~label:"digest(deadbeef) older route"
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"digest(deadbeef) older route"
+    ~code:"PASC-P5-E005" ~line:4 ~col:35
     (digest_old_shell "deadbeef")
 
 let test_digest_hex4_refuses _ =
@@ -637,7 +712,9 @@ let test_digest_hex4_refuses _ =
     (digest_shell "cafe") 6
 
 let test_digest_hex4_retired _ =
-  assert_cli_retired ~label:"digest(cafe) older route" (digest_old_shell "cafe")
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"digest(cafe) older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:35 (digest_old_shell "cafe")
 
 let test_digest_odd_hex_refuses _ =
   let src = digest_shell "abc" in
@@ -650,7 +727,9 @@ let test_digest_odd_hex_refuses _ =
           out.Compile.diagnostics))
 
 let test_digest_odd_hex_retired _ =
-  assert_cli_retired ~label:"digest(abc) older route" (digest_old_shell "abc")
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"digest(abc) older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:35 (digest_old_shell "abc")
 
 let test_digest_hex64_refuses _ =
   let hex64 =
@@ -663,7 +742,9 @@ let test_digest_hex64_retired _ =
   let hex64 =
     "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   in
-  assert_cli_retired ~label:"digest(hex64) older route"
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"digest(hex64) older route" ~code:"PASC-P5-E005"
+    ~line:4 ~col:35
     (digest_old_shell hex64)
 
 (* FLAG (FAM-1, no locked spelling): the hex digest refused inside a
@@ -675,7 +756,9 @@ let test_digest_case_hex_no_locked_spelling_flagged _ =
   let hex64 =
     "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   in
-  assert_cli_retired ~label:"digest(case hex64) older route"
+  (* r10 item 4: parses nowhere → precise E005 (was retired in r9). *)
+  assert_cli_precise ~label:"digest(case hex64) older route"
+    ~code:"PASC-P5-E005" ~line:6 ~col:50
     (Printf.sprintf
        {|program CaseDigestProbe;
 params Context

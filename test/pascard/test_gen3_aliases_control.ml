@@ -396,6 +396,35 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": no primary location")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
+    matching
+
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
 let spending_data ?(signatories = []) ?(validity_lower = 0)
@@ -546,7 +575,9 @@ let test_older_unsupported_third_arm_retired _ =
     retired_unsupported_third_arm_source
 
 let test_older_default_arm_retired _ =
-  assert_retired ~label:"older default case arm" retired_default_arm_source
+  (* r10 item 4: the default arm never parsed (E020) → precise. *)
+  assert_precise ~label:"older default case arm" ~code:"PASC-P5-E020"
+    ~line:21 ~col:3 retired_default_arm_source
 
 let test_older_floor_const_retired _ =
   assert_retired ~label:"older Floor const" retired_floor_const_source
@@ -555,11 +586,14 @@ let test_older_vault_record_retired _ =
   assert_retired ~label:"older vault record" retired_vault_record_source
 
 let test_older_unknown_const_retired _ =
-  assert_retired ~label:"older unknown const" retired_unknown_const_source
+  (* r10 item 4: parses nowhere (unknown const) → precise E005. *)
+  assert_precise ~label:"older unknown const" ~code:"PASC-P5-E005" ~line:6
+    ~col:44 retired_unknown_const_source
 
 let test_older_floor_as_signer_retired _ =
-  assert_retired ~label:"older Floor as signer"
-    retired_integer_const_as_signer_source
+  (* r10 item 4: parses nowhere (integer in key slot) → precise E005. *)
+  assert_precise ~label:"older Floor as signer" ~code:"PASC-P5-E005" ~line:5
+    ~col:31 retired_integer_const_as_signer_source
 
 let suite =
   "gen3-aliases-control"

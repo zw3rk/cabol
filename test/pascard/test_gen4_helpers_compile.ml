@@ -345,6 +345,33 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  let d = List.hd matching in
+  (match d.Diag.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
+  | None -> assert_failure (label ^ ": no primary location"))
+
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
 let spending_data ?(signatories = []) ?(validity_lower = 0)
@@ -496,10 +523,14 @@ let test_older_go_stop_wait_retired _ =
   assert_retired ~label:"older Go/Stop/Wait" retired_go_stop_wait_source
 
 let test_older_recursive_retired _ =
-  assert_retired ~label:"older recursive helper" retired_recursive_helper_source
+  (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
+  assert_precise ~label:"older recursive helper" ~code:"PASC-E2405" ~line:7
+    ~col:8 retired_recursive_helper_source
 
 let test_older_unknown_call_retired _ =
-  assert_retired ~label:"older unknown call" retired_unknown_call_source
+  (* r10 item 4: parses nowhere (unknown function) → precise E024. *)
+  assert_precise ~label:"older unknown call" ~code:"PASC-P5-E024" ~line:4
+    ~col:3 retired_unknown_call_source
 
 let test_older_unsupported_helper_retired _ =
   assert_retired ~label:"older unsupported helper" retired_unsupported_helper_source

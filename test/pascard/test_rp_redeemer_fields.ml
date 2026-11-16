@@ -86,6 +86,31 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
 
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors = error_diagnostics out in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": no primary location")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
+    matching
+
 (* The locked Spending fixture carries the redeemer verbatim; the R-P
    programs bind a Constr redeemer, so tests substitute field 1 of the
    ScriptContext Constr. *)
@@ -599,9 +624,10 @@ let test_bare_require_of_read_located _ =
     bare_require_source
 
 let test_negative_index_located _ =
-  (* FAM-1 retirement FLAG (see above): no locked spelling. *)
-  assert_retired ~label:"older negative field index"
-    retired_negative_index_source
+  (* FAM-1 retirement FLAG (see above): no locked indices. r10 item 4:
+     parses nowhere → precise E010 (was retired in r9). *)
+  assert_precise ~label:"older negative field index" ~code:"PASC-P5-E010"
+    ~line:8 ~col:50 retired_negative_index_source
 
 let test_unknown_context_located _ =
   assert_single_error
@@ -639,17 +665,23 @@ let test_older_pay_close_retired _ =
 let test_older_tag_retired _ =
   assert_retired ~label:"older Tag gate" retired_tag_source
 
+(* r10 item 4: these spellings parse on no route, so the product
+   route reports their precise located diagnostics (were retired in r9). *)
 let test_older_wrong_slot_retired _ =
-  assert_retired ~label:"older wrong slot" retired_wrong_slot_source
+  assert_precise ~label:"older wrong slot" ~code:"PASC-P5-E005" ~line:8
+    ~col:46 retired_wrong_slot_source
 
 let test_older_bare_require_retired _ =
-  assert_retired ~label:"older bare require" retired_bare_require_source
+  assert_precise ~label:"older bare require" ~code:"PASC-P5-E010" ~line:5
+    ~col:28 retired_bare_require_source
 
 let test_older_unknown_context_retired _ =
-  assert_retired ~label:"older unknown context" retired_unknown_context_source
+  assert_precise ~label:"older unknown context" ~code:"PASC-P5-E002" ~line:8
+    ~col:33 retired_unknown_context_source
 
 let test_older_digest_slot_retired _ =
-  assert_retired ~label:"older digest slot" retired_digest_slot_source
+  assert_precise ~label:"older digest slot" ~code:"PASC-P5-E010" ~line:8
+    ~col:37 retired_digest_slot_source
 
 let test_older_mixed_combo_retired _ =
   assert_retired ~label:"older mixed combo" retired_mixed_combo_source

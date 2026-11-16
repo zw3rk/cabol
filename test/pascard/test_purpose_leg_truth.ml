@@ -178,6 +178,53 @@ let assert_cli_retired ~label src =
       assert_bool (label ^ ": located at 1:1, got: " ^ log)
         (contains_substring log ":1:1:"))
 
+(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   precise located diagnostic (code + line + col) — never retired. *)
+let assert_cli_precise ~label ~code ~line ~col src =
+  let cli = retire_cli () in
+  if not (Sys.file_exists cli) then
+    assert_failure
+      "pascard_main.exe not built — the test stanza injects this dependency \
+       (L32: a missing injected exe is a real failure, not a skip)";
+  let dir = Filename.temp_dir "purpose_precise_" "" in
+  let src_path = Filename.concat dir "precise.pascard" in
+  let uplc = Filename.concat dir "precise.uplc" in
+  let oc = open_out_bin src_path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove (uplc ^ ".map") with Sys_error _ -> ());
+      (try Unix.rmdir dir with _ -> ()))
+    (fun () ->
+      let out_path = Filename.concat dir "precise.out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
+             (Filename.quote src_path) (Filename.quote uplc)
+             (Filename.quote out_path))
+      in
+      let log =
+        let ic = open_in_bin out_path in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log)
+        (not (Sys.file_exists uplc));
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (contains_substring log ("[" ^ code ^ "]"));
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (contains_substring log
+           (Printf.sprintf ":%d:%d:" line col)))
+
 (* —— 1. Minting purpose must not emit a Spending guard —— *)
 
 let minting_accept_source =
@@ -867,7 +914,11 @@ let pascard_cli () =
       else "_build/default/src/pascard/pascard_main.exe"
 
 let test_accept_not_followed_by_require _ =
-  assert_cli_retired ~label:"after-accept older route" after_accept_source;
+  (* r10 item 4: the older spelling parses nowhere (accept is not
+     terminal, E012) → precise E012 at 6:3 (was retired in r9). The
+     locked twin keeps E007 above. *)
+  assert_cli_precise ~label:"after-accept older route" ~code:"PASC-P5-E012"
+    ~line:6 ~col:3 after_accept_source;
   let dir = Filename.temp_dir "purpose_after_accept_" "" in
   let src_path = Filename.concat dir "AfterAccept.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
@@ -930,8 +981,12 @@ end.|}
    case-arm accept-terminal law has no locked spelling. The top-level
    law is kept above; the older-route spelling is pinned retired. *)
 let test_nested_case_arm_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"nested case-arm older route"
-    nested_case_after_accept_source
+  (* r10 item 4: the older spelling parses nowhere (undeclared
+     beneficiary/custodian, E028 at 7:33) → precise (was retired in r9).
+     The nested case-arm accept-terminal law itself still has no locked
+     spelling. *)
+  assert_cli_precise ~label:"nested case-arm older route"
+    ~code:"PASC-P5-E028" ~line:7 ~col:33 nested_case_after_accept_source
 
 (* —— 11. Law 7: teaching source maps, purpose API, CLI atomic publish —— *)
 

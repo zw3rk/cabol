@@ -30,9 +30,11 @@
    rejection where the evaluator is opaque and the primitive name where
    it is not.
 
-   The older-route spellings are retired: they fail at the product
+   The older-route spellings that parse retire: they fail at the product
    route with located 1:1 PASC-SURFACE-RETIRED and no artifact (pinned
-   by the [test_older_*_retired] cells). *)
+   by the [test_older_*_retired] cells); spellings that parse nowhere
+   fail with their precise located diagnostic instead (r10 item 4,
+   pinned by [assert_precise]). *)
 
 open OUnit2
 
@@ -91,6 +93,31 @@ let assert_retired ~label src =
       assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
       assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
   | None -> assert_failure (label ^ ": no primary location"))
+
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors = error_diagnostics out in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": no primary location")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
+    matching
 
 (* ------------------------------------------------------------------ *)
 (* Concrete ScriptContext builders                                     *)
@@ -947,9 +974,10 @@ let test_negative_output_index_located _ =
     negative_output_index_source
 
 let test_negative_field_index_located _ =
-  (* FAM-1 retirement FLAG (see above): no locked spelling. *)
-  assert_retired ~label:"older negative field index"
-    retired_negative_field_index_source
+  (* FAM-1 retirement FLAG (see above): no locked indices. r10 item 4:
+     parses nowhere → precise E010 (was retired in r9). *)
+  assert_precise ~label:"older negative field index" ~code:"PASC-P5-E010"
+    ~line:5 ~col:70 retired_negative_field_index_source
 
 let test_unknown_context_located _ =
   assert_single_error
@@ -1032,28 +1060,35 @@ let test_older_tag_retired _ =
 let test_older_mix_retired _ =
   assert_retired ~label:"older ladder mix" retired_mix_source
 
+(* r10 item 4: these spellings parse on no route, so the product
+   route reports their precise located diagnostics (were retired in r9). *)
 let test_older_int_in_bytes_slot_retired _ =
-  assert_retired ~label:"older IntField in bytes slot"
-    retired_int_in_bytes_slot_source
+  assert_precise ~label:"older IntField in bytes slot" ~code:"PASC-P5-E005"
+    ~line:5 ~col:31 retired_int_in_bytes_slot_source
 
 let test_older_bare_require_retired _ =
-  assert_retired ~label:"older bare require" retired_bare_require_source
+  assert_precise ~label:"older bare require" ~code:"PASC-P5-E010" ~line:5
+    ~col:22 retired_bare_require_source
 
 let test_older_negative_output_index_retired _ =
-  assert_retired ~label:"older negative output index"
-    retired_negative_output_index_source
+  assert_precise ~label:"older negative output index" ~code:"PASC-P5-E010"
+    ~line:5 ~col:55 retired_negative_output_index_source
 
 let test_older_unknown_context_retired _ =
-  assert_retired ~label:"older unknown context" retired_unknown_context_source
+  assert_precise ~label:"older unknown context" ~code:"PASC-P5-E002" ~line:5
+    ~col:44 retired_unknown_context_source
 
 let test_older_digest_slot_retired _ =
-  assert_retired ~label:"older digest slot" retired_digest_slot_source
+  assert_precise ~label:"older digest slot" ~code:"PASC-P5-E010" ~line:5
+    ~col:35 retired_digest_slot_source
 
 let test_older_paid_mix_retired _ =
   assert_retired ~label:"older paid mix" retired_paid_mix_source
 
 let test_older_mid_accept_retired _ =
-  assert_retired ~label:"older mid accept" retired_mid_accept_source
+  (* r10 item 4: parses nowhere (mid accept is E012) → precise. *)
+  assert_precise ~label:"older mid accept" ~code:"PASC-P5-E012" ~line:7
+    ~col:3 retired_mid_accept_source
 
 let () =
   run_test_tt_main
