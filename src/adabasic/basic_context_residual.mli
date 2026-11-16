@@ -18,6 +18,7 @@ type error = Syntax.error
 val error_to_string : error -> string
 
 val compile_source :
+  ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->
   filename:string ->
   source:string ->
@@ -27,6 +28,7 @@ val compile_source :
 (** [compile_source] with an explicit optimization request for this call. *)
 val compile_source_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->
   filename:string ->
   source:string ->
@@ -36,6 +38,7 @@ val compile_source_with :
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
     exact UPLC publication path before backend compilation. *)
 val compile_source_for_output :
+  ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->
   output_file:string ->
   filename:string ->
@@ -46,6 +49,7 @@ val compile_source_for_output :
 (** [compile_source_for_output] with an explicit optimization request for this call. *)
 val compile_source_for_output_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->
   output_file:string ->
   filename:string ->

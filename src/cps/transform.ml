@@ -8977,6 +8977,11 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          is a single shared value, so its cell would otherwise leak a
          previous program's helper into this one. *)
       string_digits_use = ref None;
+      (* Lane 95: a fresh datum-presence-probe cell per compilation,
+         exactly as [string_digits_use] above. [empty_context] is a
+         singleton, so without this a previous program's probe would
+         leak into the next program compiled in the same process. *)
+      datum_presence_probed = ref false;
       (* Lane 76 r8 (rule 5): a fresh reaching-representation cell per
          compilation, exactly as [string_digits_use] above.
          [empty_context] is a singleton, so without this a
@@ -10550,6 +10555,117 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       ~fields_var ~omitted_flags:ctx.omitted_flags positioned_children body
   in
 
+  (* Lane 95 (user decision 2026-11-13: "ignorers accept, readers
+     reject"): whether this SPENDING body reads the datum. The test
+     runs on the exact term the spending arm below wraps — the arm's
+     [body] argument, which already contains every post-lowering
+     wrapper ([wrap_reference_input_lookups] filter operands lifted
+     with [Transform_expr.lift_operand_to_data], then
+     [wrap_txinfo_field_caches]) — never on the raw lowering output:
+     a datum item used as a reference-input filter operand
+     (WITH DATUM-FIELD n EQUAL TO <datum item>, comparisons,
+     CONSTR-TAG checks, CONTAINING ASSET functions) is free only in
+     the wrapped term, and testing the raw body would class such a
+     program an ignorer and leave the datum unbound ([BE-CPS-WF]
+     failure, lane 95 r2 B1). The datum variable is free in the
+     wrapped body iff some path — any statement, including PERFORMed
+     paragraphs and filter operands — references a datum LINKAGE item,
+     its children, or a FUNCTION read of the spending datum; a
+     FILLER-only datum group binds nothing, so it never counts. A
+     datum-root presence probe ([ctx.datum_presence_probed], set by
+     [transform_omitted_probe]) counts too: its constant NOT-omitted
+     answer is only truthful while the preamble guarantees presence.
+     A body that names the script-info root ([si_var] free in the
+     wrapped term — only reachable through an explicit SCRIPT-INFO
+     reference or an OF SCRIPT-INFO qualification, since the preamble
+     is the sole binder of [si_var]) is also a reader: the datum is
+     field 1 of ScriptInfo, so such a body can observe the Maybe
+     itself (lane 95 r2 N1; e.g. D-AMOUNT OF FIELD-DATUM OF
+     SCRIPT-INFO, or a MOVE of SCRIPT-INFO matched against Constr 1).
+     This is conservative: a body that only touches field 0 (the
+     TxOutRef) through the root is classed a reader too, fail-closed.
+     No fresh names are allocated here, so the reader path below keeps
+     its historical numbering bit-for-bit. *)
+  let spending_body_reads_datum_of wrapped =
+    let free = Optimize.free_vars_cps wrapped in
+    Optimize.SSet.mem datum_var free
+    || Optimize.SSet.mem si_var free
+    || !(ctx.datum_presence_probed)
+  in
+  (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING
+     program. List-case-first (lane 95 r2 N2): the fields list
+     decides the arm, the tag is compared inside each arm, and the
+     Just tail is proven empty with one null test instead of a second
+     full arity walk — one fields projection instead of two, one fewer
+     null test than the tag-first shape. Any other Data kind, tag, or
+     arity rejects exactly as the reader's Just check — same [`User]
+     D2/policy gating (kind probe, tag compares) and the same error
+     texts: empty fields with a non-Nothing tag is the tag error; a
+     singleton with a non-Just tag names the Nothing-arity rule (the
+     value is neither a valid Just nor a valid Nothing, as before);
+     a longer tail names the Just-arity rule. The dispatch validates
+     to a unit value and the body runs after it in a plain [TLet]
+     tail position — never under a join continuation. A [TLetCont]
+     join (lane 95 r2 shape) is body-once in CPS and codegen, but its
+     UPLC lambda sits in argument position of the binding redex, so
+     the post-factor sharing walk ([src/uplc/share_post_factor.ml])
+     must cross an argument-position lambda ([X] step) to reach any
+     occurrence under the body and refuses every group there
+     ([escape-lam]): programs with large shareable repeats lose the
+     whole postshare shrink (lane 95 r3 B1: vaa_consumer 1947 -> 5036
+     flat bytes at default, 31 vs 15 verifyEd25519 sites, while CPS
+     node counts and pre-UPLC-opt bytes are identical modulo the
+     dispatch). The [TLet]-unit shape keeps the body in pure
+     straight-line tail position exactly like the reader path, so the
+     walk — and every downstream sharing pass — sees the same term it
+     shares on the reader path. The unit binding is unused but never
+     dropped: its right-hand side provably may fail (the [TError]
+     leaves), so the CPS shrinker (rule 2D: [cps_may_fail]) and the
+     UPLC dead-binding elimination ([contains_error]/totality) both
+     keep it, and the probe matrix pins every malformed Maybe shape
+     still rejecting. *)
+  let validate_maybe_datum_ignored ~data_var ~pair_var ~tag_var ~fields_var
+      ~tag_error ~body =
+    let d2 = Cabol_common.Check_policy.d2_on policy in
+    let check_kind = fault_on || d2 in
+    let ignore_unit = fresh_var "v3_maybe_ignore_unit" in
+    let fields_empty = fresh_var "v3_maybe_fields_empty" in
+    let tail_var = fresh_var "v3_maybe_fields_tail" in
+    let tail_empty = fresh_var "v3_maybe_tail_empty" in
+    let tag_is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
+    let tag_is_just = fresh_var "v3_shape_maybe_tag_equal" in
+    let accept = mk_value VUnit in
+    let dispatch =
+      bind_primop PSndPair [TVar pair_var] fields_var
+        (bind_primop PNullList [TVar fields_var] fields_empty
+           (TIf (TVar fields_empty,
+              bind_primop PEq
+                [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)]
+                tag_is_nothing
+                (TIf (TVar tag_is_nothing, accept,
+                   TError tag_error)),
+              bind_primop PTailList [TVar fields_var] tail_var
+                (bind_primop PNullList [TVar tail_var] tail_empty
+                   (TIf (TVar tail_empty,
+                      bind_primop PEq
+                        [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
+                        tag_is_just
+                        (TIf (TVar tag_is_just, accept,
+                           TError
+                             "S-02A: invalid Spending Nothing arity")),
+                      TError "S-02A: invalid Spending Just arity"))))))
+    in
+    let opened =
+      if check_kind then
+        H.require_kind ~policy ~kind:H.KConstr ~reject:tag_error data_var (
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch))
+      else
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch)
+    in
+    TLet (ignore_unit, opened, body)
+  in
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields.
      The CURRENT-* names stay as aliases. Declared-children bindings
@@ -10558,9 +10674,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   let with_scriptinfo body =
     match lowering with
     | Spending ->
-      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
-         canonical preamble requires Just and deliberately keeps Nothing
-         unsupported in this slice. *)
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  Lane
+         95 (user decision 2026-11-13): a program that never reads its
+         datum accepts both Just and Nothing (Nothing is a legitimate
+         ledger shape, CIP-69); a program that reads a datum field
+         still requires Just, fail-closed with the named check. The
+         tagged M4 walker path is unchanged. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_si_pair"
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
@@ -10578,7 +10697,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
-           else
+           else if Cabol_common.Check_policy.datumnone_disabled_by_env ()
+                   || spending_body_reads_datum_of body then
              validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
@@ -10586,7 +10706,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~body:(bind_fields ~ledger:false ~family:`Payload
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
-                 ~reject:"S-02A: invalid Spending Just arity" body))))
+                 ~reject:"S-02A: invalid Spending Just arity" body)
+           else
+             validate_maybe_datum_ignored ~data_var:"v3_maybeDatum"
+               ~pair_var:"v3_md_pair" ~tag_var:"v3_md_tag"
+               ~fields_var:"v3_md_fields"
+               ~tag_error:"S-02A: Spending datum is not Just" ~body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check its required bytestring payload before binding

@@ -408,12 +408,20 @@ let test_v2_fc05_retained_artifact_evidence _ =
        compiler, equal to neither side: fingerprint
        ac474c7a5d13813db1fb0ee7f7769452 -> 3bb5ec2948a1e9323af21ed7fe931a91,
        pretty 32,966 -> 33,072, compact 25,600 -> 25,706, map unchanged
-       (verdicts unchanged per matrix: own-ok accepts, malformed rejects). *)
-    { fingerprint = "3bb5ec2948a1e9323af21ed7fe931a91";
+       Lane 97: compact 25,706 -> 22,535, map 12,441 -> 11,561
+       (verdicts unchanged per matrix: own-ok accepts, malformed rejects).
+       Lane 97 (paid sums every output, 2026-11-14): the shared paid walk
+       drops the byte-identical-output Set dedup (seen-list + PEqualsData)
+       and the W6-003/CPS walks drop theirs; re-pinned fingerprint
+       3bb5ec2948a1e9323af21ed7fe931a91 -> 4d67a094bce97497c1ff3695073b064d,
+       pretty 33,072 -> 29,383 (dedup walk removed), compact and map
+       re-measured below (verdicts corrected per matrix: equal-amount
+       rows that must accept now accept; all other verdicts unchanged). *)
+    { fingerprint = "4d67a094bce97497c1ff3695073b064d";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 33072;
-      compact_chars = 25706;
-      map_chars = 12441 }
+      pretty_chars = 29383;
+      compact_chars = 22535;
+      map_chars = 11561 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -643,7 +651,9 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Merge 5230762c5 (lane 48r6): flat candidate re-measured on the
      merged compiler (gates + declared consts), equal to neither side;
      hash re-measured below. *)
-  assert_equal ~printer:string_of_int 764
+  (* Lane 97: flat candidate 764 -> 710 (dedup walk removed); hash
+     re-measured below. *)
+  assert_equal ~printer:string_of_int 710
     (Bytes.length unvalidated_flat_candidate_bytes);
   (* Lane 48r2, 2026-11-03: re-measured for the 672 -> 680 flat
      growth above (gate UPLC); verdict unchanged.
@@ -653,7 +663,7 @@ let test_v2_fc05_retained_artifact_evidence _ =
      711 -> 764 flat growth above (FAM-2 declared consts on the gated
      program); verdict unchanged. *)
   assert_equal ~printer:(fun s -> s)
-    "07b4448aaeeb78812818a4fffc2f0df29bbae3f11d03185704a36368a5cf503c"
+    "eb54186379e626c42e5ff9e1daff0bc022d45ed3d3335e47422fd477b636f9fd"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -780,11 +790,15 @@ let test_v2_fc05_retained_artifact_evidence _ =
      Merge 5230762c5 (lane 48r6), 2026-11-04: Claim CPU 16,453,337 ->
      16,453,637 (+300: the FAM-2 declared beneficiary/custodian consts,
      the same +300 main measured ungated 16,034,389 -> 16,034,689);
-     memory unchanged at 64,764; verdict unchanged per matrix. *)
+     memory unchanged at 64,764; verdict unchanged per matrix.
+     Lane 97 (paid sums every output, 2026-11-14): Claim CPU 16,453,637
+     -> 15,835,599 (-618,038: the removed dedup walk and seen-list),
+     memory 64,764 -> 61,768 (-2,996); verdicts corrected per matrix
+     (equal-amount rows that must accept now accept). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    16453637 claim_cpu;
+    15835599 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    64764 claim_memory;
+    61768 claim_memory;
   (* Lane 48r2, 2026-11-03: Cancel CPU 5,768,520 -> 5,569,868,
      -198,652, byte-identical delta to the Claim leg above: the saving
      sits in the shared gate prefix both legs evaluate; verdict
@@ -995,12 +1009,14 @@ let test_backend_live_evaluation_matrix _ =
   reject "early validity" (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 999);
   reject "underpayment" (claim [ (key_beneficiary, 39) ] [ key_beneficiary ] 1000);
   reject "wrong address" (claim [ (key_custodian, 40) ] [ key_beneficiary ] 1000);
-  (* S1: byte-identical outputs dedup (Set semantics) — distinct rows. *)
+  (* Lane 97: every output counts — including byte-identical ones. *)
   (* Limit removal, 2026-10-14: the paid walk reads output 9. *)
   accept "ninth output"
     (claim (List.init 9 (fun i -> (key_beneficiary, i + 5))) [ key_beneficiary ] 1000);
   accept "eight outputs"
     (claim (List.init 8 (fun i -> (key_beneficiary, i + 5))) [ key_beneficiary ] 1000);
+  accept "eight identical outputs"
+    (claim (List.init 8 (fun _ -> (key_beneficiary, 5))) [ key_beneficiary ] 1000);
   let eight_signers =
     key_beneficiary :: List.init 7 (fun i -> "claim-signer-" ^ string_of_int i)
   in

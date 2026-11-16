@@ -404,3 +404,95 @@ matrix. The existing full prepared-CEK matrix is a qualification run, not a
 receipt writer, until B5.2 is complete. Do not run heavyweight targets
 concurrently on the shared host. Pass the required small Dune job limit through
 aggregate targets.
+
+## Lane 93 r5 outcome (2026-11-16, merged main f15e8565b: lanes 95 + 97)
+
+Branch `family/blaster-triage-20261114` merged main (lane 95 datum-less
+spends: ignorers accept a Nothing datum; lane 97 paid-to sums count every
+output) and reran the 22 Falsified-vacuous-by-S-02A rows plus the 5
+Timeout-upstream-Theorems-solver rows under the merged generator and
+compiler (bounds: prep-fuel 10000, solver-timeout 3 with t=30 follow-ups
+for the two remaining timeouts, maxHeartbeats 80000000, per-module lake
+bound 1200 s). Full 27-row table: lane report
+`T/muse/btriage-r5/report.md` (scratch).
+
+- 25 of the 27 rerun rows are now Valid, including both r4 Theorems
+  burners (`output-address-lovelace-total` proves in 76 s,
+  `reference-input-address-lovelace-total` in 105 s) and the r4 t=3
+  burner `count-signatures-in-function` (35 s). 0 Falsified: no
+  counterexample in any row, so no compiler accept/reject defect.
+- 2 rows stay Timeout-upstream-Theorems-solver:
+  `bitwise-bytestring-function` and `function-datum-hash` burn the full
+  1200 s Theorems bound at solver-timeout 3 AND 30 (true secs
+  1260/1234 and 1240/1351; Prepared + Obligations fast both times; no
+  counterexample, no tactic error). t=120 not run.
+- Incidental (reproducer regeneration, same bounds): `threshold-signatures`
+  and `append-bytestring` (r4 OTHER tactic-incompleteness) now prove at
+  t=3 and t=30 (61-144 s); the r4 silent-non-closure no longer
+  reproduces under lane 95. The upstream limitation is still
+  demonstrated with pre-lane-95-compiler projects archived in the R4
+  reproducer dir. `external-parameters` (R2) and
+  `input-address-lovelace` (R3) still fail byte-identically (tactic /
+  SMT-printer upstream defects). The 8 BitVec/Fin preprocessing
+  rejections (bit-bool, bls-bool, bytes-alias, bytestring-to-integer,
+  construct-bytes, index-bytestring, integer-to-bytestring,
+  slice-bytestring) rerun under the merged compiler: all 8 still fail
+  fast with the identical upstream `BitVec`/`Fin` instance-parameter
+  rejection (rc=1, 26-132 s) — stay OTHER-upstream-tactic.
+- The 45 Prepared-hang rows were not rerun (out of scope); R1 confirms
+  the hang mechanism persists under the merged compiler (Spec 6.5 s,
+  Prepared burns 1200 s on the 5673 B policy-id program).
+- Four upstream reproducers committed under
+  `lode/blaster-upstream-reproducers/` (R1 hang, R2 predqualifier, R3 SMT
+  printer, R4 incompleteness with pre/post-lane-95 projects). Not filed
+  upstream (user decision 2026-11-14).
+- Lane-merge pin debt absorbed with evidence: lanes 92/95 changed 14/24
+  generator-identity trees (11 pure codegen: uniform +7/+8 FLAT bytes of
+  the lane-95 ignorer dispatch; 3 lane-92 canonical-spelling renames);
+  re-pinned in one signed commit after proving BASE==pins 24/24.
+  Identity gate green again.
+
+Truthfully: Prepared is not proved for the 45 hang rows, and no proof
+exists for the 2 Theorems-timeout rows — they are classified upstream
+limits with reproducers, not Valid claims. 0 compiler accept/reject
+defects: no Falsified row shows a program accepting what it must reject
+or vice versa.
+
+## Lane 93 r4 smoke-triage outcome (2026-11-14)
+
+Generator `9d9ebff80` (keeps every obligation hypothesis; Fable review
+r2-r3 ACCEPT) plus output-identical cleanup `1234d5454` corrected the
+r3 record: 45 rows previously listed Valid
+on a monotone argument were Valid under the r1 generator only. All 45
+were rerun under HEAD at r2 bounds (prep-fuel 10000, solver-timeout 3,
+maxHeartbeats 80000000, per-module lake bound 1200 s). Full 128-row
+table: lane report `T/muse/btriage-r4/report.md` (scratch).
+
+- 44 Valid under HEAD (11 from r2/r3 HEAD runs + 33 r4 reruns).
+- 22 Falsified-vacuous-by-S-02A: Lean counterexamples use ScriptInfo
+  datum None, which real pluc rejects at the preamble check; pending
+  lane 95 ("ignorers accept"), not merged as of this note. Lean
+  predicate and codegen untouched.
+- 45 Timeout-upstream-Prepared-hang (optimizer spin; smallest confirmed
+  fixture policy-id-accepts, 5673 B; reproducer R1).
+- 5 Timeout-upstream-Theorems-solver on keeps-enlarged goals:
+  output-address-lovelace-total + reference-input-address-lovelace-total
+  burn the full bound at solver-timeout 3 (r3 exclusive), 30 and 120;
+  bitwise-bytestring, count-signatures-in, function-datum-hash burn at
+  t=3 (shared slot; exclusive confirmation queued). No counterexample
+  demonstrated for any of the five; final word waits on the lane-95
+  merge+rerun.
+- 12 OTHER-upstream-tactic/solver, all with archived reproducers
+  (`T/btriage/r4/upstream/`, not filed): R1 Prepared hang, R2
+  `createPredQualifierAppAux` on the opaque ScriptContext->PubKeyHash
+  external, R3 unescaped non-ASCII OWNER-ADDRESS bytes in the SMT string
+  literal, R4/threshold + append-bytestring silent `unsolved goals`
+  non-closure identical at solver-timeout 3 and 30 (tactic
+  incompleteness, not solver timeout), 8x `BitVec`/`Fin` "instance
+  parameters not supported" on kept byte/BLS-model hypotheses.
+
+Truthfully: Prepared is not proved for the 45 hang rows, and no proof
+exists for the 5 Theorems-timeout and 12 OTHER rows — they are classified
+upstream limits with reproducers, not Valid claims. 0 compiler
+accept/reject defects: no Falsified row shows a program accepting what
+it must reject or vice versa.

@@ -15,6 +15,8 @@ adabasic-context-once-no-fc07 keep added test_a4o_context_once_order on
 2026-10-19, lane 61 added test_ledgershape_payload on 2026-11-10); a new
 registration must be added there too. Lane 67 re-pinned
 test_ledgershape_payload on 2026-11-10 (added the FC04 port.abas dep).
+Lane 96 r4 re-pinned test_check_policy on 2026-11-14 (added cabol.kernel,
+cabol.uplc and zarith libraries for the ledger-context opt-out pins).
 Lane 89 added test_ld_a2_check_parity (LD-A2 check/compile parity,
 6fa7cf3b9) and test_cap_forward_views (FAM-1 forward redeemer/script-field
 views, 0747a9fde); both are recorded in LATER_REGISTRATIONS below.
@@ -115,7 +117,7 @@ LATER_REGISTRATIONS = {
     'a312404dc2232e1da2480e3e316c8ffafa691b25efe89d9314a569097ed51cb9': 'test name test_optflag_cli',
     '2d2e3eea7612547214231e9798d054fc48ed2e73561e936cfd75f98b09c813b7': 'test name test_request_forwarding',
     '0b5241cbcec5ac698e846277e4618469cb6246a887a72739f3363d96bae42b7e': 'test name test_eq_total_decode',
-    '14ca5583c4b76f40cadc0953465d0e139d2fb24e4a19c6e24ca65cf6e887828b': 'test name test_check_policy',
+    '93b91250e4d9067ebf823c9b6699ced632351d9ad1a022119f036cab2b725597': 'test name test_check_policy',
     '89123173f0a9871735b092ffd5c5926dba20d49a841cbb8fbbf8f16b4e8cb921': 'test name test_guard_flags_eval',
     'afadd0e714c1fa7a0352ae3ee8c9ee9a028c83e82c80a1476f8fcbe2a0b8976a': 'test name test_adabasic_context_evidence',
     'b1db52b9dcdadfbc0074e7adf2624ff70db208f46b3d11beec6a6019f4a655a0': 'test name test_a4o_context_once_order',

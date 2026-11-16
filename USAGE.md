@@ -68,6 +68,11 @@ byte-identity comparisons use it, never shipped builds.
 the certifying/proposing `unIData`/`iData`/`equalsData`/error arms in the
 CABOL preamble, recovering the pre-P4 bytes; same scope (byte-identity
 comparisons only, never shipped builds).
+`CABOL_DEBUG_DATUMNONE_DISABLE=1` forces the V3 spending preamble onto
+the require-Just datum path even when the body never reads its datum,
+restoring the pre-lane-95 bytes; same scope (byte-identity comparisons
+only, never shipped builds). The switch is environment-only: no
+installed API exposes or toggles it.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -326,9 +331,62 @@ name the route; all refusals are located `file:line:col` diagnostics):
   refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive
   position when that class is also suppressed in-source; an in-source
   suppression alone still compiles; behaviour otherwise unchanged).
-  Pure, core, value, datum, validity-end, rewarding,
-  minting, governance, context, structural, parameters, narrowing:
+  The forward routes structural, core, context and parameterized
+  structural honour `ledger-context` off exactly as the general route
+  does (raw projection, tag-only purpose gate, no spent-reference
+  check; the datum, redeemer, parameters and the program's own
+  `REQUIRE` checks always stay) — except the core `IF` and enrolled
+  `REQUIRE` shapes, which have no projected lowering and refuse with
+  located `[ABAS-CHECK-ROUTE] route core refuses unchecked check
+  classes: ledger-context ...` instead of compiling (never the
+  misleading `E2401`/`CTX-CORE` of routes that never owned those
+  bodies); the CONTEXT purpose-gated `ACCEPT` shape is the exception,
+  falling through to the context route that honours the opt-out.
+  Every other off class still refuses
+  on those routes, naming only the unhonoured classes
+  (`[ABAS-CHECK-ROUTE] route ...`, located).
+  Pure, value, datum, validity-end, rewarding,
+  minting, governance, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+- AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
+  (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
+  and bare `PROGRAM` sources refuse on every route with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`). A parameterized
+  no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
+  `check`/`compile` identically: a catalog-named body the envelope
+  admits (FC01 `Claim`, FC03 `Authorize`, FC05 `Claim`/`Cancel`,
+  vesting names) gets the contract-route hint (`[ABAS-E2401]` at the
+  validator span naming the exact `adabasic contract compile
+  --validator ...` command); any other unowned single-validator body
+  made only of `REQUIRE` legs before a terminal `ACCEPT` gets
+  `[ABAS-E2401]` at the first leg — except legs that lean on live
+  evaluation-only spellings (a function call in the source legs, a bare
+  policy input, the constant `TRUE`, or a comparison against a Boolean
+  literal) and except a lone `IN`-membership leg — and
+  multi-validator files get the multi
+  message. For the factory-hint, row-5 and legs-shaped bodies, refusal
+  is selected by body ownership, never by validator name: bodies a route
+  owns — the FC05 `Claim`/`Cancel` structural plans, the FC01 `WITH`
+  port, literal single-leg shapes, enrolled/boolean/`IF` bodies — check
+  and compile on the bare route for every validator name
+  (`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`
+  checks and compiles bare); unowned legs-shaped bodies refuse under
+  every name too (the hint text appears only where the envelope admits
+  a catalog name, exactly as `compile` emits it). The residual exclusion
+  shapes below still consult the catalog name for the hint: under a
+  catalog name bare `check` refuses with the hint, under other names it
+  passes while `compile` refuses. Bare `check` never
+  passes a program `compile` refuses for the factory-hint, row-5 and
+  legs-shaped bodies (same code, text and span; compile wraps refusals
+  in `[ABAS-LOWER]` with command notes); the residual
+  check-pass/compile-refuse splits outside those shapes — bodies with
+  `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH`, lone `IN`-membership legs,
+  legs over function calls, bare policy inputs, `TRUE` or comparisons
+  against a Boolean literal, single validity legs with parameter
+  operands, and `REQUIRE`-only bodies with a
+  non-`ACCEPT` terminal — are listed in `lode/DEBT.md`
+  (`DEBT-ABAS-LD-A2-RESIDUAL`).
 
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
@@ -376,6 +434,25 @@ their `LIMITATIONS.md`.
 
 An unknown class is an error listing the known classes, in all five
 compilers.
+
+CABOL spending datum (user decision 2026-11-13): a SPENDING program
+that never reads its datum accepts a ledger-valid spend whose V3
+ScriptInfo datum is Nothing (`Constr 1 []`, CIP-69); a program that
+reads a datum field still rejects Nothing fail-closed with the named
+`S-02A: Spending datum is not Just` check. "Reads the datum" means the
+wrapped spending-arm term references the datum variable — any datum
+LINKAGE item or child, or a FUNCTION read of the spending datum, on
+any path including PERFORMed paragraphs and reference-input filter
+operands (`WITH DATUM-FIELD n ... <datum item>`, comparisons,
+`CONSTR-TAG` checks, `CONTAINING ASSET` functions, which lower into
+the preamble wrapper) — or names the script-info root (any explicit
+`SCRIPT-INFO` reference or `OF SCRIPT-INFO` qualification, which
+resolves through the script-info variable) — or probes the datum
+root's presence (`IF <datum> IS [NOT] OMITTED`); a FILLER-only datum
+group is not a read. The Maybe payload law is unchanged for both kinds: a wrong Data
+kind, a tag other than Just/Nothing, or a wrong field count rejects
+with the named `S-02A` checks at default, `-O1`, and `-O0`;
+`--unchecked=ledger-context` leaves those checks exactly as before.
 
 ## LINKAGE items are read-only (CBL-57)
 

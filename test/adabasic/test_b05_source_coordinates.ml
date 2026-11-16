@@ -239,7 +239,12 @@ let test_claim_uplc_identity _ =
      927dc2ea3dced894f81206147df8e657 ->
      f2945368783691af52e036e3c45ad9d8 (beta2 inlines the
      post-pv11 redexes; parameter coordinates unchanged;
-     CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes). *)
+     CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes).
+     Lane 97 (paid-sum dedup fix, 2026-11-14): pretty
+     7cc762335bd80d95262e87157d2f8f96 -> 23fe134fb5eb9c6fd56b19f446f40ffa,
+     compact 70422bde084fb43a121a94dd61202e9d ->
+     58de481ecb18e10a77b318740c94740c (the seen-list/dup-walk removal
+     reshapes the claim UPLC; coordinates unchanged). *)
   (* Lane 48r2 (null-proven purpose gate): pretty
      128916465e83fa2114229659bc49de17 -> 52ec585a7199d8c9343d6a31e46555eb,
      compact f2945368783691af52e036e3c45ad9d8 ->
@@ -250,8 +255,15 @@ let test_claim_uplc_identity _ =
      compact da37f4709a05ac324690dcab521277a2 ->
      70422bde084fb43a121a94dd61202e9d. Verdicts unchanged (matrix still
      accepts own-ok). *)
-  assert_uplc_identity "claim" artifacts "7cc762335bd80d95262e87157d2f8f96"
-    "70422bde084fb43a121a94dd61202e9d"
+  (* Lane l98 r2 merge (lane 97 paid-sum dedup + lane 98 N2 fused
+     spent-ref check both shape the Claim UPLC; coordinates unchanged):
+     pretty 23fe134fb5eb9c6fd56b19f446f40ffa ->
+     606763af85cbe1a4dd88fef59141be7b (Fable q1-merged.json + this lane's
+     r2/claim-cost.py agree to the cent on the merged tree), compact
+     58de481ecb18e10a77b318740c94740c -> a2a3f9c8a47d8a5e9764316538729698
+     (merged-tree suite measurement, this run). *)
+  assert_uplc_identity "claim" artifacts "606763af85cbe1a4dd88fef59141be7b"
+    "a2a3f9c8a47d8a5e9764316538729698"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -364,8 +376,17 @@ let test_cancel_parameter_truth _ =
      compact 5a176a7b60dffee62843f360540abdb9 ->
      05b4d477e56bb80d65e0b47454ebb7fc. Verdicts unchanged per matrix
      (own-ok accepts, malformed ScriptInfo/TxInfo reject). *)
-  assert_uplc_identity "cancel" artifacts "9b641de67e18f0bc1261264ffb018949"
-    "05b4d477e56bb80d65e0b47454ebb7fc"
+  (* Lane l98 (Fable r3 N2, ruling 18): the Cancel plan checks the spent
+     output reference too (fused into the gate walk): pretty
+     9b641de67e18f0bc1261264ffb018949 ->
+     e36d35966b0872991201a250cd89b18e, compact 05b4d477e56bb80d65e0b47454ebb7fc
+     -> 6b38c2674f69728dc9dd5a5a17b1a5a2. Coordinates unchanged; verdicts agree with the
+     pre-change artifact on every user cell and the six
+     malformed-TxOutRef mutants now reject by name at default and -O1
+     (T/l98-adabasic/probe/n2-post.json); the ledger-context-off build
+     is byte-identical. *)
+  assert_uplc_identity "cancel" artifacts "e36d35966b0872991201a250cd89b18e"
+    "6b38c2674f69728dc9dd5a5a17b1a5a2"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -443,8 +464,17 @@ let test_refund_parameter_truth _ =
      d367580202f8757846d502a9838687fd -> 8e3a47f18ed5d133437ec2048e8f122f,
      compact dee9f6ae8e21b829a107f6ea015842af ->
      a901d92f916037f63eec67ab408a6d6f. Verdicts unchanged per matrix. *)
-  assert_uplc_identity "refund" artifacts "8e3a47f18ed5d133437ec2048e8f122f"
-    "a901d92f916037f63eec67ab408a6d6f"
+  (* Lane l98 (Fable r3 N2, ruling 18): the Refund plan checks the spent
+     output reference too (fused into the gate walk): pretty
+     8e3a47f18ed5d133437ec2048e8f122f ->
+     589965a439f7275400f6082cf8cabefc, compact a901d92f916037f63eec67ab408a6d6f
+     -> 74f27f7ac184c82ab518215133d2eb0f. Coordinates unchanged; verdicts agree with the
+     pre-change artifact on every user cell and the six
+     malformed-TxOutRef mutants now reject by name at default and -O1
+     (T/l98-adabasic/probe/n2-post.json); the ledger-context-off build
+     is byte-identical. *)
+  assert_uplc_identity "refund" artifacts "589965a439f7275400f6082cf8cabefc"
+    "74f27f7ac184c82ab518215133d2eb0f"
 
 let suite =
   "b05-source-coordinates"

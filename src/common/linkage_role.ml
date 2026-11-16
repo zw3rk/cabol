@@ -57,8 +57,27 @@ let name_of (d : data_description) =
 
 let named (d : data_description) = not (is_filler d.name)
 
+(** Lane 95 r2 N3: a REDEFINES overlay occupies no position (the
+    same convention as the TxInfo boundary walk in
+    [Transform.check_txinfo_positions]), so it is skipped when
+    resolving the datum role: the datum of an untagged script-info
+    group is its only named non-alias child, else its second named
+    non-alias child (leading Constr field then payload). A datum
+    group declared before a named SPENDING-REF is therefore NOT
+    repaired here: positionally it is the leading field, and names
+    are arbitrary, so no checkable rule distinguishes it — that
+    sharp edge is a GAPS line, not a silent rebind. Reads through
+  the alias itself keep the generic REDEFINES storage semantics
+  (the alias picture over the base storage, not a structural
+  descent): a base group and an alias whose pictures disagree read
+  different Data shapes, so such a declaration is
+  self-contradictory and faults on one side or the other. *)
 let payload_name si_desc =
-  let kids = List.filter named (groups si_desc.subordinates) in
+  let kids =
+    List.filter
+      (fun d -> named d && d.redefines = None)
+      (groups si_desc.subordinates)
+  in
   match kids with
   | [ only ] -> Some only.name
   | _ :: payload :: _ -> Some payload.name

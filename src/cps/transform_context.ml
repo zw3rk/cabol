@@ -504,6 +504,15 @@ type context = {
       program-level record; [Transform] binds the helper around the
       lowered body only when set, so programs without a numeric
       source keep byte-identical output. *)
+  datum_presence_probed : bool ref;
+  (** Lane 95 (user decision 2026-11-13): [false] until an
+      [IS [NOT] OMITTED] probe on the datum root lowers (see
+      [transform_omitted_probe]); then [true]. A reference cell so
+      every [{ ctx with ... }] copy shares one program-level record;
+      the probe lowers before [generate_v3_preamble] wraps the body,
+      so the spending arm observes the whole body. Programs that
+      never probe keep the previous behaviour bit-for-bit (the cell
+      is never read for them). *)
   lane37_kinds : (string * [ `Int | `Bytes | `Bool | `List ] list) list;
   (** Lane 37 round 7 (controller decision 1): storage key to
       proven representation proofs, from the write-path greatest
@@ -797,6 +806,7 @@ let empty_context =
     lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;
+    datum_presence_probed = ref false;
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];

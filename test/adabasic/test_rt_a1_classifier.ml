@@ -101,17 +101,26 @@ let test_valid_adabasic_classifies_as_adabasic _ =
       assert_bool "canonical compile: no refusal narrative"
         (not (contains stderr "ABAS-CLI-NOT-ADABASIC")
         && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")));
-  (* PARITY GAP (lane 89 r2): a compiling narrowing shape goes end to
-     end as on main — no retirement narrative on any command. *)
+  (* FAM-1 (lane 96): the flip is armed — a narrowing shape retires with
+     the located ABAS-SURFACE-RETIRED diagnostic naming the forward
+     CONTRACT model on every command. *)
   with_source "adabasic-rt-a1" compiling_narrowing_source (fun path ->
       List.iter
         (fun command ->
           let code, _, stderr = run_cli [ command; path ] in
-          assert_equal ~msg:(command ^ ": exit") 0 code;
+          assert_equal ~msg:(command ^ ": exit") 1 code;
           assert_bool
-            (Printf.sprintf "%s: no retirement narrative, got: %s"
-               command stderr)
-            (not (contains stderr "ABAS-SURFACE-RETIRED")))
+            (Printf.sprintf "%s: retirement diagnostic, got: %s" command
+               stderr)
+            (contains stderr "ABAS-SURFACE-RETIRED");
+          assert_bool
+            (Printf.sprintf "%s: diagnostic located at 1:1, got: %s" command
+               stderr)
+            (contains stderr ":1:1");
+          assert_bool
+            (Printf.sprintf "%s: names the forward model, got: %s" command
+               stderr)
+            (contains stderr "vesting_fc01.abas"))
         [ "compile"; "check" ])
 
 (** −: garbage gets the not-AdaBasic verdict, never the legacy narrative,
