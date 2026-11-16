@@ -321,6 +321,16 @@ let arm_if_source =
       "ACCEPT"; "ELSE"; "REJECT \"unsigned\""; "END IF"; "END VALIDATOR";
       "END CONTRACT"; "" ]
 
+(* Lane 98 r2 (fused spent-ref on the enrolled arm): the novel no-CONTEXT
+   enrolled shape (FC02 port: redeemer message + signer, Spending). *)
+let arm_enrolled_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      "REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"Hello, World!\")";
+      Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+        (hex_of ab_key);
+      "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
 let spending_with_signers signatories =
   match Ctx.spending_data ~signatories () with
   | U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ]) ->
@@ -337,6 +347,14 @@ let spending_with_signers signatories =
         | _ -> assert_failure "expected Spending ScriptInfo"
       in
       U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let hello_redeemer = U.B (Bytes.of_string "Hello, World!")
+
+let enrolled_accept_ctx =
+  match spending_with_signers [ ab_key ] with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; hello_redeemer; script_info ])
   | _ -> assert_failure "expected ScriptContext"
 
 let compile_ok label ~filename source =
@@ -413,6 +431,44 @@ let test_n2_if_arm _ =
   test_n2_arm "core IF arm" ~filename:"n2-if.abas" arm_if_source
     (spending_with_signers [ ab_key ])
 
+let contains_sub hay needle =
+  let n = String.length needle in
+  let rec go i =
+    if i + n > String.length hay then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let test_n2_enrolled_arm _ =
+  (* The core enrolled arm refuses the opt-out outright (same route as the
+     core IF arm, pinned in test_check_policy); only the checked behaviour
+     is pinned here, plus the outright OFF refusal. *)
+  test_n2_arm "enrolled arm" ~filename:"n2-enrolled.abas" arm_enrolled_source
+    enrolled_accept_ctx;
+  let policy =
+    match
+      Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
+        "ledger-context"
+    with
+    | Error msg -> assert_failure msg
+    | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+  in
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+      ~check_policy:policy ~filename:"n2-enrolled.abas" arm_enrolled_source
+  in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure "enrolled arm unchecked compiled");
+  let text =
+    String.concat "\n"
+      (List.map Cabol_backend.Diagnostic.to_string
+         out.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool "enrolled arm unchecked: no ABAS-CHECK-ROUTE"
+    (contains_sub text "ABAS-CHECK-ROUTE")
+
 let suite =
   "EQ spent output reference"
   >::: [ "fixture accepts well-formed" >:: test_fixture_accepts_well_formed;
@@ -425,6 +481,7 @@ let suite =
          "n2 accept arm" >:: test_n2_accept_arm;
          "n2 validity arm" >:: test_n2_deadline_arm;
          "n2 signer-present arm" >:: test_n2_signer_present_arm;
-         "n2 core IF arm" >:: test_n2_if_arm ]
+         "n2 core IF arm" >:: test_n2_if_arm;
+         "n2 enrolled arm" >:: test_n2_enrolled_arm ]
 
 let () = run_test_tt_main suite

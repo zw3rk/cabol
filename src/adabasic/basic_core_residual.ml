@@ -482,11 +482,29 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~success:folded)
     | _ -> Ok folded
   in
+  (* Lane 98 r2 (fused spent-ref on the enrolled arm, ruling 18): a Spending
+     body with no CONTEXT never reached the outer spent-reference guard
+     ([compile_fragment_with] only guards CONTEXT bodies), so the novel
+     no-CONTEXT enrolled shapes (GEN-6/GEN-11, FC02 port) accepted every
+     malformed TxOutRef. Record the lane-96 item-2b intent around the legs
+     and discharge it fused into the gate walk ([~spent_fused] below),
+     exactly like the core IF arm. Non-Spending bodies keep their route
+     contract, and CONTEXT bodies keep the outer guard. With
+     ledger-context off this route refuses outright, so there is no
+     opt-out artifact to keep byte-identical. *)
+  let* gated =
+    if validator.purpose = Some Core.Spending && validator.context = None then
+      fragment_result validator.span
+        (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+           ~site:(site "spent-ref" validator.span)
+           ~reject:Basic_spent_ref.reject_message ~success:bounded)
+    else Ok bounded
+  in
   let* fragment =
     fragment_result validator.span
       (Fragment.declare_purpose ~purpose:(guard_purpose validator.purpose)
          ~scope ~context_var:"ctx" ~site:(site "purpose" validator.span)
-         ~reject:"AdaBasic validator purpose mismatch" ~success:bounded)
+         ~reject:"AdaBasic validator purpose mismatch" ~success:gated)
   in
   (* Lane 48r3 B2/B3: GEN-7 empty ACCEPT (no legs) proves the TxInfo
      envelope and the payload shapes through the shared payload gate.
@@ -503,8 +521,10 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
     (requirements = [] && purpose_gated_always_accept validator.purpose)
     || has_mints_exactly_one requirements
   in
-  compile_fragment_with ?requested_optimization ~payload_gate ~output_file
-    ~filename ~source contract validator fragment
+  compile_fragment_with ?requested_optimization ~payload_gate
+    ~spent_fused:
+      (validator.purpose = Some Core.Spending && validator.context = None)
+    ~output_file ~filename ~source contract validator fragment
 
 let lower_requirement_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
   lower_requirement_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5

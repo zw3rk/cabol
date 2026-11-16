@@ -1204,6 +1204,21 @@ ifbody +3389.74/+9492.77 (evidence:
 `test_eq_spent_ref` cells; the FC05/FC06 plan `test_b05_source_coordinates`
 identity pins re-pinned with the value evidence (coordinates unchanged).
 
+**Extended (lane l98 r2 item (a), 2026-11-16):** the remaining novel
+no-CONTEXT enrolled Spending shapes (GEN-6/GEN-11, FC02 port) accepted
+all six mutants too (pre-existing; Fable r1 N1). They now record the
+same fused intent, scoped to Spending without CONTEXT (non-Spending
+and CONTEXT bodies keep their route contract; with ledger-context off
+the route refuses outright, so there is no OFF artifact). Measured ON
+delta on the enrolled accept cell
+(`T/l98-adabasic/r2/enrolled-cost-{before,after}.json`): +3382.81 /
++9448.76, flat +64 / +178 (-O1 cpu +5306833 / mem +21389, the N2 fused
+signature). No forward Spending arm accepts a malformed TxOutRef
+anymore (the boolean/count, paid and port arms reject 6/6 through
+their own guards, as on BASE). Pins: +1 `test_eq_spent_ref` cell (ON
+accept plus six named rejects at default and -O1, OFF refusal). TxId
+length/sign stay unchecked by design: see DEBT-ABAS-SPENT-REF-SHAPE.
+
 ### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, open)
 
 Fable r3 review N6 (byte-identical to BASE, no verdict change in any
