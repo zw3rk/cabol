@@ -754,6 +754,18 @@ let compile_parameterized_structural ?requested_optimization
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
                    ~success ()))
         in
+        (* Lane 98 (Fable r3 N2, ruling 18): the Cancel plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string signer_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" signer_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
+        in
         compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
@@ -797,6 +809,18 @@ let compile_parameterized_structural ?requested_optimization
                    ~reject:
                      "AdaBasic parameterized Refund validity REQUIRE failed"
                    ~success:signed))
+        in
+        (* Lane 98 (Fable r3 N2, ruling 18): the Refund plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string validity_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" validity_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
         in
         compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
@@ -862,6 +886,18 @@ let compile_parameterized_structural ?requested_optimization
                    ~site:(fragment_site "signer" signer_span)
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
                    ~success:valid ()))
+        in
+        (* Lane 98 (Fable r3 N2, ruling 18): the Claim plan checks the
+           spent output reference too, fused into the gate walk; the
+           opt-out path keeps no intent (discharging it tag-only would
+           fail closed). *)
+        let* fragment =
+          if projected then Ok fragment
+          else
+            fragment_result_string signer_span
+              (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
+                 ~site:(fragment_site "spent-ref" signer_span)
+                 ~reject:Basic_spent_ref.reject_message ~success:fragment)
         in
         compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-claim"
@@ -1182,6 +1218,20 @@ let compile_structural_validator ?requested_optimization
                    ~reject:"AdaBasic accept: script purpose mismatch"
                    ~body:(fun _ -> Ok success))
             in
+            (* Lane 98 (Fable r3 N2, ruling 18): the accept arm checks the
+               spent output reference too. The intent is recorded around
+               the decoded envelope and discharged fused into the gate
+               walk (the lane-96 item-2b machinery); the opt-out path
+               keeps no intent (the check is dropped). *)
+            let* fragment =
+              if projected then Ok fragment
+              else
+                fragment_result_string validator.span
+                  (Fragment.with_spent_ref_checked ~scope
+                     ~context_var:"ctx"
+                     ~site:(fragment_site "spent-ref" accept_span)
+                     ~reject:Basic_spent_ref.reject_message ~success:fragment)
+            in
             compile_from_fragment_with_purpose ?requested_optimization
               ~ledger_checks ~output_file ~filename ~source
               ~version:"adabasic-structural-accept"
@@ -1229,6 +1279,20 @@ let compile_structural_validator ?requested_optimization
                                ~reject:
                                  "AdaBasic shared signer REQUIRE failed"
                                ~success ()))
+                    in
+                    (* Lane 98 (Fable r3 N2, ruling 18): the Signer_present
+                       arm checks the spent output reference too (the
+                       lane-96 item-3 machinery, fused into the gate walk);
+                       the opt-out path keeps no intent. *)
+                    let* fragment =
+                      if projected then Ok fragment
+                      else
+                        fragment_result_string require.span
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:fragment)
                     in
                     compile_from_fragment_with_purpose ?requested_optimization
                       ~ledger_checks ~output_file ~filename
@@ -1355,6 +1419,19 @@ let compile_structural_validator ?requested_optimization
                              ~reject:"AdaBasic shared valid-from REQUIRE failed"
                              ~success)
                     in
+                    (* Lane 98 (Fable r3 N2, ruling 18): the Validity arm
+                       checks the spent output reference too, fused into
+                       the gate walk; the opt-out path keeps no intent. *)
+                    let* fragment =
+                      if projected then Ok fragment
+                      else
+                        fragment_result_string require.span
+                          (Fragment.with_spent_ref_checked ~scope
+                             ~context_var:"ctx"
+                             ~site:(fragment_site "spent-ref" require.span)
+                             ~reject:Basic_spent_ref.reject_message
+                             ~success:fragment)
+                    in
                     compile_from_fragment_with_purpose ?requested_optimization
                       ~ledger_checks ~output_file ~filename
                       ~source ~version:"adabasic-shared-valid-from"
@@ -1412,7 +1489,31 @@ let format_source ~filename source =
                  "format cannot keep this comment in place, and will not \
                   drop it: " ^ comment })
 
-let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
+(* Lane 98 (Fable r3 N6): [explain] retires on the older routes like
+   [compile]/[check]/[eval] — a narrowing or record source gets the
+   located [ABAS-SURFACE-RETIRED] naming the forward model, never the
+   parse-level [ABAS-E2101]. Legacy PROGRAM and non-AdaBasic sources
+   keep their existing diagnostics. *)
+let explain_source ~filename source =
+  match route_source ~filename source with
+  | Narrowing -> (
+      let span =
+        match narrowing_span ~filename source with
+        | Some span -> span
+        | None ->
+            {
+              Syntax.start = { filename; line = 1; column = 1 };
+              stop = { filename; line = 1; column = 1 };
+            }
+      in
+      Error
+        {
+          Syntax.code = "ABAS-SURFACE-RETIRED";
+          span;
+          message = String.trim (narrowing_retire_message ~command:"explain");
+        })
+  | Legacy_program | Not_adabasic | Canonical ->
+      Basic_core_explain.explain_source ~filename source
 
 (** Compile routes recognize structural validator bodies. Checked immutable
     literals stay as [Bind] nodes for explain and host evaluation, but those

@@ -1147,10 +1147,15 @@ let lower_flat_requires_in_context _operands _scope ~leg_prefix success
                 error_at expr.Core.span malformed_core
                   "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and \
                    minimum bindings")
+        (* Lane 98 (Fable r3 N7): dead arm removed. [flat_legs_body]
+           admits only VALUE_PAID_TO_AT_LEAST legs, so a non-paid leg can
+           never reach this match; the old text naming signer, validity
+           and hashlock legs described shapes this walker never sees. A
+           non-paid leg here is an internal invariant violation, failed
+           closed. *)
         | _ ->
-            error_at expr.Core.span malformed_core
-              "unsupported REQUIRE in CONTEXT validator (expected signer, \
-               validity, paid, or hashlock leg)")
+            invalid_arg
+              "A4G-E-NONPAID-FLAT-LEG: flat_legs_body admits paid legs only")
     | offender :: _ ->
         (* LD-A2 (lane 89): the offending statement carries the position. *)
         error_at offender.Core.span malformed_core
