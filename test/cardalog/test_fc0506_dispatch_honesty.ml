@@ -72,11 +72,6 @@ let compile_arts ~name source =
   | None -> assert_failure (name ^ ": expected an artifact")
   | Some arts -> arts
 
-let uplc_of_source ~name source =
-  Option.map
-    (fun arts -> arts.Backend_artifacts.uplc_text)
-    (arts_of_source ~name source)
-
 (* BASE strength plus the exact code: no artifact, the exact diagnostic
    code, a non-empty message, a primary location and the filename the
    mutant was compiled under. *)
@@ -595,8 +590,15 @@ let test_fc05_reordered_facts_byte_identical _ =
     replace_once ~needle:"claim_tag(0).\ncancel_tag(1)."
       ~replacement:"cancel_tag(1).\nclaim_tag(0)." source
   in
-  let canonical = uplc_of_source ~name:"fc05.clog" source in
-  let got = uplc_of_source ~name:"fc05-reordered-facts.clog" reordered in
+  (* N2 (r8): compile_arts fails on None, so a double refusal fails
+     here instead of passing as None = None. *)
+  let canonical =
+    (compile_arts ~name:"fc05.clog" source).Backend_artifacts.uplc_text
+  in
+  let got =
+    (compile_arts ~name:"fc05-reordered-facts.clog" reordered)
+      .Backend_artifacts.uplc_text
+  in
   assert_equal ~msg:"FC05 reordered facts give identical UPLC" canonical got
 
 (* Clause order changes the lowering bytes, but verdicts agree on every
@@ -626,8 +628,15 @@ let test_fc06_reordered_directives_byte_identical _ =
       ~needle:":- argument(dispatch/7, 7, integer, in).\n:- determinism(dispatch/7, semidet)."
       ~replacement:":- determinism(dispatch/7, semidet).\n:- argument(dispatch/7, 7, integer, in)." source
   in
-  let canonical = uplc_of_source ~name:"fc06.clog" source in
-  let got = uplc_of_source ~name:"fc06-reordered-directives.clog" reordered in
+  (* N2 (r8): compile_arts fails on None, so a double refusal fails
+     here instead of passing as None = None. *)
+  let canonical =
+    (compile_arts ~name:"fc06.clog" source).Backend_artifacts.uplc_text
+  in
+  let got =
+    (compile_arts ~name:"fc06-reordered-directives.clog" reordered)
+      .Backend_artifacts.uplc_text
+  in
   assert_equal ~msg:"FC06 reordered directives give identical UPLC" canonical
     got
 

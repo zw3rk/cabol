@@ -1043,11 +1043,6 @@ let fc05_claim_vectors =
     ("wrong-signer", [ frozen_cust ], 2000, [ (frozen_ben, 50) ], false);
     ("early", [ frozen_ben ], 0, [ (frozen_ben, 50) ], false);
     ("unpaid", [ frozen_ben ], 2000, [], false);
-    ( "split-identical",
-      [ frozen_ben ],
-      2000,
-      [ (frozen_ben, 25); (frozen_ben, 25) ],
-      true );
     ( "split-distinct",
       [ frozen_ben ],
       2000,
@@ -1067,15 +1062,22 @@ let check_fc05_cardalog ~label filename =
     (fun (case, signatories, lower, outputs, expect) ->
       let ctx = sc ~signatories ~validity_lower:lower ~output_addrs:outputs in
       let got = Eval_reference.is_unit_success (eval_arts a ctx) in
-      if got = expect then ()
-      else if String.equal case "split-identical" then
-        skip_if true
-          "expected failure until lane 94: identical rows collapse \
-           (user decision 2026-11-14 every-output-counts)"
-      else
-        assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
-          false)
-    fc05_claim_vectors
+      assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
+        (got = expect))
+    fc05_claim_vectors;
+  (* N1: the expected-failure identical-row split runs after the loop so
+     every decided row above executes; the skip marks this test, not the
+     rows after it. *)
+  let ctx =
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 25); (frozen_ben, 25) ]
+  in
+  let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+  if got = true then ()
+  else
+    skip_if true
+      "expected failure until lane 94: identical rows collapse \
+       (user decision 2026-11-14 every-output-counts)"
 
 let test_fc05_vault_claim_cardalog _ =
   check_fc05_cardalog ~label:"FC05 cardalog claim" "claim.clog"
