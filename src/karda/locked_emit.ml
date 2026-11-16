@@ -2216,11 +2216,29 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LAllVec operand ->
       emit_reduce ~path ~env ~txinfo ~own_policy ~sum:false operand ~k
   | LAnd (left, right) ->
+      (* A single term-level thunk carries the result: the rest of the
+         program is bound once, not once per branch (the unjoined shape
+         rebuilt the continuation in both arms, multiplying every
+         downstream walker per conjunction -- the same disease the
+         singleton-count join next to emit_cmp_int cures). A term-level
+         [TLet] + [TApp] is used, not a [TLetCont] join: codegen
+         deliberately un-shares natural multi-use continuations, while
+         term lambdas applied at multiple sites are respected exactly
+         like the existing shared walker fragments. The thunk is a
+         value; each application runs the already-built downstream at
+         the taken arm, so evaluation counts and order are untouched. *)
       emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-          C.TIf (C.TVar lv,
-            emit_isolated (fun () ->
-                emit_expr ~path ~env ~txinfo ~own_policy right ~k),
-            emit_isolated (fun () -> bool_const_term false ~k)))
+          let j = H.fresh_var "lk_and_join" in
+          let result = H.fresh_var "lk_and_res" in
+          let join_body = emit_isolated (fun () -> k result) in
+          C.TLet (j, lam_nest [ result ] join_body,
+            C.TIf (C.TVar lv,
+              emit_isolated (fun () ->
+                  emit_expr ~path ~env ~txinfo ~own_policy right
+                    ~k:(fun rv -> C.TApp (C.TVar j, [ C.TVar rv ]))),
+              emit_isolated (fun () ->
+                  bool_const_term false
+                    ~k:(fun fv -> C.TApp (C.TVar j, [ C.TVar fv ]))))))
   | LOr (left, right) ->
       emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
@@ -3058,21 +3076,39 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                tests unwrap the bridge cell fresh in every arm, so a
                later arm never reuses variables bound inside an earlier
                arm's branch. The prefix openings stay visible inside. *)
+            (* The remaining dispatch is built once and shared by the
+               two mismatch paths through one term-level thunk (the
+               unjoined shape embedded the whole remaining dispatch --
+               every later arm -- twice per arm test). A term-level
+               [TLet] + [TApp] is used, not a [TLetCont] join: codegen
+               deliberately un-shares natural multi-use continuations
+               (only [shared_k_*] sweep names qualify), while term
+               lambdas applied at multiple sites are respected exactly
+               like the existing shared walker fragments. The thunk is
+               a value; each application runs the already-built [next]
+               at the mismatch point, so evaluation counts and order
+               are untouched. *)
             let next = dispatch more in
-            emit_isolated (fun () ->
-                emit_expr ~path ~env ~txinfo ~own_policy (test_tag tag)
-                  ~k:(fun t ->
-                    emit_expr ~path ~env ~txinfo ~own_policy
-                      (test_arity (List.length fields))
-                      ~k:(fun n ->
-                        C.TIf
-                          (C.TVar t,
-                           C.TIf
-                             (C.TVar n,
-                              with_fields fields env (fun env2 ->
-                                  arm_term env2),
-                              next),
-                           next))))
+            let thunk = H.fresh_var "lk_dispatch_thunk" in
+            let u = H.fresh_var "lk_dispatch_u" in
+            let apply_thunk =
+              C.TApp (C.TVar thunk, [ C.TValue C.VUnit ])
+            in
+            C.TLet (thunk, lam_nest [ u ] next,
+              emit_isolated (fun () ->
+                  emit_expr ~path ~env ~txinfo ~own_policy (test_tag tag)
+                    ~k:(fun t ->
+                      emit_expr ~path ~env ~txinfo ~own_policy
+                        (test_arity (List.length fields))
+                        ~k:(fun n ->
+                          C.TIf
+                            (C.TVar t,
+                             C.TIf
+                               (C.TVar n,
+                                with_fields fields env (fun env2 ->
+                                    arm_term env2),
+                                apply_thunk),
+                             apply_thunk)))))
       in
       dispatch con_arms
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
