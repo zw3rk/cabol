@@ -1,8 +1,11 @@
 (* Named types that are not declared bounded sets must not be classified as
    set constants at the surface bridge. Action types and unknown/future
    nominal names refuse with exactly one located PASC-P5-E004 on the named
-   type token — no SURFACE_OK and no pretty rewrite-as-scalar. Public
-   compile pins the same code/message/span with artifacts=None. *)
+   type token — no SURFACE_OK and no pretty rewrite-as-scalar.
+   FAM-1 retirement (lane 88 r9): canonical-shaped sources retire at the
+   product route, so public compile pins located 1:1 [PASC-SURFACE-RETIRED]
+   naming the canonical v2 surface with artifacts=None instead of the old
+   code/message/span. *)
 
 open OUnit2
 
@@ -69,9 +72,17 @@ let assert_bridge_e004 ~label ~type_name ~line err =
       assert_equal ~msg:(label ^ ": bridge end column") col_end
         p.S.end_pos.S.column
 
-let assert_compile_e004 ~label ~type_name ~line src =
-  let col_start, col_end = type_token_columns type_name in
-  let expected_msg = expected_message type_name in
+let contains_substring hay needle =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) hay 0);
+    true
+  with Not_found -> false
+
+(* FAM-1 retirement (lane 88 r9): a canonical-shaped source retires at
+   the product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface and the locked form, and no artifact — the old
+   per-construct refusal never runs. *)
+let assert_compile_retired ~label src =
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with exn ->
@@ -80,30 +91,37 @@ let assert_compile_e004 ~label ~type_name ~line src =
   in
   assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+  assert_bool (label ^ ": compile reports an error")
+    (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics);
+  let codes =
+    List.map
+      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.code)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_equal ~msg:(label ^ ": exactly one compile error") 1
-    (List.length errors);
-  let diag = List.hd errors in
-  assert_equal ~msg:(label ^ ": compile code") "PASC-P5-E004"
-    diag.Cabol_backend.Diagnostic.code;
-  assert_equal ~msg:(label ^ ": compile message") expected_msg
-    diag.Cabol_backend.Diagnostic.message;
-  match diag.Cabol_backend.Diagnostic.primary with
-  | None -> assert_failure (label ^ ": missing primary span")
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": compile start line") line
-        loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": compile end line") line
-        loc.Cabol_backend.Diagnostic.line_end;
-      assert_equal ~msg:(label ^ ": compile start column") col_start
-        loc.Cabol_backend.Diagnostic.col_start;
-      assert_equal ~msg:(label ^ ": compile end column") col_end
-        loc.Cabol_backend.Diagnostic.col_end
+  assert_bool
+    (label ^ ": compile carries PASC-SURFACE-RETIRED, got: "
+    ^ String.concat ", " codes)
+    (List.mem "PASC-SURFACE-RETIRED" codes);
+  (match
+     List.find_opt
+       (fun (d : Cabol_backend.Diagnostic.t) ->
+         d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
+       out.Cabol_backend.Compile.diagnostics
+   with
+  | None -> assert_failure (label ^ ": retire diagnostic missing")
+  | Some diag -> (
+      (match diag.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire start line") 1
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire start column") 1
+            loc.Cabol_backend.Diagnostic.col_start);
+      let msg = diag.Cabol_backend.Diagnostic.message in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (contains_substring msg "canonical v2 surface is retired");
+      assert_bool (label ^ ": names the locked form")
+        (contains_substring msg "locked surface")))
 
 let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
   (match B.of_v2_string ~filename src with
@@ -114,7 +132,8 @@ let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
            "%s: SURFACE_OK (named non-set must refuse at bridge); pretty=%S"
            label pretty)
   | Error err -> assert_bridge_e004 ~label ~type_name ~line err);
-  assert_compile_e004 ~label ~type_name ~line src
+  (* FAM-1 retirement: public compile retires before the E004 check. *)
+  assert_compile_retired ~label src
 
 let test_action_type_not_bounded_set _ =
   assert_named_not_set_refusal ~label:"RecoveryAction as set"

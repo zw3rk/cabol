@@ -8004,27 +8004,35 @@ let test_pc_id06_canonical_diagnostics _ =
       ("menhir", Pascard_legacy_regression.Parse.menhir_of_string);
       ("of_string", Pascard_legacy_regression.Parse.of_string);
     ];
+  (* FAM-1 retirement (lane 88 r9): the menhir-shaped duplicate-type
+     source retires at [check_source] with located 1:1
+     [PASC-SURFACE-RETIRED] naming the menhir surface — the old Typing
+     [PASC-E2502] at 5:6-12 never runs. *)
+  let diags = Pascard.check_source ~filename:dup_file duplicate_type_source in
+  assert_equal ~msg:"duplicate type name: no E2502" ~printer:string_of_int 0
+    (List.length
+       (List.filter
+          (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
+          diags));
   let hits =
-    Pascard.check_source ~filename:dup_file duplicate_type_source
-    |> List.filter (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
+    List.filter
+      (fun (d : Diagnostic.t) -> String.equal d.code "PASC-SURFACE-RETIRED")
+      diags
   in
-  assert_equal ~msg:"duplicate type name: one E2502" ~printer:string_of_int 1
-    (List.length hits);
+  assert_equal ~msg:"duplicate type name: one PASC-SURFACE-RETIRED"
+    ~printer:string_of_int 1 (List.length hits);
   let (d : Diagnostic.t) = List.hd hits in
-  assert_equal ~msg:"duplicate type name: Typing origin"
-    ~printer:(function Diagnostic.Typing -> "Typing" | _ -> "?")
-    Diagnostic.Typing d.origin;
+  assert_bool "duplicate type name: names the menhir surface"
+    (contains_substr d.message "menhir script-record surface is retired");
   (match d.primary with
   | None -> assert_failure "duplicate type name: missing primary"
   | Some loc ->
       assert_equal ~msg:"duplicate type name: filename" ~printer:(fun s -> s)
         dup_file loc.filename;
-      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 5
+      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 1
         loc.line_start;
       assert_equal ~msg:"duplicate type name: col_start" ~printer:string_of_int
-        6 loc.col_start;
-      assert_equal ~msg:"duplicate type name: col_end" ~printer:string_of_int 12
-        loc.col_end)
+        1 loc.col_start)
 
 let test_pc_id06_mixed_enum_owner_is_located _ =
   let source =

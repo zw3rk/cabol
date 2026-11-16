@@ -1,12 +1,20 @@
 (** OX-E11 — PasCard general-purpose non-goal negatives.
 
-    Pointers, [file of], [type … = object|class], exception/[raise], and
-    direct unrestricted recursion fail with one located [PASC-E24xx] through
-    Canonical V2 routes, public V1/Wirth [Smoke]/[Pascard]
-    [compile_source]/[compile_file], and the [pascard check]/[compile
-    --source-map] CLI. Multiple hits report the earliest source span.
+    FAM-1 retirement (lane 88 r9): the canonical v2 surface is retired, so
+    canonical-shaped non-goal sources retire at the product route with
+    located 1:1 [PASC-SURFACE-RETIRED] naming the canonical v2 surface and
+    the locked form, and no artifact ([Pascard.compile_source],
+    [Pascard.compile_file], [pascard check], [pascard compile --source-map]).
+    The E24xx contract belonged to the retired route: pointers, [file of],
+    [type … = object|class], exception/[raise], and direct unrestricted
+    recursion still fail with one located [PASC-E24xx] through the internal
+    [Surface_bridge.of_v2_string], [Canonical_v2.compile_source],
+    [Canonical_v2.compile_file], and the V1 host — those legs are unchanged.
+    Multiple hits report the earliest source span (bridge leg).
     Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood;
-    exact-word binders/callees prove syntax-context detection. *)
+    exact-word binders/callees prove syntax-context detection. Canonical
+    accept-neighborhoods still bridge-accept through the internals but
+    retire at the product route. *)
 
 open OUnit2
 
@@ -134,25 +142,58 @@ let assert_canonical_reject ~msg expect source =
   assert_compile_reject ~msg ~route:"Canonical_v2.compile_source" expect
     outcome
 
-let assert_smoke_reject ~msg expect source =
+let retire_code = "PASC-SURFACE-RETIRED"
+
+(** FAM-1 retirement pin for a product-route outcome: no artifact, carries
+    [PASC-SURFACE-RETIRED] located at [filename]:1:1 naming [route_label]
+    and the locked form. Canonical-shaped sources name the canonical v2
+    surface; non-goal inputs belong to no route and name the nongoal
+    surface. *)
+let assert_outcome_retired ~msg ~route ~filename ~route_label
+    (outcome : Compile.compile_outcome) =
+  assert_bool (msg ^ ": " ^ route ^ " no artifacts") (outcome.artifacts = None);
+  assert_bool
+    (msg ^ ": " ^ route ^ " has error")
+    (D.has_error outcome.diagnostics);
+  match
+    List.find_opt (fun d -> d.D.code = retire_code) outcome.diagnostics
+  with
+  | None -> assert_failure (msg ^ ": " ^ route ^ " missing " ^ retire_code)
+  | Some d -> (
+      (match d.D.primary with
+      | None ->
+          assert_failure (msg ^ ": " ^ route ^ " retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(msg ^ ": " ^ route ^ " retire line")
+            ~printer:string_of_int 1 loc.D.line_start;
+          assert_equal ~msg:(msg ^ ": " ^ route ^ " retire column")
+            ~printer:string_of_int 1 loc.D.col_start;
+          assert_bool (msg ^ ": " ^ route ^ " retire filename")
+            (String.equal loc.D.filename filename));
+      assert_bool (msg ^ ": " ^ route ^ " names " ^ route_label)
+        (contains ~sub:route_label d.D.message);
+      assert_bool (msg ^ ": " ^ route ^ " names the locked form")
+        (contains ~sub:"locked surface" d.D.message))
+
+let assert_smoke_retired ~msg ~route_label source =
   (* Smoke's public [compile_source] stamps locations as [<input>]. *)
-  let expect = { expect with filename = "<input>" } in
-  let outcome = Smoke.compile_source source in
-  assert_compile_reject ~msg ~route:"Smoke.compile_source" expect outcome
+  assert_outcome_retired ~msg ~route:"Smoke.compile_source" ~filename:"<input>"
+    ~route_label (Smoke.compile_source source)
 
 let assert_v1_source_reject ~msg expect source =
   let expect = { expect with filename = "<input>" } in
   assert_compile_reject ~msg ~route:"host Parse.of_string" expect
     (compile_host source)
 
-(** Located public [compile_file] routes on a fresh temp path. *)
-let assert_compile_file_reject ~msg expect source =
+(** Located [compile_file] routes on a fresh temp path: the internal
+    canonical route keeps the E24xx pin; the public route retires. *)
+let assert_compile_file_reject ~msg expect ~route_label source =
   with_temp_source ~prefix:"ox_e11_lib_" source (fun path ->
       let expect = { expect with filename = path } in
-      assert_compile_reject ~msg ~route:"Pascard.compile_file" expect
-        (Pascard.compile_file path);
       assert_compile_reject ~msg ~route:"Canonical_v2.compile_file" expect
-        (V2.compile_file path))
+        (V2.compile_file path);
+      assert_outcome_retired ~msg ~route:"Pascard.compile_file" ~filename:path
+        ~route_label (Pascard.compile_file path))
 
 type cli_result = { status : int; stdout : string; stderr : string }
 
@@ -250,14 +291,21 @@ let assert_cli_compile_no_artifact ~msg expect source =
                stderr);
           assert_no_artifacts ~msg [ uplc; map ]))
 
+(** Retired-route expectation for the CLI legs: the retired diagnostic at
+    1:1 (the temp path is named by the CLI itself). *)
+let retired_cli_expect = { code = retire_code; line = 1; column = 1; filename = "" }
+
 let assert_reject_all_routes ~msg expect source =
+  (* Non-goal inputs belong to no route: the product route names the
+     nongoal surface when it retires them. *)
   assert_bridge_reject ~msg expect source;
   assert_canonical_reject ~msg expect source;
-  assert_smoke_reject ~msg expect source;
+  assert_smoke_retired ~msg ~route_label:"nongoal surface is retired" source;
   assert_v1_source_reject ~msg expect source;
-  assert_compile_file_reject ~msg expect source;
-  assert_cli_check_reject ~msg expect source;
-  assert_cli_compile_no_artifact ~msg expect source
+  assert_compile_file_reject ~msg expect
+    ~route_label:"nongoal surface is retired" source;
+  assert_cli_check_reject ~msg retired_cli_expect source;
+  assert_cli_compile_no_artifact ~msg retired_cli_expect source
 
 let assert_outcome_accept ~msg ~route (outcome : Compile.compile_outcome) =
   assert_bool (msg ^ ": " ^ route ^ " artifacts")
@@ -298,9 +346,11 @@ let assert_not_codes ~msg ~codes source =
 
 type accept_surface = Canonical_v2 | Wirth_v1
 
-(** Public library accept. [Canonical_v2] uses bridge + default compile routes;
-    [Wirth_v1] uses the accepted Menhir/[function combine…] surface via V1
-    [compile_source]/[compile_file]. Both exercise located [compile_file]. *)
+(** Public library accept. [Canonical_v2] uses bridge + internal canonical
+    compile routes; the public [Smoke]/[Pascard] routes retire
+    canonical-shaped sources (FAM-1). [Wirth_v1] uses the accepted
+    Menhir/[function combine…] surface via V1 [compile_source]/[compile_file].
+    Both exercise located [compile_file]. *)
 let assert_library_accept ?(surface = Canonical_v2) ~msg source =
   match surface with
   | Canonical_v2 ->
@@ -309,12 +359,16 @@ let assert_library_accept ?(surface = Canonical_v2) ~msg source =
        | Error e ->
            assert_failure
              (msg ^ ": bridge reject " ^ B.error_to_string e));
-      assert_outcome_accept ~msg ~route:"Smoke.compile_source"
-        (Smoke.compile_source source);
+      (* FAM-1 retirement: the public routes retire instead of accepting.
+         Well-formed canonical neighborhoods name the canonical v2
+         surface. *)
+      assert_smoke_retired ~msg ~route_label:"canonical v2 surface is retired"
+        source;
       assert_outcome_accept ~msg ~route:"Canonical_v2.compile_source"
         (V2.compile_source ~filename:"ox-e11-ok.pascard" source);
       with_temp_source ~prefix:"ox_e11_ok_" source (fun path ->
-          assert_outcome_accept ~msg ~route:"Pascard.compile_file"
+          assert_outcome_retired ~msg ~route:"Pascard.compile_file"
+            ~filename:path ~route_label:"canonical v2 surface is retired"
             (Pascard.compile_file path);
           assert_outcome_accept ~msg ~route:"Canonical_v2.compile_file"
             (V2.compile_file path))

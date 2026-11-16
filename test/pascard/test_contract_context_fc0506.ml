@@ -485,26 +485,31 @@ end.
   (match out.Compile.artifacts with
   | None -> ()
   | Some _ -> assert_failure "reg: malformed case-arm source must not compile");
-  let e019 =
+  (* FAM-1 retirement (lane 88 r9): the canonical-shaped probe retires at
+     1:1 before any case-arm check runs — the old located PASC-P5-E019
+     refusal is replaced by [PASC-SURFACE-RETIRED] naming the canonical
+     v2 surface. *)
+  let retired =
     List.find_opt
-      (fun (d : Cabol_backend.Diagnostic.t) -> d.Diagnostic.code = "PASC-P5-E019")
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Diagnostic.code = "PASC-SURFACE-RETIRED")
       out.diagnostics
   in
-  (match e019 with
+  (match retired with
   | None ->
       assert_failure
-        ("reg: expected the located PASC-P5-E019 refusal, got: "
+        ("reg: expected the located PASC-SURFACE-RETIRED refusal, got: "
         ^ String.concat "; "
             (List.map Diagnostic.to_string out.diagnostics))
   | Some d ->
-      assert_bool "reg: refusal names the Claim arm shape"
-        (contains_str ~sub:"FC05 Claim arm must be SignedBy" d.message);
+      assert_bool "reg: refusal names the canonical v2 surface"
+        (contains_str ~sub:"canonical v2 surface is retired" d.message);
       (match d.primary with
       | None -> assert_failure "reg: refusal must be located"
       | Some loc ->
-          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 5
+          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 1
             loc.line_start;
-          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 3
+          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 1
             loc.col_start));
   (* Positive control: the shipped literal vault of the same skeleton still
      compiles. *)

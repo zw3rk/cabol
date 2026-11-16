@@ -62,54 +62,6 @@ let contains ~needle haystack =
   needle_length = 0 || search 0
 
 
-(** Source-map byte identity is meaningful only when the inputs share the same
-    source text. Reordered / reformatted sources may emit different map bytes
-    for the same UPLC plan. *)
-let assert_nonempty_valid_source_map label = function
-  | None -> assert_failure (label ^ ": source_map_v3 missing")
-  | Some map -> (
-      assert_bool (label ^ ": source_map_v3 non-empty") (String.length map > 0);
-      match E.validate_source_map_v3 map with
-      | Ok metrics ->
-          assert_bool (label ^ ": source_map_v3 has decoded VLQ segments")
-            (metrics.decoded_vlq_segments > 0)
-      | Error reason ->
-          assert_failure (label ^ ": source_map_v3 invalid: " ^ reason))
-
-let rec without_source_locations : Cabol_uplc.Uplc_ast.term -> Cabol_uplc.Uplc_ast.term = function
-  | Cabol_uplc.Uplc_ast.TLocated (_, term) -> without_source_locations term
-  | Apply (fn, arg) -> Apply (without_source_locations fn, without_source_locations arg)
-  | Lambda (name, body) -> Lambda (name, without_source_locations body)
-  | Delay body -> Delay (without_source_locations body)
-  | Force body -> Force (without_source_locations body)
-  | Case (c, bs) ->
-      Case (without_source_locations c, List.map without_source_locations bs)
-  | (Var _ | Constant _ | Error | Builtin _) as term -> term
-
-let plan_program (artifact : Arts.t) =
-  { artifact.uplc_program with
-    term = without_source_locations artifact.uplc_program.term }
-
-let artifact_plan_equal label expected actual =
-  assert_equal ~msg:(label ^ ": UPLC program without source locations")
-    (plan_program expected) (plan_program actual);
-  assert_equal ~msg:(label ^ ": UPLC text") expected.uplc_text actual.uplc_text;
-  assert_equal ~msg:(label ^ ": compact UPLC") expected.uplc_compact_text
-    actual.uplc_compact_text;
-  assert_equal ~msg:(label ^ ": structural report") expected.structural_report
-    actual.structural_report;
-  assert_equal ~msg:(label ^ ": fingerprint") expected.build_fingerprint
-    actual.build_fingerprint;
-  assert_equal ~msg:(label ^ ": residual mode") expected.residual_mode
-    actual.residual_mode
-
-let artifact_equal label expected actual =
-  assert_equal ~msg:(label ^ ": exact UPLC program including locations")
-    expected.Arts.uplc_program actual.Arts.uplc_program;
-  artifact_plan_equal label expected actual;
-  assert_equal ~msg:(label ^ ": source map") expected.source_map_v3
-    actual.source_map_v3
-
 let artifact_of_outcome label outcome =
   assert_bool (label ^ ": no error diagnostics")
     (not
@@ -129,72 +81,63 @@ let assert_public_v2_rejects label source =
   assert_bool (label ^ ": public v2 rejection")
     (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics)
 
-let fixture_data ~signatories ~validity_lower ~outputs =
-  Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
-    (Fixture.c01_accept_fixture ())
-
-(** FAM-2 (user decision 2026-11-03): the Envelope canonical sources
-    declare ben/a1/a2/a3 as the family's frozen credentials, so vectors
-    carry the decoded 28-byte keys. *)
-let decode_frozen_hex hex =
-  match Cabol_backend.Residual_line_dsl.decode_hex hex with
-  | Some bytes -> Bytes.to_string bytes
-  | None -> assert_failure ("bad frozen hex " ^ hex)
-
-let ben_key = decode_frozen_hex "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-let a1_key = decode_frozen_hex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
-let a3_key = decode_frozen_hex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+(** FAM-1 retirement (lane 88 r9): the public route retires a
+    canonical-shaped source with located 1:1 [PASC-SURFACE-RETIRED]
+    naming the canonical v2 surface and the locked form, and no
+    artifact. *)
+let assert_public_retired ~label source =
+  let outcome = Smoke.compile_source source in
+  assert_equal ~msg:(label ^ ": no public artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  assert_bool (label ^ ": public route reports an error")
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
+  let retired =
+    List.find_opt
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  match retired with
+  | None -> assert_failure (label ^ ": missing PASC-SURFACE-RETIRED")
+  | Some d -> (
+      (match d.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire line") 1
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1
+            loc.Cabol_backend.Diagnostic.col_start);
+      let msg = d.Cabol_backend.Diagnostic.message in
+      let has sub =
+        let n = String.length sub and m = String.length msg in
+        let rec go i =
+          if i + n > m then false
+          else if String.sub msg i n = sub then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (has "canonical v2 surface is retired");
+      assert_bool (label ^ ": names the locked form") (has "locked surface"))
 
 let test_public_fc01_typed_artifact_identity _ =
-  let public = artifact_of_outcome "public FC01" (Smoke.compile_source E.fc01_source) in
-  let typed =
-    artifact_of_outcome "typed FC01 oracle"
-      (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
-  in
-  artifact_equal "public FC01 equals Canonical_v2 baseline" typed public;
-  let relocated =
-    { public with uplc_program = { public.uplc_program with
-        term = Cabol_uplc.Uplc_ast.TLocated
-          ({ Cabol_common.Ast.dummy_loc with filename = "different-location" },
-           public.uplc_program.term) } }
-  in
-  (* Only the raw location differs; the reordered-plan helper may ignore it,
-     but the identical-source helper must reject it. *)
-  artifact_plan_equal "location-only mutation keeps the plan" typed relocated;
-  let refused =
-    try artifact_equal "same-source location mutation" typed relocated; false
-    with OUnitTest.OUnit_failure _ -> true
-  in
-  assert_bool "same-source equality must reject a location-only mutation" refused
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     FC01 source instead of matching the Canonical_v2 baseline — located
+     1:1 [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no
+     artifact. The internal canonical route still compiles the source, so
+     it stays well-formed. *)
+  assert_public_retired ~label:"public FC01" E.fc01_source;
+  ignore
+    (artifact_of_outcome "typed FC01 oracle"
+       (Cabol_pascard.Canonical_v2.compile_source E.fc01_source))
 
 let test_public_fc01_same_artifact_differential _ =
-  let artifact =
-    artifact_of_outcome "public FC01 differential"
-      (Smoke.compile_source E.fc01_source)
-  in
-  let evaluate label data =
-    let outcome = Eval.evaluate_validator_with_data artifact data in
-    assert_bool (label ^ " rejects evaluation error")
-      (not (Eval.is_unsupported outcome));
-    outcome
-  in
-  assert_bool "FC01 positive accepts"
-    (Eval.is_unit_success
-       (evaluate "positive"
-          (fixture_data ~signatories:[ ben_key ] ~validity_lower:1000
-             ~outputs:[ (ben_key, 40) ])));
-  List.iter
-    (fun (label, data) ->
-      assert_bool (label ^ " rejects") (Eval.is_failure (evaluate label data)))
-    [ ( "bad signer",
-        fixture_data ~signatories:[ "other" ] ~validity_lower:1000
-          ~outputs:[ (ben_key, 40) ] );
-      ( "early validity",
-        fixture_data ~signatories:[ ben_key ] ~validity_lower:999
-          ~outputs:[ (ben_key, 40) ] );
-      ( "underpayment",
-        fixture_data ~signatories:[ ben_key ] ~validity_lower:1000
-          ~outputs:[ (ben_key, 39) ] ) ]
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     FC01 source — located 1:1 [PASC-SURFACE-RETIRED] naming the canonical
+     v2 surface, no artifact — so there is no public artifact to evaluate.
+     The accept/reject differential now lives on the locked route. *)
+  assert_public_retired ~label:"public FC01 differential" E.fc01_source
 
 let test_public_fc01_typed_authority_fail_closed _ =
   (* FAM-2: the reordered twin declares ben as the frozen credential, so
@@ -210,60 +153,26 @@ let test_public_fc01_typed_authority_fail_closed _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  let public = artifact_of_outcome "public reordered FC01" (Smoke.compile_source reordered) in
-  let canonical =
-    artifact_of_outcome "canonical FC01"
-      (Cabol_pascard.Canonical_v2.compile_source E.fc01_source)
-  in
-  (* Same plan / UPLC; map bytes may differ because the source text differs. *)
-  artifact_plan_equal "reordered FC01 still matches canonical FC01 plan" canonical
-    public;
-  (* A real operand change must remain visible to the plan comparison. *)
+  (* FAM-1 retirement (lane 88 r9): both the reordered twin and the
+     changed-payment variant retire at the public route — located 1:1
+     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no artifact.
+     Plan comparison and evaluation now live on the locked route. *)
+  assert_public_retired ~label:"public reordered FC01" reordered;
   let changed_source =
     Str.global_replace (Str.regexp_string "(ben, 40)") "(ben, 41)" reordered
   in
-  let changed =
-    artifact_of_outcome "changed FC01 payment" (Smoke.compile_source changed_source)
-  in
-  assert_bool "changed payment changes the UPLC plan"
-    (plan_program canonical <> plan_program changed);
-  assert_bool "changed payment changes compact bytes"
-    (canonical.uplc_compact_text <> changed.uplc_compact_text);
-  assert_bool "changed payment changes the fingerprint"
-    (canonical.build_fingerprint <> changed.build_fingerprint);
-  let payment40 = fixture_data ~signatories:[ben_key] ~validity_lower:1000
-      ~outputs:[(ben_key, 40)] in
-  List.iter (fun artifact ->
-      assert_bool "original and reordered payment40 accept"
-        (Eval.is_unit_success (Eval.evaluate_validator_with_data artifact payment40)))
-    [canonical; public];
-  assert_bool "changed payment41 rejects payment40"
-    (Eval.is_failure (Eval.evaluate_validator_with_data changed payment40));
-  assert_nonempty_valid_source_map "reordered FC01" public.source_map_v3;
-  assert_nonempty_valid_source_map "canonical FC01" canonical.source_map_v3
+  assert_public_retired ~label:"changed FC01 payment" changed_source
 
 let test_public_fc03_typed_artifact_identity_and_differential _ =
-  let public = artifact_of_outcome "public FC03" (Smoke.compile_source E.fc03_source) in
-  let baseline =
-    artifact_of_outcome "typed FC03 oracle"
-      (Cabol_pascard.Canonical_v2.compile_source E.fc03_source)
-  in
-  artifact_equal "public FC03 equals Canonical_v2 baseline" baseline public;
-  let evaluate label data =
-    let outcome = Eval.evaluate_validator_with_data public data in
-    assert_bool (label ^ " is not Unsupported") (not (Eval.is_unsupported outcome));
-    outcome
-  in
-  assert_bool "FC03 two authorized signers accept"
-    (Eval.is_unit_success
-       (evaluate "FC03 positive"
-          (fixture_data ~signatories:[ a1_key; a3_key ] ~validity_lower:1000
-             ~outputs:[ (a1_key, 40) ])));
-  assert_bool "FC03 one authorized signer rejects"
-    (Eval.is_failure
-       (evaluate "FC03 negative"
-          (fixture_data ~signatories:[ a1_key ] ~validity_lower:1000
-             ~outputs:[ (a1_key, 40) ])))
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     FC03 source — located 1:1 [PASC-SURFACE-RETIRED] naming the canonical
+     v2 surface, no artifact — so there is no public artifact to compare
+     or evaluate. The internal canonical route still compiles the source,
+     so it stays well-formed. *)
+  assert_public_retired ~label:"public FC03" E.fc03_source;
+  ignore
+    (artifact_of_outcome "typed FC03 oracle"
+       (Cabol_pascard.Canonical_v2.compile_source E.fc03_source))
 
 let test_public_fc03_typed_authority_fail_closed _ =
   let near_miss =
@@ -541,8 +450,26 @@ let test_parallel_determinism _ =
   | first :: rest -> List.iter (fun result -> assert_equal first result) rest
 
 let test_public_flagship_parallel_determinism _ =
-  let fc01_baseline_outcome = Smoke.compile_source E.fc01_source in
-  let fc03_baseline_outcome = Smoke.compile_source E.fc03_source in
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     flagship sources, so parallel compilation stays deterministic by
+     reporting the same located retirement diagnostic on every worker. *)
+  let retire_signature ~label outcome =
+    (match outcome.Cabol_backend.Compile.artifacts with
+    | None -> ()
+    | Some _ -> assert_failure (label ^ ": retired source produced an artifact"));
+    match
+      List.find_opt
+        (fun (d : Cabol_backend.Diagnostic.t) ->
+          d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
+        outcome.Cabol_backend.Compile.diagnostics
+    with
+    | None -> assert_failure (label ^ ": missing PASC-SURFACE-RETIRED")
+    | Some d -> Cabol_backend.Diagnostic.to_string d
+  in
+  let fc01_baseline = retire_signature ~label:"FC01 sequential baseline"
+      (Smoke.compile_source E.fc01_source) in
+  let fc03_baseline = retire_signature ~label:"FC03 sequential baseline"
+      (Smoke.compile_source E.fc03_source) in
   let jobs =
     Array.init 32 (fun slot ->
         let kind, index, source =
@@ -564,42 +491,22 @@ let test_public_flagship_parallel_determinism _ =
            (kind, index, result))
   in
   let failures = ref [] in
-  let attempt label f =
-    try f () with exn -> failures := (label ^ ": " ^ Printexc.to_string exn) :: !failures
-  in
-  let artifact label outcome =
-    try Some (artifact_of_outcome label outcome)
-    with exn ->
-      failures := (label ^ ": " ^ Printexc.to_string exn) :: !failures;
-      None
-  in
-  let fc01_baseline = artifact "FC01 sequential baseline" fc01_baseline_outcome in
-  let fc03_baseline = artifact "FC03 sequential baseline" fc03_baseline_outcome in
-  List.iter
-    (fun (label, baseline) ->
-      match baseline with
-      | Some artifact ->
-          attempt (label ^ ": source_map_v3") (fun () ->
-              assert_nonempty_valid_source_map label artifact.Arts.source_map_v3)
-      | None -> ())
-    [ ("FC01 sequential baseline", fc01_baseline);
-      ("FC03 sequential baseline", fc03_baseline) ];
   List.iter
     (fun (kind, index, result) ->
       let label = Printf.sprintf "%s worker %d" kind index in
       match result with
       | Error message -> failures := (label ^ ": " ^ message) :: !failures
       | Ok outcome -> (
-          match artifact label outcome with
-          | None -> ()
-          | Some artifact ->
-              attempt (label ^ ": source_map_v3") (fun () ->
-                  assert_nonempty_valid_source_map label artifact.Arts.source_map_v3);
-              (match if kind = "FC01" then fc01_baseline else fc03_baseline with
-              | Some baseline ->
-                  attempt (label ^ ": artifact mismatch") (fun () ->
-                      artifact_equal label baseline artifact)
-              | None -> ())))
+          match
+            (try Ok (retire_signature ~label outcome)
+             with exn -> Error (Printexc.to_string exn))
+          with
+          | Error message -> failures := (label ^ ": " ^ message) :: !failures
+          | Ok signature ->
+              let baseline = if kind = "FC01" then fc01_baseline else fc03_baseline in
+              if not (String.equal baseline signature) then
+                failures :=
+                  (label ^ ": retirement mismatch: " ^ signature) :: !failures))
     joined;
   match List.rev !failures with
   | [] -> ()

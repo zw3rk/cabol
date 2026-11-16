@@ -77,15 +77,46 @@ let parse_ok ~msg src =
 
 module Pascard = Cabol_pascard.Pascard
 
-(** The public CLI-equivalent entry (era-carrying shells route to the
-    legacy surface through Product_compile). *)
-let public_parse_ok ~msg src =
+(* FAM-1 retirement (lane 88 r9): an older-route shell retires at the
+   public route with located 1:1 [PASC-SURFACE-RETIRED] naming
+   [route_label] and the locked form, and no artifact. *)
+let assert_public_retired ~msg ~route_label src =
   let out = Pascard.compile_source src in
-  assert_bool
-    (Printf.sprintf "%s: expected public-route compile success; got [%s]" msg
-       (String.concat "; "
-          (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics)))
-    (Option.is_some out.Cabol_backend.Compile.artifacts)
+  assert_bool (msg ^ ": retired source produces no artifact")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  assert_bool (msg ^ ": retired source reports an error")
+    (Diag.has_error out.Cabol_backend.Compile.diagnostics);
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
+      out.Cabol_backend.Compile.diagnostics
+  with
+  | None -> assert_failure (msg ^ ": missing PASC-SURFACE-RETIRED")
+  | Some d -> (
+      (match d.Diag.primary with
+      | None -> assert_failure (msg ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(msg ^ ": retire line") 1 loc.Diag.line_start;
+          assert_equal ~msg:(msg ^ ": retire column") 1 loc.Diag.col_start);
+      assert_bool (msg ^ ": names " ^ route_label)
+        (let text = d.Diag.message in
+         let n = String.length route_label and m = String.length text in
+         let rec go i =
+           if i + n > m then false
+           else if String.sub text i n = route_label then true
+           else go (i + 1)
+         in
+         go 0);
+      assert_bool (msg ^ ": names the locked form")
+        (let text = d.Diag.message in
+         let needle = "locked surface" in
+         let n = String.length needle and m = String.length text in
+         let rec go i =
+           if i + n > m then false
+           else if String.sub text i n = needle then true
+           else go (i + 1)
+         in
+         go 0))
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -643,9 +674,9 @@ end.
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
   assert_failure_outcome ~msg:"empty accept still rejects Spending"
     (eval arts (base_ctx ()));
-  (* The route register shell-4 (era+purpose, minimal) still parses and
-     compiles — the pre-lane surface is byte-stable through the new
-     scan. *)
+  (* FAM-1 retirement (lane 88 r9): the route register shell-4
+     (era+purpose, minimal) retires at the public route — located 1:1
+     [PASC-SURFACE-RETIRED] naming the menhir surface, no artifact. *)
   let shell4 =
     {|program ShellFour;
 plutus v3
@@ -656,7 +687,8 @@ begin
 end.
 |}
   in
-  public_parse_ok ~msg:"shell-4 still parses" shell4;
+  assert_public_retired ~msg:"shell-4 retires"
+    ~route_label:"menhir script-record surface is retired" shell4;
   (* A legacy value-predicate program still takes the V-P route: compiles
      and evaluates exactly as before the lane. *)
   let value_pred =
@@ -677,9 +709,12 @@ end.
     ~msg:"value probe still rejects on the certifying fixture (purpose gate)"
     (eval arts
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  (* The CU-166 / CU-167 clauseless placeholder shape still parses on the
-     public route (the corpus rows this boundary would one day serve). *)
-  public_parse_ok ~msg:"clauseless SignedBy shell still parses"
+  (* FAM-1 retirement (lane 88 r9): the CU-166 / CU-167 clauseless
+     placeholder shape retires on the public route — located 1:1
+     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no
+     artifact. *)
+  assert_public_retired ~msg:"clauseless SignedBy shell retires"
+    ~route_label:"canonical v2 surface is retired"
     {|program PlinthPlutarchComparisonCertifyingVo;
 params Context
 const signatory: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";

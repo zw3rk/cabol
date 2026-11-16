@@ -1,9 +1,11 @@
 (* FE-only family public gates.
    Accept cases compile the enrolled locked-surface ports (FAM-1 forward
    surface; single source of truth with the rewrite batches). FC02/FC04/FC05
-   still pin the retired canonical route and stay red until the controller
-   picks their decision-draft options. FC04/FC05 public-profile compiles
-   must write empty stderr and a real non-stub CIP-57 blueprint. *)
+   still pin the retired canonical route: FAM-1 retirement is armed, so
+   the library route retires them with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the canonical v2 surface and no artifact, and the public-profile
+   CLI compile exits 2 with the structured retired JSON diagnostic and no
+   artifacts. *)
 
 open OUnit2
 open Cabol_pascard
@@ -159,10 +161,47 @@ let test_fc01_refund_accepts _ =
     (compile_source_ok ~label:"FC01 refund bound" fc01_refund_bound)
     (require_case (load_frozen ()) "fc01-refund-accept")
 
+(* FAM-1 retirement (lane 88 r9): a canonical-shaped source retires at
+   the library route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface and the locked form, and no artifact. *)
+let assert_compile_retired ~label source =
+  let out = Pascard.compile_source source in
+  assert_bool (label ^ ": no artifact")
+    (match out.Compile.artifacts with None -> true | Some _ -> false);
+  assert_bool (label ^ ": reports an error")
+    (Diagnostic.has_error out.diagnostics);
+  match
+    List.find_opt
+      (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PASC-SURFACE-RETIRED")
+      out.diagnostics
+  with
+  | None -> assert_failure (label ^ ": retire diagnostic missing")
+  | Some d ->
+      (match d.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire line") 1
+            loc.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1
+            loc.Diagnostic.col_start);
+      let msg = d.Diagnostic.message in
+      let has sub =
+        let n = String.length sub and m = String.length msg in
+        let rec go i =
+          if i + n > m then false
+          else if String.sub msg i n = sub then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (has "canonical v2 surface is retired");
+      assert_bool (label ^ ": names the locked form") (has "locked surface")
+
 let test_fc02_accepts _ =
-  eval_accept
-    (compile_source_ok ~label:"FC02 bound" fc02_bound)
-    (require_case (load_frozen ()) "fc02-accept")
+  (* FAM-1 retirement (lane 88 r9): the canonical FC02 twin retires at
+     the library route instead of accepting the frozen vector. *)
+  assert_compile_retired ~label:"FC02 bound" fc02_bound
 
 let test_fc07_accepts _ =
   eval_accept
@@ -230,14 +269,11 @@ let artifact_paths output =
   [ output.pretty; output.compact; output.source_map; output.fingerprint;
     output.blueprint ]
 
-let assert_nonempty label path =
-  assert_bool (label ^ " exists") (Sys.file_exists path);
-  assert_bool (label ^ " is a regular file") (not (Sys.is_directory path));
-  assert_bool (label ^ " is nonempty") ((Unix.stat path).Unix.st_size > 0)
-
-let json_file path = Yojson.Safe.from_file path
-
-let assert_public_compile_profile ~label source_text =
+(* FAM-1 retirement (lane 88 r9): the public-profile CLI compile of a
+   canonical-shaped source exits 2 with the structured retired JSON
+   diagnostic (code [PASC-SURFACE-RETIRED], span 1:1) and publishes no
+   artifacts. *)
+let assert_public_compile_retired ~label source_text =
   with_temp_dir label (fun root ->
       let output = paths root in
       let source_path = Filename.concat root (label ^ ".pascard") in
@@ -245,40 +281,32 @@ let assert_public_compile_profile ~label source_text =
       let status = run_public_compile ~source:source_path output in
       let stderr = read_file output.stderr in
       let stdout = read_file output.stdout in
-      if status <> 0 || stderr <> "" then
-        Printf.eprintf "FAIL %s compile status=%d stdout=%S stderr=%S\n%!"
-          label status stdout stderr;
-      assert_equal ~printer:string_of_int ~msg:(label ^ " exit") 0 status;
+      assert_equal ~printer:string_of_int ~msg:(label ^ " exit") 2 status;
       assert_equal ~msg:(label ^ " stdout is empty") "" stdout;
-      assert_equal ~msg:(label ^ " stderr is empty") "" stderr;
-      List.iter2 assert_nonempty
-        [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
+      List.iter
+        (fun path ->
+          assert_bool ("retired route did not publish " ^ path)
+            (not (Sys.file_exists path)))
         (artifact_paths output);
-      let fingerprint = String.trim (read_file output.fingerprint) in
-      assert_bool (label ^ " fingerprint is nonempty") (fingerprint <> "");
-      match json_file output.blueprint with
+      match Yojson.Safe.from_string stderr with
       | `Assoc fields ->
-          assert_equal ~msg:(label ^ " blueprint fingerprint")
-            (Some (`String fingerprint))
-            (List.assoc_opt "buildFingerprint" fields);
-          assert_equal ~msg:(label ^ " blueprint is not a stub")
-            (Some (`Bool false))
-            (List.assoc_opt "pascardStub" fields);
-          (match List.assoc_opt "validators" fields with
-          | Some (`List [ `Assoc validator ]) -> (
-              match List.assoc_opt "compiledCode" validator with
-              | Some (`String compiled) ->
-                  assert_bool (label ^ " compiledCode is nonempty")
-                    (compiled <> "")
-              | _ -> assert_failure (label ^ " blueprint compiledCode is absent"))
-          | _ -> assert_failure (label ^ " blueprint must contain one validator"))
-      | _ -> assert_failure (label ^ " blueprint root must be an object"))
+          assert_equal ~msg:(label ^ " retired code")
+            (Some (`String "PASC-SURFACE-RETIRED"))
+            (List.assoc_opt "code" fields);
+          (match List.assoc_opt "span" fields with
+          | Some (`Assoc span) ->
+              assert_equal ~msg:(label ^ " retire line") (Some (`Int 1))
+                (List.assoc_opt "line_start" span);
+              assert_equal ~msg:(label ^ " retire column") (Some (`Int 1))
+                (List.assoc_opt "column_start" span)
+          | _ -> assert_failure (label ^ " retired span is absent"))
+      | _ -> assert_failure (label ^ " retired compile must emit JSON on stderr"))
 
 let test_fc04_public_compile_profile _ =
-  assert_public_compile_profile ~label:"FC04" fc04_local
+  assert_public_compile_retired ~label:"FC04" fc04_local
 
 let test_fc05_public_compile_profile _ =
-  assert_public_compile_profile ~label:"FC05" fc05_local
+  assert_public_compile_retired ~label:"FC05" fc05_local
 
 let test_invalid_public_compile_keeps_structured_diagnostics _ =
   with_temp_dir "public_invalid" (fun root ->
@@ -311,12 +339,10 @@ let suite =
   >::: [ "FC01 claim accepts fc01-claim-accept" >:: test_fc01_claim_accepts;
          "FC01 port accepts fc01-claim-accept" >:: test_fc01_port_accepts_claim;
          "FC01 refund accepts fc01-refund-accept" >:: test_fc01_refund_accepts;
-         "FC02 port accepts fc02-accept" >:: test_fc02_accepts;
+         "FC02 port retires at the product route" >:: test_fc02_accepts;
          "FC07 port accepts fc07-accept" >:: test_fc07_accepts;
-         "FC04 public compile empty stderr and real blueprint"
-         >:: test_fc04_public_compile_profile;
-         "FC05 public compile empty stderr and real blueprint"
-         >:: test_fc05_public_compile_profile;
+         "FC04 public compile pins retirement" >:: test_fc04_public_compile_profile;
+         "FC05 public compile pins retirement" >:: test_fc05_public_compile_profile;
          "invalid public compile keeps structured diagnostics"
          >:: test_invalid_public_compile_keeps_structured_diagnostics ]
 

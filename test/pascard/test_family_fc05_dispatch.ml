@@ -584,30 +584,55 @@ let minting_ctx_policy ~policy ~entries ~input_refs =
          lovelace_need = 0;
        })
 
-let assert_located_refusal ~label ~code ~line src =
+(* FAM-1 retirement (lane 88 r9): a canonical-shaped source retires at
+   the product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface and the locked form, and no artifact — the old
+   per-construct located refusal never runs. *)
+let assert_retired_refusal ~label src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
-  let matching =
-    List.filter
+  assert_bool (label ^ ": reports an error")
+    (let has_error =
+       List.exists
+         (fun (d : Cabol_backend.Diagnostic.t) ->
+           d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+         out.Cabol_backend.Compile.diagnostics
+     in
+     has_error);
+  match
+    List.find_opt
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code code)
+        String.equal d.Cabol_backend.Diagnostic.code "PASC-SURFACE-RETIRED")
       out.Cabol_backend.Compile.diagnostics
-  in
-  match matching with
-  | [] ->
+  with
+  | None ->
       assert_failure
-        (label ^ ": missing " ^ code ^ " among "
+        (label ^ ": missing PASC-SURFACE-RETIRED among "
         ^ String.concat "; "
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
-  | diag :: _ -> (
-      match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+  | Some diag -> (
+      (match diag.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
       | Some loc ->
-          assert_equal ~msg:(label ^ ": primary line") line
-            loc.Cabol_backend.Diagnostic.line_start)
+          assert_equal ~msg:(label ^ ": retire line") 1
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1
+            loc.Cabol_backend.Diagnostic.col_start);
+      let msg = diag.Cabol_backend.Diagnostic.message in
+      let has sub =
+        let n = String.length sub and m = String.length msg in
+        let rec go i =
+          if i + n > m then false
+          else if String.sub msg i n = sub then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (has "canonical v2 surface is retired");
+      assert_bool (label ^ ": names the locked form") (has "locked surface"))
 
 let fc03_set_program quoted_member =
   Printf.sprintf
@@ -722,24 +747,29 @@ let test_fc04_exact_hex_public_route _ =
           (spending_ctx [ a1 ])))
 
 let test_quoted_keyhash_wrong_length_located _ =
+  (* FAM-1 retirement: the malformed literal never reaches the old E005
+     check — the canonical shape retires at 1:1 first. *)
   let bad = String.make 55 '0' in
-  assert_located_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005" ~line:4
-    (fc03_set_program bad)
+  assert_retired_refusal ~label:"pkh wrong length" (fc03_set_program bad)
 
 let test_quoted_keyhash_nonhex_located _ =
+  (* FAM-1 retirement: the malformed literal never reaches the old E005
+     check — the canonical shape retires at 1:1 first. *)
   let bad = String.make 55 '0' ^ "g" in
-  assert_located_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:4
-    (fc03_set_program bad)
+  assert_retired_refusal ~label:"pkh nonhex" (fc03_set_program bad)
 
 let test_quoted_txid_wrong_length_located _ =
+  (* FAM-1 retirement: the malformed literal never reaches the old E010
+     check — the canonical shape retires at 1:1 first. *)
   let bad = String.make 63 '1' in
-  assert_located_refusal ~label:"txid wrong length" ~code:"PASC-P5-E010" ~line:5
+  assert_retired_refusal ~label:"txid wrong length"
     (fc04_authority_program bad)
 
 let test_quoted_txid_nonhex_located _ =
+  (* FAM-1 retirement: the malformed literal never reaches the old E010
+     check — the canonical shape retires at 1:1 first. *)
   let bad = String.make 63 '1' ^ "g" in
-  assert_located_refusal ~label:"txid nonhex" ~code:"PASC-P5-E010" ~line:5
-    (fc04_authority_program bad)
+  assert_retired_refusal ~label:"txid nonhex" (fc04_authority_program bad)
 
 let suite =
   "family-fc05-dispatch" >:::

@@ -6,10 +6,19 @@
    The fix narrows the catch to the intended [Lexer.Error] termination,
    re-raises everything else, and accumulates by cons + [List.rev].
 
+   FAM-1 retirement (lane 88 r9): both older v2 families now retire at the
+   product route — script-record sources (clean or lex-broken) fail with
+   located 1:1 [PASC-SURFACE-RETIRED] naming the menhir surface, canonical
+   sources with the same code naming the canonical v2 surface, all with no
+   artifact. A lex-broken locked source falls back to the retired
+   script-record route and retires the same way (still loud, never silently
+   reclassified to a compiling family). Locked subjects still compile.
+
    Tests (test law +/−/R):
    + m24_pos_preflight_routes_both_families — corrected behavior end to end:
-     both current v2 families still classify and compile through the public
-     route after the fix, as do locked subjects.
+     both older v2 families still classify (the cons+rev preflight fold is
+     unchanged) but retire at the product route with their owned retirement
+     diagnostic, as do locked subjects that still compile.
    − m24_neg_no_blanket_preflight_catch — the swallow shape
      ([with _ -> init] around the preflight fold) is gone from the route
      owner source; the fold's only intended failure is the narrowed
@@ -17,13 +26,13 @@
      construction (census assertion over the injected source dep — the
      blanket catch was unreachable from any real input because the lexer
      only raises [Lexer.Error], so no CLI/library input can inject it).
-   R reg_M24_preflight_fold — the original repro: a clean script-record and
-     canonical pair keep their classifications and compile, and a
+   R reg_M24_preflight_fold — the original repro under retirement: the
+     clean script-record and canonical pair keep their classifications and
+     retire (never silently reclassified to another family); a
      script-record source with a mid-body lex error is still owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family; locked subjects compile, and a
-     locked source with a mid-body lex error is loudly refused (see the
-     locked-lex-error leg). *)
+     script-record route (located retirement refusal); locked subjects
+     compile, and a locked source with a mid-body lex error is loudly
+     retired with no artifact (see the locked-lex-error leg). *)
 
 open OUnit2
 
@@ -141,20 +150,59 @@ let assert_compiles_clean ~label src =
   assert_bool (label ^ ": no error diagnostics")
     (not (Diag.has_error out.Compile.diagnostics))
 
+let contains ~sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+(* FAM-1 retirement (lane 88 r9): an older-route source refuses through
+   the public route with located 1:1 [PASC-SURFACE-RETIRED] naming
+   [route_label] and the locked form, and produces no artifact. *)
+let assert_compile_retired ~label ~route_label src =
+  let outcome = P.compile_source src in
+  assert_bool (label ^ ": no artifact")
+    (match outcome.Compile.artifacts with None -> true | Some _ -> false);
+  assert_bool (label ^ ": reports an error")
+    (Diag.has_error outcome.Compile.diagnostics);
+  let codes =
+    List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ ": carries PASC-SURFACE-RETIRED, got: " ^ String.concat ", " codes)
+    (List.mem "PASC-SURFACE-RETIRED" codes);
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
+      outcome.Compile.diagnostics
+  with
+  | None -> assert_failure (label ^ ": retire diagnostic missing")
+  | Some d ->
+      assert_bool (label ^ ": names " ^ route_label)
+        (contains ~sub:route_label d.Diag.message);
+      assert_bool (label ^ ": names the locked form")
+        (contains ~sub:"locked surface" d.Diag.message);
+      (match d.Diag.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire primary line") 1
+            loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": retire primary column") 1
+            loc.Diag.col_start)
+
 let test_m24_pos_preflight_routes_both_families _ =
-  (* Canonical family: no script-record tokens → canonical owner compiles. *)
-  let canonical = P.compile_source canonical_source in
-  assert_bool "canonical family compiles"
-    (match canonical.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "canonical family: no error diagnostics"
-    (not (Diag.has_error canonical.Compile.diagnostics));
+  (* Canonical family: no script-record tokens → canonical owner retires
+     with the canonical v2 label at 1:1 and no artifact. *)
+  assert_compile_retired ~label:"canonical family"
+    ~route_label:"canonical v2 surface is retired" canonical_source;
   (* Script-record family: [params … : ScriptContext] tokens → Menhir owner
-     compiles. Both legs prove the cons+rev preflight fold still classifies. *)
-  let script_record = P.compile_source script_record_source in
-  assert_bool "script-record family compiles"
-    (match script_record.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "script-record family: no error diagnostics"
-    (not (Diag.has_error script_record.Compile.diagnostics));
+     retires with the menhir label. Both legs prove the cons+rev preflight
+     fold still classifies. *)
+  assert_compile_retired ~label:"script-record family"
+    ~route_label:"menhir script-record surface is retired" script_record_source;
   (* Locked subjects: datum and minimal shapes both classify and compile. *)
   assert_compiles_clean ~label:"locked datum family" locked_datum_source;
   assert_compiles_clean ~label:"locked minimal family" locked_minimal_source
@@ -173,15 +221,6 @@ let route_owner_source =
         "PASCARD_M24_ROUTE_OWNER_SRC unset — run via @test/pascard/runtest \
          (injected test stanza)"
 
-let contains ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub text i n = sub then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
 let test_m24_neg_no_blanket_preflight_catch _ =
   (* The swallowing catch shape around the preflight fold must stay gone:
      no [with _ -> init] reset anywhere in the route-owner source, and the
@@ -194,59 +233,30 @@ let test_m24_neg_no_blanket_preflight_catch _ =
     (contains ~sub:"exception Lexer.Error _ -> acc" route_owner_source)
 
 let test_reg_M24_preflight_fold _ =
-  (* Original repro, kept passing: clean sources classify oppositely and
-     both compile. *)
-  assert_bool "script-record source compiles"
-    (match (P.compile_source script_record_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  assert_bool "canonical source compiles"
-    (match (P.compile_source canonical_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  (* … and a mid-body lex error in a script-record source is owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family by a swallowed preflight
-     exception. *)
-  let legacy_outcome = P.compile_source script_record_lex_error_source in
-  assert_bool "lex-broken script-record source refuses"
-    (match legacy_outcome.Compile.artifacts with None -> true | Some _ -> false);
-  assert_bool "lex-broken script-record source reports an error"
-    (Diag.has_error legacy_outcome.Compile.diagnostics);
-  let codes =
-    List.map (fun (d : Diag.t) -> d.Diag.code) legacy_outcome.Compile.diagnostics
-  in
-  assert_bool
-    ("refusal stays in the parse diagnostic family, got: "
-    ^ String.concat ", " codes)
-    (List.exists
-       (fun code ->
-         code = "PASC-P5-E010" || code = "PC-PARSE" || code = "PASC-E1001")
-       codes);
+  (* Original repro under retirement: clean sources still classify
+     oppositely (the fold is unchanged) and both retire at 1:1. *)
+  assert_compile_retired ~label:"clean script-record"
+    ~route_label:"menhir script-record surface is retired" script_record_source;
+  assert_compile_retired ~label:"clean canonical"
+    ~route_label:"canonical v2 surface is retired" canonical_source;
+  (* … and a mid-body lex error in a script-record source is still owned
+     by the script-record route — now a located retirement refusal —
+     never silently reclassified to the canonical family by a swallowed
+     preflight exception. *)
+  assert_compile_retired ~label:"lex-broken script-record"
+    ~route_label:"menhir script-record surface is retired"
+    script_record_lex_error_source;
   (* Locked subjects: clean sources compile. *)
   assert_compiles_clean ~label:"locked datum" locked_datum_source;
   assert_compiles_clean ~label:"locked minimal" locked_minimal_source;
-  (* … and a mid-body lex error in a locked source is loudly refused with
+  (* … and a mid-body lex error in a locked source is loudly retired with
      no artifact — never silently reclassified to a compiling family by a
      swallowed preflight exception. The broken locked shape is not locked
-     surface (its lexer rejects it), so the script-record route owns it
-     with its located Menhir diagnostic. *)
-  let outcome = P.compile_source locked_lex_error_source in
-  assert_bool "lex-broken locked source refuses"
-    (match outcome.Compile.artifacts with None -> true | Some _ -> false);
-  assert_bool "lex-broken locked source reports an error"
-    (Diag.has_error outcome.Compile.diagnostics);
-  let codes =
-    List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
-  in
-  assert_bool
-    ("locked lex-error refusal stays in the parse diagnostic family, got: "
-    ^ String.concat ", " codes)
-    (List.exists
-       (fun code ->
-         code = "PASC-P5-E010" || code = "PC-PARSE" || code = "PASC-E1001"
-         || code = "PASC-E2001")
-       codes)
+     surface (its lexer rejects it), so it falls back to the retired
+     script-record route, which names the menhir surface at 1:1. *)
+  assert_compile_retired ~label:"lex-broken locked"
+    ~route_label:"menhir script-record surface is retired"
+    locked_lex_error_source
 
 let () =
   run_test_tt_main

@@ -1,10 +1,11 @@
 (* GEN-8 — CLI compile FILE is the library; PasCard has no --flagship.
 
-   [pascard compile FILE -o OUT.uplc] of the GEN-6 Sha256-only source emits
-   the same UPLC as [Pascard.compile_source]. Eval agrees (secret preimage
-   accepts; other bytes reject). Canonical_v2.flagship / Flagship_envelope
-   are not the compile owner. Malformed CLI source exits non-zero and
-   publishes no UPLC. GEN-7 purpose-accept still compiles via the library. *)
+   FAM-1 retirement (lane 88 r9): the GEN-6 Sha256-only source and the
+   GEN-7 purpose-accept source are canonical-shaped, so the CLI and the
+   library retire them with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface, and publish no UPLC. Canonical_v2.flagship /
+   Flagship_envelope are not the compile owner. Malformed CLI source
+   exits non-zero and publishes no UPLC. *)
 
 open OUnit2
 
@@ -19,8 +20,6 @@ module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 
 (* SHA-256 of ASCII "secret" — same fixture as [test_gen6_hashlock]. *)
-let secret_preimage = "secret"
-
 let secret_digest =
   "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b"
 
@@ -46,20 +45,13 @@ end.
 
 let malformed_source = "this is not a PasCard program\n"
 
-let pkh_ben = "ben"
-
-let diagnostics_text (ds : Diag.t list) =
-  String.concat "\n" (List.map Diag.to_string ds)
-
 let compile_source src = Pascard.compile_source src
 
-let compile_ok label src =
-  let out = compile_source src in
-  match out.Compile.artifacts with
-  | Some artifact when not (Diag.has_error out.Compile.diagnostics) -> artifact
-  | _ ->
-      assert_failure
-        (label ^ " did not compile: " ^ diagnostics_text out.Compile.diagnostics)
+(* Fixture data is never evaluated on the refusal path (the source check
+   fails first); a fixed context keeps the call shape. *)
+let spending_ctx () =
+  Fx.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:0
+    ~output_addrs:[ ("ben", 40) ] (Fx.c01_accept_fixture ())
 
 let contains haystack needle =
   let n = String.length needle in
@@ -68,47 +60,6 @@ let contains haystack needle =
     && (String.sub haystack i n = needle || loop (i + 1))
   in
   n = 0 || loop 0
-
-let with_terminal_newline text =
-  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
-  else text ^ "\n"
-
-let spending_ctx ?(signatories = [ pkh_ben ]) ?(validity_lower = 0)
-    ?(outputs = [ (pkh_ben, 40) ]) ?(redeemer_bytes = "") () =
-  let base =
-    Fx.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
-      (Fx.c01_accept_fixture ())
-  in
-  if redeemer_bytes = "" then base
-  else
-    match base with
-    | U.Constr (tag, [ txinfo; _; script_info ]) ->
-        U.Constr
-          (tag, [ txinfo; U.B (Bytes.of_string redeemer_bytes); script_info ])
-    | data -> data
-
-let accept artifact label data =
-  match Eval.evaluate_validator_with_data artifact data with
-  | Eval.Success (Eval.VConst U.Unit) -> ()
-  | Eval.Failure message -> assert_failure (label ^ " rejected: " ^ message)
-  | Eval.Unsupported message ->
-      assert_failure (label ^ " unsupported: " ^ message)
-  | Eval.Success _ -> assert_failure (label ^ " returned non-unit success")
-
-let reject artifact label data =
-  match Eval.evaluate_validator_with_data artifact data with
-  | Eval.Failure _ -> ()
-  | Eval.Unsupported message ->
-      assert_failure (label ^ " unsupported: " ^ message)
-  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
-
-let assert_sha256_eval ~label artifact =
-  accept artifact (label ^ ": secret preimage accepts")
-    (spending_ctx ~redeemer_bytes:secret_preimage ());
-  reject artifact (label ^ ": other bytes reject")
-    (spending_ctx ~redeemer_bytes:"other" ());
-  reject artifact (label ^ ": empty redeemer rejects")
-    (spending_ctx ~redeemer_bytes:"" ())
 
 let required env =
   match Sys.getenv_opt env with
@@ -182,57 +133,75 @@ let assert_cli_not_flagship ~label stdout stderr =
   assert_bool (label ^ " must not name Flagship_envelope: " ^ err)
     (not (contains err "Flagship_envelope"))
 
-let uplc_head text =
-  let n = min 96 (String.length text) in
-  Printf.sprintf "len=%d head=%S" (String.length text) (String.sub text 0 n)
+(* FAM-1 retirement (lane 88 r9): a canonical-shaped source retires at
+   the library route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface, and no artifact. *)
+let assert_library_retired ~label src =
+  let out = compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
+  assert_bool (label ^ ": library reports an error")
+    (Diag.has_error out.Compile.diagnostics);
+  (match
+     List.find_opt
+       (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
+       out.Compile.diagnostics
+   with
+  | None -> assert_failure (label ^ ": missing PASC-SURFACE-RETIRED")
+  | Some d ->
+      (match d.Diag.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire line") 1 loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1 loc.Diag.col_start);
+      let err = d.Diag.message in
+      assert_bool (label ^ ": names the canonical v2 surface, got: " ^ err)
+        (contains err "canonical v2 surface is retired"))
 
-(* − CLI compile of sha256 source with only -o emits UPLC matching
-   compile_source; eval agrees. *)
-let test_cli_compile_sha256_matches_compile_source _ =
+(* FAM-1 retirement (lane 88 r9): [pascard compile FILE -o OUT] of a
+   canonical-shaped source exits non-zero with located 1:1
+   [PASC-SURFACE-RETIRED] naming the canonical v2 surface, and publishes
+   no UPLC. *)
+let assert_cli_compile_retired ~label src =
   assert_bool "GEN-8 CLI binary exists" (Sys.file_exists cli);
-  let lib = compile_ok "library Sha256-only AnyLock" sha256_only_source in
-  assert_equal ~msg:"library Sha256-only residual mode" (Some Arts.Residual)
-    lib.Arts.residual_mode;
-  assert_bool "library Sha256-only produced UPLC"
-    (String.length lib.Arts.uplc_text > 0);
-  with_source sha256_only_source (fun source ->
+  with_source src (fun source ->
       with_output (fun output ->
           let status, stdout, stderr =
             run_cli [ "compile"; source; "-o"; output ]
           in
           let err = stdout ^ stderr in
-          assert_equal
-            ~msg:("CLI compile FILE -o must succeed: stdout=" ^ stdout
+          assert_bool
+            ("CLI compile of retired source must fail: stdout=" ^ stdout
            ^ " stderr=" ^ stderr)
-            0 status;
-          assert_cli_not_flagship ~label:"CLI sha256" stdout stderr;
-          assert_bool ("CLI compile FILE emitted UPLC: " ^ err)
-            (Sys.file_exists output);
-          let cli_uplc = read output in
-          assert_bool "CLI UPLC is non-empty"
-            (String.length (String.trim cli_uplc) > 0);
-          assert_equal ~msg:"CLI UPLC matches Pascard.compile_source"
-            ~printer:uplc_head
-            (with_terminal_newline lib.Arts.uplc_text)
-            (with_terminal_newline cli_uplc);
-          assert_sha256_eval ~label:"library compile_source" lib;
-          let file_out = Pascard.compile_file ~output_file:output source in
-          (match file_out.Compile.artifacts with
-          | Some file_arts ->
-              assert_sha256_eval ~label:"compile_file same path" file_arts
-          | None ->
-              assert_failure
-                ("compile_file of CLI source failed: "
-               ^ diagnostics_text file_out.Compile.diagnostics))))
+            (status <> 0);
+          assert_cli_not_flagship ~label stdout stderr;
+          assert_bool ("CLI compile must carry PASC-SURFACE-RETIRED: " ^ err)
+            (contains err "[PASC-SURFACE-RETIRED]");
+          assert_bool ("CLI compile retired at 1:1: " ^ err)
+            (contains err ":1:1:");
+          assert_bool ("CLI compile names the canonical v2 surface: " ^ err)
+            (contains err "canonical v2 surface is retired");
+          assert_bool "retired CLI compile must not emit UPLC"
+            (not (Sys.file_exists output))))
 
-(* + library compile_source of the same source still works. *)
+(* − CLI compile of the retired sha256 source fails exactly like the
+   library: same code, same location, no UPLC on either route. *)
+let test_cli_compile_sha256_matches_compile_source _ =
+  assert_library_retired ~label:"library Sha256-only AnyLock"
+    sha256_only_source;
+  assert_cli_compile_retired ~label:"CLI sha256" sha256_only_source;
+  (* compile_file is the same library route: it retires too. *)
+  with_source sha256_only_source (fun source ->
+      with_output (fun output ->
+          let file_out = Pascard.compile_file ~output_file:output source in
+          assert_equal ~msg:"compile_file: no artifacts" None
+            file_out.Compile.artifacts;
+          assert_bool "compile_file reports the retirement"
+            (Diag.has_error file_out.Compile.diagnostics)))
+
+(* + library compile_source of the same source retires. *)
 let test_library_compile_source_sha256 _ =
-  let compiled =
-    compile_ok "library compile_source Sha256-only" sha256_only_source
-  in
-  assert_equal ~msg:"library residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_sha256_eval ~label:"library compile_source" compiled
+  assert_library_retired ~label:"library compile_source Sha256-only"
+    sha256_only_source
 
 (* Canonical_v2.flagship / Flagship_envelope are not the compile owner. *)
 let test_flagship_is_not_compile_owner _ =
@@ -252,7 +221,7 @@ let test_flagship_is_not_compile_owner _ =
   match
     Envelope.measure ~flagship:Envelope.Fc01 ~scenario:"gen8-sha256"
       ~expected:Envelope.Accept ~source:sha256_only_source
-      ~fixture_data:(spending_ctx ~redeemer_bytes:secret_preimage ())
+      ~fixture_data:(spending_ctx ())
   with
   | Ok _ ->
       assert_failure
@@ -263,33 +232,10 @@ let test_flagship_is_not_compile_owner _ =
         (contains message "canonical source"
         || contains message "exact canonical")
 
-(* + GEN-7 purpose certifying + accept still compiles via the library. *)
+(* + GEN-7 purpose certifying + accept retires via the library. *)
 let test_gen7_certifying_accept_still_compiles _ =
-  let compiled =
-    compile_ok "GEN-7 purpose certifying + accept" certifying_accept_source
-  in
-  assert_equal ~msg:"GEN-7 certifying residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_bool "GEN-7 certifying produced UPLC"
-    (String.length compiled.Arts.uplc_text > 0);
-  let certifying =
-    match Fx.to_script_context_data (Fx.c01_accept_fixture ()) with
-    | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
-        let script_info =
-          U.Constr
-            ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.certifying_tag,
-              [ U.I Z.zero;
-                U.Constr
-                  ( Z.zero,
-                    [ U.Constr (Z.zero, [ U.B (Bytes.of_string "cert-cred") ]) ]
-                  ) ] )
-        in
-        U.Constr (tag, [ txinfo; redeemer; script_info ])
-    | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
-  in
-  accept compiled "certifying ScriptInfo accepts" certifying;
-  reject compiled "spending context rejects certifying residual"
-    (spending_ctx ())
+  assert_library_retired ~label:"GEN-7 purpose certifying + accept"
+    certifying_accept_source
 
 (* − malformed source CLI exit ≠ 0; no UPLC. *)
 let test_malformed_cli_source_fails_without_uplc _ =
@@ -335,13 +281,13 @@ let test_compile_has_no_flagship_flag _ =
 
 let suite =
   "gen8-flagship-general"
-  >::: [ "CLI compile FILE -o sha256 matches compile_source; eval agrees"
+  >::: [ "CLI compile FILE -o sha256 retires like compile_source"
          >:: test_cli_compile_sha256_matches_compile_source;
-         "library compile_source of sha256 still works"
+         "library compile_source of sha256 retires"
          >:: test_library_compile_source_sha256;
          "Canonical_v2.flagship / Flagship_envelope are not the owner"
          >:: test_flagship_is_not_compile_owner;
-         "GEN-7 purpose certifying + accept still compiles via library"
+         "GEN-7 purpose certifying + accept retires via library"
          >:: test_gen7_certifying_accept_still_compiles;
          "malformed CLI source exit <> 0 and publishes no UPLC"
          >:: test_malformed_cli_source_fails_without_uplc;

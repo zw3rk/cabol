@@ -48,44 +48,62 @@ let fc03_reject_data () =
   fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_a1 ]
     ~validity_lower:0 ~outputs:[]
 
-let measure flagship scenario expected source data =
-  assert_ok scenario
-    (E.measure ~flagship ~scenario ~expected ~source ~fixture_data:data)
-
-let artifact_of_outcome label outcome =
-  assert_bool (label ^ ": no error diagnostics")
-    (not
-       (Cabol_backend.Diagnostic.has_error
-          outcome.Cabol_backend.Compile.diagnostics));
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some artifact -> artifact
-  | None -> assert_failure (label ^ ": no artifact")
-
-let assert_source_map_honesty label flagship source data =
-  let public =
-    artifact_of_outcome (label ^ " public")
-      (Cabol_pascard.Pascard.compile_source source)
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.sub text index (String.length needle) = needle then true
+    else loop (index + 1)
   in
-  (match public.source_map_v3 with
-  | Some map -> (
-      match E.validate_source_map_v3 map with
-      | Ok metrics ->
-          assert_bool (label ^ ": decoded VLQ segments")
-            (metrics.decoded_vlq_segments > 0)
-      | Error reason -> assert_failure (label ^ ": source map invalid: " ^ reason))
-  | None -> assert_failure (label ^ ": v2 public route missing source map"));
-  match E.measure ~flagship ~scenario:(label ^ " measure") ~expected:E.Accept
-          ~source ~fixture_data:data with
-  | Error message -> assert_failure (label ^ ": measure: " ^ message)
-  | Ok (E.Unavailable_report report) -> assert_failure (label ^ ": " ^ report.reason)
-  | Ok (E.Native_report report) ->
-      (match report.artifact.source_map with
-      | E.Source_map_present metrics ->
-          assert_bool (label ^ ": measure map segments")
-            (metrics.decoded_vlq_segments > 0)
-      | E.Source_map_unavailable _ ->
-          assert_failure (label ^ ": measure route missing source map")
-      | E.Source_map_invalid reason -> assert_failure reason)
+  if String.length needle = 0 then true else loop 0
+
+(* FAM-1 retirement (lane 88 r9): [source] is a canonical flagship source,
+   so [E.measure] must fail before any artifact exists — the Error pins
+   the located 1:1 [PASC-SURFACE-RETIRED] naming the canonical v2 surface.
+   Fixture data is accepted but never evaluated. *)
+let assert_measure_retired ~label flagship source data =
+  match
+    E.measure ~flagship ~scenario:label ~expected:E.Accept ~source
+      ~fixture_data:data
+  with
+  | Ok _ -> assert_failure (label ^ ": retired source unexpectedly measured")
+  | Error message ->
+      assert_bool (label ^ ": retirement code, got: " ^ message)
+        (contains message "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired at 1:1, got: " ^ message)
+        (contains message ":1:1:");
+      assert_bool (label ^ ": names the canonical v2 surface, got: " ^ message)
+        (contains message "canonical v2 surface is retired")
+
+(* FAM-1 retirement (lane 88 r9): the public route retires a
+   canonical-shaped source with located 1:1 [PASC-SURFACE-RETIRED]
+   naming the canonical v2 surface, and no artifact. *)
+let assert_public_retired ~label source =
+  let outcome = Cabol_pascard.Pascard.compile_source source in
+  assert_bool (label ^ ": no artifact")
+    (match outcome.Cabol_backend.Compile.artifacts with
+    | None -> true
+    | Some _ -> false);
+  assert_bool (label ^ ": public route reports an error")
+    (Cabol_backend.Diagnostic.has_error
+       outcome.Cabol_backend.Compile.diagnostics);
+  match
+    List.find_opt
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
+      outcome.Cabol_backend.Compile.diagnostics
+  with
+  | None -> assert_failure (label ^ ": missing PASC-SURFACE-RETIRED")
+  | Some d ->
+      (match d.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": retire line") 1
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1
+            loc.Cabol_backend.Diagnostic.col_start);
+      let msg = d.Cabol_backend.Diagnostic.message in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (contains msg "canonical v2 surface is retired")
 
 let existing_path paths =
   let rec find = function
@@ -110,82 +128,35 @@ let fake_input ?pid_file mode =
   | Some path -> mode ^ "\n" ^ path ^ "\n"
   | None -> mode ^ "\n"
 
-let contains text needle =
-  let rec loop index =
-    if index + String.length needle > String.length text then false
-    else if String.sub text index (String.length needle) = needle then true
-    else loop (index + 1)
-  in
-  if String.length needle = 0 then true else loop 0
-
-let metric_value = function
-  | E.Measured_bytes n -> string_of_int n
-  | E.Unavailable_bytes reason -> "unavailable(" ^ reason ^ ")"
-
-let cost_value = function
-  | E.Measured_cost { cpu; memory } ->
-      Printf.sprintf "measured(cpu=%d,mem=%d)" cpu memory
-  | E.Uncosted reason -> "uncosted(" ^ reason ^ ")"
-
-let report_baseline label = function
-  | E.Unavailable_report report ->
-      Printf.printf "%s availability=unavailable reason=%s\n%!" label
-        report.reason
-  | E.Native_report report ->
-      let artifact = report.artifact in
-      Printf.printf
-        "%s pretty=%s compact=%s flat=%s double_cbor=%s source_map=%s cost=%s \
-         ceilings=(%d,%d,%d,%d)\n%!"
-        label (metric_value artifact.pretty_text_bytes)
-        (metric_value artifact.compact_text_bytes)
-        (metric_value artifact.flat_bytes)
-        (metric_value artifact.double_cbor_bytes)
-        (match artifact.source_map with
-        | E.Source_map_present metrics ->
-            Printf.sprintf "present(%d,%d,%d,%d)" metrics.byte_count
-              metrics.source_count metrics.name_count metrics.decoded_vlq_segments
-        | E.Source_map_unavailable reason -> "unavailable(" ^ reason ^ ")"
-        | E.Source_map_invalid reason -> "invalid(" ^ reason ^ ")")
-        (cost_value report.cost) report.ceilings.pretty_text
-        report.ceilings.compact_text report.ceilings.flat
-        report.ceilings.double_cbor
-
-let assert_agreement expected report =
-  match report with
-  | E.Native_report report ->
-      assert_equal ~msg:"expected/observed agreement" true report.agreement;
-      assert_equal ~msg:"expected value" expected report.expected
-  | E.Unavailable_report report -> assert_failure report.reason
-
 let test_fc01_accept_reject _ =
-  let accept =
-    measure E.Fc01 "FC01-accept" E.Accept E.fc01_source (fc01_accept_data ())
-  in
-  let reject =
-    measure E.Fc01 "FC01-reject" E.Reject E.fc01_source (fc01_reject_data ())
-  in
-  report_baseline "FC01-accept" accept;
-  report_baseline "FC01-reject" reject;
-  assert_agreement E.Accept accept;
-  assert_agreement E.Reject reject
+  (* FAM-1 retirement (lane 88 r9): the canonical FC01 source retires at
+     the product route inside [E.measure] — retirement is independent of
+     the fixture data, so both the accept and reject vectors retire. *)
+  assert_measure_retired ~label:"FC01-accept" E.Fc01 E.fc01_source
+    (fc01_accept_data ());
+  assert_measure_retired ~label:"FC01-reject" E.Fc01 E.fc01_source
+    (fc01_reject_data ())
 
 let test_fc03_accept_reject _ =
-  let accept =
-    measure E.Fc03 "FC03-accept" E.Accept E.fc03_source (fc03_accept_data ())
-  in
-  let reject =
-    measure E.Fc03 "FC03-reject" E.Reject E.fc03_source (fc03_reject_data ())
-  in
-  report_baseline "FC03-accept" accept;
-  report_baseline "FC03-reject" reject;
-  assert_agreement E.Accept accept;
-  assert_agreement E.Reject reject
+  (* FAM-1 retirement (lane 88 r9): the canonical FC03 source retires at
+     the product route inside [E.measure] — retirement is independent of
+     the fixture data, so both the accept and reject vectors retire. *)
+  assert_measure_retired ~label:"FC03-accept" E.Fc03 E.fc03_source
+    (fc03_accept_data ());
+  assert_measure_retired ~label:"FC03-reject" E.Fc03 E.fc03_source
+    (fc03_reject_data ())
 
 let test_fc01_public_direct_source_map_honesty _ =
-  assert_source_map_honesty "FC01" E.Fc01 E.fc01_source (fc01_accept_data ())
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     FC01 source, so there is no public artifact whose source map could
+     be honest. *)
+  assert_public_retired ~label:"FC01" E.fc01_source
 
 let test_fc03_public_direct_source_map_honesty _ =
-  assert_source_map_honesty "FC03" E.Fc03 E.fc03_source (fc03_accept_data ())
+  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
+     FC03 source, so there is no public artifact whose source map could
+     be honest. *)
+  assert_public_retired ~label:"FC03" E.fc03_source
 
 let test_parser_and_lower_route _ =
   let legacy_fc01 =
@@ -238,171 +209,15 @@ let test_parser_and_lower_route _ =
   | _ -> assert_failure "FC03 lower plan is not exact Threshold"
 
 let test_native_artifact_and_sizes _ =
-  let report =
-    measure E.Fc01 "FC01-artifact" E.Accept E.fc01_source (fc01_accept_data ())
-  in
-  match report with
-  | E.Unavailable_report report -> assert_failure report.reason
-  | E.Native_report report ->
-      assert_equal "canonical-v2-menhir" report.route;
-      assert_equal "residual" report.residual_mode;
-      assert_equal "[RESIDUAL-SC]" report.residual_stamp;
-      let positive = function
-        | E.Measured_bytes n -> assert_bool "size positive" (n > 0)
-        | E.Unavailable_bytes _ -> ()
-      in
-      positive report.artifact.pretty_text_bytes;
-      positive report.artifact.compact_text_bytes;
-      positive report.artifact.flat_bytes;
-      positive report.artifact.double_cbor_bytes;
-      let[@warning "-26"] within_or_unavailable = function
-        | E.Within_ceiling | E.Ceiling_unavailable _ -> ()
-        | E.Ceiling_exceeded { observed; ceiling } ->
-            assert_failure
-              (Printf.sprintf "native metric exceeded ceiling (%d > %d)" observed
-                 ceiling)
-      in
-      (* Surface retirement (2026-08-27): v2 Menhir canonical route is the
-         public default; artifact sizes rebased on the gated FC01 v2 program.
-         Ceilings remain the historical ledger-budget probes — exceedance is
-         pinned to the measured observation, not relaxed. The canonical
-         bounds/provenance composition updates only the exact observations;
-         these same historical ceilings were already exceeded before it. *)
-      (* PV11b pair-case, 2026-10-19: one-branch cases render larger
-         than the builtin calls they replace: compact 47,056 -> 48,541,
-         flat 1,038 -> 1,071, cbor 1,044 -> 1,077.
-         PV11b-r2 destructuring, 2026-10-20: binder cases replace whole
-         call sites, so artifacts shrink again: pretty 62,703 -> 62,259,
-         compact 48,541 -> 45,999, flat 1,071 -> 1,026, cbor 1,077 -> 1,032.
-         O3 bool-case delay elision, 2026-10-25: force over Bool case
-         with all-delay branches elided: pretty 62,259 -> 35,023,
-         compact 45,999 -> 27,843, flat 1,026 -> 676,
-         cbor 1,032 -> 682.
-         Cost-exp run 4 (one-compare), 2026-10-25: pretty 35,023 ->
-         36,833 (O3 factoring reshuffle around the single compare),
-         compact 27,843 -> 27,239, flat 676 -> 653, cbor 682 -> 659.
-         O3 choosedata kind-test, 2026-10-25: kind tests become
-         real 6-argument chooseData: pretty 35,023 -> 34,219,
-         compact 27,843 -> 27,615, flat 676 -> 661,
-         cbor 682 -> 667.
-         Merge, 2026-10-25: pretty 35,023 -> 36,077, compact 27,843 ->
-         27,011, flat 676 -> 638, cbor 682 -> 644 (one-compare +
-         choosedata combined; the single-compare reshuffle dominates the
-         pretty size).
-         O3 beta2 post-single-shot round, 2026-10-26: beta-redexes
-         with variable arguments inline, so artifacts shrink again:
-         pretty 36,077 -> 27,571 (back within the 30,000 ceiling),
-         compact 27,011 -> 22,297, flat 638 -> 597 (within the 600
-         ceiling), cbor 644 -> 603 (within the 620 ceiling).
-         O3 beta2 span keeper, 2026-10-26: surviving binders carry
-         declared (a4g_ elaborator) names instead of pv11_pair_*,
-         so the compact text grows 22,297 -> 24,385 while flat
-         stays 597 (names cost 0 bytes in flat UPLC). *)
-      (* Lane 48r2 (null-proven shared gate + S3 nested payload
-         checks): the gate prefix grows, so FC01 pretty 30,000-within ->
-         31,275 over the historical 30,000 probe. Pinned, not relaxed.
-         Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
-         pretty 31,275 -> 31,987. Pinned, not relaxed.
-         Merge 5230762c5 (lane 48r6): pretty 31,987 -> 32,087 — the FAM-2
-         declared ben const on top of the lane-48 gate prefix; compact below
-         moves by the same const cost, flat/double-CBOR re-measured below.
-         Pinned, not relaxed.
-         Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list/dup-walk
-         removal shrinks the ValuePaidToAtLeast fold, so FC01 pretty
-         32,087 -> 28,119, back within the historical 30,000 probe.
-         Pinned (within), not relaxed: the ceiling itself is unchanged. *)
-      (match report.ceiling_checks.pretty_text with
-       | E.Within_ceiling -> ()
-       | other ->
-           assert_failure
-             (Printf.sprintf
-                "FC01 pretty ceiling status changed (re-pin deliberately): %s"
-                (match other with
-                 | E.Within_ceiling -> "within"
-                 | E.Ceiling_unavailable _ -> "unavailable"
-                 | E.Ceiling_exceeded { observed; ceiling } ->
-                     Printf.sprintf "exceeded %d > %d" observed ceiling)));
-      (* Lane 48r2: FC01 compact 24,385 -> 24,633 over the 5,000 probe.
-         Lane 48r3: compact 24,633 -> 24,983. Pinned, not relaxed. *)
-      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
-         the compact text 24385 -> 24485; the historical 5000 ceiling
-         is still exceeded, pinned to the new observation. *)
-      (* Merge 5230762c5 (lane 48r6): compact 24,983 -> 25,083 — the FAM-2
-         declared ben const adds the same 100 chars main measured ungated
-         (24,385 -> 24,485) on top of the lane-48 gate prefix. Pinned, not
-         relaxed. *)
-      (* Lane 97 (paid-sum dedup fix, 2026-11-14): compact 25,083 -> 21,627,
-         still over the historical 5,000 probe. Pinned, not relaxed. *)
-      (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 21627; ceiling = 5000 } -> ()
-       | other ->
-           assert_failure
-             (Printf.sprintf
-                "FC01 compact ceiling status changed (re-pin deliberately): %s"
-                (match other with
-                 | E.Within_ceiling -> "within"
-                 | E.Ceiling_unavailable _ -> "unavailable"
-                 | E.Ceiling_exceeded { observed; ceiling } ->
-                     Printf.sprintf "exceeded %d > %d" observed ceiling)));
-      (* Lane 48r2: FC01 flat 600-within -> 605 over the 600 probe.
-         Pinned, not relaxed.
-         Lane 48r3: flat 605 -> 636 over the 600 probe. Pinned, not
-         relaxed. *)
-      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
-         the flat bytes past the historical 600 ceiling; exceedance is
-         pinned to the measured observation, not relaxed. *)
-      (* Merge 5230762c5 (lane 48r6): flat 636 -> 686 — the FAM-2 declared
-         ben const on top of the lane-48 gate prefix (main measured 647
-         ungated). Pinned, not relaxed. *)
-      (* Lane 97 (paid-sum dedup fix, 2026-11-14): flat 686 -> 632, still
-         over the historical 600 probe. Pinned, not relaxed. *)
-      (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 632; ceiling = 600 } -> ()
-       | other ->
-           assert_failure
-             (Printf.sprintf
-                "FC01 flat ceiling status changed (re-pin deliberately): %s"
-                (match other with
-                 | E.Within_ceiling -> "within"
-                 | E.Ceiling_unavailable _ -> "unavailable"
-                 | E.Ceiling_exceeded { observed; ceiling } ->
-                     Printf.sprintf "exceeded %d > %d" observed ceiling)));
-      (* Lane 48r3: FC01 double-CBOR 620-within -> 642 over the 620 probe.
-         Pinned, not relaxed. *)
-      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
-         the double-CBOR bytes past the historical 620 ceiling; pinned,
-         not relaxed. *)
-      (* Merge 5230762c5 (lane 48r6): double-CBOR 642 -> 692 — the FAM-2
-         declared ben const on top of the lane-48 gate prefix (main measured
-         653 ungated). Pinned, not relaxed. *)
-      (* Lane 97 (paid-sum dedup fix, 2026-11-14): double-CBOR 692 -> 638,
-         still over the historical 620 probe. Pinned, not relaxed. *)
-      (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 638; ceiling = 620 } -> ()
-       | other ->
-           assert_failure
-             (Printf.sprintf
-                "FC01 double-CBOR ceiling status changed (re-pin deliberately): %s"
-                (match other with
-                 | E.Within_ceiling -> "within"
-                 | E.Ceiling_unavailable _ -> "unavailable"
-                 | E.Ceiling_exceeded { observed; ceiling } ->
-                     Printf.sprintf "exceeded %d > %d" observed ceiling)));
-      (match report.artifact.source_map with
-      | E.Source_map_present metrics ->
-          assert_bool "v2 source map segments" (metrics.decoded_vlq_segments > 0)
-      | E.Source_map_unavailable reason ->
-          assert_failure ("v2 route missing source map: " ^ reason)
-      | E.Source_map_invalid reason -> assert_failure reason);
-      (match report.cost with
-      | E.Measured_cost { cpu; memory } ->
-          assert_bool "pluc CPU positive" (cpu > 0);
-          assert_bool "pluc memory positive" (memory > 0);
-          assert_equal (Some "0.2.0") report.pluc_version;
-          assert_equal "1.1.0" report.supported_plc_target;
-          assert_equal "spending" report.purpose;
-          assert_bool "fixture Data argument" (String.length report.fixture_script_context_data > 20)
-      | E.Uncosted reason -> assert_bool "uncosted reason" (String.length reason > 0))
+  (* FAM-1 retirement (lane 88 r9): the canonical flagship sources retire
+     inside [E.measure] before any artifact exists — there are no native
+     sizes, ceilings, costs, or source maps to pin. The retired Error pins
+     the located 1:1 [PASC-SURFACE-RETIRED] naming the canonical v2
+     surface. *)
+  assert_measure_retired ~label:"FC01-artifact" E.Fc01 E.fc01_source
+    (fc01_accept_data ());
+  assert_measure_retired ~label:"FC03-artifact" E.Fc03 E.fc03_source
+    (fc03_accept_data ())
 
 let test_fc05_unavailable _ =
   let report = E.unavailable_fc05 ~scenario:"FC05-native-unavailable" in
@@ -473,7 +288,10 @@ let test_source_map_validation _ =
   | Error _ -> ())
 
 let test_missing_artifact_fields _ =
-  let outcome = Cabol_pascard.Pascard.compile_source E.fc01_source in
+  (* FAM-1 retirement: the artifacts under test come from the internal
+     canonical route, which still compiles the identical artifact the
+     public route produced pre-retirement. *)
+  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
   match outcome.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "canonical source did not compile"
   | Some artifact ->
@@ -494,7 +312,10 @@ let test_missing_artifact_fields _ =
           | _ -> assert_failure "absent source map not unavailable")
 
 let test_malformed_present_map_admission _ =
-  let outcome = Cabol_pascard.Pascard.compile_source E.fc01_source in
+  (* FAM-1 retirement: the artifacts under test come from the internal
+     canonical route, which still compiles the identical artifact the
+     public route produced pre-retirement. *)
+  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
   match outcome.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "canonical source did not compile"
   | Some artifact ->
@@ -722,26 +543,21 @@ let test_configured_timeout_above_retired_clamp _ =
       assert_failure ("configured timeout was clamped away: " ^ reason)
 
 let test_deterministic_rendering _ =
-  let report =
-    measure E.Fc03 "FC03\\nquote\"" E.Accept E.fc03_source (fc03_accept_data ())
+  (* FAM-1 retirement (lane 88 r9): both measures fail identically with the
+     retirement Error — determinism now pins the repeated refusal. *)
+  let error_of label =
+    match
+      E.measure ~flagship:E.Fc03 ~scenario:label ~expected:E.Accept
+        ~source:E.fc03_source ~fixture_data:(fc03_accept_data ())
+    with
+    | Ok _ -> assert_failure (label ^ ": retired source unexpectedly measured")
+    | Error message -> message
   in
-  let repeated =
-    measure E.Fc03 "FC03\\nquote\"" E.Accept E.fc03_source (fc03_accept_data ())
-  in
-  let json_a = E.to_json report in
-  let json_b = E.to_json report in
-  let json_c = E.to_json repeated in
-  let text_a = E.to_text report in
-  let text_b = E.to_text report in
-  let text_c = E.to_text repeated in
-  assert_equal json_a json_b;
-  assert_equal json_a json_c;
-  assert_equal text_a text_b;
-  assert_equal text_a text_c;
-  assert_bool "escaped JSON quote" (contains json_a "\\\"");
-  assert_bool "escaped JSON newline" (contains json_a "\\n");
-  assert_bool "escaped text quote" (contains text_a "\\\\\"");
-  assert_bool "escaped text renderer" (String.length text_a > 0)
+  let err_a = error_of "FC03\\nquote\"" in
+  let err_b = error_of "FC03\\nquote\"" in
+  assert_equal err_a err_b;
+  assert_bool "retirement code" (contains err_a "[PASC-SURFACE-RETIRED]");
+  assert_bool "retired at 1:1" (contains err_a ":1:1:")
 
 let suite =
   "flagship-envelope"

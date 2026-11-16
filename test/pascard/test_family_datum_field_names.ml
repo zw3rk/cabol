@@ -46,30 +46,55 @@ let compile_ok label src =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-let assert_located_refusal ~label ~code ~line src =
+(* FAM-1 retirement (lane 88 r9): a canonical-shaped inline source retires
+   at the product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
+   canonical v2 surface and the locked form, and no artifact — the old
+   per-construct located refusal never runs. *)
+let assert_retired_refusal ~label src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
-  let matching =
-    List.filter
+  assert_bool (label ^ ": reports an error")
+    (let has_error =
+       List.exists
+         (fun (d : Cabol_backend.Diagnostic.t) ->
+           d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+         out.Cabol_backend.Compile.diagnostics
+     in
+     has_error);
+  match
+    List.find_opt
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code code)
+        String.equal d.Cabol_backend.Diagnostic.code "PASC-SURFACE-RETIRED")
       out.Cabol_backend.Compile.diagnostics
-  in
-  match matching with
-  | [] ->
+  with
+  | None ->
       assert_failure
-        (label ^ ": missing " ^ code ^ " among "
+        (label ^ ": missing PASC-SURFACE-RETIRED among "
         ^ String.concat "; "
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
-  | diag :: _ -> (
-      match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+  | Some diag -> (
+      (match diag.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
       | Some loc ->
-          assert_equal ~msg:(label ^ ": primary line") line
-            loc.Cabol_backend.Diagnostic.line_start)
+          assert_equal ~msg:(label ^ ": retire line") 1
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": retire column") 1
+            loc.Cabol_backend.Diagnostic.col_start);
+      let msg = diag.Cabol_backend.Diagnostic.message in
+      let has sub =
+        let n = String.length sub and m = String.length msg in
+        let rec go i =
+          if i + n > m then false
+          else if String.sub msg i n = sub then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_bool (label ^ ": names the canonical v2 surface")
+        (has "canonical v2 surface is retired");
+      assert_bool (label ^ ": names the locked form") (has "locked surface"))
 
 module Pv3 = Cabol_common.Plutus_v3
 
@@ -144,10 +169,10 @@ let cancel ?(datum = vault_datum ()) outputs signers lower =
   vault_ctx ~redeemer:cancel_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
 
-(* Test 0 exercises the inline older-route source, which tolerates the
-   short teaching labels — so it pins its own short datum to match its
-   short signers/outputs. Tests 1-2 use the 28-byte defaults. *)
-let short_datum = vault_datum ~ben:"ben" ~cust:"cust" ()
+(* FAM-1 retirement (lane 88 r9): tests 0-1 feed the inline older-route
+   source, which now retires at the product route before any Constr index
+   is read — the frozen 0/1/2/3 ABI stays pinned by the locked vault eval
+   in test 2. *)
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -190,25 +215,18 @@ end.
 |}
     claim_signer paid_beneficiary
 
-(* − Pre-fix: Claim SignedBy(Datum.custodian) still baked beneficiary index 0,
-   so a custodian-only signature rejected and a beneficiary-only signature
-   accepted. After the fix, index 1 is the Claim signer. *)
+(* FAM-1 retirement (lane 88 r9): the inline dispatch source retires at
+   1:1 before any Constr index is read — the index-1 Claim-signer fix now
+   executes on the locked vault (see the vault ABI test below). *)
 let test_claim_signed_by_custodian_reads_index_1 _ =
   let src = fc05_dispatch ~claim_signer:"custodian" ~paid_beneficiary:"beneficiary" in
-  let compiled = compile_ok "claim SignedBy(Datum.custodian)" src in
-  accept compiled "claim custodian signer, paid to beneficiary"
-    (claim ~datum:short_datum [ ("ben", 40) ] [ "cust" ] 1000);
-  reject compiled "claim must not treat beneficiary as the Claim signer"
-    (claim ~datum:short_datum [ ("ben", 40) ] [ "ben" ] 1000);
-  reject compiled "claim unsigned"
-    (claim ~datum:short_datum [ ("ben", 40) ] [] 1000)
+  assert_retired_refusal ~label:"claim SignedBy(Datum.custodian) retired" src
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
-  (* SignedBy(Datum.owner) sits on line 13 of [fc05_dispatch] after the
-     four-field record header. The record does not declare [owner]. *)
-  assert_located_refusal ~label:"unknown Datum.owner" ~code:"PASC-P5-E023"
-    ~line:13 src
+  (* FAM-1 retirement: the undeclared [owner] field never reaches the old
+     E023 check — the canonical shape retires at 1:1 first. *)
+  assert_retired_refusal ~label:"unknown Datum.owner retired" src
 
 let test_vault_pascard_still_binds_frozen_abi _ =
   let src = read_file (Filename.concat fc05_cell "vault.pascard") in
@@ -233,9 +251,9 @@ let test_fc06_port_still_compiles _ =
 
 let suite =
   "family-datum-field-names" >:::
-  [ "claim SignedBy(Datum.custodian) reads Constr index 1"
+  [ "claim SignedBy(Datum.custodian) inline source retires"
     >:: test_claim_signed_by_custodian_reads_index_1;
-    "unknown FC05 Datum field is a located family error"
+    "unknown FC05 Datum field inline source retires"
     >:: test_unknown_fc05_datum_field_located;
     "vault.pascard still binds frozen 0/1/2/3 ABI"
     >:: test_vault_pascard_still_binds_frozen_abi;
