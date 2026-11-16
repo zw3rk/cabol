@@ -246,14 +246,15 @@ claim(
   assert_equal [ "claim/1" ] summary.LS.exports
 
 let test_purpose_agnostic_head_with_declared_deployment_relation _ =
-  (* CU-111 pattern: purpose left a checked named ignore; a declared
-     clause-less deployment relation (in/semidet) consumes the bound key. *)
+  (* CU-111 pattern: purpose left a checked named ignore; a deployment
+     fact (:- param, R4-P1) consumes the bound key. A bare
+     :- predicate declaration with no clauses that is called is a
+     program defect (CLOG-E3013, lane 91 r7); deployment facts use
+     :- param and stay clauseless in source by sanction (SUB-PARAM-1). *)
   let source =
     skeleton_source "validate_script/1"
     ^ {|
-:- predicate(deployed_require_signature/1).
-:- argument(deployed_require_signature/1, 1, payment_key_hash, in).
-:- determinism(deployed_require_signature/1, semidet).
+:- param(deployed_require_signature/1).
 
 validate_script(
     script_context(TxInfo, _Redeemer, _ScriptInfo)
@@ -263,8 +264,8 @@ validate_script(
 |}
   in
   let summary = check_ok source in
-  assert_equal ~msg:"declared relation recorded" [ "deployed_require_signature/1" ]
-    summary.LS.declared_relations
+  assert_equal ~msg:"deployment fact recorded" [ "deployed_require_signature/1" ]
+    summary.LS.declared_params
 
 let test_datum_module_plutus_and_nothing_option _ =
   let source =
@@ -803,10 +804,11 @@ claim(
 
 (* FAM-1 (lane 91) moved thirteen canonical examples to locked modules:
    they check clean (exit 0); FC06 dispatch joined in the Item-4
-   rewrite (G9 htlc datum schema, G9b redeemer field bytes). Two
-   cannot move yet (FC06 hashlock claim/port support files) and stay
-   typed: the live older route refuses them with exactly the recorded
-   codes below (verified against the restored route chooser).
+   rewrite (G9 htlc datum schema, G9b redeemer field bytes). The FC06
+   claim now enrolls the validated buyer key (r7) and checks clean on
+   the older route; only port.clog cannot move yet and stays typed:
+   the live older route refuses it with exactly the recorded code
+   below (verified against the restored route chooser).
    FAM-2/LD-D4 atom errors fire on the library route
    (Surface.compile) and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
@@ -825,14 +827,14 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 4): the gap inventory keeps these two on
-   the live older route until the locked surface reaches parity (FC02,
-   FC04 and the FC06 dispatch moved to locked modules in the Item-4
-   rewrites; the FC06 claim/port support files are not the enrolled
-   policy and stay typed). *)
+(* STOP set (lane 91 round 4, updated r7): the gap inventory keeps
+   the remaining support file on the live older route until the locked
+   surface reaches parity (FC02, FC04 and the FC06 dispatch moved to
+   locked modules in the Item-4 rewrites; the FC06 claim now enrolls
+   the validated buyer key and compiles on the older route, while
+   port.clog is not the enrolled policy and stays typed). *)
 let pre_lock_regression_stop : (string * string) list =
-  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
+  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
@@ -871,8 +873,8 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
 
 let test_pre_lock_bounded_auth_still_checks _ =
   (* The bounded-auth test fixture carries validated keys and checks
-     clean on the live typed route. The shipped example keeps free atoms
-     in key slots, so the CLI check refuses it (exit 1, CLOG-E2013). *)
+     clean on the live typed route. Since r7 the shipped example does
+     too (FAM-2 padded 28-byte keys), so the CLI check accepts both. *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
@@ -881,12 +883,12 @@ let test_pre_lock_bounded_auth_still_checks _ =
   let example = Filename.concat project_root "examples/cardalog/bounded_auth.clog" in
   skip_if (not (Sys.file_exists example)) "bounded-auth example not present";
   let _stdout, stderr, status = run_cli [ "check"; example ] in
-  assert_equal ~msg:"bounded-auth example check exit" 1 status;
-  assert_bool "bounded-auth example refuses free atoms with CLOG-E2013"
+  assert_equal ~msg:"bounded-auth example check exit" 0 status;
+  assert_bool "bounded-auth example check is refusal-free"
     (try
-       ignore (Str.search_forward (Str.regexp_string "CLOG-E2013") stderr 0);
-       true
-     with Not_found -> false)
+       ignore (Str.search_forward (Str.regexp_string "CLOG-") stderr 0);
+       false
+     with Not_found -> true)
 
 (* {6 Suite} *)
 

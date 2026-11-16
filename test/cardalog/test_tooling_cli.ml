@@ -2296,8 +2296,8 @@ let reg_L47_manifest_failure_not_unhandled _ctxt =
 (** Drives [cardalog compile FILE --flagship fc01 -o OUT] and returns the
     run record plus the output path. *)
 let l44_flagship_compile () =
-  (* The validated fixture exercises the compile path; the atom-keyed
-     shipped example is refused earlier with the FAM-2 key error. *)
+  (* The validated fixture exercises the compile path (since r7 the
+     shipped example carries validated keys too). *)
   let out = Filename.temp_file "l44_flagship_" ".uplc" in
   let result =
     run

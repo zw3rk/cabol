@@ -17,7 +17,7 @@ under `legacy/` and is not a public compile path.
 
 | File | Route | Notes |
 |------|-------|-------|
-| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer alice` accepts |
+| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer 'alice_______________________'` accepts |
 | `shared_signer.clog` | bounded-auth (default) | cross-language “signed by ben” policy |
 
 ## Locked route library (FAM-1)
@@ -110,7 +110,7 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   identical verdicts, E3006/E3010/E3015/E3017 refusals). No library
   change, so the fingerprint stands.
 
-- `mints_exactly_one(Policy, Mint)` / `mints_exactly_one()` — G8: the
+- `mints_exactly_one(Policy, Mint)` — G8: the
   FC04 one-shot mint's mint leg on the locked route. The primitive
   walks the mint Value (`currency_symbol` in, `map(currency_symbol,
   map(token_name, integer))` in), `semidet`, library primitive
@@ -170,22 +170,24 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   G9b+G5+buyer signature, 1 refund leg seller signature + strict
   deadline; FAM-2 keys from the datum, no baked keys). Verdicts
   preserved against the pre-rewrite program (family vectors +
-  frozen contract-context vectors + G9/G9b twins + 27 honesty pins).
-  Cost table (claim accept, cpu/mem/bytes/fee): default old
-  18165512/69281/808B/40859.2471152, twin-on
-  18791886/77426/1347B/65090.3751806, twin-off
-  16063831/59204/939B/45890.2730151; -O1 old
+  frozen contract-context vectors + G9/G9b twins + 25 honesty pins:
+  7 located refusals, 14 verdict flips, 4 reorder agreements).
+  Cost table (claim accept, cpu/mem/bytes/fee), r7 with exact-arity
+  gates (claim exactly one redeemer field, refund none; lane 91 r7):
+  default old 18165512/69281/808B/40859.2471152, twin-on
+  20838038/85823/1503B/72586.4096398, twin-off
+  13126535/50613/754B/37042.7932735; -O1 old
   47814032/182240/1893B/97254.6397072, twin-on
-  66843687/267780/3629B/179946.3358327, twin-off
-  33675637/133000/1728B/86134.1134277 (refund accept: default old
-  41522.98093 / on 66247.1733612 / off 46399.639735; -O1 old
-  99176.6881189 / on 182769.8055991 / off 86549.6060809; all four
+  70706133/284683/3935B/194664.1212893, twin-off
+  33251866/134735/1833B/90823.6690386 (refund accept: default old
+  41522.98093 / on 73457.5207837 / off 37165.4222314; -O1 old
+  99176.6881189 / on 196922.1847203 / off 90969.6453836; all four
   reject rows reject with kind check on every build). The parity
-  fee condition (twin-off <= old) holds at -O1 on both legs and
-  misses at default by ~5k lovelace (939B vs 808B: bytes alone
-  cost 41316 > the 40859 cap at zero cpu/mem, so no source-level
-  cut within the decided check set can close it), so the
-  retirement stays OFF.
+  fee condition (twin-off <= old) holds at both levels on both
+  legs (default margins 54/60B, ~3.8k/4.4k lovelace; -O1 margins
+  60B, ~6.4k/8.2k lovelace), so the FC06 fee leg is closed;
+  retirement stays OFF on the FC04 residue and the lane-94
+  identical-row fold.
 
 Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
 
@@ -197,11 +199,11 @@ make cardalog
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog -o /tmp/bounded.uplc
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog --source-map -o /tmp/bounded.uplc
 dune exec -- cardalog explain examples/cardalog/bounded_auth.clog
-dune exec -- cardalog eval examples/cardalog/bounded_auth.clog --tx-signer alice
-dune exec -- cardalog cost examples/cardalog/bounded_auth.clog --tx-signer alice
+dune exec -- cardalog eval examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
+dune exec -- cardalog cost examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
 dune exec -- cardalog map examples/cardalog/bounded_auth.clog
 
-dune exec -- cardalog compile examples/family/contracts/fc01/cardalog/fc01_live.clog --flagship fc01 -o /tmp/fc01.uplc
+dune exec -- cardalog compile examples/family/contracts/FC01-vesting/cardalog/claim.clog --flagship fc01 -o /tmp/fc01.uplc
 dune exec -- cardalog version
 ```
 
