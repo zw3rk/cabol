@@ -80,26 +80,65 @@ let emit_isolated (build : unit -> C.term) : C.term =
     policy body, in key order (Hashtbl.fold order is process-random, so
     the wrap sorts: identical sources stay byte-identical across runs).
     Reset per compilation next to [reset_openings]. *)
-let shared_frags : (string, C.var * C.term) Hashtbl.t = Hashtbl.create 16
+let shared_frags : (string, C.var * C.term * C.var list) Hashtbl.t =
+  Hashtbl.create 16
 
 let reset_shared () = Hashtbl.clear shared_frags
 
-let shared_fix (key : string) (build : unit -> C.term) : C.var =
+(** [deps] names the other shared fragments this one references (a nested
+    shared use inside the skeleton, e.g. the vector fold's inner scalar
+    walk). Dependencies bind outermost so every use sees its binder. *)
+let shared_fix ?(deps : C.var list = []) (key : string)
+    (build : unit -> C.term) : C.var =
   match Hashtbl.find_opt shared_frags key with
-  | Some (v, _) -> v
+  | Some (v, _, _) -> v
   | None ->
       let v = H.fresh_var "lk_shared" in
-      Hashtbl.add shared_frags key (v, build ());
+      Hashtbl.add shared_frags key (v, build (), deps);
       v
 
 let wrap_shared (body : C.term) : C.term =
   let frags =
     Hashtbl.fold (fun key frag acc -> (key, frag) :: acc) shared_frags []
   in
-  let ordered =
-    List.sort (fun (k1, _) (k2, _) -> String.compare k1 k2) frags
+  (* Topological wrap: a fragment sorts before (binds inside) the
+     fragments it depends on, so every nested use sees its binder.
+     Keys break ties (Hashtbl.fold order is process-random; identical
+     sources stay byte-identical across runs). Later list elements bind
+     outermost. *)
+  let by_var = Hashtbl.create 8 in
+  List.iter (fun (key, (v, _, _)) -> Hashtbl.add by_var v key) frags;
+  (* Dependents sort before their dependencies ([dfs] prepends the key
+     after its deps, so the dependent heads the accumulator); the fold
+     below binds later elements outermost, leaving dependencies
+     outermost where every nested use sees them. *)
+  let ordered_keys =
+    let keys = List.sort String.compare (List.map fst frags) in
+    let sorted = ref [] in
+    let visiting = ref [] in
+    let rec dfs key =
+      if List.mem key !sorted then ()
+      else if List.mem key !visiting then
+        invalid_arg "locked_surface: shared fragment dependency cycle"
+      else (
+        visiting := key :: !visiting;
+        let (_, _, deps) = List.assoc key frags in
+        List.iter
+          (fun dep ->
+            match Hashtbl.find_opt by_var dep with
+            | Some dkey -> dfs dkey
+            | None -> ())
+          (List.sort compare deps);
+        visiting := List.filter (( <> ) key) !visiting;
+        sorted := key :: !sorted)
+    in
+    List.iter dfs keys;
+    !sorted
   in
-  List.fold_left (fun acc (_, (v, fix)) -> C.TLet (v, fix, acc)) body ordered
+  let ordered = List.map (fun k -> (k, List.assoc k frags)) ordered_keys in
+  List.fold_left
+    (fun acc (_, (v, fix, _)) -> C.TLet (v, fix, acc))
+    body ordered
 
 (** The per-use return: [fun r -> k r] as a term, so a shared skeleton
     discharges its result through a lambda argument instead of a
@@ -898,7 +937,11 @@ let vector_membership_shared ~(sum : bool) ~(elem : byte_elem) () : C.var =
        | BEPlain -> "plain"
        | BERow -> "row")
   in
-  shared_fix key (fun () ->
+  (* The inner per-needle walk rides the shared scalar skeleton; declare
+     the edge so the scalar fragment binds outermost. The inner
+     [scalar_membership] below reuses this same fragment. *)
+  let sigv = signatory_match_shared ~elem ~strict:false () in
+  shared_fix ~deps:[ sigv ] key (fun () ->
       let o_self = H.fresh_var "lk_vec_self" in
       let o_lst = H.fresh_var "lk_vec_lst" in
       let o_acc = H.fresh_var "lk_vec_acc" in
