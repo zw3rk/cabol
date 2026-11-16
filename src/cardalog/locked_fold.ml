@@ -828,17 +828,16 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
       if_eq scope span key_rep key_value key_term ~then_ ~else_:seen_in)
 
 (* One Key_derived leaf's key shape, classified at compile time from the
-   post-body bindings. Single-scalar heads compare raw (typed
-   [equalsByteString]/[equalsInteger] over a BData/IData element);
-   multi-scalar heads compare field by field with early exit
-   (the measured [blake2b_256] of [serialiseData] alternative lost:
-   per-derivation hashing cost plus backend inlining of the digest
-   into the membership loop); anything with a Data field keeps the
-   legacy [equalsData] key. *)
+   post-body bindings. Single-scalar heads normalize to byte-string
+   blobs ([blob_of_single]); an empty head (every actual dropped as
+   entry-bound) shares one constant blob ([blob_of_const]); anything
+   else (multi-scalar heads, Data heads) serialises the legacy Constr
+   key ([blob_of_data]). Unbound actuals keep per-path counting. *)
 type derived_shape =
   | SH_single of rep * C.term
   | SH_fields of (rep * C.term) list
   | SH_data
+  | SH_const
 
 (* Encode one call actual under the post-body bindings as Data for the
    head-projection tuple. Returns None when the actual is a variable
@@ -929,29 +928,65 @@ and classify_key_fields fields =
     match rep with RBytes | RInt -> true | RData -> false
   in
   match fields with
+  | [] -> SH_const
   | [ (rep, raw) ] -> (
       match rep with RBytes | RInt -> SH_single (rep, raw) | RData -> SH_data)
-  | _ when fields <> [] && List.for_all is_scalar fields -> SH_fields fields
+  | _ when List.for_all is_scalar fields -> SH_fields fields
   | _ -> SH_data
 
-(* Scalar heads normalize to byte-string blobs: raw bytes as-is,
-   integers via [integerToByteString], anything else (multi-field and
-   Data heads, unbound per-path keys) via [serialiseData] of the legacy
-   Constr key (canonical CBOR, injective on Data). Blobs order by
-   [lessThanByteString] and match by [equalsByteString]; equal heads
-   have equal blobs, so sorting groups equal heads adjacently. Sort and
+(* Scalar heads normalize to byte-string blobs: raw bytes as-is;
+   integers via [integerToByteString] in big-endian minimal width
+   (flag true, width 0) with a leading sign byte (0x00 non-negative,
+   0xFF negative over the magnitude), because the builtin takes
+   (flag, width, value) and fails on negatives. The sign branch lets
+   nest inside the taken side only (the walk-idiom [if_]: the dead
+   side's prims never evaluate). The encoding is injective on all
+   integers, hence equal heads have equal blobs. Anything else
+   (multi-field and Data heads, unbound per-path keys) goes via
+   [serialiseData] of the legacy Constr key (canonical CBOR, injective
+   on Data). Blobs order by [lessThanByteString] and match by
+   [equalsByteString]; sorting groups equal heads adjacently. Sort and
    dedup touch runtime elements only, so key material is built once per
    derivation at the cons and never duplicated into a loop. Collect
    conses with no membership test; the finalizer merge-sorts and
    counts/sums distinct adjacent runs. The pairwise scan cannot fit
    256 derivations in budget (per-step floor), hence the sort. *)
 and blob_of_single scope span loc rep raw k =
+  let i2b magnitude k' =
+    with_prim scope span C.PIntegerToByteString
+      [ Builder.bool span true; Builder.integer span Z.zero; magnitude ]
+      k'
+  in
+  let tagged sign_byte magnitude k' =
+    i2b magnitude (fun bs ->
+        with_prim scope span C.PConsByteString
+          [ Builder.integer span sign_byte; bs ]
+          (fun tagged -> with_prim scope span C.PBData [ tagged ] k'))
+  in
   match rep with
   | RBytes -> with_prim scope span C.PBData [ raw ] k
   | RInt ->
-      with_prim scope span C.PIntegerToByteString [ raw ] (fun bytes ->
-          with_prim scope span C.PBData [ bytes ] k)
+      with_prim scope span C.PLt
+        [ raw; Builder.integer span Z.zero ]
+        (fun is_neg ->
+          let* neg_blob =
+            with_prim scope span C.PSub
+              [ Builder.integer span Z.zero; raw ]
+              (fun mag -> tagged (Z.of_int 255) mag (fun b -> Ok b))
+          in
+          let* pos_blob = tagged Z.zero raw (fun b -> Ok b) in
+          k (Builder.if_ span is_neg neg_blob pos_blob))
   | RData -> lower_error loc "cannot lower: Data head has no blob order"
+
+(* Blob of an empty head tuple: every derivation shares one head, so
+   one constant blob. [integerToByteString] of zero at minimal width
+   is the empty byte string (no [serialiseData], so the reference
+   evaluator runs it too). *)
+and blob_of_const scope span k =
+  let zero = Builder.integer span Z.zero in
+  with_prim scope span C.PIntegerToByteString
+    [ Builder.bool span true; zero; zero ]
+    (fun bs -> with_prim scope span C.PBData [ bs ] k)
 
 (* Blob of one Data head: the legacy Constr key, serialised. *)
 and blob_of_data scope span data k =
@@ -1705,6 +1740,7 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
             match shape with
             | Some (SH_single (rep, raw)) ->
                 blob_of_single scope span loc rep raw (fun b -> Ok b)
+            | Some SH_const -> blob_of_const scope span (fun b -> Ok b)
             | _ ->
                 encode_actuals_key scope span loc bound1 actuals (function
                   | None ->
@@ -1822,6 +1858,7 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
             match shape with
             | Some (SH_single (rep, raw)) ->
                 blob_of_single scope span loc rep raw (fun b -> Ok b)
+            | Some SH_const -> blob_of_const scope span (fun b -> Ok b)
             | _ ->
                 encode_actuals_key scope span loc bound1 actuals (function
                   | None ->
