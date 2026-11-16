@@ -1129,25 +1129,60 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    their route's own lowering).
 6. Residual parameterized no-CONTEXT SPENDING check-pass /
    compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
-   BASE, verdict-identical on BASE and r3 HEAD — the B1 ownership gate
-   deliberately does not close them, so the check-and-evaluate pins
-   below keep working): `PARAMETER X AS Integer` + `REQUIRE X > 1` +
-   `ACCEPT`; + `LET Y = X` + `REQUIRE Y > 1`; + `REQUIRE X = 1` +
-   `REJECT`; `PARAMETER K AS PaymentKeyHash` + two
-   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1 `probe/head/v-*.abas`,
-   all BASE-identical); `lode/critical-review/.../adabasic_demoA.abas`
-   (`IF`/`ELSE` over an enum parameter); the `test_a2_properties`
-   parser fixture `test/adabasic/fixtures/structured_property_gate.abas`
-   (check-accept pinned); the membership `structured_let_if` family
-   (`LET`/`IF` `IN`; check-accept and `Basic_eval` verdicts pinned by
-   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
-   `test_structured_let_if_else_reject`). Each is check 0 while bare
-   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement.
-   A catch-all check refusal was tried and reverted: it flips those pins
-   (membership 3 failures) and removes evaluation coverage of live
-   `LET`/`IF` semantics. USAGE.md, `examples/adabasic/README.md` and
+   BASE — the B1 ownership gate deliberately does not close them, so
+   the check-and-evaluate pins below keep working). A catch-all check
+   refusal was tried and reverted: it flips those pins (membership 3
+   failures) and removes evaluation coverage of live `LET`/`IF`
+   semantics. USAGE.md, `examples/adabasic/README.md` and
    `lode/STATE.md` therefore scope the check==compile guarantee to the
-   factory-hint and row-5 shapes.
+   factory-hint, row-5 and (lane l98) legs-shaped bodies.
+   **CLOSED by lane l98 (Fable r3 N3, 2026-11-15):** bare `check`
+   now refuses unowned legs-shaped bodies — REQUIRE legs only before a
+   terminal `ACCEPT` — with the compile code/text at the first leg,
+   under every validator name: `PARAMETER X AS Integer` +
+   `REQUIRE X > 1` + `ACCEPT`; `PARAMETER K AS PaymentKeyHash` + two
+   `TRANSACTION_SIGNED_BY(K)` + `ACCEPT` (review-r1
+   `probe/head/v-*.abas` legs-shaped rows); the FC03 triple-signer
+   body; the FC01 Signers-TYPE body (Fable r3 review N3: check-pass
+   under non-catalog names, compile-refuse under every name).
+   Name-verdicts uniform and check==compile on all 18x8 q2 matrix
+   cells (`T/l98-adabasic/probe/matrix.json`). The catalog-name
+   dependence is gone for verdicts on owned, row-5 and legs-shaped
+   bodies: the hint text still appears only where the envelope admits
+   a catalog name, exactly as `compile` emits it. It persists where the
+   residual exclusions below meet the factory hint: under a catalog name
+   (e.g. `Authorize`) bare `check` refuses with the hint at 3:1, while
+   under other names it passes and bare `compile` refuses at the first
+   leg (lane l98 r2 item (b)).
+   **Still open (all check 0 while bare compile refuses
+   `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
+   with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
+   `REQUIRE Y > 1`; `lode/critical-review/.../adabasic_demoA.abas`
+   `IF`/`ELSE` over an enum parameter;
+   `test/adabasic/fixtures/structured_property_gate.abas`
+   check-accept pinned; the membership `structured_let_if` family with
+   check-accept and `Basic_eval` verdicts pinned by
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`); lone `IN`-membership legs
+   (pinned by `test_structured_eval_in` /
+   `test_max9_structured_does_not_die`); legs over live
+   evaluation-only spellings — a function call in the source legs
+   (`test_checked_enum_calls_and_select_flow`,
+   `test_abas_id_06_a3c_forward_calls_and_nominal_types`; calls inline
+   away before the check, so the inlined legs look factory-shaped), a
+   bare policy input (`test_require_and_exact_injection`), the constant
+   `TRUE` (`test_abas_id_04_typed_conditions_and_comparisons`,
+   `test_lovelace_is_nominal`), or a comparison against a Boolean
+   literal (`REQUIRE Ready = TRUE`, ox_f07 display-free policy pin);
+   single validity legs with parameter operands (`PARAMETER D AS
+   PosixTime` + `REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(D)` +
+   `ACCEPT`: `structural_ok` in `basic_purpose_read.ml` is operand-blind
+   so check passes, while bare `compile` needs a literal deadline and
+   refuses `ABAS-E2401` at 5:1; the single signer-operand twin compiles
+   bare and is not a split — `test_spn_parameterized_exempt` pins the
+   check-accept; lane l98 r2 item (c));
+   `REQUIRE`-only bodies with a non-`ACCEPT` terminal
+   (`REQUIRE X = 1` + `REJECT`).
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
@@ -1164,6 +1199,68 @@ row all-named-reject; the accept arm is unprobed). Same
 same way; the r4 order scoped item 3 to the signer twin, so this is
 left for the controller to scope (fee impact lands on the deadline
 row, which is outside the r4 cap row list).
+
+**CLOSED (AdaBasic lane l98, 2026-11-15, Fable r3 N2):** the same gap
+covered more arms than listed — the structural Signer_present arm, the
+FC05 Cancel/Claim and FC06 Refund parameterized plans, and the core IF
+arm also accepted all six malformed-TxOutRef contexts at default and
+-O1. All now record the lane-96 item-2b `with_spent_ref_checked`
+intent, discharged fused into the gate walk (the core IF arm drops the
+redundant outer CONTEXT guard); with ledger-context off the check is
+dropped as on every other route. Measured ruling-18 ON deltas
+(default / -O1): accept +3389.73/+9448.77, deadline +3463.89/+9492.77,
+sharedsigner +3412.97/+9448.77, sharedvalid +3463.89/+9492.77, cancel
++3345.73/+9448.77, claim +2880.05/+9492.77, refund +3450.03/+9492.77,
+ifbody +3389.74/+9492.77 (evidence:
+`T/l98-adabasic/probe/n2-{pre,post}.json`). Pins: +4
+`test_eq_spent_ref` cells; the FC05/FC06 plan `test_b05_source_coordinates`
+identity pins re-pinned with the value evidence (coordinates unchanged).
+
+**Extended (lane l98 r2 item (a), 2026-11-16):** the remaining novel
+no-CONTEXT enrolled Spending shapes (GEN-6/GEN-11, FC02 port) accepted
+all six mutants too (pre-existing; Fable r1 N1). They now record the
+same fused intent, scoped to Spending without CONTEXT (non-Spending
+and CONTEXT bodies keep their route contract; with ledger-context off
+the route refuses outright, so there is no OFF artifact). Measured ON
+delta on the enrolled accept cell
+(`T/l98-adabasic/r2/enrolled-cost-{before,after}.json`): +3382.81 /
++9448.76, flat +64 / +178 (-O1 cpu +5306833 / mem +21389, the N2 fused
+signature). No forward Spending arm accepts a malformed TxOutRef
+anymore (the boolean/count, paid and port arms reject 6/6 through
+their own guards, as on BASE). Pins: +1 `test_eq_spent_ref` cell (ON
+accept plus six named rejects at default and -O1, OFF refusal). TxId
+length/sign stay unchecked by design: see DEBT-ABAS-SPENT-REF-SHAPE.
+
+### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, open)
+
+Fable r3 review N6 (byte-identical to BASE, no verdict change in any
+lane): with checks ON, the `txinfo:kind_int` (`TxInfo = I 3`) and
+`sigs:kind_int` (signatories `= I 9`) mutants fault a builtin at
+default AND -O1 on every route — the gate kind-tests TxInfo only under
+payload, and the in-context legs unwrap the signatories raw. The
+nested context route additionally faults on `ctx:arity2` /
+`ctx:kind_int` / `si:kind_int` at -O1, and on the datum kind mutants
+(`datum ben int` / `datum arity 1` / `deadline bytes` / `datum int`)
+at both levels. The D2 rule (user decision 2026-11-05, structural
+faults only at default, named checks at -O1) wants these to become
+named rejections at -O1; pre-existing on every route including BASE,
+so recorded here, not fixed in lane l98.
+
+### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
+
+Fable r1 review N4 (pre-existing, shared builder, not this lane): the
+lane-96 item-2b `with_spent_ref_checked` intent (recorded on every
+forward Spending arm, discharged fused into the gate walk) checks the
+TxOutRef SHAPE (Constr tag 0, exactly two fields, bytes then integer)
+but not the TxId VALUE: 31-byte, 33-byte and empty ids, and a negative
+index, all accept at default and -O1 on every checked row
+(review-r1 q1-head.json `ref-id-long33` / `ref-id-short31` /
+`ref-id-empty` / `ref-idx-neg` cells). Pinned as the intended boundary
+in `test_eq_spent_ref.ml` (`test_fixture_accepts_well_formed`: "accepts
+a short id", "accepts a negative index"). If ruling 18's "well-formed
+reference" is meant to include the 32-byte id, the fix belongs in the
+shared `PP.Txoutref` set / `Basic_spent_ref` builder — not in this
+lane (lane l98 r2 item (d)).
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 

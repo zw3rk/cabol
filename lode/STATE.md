@@ -196,6 +196,38 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
+
+Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96
+head `ea5d55904`, merged with main `f15e8565b` in r2): ledger-context
+opt-out refused with located `ABAS-CHECK-ROUTE` on the core IF/enrolled
+shapes instead of the misleading E2401/CTX-CORE (the CONTEXT
+purpose-gated ACCEPT shape falls through to the context route, which
+honours the opt-out — r2 B1); the fused spent-TxOutRef check extended to
+the structural accept/Signer_present/Validity arms, the FC05
+Cancel/Claim and FC06 Refund plans, the core IF arm, and the novel
+no-CONTEXT enrolled Spending shapes (GEN-6/GEN-11, FC02 port — r2 item
+(a)) (all six malformed-TxOutRef mutants now named-reject at default and
+-O1, the check dropped with the class off); bare `check` refuses unowned
+legs-shaped bodies under every validator name (name-uniform,
+check==compile on all 144 q2 cells); `explain` retires narrowing/record
+sources with `ABAS-SURFACE-RETIRED`; the dead flat-route arm text
+removed; the D2 evaluator-fault rows listed (DEBT-ABAS-D2-FAULTS).
+Ruling-18 ON deltas default/-O1: accept +3389.73/+9448.77, deadline
++3463.89/+9492.77, sharedsigner +3412.97/+9448.77, sharedvalid
++3463.89/+9492.77, cancel +3345.73/+9448.77, claim +2880.05/+9492.77,
+refund +3450.03/+9492.77, ifbody +3389.74/+9492.77, enrolled
++3382.81/+9448.76; FC01 `refund.abas`
+rise confirmed as the lane-96 item-3 cost only (+3389.74/+9492.77 over
+BASE 10877.86/25009.72); FC05 Claim plan replaces the stale combo pin
+(ON 32754.93/68057.32, OFF 28154.91/57641.68 at l96 HEAD; lane-98 ON
+35634.98/77550.09; merged tree ON 33041.55/71779.11, OFF
+25545.18/51914.69). Whole `test/adabasic` green except pre-existing
+`test_adabasic_installed_api` (3 cells; l96 r4 shipped a stale
+`basic_context_residual.mli` digest pin — neither file touched by this
+lane); whole `test/family` green; q4 sweep 0 BASE-ok→HEAD-fail with
+14 explained DIFFs (fee rises all listed ruling-18 costs).
+
 ### 2026-11-14 — AdaBasic FAM-1 parity flip (lane l96)
 
 Retirement armed at parity: `Residual_sc_surface.retirement_enabled`

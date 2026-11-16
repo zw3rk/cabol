@@ -622,6 +622,29 @@ diagnostics.
   and `test/family` green; q2 matrices show check==compile on every
   in-scope cell; the q4 sweep shows 0 BASE-ok -> HEAD-fail outside the
   twinned factory-owned stems.
+  **Lane l98 follow-up (2026-11-15, Fable r3 N2/N5):** the ruling-18
+  spent-TxOutRef check now covers every forward Spending arm; measured
+  ON deltas, default / -O1 (accept cell fees,
+  `T/l98-adabasic/probe/n2-{pre,post}.json`): structural accept
+  +3389.73/+9448.77, deadline +3463.89/+9492.77, shared signer-present
+  +3412.97/+9448.77, shared valid-from +3463.89/+9492.77, FC05 Cancel
+  +3345.73/+9448.77, FC05 Claim +2880.05/+9492.77, FC06 Refund
+  +3450.03/+9492.77, core IF +3389.74/+9492.77, core enrolled
+  (FC02-port shape, lane l98 r2 item (a)) +3382.81/+9448.76, flat
+  +64/+178 (evidence `T/l98-adabasic/r2/enrolled-cost-{before,after}.json`).
+  The FC05 Claim plan replaces the stale combo pin: ON 32754.93 / 68057.32,
+  OFF 28154.91 / 57641.68 at lane-96 HEAD (OFF unchanged by lane l98; the
+  N2 fused check raised the ON figure to 35634.98 / 77550.09 on the lane-98
+  branch). On the merged tree (main f15e8565b, with lane 97's per-output paid
+  walk): FC05 Claim ON 33041.55 / 71779.11 (flat 629/1353), OFF 25545.18 /
+  51914.69 (flat 487/980); the paid twin ON 24839.97 / 55317.89, OFF
+  19102.93 / 35570.30 (evidence `T/l98-adabasic/r2/claim-cost.json`).
+  FC01 `refund.abas`
+  (lane-96 item 3, N5): BASE default flat 214 / fee 10877.86, -O1 flat
+  476 / fee 25009.72; HEAD default flat 278 / fee 14267.60, -O1 flat
+  655 / fee 34502.49 — deltas +3389.74 / +9492.77, exactly the item-3
+  fused spent-ref cost (identical pre/post flats to the signer twin),
+  nothing else; HEAD OFF flat 161 / fee 8145.63.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
