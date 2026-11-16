@@ -1,3 +1,55 @@
+## 2026-11-17 CardaLog FAM-1 r8: size state, N3 rows, E2001 main defect, R2 dispositions (lane 91, r8)
+
+- **Size state (merged main 50d59c95e; witness bytes; r8 fee_rerun + r2
+  batteries corroborate).** FC04 ON 808/1947, OFF 393/639 B (old seam
+  artifact 360/651 B re-verified r8 via the residual `--source`
+  profile, verdicts identical: mint_one accept, zero/two/no-input
+  reject/check). Residue +33 B default / -12 B (-O1 passes): 12
+  single-use non-total lets (~2.75 B each) — authority walk 5
+  (ll_r_58/72/76/78/80), mint walk 6 (ll_r_6/31/115/123/125/131),
+  purpose/head 1 (clog_psg_16). Locked-side exhausted (CPS prims
+  mandatorily letcont-bound; all 12 uses conditional; fault-timing
+  load-bearing; no O3 pass takes them); needs shared CPS Case node
+  or totality-lane coordination (F4). FC06 ON 1451/3881, OFF 682/1780
+  (old 808/1893; margins 126/113 B). Twin ON-vs-OFF verdicts
+  identical on the 39-vector FC04, FC02 and FC06 batteries except the
+  documented checks-OFF disclosure rows (ruling 18/09/02) and the
+  pre-existing ctx_two_fields kind move. N10: the r7 ITEM 1(a) size
+  patch also moves checks-ON bytes (FC04 848->808, FC06 1503->1451
+  default) with identical verdicts.
+- **N3 FC03/FC05 fee rows (r2-measured old/base + fees on archived
+  builds with pinned pluc; twin bytes corroborated r8 on the merged
+  tree).** FC03 old 414/22700.54 and 820/45767.32; twin ON 1977 and
+  4708, OFF 696/32865.68 and 1290/60865.63 — OFF exceeds old by
+  282 B / 470 B. FC05 dispatch-claim old 1029/53398.14 and
+  2311/121775.28; twin ON 2524/124665.71 and (-O1 unencodable),
+  OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
+  412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
+  68635.26/156504.84). ADDENDUM 4/5 caps not met; retirement OFF so
+  this blocks the flip, not the merge. R2-B2.1: FC05 dispatch ON -O1
+  (810756 B text) is unencodable by pinned pluc on the merged tree
+  too (pre-existing since d50b29976; needs lane-94 fold work).
+- **ITEM 3 E2001 main defect (r8 archaeology, reported not fixed).**
+  The FC04 old program (f173c321b^ port.clog, 4 lines) still compiles
+  on the older route (library `Surface.compile` green;
+  `compile --source` exit 0 with map; 360 B artifact above). The
+  default CLI refuses it: bounded-auth plan check runs first
+  (CLOG-E2001, needs declarations; ordering from 8ee26cd69, Aug 27)
+  and the surface fallback — which compiles fine — is failed by the
+  nonempty-source-map gate the residual cardano-policy path does not
+  satisfy (7575104ad, Aug 29, "fallback success requires nonempty
+  Source Map v3"). Candidate fixes (controller): emit maps from
+  `compile_cardano_policy_with`, or route cardano-policy shapes to
+  the mapping public-line path.
+- **R2 dispositions (review r2, VERDICT: REVISE).** Fixed r8: R2-B3
+  (claim.clog verdict pins), N1/N2/N4/N7/N8/N10. Needs controller:
+  R2-B1 (FC05 equal-payout accept-vs-reject needs lane 94; sequence
+  or explicit gap acceptance), R2-B2.2 + NOTE 1 (E3013 posture is a
+  user decision: keep+document, downgrade, or lower `:- param`),
+  N5 docs gated on NOTE 1. Retirement stays OFF.
+- **Retirement: OFF** (FC04 default pair 393 > 360 fails; -O1 passes;
+  no CLOG-SURFACE-RETIRED pins in HEAD tests).
+
 ## 2026-11-17 ox-h11 installed-interface digest baseline stale — RESOLVED (lane 91 r7)
 
 - **FINDING (pre-existing, test-only, no verdict or byte impact):** six

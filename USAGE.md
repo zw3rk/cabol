@@ -303,23 +303,25 @@ classes left off (all are located `file:line:col`). `--checked=all` leaves every
 on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The CardaLog FC05 and FC06 dispatch routes
+The CardaLog FC05 and FC06 dispatch legs live in locked modules
 (`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
-`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-thread the effective policy into the shared purpose-shape gate:
+`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`; r2 N8)
+and thread the effective policy into the shared purpose-shape gate:
 `--unchecked=ledger-context` drops the envelope kind/arity checks and
 `--unchecked=fault-guards` drops the structural guards, exactly as on
 the purpose-gated path (the purpose tag and the arms' own exact-shape
 reads stay, so those rows still reject by name). Checked-default D2
 exception: the dispatch gate strips D2 to reproduce the checked
 baseline, so the dispatch default keeps its named guards — unlike the
-blanket default-D2 rule elsewhere. Dispatch and locked ledger-off
-semantics differ, so no route-equivalence is claimed: `ctx:tag1`,
-`ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name on dispatch
-but accept on locked, while surplus ScriptInfo fields
+blanket default-D2 rule elsewhere. Dispatch-leg and generic-locked
+ledger-off semantics differ, so no route-equivalence is claimed:
+`ctx:tag1`, `ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name
+on the dispatch legs' exact-shape gates (checks on) but accept on the
+generic locked route, while surplus ScriptInfo fields
 (`payload.root.2:extra_field`, `si:arity_plus1`, `si:arity_plus1_dup`)
 accept on dispatch but reject by name on locked; valid contexts accept
-and user-data verdicts never change on either.
+and user-data verdicts never change on either. The FC06 `ctx:tag1`
+unchecked-accept is the generic ruling-18 disclosure below (r2 N8/N10).
 
 The other typed exact ports thread no policy, so a class they cannot
 drop is refused with located `CLOG-E2840` (`route typed refuses ...`)

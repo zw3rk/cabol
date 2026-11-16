@@ -3688,8 +3688,12 @@ the declared 28-byte width the way the signatory-element walk does
 checked, no short-circuit). Verdict-neutral in practice while the
 compared policy is ledger-bound (28 bytes: a non-28-byte mint key can
 never equal it, so the comparison already fails closed), and the
-39-vector FC04 battery shows identical old-vs-twin verdicts. The fix
-is small in code (wrap the key with the 28-length assertion) but
-grows FC04 bytes against an already-missed cap and needs a fee
-re-measure for no verdict gain, so it is deferred. Close by adding
-the width assertion if a verdict case ever requires it.
+39-vector FC04 battery shows identical old-vs-twin verdicts (r8:
+twin ON-vs-OFF identical except the three documented checks-OFF
+disclosure rows; old row verified via the residual `--source`
+profile: 360 B, mint_one accept, zero/two/no-input reject/check).
+The fix is small in code (wrap the key with the 28-length assertion)
+but grows FC04 bytes against an already-missed default cap for no
+verdict gain, so it is deferred (r2 N7: the -O1 cap holds since the
+r7 ITEM 1(a) patch, 639 < 651; the gap itself is real). Close by
+adding the width assertion if a verdict case ever requires it.
