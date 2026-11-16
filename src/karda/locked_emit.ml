@@ -1177,187 +1177,211 @@ let walk_mint_rows ~txinfo ~proj ~k_out =
     (equalsData): rows and quoted-string, key-hash or declared-field
     scalars all arrive as Data cells. The consed bit is IData 1/0
     (flipped for `<>`). *)
+let eq_rows_shared ~(is_eq : bool) () : C.var =
+  shared_fix (if is_eq then "eq:eq" else "eq:ne") (fun () ->
+      let o_self = H.fresh_var "lk_eq_self" in
+      let o_lst = H.fresh_var "lk_eq_lst" in
+      let o_acc = H.fresh_var "lk_eq_acc" in
+      let o_scalar = H.fresh_var "lk_eq_scalar" in
+      let o_ret = H.fresh_var "lk_eq_ret" in
+      let o_empty = H.fresh_var "lk_eq_empty" in
+      let k_o_empty = H.fresh_cont "lk_eq_k_empty" in
+      let o_head = H.fresh_var "lk_eq_head" in
+      let o_tail = H.fresh_var "lk_eq_tail" in
+      let matched = H.fresh_var "lk_eq_matched" in
+      let k_match = H.fresh_cont "lk_eq_k_match" in
+      let bit = H.fresh_var "lk_eq_bit" in
+      let acc1 = H.fresh_var "lk_eq_acc1" in
+      let on_bit n =
+        H.bind_primop C.PIData [ C.TValue (C.VInt n) ] bit
+          (H.bind_primop C.PMkCons [ C.TVar bit; C.TVar o_acc ] acc1
+             (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+                (C.TApp
+                   ( C.TVar o_self,
+                     [ C.TVar o_tail;
+                       C.TVar acc1;
+                       C.TVar o_scalar;
+                       C.TVar o_ret ] ))))
+      in
+      let body =
+        H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+          (C.TLetCont (k_match, [ matched ],
+             C.TIf (C.TVar matched, on_bit (if is_eq then 1 else 0),
+               on_bit (if is_eq then 0 else 1)),
+             C.TPrimApp
+               (C.PEqualsData, [ C.TVar o_head; C.TVar o_scalar ], k_match)))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_scalar; o_ret ] walker_body ] ))
+
 let eq_rows ~lst ~scalar ~is_eq ~k_out =
+  let shared = eq_rows_shared ~is_eq () in
   let k_result = H.fresh_cont "lk_eq_k_out" in
   let result = H.fresh_var "lk_eq_result" in
-  let o_self = H.fresh_var "lk_eq_self" in
-  let o_walker = H.fresh_var "lk_eq_walker" in
-  let o_lst = H.fresh_var "lk_eq_lst" in
-  let o_acc = H.fresh_var "lk_eq_acc" in
-  let o_empty = H.fresh_var "lk_eq_empty" in
-  let k_o_empty = H.fresh_cont "lk_eq_k_empty" in
-  let o_head = H.fresh_var "lk_eq_head" in
-  let o_tail = H.fresh_var "lk_eq_tail" in
-  let matched = H.fresh_var "lk_eq_matched" in
-  let k_match = H.fresh_cont "lk_eq_k_match" in
-  let bit = H.fresh_var "lk_eq_bit" in
-  let acc1 = H.fresh_var "lk_eq_acc1" in
-  let on_bit n =
-    H.bind_primop C.PIData [ C.TValue (C.VInt n) ] bit
-      (H.bind_primop C.PMkCons [ C.TVar bit; C.TVar o_acc ] acc1
-         (H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-            (C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar acc1 ]))))
-  in
-  let body =
-    H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
-      (C.TLetCont (k_match, [ matched ],
-         C.TIf (C.TVar matched, on_bit (if is_eq then 1 else 0),
-           on_bit (if is_eq then 0 else 1)),
-         C.TPrimApp (C.PEqualsData, [ C.TVar o_head; scalar ], k_match)))
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-      C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_lst;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_acc; walker_body ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst ~k_out:(fun rl ->
         (let nil = H.fresh_var "lk_eq_nil" in
          H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-           (C.TLet (o_walker, fix,
-              C.TApp (C.TVar o_walker, [ C.TVar rl; C.TVar nil ]))))))
+           (C.TApp
+              ( C.TVar shared,
+                [ C.TVar rl; C.TVar nil; scalar; ret_lambda k_result ] )))))
 
 (** Extension F: the element-wise conjunction fold. Both sides are
     materialized IData 0/1 lists of the same row domain (the checker only
     fuses element-wise equalities); the walk stops at the shorter side. *)
+let and_rows_shared () : C.var =
+  shared_fix "and" (fun () ->
+      let o_self = H.fresh_var "lk_and_self" in
+      let o_a = H.fresh_var "lk_and_a" in
+      let o_b = H.fresh_var "lk_and_b" in
+      let o_acc = H.fresh_var "lk_and_acc" in
+      let o_ret = H.fresh_var "lk_and_ret" in
+      let o_empty = H.fresh_var "lk_and_empty" in
+      let k_o_empty = H.fresh_cont "lk_and_k_empty" in
+      let o_p_empty = H.fresh_var "lk_and_p_empty" in
+      let k_p_empty = H.fresh_cont "lk_and_p_k_empty" in
+      let ha = H.fresh_var "lk_and_ha" in
+      let hb = H.fresh_var "lk_and_hb" in
+      let ta = H.fresh_var "lk_and_ta" in
+      let tb = H.fresh_var "lk_and_tb" in
+      let na = H.fresh_var "lk_and_na" in
+      let nb = H.fresh_var "lk_and_nb" in
+      let prod = H.fresh_var "lk_and_prod" in
+      let bit = H.fresh_var "lk_and_bit" in
+      let acc1 = H.fresh_var "lk_and_acc1" in
+      let body =
+        H.bind_primop C.PHeadList [ C.TVar o_a ] ha
+          (H.bind_primop C.PHeadList [ C.TVar o_b ] hb
+             (H.bind_primop C.PUnIData [ C.TVar ha ] na
+                (H.bind_primop C.PUnIData [ C.TVar hb ] nb
+                   (H.bind_primop C.PMul [ C.TVar na; C.TVar nb ] prod
+                      (H.bind_primop C.PIData [ C.TVar prod ] bit
+                         (H.bind_primop C.PMkCons [ C.TVar bit; C.TVar o_acc ]
+                            acc1
+                            (H.bind_primop C.PTailList [ C.TVar o_a ] ta
+                               (H.bind_primop C.PTailList [ C.TVar o_b ] tb
+                                  (C.TApp
+                                     ( C.TVar o_self,
+                                       [ C.TVar ta;
+                                         C.TVar tb;
+                                         C.TVar acc1;
+                                         C.TVar o_ret ] ))))))))))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              C.TLetCont (k_p_empty, [ o_p_empty ],
+                C.TIf
+                  ( C.TVar o_p_empty,
+                    C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+                    body ),
+                C.TPrimApp (C.PNullList, [ C.TVar o_b ], k_p_empty)) ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_a ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_a; o_b; o_acc; o_ret ] walker_body ] ))
+
 let and_rows ~a ~b ~k_out =
+  let shared = and_rows_shared () in
   let k_result = H.fresh_cont "lk_and_k_out" in
   let result = H.fresh_var "lk_and_result" in
-  let o_self = H.fresh_var "lk_and_self" in
-  let o_walker = H.fresh_var "lk_and_walker" in
-  let o_a = H.fresh_var "lk_and_a" in
-  let o_b = H.fresh_var "lk_and_b" in
-  let o_acc = H.fresh_var "lk_and_acc" in
-  let o_empty = H.fresh_var "lk_and_empty" in
-  let k_o_empty = H.fresh_cont "lk_and_k_empty" in
-  let o_p_empty = H.fresh_var "lk_and_p_empty" in
-  let k_p_empty = H.fresh_cont "lk_and_p_k_empty" in
-  let ha = H.fresh_var "lk_and_ha" in
-  let hb = H.fresh_var "lk_and_hb" in
-  let ta = H.fresh_var "lk_and_ta" in
-  let tb = H.fresh_var "lk_and_tb" in
-  let na = H.fresh_var "lk_and_na" in
-  let nb = H.fresh_var "lk_and_nb" in
-  let prod = H.fresh_var "lk_and_prod" in
-  let bit = H.fresh_var "lk_and_bit" in
-  let acc1 = H.fresh_var "lk_and_acc1" in
-  let body =
-    H.bind_primop C.PHeadList [ C.TVar o_a ] ha
-      (H.bind_primop C.PHeadList [ C.TVar o_b ] hb
-         (H.bind_primop C.PUnIData [ C.TVar ha ] na
-            (H.bind_primop C.PUnIData [ C.TVar hb ] nb
-               (H.bind_primop C.PMul [ C.TVar na; C.TVar nb ] prod
-                  (H.bind_primop C.PIData [ C.TVar prod ] bit
-                     (H.bind_primop C.PMkCons [ C.TVar bit; C.TVar o_acc ] acc1
-                        (H.bind_primop C.PTailList [ C.TVar o_a ] ta
-                           (H.bind_primop C.PTailList [ C.TVar o_b ] tb
-                              (C.TApp
-                                 (C.TVar o_self,
-                                  [ C.TVar ta; C.TVar tb; C.TVar acc1 ]))))))))))
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]),
-        C.TLetCont (k_p_empty, [ o_p_empty ],
-          C.TIf (C.TVar o_p_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-          C.TPrimApp (C.PNullList, [ C.TVar o_b ], k_p_empty))),
-      C.TPrimApp (C.PNullList, [ C.TVar o_a ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_a;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_b;
-                    C.TApp (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar o_acc; walker_body ]) ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst:a ~k_out:(fun ra ->
         rev_rows ~lst:b ~k_out:(fun rb ->
             (let nil = H.fresh_var "lk_and_nil" in
              H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-               (C.TLet (o_walker, fix,
-                  C.TApp
-                    (C.TVar o_walker, [ C.TVar ra; C.TVar rb; C.TVar nil ])))))))
+               (C.TApp
+                  ( C.TVar shared,
+                    [ C.TVar ra;
+                      C.TVar rb;
+                      C.TVar nil;
+                      ret_lambda k_result ] ))))))
 
 (** Extension F: the masked-selection fold. The quantity list and the
     IData 0/1 mask walk in lockstep; a nonzero mask conses the row's
     quantity cell, a zero mask skips it. The walk stops at the shorter
     side (both sides derive from per-row walks over the same domain). *)
+let masked_rows_shared () : C.var =
+  shared_fix "msk" (fun () ->
+      let o_self = H.fresh_var "lk_msk_self" in
+      let o_q = H.fresh_var "lk_msk_q" in
+      let o_m = H.fresh_var "lk_msk_m" in
+      let o_acc = H.fresh_var "lk_msk_acc" in
+      let o_ret = H.fresh_var "lk_msk_ret" in
+      let o_empty = H.fresh_var "lk_msk_empty" in
+      let k_o_empty = H.fresh_cont "lk_msk_k_empty" in
+      let o_p_empty = H.fresh_var "lk_msk_p_empty" in
+      let k_p_empty = H.fresh_cont "lk_msk_p_k_empty" in
+      let hq = H.fresh_var "lk_msk_hq" in
+      let hm = H.fresh_var "lk_msk_hm" in
+      let tq = H.fresh_var "lk_msk_tq" in
+      let tm = H.fresh_var "lk_msk_tm" in
+      let nm = H.fresh_var "lk_msk_nm" in
+      let is_zero = H.fresh_var "lk_msk_is_zero" in
+      let k_zero = H.fresh_cont "lk_msk_k_zero" in
+      let acc1 = H.fresh_var "lk_msk_acc1" in
+      let advance next_acc =
+        H.bind_primop C.PTailList [ C.TVar o_q ] tq
+          (H.bind_primop C.PTailList [ C.TVar o_m ] tm
+             (C.TApp
+                ( C.TVar o_self,
+                  [ C.TVar tq; C.TVar tm; next_acc; C.TVar o_ret ] )))
+      in
+      let body =
+        H.bind_primop C.PHeadList [ C.TVar o_q ] hq
+          (H.bind_primop C.PHeadList [ C.TVar o_m ] hm
+             (H.bind_primop C.PUnIData [ C.TVar hm ] nm
+                (C.TLetCont (k_zero, [ is_zero ],
+                   C.TIf (C.TVar is_zero, advance (C.TVar o_acc),
+                     H.bind_primop C.PMkCons [ C.TVar hq; C.TVar o_acc ] acc1
+                       (advance (C.TVar acc1))),
+                   C.TPrimApp
+                     (C.PEq, [ C.TVar nm; C.TValue (C.VInt 0) ], k_zero)))))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              C.TLetCont (k_p_empty, [ o_p_empty ],
+                C.TIf
+                  ( C.TVar o_p_empty,
+                    C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+                    body ),
+                C.TPrimApp (C.PNullList, [ C.TVar o_m ], k_p_empty)) ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_q ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_q; o_m; o_acc; o_ret ] walker_body ] ))
+
 let masked_rows ~q ~mask ~k_out =
+  let shared = masked_rows_shared () in
   let k_result = H.fresh_cont "lk_msk_k_out" in
   let result = H.fresh_var "lk_msk_result" in
-  let o_self = H.fresh_var "lk_msk_self" in
-  let o_walker = H.fresh_var "lk_msk_walker" in
-  let o_q = H.fresh_var "lk_msk_q" in
-  let o_m = H.fresh_var "lk_msk_m" in
-  let o_acc = H.fresh_var "lk_msk_acc" in
-  let o_empty = H.fresh_var "lk_msk_empty" in
-  let k_o_empty = H.fresh_cont "lk_msk_k_empty" in
-  let o_p_empty = H.fresh_var "lk_msk_p_empty" in
-  let k_p_empty = H.fresh_cont "lk_msk_p_k_empty" in
-  let hq = H.fresh_var "lk_msk_hq" in
-  let hm = H.fresh_var "lk_msk_hm" in
-  let tq = H.fresh_var "lk_msk_tq" in
-  let tm = H.fresh_var "lk_msk_tm" in
-  let nm = H.fresh_var "lk_msk_nm" in
-  let is_zero = H.fresh_var "lk_msk_is_zero" in
-  let k_zero = H.fresh_cont "lk_msk_k_zero" in
-  let acc1 = H.fresh_var "lk_msk_acc1" in
-  let advance next_acc =
-    H.bind_primop C.PTailList [ C.TVar o_q ] tq
-      (H.bind_primop C.PTailList [ C.TVar o_m ] tm
-         (C.TApp (C.TVar o_self, [ C.TVar tq; C.TVar tm; next_acc ])))
-  in
-  let body =
-    H.bind_primop C.PHeadList [ C.TVar o_q ] hq
-      (H.bind_primop C.PHeadList [ C.TVar o_m ] hm
-         (H.bind_primop C.PUnIData [ C.TVar hm ] nm
-            (C.TLetCont (k_zero, [ is_zero ],
-               C.TIf (C.TVar is_zero, advance (C.TVar o_acc),
-                 H.bind_primop C.PMkCons [ C.TVar hq; C.TVar o_acc ] acc1
-                   (advance (C.TVar acc1))),
-               C.TPrimApp (C.PEq, [ C.TVar nm; C.TValue (C.VInt 0) ], k_zero)))))
-  in
-  let walker_body =
-    C.TLetCont (k_o_empty, [ o_empty ],
-      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]),
-        C.TLetCont (k_p_empty, [ o_p_empty ],
-          C.TIf (C.TVar o_p_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
-          C.TPrimApp (C.PNullList, [ C.TVar o_m ], k_p_empty))),
-      C.TPrimApp (C.PNullList, [ C.TVar o_q ], k_o_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar o_self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar o_q;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar o_m;
-                    C.TApp (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar o_acc; walker_body ]) ]) ]) ]) ])
-  in
   C.TLetCont (k_result, [ result ], k_out result,
     rev_rows ~lst:q ~k_out:(fun rq ->
         rev_rows ~lst:mask ~k_out:(fun rm ->
             (let nil = H.fresh_var "lk_msk_nil" in
              H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil
-               (C.TLet (o_walker, fix,
-                  C.TApp
-                    (C.TVar o_walker, [ C.TVar rq; C.TVar rm; C.TVar nil ])))))))
+               (C.TApp
+                  ( C.TVar shared,
+                    [ C.TVar rq;
+                      C.TVar rm;
+                      C.TVar nil;
+                      ret_lambda k_result ] ))))))
 
 (** Extension F: the four per-row view materializers. *)
 let inputs_txid_list ~txinfo ~k_out =
@@ -1599,43 +1623,47 @@ let fence_infinite ~(upper : bool) ~(k : C.var -> C.term) : C.term =
 
 (** The [count] prim: length of an untagged Data list (empty counts 0;
     the null check lives inside the walker body). *)
+let list_length_shared () : C.var =
+  shared_fix "len" (fun () ->
+      let self = H.fresh_var "lk_len_self" in
+      let cur = H.fresh_var "lk_len_lst" in
+      let acc = H.fresh_var "lk_len_acc" in
+      let ret = H.fresh_var "lk_len_ret" in
+      let is_empty = H.fresh_var "lk_len_empty" in
+      let k_empty = H.fresh_cont "lk_len_k_empty" in
+      let tail = H.fresh_var "lk_len_tail" in
+      let next = H.fresh_var "lk_len_next" in
+      let k_add = H.fresh_cont "lk_len_k_add" in
+      let one = H.fresh_var "lk_len_one" in
+      let step =
+        H.bind_primop C.PTailList [ C.TVar cur ] tail
+          (C.TLet (one, C.TValue (C.VInt 1),
+             C.TLetCont (k_add, [ next ],
+               C.TApp
+                 ( C.TVar self,
+                   [ C.TVar tail; C.TVar next; C.TVar ret ] ),
+               C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar one ], k_add))))
+      in
+      let walker_body =
+        C.TLetCont (k_empty, [ is_empty ],
+          C.TIf
+            ( C.TVar is_empty,
+              C.TApp (C.TVar ret, [ C.TVar acc ]),
+              step ),
+          C.TPrimApp (C.PNullList, [ C.TVar cur ], k_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ self; cur; acc; ret ] walker_body ] ))
+
 let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
+  let shared = list_length_shared () in
   let k_out = H.fresh_cont "lk_len_k_out" in
   let result = H.fresh_var "lk_len_result" in
-  let self = H.fresh_var "lk_len_self" in
-  let walker = H.fresh_var "lk_len_walker" in
-  let cur = H.fresh_var "lk_len_lst" in
-  let acc = H.fresh_var "lk_len_acc" in
-  let is_empty = H.fresh_var "lk_len_empty" in
-  let k_empty = H.fresh_cont "lk_len_k_empty" in
-  let tail = H.fresh_var "lk_len_tail" in
-  let next = H.fresh_var "lk_len_next" in
-  let k_add = H.fresh_cont "lk_len_k_add" in
-  let one = H.fresh_var "lk_len_one" in
-  let step =
-    H.bind_primop C.PTailList [ C.TVar cur ] tail
-      (C.TLet (one, C.TValue (C.VInt 1),
-         C.TLetCont (k_add, [ next ],
-           C.TApp (C.TVar self, [ C.TVar tail; C.TVar next ]),
-           C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar one ], k_add))))
-  in
-  let walker_body =
-    C.TLetCont (k_empty, [ is_empty ],
-      C.TIf (C.TVar is_empty, C.TContApp (k_out, [ C.TVar acc ]), step),
-      C.TPrimApp (C.PNullList, [ C.TVar cur ], k_empty))
-  in
-  let fix =
-    C.TApp (C.TValue (C.VBuiltin "fix"),
-      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-          [ C.TVar self;
-            C.TApp (C.TValue (C.VBuiltin "lambda"),
-              [ C.TVar cur;
-                C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar acc; walker_body ]) ]) ]) ])
-  in
   C.TLetCont (k_out, [ result ], k result,
-    C.TLet (walker, fix,
-      C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ])))
+    C.TApp
+      ( C.TVar shared,
+        [ C.TVar lst; C.TValue (C.VInt 0); ret_lambda k_out ] ))
 
 (** Unwrap a cell that has no opening yet. [guard] inserts [chooseData]
     and rejects through the error term. A raw field read leaves the
@@ -2454,63 +2482,76 @@ and emit_reduce ~(path : string) ~(env : lenv)
     | LInputsIndex | LEqVec _ | LAndVec _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->
+          let shared = reduce_worker_shared ~sum () in
           let k_r = H.fresh_cont "lk_red_out" in
           let result = H.fresh_var "lk_red_result" in
-          let r_self = H.fresh_var "lk_red_self" in
-          let r_walker = H.fresh_var "lk_red_walker" in
-          let r_lst = H.fresh_var "lk_red_lst" in
-          let r_acc = H.fresh_var "lk_red_acc" in
-          let r_empty = H.fresh_var "lk_red_empty" in
-          let k_r_empty = H.fresh_cont "lk_red_k_empty" in
-          let r_head = H.fresh_var "lk_red_head" in
-          let r_tail = H.fresh_var "lk_red_tail" in
-          let r_n = H.fresh_var "lk_red_n" in
-          let r_zero = H.fresh_var "lk_red_zero" in
-          let r_new = H.fresh_var "lk_red_acc1" in
-          let k_r_add = H.fresh_cont "lk_red_k_add" in
-          let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
-          (* The head of [r_lst] is bound before either arm reads it.
-             [PUnIData] fails the CEK on a non-integer element. *)
-          let step =
-            H.bind_primop C.PHeadList [ C.TVar r_lst ] r_head
-              (if sum then
-                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                   (C.TLetCont (k_r_add, [ r_new ],
-                       H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                         (C.TApp (C.TVar r_self,
-                            [ C.TVar r_tail; C.TVar r_new ])),
-                       C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
-               else
-                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                   (H.bind_primop
-                      C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
-                      (C.TIf (C.TVar r_zero,
-                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                           (bool_const_term false ~k:(fun f ->
-                                C.TApp (C.TVar r_self,
-                                  [ C.TVar r_tail; C.TVar f ]))),
-                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                           (C.TApp (C.TVar r_self,
-                              [ C.TVar r_tail; C.TVar r_acc ]))))))
-          in
-          let walker_body =
-            C.TLetCont (k_r_empty, [ r_empty ],
-              C.TIf (C.TVar r_empty, C.TContApp (k_r, [ C.TVar r_acc ]), step),
-              C.TPrimApp (C.PNullList, [ C.TVar r_lst ], k_r_empty))
-          in
-          let fix =
-            C.TApp (C.TValue (C.VBuiltin "fix"),
-              [ C.TApp (C.TValue (C.VBuiltin "lambda"),
-                  [ C.TVar r_self;
-                    C.TApp (C.TValue (C.VBuiltin "lambda"),
-                      [ C.TVar r_lst;
-                        C.TApp (C.TValue (C.VBuiltin "lambda"),
-                          [ C.TVar r_acc; walker_body ]) ]) ]) ])
+          let start =
+            if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true)
           in
           C.TLetCont (k_r, [ result ], k result,
-            C.TLet (r_walker, fix,
-              C.TApp (C.TVar r_walker, [ C.TVar lst; start ]))))
+            C.TApp
+              ( C.TVar shared,
+                [ C.TVar lst; start; ret_lambda k_r ])))
   | _ -> invalid_arg "locked_surface: reduce over a non-vector operand"
+
+(** The reduce worker, shared per [sum] shape: [+/] sums the decoded
+    integers, [&/] tests all-nonzero. *)
+and reduce_worker_shared ~(sum : bool) () : C.var =
+  shared_fix (if sum then "red:sum" else "red:all") (fun () ->
+      let r_self = H.fresh_var "lk_red_self" in
+      let r_lst = H.fresh_var "lk_red_lst" in
+      let r_acc = H.fresh_var "lk_red_acc" in
+      let r_ret = H.fresh_var "lk_red_ret" in
+      let r_empty = H.fresh_var "lk_red_empty" in
+      let k_r_empty = H.fresh_cont "lk_red_k_empty" in
+      let r_head = H.fresh_var "lk_red_head" in
+      let r_tail = H.fresh_var "lk_red_tail" in
+      let r_n = H.fresh_var "lk_red_n" in
+      let r_zero = H.fresh_var "lk_red_zero" in
+      let r_new = H.fresh_var "lk_red_acc1" in
+      let k_r_add = H.fresh_cont "lk_red_k_add" in
+      (* The head of [r_lst] is bound before either arm reads it.
+         [PUnIData] fails the CEK on a non-integer element. *)
+      let step =
+        H.bind_primop C.PHeadList [ C.TVar r_lst ] r_head
+          (if sum then
+             H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+               (C.TLetCont (k_r_add, [ r_new ],
+                   H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                     (C.TApp
+                        ( C.TVar r_self,
+                          [ C.TVar r_tail; C.TVar r_new; C.TVar r_ret ] )),
+                   C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
+           else
+             H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+               (H.bind_primop
+                  C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
+                  (C.TIf (C.TVar r_zero,
+                     H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                       (bool_const_term false ~k:(fun f ->
+                            C.TApp
+                              ( C.TVar r_self,
+                                [ C.TVar r_tail;
+                                  C.TVar f;
+                                  C.TVar r_ret ] ))),
+                     H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                       (C.TApp
+                          ( C.TVar r_self,
+                            [ C.TVar r_tail;
+                              C.TVar r_acc;
+                              C.TVar r_ret ] ))))))
+      in
+      let walker_body =
+        C.TLetCont (k_r_empty, [ r_empty ],
+          C.TIf
+            ( C.TVar r_empty,
+              C.TApp (C.TVar r_ret, [ C.TVar r_acc ]),
+              step ),
+          C.TPrimApp (C.PNullList, [ C.TVar r_lst ], k_r_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ r_self; r_lst; r_acc; r_ret ] walker_body ] ))
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: the context-derived own policy id (FAM-2, R3-MK)      *)
