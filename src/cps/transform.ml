@@ -11474,7 +11474,9 @@ let transform_procedure ctx proc_div =
                     Utils.replace_terminal_unit body kapp
                   in
                   Transform_perform.resolve_function_markers ~ctx:ctx_ext
-                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body)
+                    ~funcs:(entry :: tab) ~top_hole:(Some kapp)
+                    ~seed:(spec.params @ [ spec.kname ])
+                    body)
                 in
                 (* Split a statement list into chunk bodies of at most
                    [function_body_chunk_nodes] CPS nodes each. Every

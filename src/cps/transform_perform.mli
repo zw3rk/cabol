@@ -295,4 +295,5 @@ type func_entry = {
 val resolve_function_markers :
   ctx:Transform_context.context ->
   funcs:func_entry list ->
-  top_hole:Cps_ast.term option -> Cps_ast.term -> Cps_ast.term
+  top_hole:Cps_ast.term option ->
+  ?seed:string list -> Cps_ast.term -> Cps_ast.term

@@ -1029,16 +1029,18 @@ let refuse_exit_unthreadable ?(site = "?") term =
 
 
 
-let rec splice_loop_exits count ?(force_gate = false) ?(exit_conts = []) self
-    after fixapp =
+let rec splice_loop_exits count ?(force_gate = false) ?(push = false)
+    ?(exit_conts = []) ?(selfs = VarSet.empty) self after fixapp =
   match fixapp with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_loop_exits count ~force_gate ~exit_conts self after t)
+        (splice_loop_exits count ~force_gate ~push ~exit_conts ~selfs self
+           after t)
   | TApp (fix_head, [ selflam ]) -> (
       match
-        rebuild_selflam count ~force_gate ~exit_conts self after selflam
+        rebuild_selflam count ~force_gate ~push ~exit_conts ~selfs self after
+          selflam
       with
       | Some selflam' -> Some (TApp (fix_head, [ selflam' ]))
       | None -> None)
@@ -1046,14 +1048,19 @@ let rec splice_loop_exits count ?(force_gate = false) ?(exit_conts = []) self
 
 (** Rebuild the [(lambda self. NEXT)] level with NEXT's exits
     threaded. *)
-and rebuild_selflam count ?(force_gate = false) ?(exit_conts = []) self after t =
+and rebuild_selflam count ?(force_gate = false) ?(push = false)
+    ?(exit_conts = []) ?(selfs = VarSet.empty) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (rebuild_selflam count ~force_gate ~exit_conts self after t)
+        (rebuild_selflam count ~force_gate ~push ~exit_conts ~selfs self after
+           t)
   | TApp (lam_head, [ TVar self'; next ]) when self' = self -> (
-      match splice_kernel count ~force_gate ~exit_conts self after next with
+      match
+        splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
+          next
+      with
       | Some next' -> Some (TApp (lam_head, [ TVar self; next' ]))
       | None -> None)
   | _ -> None
@@ -1065,28 +1072,67 @@ and rebuild_selflam count ?(force_gate = false) ?(exit_conts = []) self after t 
     and the search continues into the [self]-applying branch (an
     exit-flag wrapper hides the until check underneath; the until
     core's own rest lives in its non-self branch). A [TIf] with two
-    self-applying branches is a join, not an exit, and is left alone
-    (lane 86 r2 review r1 B3: descending changed no-clause bytes).
-    A [TIf] with no
-    self-applying branch completes the kernel invocation on both
+    self-applying branches is a join, not an exit: it is descended
+    only when the loop's own push decision says the caller rest
+    observes loop-carried state ([push]: the lane-86-marked checked
+    joins of lane 86 r2 review r1 B3, plus any unmarked join the gate
+    selected — otherwise the pre-lane-86 [None] stands, preserving
+    no-clause byte-identity), because both arms recurse while exits
+    hide underneath them exactly as in the marked case. A [TIf] with
+    no self-applying branch completes the kernel invocation on both
     arms, so both arms are exits ([kernel_exits] classifies them that
     way too) and [after] is sequenced there exactly as
-    [append_after_loop_exits] would. *)
-and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
+    [append_after_loop_exits] would.
+    [selfs] holds every enclosing loop's self binder (this loop's own
+    [self] included): a branch applying one of them recurses and is
+    never force-wrapped (lane 86 r9: a pasted TEST AFTER kernel
+    whose post-test sits inside a nested loop's exits). *)
+and splice_kernel count ?(force_gate = false) ?(push = false)
+    ?(exit_conts = []) ?(selfs = VarSet.empty) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_kernel count ~force_gate ~exit_conts self after t)
+        (splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after t)
   | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
-      match splice_kernel count ~force_gate ~exit_conts self after inner with
+      match
+        splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
+          inner
+      with
       | Some inner' ->
           Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
       | None -> None)
   | TLet (x, e, body) -> (
-      match splice_kernel count ~force_gate ~exit_conts self after body with
+      match
+        splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
+          body
+      with
       | Some body' -> Some (TLet (x, e, body'))
-      | None -> None)
+      | None -> (
+          (* Lane 86 r9 (NEW-ITEM n2): the kernel tail applies a nested
+             loop whose exits carry this kernel's own continuation (the
+             lowering spliced the post-body there). Threading stops at
+             the call, stranding the continuation, so the pasted rest
+             falls outside every accumulator scope. Descend into the
+             nested loop exactly like the [TLet] loop-application case
+             below does (body first, the loop only when the tail has no
+             completion point), so the outer continuation composes with
+             the already-spliced one. The gate is the nested loop's own
+             ([loop_push_needed]) or this loop's ([push]): either way
+             [after] observes loop-carried state the fallback drops. *)
+          match loop_self_of e with
+          | Some inner_self when tail_applies_var x body ->
+              let nested_push = push || loop_push_needed e after in
+              if nested_push then (
+                let selfs' = VarSet.add inner_self selfs in
+                match
+                  splice_loop_exits count ~force_gate ~push:true ~exit_conts
+                    ~selfs:selfs' inner_self after e
+                with
+                | Some e' -> Some (TLet (x, e', body))
+                | None -> None)
+              else None
+          | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
       (* Lane 44 r7 (G1 fix): a kernel-internal join (the CYCLE
          continue join) carries the next-iteration logic in
@@ -1098,8 +1144,10 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
          side that threads; each loop exit still receives [after]
          exactly once (the two sides' exits are exclusive paths). *)
       match
-        ( splice_kernel count ~force_gate ~exit_conts self after cont_body,
-          splice_kernel count ~force_gate ~exit_conts self after arg )
+        ( splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
+            cont_body,
+          splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
+            arg )
       with
       | None, None -> None
       | Some cont_body', None ->
@@ -1109,17 +1157,23 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
           Some (TLetCont (k, ps, cont_body', arg')))
 
   | TIf (c, th, el) -> (
-      let th_self = contains_self_app self th
-      and el_self = contains_self_app self el in
+      let applies_known t =
+        contains_self_app self t
+        || VarSet.exists (fun s -> contains_self_app s t) selfs
+      in
+      let th_self = applies_known th and el_self = applies_known el in
       let splice_exit other other_is_then self_branch =
         let other_changed, other' =
-          match append_tracked count ~force_gate ~exit_conts other after with
+          match
+            append_tracked count ~force_gate ~push ~exit_conts ~selfs other
+              after
+          with
           | Some t -> (true, t)
           | None -> (false, other)
         in
         let self_changed, self_branch' =
           match
-            splice_kernel count ~force_gate ~exit_conts self after
+            splice_kernel count ~force_gate ~push ~exit_conts ~selfs self after
               self_branch
           with
           | Some t -> (true, t)
@@ -1134,16 +1188,23 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
       match (th_self, el_self) with
       | false, true -> splice_exit th true el
       | true, false -> splice_exit el false th
-      | true, true when lane86_marked_check c -> (
+      | true, true when lane86_marked_check c || push -> (
           (* Lane 86 r2 (review r1 B3): a two-self checked size branch
              still descends (commit 5ed2462e9's repair for nested
              checked loops: leaving it alone drops the outer
-             continuation past a nested loop). Unmarked two-self joins
-             (all no-clause programs) keep the pre-lane-86 [None],
-             preserving byte-identity. *)
+             continuation past a nested loop). Lane 86 r9 (NEW-ITEM):
+             an unmarked two-self join descends under the same rule
+             when the loop's own push decision selected it — both
+             arms recurse while exits hide underneath them exactly
+             as in the marked case (a TEST AFTER kernel whose body
+             joins over the post-test checks). With [push] false the
+             pre-lane-86 [None] stands, preserving no-clause
+             byte-identity. *)
           match
-            ( splice_kernel count ~force_gate ~exit_conts self after th,
-              splice_kernel count ~force_gate ~exit_conts self after el )
+            ( splice_kernel count ~force_gate ~push ~exit_conts ~selfs self
+                after th,
+              splice_kernel count ~force_gate ~push ~exit_conts ~selfs self
+                after el )
           with
           | None, None -> None
           | th_opt, el_opt ->
@@ -1166,7 +1227,7 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
              sequence [after] there the way [append_after_loop_exits]
              would (halts keep no continuation, completions receive
              it). A two-self pair above stays a join. *)
-          append_tracked count ~force_gate ~exit_conts t after)
+          append_tracked count ~force_gate ~push ~exit_conts ~selfs t after)
   | _ -> None
 
 (** Append [after] at every completion point of [term]. See the
@@ -1176,13 +1237,19 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
     value-correct wherever the gate-keeping splice can place it, even
     when [after] shares no accumulator names with the loop. The plain
     call keeps the historical gate (byte-identical output where the
-    gate was already right). *)
-and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
+    gate was already right). [~push] is the enclosing loop's own push
+    decision (gate-selected or forced): inside a splice, a branch
+    applying a known loop self ([~selfs]) recurses and is left alone
+    rather than force-wrapped, and a transfer-tailed branch under
+    [push] absorbs (lane 86 r9 NEW-ITEM). Top-level callers leave both
+    unset, so every historical path is byte-identical. *)
+and append_tracked count ?(force_gate = false) ?(push = false)
+    ?(exit_conts = []) ?(selfs = VarSet.empty) term after =
   match term with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (append_tracked count ~force_gate ~exit_conts t after)
+        (append_tracked count ~force_gate ~push ~exit_conts ~selfs t after)
   | TValue VUnit ->
       count.copies <- count.copies + 1;
       Some after
@@ -1194,7 +1261,7 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
          value is the completion value. *)
       Some term
   | TLet (x, e, body) -> (
-      match append_tracked count ~force_gate ~exit_conts body after with
+      match append_tracked count ~force_gate ~push ~exit_conts ~selfs body after with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> (
           (* The continuation is a tail call: [after] can only belong
@@ -1206,8 +1273,10 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
           match loop_self_of e with
           | Some self when tail_applies_var x body ->
               if force_gate || loop_push_needed e after then (
+                let selfs' = VarSet.add self selfs in
                 match
-                  splice_loop_exits count ~force_gate ~exit_conts self after e
+                  splice_loop_exits count ~force_gate ~push:true ~exit_conts
+                    ~selfs:selfs' self after e
                 with
                 | Some e' ->
                     count.loops <- count.loops + 1;
@@ -1216,7 +1285,10 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
               else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
-      match append_tracked count ~force_gate ~exit_conts cont_body after with
+      match
+        append_tracked count ~force_gate ~push ~exit_conts ~selfs cont_body
+          after
+      with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -1230,9 +1302,38 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
          splice, which threads the rest past the pasted body (or keeps
          it dead past a GOBACK-ending paragraph). When both branches
          halt there is no completion point at all, so keep [None] and
-         let the caller wrap the whole term. *)
-      let force branch =
-        if branch_halts branch then branch
+         let the caller wrap the whole term.
+         Lane 86 r9 (NEW-ITEM): inside a splice, a branch applying a
+         known loop self ([selfs]: this loop's or an enclosing loop's
+         recursion, e.g. a TEST AFTER post-test sitting in a nested
+         loop's exits) is left alone — sequencing [after] past it
+         would run the caller rest on every unwind with stale
+         binders. A transfer-tailed branch under [push] (every path
+         ends in a [TContApp], e.g. a body chain ending in an EXIT
+         PERFORM CYCLE jump: it never falls through, and the codegen
+         compiles jumps as returning calls, so the wrapped rest
+         would run on unwind) absorbs instead of wrapping. *)
+      let branch_applies_selfs t =
+        VarSet.exists (fun s -> contains_self_app s t) selfs
+      in
+      (* A branch that can only complete through a transfer: every
+         path ends in a [TContApp] (through [TLet] tails and joins —
+         e.g. a loop-body [TLet] chain ending in an EXIT PERFORM
+         CYCLE jump). It never falls through, so sequencing [after]
+         past it only schedules the caller rest on the codegen's
+         unwind with stale binders; absorbing drops that dead copy.
+         Halts and errors are classified before this (kept), and
+         calls return, so they still receive [after]. *)
+      let rec ends_in_jump t =
+        match strip_located_term t with
+        | TContApp _ -> true
+        | TLet (_, _, body) -> ends_in_jump body
+        | TLetCont (_, _, _, arg) -> ends_in_jump arg
+        | TIf (_, th, el) -> ends_in_jump th && ends_in_jump el
+        | _ -> false
+      in
+      let force_opt branch =
+        if branch_halts branch then Some branch
         else if contains_exit_app exit_conts branch then
           (* Lane 44: a listed exit transfer in a position the splice
              above could not thread (not a completion point) would
@@ -1241,20 +1342,26 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
              statement-lowered terms (transfers only occur in
              completion positions, which absorb above). *)
           refuse_exit_unthreadable ~site:"append-branch" branch
-        else TLet (fresh_var "ignore", branch, after)
+        else if branch_applies_selfs branch then None
+        else if push && ends_in_jump branch then Some branch
+        else Some (TLet (fresh_var "ignore", branch, after))
+      in
+      let finish opt branch =
+        match opt with Some t -> Some t | None -> force_opt branch
       in
       match
-        ( append_tracked count ~force_gate ~exit_conts th after,
-          append_tracked count ~force_gate ~exit_conts el after )
+        ( append_tracked count ~force_gate ~push ~exit_conts ~selfs th after,
+          append_tracked count ~force_gate ~push ~exit_conts ~selfs el after )
       with
       | None, None when branch_halts th && branch_halts el -> None
-      | None, None -> Some (TIf (c, force th, force el))
+      | None, None -> (
+          match (force_opt th, force_opt el) with
+          | Some th', Some el' -> Some (TIf (c, th', el'))
+          | _ -> None)
       | th_opt, el_opt ->
-          Some
-            (TIf
-               ( c,
-                 (match th_opt with Some t -> t | None -> force th),
-                 (match el_opt with Some t -> t | None -> force el) )))
+          (match (finish th_opt th, finish el_opt el) with
+          | Some th', Some el' -> Some (TIf (c, th', el'))
+          | _ -> None))
   | _ -> None
 
 (** Refuse a halt-erasing fallback (lane 41 r9, H1 option (b)): the
@@ -7984,7 +8091,10 @@ type func_entry = {
 
 (** Resolve markers targeting [funcs] to calls. Markers to pasted
     paragraphs must already be gone (Phase A); unknown markers are
-    left alone (today's validator error).
+    left alone (today's validator error). [seed] names the binders in
+    scope above the walked term (a shared function body's own
+    parameters and return continuation, bound by the wrapper the
+    resolution runs under); the entry walk leaves it empty.
 
     [top_hole] is the continuation for markers in tail position of the
     top-level term: [VUnit] for the entry paragraph (program end —
@@ -7998,7 +8108,7 @@ type func_entry = {
     is used downstream keeps the per-site pasted splice (a call never
     returns, so there is nothing to bind), with today's exact splice
     semantics. *)
-let resolve_function_markers ~ctx ~funcs ~top_hole term =
+let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
   let find name =
     List.find_opt (fun e -> e.spec.pname = name) funcs
   in
@@ -8052,58 +8162,135 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
     | THalt _ | TError _ -> true
     | _ -> false
   in
-  let rec res_tail t hole site =
+  let mem_ident u v = Transform_expr.same_ident u v in
+  (* Lane 86 r9 (NEW-ITEM b0 crash): a call can only be built when the
+     caller supplies every parameter. A parameter with no binding at
+     the call site — an undeclared loop counter the paragraph rebinds
+     before reading, invisible to every table — would otherwise emit
+     a free variable (unlocated [BE-CPS-WF] crash, e.g. the VARYING
+     counter of a shared paragraph no caller writes). Declared names
+     (WORKING-STORAGE via [find_data_desc], LINKAGE, 88 spellings,
+     REDEFINES spellings) are bound by the entry preamble, so they
+     are always suppliable; anything else must be bound by an
+     enclosing term binder on the walk to the site. When a parameter
+     is unsuppliable the site keeps the pasted expansion (today's
+     exact splice semantics) instead of building a call around a free
+     variable. Programs that compile today bind every call argument,
+     so no compiling call site changes shape. *)
+  let suppliable bound p =
+    VarSet.mem p bound
+    || Transform_expr.find_data_desc ctx p <> None
+    || List.exists (fun u -> mem_ident u p) (linkage_declared_names ctx)
+    || List.exists (fun u -> mem_ident u p) (condition_spellings ctx)
+    || List.exists
+         (fun (r, _) -> mem_ident r p)
+         ctx.Transform_context.redefines
+  in
+  let params_suppliable bound (spec : func_spec) =
+    List.for_all (suppliable bound) spec.params
+  in
+  let is_lambda_head f =
+    match strip_located_term f with
+    | TValue (VBuiltin "lambda") -> true
+    | _ -> false
+  in
+  let rec res_tail bound t hole site =
     match t with
-    | TLocated (loc, t) -> TLocated (loc, res_tail t hole (Some loc))
+    | TLocated (loc, t) -> TLocated (loc, res_tail bound t hole (Some loc))
     | TLet (x, e, body) ->
-        let body' = res_tail body hole site in
+        let bound_body = VarSet.add x bound in
+        let body' = res_tail bound_body body hole site in
         (match marker_at e with
         | Some (locs, name) -> (
             let call_site =
               match locs with loc :: _ -> Some loc | [] -> site
             in
             match find name with
-            | Some f when not (uses_var x body') ->
+            | Some f
+              when (not (uses_var x body'))
+                   && params_suppliable bound f.spec ->
                 rewrap locs (build_call ~ctx ?site:call_site f.spec body')
             | Some f ->
-                (* [x] is used: splice the pasted expansion with
-                   today's exact splice semantics, then resolve
-                   nested function markers inside it. *)
+                (* [x] is used, or a parameter has no caller binding
+                   (paste instead of emitting a free variable): splice
+                   the pasted expansion with today's exact splice
+                   semantics, then resolve nested function markers
+                   inside it. *)
                 let s', _ =
                   substitute_paragraph_markers
                     [ (f.spec.pname, f.splice_body) ]
                     (TLet (x, e, body'))
                 in
-                res_nohole site s'
-            | None -> TLet (x, res_nohole site e, body'))
+                res_nohole site bound s'
+            | None -> TLet (x, res_nohole site bound e, body'))
         | None ->
-            if uses_var x body' then TLet (x, res_nohole site e, body')
-            else if hole_used e then res_tail e (Some body') site
-            else TLet (x, res_tail e (Some body') site, body'))
+            if uses_var x body' then TLet (x, res_nohole site bound e, body')
+            else if hole_used e then res_tail bound e (Some body') site
+            else TLet (x, res_tail bound e (Some body') site, body'))
     | TVar v -> (
         match marker_func v with
         | Some f -> (
             match hole with
-            | Some h -> build_call ~ctx ?site f.spec h
+            | Some h when params_suppliable bound f.spec ->
+                build_call ~ctx ?site f.spec h
+            | Some h ->
+                (* Lane 86 r9: the caller binds no parameter (see
+                   above) — splice the pasted expansion around the
+                   hole instead of building a call with a free
+                   variable. *)
+                let s', _ =
+                  substitute_paragraph_markers
+                    [ (f.spec.pname, f.splice_body) ]
+                    (TVar v)
+                in
+                res_tail bound s' (Some h) site
             | None ->
                 let s', _ =
                   substitute_paragraph_markers
                     [ (f.spec.pname, f.splice_body) ]
                     (TVar v)
                 in
-                res_nohole site s')
+                res_nohole site bound s')
         | None -> t)
     | TIf (c, th, el) ->
-        TIf (res_nohole site c, res_tail th hole site, res_tail el hole site)
+        TIf
+          ( res_nohole site bound c,
+            res_tail bound th hole site,
+            res_tail bound el hole site )
     | TLetCont (k, ps, c, a) ->
-        TLetCont (k, ps, res_tail c hole site, res_tail a hole site)
-    | TApp (f, args) -> TApp (res_tail f hole site, List.map (fun a -> res_tail a hole site) args)
+        (* Join parameters scope over the join body only; the
+           continuation name scopes over both (the argument invokes
+           it). *)
+        let bound_c =
+          VarSet.add k
+            (List.fold_left (fun s p -> VarSet.add p s) bound ps)
+        in
+        let bound_a = VarSet.add k bound in
+        TLetCont
+          (k, ps, res_tail bound_c c hole site, res_tail bound_a a hole site)
+    | TApp (f, [ varg; inner ]) when is_lambda_head f -> (
+        match strip_located_term varg with
+        | TVar v ->
+            TApp
+              ( f,
+                [ varg; res_tail (VarSet.add v bound) inner hole site ] )
+        | _ ->
+            TApp
+              ( res_tail bound f hole site,
+                [ varg; res_tail bound inner hole site ] ))
+    | TApp (f, args) ->
+        TApp
+          ( res_tail bound f hole site,
+            List.map (fun a -> res_tail bound a hole site) args )
     | TContApp (k, args) ->
-        TContApp (k, List.map (res_nohole site) args)
+        TContApp (k, List.map (res_nohole site bound) args)
     | TPrimApp (op, args, k) ->
-        TPrimApp (op, List.map (res_nohole site) args, k)
-    | TSelect (e, fld) -> TSelect (res_nohole site e, fld)
-    | THalt t -> THalt (res_nohole site t)
+        TPrimApp (op, List.map (res_nohole site bound) args, k)
+    | TSelect (e, fld) -> TSelect (res_nohole site bound e, fld)
+    | THalt t -> THalt (res_nohole site bound t)
     | (TValue _ | TError _) -> t
-  and res_nohole site t = res_tail t None site in
-  res_tail term top_hole None
+  and res_nohole site bound t = res_tail bound t None site in
+  let bound0 =
+    List.fold_left (fun s v -> VarSet.add v s) VarSet.empty seed
+  in
+  res_tail bound0 term top_hole None
