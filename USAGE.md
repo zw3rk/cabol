@@ -340,7 +340,9 @@ name the route; all refusals are located `file:line:col` diagnostics):
   located `[ABAS-CHECK-ROUTE] route core refuses unchecked check
   classes: ledger-context ...` instead of compiling (never the
   misleading `E2401`/`CTX-CORE` of routes that never owned those
-  bodies). Every other off class still refuses
+  bodies); the CONTEXT purpose-gated `ACCEPT` shape is the exception,
+  falling through to the context route that honours the opt-out.
+  Every other off class still refuses
   on those routes, naming only the unhonoured classes
   (`[ABAS-CHECK-ROUTE] route ...`, located).
   Pure, value, datum, validity-end, rewarding,

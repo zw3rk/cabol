@@ -1675,7 +1675,9 @@ let try_compile_with ?requested_optimization
      of falling through to the misleading E2401/CTX-CORE refusals of
      routes that never owned these bodies. Datum, redeemer, parameters
      and the program's own REQUIRE checks are unaffected: the refusal
-     names only the unhonoured classes. *)
+     names only the unhonoured classes. Lane 98 r2 (Fable r1 B1): the
+     CONTEXT purpose-gated ACCEPT shape is excepted in the enrolled arm
+     below — the context route owns it and honours the opt-out. *)
   let check_route_refusal () =
     match Cabol_common.Check_policy.refusal ~route:"core" check_policy with
     | Some message ->
@@ -1714,6 +1716,13 @@ let try_compile_with ?requested_optimization
            condition require_span accept_span)
   | None when projected -> (
       match enrolled_requirement_body validator with
+      (* Lane 98 r2 (Fable r1 B1): the CONTEXT purpose-gated ACCEPT shape
+         (GEN-7 empty ACCEPT with CONTEXT) is owned by the context route,
+         which honours the opt-out — fall through so it reaches that
+         route. Every other enrolled shape (no-CONTEXT GEN-5/GEN-6/GEN-7/GEN-11
+         and GEN-10 WITH) still refuses here, as BASE did (then with the
+         misleading E2401/E2402/CTX-CORE). *)
+      | Some ([], _, _) when validator.context <> None -> Not_applicable
       | Some _ -> check_route_refusal ()
       | None -> Not_applicable)
   | None -> (

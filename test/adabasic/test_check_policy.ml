@@ -475,6 +475,117 @@ let test_opt_out_core_enrolled_refuses _ =
   check_route_refusal ~route:"core" ~filename:"opt-core-enrolled.abas"
     core_certifying_accept_src
 
+(** Lane 98 r2 (Fable r1 B1): the four purpose-gated CONTEXT ACCEPT programs
+    honour the ledger-context opt-out — the core route falls through to the
+    context route, which lowers them as a raw projection with a tag-only
+    purpose gate. Flag and in-source PRAGMA agree at default and -O1: the
+    own purpose accepts, the wrong (Spending) purpose rejects by name, and
+    the dropped-check envelope mutant accepts. *)
+module SCT = Cabol_kernel.Script_context
+
+let dummy_credential =
+  U.Constr (Z.zero, [ U.B (Bytes.of_string (String.make 28 'c')) ])
+
+let dummy_tx_cert = U.Constr (Z.zero, [ dummy_credential ])
+let dummy_voter = U.Constr (Z.zero, [ dummy_credential ])
+let dummy_gov_action = U.Constr (Z.of_int 6, [])
+
+let dummy_proposal =
+  U.Constr (Z.zero, [ U.I Z.zero; dummy_credential; dummy_gov_action ])
+
+let script_info_of_purpose purpose =
+  let tag = SCT.script_info_tag purpose in
+  match purpose with
+  | SCT.Rewarding -> U.Constr (Z.of_int tag, [ dummy_credential ])
+  | SCT.Certifying ->
+      U.Constr (Z.of_int tag, [ U.I Z.zero; dummy_tx_cert ])
+  | SCT.Voting -> U.Constr (Z.of_int tag, [ dummy_voter ])
+  | SCT.Proposing ->
+      U.Constr (Z.of_int tag, [ U.I Z.zero; dummy_proposal ])
+  | SCT.Spending | SCT.Minting ->
+      assert_failure "B1 pin: Spending/Minting need no purpose-gate context"
+
+let with_script_info script_info = function
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ ->
+      assert_failure "B1 pin: expected ScriptContext Constr [txinfo; redeemer; ScriptInfo]"
+
+let context_accept_src purpose =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V\n\
+     %s CONTEXT Ctx\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    purpose
+
+let context_accept_pragma_src purpose =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK\n\
+     VALIDATOR V\n\
+     %s CONTEXT Ctx\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    purpose
+
+let test_context_accept_opt_out purpose sc_purpose =
+  let src = context_accept_src purpose in
+  let pragma_src = context_accept_pragma_src purpose in
+  let base =
+    "opt-context-accept-" ^ String.lowercase_ascii purpose
+  in
+  let checked = compile_uplc ~filename:(base ^ ".abas") src in
+  List.iter
+    (fun opt ->
+      let flag_uplc =
+        compile_uplc ~check_policy:ledger_off ~opt
+          ~filename:(base ^ ".abas") src
+      in
+      let pragma_uplc =
+        compile_uplc ~opt ~filename:(base ^ "-pragma.abas") pragma_src
+      in
+      assert_bool
+        (purpose ^ ": unchecked UPLC identical to checked")
+        (flag_uplc <> checked);
+      assert_equal
+        ~msg:(purpose ^ ": PRAGMA differs from the flag")
+        ~printer:(fun s -> s)
+        flag_uplc pragma_uplc;
+      let arts =
+        compile_arts ~check_policy:ledger_off ~opt
+          ~filename:(base ^ ".abas") src
+      in
+      let own_ctx =
+        with_script_info (script_info_of_purpose sc_purpose)
+          (ctx_signers [ key_h ])
+      in
+      check_accept (purpose ^ " own purpose accepts") arts own_ctx;
+      check_named_reject
+        (purpose ^ " spending rejects")
+        arts (ctx_signers [ key_h ]);
+      check_accept
+        (purpose ^ " arity4 accepts")
+        arts (ctx_arity4 own_ctx))
+    [ `Default; `O1 ]
+
+let test_opt_out_context_accept_certifying _ =
+  test_context_accept_opt_out "CERTIFYING" SCT.Certifying
+
+let test_opt_out_context_accept_rewarding _ =
+  test_context_accept_opt_out "REWARDING" SCT.Rewarding
+
+let test_opt_out_context_accept_voting _ =
+  test_context_accept_opt_out "VOTING" SCT.Voting
+
+let test_opt_out_context_accept_proposing _ =
+  test_context_accept_opt_out "PROPOSING" SCT.Proposing
+
 (** In-source suppression compiles to the same artifact as the flag. *)
 let test_opt_out_pragma_matches_flag _ =
   let with_pragma =
@@ -516,6 +627,13 @@ let suite =
          "opt-out refusals" >:: test_opt_out_refusals;
          "opt-out core IF refuses" >:: test_opt_out_core_if_refuses;
          "opt-out core enrolled refuses" >:: test_opt_out_core_enrolled_refuses;
+         "opt-out context accept certifying"
+         >:: test_opt_out_context_accept_certifying;
+         "opt-out context accept rewarding"
+         >:: test_opt_out_context_accept_rewarding;
+         "opt-out context accept voting" >:: test_opt_out_context_accept_voting;
+         "opt-out context accept proposing"
+         >:: test_opt_out_context_accept_proposing;
          "opt-out pragma matches flag" >:: test_opt_out_pragma_matches_flag;
        ]
 
