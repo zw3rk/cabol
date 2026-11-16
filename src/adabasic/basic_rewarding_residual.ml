@@ -271,6 +271,57 @@ let decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body =
     (exact_list supply span ~label:"TxInfo" ~from_var:txinfo_fields_var
        ~expected:(Layout.TxInfo.treasury_donation + 1) body)
 
+(* Lane 99 item 2 (ruling 18 opt-out): the ledger-context projections.
+   Raw unwraps and field walks with no tag or arity checks — a
+   malformed envelope faults a builtin instead of ending in an error
+   term, exactly like the core boolean projection
+   ([Basic_core_residual.decode_signatories_projected]) and the general
+   route's unchecked projection. Separate [projected_] binders, in walk
+   order, so the default path stays byte-identical; the payload,
+   credential and leg checks below stay as they are (their classes stay
+   on under [--unchecked=ledger-context]). *)
+let decode_script_context_projected supply span ~context_var ~txinfo_var
+    ~redeemer_var ~script_info_var body =
+  let sp = sp_of span in
+  let pair_k = fresh supply "projected_context_pair_k" span in
+  let pair = fresh supply "projected_context_pair" span in
+  let fields_k = fresh supply "projected_context_fields_k" span in
+  let fields = fresh supply "projected_context_fields" span in
+  let tx_k = fresh supply "projected_txinfo_k" span in
+  let tail1_k = fresh supply "projected_tail1_k" span in
+  let tail1 = fresh supply "projected_tail1" span in
+  let redeemer_k = fresh supply "projected_redeemer_k" span in
+  let tail2_k = fresh supply "projected_tail2_k" span in
+  let tail2 = fresh supply "projected_tail2" span in
+  let script_info_k = fresh supply "projected_script_info_k" span in
+  Builder.letcont sp pair_k [ pair ]
+    (Builder.letcont sp fields_k [ fields ]
+       (Builder.letcont sp tx_k [ txinfo_var ]
+          (Builder.letcont sp tail1_k [ tail1 ]
+             (Builder.letcont sp redeemer_k [ redeemer_var ]
+                (Builder.letcont sp tail2_k [ tail2 ]
+                   (Builder.letcont sp script_info_k [ script_info_var ]
+                      body
+                      (Builder.prim sp C.PHeadList [ v sp tail2 ]
+                         script_info_k))
+                   (Builder.prim sp C.PTailList [ v sp tail1 ] tail2_k))
+             (Builder.prim sp C.PHeadList [ v sp tail1 ] redeemer_k))
+          (Builder.prim sp C.PTailList [ v sp fields ] tail1_k))
+       (Builder.prim sp C.PHeadList [ v sp fields ] tx_k))
+    (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
+    (Builder.prim sp C.PUnConstrData [ v sp context_var ] pair_k)
+
+let decode_txinfo_projected supply span ~txinfo_var ~txinfo_fields_var
+    body =
+  let sp = sp_of span in
+  let pair_k = fresh supply "projected_txinfo_pair_k" span in
+  let pair = fresh supply "projected_txinfo_pair" span in
+  let fields_k = fresh supply "projected_txinfo_fields_k" span in
+  Builder.letcont sp pair_k [ pair ]
+    (Builder.letcont sp fields_k [ txinfo_fields_var ] body
+       (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
+    (Builder.prim sp C.PUnConstrData [ v sp txinfo_var ] pair_k)
+
 (* [lhs_term <= rhs_var] succeeds, else error [reject]. *)
 let threshold supply span ~lhs_term ~rhs_var ~reject ~success =
   let sp = sp_of span in
@@ -951,9 +1002,19 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let lower_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) (record : Core.record_declaration) legs
-    accept_span =
+let lower_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator)
+    (record : Core.record_declaration) legs accept_span =
+  (* Lane 99 item 2 (ruling 18 opt-out): with ledger-context off only
+     the ScriptContext/TxInfo envelope drops (raw projection above and a
+     tag-only purpose gate); the ScriptInfo, payload and leg checks stay,
+     their classes stay on. *)
+  let projected =
+    not
+      (Cabol_common.Check_policy.class_on check_policy
+         Cabol_common.Check_policy.Ledger_context)
+  in
   let span = validator.Core.span in
   let sp = sp_of span in
   let supply = { next = 0; locations = [] } in
@@ -982,11 +1043,19 @@ let lower_with ?requested_optimization ~output_file ~filename ~source (contract 
       ~accept
   in
   let body =
-    Gate.gate_term ~sp ~context_var ~reject:purpose_reject
-      ~purpose:Gate.Rewarding ~body:
-        (decode_script_context supply span ~context_var ~txinfo_var
-           ~redeemer_var ~script_info_var
-           (decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body))
+    if projected then
+      Gate.gate_term_tag_only ~sp ~context_var ~reject:purpose_reject
+        ~reject_tag:purpose_reject ~purpose:Gate.Rewarding ~body:
+          (decode_script_context_projected supply span ~context_var
+             ~txinfo_var ~redeemer_var ~script_info_var
+             (decode_txinfo_projected supply span ~txinfo_var
+                ~txinfo_fields_var body))
+    else
+      Gate.gate_term ~sp ~context_var ~reject:purpose_reject
+        ~purpose:Gate.Rewarding ~body:
+          (decode_script_context supply span ~context_var ~txinfo_var
+             ~redeemer_var ~script_info_var
+             (decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body))
   in
   let program =
     Builder.program ~name:contract.Core.name ~params:[ context_var ] ~body ()
@@ -1059,8 +1128,9 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
-let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
-    (validator : Core.validator) =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) =
   if validator.Core.purpose <> Some Core.Rewarding || validator.Core.context = None
   then Not_applicable
   else
@@ -1085,8 +1155,9 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
             match find_record contract reference with
             | Some record -> (
                 match
-                  lower_with ?requested_optimization ~output_file ~filename ~source contract validator
-                    record legs accept_span
+                  lower_with ?requested_optimization ~check_policy ~output_file
+                    ~filename ~source contract validator record legs
+                    accept_span
                 with
                 | Ok outcome -> Compiled outcome
                 | Error error -> Lowering_error error)

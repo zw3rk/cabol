@@ -586,6 +586,97 @@ let test_opt_out_context_accept_voting _ =
 let test_opt_out_context_accept_proposing _ =
   test_context_accept_opt_out "PROPOSING" SCT.Proposing
 
+(** Lane 99 item 2: the pure route takes no context and proves no checks,
+    so [--unchecked=ledger-context] (flag and PRAGMA) compiles it
+    unchanged — byte-identical at default and -O1 — instead of refusing. *)
+let test_pure_ledger_context_compiles_unchanged _ =
+  List.iter
+    (fun opt ->
+      let checked = compile_uplc ~opt ~filename:"pure.abas" pure_source in
+      let unchecked =
+        compile_uplc ~opt ~check_policy:ledger_off ~filename:"pure.abas"
+          pure_source
+      in
+      assert_equal ~msg:"pure: unchecked differs from checked"
+        ~printer:(fun s -> s) checked unchecked;
+      let pragma_src =
+        insert_after_target "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK" pure_source
+      in
+      let pragma =
+        compile_uplc ~opt ~filename:"pure-pragma.abas" pragma_src
+      in
+      assert_equal ~msg:"pure: PRAGMA differs from the flag"
+        ~printer:(fun s -> s) checked pragma)
+    [ `Default; `O1 ]
+
+(** Lane 99 item 2: the rewarding route honours [--unchecked=ledger-context].
+    Only the ScriptContext/TxInfo envelope drops (unchecked UPLC differs);
+    the ScriptInfo, payload and leg checks stay (own cells, arity4 accepts
+    only unchecked, wrong purpose rejects by name); flag and PRAGMA agree;
+    the checked artifact stays strict — all at default and -O1. *)
+let rewarding_key_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     TYPE RewardPayload AS RECORD\n\
+     PayTo AS Credential\n\
+     END TYPE\n\
+     VALIDATOR Claim\n\
+     REWARDING CONTEXT Ctx\n\
+     WITH PAYLOAD AS RewardPayload\n\
+     REQUIRE REWARD_PAYS_TO_KEY(PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END WITH\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+
+let rewarding_script_info_for key =
+  U.Constr
+    ( Z.of_int (SCT.script_info_tag SCT.Rewarding),
+      [ U.Constr (Z.zero, [ U.B (Bytes.of_string key) ]) ] )
+
+let reward_payload key =
+  U.Constr
+    (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string key) ]) ])
+
+let ctx_rewarding key =
+  match ctx_signers [] with
+  | U.Constr (tag, [ txinfo; _; _ ]) ->
+      U.Constr
+        (tag, [ txinfo; reward_payload key; rewarding_script_info_for key ])
+  | _ -> assert_failure "pin: expected ScriptContext"
+
+let test_opt_out_rewarding _ =
+  let src = rewarding_key_src in
+  let filename = "opt-rewarding.abas" in
+  let checked = compile_uplc ~filename src in
+  let unchecked = compile_uplc ~check_policy:ledger_off ~filename src in
+  assert_bool "rewarding: unchecked UPLC identical to checked"
+    (unchecked <> checked);
+  let pragma_src =
+    insert_after_target "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK" src
+  in
+  let pragma = compile_uplc ~filename:"opt-rewarding-pragma.abas" pragma_src in
+  assert_equal ~msg:"rewarding: PRAGMA differs from the flag"
+    ~printer:(fun s -> s) unchecked pragma;
+  let accept = ctx_rewarding key_h in
+  let reject = ctx_rewarding key_o in
+  List.iter
+    (fun opt ->
+      let arts = compile_arts ~check_policy:ledger_off ~opt ~filename src in
+      check_accept "rewarding accept" arts accept;
+      check_named_reject "rewarding key" arts reject;
+      check_accept "rewarding arity4 accepts" arts (ctx_arity4 accept);
+      check_named_reject "rewarding spending rejects" arts
+        (ctx_signers [ key_h ]);
+      let strict = compile_arts ~check_policy:CP.all_on ~opt ~filename src in
+      check_accept "rewarding checked accept" strict accept;
+      check_named_reject "rewarding checked key" strict reject;
+      check_named_reject "rewarding checked arity4" strict
+        (ctx_arity4 accept))
+    [ `Default; `O1 ]
+
 (** In-source suppression compiles to the same artifact as the flag. *)
 let test_opt_out_pragma_matches_flag _ =
   let with_pragma =
@@ -635,6 +726,9 @@ let suite =
          "opt-out context accept proposing"
          >:: test_opt_out_context_accept_proposing;
          "opt-out pragma matches flag" >:: test_opt_out_pragma_matches_flag;
+         "pure ledger-context compiles unchanged"
+         >:: test_pure_ledger_context_compiles_unchanged;
+         "opt-out rewarding" >:: test_opt_out_rewarding;
        ]
 
 let () = run_test_tt_main suite

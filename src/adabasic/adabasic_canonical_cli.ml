@@ -1647,7 +1647,12 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
         match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
                 validator with
         | Basic_pure_cps.Compiled outcome ->
-            keep ~route:"pure" ~span:validator.span outcome
+            (* Lane 99 item 2: the pure route takes no context and proves
+               no checks, so ledger-context off changes nothing — it
+               compiles unchanged rather than refusing. *)
+            keep ~route:"pure" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_pure_cps.Lowering_error error ->
             context_lowering_outcome error
         | Basic_pure_cps.Not_applicable -> (
@@ -1728,11 +1733,13 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
            without the purpose line keep their exact previous routes (GEN-7
            purpose-gated empty ACCEPT; ABAS-E2402). *)
         match
-          Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-            contract validator
+          Basic_rewarding_residual.try_compile_with ?requested_optimization ~check_policy:policy
+            ~output_file ~filename ~source contract validator
         with
         | Basic_rewarding_residual.Compiled outcome ->
-            keep ~route:"rewarding" ~span:validator.span outcome
+            keep ~route:"rewarding" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_rewarding_residual.Lowering_error error ->
             general_fallback ?requested_optimization ~check_policy:policy
               ~route:"rewarding" ~output_file ~filename ~source contract validator

@@ -1813,6 +1813,13 @@ let try_compile_with ?requested_optimization
          and GEN-10 WITH) still refuses here, as BASE did (then with the
          misleading E2401/E2402/CTX-CORE). *)
       | Some ([], _, _) when validator.context <> None -> Not_applicable
+      (* Lane 99 item 2 (survey 2026-11-17): Signer/Redeemer_message-only
+         bodies were tried falling through when projected, but no later
+         route owns them (they land E2401) — so every enrolled shape keeps
+         the located refusal here, as BASE did (then E2401/E2402). The
+         FC02 hello-owner port (Signer + Redeemer_message) is LISTED, not
+         projected: the enrolled arm has no projected lowering and core
+         fails closed by the lane-96/98 decision. *)
       | Some _ -> check_route_refusal ()
       | None -> Not_applicable)
   | None -> (
