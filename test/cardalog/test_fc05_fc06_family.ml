@@ -491,33 +491,51 @@ let test_fc05_reordered_orders_agree _ =
     [ ("facts", reorder_facts); ("rules", reorder_rules) ]
 
 (** The retired typed dispatch recognizer refused equal tag facts
-    (CLOG-E2773) and a missing leg (CLOG-E2772). The locked route has no
-    dispatch-shape recognizer: tag facts are ordinary facts and a
-    dangling helper call is a false leg, so the mutated programs still
-    check and lower. These tests pin that forward behavior. *)
-let test_fc05_equal_tags_refused _ =
+    (CLOG-E2773) and a missing leg (CLOG-E2772). On the locked route:
+    equal tag facts compile with changed meaning (both legs fire on one
+    tag), pinned by verdict difference below; a declared helper with no
+    clauses that is still called is a located refusal (CLOG-E3013). *)
+let test_fc05_equal_tags_differs _ =
   with_dispatch_source (fun source ->
-      let bad = replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)." source in
+      let bad = replace_once ~needle:"cancel_tag(1)." ~replacement:"cancel_tag(0)." source in
       temp_source bad (fun path ->
           let arts, _ = compile_file path in
-          assert_bool "equal tags still lower on the locked route"
-            (String.length arts.uplc_text > 0)))
+          let canonical, _ = compile_file dispatch_path in
+          let eval a data = E.is_unit_success (E.evaluate_validator_with_data a data) in
+          let claim_cust =
+            fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_cust ]
+              ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()
+          in
+          let cancel_ok =
+            fc05_context ~redeemer:cancel_redeemer ~signatories:[ frozen_cust ]
+              ~outputs:[ "other", 9 ] ~lower:0 ()
+          in
+          assert_bool "equal tags differ on custodian-signed tag 0"
+            (eval canonical claim_cust <> eval arts claim_cust);
+          assert_bool "equal tags differ on tag-1 cancel"
+            (eval canonical cancel_ok <> eval arts cancel_ok)))
+
+(* A declared helper with no clauses that is still called is a program
+   defect (CLOG-E3013 at the use site), not a false leg. *)
+let missing_cancel_helper =
+  "selected_cancel(Action, Redeemer) :-\n    tx_redeemer_constr(Action),\n    cancel_tag(Action),\n    not(has_redeemer_fields(Redeemer)).\n"
 
 let test_fc05_missing_leg_refused _ =
   with_dispatch_source (fun source ->
-      let bad =
-        (* Drop the selected_cancel helper: the dangling call in the
-           cancel entry clause is a false leg on the locked route, so
-           the claim-only vault still checks and lowers. *)
-        replace_once
-          ~needle:
-            "selected_cancel(Action, Redeemer) :-\n    tx_redeemer_constr(Action),\n    cancel_tag(Action),\n    not(has_redeemer_fields(Redeemer)).\n"
-          ~replacement:"" source
-      in
+      let bad = replace_once ~needle:missing_cancel_helper ~replacement:"" source in
       temp_source bad (fun path ->
-          let arts, _ = compile_file path in
-          assert_bool "dropped cancel helper still lowers on the locked route"
-            (String.length arts.uplc_text > 0)))
+          match Cabol_cardalog.Locked_lower.compile ~filename:path (read_file path) with
+          | Ok _ -> assert_failure "dropped cancel helper should not lower"
+          | Error error ->
+              assert_equal ~msg:"missing leg code" "CLOG-E3013" error.Cabol_cardalog.Locked_lower.code;
+              assert_bool "missing leg message"
+                (String.length error.Cabol_cardalog.Locked_lower.message > 0);
+              let start =
+                error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos
+              in
+              assert_bool "missing leg line" (start.Cabol_cardalog.Syntax.line > 0);
+              assert_equal ~msg:"missing leg filename" path
+                start.Cabol_cardalog.Syntax.filename))
 
 (** FAM-2 precedence: a free atom in a key position is refused
     (CLOG-E2013) before the digest shape is even reached. With a proper
@@ -616,19 +634,19 @@ let test_cli_compiles_family_ports _ =
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   with_dispatch_source (fun source ->
-      let bad = replace_once ~needle:"claim_tag(0)." ~replacement:"claim_tag(1)." source in
+      (* A declared helper with no clauses is a located refusal on the
+         forward surface (CLOG-E3013); the CLI exits 1 with the code. *)
+      let bad = replace_once ~needle:missing_cancel_helper ~replacement:"" source in
       temp_source bad (fun path ->
           let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
           Fun.protect
             ~finally:(fun () ->
               List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
             (fun () ->
-              (* No dispatch-shape recognizer on the locked route: equal
-                 tags still lower (both legs fire on tag 1). *)
               let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
-              assert_bool "CLI lowers equal tags (exit 0)" (status = 0);
-              assert_bool "CLI wrote UPLC" (Sys.file_exists output);
-              assert_bool "no wrapper Fatal error" (not (contains err "Fatal error")))))
+              assert_bool "CLI refuses the missing leg (exit 1)" (status = 1);
+              assert_bool "CLI refusal carries CLOG-E3013"
+                (contains err "CLOG-E3013"))))
 
 (** {1 Lane 78: the dispatch gates honor [--unchecked=ledger-context]} *)
 
@@ -872,7 +890,7 @@ let suite =
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;
     "fc06 claim vectors" >:: test_fc06_claim_vectors;
     "fc06 refund vectors" >:: test_fc06_refund_vectors;
-    "fc05 equal tags refused" >:: test_fc05_equal_tags_refused;
+    "fc05 equal tags differs" >:: test_fc05_equal_tags_differs;
     "fc05 missing leg refused" >:: test_fc05_missing_leg_refused;
     "fc06 bad digest refused" >:: test_fc06_bad_digest_refused;
     "fc05 dispatch honors unchecked ledger-context"

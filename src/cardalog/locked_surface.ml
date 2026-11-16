@@ -2200,6 +2200,76 @@ let check_determinism_overlap (st : check_state) : (unit, locked_error) result =
       | Ok () -> if List.length clauses < 2 then Ok () else check_one key clauses)
     st.defined (Ok ())
 
+(* B4/N6 (lane 91 r7): a declared relation with no clauses that is called
+   in a rule body is a program defect, not a false leg. A
+   `:- predicate(p/n).` declaration with no clauses anywhere (no local
+   clause, no library clause, no primitive wiring, no deployment fact)
+   that is called plain, negated or aggregated is refused at the first
+   use site. Imported relations, deployment facts, primitive wirings
+   and never-called declarations are untouched. *)
+let check_no_empty_called (st : check_state) : (unit, locked_error) result =
+  let uses : (string * int, Syntax.span list) Hashtbl.t = Hashtbl.create 16 in
+  let record name arity span =
+    Hashtbl.replace uses (name, arity)
+      (span :: Option.value ~default:[] (Hashtbl.find_opt uses (name, arity)))
+  in
+  Hashtbl.iter
+    (fun _key (clauses : locked_clause list) ->
+      List.iter
+        (fun clause ->
+          List.iter
+            (fun goal ->
+              match goal with
+              | G_call atom ->
+                  record atom.node.predicate.node
+                    (List.length atom.node.arguments)
+                    atom.span
+              | G_not negation ->
+                  let inner = negation.inner.node in
+                  record inner.predicate.node
+                    (List.length inner.arguments)
+                    negation.inner.span
+              | G_aggregate aggregate ->
+                  let inner = aggregate.inner.node in
+                  record inner.predicate.node
+                    (List.length inner.arguments)
+                    aggregate.inner.span
+              | G_compare _ | G_equal _ -> ())
+            clause.body)
+        clauses)
+    st.defined;
+  let earlier left right =
+    let lpos = left.Syntax.start_pos in
+    let rpos = right.Syntax.start_pos in
+    if lpos.Syntax.line <> rpos.Syntax.line then
+      compare lpos.Syntax.line rpos.Syntax.line
+    else compare lpos.Syntax.column rpos.Syntax.column
+  in
+  IndicatorMap.fold
+    (fun (name, arity) _declaration acc ->
+      match acc with
+      | Error _ -> acc
+      | Ok () ->
+          if Hashtbl.mem st.defined (name, arity)
+             || Hashtbl.mem st.library_defined (name, arity)
+             || Hashtbl.mem st.user_primitives (name, arity)
+             || Hashtbl.mem st.params (name, arity)
+             || imported_signature st name <> None
+          then Ok ()
+          else (
+            match Hashtbl.find_opt uses (name, arity) with
+            | None -> Ok ()
+            | Some spans -> (
+                match List.sort earlier spans with
+                | [] -> Ok ()
+                | first :: _ ->
+                    Error
+                      (err "CLOG-E3013" first
+                         (Printf.sprintf
+                            "declared relation `%s/%d` has no clauses but is called in this module (a declared helper with no clauses fails every leg it guards; add the missing clauses or drop the declaration)"
+                            name arity)))))
+    st.declarations (Ok ())
+
 let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let used = Hashtbl.create 16 in
   Hashtbl.iter
@@ -2660,6 +2730,7 @@ let check ~filename (source : string) :
         let* () = check_traversal_bounds st in
         let* () = check_no_recursion st in
         let* () = check_determinism_overlap st in
+        let* () = check_no_empty_called st in
         let* () = check_facts st in
         let entry_clauses =
           match Hashtbl.find_opt st.defined (entry.iname, entry.iarity) with
