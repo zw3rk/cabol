@@ -961,20 +961,35 @@ and blob_of_data scope span data k =
 (* Constr(0, [a; b]) pair element and its inverse, for threading two
    lists through single-argument fixpoints. *)
 and pair_data scope span a b k =
-  with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
-      with_prim scope span C.PMkCons [ b; nil ] (fun bl ->
-          with_prim scope span C.PMkCons [ a; bl ] (fun al ->
-              with_prim scope span C.PConstrData
-                [ Builder.integer span Z.zero; al ]
-                k)))
+  with_prim scope span C.PListData [ a ] (fun la ->
+      with_prim scope span C.PListData [ b ] (fun lb ->
+          with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
+              with_prim scope span C.PMkCons [ lb; nil ] (fun bl ->
+                  with_prim scope span C.PMkCons [ la; bl ] (fun al ->
+                      with_prim scope span C.PConstrData
+                        [ Builder.integer span Z.zero; al ]
+                        k)))))
 
 and unpair_data scope span pair k =
   with_prim scope span C.PUnConstrData [ pair ] (fun pr ->
       with_prim scope span C.PSndPair [ pr ] (fun fields ->
-          with_prim scope span C.PHeadList [ fields ] (fun a ->
+          with_prim scope span C.PHeadList [ fields ] (fun la ->
               with_prim scope span C.PTailList [ fields ] (fun rest ->
-                  with_prim scope span C.PHeadList [ rest ] (fun b ->
-                      k a b)))))
+                  with_prim scope span C.PHeadList [ rest ] (fun lb ->
+                      with_prim scope span C.PUnListData [ la ] (fun a ->
+                          with_prim scope span C.PUnListData [ lb ]
+                            (fun b -> k a b)))))))
+
+(* Split one Constr sum element ([blob; value] fields under
+   [sum_key_tag]) into its blob head and integer value. *)
+and sum_elem_parts scope span elem k =
+  with_prim scope span C.PUnConstrData [ elem ] (fun pr ->
+      with_prim scope span C.PSndPair [ pr ] (fun fields ->
+          with_prim scope span C.PHeadList [ fields ] (fun blob ->
+              with_prim scope span C.PTailList [ fields ] (fun tail ->
+                  with_prim scope span C.PHeadList [ tail ] (fun value_data ->
+                      decode_unchecked scope span RInt value_data (fun v ->
+                          k blob v))))))
 
 (* Order / equality of two blob head-materials, denoting the boolean. *)
 and lt_blob scope span hm1 hm2 =
@@ -989,47 +1004,29 @@ and eq_blob scope span hm1 hm2 =
           with_prim scope span C.PEqualsByteString [ b1; b2 ] (fun same ->
               Ok same)))
 
-(* Split a Data list into alternating halves, denoting both. *)
+(* Split a Data list into alternating halves, denoting both. The
+   recursion alternates by construction, so the body holds one null
+   test and binds head and tail for the nonempty branch only (the
+   walk-loop shape, which the backend keeps in the taken branch): a
+   singleton splits to itself and nil. *)
 and split_seen scope span l k =
   let* nil = mk_nil_data scope span in
   let split = fresh scope "split" in
   let (self, rest) = (fresh scope "split_self", fresh scope "split_rest") in
+  let* empty = pair_data scope span nil nil (fun p -> Ok p) in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
-        with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
-            with_prim scope span C.PTailList [ Builder.var span rest ]
-              (fun t ->
-                with_prim scope span C.PNullList [ t ]
-                  (fun t_null ->
-                    let* singleton =
-                      with_prim scope span C.PMkCons
-                        [ h; nil ] (fun h1 ->
-                          pair_data scope span h1 nil (fun p -> Ok p))
-                    in
-                    let* pair_case =
-                      with_prim scope span C.PHeadList
-                        [ t ] (fun h2 ->
-                          with_prim scope span C.PTailList
-                            [ t ] (fun t2 ->
-                              unpair_data scope span
-                                (Builder.app span (C.TVar self)
-                                   [ t2 ])
-                                (fun a b ->
-                                  with_prim scope span C.PMkCons
-                                    [ h; a ] (fun ha ->
-                                      with_prim scope span C.PMkCons
-                                        [ h2; b ]
-                                        (fun hb ->
-                                          pair_data scope span ha hb
-                                            (fun p -> Ok p))))))
-                    in
-                    let* empty =
-                      pair_data scope span nil nil (fun p -> Ok p)
-                    in
-                    let* nonempty =
-                      Ok (Builder.if_ span t_null singleton pair_case)
-                    in
-                    Ok (Builder.if_ span is_null empty nonempty)))))
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun t ->
+                  unpair_data scope span
+                    (Builder.app span (C.TVar self) [ t ])
+                    (fun a b ->
+                      with_prim scope span C.PMkCons [ h; b ] (fun hb ->
+                          pair_data scope span hb a (fun p -> Ok p)))))
+        in
+        Ok (Builder.if_ span is_null empty nonempty))
   in
   unpair_data scope span
     (Builder.let_ span split
@@ -1046,76 +1043,71 @@ and merge_seen scope span key_of l1 l2 k =
   in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span x ] (fun null1 ->
-        with_prim scope span C.PNullList [ Builder.var span y ] (fun null2 ->
-            with_prim scope span C.PHeadList [ Builder.var span x ]
-              (fun h1 ->
-                with_prim scope span C.PTailList [ Builder.var span x ]
-                  (fun t1 ->
-                    with_prim scope span C.PHeadList [ Builder.var span y ]
-                      (fun h2 ->
-                        with_prim scope span C.PTailList
-                          [ Builder.var span y ] (fun t2 ->
-                            let* k1 = key_of h1 in
-                            let* k2 = key_of h2 in
-                            let* less = lt_blob scope span k1 k2 in
-                            let* take1 =
-                              with_prim scope span C.PMkCons
-                                [
-                                  h1;
-                                  Builder.app span (C.TVar self)
-                                    [ t1; Builder.var span y ];
-                                ] (fun c -> Ok c)
-                            in
-                            let* take2 =
-                              with_prim scope span C.PMkCons
-                                [
-                                  h2;
-                                  Builder.app span (C.TVar self)
-                                    [ Builder.var span x; t2 ];
-                                ] (fun c -> Ok c)
-                            in
-                            let* merged =
-                              Ok (Builder.if_ span less take1 take2)
-                            in
-                            let* right =
-                              Ok
-                                (Builder.if_ span null2
-                                   (Builder.var span x)
-                                   merged)
-                            in
-                            Ok
-                              (Builder.if_ span null1
-                                 (Builder.var span y)
-                                 right)))))))
+        let* right =
+          with_prim scope span C.PNullList [ Builder.var span y ] (fun null2 ->
+              let* merged =
+                with_prim scope span C.PHeadList [ Builder.var span x ]
+                  (fun h1 ->
+                    with_prim scope span C.PTailList [ Builder.var span x ]
+                      (fun t1 ->
+                        with_prim scope span C.PHeadList [ Builder.var span y ]
+                          (fun h2 ->
+                            with_prim scope span C.PTailList
+                              [ Builder.var span y ] (fun t2 ->
+                                let* k1 = key_of h1 in
+                                let* k2 = key_of h2 in
+                                let* less = lt_blob scope span k1 k2 in
+                                let* take1 =
+                                  with_prim scope span C.PMkCons
+                                    [
+                                      h1;
+                                      Builder.app span (C.TVar self)
+                                        [ t1; Builder.var span y ];
+                                    ] (fun c -> Ok c)
+                                in
+                                let* take2 =
+                                  with_prim scope span C.PMkCons
+                                    [
+                                      h2;
+                                      Builder.app span (C.TVar self)
+                                        [ Builder.var span x; t2 ];
+                                    ] (fun c -> Ok c)
+                                in
+                                Ok (Builder.if_ span less take1 take2)))))
+              in
+              Ok (Builder.if_ span null2 (Builder.var span x) merged))
+        in
+        Ok (Builder.if_ span null1 (Builder.var span y) right))
   in
   k
     (Builder.let_ span merge
        (fix_app span (lambda self (lambda x (lambda y body))))
        (Builder.app span (Builder.var span merge) [ l1; l2 ]))
 
-(* Merge-sort a Data list by blob order, denoting the sorted list. *)
+(* Merge-sort a Data list by blob order, denoting the sorted list.
+   The body holds one null test over the parameter; a singleton
+   halved is itself and nil, so a nil second half ends the recursion
+   and longer lists merge two sorted strict sublists. The second-half
+   test reads a half the split denotes, never a tail of the
+   parameter, so no head or tail binding can fail on any input that
+   reaches the body. *)
 and sort_seen scope span key_of seen k =
   let sort = fresh scope "sort" in
   let (self, rest) = (fresh scope "sort_self", fresh scope "sort_rest") in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
-        with_prim scope span C.PTailList [ Builder.var span rest ] (fun t ->
-            with_prim scope span C.PNullList [ t ]
-              (fun t_null ->
-                let* rec_sorted =
-                  split_seen scope span (Builder.var span rest) (fun a b ->
-                      merge_seen scope span key_of
-                        (Builder.app span (C.TVar self) [ a ])
-                        (Builder.app span (C.TVar self) [ b ])
-                        (fun merged -> Ok merged))
-                in
-                let* tail_case =
-                  Ok
-                    (Builder.if_ span t_null
-                       (Builder.var span rest)
-                       rec_sorted)
-                in
-                Ok (Builder.if_ span is_null (Builder.var span rest) tail_case))))
+        let* nonempty =
+          split_seen scope span (Builder.var span rest) (fun a b ->
+              with_prim scope span C.PNullList [ b ] (fun b_null ->
+                  let* sorted =
+                    merge_seen scope span key_of
+                      (Builder.app span (C.TVar self) [ a ])
+                      (Builder.app span (C.TVar self) [ b ])
+                      (fun merged -> Ok merged)
+                  in
+                  Ok (Builder.if_ span b_null a sorted)))
+        in
+        Ok (Builder.if_ span is_null (Builder.var span rest) nonempty))
   in
   k
     (Builder.let_ span sort
@@ -1123,113 +1115,111 @@ and sort_seen scope span key_of seen k =
        (Builder.app span (Builder.var span sort) [ seen ]))
 
 (* Count distinct adjacent runs of a blob-ordered list. *)
+(* Count distinct adjacent runs of a blob-ordered list. The loop
+   carries the previous blob, so the body holds one null test and
+   only looks at the head: equal neighbours keep the count, a new
+   blob bumps it. Head and tail bind for the nonempty branch only
+   (the walk-loop shape). *)
 and dedup_count scope span sorted k =
   let loop = fresh scope "dedup_count" in
-  let (self, rest) =
-    (fresh scope "dedup_count_self", fresh scope "dedup_count_rest")
+  let (self, prev, rest, acc) =
+    ( fresh scope "dedup_count_self",
+      fresh scope "dedup_count_prev",
+      fresh scope "dedup_count_rest",
+      fresh scope "dedup_count_acc" )
   in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
-        with_prim scope span C.PTailList [ Builder.var span rest ] (fun t ->
-            with_prim scope span C.PNullList [ t ]
-              (fun t_null ->
-                with_prim scope span C.PHeadList [ Builder.var span rest ]
-                  (fun h ->
-                    with_prim scope span C.PHeadList [ t ]
-                      (fun h2 ->
-                        let* same = eq_blob scope span h h2 in
-                        let* skip =
-                          Ok
-                            (Builder.app span (C.TVar self)
-                               [ t ])
-                        in
-                        let* count =
-                          with_prim scope span C.PAdd
-                            [
-                              Builder.integer span Z.one;
-                              Builder.app span (C.TVar self)
-                                [ t ];
-                            ] (fun c -> Ok c)
-                        in
-                        let* tail_case =
-                          Ok (Builder.if_ span same skip count)
-                        in
-                        let* singleton =
-                          Ok (Builder.integer span Z.one)
-                        in
-                        let* nonempty =
-                          Ok (Builder.if_ span t_null singleton tail_case)
-                        in
-                        Ok
-                          (Builder.if_ span is_null
-                             (Builder.integer span Z.zero)
-                             nonempty))))))
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun t ->
+                  let* same = eq_blob scope span (Builder.var span prev) h in
+                  let* bumped =
+                    with_prim scope span C.PAdd
+                      [ Builder.integer span Z.one; Builder.var span acc ]
+                      (fun c -> Ok c)
+                  in
+                  let* acc' =
+                    Ok (Builder.if_ span same (Builder.var span acc) bumped)
+                  in
+                  Ok
+                    (Builder.app span (C.TVar self)
+                       [ h; t; acc' ])))
+        in
+        Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
+  in
+  let* one = Ok (Builder.integer span Z.one) in
+  let* zero = Ok (Builder.integer span Z.zero) in
+  let* counted =
+    with_prim scope span C.PNullList [ sorted ] (fun empty ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ sorted ] (fun h0 ->
+              with_prim scope span C.PTailList [ sorted ] (fun t0 ->
+                  Ok
+                    (Builder.app span (Builder.var span loop)
+                       [ h0; t0; one ])))
+        in
+        Ok (Builder.if_ span empty zero nonempty))
   in
   k
     (Builder.let_ span loop
-       (fix_app span (lambda self (lambda rest body)))
-       (Builder.app span (Builder.var span loop) [ sorted ]))
+       (fix_app span
+          (lambda self (lambda prev (lambda rest (lambda acc body)))))
+       counted)
 
-(* Total first-of-run values of a blob-ordered [blob; value] list. *)
+(* Total first-of-run values of a blob-ordered [blob; value] list.
+   The loop carries the previous blob, so the body holds one null
+   test and only looks at the head: equal neighbours keep the total,
+   a new blob adds its value. Head and tail bind for the nonempty
+   branch only (the walk-loop shape). *)
 and dedup_sum scope span sorted k =
   let loop = fresh scope "dedup_sum" in
-  let (self, rest) =
-    (fresh scope "dedup_sum_self", fresh scope "dedup_sum_rest")
-  in
-  let value_of elem =
-    with_prim scope span C.PHeadList [ elem ] (fun _blob ->
-        with_prim scope span C.PTailList [ elem ] (fun tail ->
-            with_prim scope span C.PHeadList [ tail ] (fun value_data ->
-                decode_unchecked scope span RInt value_data (fun v -> Ok v))))
+  let (self, prev, rest, total) =
+    ( fresh scope "dedup_sum_self",
+      fresh scope "dedup_sum_prev",
+      fresh scope "dedup_sum_rest",
+      fresh scope "dedup_sum_total" )
   in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
-        with_prim scope span C.PTailList [ Builder.var span rest ] (fun t ->
-            with_prim scope span C.PNullList [ t ]
-              (fun t_null ->
-                with_prim scope span C.PHeadList [ Builder.var span rest ]
-                  (fun h ->
-                    with_prim scope span C.PHeadList [ t ]
-                      (fun h2 ->
-                        let* b1 =
-                          with_prim scope span C.PHeadList [ h ]
-                            (fun b -> Ok b)
-                        in
-                        let* b2 =
-                          with_prim scope span C.PHeadList [ h2 ]
-                            (fun b -> Ok b)
-                        in
-                        let* same = eq_blob scope span b1 b2 in
-                        let* skip =
-                          Ok
-                            (Builder.app span (C.TVar self)
-                               [ t ])
-                        in
-                        let* v1 = value_of h in
-                        let* total =
-                          with_prim scope span C.PAdd
-                            [
-                              v1;
-                              Builder.app span (C.TVar self)
-                                [ t ];
-                            ] (fun c -> Ok c)
-                        in
-                        let* tail_case =
-                          Ok (Builder.if_ span same skip total)
-                        in
-                        let* singleton = value_of h in
-                        let* nonempty =
-                          Ok (Builder.if_ span t_null singleton tail_case)
-                        in
-                        Ok
-                          (Builder.if_ span is_null
-                             (Builder.integer span Z.zero)
-                             nonempty))))))
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun t ->
+                  sum_elem_parts scope span h (fun b1 v ->
+                      let* same = eq_blob scope span (Builder.var span prev) b1 in
+                      let* added =
+                        with_prim scope span C.PAdd
+                          [ v; Builder.var span total ]
+                          (fun c -> Ok c)
+                      in
+                      let* total' =
+                        Ok (Builder.if_ span same (Builder.var span total) added)
+                      in
+                      Ok
+                        (Builder.app span (C.TVar self) [ b1; t; total' ]))))
+        in
+        Ok (Builder.if_ span is_null (Builder.var span total) nonempty))
+  in
+  let* zero = Ok (Builder.integer span Z.zero) in
+  let* totalled =
+    with_prim scope span C.PNullList [ sorted ] (fun empty ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ sorted ] (fun h0 ->
+              with_prim scope span C.PTailList [ sorted ] (fun t0 ->
+                  sum_elem_parts scope span h0 (fun b0 v0 ->
+                      Ok
+                        (Builder.app span (Builder.var span loop)
+                           [ b0; t0; v0 ]))))
+        in
+        Ok (Builder.if_ span empty zero nonempty))
   in
   k
     (Builder.let_ span loop
-       (fix_app span (lambda self (lambda rest body)))
-       (Builder.app span (Builder.var span loop) [ sorted ]))
+       (fix_app span
+          (lambda self (lambda prev (lambda rest (lambda total body)))))
+       totalled)
 
 (* Finish one Data list fold: count the seen-set elements. *)
 and count_length scope (span : Builder.span) seen k =
@@ -1854,9 +1844,12 @@ and sum_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
           in
           with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil ->
               with_prim scope span C.PMkCons [ value_data; nil ] (fun tail ->
-                  with_prim scope span C.PMkCons [ blob; tail ] (fun elem ->
-                      with_prim scope span C.PMkCons [ elem; seen ]
-                        (fun consed -> Ok consed))))
+                  with_prim scope span C.PMkCons [ blob; tail ] (fun fields ->
+                      with_prim scope span C.PConstrData
+                        [ Builder.integer span sum_key_tag; fields ]
+                        (fun elem ->
+                          with_prim scope span C.PMkCons [ elem; seen ]
+                            (fun consed -> Ok consed)))))
       | Key_marker -> Ok seen
 
 (* {1 Direct ledger walks take no dedup path} *)
@@ -2015,8 +2008,7 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
             | Key_derived ->
                 sort_seen scope span
                   (fun elem ->
-                    with_prim scope span C.PHeadList [ elem ] (fun blob ->
-                        Ok blob))
+                    sum_elem_parts scope span elem (fun blob _ -> Ok blob))
                   seen_final
                   (fun sorted ->
                     dedup_sum scope span sorted (fun total -> Ok total))
