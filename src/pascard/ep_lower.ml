@@ -102,7 +102,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.O_datum { index; _ } -> index :: datum
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
       | Chk.O_redeemer | Chk.O_redeemer_field _ | Chk.O_bytes_lit _
-      | Chk.O_output_datum _ ->
+      | Chk.O_output_datum _ | Chk.O_output_datum_tag _ ->
           (* Output-datum reads walk inline from the context per use
              (like the value walk projects outputs itself); no holder
              operands. *)
@@ -207,6 +207,27 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 output tag arity))
         (fun datum_fields ->
           D.proj_field b ~fields:datum_fields ~index (fun d -> k d))
+    (* Capability 8 Tag twin (lane 88 r10): read output [output]'s
+       inline datum Constr tag inline from the context and hand it to
+       [k] as an integer (the tag half of unConstrData is already an
+       integer in the CPS term language, so no decode follows — the
+       older route's Tag read likewise feeds the tag straight into
+       the leg). *)
+    and with_output_datum_tag ~output ~arity ~at (k : string -> C.term) :
+        C.term =
+      let _ = at in
+      D.with_output_datum_tag b ~ctx_var:c.ctx_var ~output ~arity
+        ~reject_missing:
+          (rej at
+             (Printf.sprintf "pascard locked: output %d has no inline datum"
+                output))
+        ~reject_shape:
+          (rej at
+             (Printf.sprintf
+                "pascard locked: malformed output %d datum (want Constr \
+                 with %d fields)"
+                output arity))
+        k
     (* Decode one int operand to a variable. Bytes operands here are a
        checker bug (fail fast). *)
     (* Capability 10: read one redeemer-constructor field inline from
@@ -276,6 +297,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             ~reject:reject_malformed
                             (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
                                ~reject:reject_malformed (k v)) ) )))
+      | Chk.O_output_datum_tag { output; arity } ->
+          (* Capability 8 Tag twin (lane 88 r10): the datum's Constr
+             tag as an integer (already an integer in the term
+             language — no decode, like the older Tag read). *)
+          with_output_datum_tag ~output ~arity ~at k
       | Chk.O_redeemer_field { index; spec = Chk.F_int; _ } ->
           (* Capability 10: an int field read from the redeemer
              constructor (same decode as a datum int field; the

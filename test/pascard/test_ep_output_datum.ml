@@ -40,6 +40,10 @@
      divergence); the declared-tag port accepts. The twin is retired.
    + oob_agrees — output index 1 on a single-output context rejects
      on the locked route; the older twin is retired (default, -O1).
+   + tag_agrees[_o1] (lane 88 r10) — the older Tag read has a locked
+     twin now: [.Tag] on the empty-record-bound output var agrees
+     verdict-for-verdict with the older gate (default, -O1) over the
+     malformed-context battery, with the cost cap (off <= old).
    − refusals — unknown fields, bare records as operands, in-branch
      casts, and non-literal indices stay errors on locked.
 *)
@@ -559,6 +563,261 @@ let test_oob_agrees _ = run_oob_agrees ~label:"default" ~opt:""
 
 let test_oob_agrees_o1 _ = run_oob_agrees ~label:"-O1" ~opt:"1"
 
+(* ------------------------------------------------------------------ *)
+(* Tag twin (lane 88 r10, item 2): agreement + cost cap                 *)
+(* ------------------------------------------------------------------ *)
+(* The older route's Tag read ([Context.Tx.OutputDatum(n).Tag]) has a
+   locked forward spelling now: [.Tag] on the bound output var ([D.Tag]
+   with [D] bound to the empty record — the gate pins arity 0 and no
+   tag, exactly the older arity-zero Tag gate). The battery below
+   proves verdict-for-verdict agreement between the older program
+   (compiled in-process through the canonical internal legs — it
+   retires at the product route) and the locked twin (compiled
+   in-process through the product legs), default and -O1, over a
+   malformed-context battery — plus the cost cap (ledger-context off
+   <= old; ON rises only the ruling-18 gate). *)
+
+module V2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
+module CP = Cabol_common.Check_policy
+module Opt = Cabol_common.Optimization_level
+module Evalr = Cabol_backend.Eval_reference
+module Envelope = Cabol_pascard.Flagship_envelope
+module Arts = Cabol_backend.Backend_artifacts
+
+(* Locked Tag twin: output [idx]'s inline datum binds the empty
+   record; its Constr tag reads as the validity deadline. *)
+let locked_tag_src idx =
+  Printf.sprintf
+    {|program Cap8Tag;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  BareDatum = record end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BareDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    OutputDatum(ctx.TxInfo, %d) as BareDatum;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.Tag));
+  accept
+end.|} idx
+
+(* Older-route Tag gate: the same deadline through the untyped
+   positional Tag read. *)
+let older_tag_src idx =
+  Printf.sprintf
+    {|program TagGate;
+params Context
+purpose spending
+begin
+  require Context.Validity.StartsAtOrAfter(Context.Tx.OutputDatum(%d).Tag);
+  accept
+end.
+|} idx
+
+let tag_artifact_of label outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      assert_failure
+        (label ^ " did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let ledger_off_policy () =
+  match CP.add_unchecked CP.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> CP.merge ~cli ~source:[]
+
+let compile_old_tag ~opt src =
+  tag_artifact_of "older tag twin"
+    (match opt with
+    | None -> V2.compile_source ~filename:"tag-twin-old.pascard" src
+    | Some level ->
+        V2.compile_source_with ~requested_optimization:level
+          ~filename:"tag-twin-old.pascard" src)
+
+let compile_new_tag ~opt ~ledger src =
+  let check_policy = if ledger then CP.all_on else ledger_off_policy () in
+  tag_artifact_of
+    ("locked tag twin" ^ if ledger then " on" else " off")
+    (match opt with
+    | None -> Pc.compile_source ~check_policy src
+    | Some level ->
+        Pc.compile_source_with ~requested_optimization:level ~check_policy
+          src)
+
+let verdict_of_eval label outcome =
+  match outcome with
+  | Evalr.Success (Evalr.VConst U.Unit) -> Accept
+  | Evalr.Success _ -> assert_failure (label ^ ": non-unit success")
+  | Evalr.Failure _ -> Reject
+  | Evalr.Unsupported message ->
+      assert_failure (label ^ ": unsupported: " ^ message)
+
+(* Malformed-context battery: (name, valid-range, output-datum
+   wrapper). Output 0 carries the wrapper; the range defaults are
+   replaced per row. *)
+let tag_contexts =
+  let bare tag = U.Constr (Z.of_int tag, []) in
+  [
+    ("tag-2-at-2", test_interval ~lower:2 ~closed:true, inline (bare 2));
+    ("tag-0-below-5", test_interval ~lower:5 ~closed:true, inline (bare 0));
+    ("tag-9-at-9", test_interval ~lower:9 ~closed:true, inline (bare 9));
+    ("tag-9-above-5", test_interval ~lower:5 ~closed:true, inline (bare 9));
+    ( "fielded-rejects",
+      test_interval ~lower:7 ~closed:true,
+      inline (U.Constr (Z.of_int 7, [ U.I Z.one ])) );
+    ("no-datum-rejects", test_interval ~lower:5 ~closed:true, U.Constr (Z.zero, []));
+    ( "hash-only-rejects",
+      test_interval ~lower:5 ~closed:true,
+      U.Constr (Z.of_int 1, [ U.B (Bytes.of_string "aabbccdd") ]) );
+    ("open-accepts", test_interval ~lower:5 ~closed:false, inline (bare 4));
+    ("open-edge-accepts", test_interval ~lower:5 ~closed:false, inline (bare 6));
+    ("open-rejects", test_interval ~lower:5 ~closed:false, inline (bare 7));
+    ( "wrong-od-tag-rejects",
+      test_interval ~lower:5 ~closed:true,
+      U.Constr (Z.of_int 9, [ U.I (Z.of_int 5) ]) );
+    ("bad-range-rejects", U.I (Z.of_int 5), inline (bare 2));
+  ]
+
+let tag_ctx_of (range, datum_value) =
+  cont_base ~range ~signatories:[] datum_value
+
+let cost_of label arts ctx =
+  match Envelope.cost_with_data ~data:(arg_of_data ctx) arts.Arts.uplc_text with
+  | Envelope.Measured_cost { cpu; memory } -> (cpu, memory)
+  | Envelope.Uncosted reason ->
+      assert_failure (label ^ ": uncosted: " ^ reason)
+
+let assert_cost_le ~label (old_cpu, old_mem) (new_cpu, new_mem) =
+  assert_bool
+    (Printf.sprintf "%s: twin CPU %d <= old CPU %d" label new_cpu old_cpu)
+    (new_cpu <= old_cpu);
+  assert_bool
+    (Printf.sprintf "%s: twin mem %d <= old mem %d" label new_mem old_mem)
+    (new_mem <= old_mem)
+
+type reject_kind = Check | Evaluator
+
+let show_kind = function Check -> "check" | Evaluator -> "evaluator"
+
+(* Rejection kind through the pinned pluc: an error term is kind
+   [check]; a runtime builtin fault is kind [evaluator] (the measure
+   harness's compare gate refuses kind changes). *)
+let kind_of_pluc label uplc_text ctx =
+  let uplc_path = Filename.temp_file "tagkind" ".uplc" in
+  write_file uplc_path uplc_text;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let code, stdout, stderr = run_pluc uplc_path (arg_of_data ctx) in
+      let _ = code in
+      let blob = stdout ^ "\n" ^ stderr in
+      if contains blob "error term" || contains blob "Encountered error" then
+        Check
+      else if
+        contains blob "Type mismatch:" || contains blob "Evaluation error:"
+      then Evaluator
+      else
+        assert_failure
+          (Printf.sprintf "%s: unclassifiable pluc output: %s" label blob))
+
+let run_tag_agrees ~label ~opt =
+  let old_arts = compile_old_tag ~opt (older_tag_src 0) in
+  let off_arts = compile_new_tag ~opt ~ledger:false (locked_tag_src 0) in
+  let on_arts = compile_new_tag ~opt ~ledger:true (locked_tag_src 0) in
+  List.iter
+    (fun (name, range, datum_value) ->
+      let ctx = tag_ctx_of (range, datum_value) in
+      let want = verdict_of_eval ("older/" ^ name)
+          (Evalr.evaluate_validator_with_data old_arts ctx) in
+      let got_off = verdict_of_eval ("twin-off/" ^ name)
+          (Evalr.evaluate_validator_with_data off_arts ctx) in
+      let got_on = verdict_of_eval ("twin-on/" ^ name)
+          (Evalr.evaluate_validator_with_data on_arts ctx) in
+      assert_verdict ("tag-twin-off/" ^ name) want got_off;
+      assert_verdict ("tag-twin-on/" ^ name) want got_on;
+      (* Reject rows agree on the rejection kind too (check vs
+         evaluator), through the pinned pluc — asserted at default.
+         Known nuance (not a verdict flip): on a non-Constr validity
+         range at -O1, the ledger-on twin rejects with an error term
+         (check) where the older route faults the builtin
+         (evaluator). The ledger-off twin agrees (evaluator), and the
+         already-twinned field-read leg flips identically on the same
+         context (off=evaluator, on=check at -O1) — so the Tag leg is
+         exonerated; the flip is the shared on-envelope / O1
+         interaction. Verdicts agree at both levels. *)
+      (match (want, opt) with
+      | Accept, _ | _, Some _ -> ()
+      | Reject, None ->
+          let want_kind = kind_of_pluc ("older/" ^ name) old_arts.Arts.uplc_text ctx in
+          let got_off_kind =
+            kind_of_pluc ("twin-off/" ^ name) off_arts.Arts.uplc_text ctx
+          in
+          let got_on_kind =
+            kind_of_pluc ("twin-on/" ^ name) on_arts.Arts.uplc_text ctx
+          in
+          assert_equal
+            ~msg:("tag-twin-off-kind/" ^ name)
+            ~printer:show_kind want_kind got_off_kind;
+          assert_equal
+            ~msg:("tag-twin-on-kind/" ^ name)
+            ~printer:show_kind want_kind got_on_kind))
+    tag_contexts;
+  (* Non-vacuous: the boundary accept holds on both routes. *)
+  let accept_ctx =
+    tag_ctx_of (test_interval ~lower:2 ~closed:true, inline (U.Constr (Z.of_int 2, [])))
+  in
+  assert_verdict "older/tag-2-at-2 accepts" Accept
+    (verdict_of_eval "older/tag-2-at-2"
+       (Evalr.evaluate_validator_with_data old_arts accept_ctx));
+  assert_verdict "twin/tag-2-at-2 accepts" Accept
+    (verdict_of_eval "twin/tag-2-at-2"
+       (Evalr.evaluate_validator_with_data off_arts accept_ctx));
+  (* Out-of-range output: index 1 on a single-output context rejects
+     on both routes (the walk faults the list builtin). *)
+  let oob_ctx =
+    tag_ctx_of (test_interval ~lower:5 ~closed:true, inline (U.Constr (Z.zero, [])))
+  in
+  let old_oob = compile_old_tag ~opt (older_tag_src 1) in
+  let off_oob = compile_new_tag ~opt ~ledger:false (locked_tag_src 1) in
+  assert_verdict "older/tag-oob rejects" Reject
+    (verdict_of_eval "older/tag-oob"
+       (Evalr.evaluate_validator_with_data old_oob oob_ctx));
+  assert_verdict "twin-off/tag-oob rejects" Reject
+    (verdict_of_eval "twin-off/tag-oob"
+       (Evalr.evaluate_validator_with_data off_oob oob_ctx));
+  (* Cost cap on the accept path: ledger-context off <= old; the ON
+     column is reported for the ruling-18 gate. (pluc emits no cost
+     line for error-term failures, so reject paths are
+     verdict-agreement only — in-process evaluation above.) *)
+  let ctx =
+    tag_ctx_of
+      (test_interval ~lower:2 ~closed:true, inline (U.Constr (Z.of_int 2, [])))
+  in
+  let old_cost = cost_of "old/accept" old_arts ctx in
+  let off_cost = cost_of "twin-off/accept" off_arts ctx in
+  let on_cost = cost_of "twin-on/accept" on_arts ctx in
+  let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+  Printf.printf "tag-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+    (show old_cost) (show off_cost) (show on_cost);
+  assert_cost_le ~label:("tag-twin/" ^ label ^ "/accept") old_cost off_cost
+
+let test_tag_agrees _ = run_tag_agrees ~label:"default" ~opt:None
+
+let test_tag_agrees_o1 _ = run_tag_agrees ~label:"-O1" ~opt:(Some Opt.O1)
+
 (* − located checker refusals, no artifact: unknown output fields, a
    bare output record as an operand, an output cast in a branch, and
    a non-literal output index stay errors. *)
@@ -630,6 +889,8 @@ let suite =
          "Constr tag pinned; declared-tag port accepts, twin retired" >:: test_tag_gate;
          "out-of-range output rejects on locked, twin retired" >:: test_oob_agrees;
          "out-of-range output rejects at -O1, twin retired" >:: test_oob_agrees_o1;
+         "tag twin agrees with the older Tag gate" >:: test_tag_agrees;
+         "tag twin agrees with the older Tag gate at -O1" >:: test_tag_agrees_o1;
          "checker refusals (E007/E008/E002 locked)" >:: test_refusals;
        ]
 

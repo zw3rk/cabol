@@ -54,6 +54,7 @@ type operand =
       arity : int;
       tag : int;
     }
+  | O_output_datum_tag of { output : int; arity : int }
   | O_param of { name : string; pty : pty }
   | O_const_bytes of string
   | O_const_int of Z.t
@@ -312,6 +313,18 @@ let rec resolve_path scope (root : ident) (selectors : ident list)
         match selectors with
         | [ field ] -> (
             match field_in_record record field.text with
+            | None when String.equal (canon field.text) "tag" ->
+                (* Capability 8 Tag twin (lane 88 r10): [C.Tag] reads
+                   the bound output's inline datum Constr tag as an
+                   integer (the older route's Tag read). The tag is
+                   never pinned; the gate pins the bound record's
+                   field count (a Tag-only read binds the empty
+                   record, so the gate is the older arity-zero one).
+                   A declared record field named 'tag' reads as a
+                   field above, never here. *)
+                Ok
+                  (O_output_datum_tag
+                     { output; arity = List.length record.fields })
             | None ->
                 err "PASC-EP-E008" field.at
                   (Printf.sprintf "record %s has no field '%s'"
@@ -423,8 +436,8 @@ let operand_is_bytes = function
   | O_redeemer
   | O_param { pty = P_pkh; _ } ->
       true
-  | O_datum _ | O_output_datum _ | O_redeemer_field _ | O_const_int _ | O_lit _
-  | O_param _ ->
+  | O_datum _ | O_output_datum _ | O_output_datum_tag _ | O_redeemer_field _
+  | O_const_int _ | O_lit _ | O_param _ ->
       false
 
 let operand_is_int = function
@@ -432,6 +445,7 @@ let operand_is_int = function
   | O_datum { spec = F_sub _; _ }
   | O_output_datum { spec = F_int; _ }
   | O_output_datum { spec = F_sub _; _ }
+  | O_output_datum_tag _
   | O_redeemer_field { spec = F_int; _ }
   | O_const_int _
   | O_lit _
@@ -492,6 +506,9 @@ let operand_why = function
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
   | O_output_datum { output; _ } ->
       Printf.sprintf " (output %d's inline datum reads through its cast here)"
+        output
+  | O_output_datum_tag { output; _ } ->
+      Printf.sprintf " (output %d's inline datum tag reads as an integer here)"
         output
   | _ -> ""
 

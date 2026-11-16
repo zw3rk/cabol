@@ -13,14 +13,18 @@
    continuation output's datum) accepts on matching state and rejects
    fail-closed on: a NoDatum or hash-only output, a datum with a short
    or long field list, a wrong-typed payload, an out-of-range output
-   index, a non-Constr TxOut, and a datum tag read. The datum TAG itself
-   has no locked projection — tag-as-deadline reads, the tag closure
-   shape, and the arity-zero Tag gate are retired below (FLAG). Located
-   diagnostics: wrong-typed accessor in a slot, bare require of a
-   binding, negative output index, unknown context, output read as
-   digest, quoted-beneficiary paid leg, mid-body accept. Reads inside
-   case arms, paid/output compositions, and field-index spells are
-   retired: arms are the locked composition site (FLAG).
+   index, a non-Constr TxOut, and a datum tag read. The datum TAG reads
+   through the [.Tag] projection on the bound output var (lane 88 r10
+   twin of the older Tag read): a Tag-only read binds the empty record,
+   so the gate is the older arity-zero one (any tag, zero fields).
+   Tag-as-deadline and strict Tag cells below prove the twin at value
+   level; cross-route agreement (default, -O1) plus the cost cap live
+   in test_ep_output_datum.ml. Located diagnostics: wrong-typed
+   accessor in a slot, bare require of a binding, negative output
+   index, unknown context, output read as digest, quoted-beneficiary
+   paid leg, mid-body accept, a Tag in a bytes slot. Reads inside case
+   arms, paid/output compositions, and field-index spells are retired:
+   arms are the locked composition site (FLAG).
 
    Message-fidelity note (as R-P): named reject strings ("pascard: …")
    are baked into the emitted term; the in-tree reference evaluator
@@ -281,9 +285,53 @@ begin
   accept
 end.|}
 
-(* FAM-1 retirement FLAG: the datum tag has no locked projection, so a
-   Tag-only read has no locked spelling. The older spelling is retired
-   below. *)
+(* Locked Tag twin (lane 88 r10, item 2): the datum's Constr tag reads
+   through the [.Tag] projection on the bound output var. A Tag-only
+   read binds the empty record, so the gate pins arity 0 and no tag —
+   exactly the older route's Tag gate. *)
+let tag_gate_source =
+  {|program TagGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  BareDatum = record end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BareDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    OutputDatum(ctx.TxInfo, 0) as BareDatum;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.Tag));
+  accept
+end.|}
+
+(* Locked strict Tag twin (StartsAfter reading): the tag must sit
+   strictly below the validity lower bound. *)
+let tag_strict_source =
+  {|program StrictTagGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  BareDatum = record end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BareDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    OutputDatum(ctx.TxInfo, 0) as BareDatum;
+  require(StartsAfter(ctx.TxInfo.Validity, D.Tag));
+  accept
+end.|}
+
+(* The older Tag-only spelling still retires (retirement stays armed
+   until every capability has a twin): the twin above is the forward
+   path, pinned by the agreement battery in test_ep_output_datum.ml. *)
 let retired_tag_source =
   {|program TagGate;
 params Context
@@ -373,6 +421,25 @@ begin
     constr 1:
       accept;
   end;
+end.|}
+
+let tag_in_bytes_slot_source =
+  {|program TagInBytesSlot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  BareDatum = record end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BareDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    OutputDatum(ctx.TxInfo, 0) as BareDatum;
+  require(SignedBy(ctx.TxInfo, D.Tag));
+  accept
 end.|}
 
 let bare_require_source =
@@ -658,7 +725,9 @@ let test_shell2_parses_and_compiles _ =
   ignore (compile_ok "ladder shell" ladder_source);
   ignore (compile_ok "strict shell" strict_source);
   ignore (compile_ok "mix shell" mix_source);
-  ignore (compile_ok "arm mix shell" arm_mix_source)
+  ignore (compile_ok "arm mix shell" arm_mix_source);
+  ignore (compile_ok "tag gate shell" tag_gate_source);
+  ignore (compile_ok "strict tag gate shell" tag_strict_source)
 
 (* ------------------------------------------------------------------ *)
 (* Semantics: the escrow-ladder continuation                           *)
@@ -807,6 +876,59 @@ let test_strict_accepts_and_rejects_boundary _ =
   accept artifact "strict before lower" (strict_ctx ~validity_lower:6 (U.I (Z.of_int 5)));
   (* Boundary equality rejects. *)
   reject artifact "strict at lower" (strict_ctx ~validity_lower:5 (U.I (Z.of_int 5)))
+
+(* ------------------------------------------------------------------ *)
+(* Tag twin: the datum's Constr tag as the deadline (lane 88 r10)      *)
+(* ------------------------------------------------------------------ *)
+
+let tag_ctx ?(signatories = []) ?(validity_lower = 0) datum : U.data =
+  spending_ctx ~signatories ~validity_lower ()
+  |> with_outputs
+       (outputs_list
+          [ txout ~address:"out0" ~lovelace:10 ~datum:(Inline datum) ])
+
+let test_tag_gate_accepts_at_boundary _ =
+  let artifact = compile_ok "tag gate shell" tag_gate_source in
+  (* Non-strict: tag 2 against effective lower 2 accepts. *)
+  accept artifact "tag at lower"
+    (tag_ctx ~validity_lower:2 (U.Constr (Z.of_int 2, [])))
+
+let test_tag_gate_accepts_any_tag _ =
+  let artifact = compile_ok "tag gate shell" tag_gate_source in
+  (* The gate pins the arity, never the tag: tags 0 and 9 both read. *)
+  accept artifact "tag 0 below lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.zero, [])));
+  accept artifact "tag 9 at lower"
+    (tag_ctx ~validity_lower:9 (U.Constr (Z.of_int 9, [])))
+
+let test_tag_gate_rejects_above_lower _ =
+  let artifact = compile_ok "tag gate shell" tag_gate_source in
+  (* Tag 9 beyond the validity lower 5 rejects. *)
+  reject artifact "tag above lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.of_int 9, [])))
+
+let test_tag_gate_rejects_fielded_datum _ =
+  let artifact = compile_ok "tag gate shell" tag_gate_source in
+  (* The arity-zero gate: a one-field datum rejects, whatever its tag. *)
+  reject artifact "tag read of fielded datum"
+    (tag_ctx ~validity_lower:7 (U.Constr (Z.of_int 7, [ U.I (Z.of_int 1) ])))
+
+let test_tag_gate_rejects_missing_and_hash_only _ =
+  let artifact = compile_ok "tag gate shell" tag_gate_source in
+  (* A missing or hash-only datum is a policy failure at the read. *)
+  reject artifact "tag read of NoDatum output"
+    (datum_ctx ~validity_lower:5 No_datum);
+  reject artifact "tag read of hash-only output"
+    (datum_ctx ~validity_lower:5 (Hash_only "aabbccdd"))
+
+let test_strict_tag_accepts_and_rejects_boundary _ =
+  let artifact = compile_ok "strict tag gate shell" tag_strict_source in
+  (* Strict: tag < effective lower. lower 5 → 4 < 5 accepts. *)
+  accept artifact "strict tag before lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.of_int 4, [])));
+  (* Boundary equality rejects. *)
+  reject artifact "strict tag at lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.of_int 5, [])))
 
 (* ------------------------------------------------------------------ *)
 (* Locked arm composition: redeemer field signer + output deadline     *)
@@ -963,6 +1085,11 @@ let test_int_accessor_in_bytes_slot_located _ =
     ~label:"Integer field in bytes slot" ~code:"PASC-EP-E008" ~line:12 ~col:36
     int_in_bytes_slot_source
 
+let test_tag_in_bytes_slot_located _ =
+  assert_single_error
+    ~label:"Tag in bytes slot" ~code:"PASC-EP-E008" ~line:15 ~col:32
+    tag_in_bytes_slot_source
+
 let test_bare_require_of_read_located _ =
   assert_single_error
     ~label:"bare require of a binding" ~code:"PASC-EP-E008" ~line:17 ~col:3
@@ -1054,8 +1181,9 @@ let test_older_strict_retired _ =
   assert_retired ~label:"older strict ladder" retired_strict_source
 
 let test_older_tag_retired _ =
-  assert_retired ~label:"older Tag gate (no locked tag projection)"
-    retired_tag_source
+  (* The older spelling still retires (retirement armed); the [.Tag]
+     twin above is the forward path (agreement in test_ep_output_datum). *)
+  assert_retired ~label:"older Tag gate retired" retired_tag_source
 
 let test_older_mix_retired _ =
   assert_retired ~label:"older ladder mix" retired_mix_source
@@ -1120,6 +1248,17 @@ let () =
           >:: test_non_inline_output_datum_tag_rejects;
           "strict StartsAfter accept/reject boundary"
           >:: test_strict_accepts_and_rejects_boundary;
+          "tag gate accepts at the boundary"
+          >:: test_tag_gate_accepts_at_boundary;
+          "tag gate accepts any tag" >:: test_tag_gate_accepts_any_tag;
+          "tag gate rejects above the lower"
+          >:: test_tag_gate_rejects_above_lower;
+          "tag gate rejects a fielded datum"
+          >:: test_tag_gate_rejects_fielded_datum;
+          "tag gate rejects missing and hash-only datums"
+          >:: test_tag_gate_rejects_missing_and_hash_only;
+          "strict tag gate accept/reject boundary"
+          >:: test_strict_tag_accepts_and_rejects_boundary;
           "arm mix: redeemer field signer + output deadline"
           >:: test_arm_mix_accepts_and_rejects;
           "output datum closure is a bool"
@@ -1128,6 +1267,7 @@ let () =
           >:: test_mix_accepts_and_rejects;
           "Integer field in bytes slot is located"
           >:: test_int_accessor_in_bytes_slot_located;
+          "Tag in bytes slot is located" >:: test_tag_in_bytes_slot_located;
           "bare require of a binding is located"
           >:: test_bare_require_of_read_located;
           "negative output index is located"
@@ -1147,7 +1287,7 @@ let () =
           >:: test_sha256_prior_semantics_unchanged;
           "older ladder retired" >:: test_older_ladder_retired;
           "older strict ladder retired" >:: test_older_strict_retired;
-          "older Tag gate retired (no locked tag projection)"
+          "older Tag gate retired (twin above)"
           >:: test_older_tag_retired;
           "older ladder mix retired" >:: test_older_mix_retired;
           "older IntField in bytes slot retired"

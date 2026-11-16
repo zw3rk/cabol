@@ -415,17 +415,14 @@ let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
 
 module P3 = Cabol_common.Plutus_v3
 
-(** Capability 8: project output [output]'s inline datum fields from a
-    raw ScriptContext: [k datum_fields]. The walk mirrors the older
-    route's output-datum residual: TxOut must be a Constr, its datum
-    must be inline ([Constr 2 [Data]] — a missing or hash-only datum
-    runs [reject_missing]), and the datum Data must be [Constr
-    tag] with exactly [arity] fields (the declared record ABI, like
-    the spending datum cast — a misshapen datum runs
-    [reject_shape]). A short outputs list faults the list builtin
-    (fail-closed). Ledger slot numbers come from [Plutus_v3]. *)
-let with_output_datum_fields b ~ctx_var ~output ~tag ~arity ~reject_missing
-    ~reject_shape (k : string -> C.term) : C.term =
+(** Shared prefix of the output-datum walks: project output [output]'s
+    inline datum Data from a raw ScriptContext: [k datum_d]. TxOut must
+    be a Constr, its datum must be inline ([Constr 2 [Data]] — a
+    missing or hash-only datum runs [reject_missing]). A short outputs
+    list faults the list builtin (fail-closed). Ledger slot numbers
+    come from [Plutus_v3]. *)
+let with_output_datum_data b ~ctx_var ~output ~reject_missing
+    (k : string -> C.term) : C.term =
   let reject = reject_missing in
   un_constr b ~scrut:ctx_var (fun _ctx_tag ctx_fields ->
       proj_field b ~fields:ctx_fields ~index:0 (fun txinfo_d ->
@@ -446,11 +443,31 @@ let with_output_datum_fields b ~ctx_var ~output ~tag ~arity ~reject_missing
                                     proj_field b ~fields:od_fields
                                       ~index:
                                         P3.OutputDatum.datum_value_idx
-                                      (fun datum_d ->
-                                        expect_constr_exact b ~d:datum_d ~tag
-                                          ~arity ~reject:reject_shape
-                                          (fun datum_fields ->
-                                            k datum_fields)))))))))))
+                                      k)))))))))
+
+(** Capability 8: project output [output]'s inline datum fields from a
+    raw ScriptContext: [k datum_fields]. The datum Data must be [Constr
+    tag] with exactly [arity] fields (the declared record ABI, like
+    the spending datum cast — a misshapen datum runs [reject_shape]).
+    The walk above mirrors the older route's output-datum residual. *)
+let with_output_datum_fields b ~ctx_var ~output ~tag ~arity ~reject_missing
+    ~reject_shape (k : string -> C.term) : C.term =
+  with_output_datum_data b ~ctx_var ~output ~reject_missing (fun datum_d ->
+      expect_constr_exact b ~d:datum_d ~tag ~arity ~reject:reject_shape k)
+
+(** Capability 8 Tag twin (lane 88 r10): read output [output]'s inline
+    datum Constr tag as an integer: [k tag]. The tag is never pinned
+    (the older route's Tag read accepts any constructor tag — the tag
+    IS the value); the field list must hold exactly [arity] fields
+    (the bound record's arity, like the field reads — a misshapen
+    datum runs [reject_shape]). A Tag-only read binds the empty record,
+    so [arity] is 0, exactly the older route's arity-zero Tag gate. *)
+let with_output_datum_tag b ~ctx_var ~output ~arity ~reject_missing
+    ~reject_shape (k : string -> C.term) : C.term =
+  with_output_datum_data b ~ctx_var ~output ~reject_missing (fun datum_d ->
+      un_constr b ~scrut:datum_d (fun tag fields ->
+          check_list_len b ~xs:fields ~n:arity ~reject:reject_shape
+            (fun () -> k tag)))
 
 (** ScriptContext shape: [Constr tag] with the transaction value at
     [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
