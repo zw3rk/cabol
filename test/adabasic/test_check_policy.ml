@@ -680,6 +680,161 @@ let test_opt_out_rewarding _ =
         (ctx_arity4 accept))
     [ `Default; `O1 ]
 
+(** Lane 99 r2 item 2: the core enrolled route honours
+    [--unchecked=ledger-context] for signer/redeemer-message bodies (the
+    FC02 hello-owner shape). Only the spent-reference proof drops
+    (unchecked UPLC differs); the signer and redeemer-message checks stay
+    (own-purpose accept, wrong signer/redeemer and wrong purpose reject
+    by name, the dropped-check envelope mutant accepts); flag and PRAGMA
+    agree; the checked artifact stays strict — all at default and -O1. *)
+let enrolled_signer_redeemer_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"%s\")\n\
+     REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    "Hello, World!"
+    (String.concat "" (List.init 28 (fun _ -> "ab")))
+
+let ctx_signer_redeemer key message =
+  match ctx_signers [ key ] with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; U.B (Bytes.of_string message); script_info ])
+  | _ -> assert_failure "pin: expected ScriptContext"
+
+let test_opt_out_core_enrolled_signer_redeemer _ =
+  let src = enrolled_signer_redeemer_src in
+  let filename = "opt-enrolled-signer-redeemer.abas" in
+  let checked = compile_uplc ~filename src in
+  let unchecked = compile_uplc ~check_policy:ledger_off ~filename src in
+  assert_bool "enrolled signer/redeemer: unchecked UPLC identical to checked"
+    (unchecked <> checked);
+  let pragma_src =
+    insert_after_target "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK" src
+  in
+  let pragma =
+    compile_uplc ~filename:"opt-enrolled-signer-redeemer-pragma.abas"
+      pragma_src
+  in
+  assert_equal ~msg:"enrolled signer/redeemer: PRAGMA differs from the flag"
+    ~printer:(fun s -> s) unchecked pragma;
+  let accept = ctx_signer_redeemer key_h "Hello, World!" in
+  let wrong_signer = ctx_signer_redeemer key_o "Hello, World!" in
+  let wrong_message = ctx_signer_redeemer key_h "Goodbye, World!" in
+  List.iter
+    (fun opt ->
+      let arts = compile_arts ~check_policy:ledger_off ~opt ~filename src in
+      check_accept "enrolled signer/redeemer accept" arts accept;
+      check_named_reject "enrolled signer/redeemer wrong signer" arts
+        wrong_signer;
+      check_named_reject "enrolled signer/redeemer wrong message" arts
+        wrong_message;
+      check_accept "enrolled signer/redeemer arity4 accepts" arts
+        (ctx_arity4 accept);
+      check_named_reject "enrolled signer/redeemer wrong purpose" arts
+        (ctx_si_tag0 accept);
+      let strict = compile_arts ~check_policy:CP.all_on ~opt ~filename src in
+      check_accept "enrolled signer/redeemer checked accept" strict accept;
+      check_named_reject "enrolled signer/redeemer checked wrong signer"
+        strict wrong_signer;
+      check_named_reject "enrolled signer/redeemer checked wrong message"
+        strict wrong_message;
+      check_named_reject "enrolled signer/redeemer checked arity4" strict
+        (ctx_arity4 accept))
+    [ `Default; `O1 ]
+
+(** Lane 99 r2 item 2: the core enrolled route honours
+    [--unchecked=ledger-context] for exact-one-mint bodies (the FC04
+    one-shot shape). Only the authority spent-input proof drops (unchecked
+    UPLC differs, the missing-authority mutant accepts); the mint walk
+    stays (own-policy one-token accept, empty and wrong-policy mints and
+    the wrong purpose reject by name); flag and PRAGMA agree; the checked
+    artifact stays strict (missing authority rejects) — all at default and
+    -O1. *)
+let mint_policy = String.make 28 '\221'
+
+let mint_authority_txid = String.make 32 '\017'
+
+let minting_one_shot_src =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V MINTING\n\
+     CONTEXT Ctx AS SCRIPTCONTEXT\n\
+     WITH Ctx.SCRIPT AS MINTING\n\
+     CONST AuthorityTxId AS TxId = \"%s\"\n\
+     CONST AuthorityIndex AS Integer = 0\n\
+     REQUIRE TRANSACTION_AUTHORITY_SPENT(AuthorityTxId, AuthorityIndex)\n\
+     REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()\n\
+     ACCEPT\n\
+     END WITH\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    (String.concat "" (List.init 64 (fun _ -> "1")))
+
+let minting_one_shot_ctx ~entries ~input_refs =
+  Sc.to_script_context_data
+    ~mint:(Sc.data_mint_value entries)
+    ~input_refs
+    (Sc.Minting
+       {
+         currency_symbol = mint_policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+       })
+
+let test_opt_out_core_minting_one_shot _ =
+  let src = minting_one_shot_src in
+  let filename = "opt-minting-one-shot.abas" in
+  let checked = compile_uplc ~filename src in
+  let unchecked = compile_uplc ~check_policy:ledger_off ~filename src in
+  assert_bool "minting one-shot: unchecked UPLC identical to checked"
+    (unchecked <> checked);
+  let pragma_src =
+    insert_after_target "PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK" src
+  in
+  let pragma =
+    compile_uplc ~filename:"opt-minting-one-shot-pragma.abas" pragma_src
+  in
+  assert_equal ~msg:"minting one-shot: PRAGMA differs from the flag"
+    ~printer:(fun s -> s) unchecked pragma;
+  let authority = [ (mint_authority_txid, 0) ] in
+  let one_token = [ (mint_policy, [ ("tok", 1) ]) ] in
+  let accept = minting_one_shot_ctx ~entries:one_token ~input_refs:authority in
+  let no_authority = minting_one_shot_ctx ~entries:one_token ~input_refs:[] in
+  let empty_mint = minting_one_shot_ctx ~entries:[] ~input_refs:authority in
+  let wrong_mint =
+    minting_one_shot_ctx
+      ~entries:[ (mint_policy, [ ("tok", 2) ]) ]
+      ~input_refs:authority
+  in
+  List.iter
+    (fun opt ->
+      let arts = compile_arts ~check_policy:ledger_off ~opt ~filename src in
+      check_accept "minting one-shot accept" arts accept;
+      check_accept "minting one-shot missing authority accepts" arts
+        no_authority;
+      check_named_reject "minting one-shot empty mint" arts empty_mint;
+      check_named_reject "minting one-shot wrong mint" arts wrong_mint;
+      check_named_reject "minting one-shot wrong purpose" arts
+        (ctx_signers [ key_h ]);
+      check_accept "minting one-shot arity4 accepts" arts
+        (ctx_arity4 accept);
+      let strict = compile_arts ~check_policy:CP.all_on ~opt ~filename src in
+      check_accept "minting one-shot checked accept" strict accept;
+      check_named_reject "minting one-shot checked missing authority" strict
+        no_authority;
+      check_named_reject "minting one-shot checked empty mint" strict
+        empty_mint;
+      check_named_reject "minting one-shot checked arity4" strict
+        (ctx_arity4 accept))
+    [ `Default; `O1 ]
+
 (** In-source suppression compiles to the same artifact as the flag. *)
 let test_opt_out_pragma_matches_flag _ =
   let with_pragma =
@@ -732,6 +887,9 @@ let suite =
          "pure ledger-context compiles unchanged"
          >:: test_pure_ledger_context_compiles_unchanged;
          "opt-out rewarding" >:: test_opt_out_rewarding;
+         "opt-out core enrolled signer/redeemer"
+         >:: test_opt_out_core_enrolled_signer_redeemer;
+         "opt-out core minting one-shot" >:: test_opt_out_core_minting_one_shot;
        ]
 
 let () = run_test_tt_main suite
