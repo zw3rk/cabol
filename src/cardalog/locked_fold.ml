@@ -1052,19 +1052,19 @@ and eq_blob scope span hm1 hm2 =
 
 (* {1 Presence-filter Key_derived counts (lane 94 r9: F10)} *)
 
-(* Presence filter geometry: [filter_len] flag bytes, two indices per
-   head modulo [filter_len]. Distinct heads spread over the index
-   pairs, so a false hit (exact scan that finds nothing) is rare on
+(* Presence filter geometry: [filter_len] flag bytes, one index per
+   head modulo [filter_len]. Distinct heads spread over the flags, so
+   a false hit (exact scan that finds nothing) is rare on
    duplicate-free walks; every true duplicate is still caught by the
    exact scan, so the Set count stays exact on all inputs. The filter
    head carries [filter_tag], a Constr tag no legacy key uses
    (0 legacy tuple, 1 sum, 2 unbound rowkey), keeping the filter
    bytes identifiable. Only builtins the project evaluator implements
    are used. *)
-and filter_len = Z.of_int 4096
-and filter_mod = Z.of_int 4096
+and filter_len = Z.of_int 1024
+and filter_mod = Z.of_int 1024
 and filter_tag = Z.of_int 3
-and filter_last = Z.of_int 4095
+and filter_last = Z.of_int 1023
 and token_mod = Z.of_int 65536
 
 (* [filter_len] zero bytes: integerToByteString of zero at width. *)
@@ -1143,7 +1143,8 @@ and field_token scope span loc rep raw k =
   | RBytes ->
       (* Byte-string content token: first + last byte + length
          (empty strings token 0 via a lazy guard: the index path is
-         out of range on empty). *)
+         out of range on empty). Content discrimination keeps
+         same-length heads apart so misses stay misses. *)
       with_prim scope span C.PLengthOfByteString [ raw ] (fun len ->
           let* then_t = k (Builder.integer span Z.zero) in
           let* else_t =
@@ -1165,56 +1166,43 @@ and field_token scope span loc rep raw k =
   | RData ->
       lower_error loc "cannot lower: Data head has no filter token"
 
-(* Two filter indices for a typed head: single scalars split one
-   token; multi-scalar heads mix every field token with weights 1 and
-   (position+1) (adds only). Const heads share (0, 0): the first
-   derivation misses, the rest hit and skip. *)
+(* One filter index for a typed head: single scalars use one token;
+   multi-scalar heads mix every field token by addition. Const heads
+   share 0: the first derivation misses, the rest hit and skip via the
+   exact scan. The raw token is built with small continuations only
+   (field guards duplicate just token arithmetic, never the large
+   membership/splice body); the single mod binds the index the caller
+   uses once, so no exponential code duplication. *)
 and head_indices scope span loc shape k =
-  match shape with
-  | SH_const -> k (Builder.integer span Z.zero) (Builder.integer span Z.zero)
-  | SH_single (rep, raw) ->
-      field_token scope span loc rep raw (fun t ->
-          with_prim scope span C.PMod
-            [ t; Builder.integer span filter_mod ]
-            (fun i1 ->
-              with_prim scope span C.PQuotient
-                [ t; Builder.integer span filter_mod ]
-                (fun q ->
-                  with_prim scope span C.PMod
-                    [ q; Builder.integer span filter_mod ]
-                    (fun i2 -> k i1 i2))))
-  | SH_fields fields ->
-      (* Multi-scalar heads mix every field token by addition. *)
-      let rec sum acc = function
-        | [] ->
-            with_prim scope span C.PMod
-              [ acc; Builder.integer span filter_mod ]
-              (fun i -> k i i)
-        | (rep, raw) :: rest ->
-            field_token scope span loc rep raw (fun t ->
-                with_prim scope span C.PAdd [ acc; t ] (fun acc' ->
-                    sum acc' rest))
-      in
-      sum (Builder.integer span Z.zero) fields
-  | SH_data -> lower_error loc "cannot lower: Data head has no filter index"
+  let* tok =
+    match shape with
+    | SH_const -> Ok (Builder.integer span Z.zero)
+    | SH_single (rep, raw) -> field_token scope span loc rep raw (fun t -> Ok t)
+    | SH_fields fields ->
+        (* Multi-scalar heads mix every field token by addition. *)
+        let rec sum acc = function
+          | [] -> Ok acc
+          | (rep, raw) :: rest ->
+              field_token scope span loc rep raw (fun t ->
+                  with_prim scope span C.PAdd [ acc; t ] (fun acc' ->
+                      sum acc' rest))
+        in
+        sum (Builder.integer span Z.zero) fields
+    | SH_data -> lower_error loc "cannot lower: Data head has no filter index"
+  in
+  with_prim scope span C.PMod [ tok; Builder.integer span filter_mod ] k
 
-(* Whether both flag bytes are set (nonzero): a possible duplicate
+(* Whether the flag byte is set (nonzero): a possible duplicate
    (exact scan decides); otherwise a certain miss (no scan). *)
-and filter_hit scope span fbytes i1 i2 =
-  with_prim scope span C.PIndexByteString [ fbytes; i1 ] (fun b1 ->
-      with_prim scope span C.PIndexByteString [ fbytes; i2 ] (fun b2 ->
-          with_prim scope span C.PEq
-            [ b1; Builder.integer span Z.zero ]
-            (fun z1 ->
-              with_prim scope span C.PEq
-                [ b2; Builder.integer span Z.zero ]
-                (fun z2 ->
-                  Ok
-                    (Builder.if_ span z1
-                       (Builder.bool span false)
-                       (Builder.if_ span z2
-                          (Builder.bool span false)
-                          (Builder.bool span true)))))))
+and filter_hit scope span fbytes i =
+  with_prim scope span C.PIndexByteString [ fbytes; i ] (fun b ->
+      with_prim scope span C.PEq
+        [ b; Builder.integer span Z.zero ]
+        (fun z ->
+          Ok
+            (Builder.if_ span z
+               (Builder.bool span false)
+               (Builder.bool span true))))
 
 (* Cons the updated filter head and the new key tail. *)
 and miss_cons scope span x fbytes k =
@@ -1227,26 +1215,25 @@ and miss_cons scope span x fbytes k =
    A set filter means a possible duplicate: the exact legacy scan
    keeps the count exact (skip when found). An unset filter means a
    new head: set the flags and cons. *)
-and bloom_cons scope span key i1 i2 seen =
+and bloom_cons scope span key i seen =
   with_prim scope span C.PNullList [ seen ] (fun is_null ->
       let* init =
         filter_zero scope span (fun bytes ->
-            flag_set scope span bytes i1 (fun f1 ->
-                flag_set scope span f1 i2 (fun f2 ->
-                    filter_wrap scope span f2 (fun fh ->
-                        with_prim scope span C.PMkNilData
-                          [ Builder.unit span ]
-                          (fun nil ->
-                            with_prim scope span C.PMkCons [ key; nil ]
-                              (fun one ->
-                                with_prim scope span C.PMkCons [ fh; one ]
-                                  (fun two -> Ok two)))))))
+            flag_set scope span bytes i (fun f1 ->
+                filter_wrap scope span f1 (fun fh ->
+                    with_prim scope span C.PMkNilData
+                      [ Builder.unit span ]
+                      (fun nil ->
+                        with_prim scope span C.PMkCons [ key; nil ]
+                          (fun one ->
+                            with_prim scope span C.PMkCons [ fh; one ]
+                              (fun two -> Ok two))))))
       in
       let* live =
         with_prim scope span C.PHeadList [ seen ] (fun fhead ->
             with_prim scope span C.PTailList [ seen ] (fun rest ->
                 filter_bytes scope span fhead (fun fbytes ->
-                    let* both = filter_hit scope span fbytes i1 i2 in
+                    let* hit0 = filter_hit scope span fbytes i in
                     let* x =
                       with_prim scope span C.PMkCons [ key; rest ]
                         (fun x -> Ok x)
@@ -1260,12 +1247,11 @@ and bloom_cons scope span key i1 i2 seen =
                         ~count:consed
                     in
                     let* miss =
-                      flag_set scope span fbytes i1 (fun f1 ->
-                          flag_set scope span f1 i2 (fun f2 ->
-                              miss_cons scope span x f2
-                                (fun consed -> Ok consed)))
+                      flag_set scope span fbytes i (fun f1 ->
+                          miss_cons scope span x f1
+                            (fun consed -> Ok consed))
                     in
-                    Ok (Builder.if_ span both hit miss))))
+                    Ok (Builder.if_ span hit0 hit miss))))
       in
       Ok (Builder.if_ span is_null init live))
 
@@ -1979,18 +1965,16 @@ and count_leaf scope (span : Builder.span) (loc : Syntax.span) entry_bound
                             (fun key ->
                               bloom_cons scope span key
                                 (Builder.integer span Z.zero)
-                                (Builder.integer span Z.zero)
                                 seen))))
           | Some headkey -> (
               match key with
               | Key_derived -> (
                   match shape with
                   | Some ((SH_single _ | SH_fields _ | SH_const) as s) ->
-                      head_indices scope span loc s (fun i1 i2 ->
-                          bloom_cons scope span headkey i1 i2 seen)
+                      head_indices scope span loc s (fun i ->
+                          bloom_cons scope span headkey i seen)
                   | _ ->
                       bloom_cons scope span headkey
-                        (Builder.integer span Z.zero)
                         (Builder.integer span Z.zero)
                         seen)
               | Key_direct ->
