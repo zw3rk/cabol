@@ -376,15 +376,15 @@ let baseline_interfaces =
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
-    ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
+    ("fc01_live_plan.mli", "b7a29714c256b2f65fa7e2f398729c63");
     ("fc03_fixture_cps.mli", "b9c9a9749358f60f86ffe53b651a7375");
-    ("fc03_fixture_plan.mli", "72fa22c1900606832546ad322f85c8a7");
+    ("fc03_fixture_plan.mli", "542674a777464f03a93e6726705ade18");
     ("fc03_live_cps.mli", "0f4fa4790be701d125aa9b8d23830d90");
-    ("fc03_live_plan.mli", "2dd890b3fa8a747309e813f0d94b8c73");
+    ("fc03_live_plan.mli", "c00cf993399d23ad00f71718154f3767");
     ("fc05_cancel_cps.mli", "3ef6e9f28e67194f0f38b0c6351bdc8a");
-    ("fc05_cancel_plan.mli", "76a8ce374b52a4d98abb7613d9bb5d99");
+    ("fc05_cancel_plan.mli", "32bc1e050a58b4876842345136728d66");
     ("fc05_claim_cps.mli", "c0e326ef9907c98090f5713209d855db");
-    ("fc05_claim_plan.mli", "01a7adb9aae8d49dbbb76d6a948b75dc");
+    ("fc05_claim_plan.mli", "d7c382435f5440fb3011bf8415a1306a");
     ("fc05_dispatch_cps.mli", "cfbf84cbb89da787f9a4ab81c0bf1928");
     ("fc05_dispatch_family.mli", "808fb25c7e788eb1af6fdf93d73e0da5");
     ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
@@ -524,6 +524,7 @@ let approved_syntax_qr_tokens_addition =
    \  | Question\n\
    \  | Greater_equal_token\n\
    \  | Less_equal_token\n\
+   \  | Equals_token\n\
    \  | Eof\n\n\
    type token = {\n\
    \  kind : token_kind;\n\

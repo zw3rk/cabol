@@ -1,3 +1,23 @@
+## 2026-11-17 ox-h11 installed-interface digest baseline stale — RESOLVED (lane 91 r7)
+
+- **FINDING (pre-existing, test-only, no verdict or byte impact):** six
+  digest rows were stale against approved lane-91 interface changes
+  (r2 FAM-2 validated keys 521fddf99: `fc01_live_plan.mli`,
+  `fc03_live_plan.mli`, `fc05_cancel_plan.mli`, `fc05_claim_plan.mli`,
+  `syntax.mli` token `Equals_token` d328f006a; r7 B2 bridge spelling:
+  `fc03_fixture_plan.mli`). A further eleven apparent mismatches are
+  false positives of a naive file-md5 audit: those interfaces carry
+  the approved explicit-request variant lines the test strips before
+  hashing (verified with an exact port of
+  `strip_explicit_request_variants_mli`; 18/29 pins reproduce
+  byte-exact, and the `syntax.mli` pin reproduces exactly after the
+  `Equals_token` needle refresh — the needles absorb the drift).
+- **FIXED in lane 91 r7:** all six rows re-pinned to exact normalized
+  digests (each change attributed to its approved commit; the
+  `syntax.mli` digest pin is unchanged, only its Q-R needle gains
+  `Equals_token`). Suite 2/2 green on HEAD. BASE (main) is unaffected:
+  r2 is not on main and the F1-F3 rows are strip-immunized.
+
 ## 2026-11-15 CardaLog FAM-1 r5 item-1 attribution + prefix-walk fix — DONE (lane 91, r5)
 
 - **Attribution (measured, ledger-context off, witness bytes).**
