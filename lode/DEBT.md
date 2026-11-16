@@ -1210,7 +1210,8 @@ redundant outer CONTEXT guard); with ledger-context off the check is
 dropped as on every other route. Measured ruling-18 ON deltas
 (default / -O1): accept +3389.73/+9448.77, deadline +3463.89/+9492.77,
 sharedsigner +3412.97/+9448.77, sharedvalid +3463.89/+9492.77, cancel
-+3345.73/+9448.77, claim +2880.05/+9492.77, refund +3450.03/+9492.77,
++3345.73/+9448.77, claim +2880.05/+9492.77 (vs lane-96 head;
++2836.05/+9492.77 vs main `f15e8565b`), refund +3450.03/+9492.77,
 ifbody +3389.74/+9492.77 (evidence:
 `T/l98-adabasic/probe/n2-{pre,post}.json`). Pins: +4
 `test_eq_spent_ref` cells; the FC05/FC06 plan `test_b05_source_coordinates`

@@ -628,7 +628,8 @@ diagnostics.
   `T/l98-adabasic/probe/n2-{pre,post}.json`): structural accept
   +3389.73/+9448.77, deadline +3463.89/+9492.77, shared signer-present
   +3412.97/+9448.77, shared valid-from +3463.89/+9492.77, FC05 Cancel
-  +3345.73/+9448.77, FC05 Claim +2880.05/+9492.77, FC06 Refund
+  +3345.73/+9448.77, FC05 Claim +2880.05/+9492.77 (vs lane-96 head;
+  +2836.05/+9492.77 vs main `f15e8565b`), FC06 Refund
   +3450.03/+9492.77, core IF +3389.74/+9492.77, core enrolled
   (FC02-port shape, lane l98 r2 item (a)) +3382.81/+9448.76, flat
   +64/+178 (evidence `T/l98-adabasic/r2/enrolled-cost-{before,after}.json`).

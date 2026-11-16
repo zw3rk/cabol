@@ -171,8 +171,12 @@ let baseline_interfaces =
        Lane 96 r4 item 1 (690dd004a): ledger-context opt-out —
        compile_source/compile_source_with/compile_source_for_output/
        compile_source_for_output_with gain the optional [?check_policy]
-       argument. Additive only; digest re-pinned. *)
-    ("basic_context_residual.mli", "04f4e4b6933c22637dfeb19b35f991fe");
+       argument. Additive only; digest re-pinned.
+       Lane 99 item 3 (LD-A2 check==compile): the check post-pass shares
+       the route's own admission — [malformed_core],
+       [purpose_gate_message], [nest], [parse_nest], [flat_legs_body]
+       join the interface. Additive only; digest re-pinned. *)
+    ("basic_context_residual.mli", "38abd3b6fb17fb023299e5283aa8c381");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.
