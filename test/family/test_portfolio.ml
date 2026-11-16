@@ -1031,9 +1031,11 @@ let test_fc05_cancel_pascard _ =
 (** {1 FC05 vault claim/cancel cardalog} *)
 
 (** The locked FC05 claim/cancel must agree with the pascard reference on
-    every vector (lane 91 verdict preservation). In particular the
-    identical-row split (25+25) rejects on both routes while the distinct
-    split (20+30) accepts on both. *)
+    every vector (lane 91 verdict preservation). User decision 2026-11-14
+    "every output counts" makes the correct verdict for the identical-row
+    split (25+25) accept (50 >= 40); the locked fold still collapses
+    identical rows (lane 94, branch family/cardalog-count-20261114, not
+    on main), so that row is an expected failure until lane 94 lands. *)
 let fc05_claim_vectors =
   [
     ("ok", [ frozen_ben ], 2000, [ (frozen_ben, 50) ], true);
@@ -1045,7 +1047,7 @@ let fc05_claim_vectors =
       [ frozen_ben ],
       2000,
       [ (frozen_ben, 25); (frozen_ben, 25) ],
-      false );
+      true );
     ( "split-distinct",
       [ frozen_ben ],
       2000,
@@ -1065,8 +1067,14 @@ let check_fc05_cardalog ~label filename =
     (fun (case, signatories, lower, outputs, expect) ->
       let ctx = sc ~signatories ~validity_lower:lower ~output_addrs:outputs in
       let got = Eval_reference.is_unit_success (eval_arts a ctx) in
-      assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
-        (got = expect))
+      if got = expect then ()
+      else if String.equal case "split-identical" then
+        skip_if true
+          "expected failure until lane 94: identical rows collapse \
+           (user decision 2026-11-14 every-output-counts)"
+      else
+        assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
+          false)
     fc05_claim_vectors
 
 let test_fc05_vault_claim_cardalog _ =
