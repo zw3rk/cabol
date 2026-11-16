@@ -80,7 +80,10 @@ let includes text part =
    array route) before the old specialization / mutation diagnostics run.
    The specialization codes stay pinned by the Fc01_live / Fc05_live legs
    and the live suites (test_fc01_live, test_fc03_live, test_fc05_live). *)
-let assert_canonical_retired ~label ~path ?name ?fc01_specialization
+(* Retirement OFF: the older canonical route runs — compile must succeed
+   with non-empty deterministic UPLC. UPLC lengths measured on the lane
+   (r7 probe): fc01 29673 bytes, fc05 35881 bytes. *)
+let legacy_canonical_text ~label ~path ?name ?fc01_specialization
     ?fc05_specialization src =
   match
     try
@@ -89,15 +92,61 @@ let assert_canonical_retired ~label ~path ?name ?fc01_specialization
            ?fc05_specialization src)
     with Invalid_argument message -> Error message
   with
+  | Error message ->
+      assert_failure
+        (label ^ ": legacy canonical route must compile, got: " ^ message)
+  | Ok outcome ->
+      let arts = artifact_of label outcome in
+      let text = arts.Backend_artifacts.uplc_text in
+      assert_bool
+        (label ^ ": legacy UPLC text present")
+        (String.length text > 0);
+      text
+
+(* Retirement OFF: the older checked-source route runs — the mutation must
+   refuse with the legacy diagnostic, never retire. *)
+let assert_legacy_refusal ~label ~code ~path ?fc01_specialization
+    ?fc05_specialization src =
+  match
+    try
+      Ok
+        (Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
+           src)
+    with Invalid_argument message -> Error message
+  with
   | Ok _ ->
-      assert_failure (label ^ ": retired canonical route must not compile")
+      assert_failure (label ^ ": legacy route must refuse, but compiled")
   | Error message ->
       assert_bool
-        (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
-        (includes message "KARD-SURFACE-RETIRED");
+        (label ^ ": legacy refusal must not retire")
+        (not (includes message "KARD-SURFACE-RETIRED"));
       assert_bool
-        (label ^ ": expected canonical-array shape, got: " ^ message)
-        (includes message "canonical array route")
+        (label ^ ": expected " ^ code ^ ", got: " ^ message)
+        (includes message code)
+
+let assert_canonical_retired ~label ~path ?name ?fc01_specialization
+    ?fc05_specialization src =
+  if !Surface.retirement_enabled then (
+    match
+      try
+        Ok
+          (Surface.compile_auto ?name ~path ?fc01_specialization
+             ?fc05_specialization src)
+      with Invalid_argument message -> Error message
+    with
+    | Ok _ ->
+        assert_failure (label ^ ": retired canonical route must not compile")
+    | Error message ->
+        assert_bool
+          (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+          (includes message "KARD-SURFACE-RETIRED");
+        assert_bool
+          (label ^ ": expected canonical-array shape, got: " ^ message)
+          (includes message "canonical array route"))
+  else
+    ignore
+      (legacy_canonical_text ~label ~path ?name ?fc01_specialization
+         ?fc05_specialization src)
 
 let test_fc01_specialization_independent_uplc _ =
   (* FAM-1: the retired canonical route refuses before specialization runs. *)
@@ -107,10 +156,25 @@ let test_fc01_specialization_independent_uplc _ =
   let spec_b =
     fc01_spec ~beneficiary:"ox-fc01-bob" ~minimum:99 ~deadline:1000
   in
-  assert_canonical_retired ~label:"FC01 A" ~path:"test/karda/ox-fc01-a.karda"
-    ~fc01_specialization:spec_a fc01_source;
-  assert_canonical_retired ~label:"FC01 B" ~path:"test/karda/ox-fc01-b.karda"
-    ~fc01_specialization:spec_b fc01_source
+  if !Surface.retirement_enabled then (
+    assert_canonical_retired ~label:"FC01 A" ~path:"test/karda/ox-fc01-a.karda"
+      ~fc01_specialization:spec_a fc01_source;
+    assert_canonical_retired ~label:"FC01 B" ~path:"test/karda/ox-fc01-b.karda"
+      ~fc01_specialization:spec_b fc01_source)
+  else
+    (* Retirement OFF: the older route compiles; the source reads its
+       operands from datum, so specialization must not change the UPLC. *)
+    let ta =
+      legacy_canonical_text ~label:"FC01 A" ~path:"test/karda/ox-fc01-a.karda"
+        ~fc01_specialization:spec_a fc01_source
+    in
+    let tb =
+      legacy_canonical_text ~label:"FC01 B" ~path:"test/karda/ox-fc01-b.karda"
+        ~fc01_specialization:spec_b fc01_source
+    in
+    assert_equal ~msg:"FC01 specialization-independent UPLC length"
+      ~printer:string_of_int (String.length ta) (String.length tb);
+    assert_bool "FC01 specialization-independent UPLC" (String.equal ta tb)
 
 let test_fc01_datum_controls_verdict _ =
   (* FAM-1: the retired canonical route refuses before datum verdicts run. *)
@@ -131,10 +195,25 @@ let test_fc05_specialization_independent_uplc _ =
     fc05_spec ~beneficiary:"ox-fc05-ben-b" ~custodian:"ox-fc05-cus-b"
       ~minimum:50 ~deadline:999
   in
-  assert_canonical_retired ~label:"FC05 A" ~path:"test/karda/ox-fc05-a.karda"
-    ~fc05_specialization:spec_a fc05_source;
-  assert_canonical_retired ~label:"FC05 B" ~path:"test/karda/ox-fc05-b.karda"
-    ~fc05_specialization:spec_b fc05_source
+  if !Surface.retirement_enabled then (
+    assert_canonical_retired ~label:"FC05 A" ~path:"test/karda/ox-fc05-a.karda"
+      ~fc05_specialization:spec_a fc05_source;
+    assert_canonical_retired ~label:"FC05 B" ~path:"test/karda/ox-fc05-b.karda"
+      ~fc05_specialization:spec_b fc05_source)
+  else
+    (* Retirement OFF: the older route compiles; the source reads its
+       operands from datum, so specialization must not change the UPLC. *)
+    let ta =
+      legacy_canonical_text ~label:"FC05 A" ~path:"test/karda/ox-fc05-a.karda"
+        ~fc05_specialization:spec_a fc05_source
+    in
+    let tb =
+      legacy_canonical_text ~label:"FC05 B" ~path:"test/karda/ox-fc05-b.karda"
+        ~fc05_specialization:spec_b fc05_source
+    in
+    assert_equal ~msg:"FC05 specialization-independent UPLC length"
+      ~printer:string_of_int (String.length ta) (String.length tb);
+    assert_bool "FC05 specialization-independent UPLC" (String.equal ta tb)
 
 let test_fc05_datum_controls_claim_and_cancel _ =
   (* FAM-1: the retired canonical route refuses before datum verdicts run. *)
@@ -234,9 +313,6 @@ let test_checked_source_operand_mutation _ =
   let specialization =
     fc01_spec ~beneficiary:"ox-mutate-ben" ~minimum:5 ~deadline:10
   in
-  assert_canonical_retired ~label:"FC01 baseline"
-    ~path:"test/karda/ox-fc01-mutate-base.karda"
-    ~fc01_specialization:specialization fc01_source;
   (* Checked operand mutation: literalize the datum amount comparison. *)
   let mutated_source =
     "credentials: credential' tx`outputs`address\n\
@@ -249,18 +325,6 @@ let test_checked_source_operand_mutation _ =
      claim_ok: paid_enough & unlocked\n\
      require[\"vesting claim failed\"] claim_ok"
   in
-  assert_canonical_retired ~label:"FC01 mutated operand"
-    ~path:"test/karda/ox-fc01-mutate.karda"
-    ~fc01_specialization:specialization mutated_source;
-  (* Path-only mutation must not select semantics: still the retired route. *)
-  assert_canonical_retired ~label:"FC01 rename"
-    ~path:"test/karda/ox-fc01-other-name.karda"
-    ~fc01_specialization:specialization fc01_source;
-  (* compile_auto ~name-only mutation must not select semantics either. *)
-  assert_canonical_retired ~label:"FC01 name"
-    ~name:"ox-fc01-alt-surface-name"
-    ~path:"test/karda/ox-fc01-mutate-base.karda"
-    ~fc01_specialization:specialization fc01_source;
   (* Source binding-name mutation: rename a plan-significant binder. *)
   let binding_renamed_source =
     "credentials: credential' tx`outputs`address\n\
@@ -273,13 +337,74 @@ let test_checked_source_operand_mutation _ =
      claim_ok: paid_enough & unlocked\n\
      require[\"vesting claim failed\"] claim_ok"
   in
-  assert_canonical_retired ~label:"FC01 binding rename"
-    ~path:"test/karda/ox-fc01-bind-rename.karda"
-    ~fc01_specialization:specialization binding_renamed_source;
-  assert_canonical_retired ~label:"FC01 comment"
-    ~path:"test/karda/ox-fc01-comment.karda"
-    ~fc01_specialization:specialization
-    ("% comment only\n" ^ fc01_source)
+  if !Surface.retirement_enabled then begin
+    assert_canonical_retired ~label:"FC01 baseline"
+      ~path:"test/karda/ox-fc01-mutate-base.karda"
+      ~fc01_specialization:specialization fc01_source;
+    assert_canonical_retired ~label:"FC01 mutated operand"
+      ~path:"test/karda/ox-fc01-mutate.karda"
+      ~fc01_specialization:specialization mutated_source;
+    (* Path-only mutation must not select semantics: still the retired route. *)
+    assert_canonical_retired ~label:"FC01 rename"
+      ~path:"test/karda/ox-fc01-other-name.karda"
+      ~fc01_specialization:specialization fc01_source;
+    (* compile_auto ~name-only mutation must not select semantics either. *)
+    assert_canonical_retired ~label:"FC01 name"
+      ~name:"ox-fc01-alt-surface-name"
+      ~path:"test/karda/ox-fc01-mutate-base.karda"
+      ~fc01_specialization:specialization fc01_source;
+    assert_canonical_retired ~label:"FC01 binding rename"
+      ~path:"test/karda/ox-fc01-bind-rename.karda"
+      ~fc01_specialization:specialization binding_renamed_source;
+    assert_canonical_retired ~label:"FC01 comment"
+      ~path:"test/karda/ox-fc01-comment.karda"
+      ~fc01_specialization:specialization
+      ("% comment only\n" ^ fc01_source)
+  end else begin
+    (* Retirement OFF: the older route runs — the baseline compiles, the
+       operand/binding mutations fail the old KARD-E2213 checked-source
+       check, and path/name/comment mutations must not change the UPLC. *)
+    let base =
+      legacy_canonical_text ~label:"FC01 baseline"
+        ~path:"test/karda/ox-fc01-mutate-base.karda"
+        ~fc01_specialization:specialization fc01_source
+    in
+    assert_legacy_refusal ~label:"FC01 mutated operand" ~code:"KARD-E2213"
+      ~path:"test/karda/ox-fc01-mutate.karda"
+      ~fc01_specialization:specialization mutated_source;
+    let renamed =
+      legacy_canonical_text ~label:"FC01 rename"
+        ~path:"test/karda/ox-fc01-other-name.karda"
+        ~fc01_specialization:specialization fc01_source
+    in
+    let named =
+      legacy_canonical_text ~label:"FC01 name"
+        ~name:"ox-fc01-alt-surface-name"
+        ~path:"test/karda/ox-fc01-mutate-base.karda"
+        ~fc01_specialization:specialization fc01_source
+    in
+    assert_legacy_refusal ~label:"FC01 binding rename" ~code:"KARD-E2213"
+      ~path:"test/karda/ox-fc01-bind-rename.karda"
+      ~fc01_specialization:specialization binding_renamed_source;
+    let commented =
+      legacy_canonical_text ~label:"FC01 comment"
+        ~path:"test/karda/ox-fc01-comment.karda"
+        ~fc01_specialization:specialization
+        ("% comment only\n" ^ fc01_source)
+    in
+    assert_equal ~msg:"FC01 rename must not select semantics"
+      ~printer:string_of_int (String.length base) (String.length renamed);
+    assert_bool "FC01 rename must not select semantics"
+      (String.equal base renamed);
+    assert_equal ~msg:"FC01 name must not select semantics"
+      ~printer:string_of_int (String.length base) (String.length named);
+    assert_bool "FC01 name must not select semantics"
+      (String.equal base named);
+    assert_equal ~msg:"FC01 comment must not change UPLC"
+      ~printer:string_of_int (String.length base) (String.length commented);
+    assert_bool "FC01 comment must not change UPLC"
+      (String.equal base commented)
+  end
 
 (* —— Retained requirement 4: owned errors final —— *)
 
@@ -355,8 +480,19 @@ let test_shared_signer_key_literal _ =
    fires before the old owned diagnostics. Each coherence leg pins the
    retirement (naming the retired shape) across compile_auto,
    compile_located, and the CLI. *)
-let assert_owned_coherence ~label ~code:_code ?located_code:_located_code
+let assert_owned_coherence ~label ~code ?located_code
     ~span:_span ?fc05 ?(cli_args = []) src =
+  let retired = !Surface.retirement_enabled in
+  (* Probe-measured (lane r7): the legacy syntax auto/CLI rendering carries
+     "karda syntax" in the code slot, not KARD-E2000; KARD-E2001 stays the
+     located code. *)
+  let legacy_code =
+    if String.equal code "KARD-E2000" then "karda syntax" else code
+  in
+  let located_expect =
+    if retired then "KARD-SURFACE-RETIRED"
+    else match located_code with Some c -> c | None -> code
+  in
   let shape =
     if String.equal label "syntax" then "not the locked module form"
     else "canonical array route"
@@ -372,14 +508,24 @@ let assert_owned_coherence ~label ~code:_code ?located_code:_located_code
                   ~fc05_specialization:spec src)
        with Invalid_argument message -> Error message)
     with
-    | Ok _ -> assert_failure (label ^ ": retired route must refuse")
+    | Ok _ ->
+        assert_failure
+          (label ^ ": "
+          ^ (if retired then "retired route must refuse"
+            else "legacy owned route must refuse"))
     | Error message ->
-        assert_bool (label ^ ": compile_auto retired")
-          (includes message "KARD-SURFACE-RETIRED");
-        assert_bool (label ^ ": compile_auto shape")
-          (includes message shape);
-        assert_bool (label ^ ": compile_auto no vector fallback")
-          (not (includes (String.lowercase_ascii message) "karda vector"));
+        if retired then (
+          assert_bool (label ^ ": compile_auto retired")
+            (includes message "KARD-SURFACE-RETIRED");
+          assert_bool (label ^ ": compile_auto shape")
+            (includes message shape);
+          assert_bool (label ^ ": compile_auto no vector fallback")
+            (not (includes (String.lowercase_ascii message) "karda vector")))
+        else (
+          assert_bool (label ^ ": compile_auto legacy " ^ legacy_code)
+            (includes message legacy_code);
+          assert_bool (label ^ ": compile_auto legacy must not retire")
+            (not (includes message "KARD-SURFACE-RETIRED")));
         message
   in
   let located =
@@ -397,10 +543,15 @@ let assert_owned_coherence ~label ~code:_code ?located_code:_located_code
        located.diagnostics
    with
    | [ diag ] ->
-       assert_equal ~msg:(label ^ ": located retired") "KARD-SURFACE-RETIRED"
-         diag.Diagnostic.code;
-       assert_bool (label ^ ": located shape")
-         (includes diag.Diagnostic.message shape)
+       if retired then (
+         assert_equal ~msg:(label ^ ": located retired")
+           "KARD-SURFACE-RETIRED" diag.Diagnostic.code;
+         assert_bool (label ^ ": located shape")
+           (includes diag.Diagnostic.message shape))
+       else
+         assert_equal
+           ~msg:(label ^ ": located legacy " ^ located_expect)
+           located_expect diag.Diagnostic.code
    | [] -> assert_failure (label ^ ": located missing Error")
    | many ->
        assert_failure
@@ -434,13 +585,17 @@ let assert_owned_coherence ~label ~code:_code ?located_code:_located_code
       let stderr = read_file stderr_path in
       assert_equal ~msg:(label ^ ": CLI exit") 1 status;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
-      assert_bool (label ^ ": CLI retired")
-        (includes stderr "KARD-SURFACE-RETIRED");
-      assert_bool (label ^ ": CLI shape") (includes stderr shape);
+      if retired then (
+        assert_bool (label ^ ": CLI retired")
+          (includes stderr "KARD-SURFACE-RETIRED");
+        assert_bool (label ^ ": CLI shape") (includes stderr shape);
+        assert_bool (label ^ ": no vector fallback on CLI")
+          (not (includes (String.lowercase_ascii stderr) "karda vector")))
+      else
+        assert_bool (label ^ ": CLI legacy " ^ legacy_code)
+          (includes stderr legacy_code);
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc_path));
-      assert_bool (label ^ ": no map artifact") (not (Sys.file_exists map_path));
-      assert_bool (label ^ ": no vector fallback on CLI")
-        (not (includes (String.lowercase_ascii stderr) "karda vector")));
+      assert_bool (label ^ ": no map artifact") (not (Sys.file_exists map_path)));
   ignore auto_message
 
 let syntax_error_source = "credentials: [[[\n"
