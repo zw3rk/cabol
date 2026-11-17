@@ -19,6 +19,7 @@ type prim =
   | Reward_cred_is
   | Sha256_of
   | Threshold_count
+  | Mints_asset_at_least
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -32,6 +33,7 @@ let of_name name =
   | "reward_cred_is" -> Some Reward_cred_is
   | "sha256_of" -> Some Sha256_of
   | "threshold_count" -> Some Threshold_count
+  | "mints_asset_at_least" -> Some Mints_asset_at_least
   | _ -> None
 
 let name = function
@@ -45,6 +47,7 @@ let name = function
   | Reward_cred_is -> "reward_cred_is"
   | Sha256_of -> "sha256_of"
   | Threshold_count -> "threshold_count"
+  | Mints_asset_at_least -> "mints_asset_at_least"
 
 let known_names =
   [
@@ -58,6 +61,7 @@ let known_names =
     "reward_cred_is";
     "sha256_of";
     "threshold_count";
+    "mints_asset_at_least";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -76,7 +80,9 @@ let known_names =
    closure case that is the closed bound; the strict one compares
    strictly; [threshold_count(field)] names the TxInfo field the
    gate reads (the bounded authorized-signer walk projects the
-   signatories itself from the context, like the mint walks). *)
+   signatories itself from the context, like the mint walks);
+   [mints_asset_at_least(field)] names the TxInfo field holding the
+   mint Value (the asset walk projects that slot). *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -88,6 +94,7 @@ let linkage_arity = function
   | Reward_cred_is -> 0
   | Sha256_of -> 0
   | Threshold_count -> 1
+  | Mints_asset_at_least -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -99,7 +106,8 @@ let linkage_arity = function
    leg takes the transaction, the explicit preimage, and the expected
    digest; the threshold-count leg takes the transaction, the
    signatory-scan bound, the threshold, and the three authorized
-   keys. *)
+   keys; the asset-mint leg takes the transaction, the currency
+   symbol, the token name, and the bound. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -107,6 +115,7 @@ let call_arity = function
   | Value_paid_to_at_least -> 3
   | Mints_exactly_one -> 1
   | Authority_spent -> 3
+  | Mints_asset_at_least -> 4
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3

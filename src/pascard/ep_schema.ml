@@ -48,6 +48,10 @@ type leg =
     }
   | Value_paid of { outputs_field : int; outputs_field_name : string }
   | Mints_one of { mint_field : int; mint_field_name : string }
+  | Mints_asset_at_least of {
+      mint_field : int;
+      mint_field_name : string;
+    }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
@@ -447,6 +451,27 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
             (Printf.sprintf
                "unit '%s' routine '%s': '%s' must be the Data mint field at \
                 TxInfo index %d (the shared mint walk projects that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.mint))
+  | Ep_prim.Mints_asset_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.mint ->
+          (* Lane 88 r10 (twin 4): the asset-mint leg reads the mint
+             Value (the shared asset walk projects that slot, like the
+             exactly-one mint walk). *)
+          Ok
+            (Mints_asset_at_least
+               { mint_field = index; mint_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data mint field at \
+                TxInfo index %d (the shared asset walk projects that slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.mint))
   | Ep_prim.Authority_spent, [ (field, _) ] -> (

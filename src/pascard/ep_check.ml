@@ -100,6 +100,14 @@ type bool_expr =
       mint_field_name : string;
       at : span;
     }
+  | E_mints_asset_at_least of {
+      symbol : operand;
+      token : operand;
+      bound : Z.t;
+      mint_field : int;
+      mint_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -541,6 +549,29 @@ let decode_sha256_digest (value : string) : (string, string) result =
             digest) nor 28 raw bytes"
            value)
 
+(* Lane 88 r10 (twin 4): a currency-symbol/token-name operand
+   decodes like the older route's [decode_asset_bytes]: a quoted
+   literal is even-length hex of at most 64 characters (the 32-byte
+   ledger cap), anything else is a located refusal. Declared
+   PaymentKeyHash consts and 28-byte datum fields arrive already
+   decoded (the older route admits only pkh consts and pkh fields
+   in these slots). *)
+let decode_asset_bytes ~label (value : string) : (string, string) result =
+  let len = String.length value in
+  if len land 1 = 1 then
+    Error
+      (Printf.sprintf "quoted %s must be even-length hex" label)
+  else if len > 64 then
+    Error
+      (Printf.sprintf "%s exceeds the 32-byte ledger cap (64 hex characters)"
+         label)
+  else
+    match Cabol_backend.Residual_line_dsl.decode_hex value with
+    | Some bytes -> Ok (Bytes.to_string bytes)
+    | None ->
+        Error
+          (Printf.sprintf "quoted %s must be hexadecimal" label)
+
 (* A 64-hex authority TxId decodes to 32 bytes; any other length
    passes through raw. Mirrors the older route's
    [normalize_source_txid]. *)
@@ -647,6 +678,70 @@ let check_threshold_call scope name a1 a2 key_args =
           | Error _ as e -> e
           | Ok keys -> Ok (bound, threshold, keys)))
 
+(* Lane 88 r10 (twin 4): a currency-symbol/token-name operand admits
+   a quoted hex literal (even length, at most 64 hex characters), a
+   declared 28-byte PaymentKeyHash const, or a 28-byte datum field —
+   the older route's asset-bytes rule (quoted strings and other
+   shapes refuse E008, mirroring E005). *)
+let check_asset_operand scope name ~label a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_bytes_lit s -> (
+          match decode_asset_bytes ~label s with
+          | Ok _ -> Ok operand
+          | Error detail ->
+              err "PASC-EP-E008" (expr_at a)
+                (Printf.sprintf "'%s' %s" name detail))
+      | O_const_bytes s ->
+          if String.length s <> 28 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a 28-byte currency-symbol/token const (a \
+                  PaymentKeyHash const holds 28 bytes)"
+                 name)
+          else Ok operand
+      | O_datum { spec = F_bytes; _ } -> Ok operand
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a quoted hex literal, a declared PaymentKeyHash \
+                const, or a 28-byte datum field%s"
+               name (operand_why operand)))
+
+(* Lane 88 r10 (twin 4): the mint bound is a finite non-negative
+   integer literal or const (the older route's finite non-negative
+   bound law; datum/arithmetic bounds stay a twin gap). *)
+let check_mints_asset_bound scope name a symbol token =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n | O_const_int n ->
+          if (not (Z.fits_int n)) || Z.compare n Z.zero < 0 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a finite non-negative integer mint bound%s" name
+                 (operand_why operand))
+          else Ok (symbol, token, n)
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a finite non-negative integer mint bound%s" name
+               (operand_why operand)))
+
+(* Lane 88 r10 (twin 4): the whole asset-mint call in one helper so
+   the predicate arm keeps the proven nesting shape: symbol, token,
+   then the bound. *)
+let check_mints_asset_call scope name a1 a2 a3 =
+  match check_asset_operand scope name ~label:"currency symbol" a1 with
+  | Error _ as e -> e
+  | Ok symbol -> (
+      match check_asset_operand scope name ~label:"token name" a2 with
+      | Error _ as e -> e
+      | Ok token -> check_mints_asset_bound scope name a3 symbol token)
+
 
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
     (bool_expr, error) result =
@@ -682,6 +777,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "value leg takes 3 operands"
                       | Ep_schema.Mints_one _ ->
                           failwith "mint leg takes 1 operand"
+                      | Ep_schema.Mints_asset_at_least _ ->
+                          failwith "mint asset leg takes 4 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -742,6 +839,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "value leg takes 3 operands"
                             | Ep_schema.Mints_one _ ->
                                 failwith "mint leg takes 1 operand"
+                            | Ep_schema.Mints_asset_at_least _ ->
+                                failwith "mint asset leg takes 4 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -843,6 +942,44 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Mints_asset_at_least { mint_field; mint_field_name } -> (
+            (* Lane 88 r10 (twin 4): the asset-mint leg reads the
+               transaction, the currency symbol and token name as
+               bytes, and the bound as a finite non-negative integer
+               literal or const (the older route's finite non-negative
+               bound law; datum/arithmetic bounds stay a twin gap). A
+               quoted symbol/token is even-length hex of at most 64
+               characters (the older asset-bytes rule); declared
+               PaymentKeyHash consts and 28-byte datum fields arrive
+               decoded. *)
+            match args with
+            | [ a0; a1; a2; a3 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_mints_asset_call scope name.text a1 a2 a3 with
+                        | Error _ as e -> e
+                        | Ok (symbol, token, bound) ->
+                            Ok
+                              (E_mints_asset_at_least
+                                 {
+                                   symbol;
+                                   token;
+                                   bound;
+                                   mint_field;
+                                   mint_field_name;
+                                   at;
+                                 })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
             | _ -> failwith "arity checked above")
         | Ep_schema.Authority_spent { inputs_field; inputs_field_name } -> (
             (* Capability 4: the authority leg reads the TxId as a

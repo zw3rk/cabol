@@ -476,6 +476,179 @@ let test_mints_asset _ =
   assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
 
 (* ------------------------------------------------------------------ *)
+(* 5t. Twin 4 (lane 88 r10): locked MintsAssetAtLeast forward spelling *)
+(* ------------------------------------------------------------------ *)
+
+module Twin4_Pc = Cabol_pascard.Pascard
+module Twin4_Env = Cabol_pascard.Flagship_envelope
+module Twin4_CPt = Cabol_common.Check_policy
+
+let twin4_old_source bound =
+  shell1
+    (Printf.sprintf "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, %d);\n"
+       bound)
+
+let twin4_new_source bound =
+  Printf.sprintf
+    {|program MintTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(MintsAssetAtLeast(ctx.TxInfo, sym, "%s", %d));
+  accept
+end.|}
+    policyA_hex tokenA_hex bound
+
+let twin4_compile_old ~opt src =
+  match opt with
+  | None -> CV2.compile_source ~filename:"twin4-old.pascard" src
+  | Some level ->
+      CV2.compile_source_with ~requested_optimization:level
+        ~filename:"twin4-old.pascard" src
+
+let twin4_off_policy () =
+  match Twin4_CPt.add_unchecked Twin4_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin4_CPt.merge ~cli ~source:[]
+
+let twin4_compile_new ~opt ~ledger src =
+  let check_policy = if ledger then Twin4_CPt.all_on else twin4_off_policy () in
+  match opt with
+  | None -> Twin4_Pc.compile_source ~check_policy src
+  | Some level ->
+      Twin4_Pc.compile_source_with ~requested_optimization:level ~check_policy
+        src
+
+let twin4_arts ~label ~opt ~ledger compile src =
+  let outcome = compile ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string
+             outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let rec twin4_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin4_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map twin4_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin4_render_data k)
+                  (twin4_render_data v))
+              pairs))
+
+let test_mints_asset_twin _ =
+  let run_twin ~label ~opt =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin4_old_source 4)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin4_new_source 4)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin4_new_source 4)
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    let ctx_with_mint mint =
+      Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+    in
+    (* Verdict rows: the walk is shared with the older route, so every
+       row agrees by construction; rejection kind is check on both
+       sides (every walk reject is an error term). *)
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ("mint4-accept", `Accept, ctx_with_mint (mint_value policyA [ (tokenA, 4) ]));
+        ("mint5-accept", `Accept, ctx_with_mint (mint_value policyA [ (tokenA, 5) ]));
+        ("mint3-reject", `Reject, ctx_with_mint (mint_value policyA [ (tokenA, 3) ]));
+        ( "empty-reject",
+          `Reject,
+          Fix.to_script_context_data (Fix.c01_accept_fixture ()) );
+        ( "wrong-policy-reject",
+          `Reject,
+          ctx_with_mint (mint_value "policyB" [ (tokenA, 9) ]) );
+        ( "wrong-token-reject",
+          `Reject,
+          ctx_with_mint (mint_value policyA [ ("tokenB", 9) ]) );
+        ( "dup-entry-reject",
+          `Reject,
+          ctx_with_mint
+            (Fix.data_mint_value
+               [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ]) );
+      ];
+    (* Cost cap on the accept path. *)
+    let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, 4) ]) in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin4-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin4 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin4 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_twin ~label:"default" ~opt:None;
+  run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+(* ------------------------------------------------------------------ *)
 (* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
 (*     levels (the backend mint-walk law), on both routes that share   *)
 (*     the walk.                                                       *)
@@ -897,6 +1070,7 @@ let suite =
          >:: test_asset_paid_to_at_least;
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "twin 4 MintsAssetAtLeast locked twin" >:: test_mints_asset_twin;
          "R4MV MintsAssetExactly exact-quantity view" >::
          test_r4mv_mints_asset_exactly;
          "R4MV MintsAssetExactly burn census (negative quantity)" >::

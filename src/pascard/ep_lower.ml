@@ -121,6 +121,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context like the value walk projects outputs: no holder
              operands. *)
           (ti, datum)
+      | Chk.E_mints_asset_at_least { symbol; token; _ } ->
+          (* The asset-mint walk projects the mint Value itself from
+             the context; only datum-backed symbol/token operands join
+             the holder scan (the bound is a compile-time const). *)
+          (ti, scan_operand (scan_operand datum symbol) token)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -421,6 +426,68 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
       Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+    (* Lane 88 r10 (twin 4): bind a currency-symbol/token-name operand
+       to a bytes variable. Quoted literals hex-decode here (the
+       checker validates the shape, mirroring the older asset-bytes
+       rule); consts and datum fields arrive decoded and bind through
+       the bytes-operand walk. *)
+    and bind_asset_bytes ~operand ~label ~at ~reject_malformed k =
+      match operand with
+      | Chk.O_bytes_lit s -> (
+          match Chk.decode_asset_bytes ~label s with
+          | Ok bytes ->
+              let v = D.fresh b "asset" in
+              C.TLet (v, D.byts b bytes, k v)
+          | Error _ ->
+              failwith "ep_lower: asset bytes refused by the checker")
+      | _ -> with_bytes_operand ~operand ~at ~reject_malformed k
+    (* Lane 88 r10 (twin 4): the asset-mint leg runs the older route's
+       own mint walk (the value_predicates CPS builders lower it, like
+       the older route lowers it): TxInfo fields, the mint Value, the
+       asset quantity, the non-negative guard, then the bound
+       comparison. A below-bound minted quantity runs [fail] (the B1
+       continuation); malformed mint shapes stay located rejects. The
+       walk reads the mint Value itself, so no purpose declaration is
+       needed beyond the envelope's (a Minting program narrows
+       MintingScript before any leg runs). *)
+    and with_mints_asset ~symbol ~token ~bound ~at ~ok ~fail ~top : C.term =
+      bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
+        ~reject_malformed:
+          (rej at
+             "pascard locked: malformed currency symbol (want hex)")
+        (fun svar ->
+          bind_asset_bytes ~operand:token ~label:"token name" ~at
+            ~reject_malformed:
+              (rej at "pascard locked: malformed token name (want hex)")
+            (fun tvar ->
+              let leg_false =
+                if top then
+                  rej at "pascard locked: minted asset below bound"
+                else fail
+              in
+              let malformed =
+                rej at
+                  "pascard locked: malformed mint (want a mint Value with \
+                   the asset)"
+              in
+              Value_predicates.txinfo_fields b ~context_var:c.ctx_var
+                ~reject:malformed (fun ti_fields ->
+                Value_predicates.mint_value b ~ti_fields (fun mint_d ->
+                    Value_predicates.value_qty b ~value:mint_d
+                      ~cs_term_term:
+                        (Value_predicates.bytes_term_of b
+                           (Value_predicates.B_var svar))
+                      ~tn_term_term:
+                        (Value_predicates.bytes_term_of b
+                           (Value_predicates.B_var tvar))
+                      ~reject:malformed (fun q ->
+                      Value_predicates.guard_non_negative b
+                        ~bound:(Value_predicates.I_lit bound)
+                        ~reject:malformed (fun () ->
+                        Value_predicates.at_least b
+                          ~bound:(Value_predicates.I_lit bound)
+                          ~have:q (fun okb ->
+                          C.TIf (D.v b okb, ok, leg_false))))))))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -836,6 +903,17 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              entry stays a located reject (malformed Value). *)
           share_fail ~fail ~top (fun fail' ->
               with_mints_one ~at ~ok ~fail:fail' ~top)
+      | Chk.E_mints_asset_at_least { symbol; token; bound; at; _ } ->
+          (* Lane 88 r10 (twin 4, B1): the asset-mint leg honors the
+             connective continuations like the mint legs: a
+             below-bound minted quantity runs [fail]; malformed mint
+             shapes and the negative-bound guard stay located
+             rejects. The walk is the older route's own mint walk
+             (same CPS builders), so verdicts match by
+             construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_mints_asset ~symbol ~token ~bound ~at ~ok ~fail:fail'
+                ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose
