@@ -30,6 +30,12 @@ type prim =
   | Ends_before
   | Ends_at_or_before
   | Output_pays_lovelace_at_least
+  | Cert_kind_is
+  | Cert_cred_is
+  | Voter_kind_is
+  | Voter_cred_is
+  | Proposal_action_is
+  | Proposal_deposit_at_least
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -54,6 +60,12 @@ let of_name name =
   | "ends_before" -> Some Ends_before
   | "ends_at_or_before" -> Some Ends_at_or_before
   | "output_pays_lovelace_at_least" -> Some Output_pays_lovelace_at_least
+  | "cert_kind_is" -> Some Cert_kind_is
+  | "cert_cred_is" -> Some Cert_cred_is
+  | "voter_kind_is" -> Some Voter_kind_is
+  | "voter_cred_is" -> Some Voter_cred_is
+  | "proposal_action_is" -> Some Proposal_action_is
+  | "proposal_deposit_at_least" -> Some Proposal_deposit_at_least
   | _ -> None
 
 let name = function
@@ -78,6 +90,12 @@ let name = function
   | Ends_before -> "ends_before"
   | Ends_at_or_before -> "ends_at_or_before"
   | Output_pays_lovelace_at_least -> "output_pays_lovelace_at_least"
+  | Cert_kind_is -> "cert_kind_is"
+  | Cert_cred_is -> "cert_cred_is"
+  | Voter_kind_is -> "voter_kind_is"
+  | Voter_cred_is -> "voter_cred_is"
+  | Proposal_action_is -> "proposal_action_is"
+  | Proposal_deposit_at_least -> "proposal_deposit_at_least"
 
 let known_names =
   [
@@ -102,6 +120,12 @@ let known_names =
     "ends_before";
     "ends_at_or_before";
     "output_pays_lovelace_at_least";
+    "cert_kind_is";
+    "cert_cred_is";
+    "voter_kind_is";
+    "voter_cred_is";
+    "proposal_action_is";
+    "proposal_deposit_at_least";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -139,7 +163,11 @@ let known_names =
    fence walks project that slot);
    [output_pays_lovelace_at_least(field)] names the TxInfo field
    holding the outputs list (the lovelace existence walk scans that
-   slot). *)
+   slot); the six governance legs name no field — each walk projects
+   only the ScriptInfo subject (certificate, voter, proposal
+   procedure) out of the context (the slot is fixed by schema
+   resolution), so the empty linkage validates by arity alone, like
+   [reward_cred_is()]. *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -162,6 +190,12 @@ let linkage_arity = function
   | Ends_before -> 1
   | Ends_at_or_before -> 1
   | Output_pays_lovelace_at_least -> 1
+  | Cert_kind_is -> 0
+  | Cert_cred_is -> 0
+  | Voter_kind_is -> 0
+  | Voter_cred_is -> 0
+  | Proposal_action_is -> 0
+  | Proposal_deposit_at_least -> 0
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -185,7 +219,10 @@ let linkage_arity = function
    credential; the withdrawals-at-least leg takes the transaction,
    the stake credential, and the minimum; the upper-bound fence legs
    take the transaction and the bound; the lovelace-pays leg takes
-   the transaction, the paid party, and the minimum. *)
+   the transaction, the paid party, and the minimum; the governance
+   kind legs take the transaction and the constructor tag; the
+   credential legs take the transaction and the expected governing
+   key; the deposit leg takes the transaction and the minimum. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -204,6 +241,12 @@ let call_arity = function
   | Ends_before -> 2
   | Ends_at_or_before -> 2
   | Output_pays_lovelace_at_least -> 3
+  | Cert_kind_is -> 2
+  | Cert_cred_is -> 2
+  | Voter_kind_is -> 2
+  | Voter_cred_is -> 2
+  | Proposal_action_is -> 2
+  | Proposal_deposit_at_least -> 2
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3

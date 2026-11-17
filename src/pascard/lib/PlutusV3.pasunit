@@ -78,5 +78,11 @@ function WithdrawsAtLeast(tx: TxInfo; cred: PaymentKeyHash; minimum: Integer): B
 function EndsBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_before(validity);
 function EndsAtOrBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_at_or_before(validity);
 function OutputPaysLovelaceAtLeast(tx: TxInfo; party: PaymentKeyHash; minimum: Integer): Boolean; primitive output_pays_lovelace_at_least(outputs);
+function CertKindIs(tx: TxInfo; tag: Integer): Boolean; primitive cert_kind_is();
+function CertCredIs(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive cert_cred_is();
+function VoterKindIs(tx: TxInfo; tag: Integer): Boolean; primitive voter_kind_is();
+function VoterCredIs(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive voter_cred_is();
+function ProposalActionIs(tx: TxInfo; tag: Integer): Boolean; primitive proposal_action_is();
+function ProposalDepositAtLeast(tx: TxInfo; minimum: Integer): Boolean; primitive proposal_deposit_at_least();
 implementation
 end.

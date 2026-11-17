@@ -92,6 +92,12 @@ type leg =
       outputs_field : int;
       outputs_field_name : string;
     }
+  | Cert_kind_is
+  | Cert_cred_is
+  | Voter_kind_is
+  | Voter_cred_is
+  | Proposal_action_is
+  | Proposal_deposit_at_least
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
@@ -762,6 +768,38 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
          bytes-operand walk, like the whole-redeemer digest), so the
          empty linkage validates by arity alone. *)
       Ok Sha256_of
+  | Ep_prim.Cert_kind_is, [] ->
+      (* Lane 88 r10 (twin 13): the certificate-kind walk projects
+         only the Certifying ScriptInfo certificate out of the
+         context (the slot is fixed by schema resolution), so the
+         empty linkage validates by arity alone. *)
+      Ok Cert_kind_is
+  | Ep_prim.Cert_cred_is, [] ->
+      (* Lane 88 r10 (twin 13): the certificate-credential walk takes
+         the expected governing key as a call-site operand (bound
+         through the bytes-operand walk, like the stake credential),
+         so the empty linkage validates by arity alone. *)
+      Ok Cert_cred_is
+  | Ep_prim.Voter_kind_is, [] ->
+      (* Lane 88 r10 (twin 13): the voter-kind walk projects only the
+         Voting ScriptInfo voter out of the context, so the empty
+         linkage validates by arity alone. *)
+      Ok Voter_kind_is
+  | Ep_prim.Voter_cred_is, [] ->
+      (* Lane 88 r10 (twin 13): the voter-credential walk takes the
+         expected governing key as a call-site operand, so the empty
+         linkage validates by arity alone. *)
+      Ok Voter_cred_is
+  | Ep_prim.Proposal_action_is, [] ->
+      (* Lane 88 r10 (twin 13): the governance-action walk projects
+         only the Proposing ScriptInfo procedure out of the context,
+         so the empty linkage validates by arity alone. *)
+      Ok Proposal_action_is
+  | Ep_prim.Proposal_deposit_at_least, [] ->
+      (* Lane 88 r10 (twin 13): the proposal-deposit walk takes the
+         minimum as a call-site integer literal, so the empty linkage
+         validates by arity alone. *)
+      Ok Proposal_deposit_at_least
   | Ep_prim.Threshold_count, [ (field, _) ] -> (
       match tx_field_index field with
       | None ->

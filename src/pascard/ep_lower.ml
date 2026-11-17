@@ -170,6 +170,24 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              joins the holder scan (the minimum is a compile-time
              literal or const). *)
           (ti, scan_operand datum party)
+      | Chk.E_cert_kind_is _ | Chk.E_voter_kind_is _
+      | Chk.E_proposal_action_is _ ->
+          (* The kind-match walks project only the ScriptInfo subject
+             itself from the context (the tag is a compile-time
+             literal), so no operand joins the holder scan. *)
+          (ti, datum)
+      | Chk.E_cert_cred_is { cred; _ } | Chk.E_voter_cred_is { cred; _ } ->
+          (* The governing-key walks project the ScriptInfo subject
+             itself from the context; only a datum-backed expected key
+             joins the holder scan (the checker refuses datum keys on
+             the governance route). *)
+          (ti, scan_operand datum cred)
+      | Chk.E_proposal_deposit_at_least _ ->
+          (* The deposit walk projects the Proposing ScriptInfo
+             procedure itself from the context (the minimum is a
+             compile-time literal), so no operand joins the holder
+             scan. *)
+          (ti, datum)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -799,6 +817,125 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     minimum"
                else fail)
             ~success:ok)
+    (* Lane 88 r10 (twin 13): the governance legs run the older
+       route's own boundary walks. A subject mismatch (wrong kind tag,
+       non-matching key, below-minimum deposit) runs [fail] (the B1
+       continuation); malformed shapes — a foreign-purpose ScriptInfo,
+       a bad subject shape — stay located rejects. *)
+    and with_cert_kind_is ~kind ~at ~ok ~fail ~top : C.term =
+      Gov_boundary.cert_of b ~context_var:c.ctx_var
+        ~reject:
+          (rej at
+             "pascard locked: the certificate is malformed (or the context \
+              is not a Certifying ScriptInfo)")
+        (fun cert_d ->
+          Gov_boundary.kind_match b ~scrut_d:cert_d ~kind
+            ~leg_false:
+              (if top then
+                 rej at
+                   "pascard locked: the certificate is not the required kind"
+               else fail)
+            ~success:ok)
+    and with_cert_cred_is ~cred ~at ~ok ~fail ~top : C.term =
+      with_bytes_operand ~operand:cred ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed governing key (want bytes)")
+        (fun cvar ->
+          Gov_boundary.cert_of b ~context_var:c.ctx_var
+            ~reject:
+              (rej at
+                 "pascard locked: the certificate is malformed (or the \
+                  context is not a Certifying ScriptInfo)")
+            (fun cert_d ->
+              Gov_boundary.subject_head_key b ~subject_d:cert_d
+                (fun head_d ->
+                  Gov_boundary.key_payload_match b ~head_d
+                    ~expected:(Value_predicates.B_var cvar)
+                    ~leg_false:
+                      (if top then
+                         rej at
+                           "pascard locked: the certificate's governing key \
+                            does not match"
+                       else fail)
+                    ~success:ok)))
+    and with_voter_kind_is ~kind ~at ~ok ~fail ~top : C.term =
+      Gov_boundary.voter_of b ~context_var:c.ctx_var
+        ~reject:
+          (rej at
+             "pascard locked: the voter is malformed (or the context is not \
+              a Voting ScriptInfo)")
+        (fun voter_d ->
+          Gov_boundary.kind_match b ~scrut_d:voter_d ~kind
+            ~leg_false:
+              (if top then
+                 rej at "pascard locked: the voter is not the required voter"
+               else fail)
+            ~success:ok)
+    and with_voter_cred_is ~cred ~at ~ok ~fail ~top : C.term =
+      with_bytes_operand ~operand:cred ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed governing key (want bytes)")
+        (fun cvar ->
+          Gov_boundary.voter_of b ~context_var:c.ctx_var
+            ~reject:
+              (rej at
+                 "pascard locked: the voter is malformed (or the context is \
+                  not a Voting ScriptInfo)")
+            (fun voter_d ->
+              Gov_boundary.subject_head_key b ~subject_d:voter_d
+                (fun head_d ->
+                  Gov_boundary.key_payload_match b ~head_d
+                    ~expected:(Value_predicates.B_var cvar)
+                    ~leg_false:
+                      (if top then
+                         rej at
+                           "pascard locked: the voter's credential does not \
+                            match"
+                       else fail)
+                    ~success:ok)))
+    and with_proposal_action_is ~kind ~at ~ok ~fail ~top : C.term =
+      Gov_boundary.proposal_procedure_of b ~context_var:c.ctx_var
+        ~reject:
+          (rej at
+             "pascard locked: the proposal is malformed (or the context is \
+              not a Proposing ScriptInfo)")
+        (fun proc_fields ->
+          Value_predicates.proj_field b ~fields:proc_fields ~index:2
+            (fun action_d ->
+              Gov_boundary.kind_match b ~scrut_d:action_d ~kind
+                ~leg_false:
+                  (if top then
+                     rej at
+                       "pascard locked: the proposal's governance action is \
+                        not the required action"
+                   else fail)
+                ~success:ok))
+    and with_proposal_deposit_at_least ~bound ~at ~ok ~fail ~top : C.term =
+      (* The deposit walk is inlined here (rather than shared with the
+         fenced route's [deposit_at_least_leg_term]) because the locked
+         span type differs from the older surface span; the walk is the
+         same CPS builder sequence, so verdicts match by
+         construction. *)
+      Gov_boundary.proposal_procedure_of b ~context_var:c.ctx_var
+        ~reject:
+          (rej at
+             "pascard locked: the proposal is malformed (or the context is \
+              not a Proposing ScriptInfo)")
+        (fun proc_fields ->
+          Value_predicates.proj_field b ~fields:proc_fields ~index:0
+            (fun deposit_d ->
+              Value_predicates.un_int b ~d:deposit_d (fun deposit ->
+                  Value_predicates.at_least b
+                    ~bound:(Value_predicates.I_lit bound) ~have:deposit
+                    (fun okk ->
+                      C.TIf
+                        ( Value_predicates.v b okk,
+                          ok,
+                          (if top then
+                             rej at
+                               "pascard locked: the proposal deposit is below \
+                                the required minimum"
+                           else fail) )))))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1314,6 +1451,42 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           share_fail ~fail ~top (fun fail' ->
               with_output_pays_lovelace ~party ~bound ~at ~ok
                 ~fail:fail' ~top)
+      | Chk.E_cert_kind_is { kind; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the certificate-kind leg
+             honors the connective continuations: a tag mismatch runs
+             [fail]; malformed shapes stay located rejects. The walk is
+             the older route's own boundary walk (same CPS builders),
+             so verdicts match by construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_cert_kind_is ~kind ~at ~ok ~fail:fail' ~top)
+      | Chk.E_cert_cred_is { cred; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the certificate-credential leg
+             honors the same continuations as the kind leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_cert_cred_is ~cred ~at ~ok ~fail:fail' ~top)
+      | Chk.E_voter_kind_is { kind; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the voter-kind leg honors the
+             connective continuations like the certificate-kind leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_voter_kind_is ~kind ~at ~ok ~fail:fail' ~top)
+      | Chk.E_voter_cred_is { cred; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the voter-credential leg honors
+             the same continuations as the certificate-credential
+             leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_voter_cred_is ~cred ~at ~ok ~fail:fail' ~top)
+      | Chk.E_proposal_action_is { kind; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the governance-action leg honors
+             the connective continuations like the kind legs. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_proposal_action_is ~kind ~at ~ok ~fail:fail' ~top)
+      | Chk.E_proposal_deposit_at_least { bound; at; _ } ->
+          (* Lane 88 r10 (twin 13, B1): the proposal-deposit leg honors
+             the connective continuations: a below-minimum deposit runs
+             [fail]; malformed shapes stay located rejects. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_proposal_deposit_at_least ~bound ~at ~ok ~fail:fail'
+                ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

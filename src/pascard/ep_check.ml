@@ -180,6 +180,12 @@ type bool_expr =
       outputs_field_name : string;
       at : span;
     }
+  | E_cert_kind_is of { kind : int; at : span }
+  | E_cert_cred_is of { cred : operand; at : span }
+  | E_voter_kind_is of { kind : int; at : span }
+  | E_voter_cred_is of { cred : operand; at : span }
+  | E_proposal_action_is of { kind : int; at : span }
+  | E_proposal_deposit_at_least of { bound : Z.t; at : span }
   | E_authority of {
       txid : string;
       index : int;
@@ -885,6 +891,81 @@ let check_lovelace_bound scope name a =
                "'%s' needs a finite non-negative integer lovelace minimum%s"
                name (operand_why operand)))
 
+(* Lane 88 r10 (twin 13): the expected governing key is a key slot
+   like the stake credential — a quoted literal is refused (B2); a
+   datum field is not available under governance ScriptInfo shapes
+   (the older route's E025 operand posture), so it refuses like the
+   rewarding route's datum refusal. *)
+let check_gov_cred scope name ~at a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_bytes_lit _ -> refuse_bare_string_key name at
+      | O_datum _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a PaymentKeyHash const, parameter, or whole \
+                governing key (a datum field is not available under \
+                governance ScriptInfo shapes)%s"
+               name (operand_why operand))
+      | _ ->
+          if not (operand_is_bytes operand) then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf "'%s' needs a payment-key-hash operand%s" name
+                 (operand_why operand))
+          else Ok operand)
+
+(* Lane 88 r10 (twin 13): the governance kind tag is an integer
+   literal naming a ledger constructor tag (the older route's kind
+   names resolve to these tags at check time — the twin pins the tag
+   directly). Unknown tags refuse with the sanctioned spellings, like
+   the older E005 unknown-kind refusal. *)
+let check_gov_kind scope name ~table a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n when Z.fits_int n ->
+          let tag = Z.to_int n in
+          if List.exists (fun (_, t) -> t = tag) table then Ok tag
+          else
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf "'%s' needs a known constructor tag (%s)%s" name
+                 (String.concat ", "
+                    (List.map
+                       (fun (spelling, t) -> Printf.sprintf "%s=%d" spelling t)
+                       table))
+                 (operand_why operand))
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf "'%s' needs an integer-literal constructor tag%s"
+               name (operand_why operand)))
+
+(* Lane 88 r10 (twin 13): the proposal-deposit minimum is a finite
+   non-negative integer literal (the older proposing route admits
+   literals only — no datum, no arithmetic, no const — so the twin
+   mirrors it exactly, like the withdrawal minimum). *)
+let check_gov_deposit scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n ->
+          if (not (Z.fits_int n)) || Z.compare n Z.zero < 0 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a finite non-negative integer proposal-deposit \
+                  minimum%s"
+                 name (operand_why operand))
+          else Ok n
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a finite non-negative integer proposal-deposit \
+                minimum%s"
+               name (operand_why operand)))
+
 (* Lane 88 r10 (twin 11): the fence bound is a finite integer literal
    (the older fence route admits literals and datum fields; datum and
    arithmetic bounds stay a twin gap, like the mint-twin bound gaps —
@@ -993,6 +1074,18 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "ends-at-or-before leg takes 2 operands"
                       | Ep_schema.Output_pays_lovelace_at_least _ ->
                           failwith "pays lovelace leg takes 3 operands"
+                      | Ep_schema.Cert_kind_is ->
+                          failwith "certificate-kind leg takes 2 operands"
+                      | Ep_schema.Cert_cred_is ->
+                          failwith "certificate-credential leg takes 2 operands"
+                      | Ep_schema.Voter_kind_is ->
+                          failwith "voter-kind leg takes 2 operands"
+                      | Ep_schema.Voter_cred_is ->
+                          failwith "voter-credential leg takes 2 operands"
+                      | Ep_schema.Proposal_action_is ->
+                          failwith "proposal-action leg takes 2 operands"
+                      | Ep_schema.Proposal_deposit_at_least ->
+                          failwith "proposal-deposit leg takes 2 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -1075,6 +1168,21 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "ends-at-or-before leg takes 2 operands"
                             | Ep_schema.Output_pays_lovelace_at_least _ ->
                                 failwith "pays lovelace leg takes 3 operands"
+                            | Ep_schema.Cert_kind_is ->
+                                failwith "certificate-kind leg takes 2 operands"
+                            | Ep_schema.Cert_cred_is ->
+                                failwith
+                                  "certificate-credential leg takes 2 operands"
+                            | Ep_schema.Voter_kind_is ->
+                                failwith "voter-kind leg takes 2 operands"
+                            | Ep_schema.Voter_cred_is ->
+                                failwith
+                                  "voter-credential leg takes 2 operands"
+                            | Ep_schema.Proposal_action_is ->
+                                failwith "proposal-action leg takes 2 operands"
+                            | Ep_schema.Proposal_deposit_at_least ->
+                                failwith
+                                  "proposal-deposit leg takes 2 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1584,6 +1692,148 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                              outputs_field_name;
                                              at;
                                            })))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Cert_kind_is -> (
+            (* Lane 88 r10 (twin 13): the certificate-kind leg reads
+               the transaction and an integer-literal constructor tag
+               (the older route's kind names resolve to these tags at
+               check time). *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match
+                          check_gov_kind scope name.text
+                            ~table:Gov_boundary.cert_kinds a1
+                        with
+                        | Error _ as e -> e
+                        | Ok kind -> Ok (E_cert_kind_is { kind; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Cert_cred_is -> (
+            (* Lane 88 r10 (twin 13): the certificate-credential leg
+               reads the transaction and the expected governing key as
+               key bytes (B2 + datum laws like the stake credential). *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_gov_cred scope name.text ~at a1 with
+                        | Error _ as e -> e
+                        | Ok cred -> Ok (E_cert_cred_is { cred; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Voter_kind_is -> (
+            (* Lane 88 r10 (twin 13): the voter-kind leg reads the
+               transaction and an integer-literal constructor tag. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match
+                          check_gov_kind scope name.text
+                            ~table:Gov_boundary.voter_kinds a1
+                        with
+                        | Error _ as e -> e
+                        | Ok kind -> Ok (E_voter_kind_is { kind; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Voter_cred_is -> (
+            (* Lane 88 r10 (twin 13): the voter-credential leg reads
+               the transaction and the expected governing key as key
+               bytes. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_gov_cred scope name.text ~at a1 with
+                        | Error _ as e -> e
+                        | Ok cred -> Ok (E_voter_cred_is { cred; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Proposal_action_is -> (
+            (* Lane 88 r10 (twin 13): the governance-action leg reads
+               the transaction and an integer-literal constructor tag. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match
+                          check_gov_kind scope name.text
+                            ~table:Gov_boundary.action_kinds a1
+                        with
+                        | Error _ as e -> e
+                        | Ok kind -> Ok (E_proposal_action_is { kind; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Proposal_deposit_at_least -> (
+            (* Lane 88 r10 (twin 13): the proposal-deposit leg reads
+               the transaction and a finite non-negative integer-literal
+               minimum (the older proposing route admits literals
+               only). *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_gov_deposit scope name.text a1 with
+                        | Error _ as e -> e
+                        | Ok bound ->
+                            Ok (E_proposal_deposit_at_least { bound; at })))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
