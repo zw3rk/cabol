@@ -253,6 +253,14 @@ let rec lam_nest (params : C.var list) (body : C.term) : C.term =
     every branch below takes the pre-existing term in that case. *)
 let active_policy = ref Cabol_common.Check_policy.all_on
 
+(** Lane 90 r10 ITEM 2: [exact_small_count] fires only inside a user
+    [require] condition — never in adapter-generated checks (the narrow
+    ruling-18 requires) or dispatch arity tests. The ON artifacts'
+    Aiken parity pin (FC00) and the adapter bytes stay untouched;
+    fusing is size work for user-written checks. Set by the [CRequire]
+    arm of [emit_stmts]; every other emission path leaves it false. *)
+let in_user_require = ref false
+
 let with_policy policy f =
   let saved = !active_policy in
   active_policy := policy;
@@ -3168,6 +3176,36 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
       | IEq, LInt one, LCount subject when Z.equal one Z.one -> Some subject
       | _ -> None
   in
+  (* Lane 90 r10 ITEM 2 (exact small-count): [n = count l] for 2 <= n <=
+     8 needs no fixpoint walk: probe the spine directly — a null-guarded
+     tail per level, then a final null. Each tail runs only on a proven
+     non-empty list, so a short list reads FALSE exactly where the length
+     walk returns a smaller count; a non-list faults in the shared list
+     normalization first, as with the walk. Fires only where the D2 bit
+     is set (O3/default), mirroring the singleton: -O1 keeps the walk,
+     byte-stable. Fires only inside a user [require] ([in_user_require]):
+     adapter checks and dispatch arities keep the walk (Aiken parity). *)
+  let exact_small_count =
+    if not (fuse_singleton_count ()) then None
+    else if not !in_user_require then None
+    else
+      let small = function
+        | LInt n when Z.fits_int n ->
+            let i = Z.to_int n in
+            if 2 <= i && i <= 8 then Some i else None
+        | _ -> None
+      in
+      match op, left, right with
+      | IEq, LCount subject, n -> (
+          match small n with
+          | Some i -> Some (subject, i)
+          | None -> None)
+      | IEq, n, LCount subject -> (
+          match small n with
+          | Some i -> Some (subject, i)
+          | None -> None)
+      | _ -> None
+  in
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
@@ -3211,10 +3249,38 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
                                  C.TContApp
                                    (k_join, [ C.TValue (C.VBool false) ])
                                )))))))
-      | None ->
-          emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-              emit_as_int ~path ~env ~txinfo ~own_policy right
-                ~k:(fun rv -> int_cmp_k op lv rv ~k)))
+      | None -> (
+          match exact_small_count with
+          | Some (subject, n) ->
+              (* The null-guarded spine probe through one join: short
+                 lists read FALSE at the first empty level (or past it),
+                 exactly-n reads TRUE at the final null. *)
+              emit_as_list ~path ~env ~txinfo ~own_policy subject
+                ~k:(fun lst ->
+                  let result = H.fresh_var "lk_exact_result" in
+                  let k_join = H.fresh_cont "lk_exact_join" in
+                  let rec probe i cur =
+                    let is_empty = H.fresh_var "lk_exact_empty" in
+                    H.bind_primop C.PNullList [ C.TVar cur ] is_empty
+                      (C.TIf
+                         ( C.TVar is_empty,
+                           C.TContApp
+                             (k_join, [ C.TValue (C.VBool (i = n)) ]),
+                           (if i = n then
+                              C.TContApp
+                                (k_join, [ C.TValue (C.VBool false) ])
+                            else
+                              let tail = H.fresh_var "lk_exact_tail" in
+                              H.bind_primop C.PTailList [ C.TVar cur ]
+                                tail
+                                (probe (i + 1) tail))))
+                  in
+                  C.TLetCont (k_join, [ result ], k result, probe 0 lst))
+          | None ->
+              emit_as_int ~path ~env ~txinfo ~own_policy left
+                ~k:(fun lv ->
+                  emit_as_int ~path ~env ~txinfo ~own_policy right
+                    ~k:(fun rv -> int_cmp_k op lv rv ~k))))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
@@ -3828,7 +3894,13 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
           | User_require ->
               if span_in_source source_lines span then span else anchor_span
         in
+        (* The user-require flag for [exact_small_count]: adapter checks
+           and dispatch tests emit with it clear. Saved/restored around
+           the condition (statement emission is flat, so no nesting). *)
+        let was_user = !in_user_require in
+        in_user_require := (origin = User_require);
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
+            in_user_require := was_user;
             located ~path map_span
               (C.TIf (C.TVar b,
                  emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo
