@@ -2345,17 +2345,8 @@ let test_twin15b_other_legs _ =
           "twin15b-leg %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
           label)
   in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
-  in
-  let mints_old op =
-    Printf.sprintf "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, %s);\n" op
-  in
   let mints_new op =
     Printf.sprintf "MintsAssetAtLeast(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
-  in
-  let exact_old op =
-    Printf.sprintf "  require Context.Tx.MintsAssetExactly(policyA, tokenA, %s);\n" op
   in
   let exact_new op =
     Printf.sprintf "MintsAssetExactly(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
@@ -2385,6 +2376,83 @@ let test_twin15b_other_legs _ =
     Printf.sprintf
       "AssetPaidToAtLeast(ctx.TxInfo, party, sym, \"%s\", %s)"
       tokenA_hex op
+  in
+  (* The explicit-key mint legs stay purpose-free under ADDENDUM 6(3)
+     (their walks read explicit mint entries on any ScriptInfo, and the
+     older value route hard-gates Spending, so a Minting cast would make
+     old/twin agreement impossible). The datum rows below keep old/twin
+     agreement; the tag rows that follow are twin-only (no older mirror
+     exists for tag-indexed value bounds) and pin Div/Mul on the mint
+     walks with figures only. *)
+  let twin15b_new_mint_req req_text =
+    Printf.sprintf
+      {|program ArithMintTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(%s);
+  accept
+end.|}
+      policyA_hex req_text
+  in
+  let with_redeemer_tag tag ctx =
+    match ctx with
+    | U.Constr (t, [ txinfo; _; script_info ]) ->
+        U.Constr (t, [ txinfo; U.Constr (Z.of_int tag, []); script_info ])
+    | _ -> assert_failure "vp15b: ScriptContext not Constr"
+  in
+  let spending_tag_ctx entries tag =
+    with_redeemer_tag tag
+      (Fix.to_script_context_data ~mint:(mint_value policyA entries)
+         (Fix.c01_accept_fixture ()))
+  in
+  let run_tag_leg ~label ~opt ~new_req rows =
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_mint_req new_req)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_mint_req new_req)
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (match
+       Twin4_Env.cost_with_data
+         ~data:
+           (Printf.sprintf "(con data (%s))"
+              (twin4_render_data (spending_tag_ctx [ (tokenA, 4) ] 2)))
+         off_arts.Arts.uplc_text
+     with
+    | Twin4_Env.Measured_cost { cpu; memory } ->
+        Printf.printf "twin15b-minttag %s figure: %d/%d\n%!" label cpu memory
+    | Twin4_Env.Uncosted reason ->
+        assert_failure (label ^ ": uncosted: " ^ reason))
+  in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  let mints_old op =
+    Printf.sprintf "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, %s);\n" op
+  in
+  let exact_old op =
+    Printf.sprintf "  require Context.Tx.MintsAssetExactly(policyA, tokenA, %s);\n" op
   in
   let run_all ~tag ~opt =
     let x = 2 in
@@ -2420,6 +2488,38 @@ let test_twin15b_other_legs _ =
           `Reject,
           set_datum_int x
             (ctx_with_mint (mint_value policyA [ (tokenA, bound + 1) ])) );
+      ];
+    run_tag_leg ~label:(tag ^ "-mints-mul") ~opt
+      ~new_req:(mints_new "Mul(ctx.Redeemer.Tag, 2)")
+      [
+        ("mints-tag2-accept", `Accept, spending_tag_ctx [ (tokenA, 4) ] 2);
+        ("mints-tag2-reject", `Reject, spending_tag_ctx [ (tokenA, 3) ] 2);
+        ("mints-tag1-accept", `Accept, spending_tag_ctx [ (tokenA, 2) ] 1);
+        ("mints-tag0-trivial", `Accept, spending_tag_ctx [ (tokenA, 5) ] 0);
+      ];
+    run_tag_leg ~label:(tag ^ "-mints-div") ~opt
+      ~new_req:(mints_new "Div(8, ctx.Redeemer.Tag)")
+      [
+        ("mints-div1-accept", `Accept, spending_tag_ctx [ (tokenA, 8) ] 1);
+        ("mints-div1-reject", `Reject, spending_tag_ctx [ (tokenA, 7) ] 1);
+        ("mints-div2-accept", `Accept, spending_tag_ctx [ (tokenA, 4) ] 2);
+        ("mints-div0-reject", `Reject, spending_tag_ctx [ (tokenA, 8) ] 0);
+      ];
+    run_tag_leg ~label:(tag ^ "-exact-mul") ~opt
+      ~new_req:(exact_new "Mul(ctx.Redeemer.Tag, 2)")
+      [
+        ("exact-tag2-accept", `Accept, spending_tag_ctx [ (tokenA, 4) ] 2);
+        ("exact-tag2-reject", `Reject, spending_tag_ctx [ (tokenA, 5) ] 2);
+        ("exact-tag1-accept", `Accept, spending_tag_ctx [ (tokenA, 2) ] 1);
+        ("exact-tag0-reject", `Reject, spending_tag_ctx [ (tokenA, 5) ] 0);
+      ];
+    run_tag_leg ~label:(tag ^ "-exact-div") ~opt
+      ~new_req:(exact_new "Div(8, ctx.Redeemer.Tag)")
+      [
+        ("exact-div1-accept", `Accept, spending_tag_ctx [ (tokenA, 8) ] 1);
+        ("exact-div1-reject", `Reject, spending_tag_ctx [ (tokenA, 7) ] 1);
+        ("exact-div2-accept", `Accept, spending_tag_ctx [ (tokenA, 4) ] 2);
+        ("exact-div0-reject", `Reject, spending_tag_ctx [ (tokenA, 8) ] 0);
       ];
     run_leg ~label:(tag ^ "-spends") ~opt
       ~old_req:(spends_old "Datum.minimum * 2")

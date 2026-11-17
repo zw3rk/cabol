@@ -3146,10 +3146,12 @@ and check_with_params prog units schema infile consts
 and leg_purpose_at : bool_expr -> (Ep_units.purpose * string * span) option
     = function
   | E_mints_one { at; _ } -> Some (Ep_units.Minting, "MintsExactlyOne", at)
-  | E_mints_asset_at_least { at; _ } ->
-      Some (Ep_units.Minting, "MintsAssetAtLeast", at)
-  | E_mints_asset_exactly { at; _ } ->
-      Some (Ep_units.Minting, "MintsAssetExactly", at)
+  (* NOTE (ADDENDUM 6(3) scope): the explicit-key mint legs
+     (MintsAssetAtLeast/MintsAssetExactly) stay purpose-free. Their
+     walks read explicit mint entries on any ScriptInfo, and the older
+     value route hard-gates Spending — so a Minting cast would make
+     old/twin verdict agreement impossible (no fixture accepts on
+     both sides). The decision's named whole-mint legs stay bound. *)
   | E_authority { at; _ } -> Some (Ep_units.Minting, "AuthoritySpent", at)
   | E_withdraws_from { at; _ } -> Some (Ep_units.Rewarding, "WithdrawsFrom", at)
   | E_withdraws_at_least { at; _ } ->
@@ -3166,7 +3168,8 @@ and leg_purpose_at : bool_expr -> (Ep_units.purpose * string * span) option
   | E_own_hash { at; _ } -> Some (Ep_units.Spending, "OwnHashIs", at)
   | E_threshold_count { at; _ } ->
       Some (Ep_units.Spending, "CountUniqueAtLeast", at)
-  | E_signed_by _ | E_starts_after _ | E_paid _ | E_spends_asset_at_least _
+  | E_signed_by _ | E_starts_after _ | E_paid _ | E_mints_asset_at_least _
+  | E_mints_asset_exactly _ | E_spends_asset_at_least _
   | E_output_pays_asset _ | E_asset_paid _ | E_ends_before _
   | E_ends_at_or_before _ | E_output_pays_lovelace _ | E_sha _ | E_sha256_of _
   | E_and _ | E_or _ | E_not _ | E_cmp _ ->

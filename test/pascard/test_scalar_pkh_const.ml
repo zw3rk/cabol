@@ -1686,6 +1686,7 @@ begin
 end.|}
     thr_k1_hex thr_k2_hex thr_k3_hex
 
+(** ADDENDUM 6(3): the threshold leg requires the Spending purpose cast. *)
 let locked_threshold_source =
   Printf.sprintf
     {|program Threshold2of3;
@@ -1696,7 +1697,11 @@ const
   a: PaymentKeyHash = PaymentKeyHash('%s');
   b: PaymentKeyHash = PaymentKeyHash('%s');
   c: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(CountUniqueAtLeast(ctx.TxInfo, 8, 2, a, b, c));
   accept
 end.|}

@@ -2382,6 +2382,201 @@ let test_datum_shortcut_without_unique_record_refused _ =
   assert_equal ~msg:"compile refuses without a declared record" None
     out.Cabol_backend.Compile.artifacts
 
+(* —— ADDENDUM 6(3): purpose-cast refusal —— *)
+(* A program that uses a purpose-specific leg without casting its
+   purpose is a located compile error naming the needed cast — never
+   a silent runtime leg-false. One cell per purpose-bound leg, plus
+   the wrong-cast and connective cases and compiling controls. *)
+let assert_needs_cast ~label ~line ~cast src =
+  let out = compile src in
+  assert_bool
+    (label ^ ": must report an error")
+    (Diag.has_error out.Cabol_backend.Compile.diagnostics);
+  let matches =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-EP-E008")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ ": must carry [PASC-EP-E008]; got ["
+    ^ String.concat "; "
+        (List.map
+           (fun (d : Diag.t) -> d.Diag.code)
+           out.Cabol_backend.Compile.diagnostics)
+    ^ "]")
+    (matches <> []);
+  assert_bool
+    (label ^ ": must name " ^ cast)
+    (List.exists
+       (fun (d : Diag.t) -> contains_substring d.Diag.message cast)
+       matches);
+  assert_bool
+    (label ^ ": must locate the leg at line " ^ string_of_int line)
+    (List.exists
+       (fun (d : Diag.t) ->
+         match d.Diag.primary with
+         | Some primary -> primary.Diag.line_start = line
+         | None -> false)
+       matches)
+
+let test_purpose_cast_refusal _ =
+  let key = frozen_ben_hex in
+  let key2 = frozen_alice_hex in
+  let key3 = frozen_carol_hex in
+  let txid = txid_a_hex in
+  let flat leg =
+    Printf.sprintf
+      {|program NoCast63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(%s);
+  accept
+end.|}
+      leg
+  in
+  let keyed leg =
+    Printf.sprintf
+      {|program NoCast63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  k: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(%s);
+  accept
+end.|}
+      key leg
+  in
+  let keyed3 leg =
+    Printf.sprintf
+      {|program NoCast63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  a: PaymentKeyHash = PaymentKeyHash('%s');
+  b: PaymentKeyHash = PaymentKeyHash('%s');
+  c: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(%s);
+  accept
+end.|}
+      key key2 key3 leg
+  in
+  let mint = "as PlutusV3.MintingScript"
+  and reward = "as PlutusV3.RewardingScript"
+  and cert = "as PlutusV3.CertifyingScript"
+  and vote = "as PlutusV3.VotingScript"
+  and prop = "as PlutusV3.ProposingScript"
+  and spend = "as PlutusV3.SpendingScript" in
+  List.iter
+    (fun (label, line, cast, src) -> assert_needs_cast ~label ~line ~cast src)
+    [
+      ("mints-one", 6, mint, flat "MintsExactlyOne(ctx.TxInfo)");
+      (* NOTE: the explicit-key mint legs (MintsAssetAtLeast/
+         MintsAssetExactly) stay purpose-free under ADDENDUM 6(3):
+         their walks read explicit mint entries on any ScriptInfo,
+         and the older value route hard-gates Spending, so a Minting
+         cast would make old/twin verdict agreement impossible. *)
+      ( "authority",
+        6,
+        mint,
+        flat
+          (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" txid) );
+      ( "withdraws-from",
+        8,
+        reward,
+        keyed "WithdrawsFrom(ctx.TxInfo, k)" );
+      ( "withdraws-at-least",
+        8,
+        reward,
+        keyed "WithdrawsAtLeast(ctx.TxInfo, k, 1)" );
+      ( "reward-cred",
+        8,
+        reward,
+        keyed "RewardCredIs(ctx.ScriptInfo, k)" );
+      ("cert-kind", 6, cert, flat "CertKindIs(ctx.TxInfo, 2)");
+      ("cert-cred", 8, cert, keyed "CertCredIs(ctx.TxInfo, k)");
+      ("voter-kind", 6, vote, flat "VoterKindIs(ctx.TxInfo, 0)");
+      ("voter-cred", 8, vote, keyed "VoterCredIs(ctx.TxInfo, k)");
+      ("proposal-action", 6, prop, flat "ProposalActionIs(ctx.TxInfo, 2)");
+      ( "proposal-deposit",
+        6,
+        prop,
+        flat "ProposalDepositAtLeast(ctx.TxInfo, 1000)" );
+      ("own-hash", 8, spend, keyed "OwnHashIs(ctx.TxInfo, k)");
+      ( "threshold",
+        10,
+        spend,
+        keyed3 "CountUniqueAtLeast(ctx.TxInfo, 8, 2, a, b, c)" );
+    ];
+  (* A wrong-purpose cast refuses naming the needed cast. *)
+  assert_needs_cast ~label:"wrong-cast" ~line:10 ~cast:mint
+    {|program WrongCast63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|};
+  (* Legs under connectives refuse the same way. *)
+  assert_needs_cast ~label:"under-or" ~line:6 ~cast:mint
+    (flat
+       "MintsExactlyOne(ctx.TxInfo) or MintsExactlyOne(ctx.TxInfo)");
+  assert_needs_cast ~label:"under-not" ~line:6 ~cast:mint
+    (flat "not MintsExactlyOne(ctx.TxInfo)");
+  (* Controls: the matching cast compiles. *)
+  (match
+     (compile
+        {|program CastMint63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  MintScript: PlutusV3.MintingScript;
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|})
+       .Cabol_backend.Compile.artifacts
+   with
+  | Some _ -> ()
+  | None -> assert_failure "cast mint control: must compile");
+  (match
+     (compile
+        (Printf.sprintf
+           {|program CastSpend63;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  a: PaymentKeyHash = PaymentKeyHash('%s');
+  b: PaymentKeyHash = PaymentKeyHash('%s');
+  c: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(CountUniqueAtLeast(ctx.TxInfo, 8, 2, a, b, c));
+  accept
+end.|}
+           key key2 key3))
+       .Cabol_backend.Compile.artifacts
+   with
+  | Some _ -> ()
+  | None -> assert_failure "cast threshold control: must compile")
+
 let suite =
   "pascard-purpose-leg-truth"
   >::: [
@@ -2396,6 +2591,7 @@ let suite =
          "two sha256 legs conjunction at -O1 (twin)"
          >:: test_two_sha256_conjunction_o1;
          "two authority legs conjunction" >:: test_two_authority_conjunction;
+         "ADDENDUM 6(3) purpose-cast refusal" >:: test_purpose_cast_refusal;
          "mixed signer/validity/paid preserve all"
          >:: test_mixed_legs_preserve_all;
          "fixed Signer + Validity_datum deadline composition"

@@ -627,6 +627,7 @@ let twin9_old_datum_source =
 let twin9_old_const_source =
   shell1_const "  require Context.OwnHashIs(expected);\n"
 
+(** ADDENDUM 6(3): the own-hash leg requires the Spending purpose cast. *)
 let twin9_new_const_source =
   Printf.sprintf
     {|program OwnTwin;
@@ -635,7 +636,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   cred: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(OwnHashIs(ctx.TxInfo, cred));
   accept
 end.|}
