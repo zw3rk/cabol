@@ -1324,11 +1324,31 @@ and append_tracked count ?(force_gate = false) ?(push = false)
          unwind with stale binders; absorbing drops that dead copy.
          Halts and errors are classified before this (kept), and
          calls return, so they still receive [after]. *)
+      (* Lane 86 r11 (review r9 B1): a statement such as ADD lowers
+         to a [TLetCont] whose argument is the primitive application to
+         that very continuation ([+(K, 1) -> add_k] with [add_k]'s body
+         holding the EXIT PERFORM CYCLE jump). The primapp unconditionally
+         invokes its continuation, so the whole binding completes exactly
+         where the continuation body completes — following only the
+         argument misses the jump and the transfer-tailed branch is
+         wrapped with a stale-binder rest. *)
+      let rec arg_invokes_cont t k =
+        match strip_located_term t with
+        | TPrimApp (_, _, k') | TContApp (k', _) -> k' = k
+        | TApp (f, _) -> (
+            match strip_located_term f with TVar v -> v = k | _ -> false)
+        | TLet (_, _, body) -> arg_invokes_cont body k
+        | TLetCont (_, _, _, arg) -> arg_invokes_cont arg k
+        | TIf (_, th, el) -> arg_invokes_cont th k && arg_invokes_cont el k
+        | _ -> false
+      in
       let rec ends_in_jump t =
         match strip_located_term t with
         | TContApp _ -> true
         | TLet (_, _, body) -> ends_in_jump body
-        | TLetCont (_, _, _, arg) -> ends_in_jump arg
+        | TLetCont (k, _, cont_body, arg) ->
+            ends_in_jump arg
+            || (arg_invokes_cont arg k && ends_in_jump cont_body)
         | TIf (_, th, el) -> ends_in_jump th && ends_in_jump el
         | _ -> false
       in
@@ -4910,16 +4930,18 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     (* Lane 86 r9 (review r8 B1): no capturing outer
-                        loop, so no consumer exists for the bare arm
-                        flag: emitting it as the exit drops the arm
-                        values and the enclosing loop recurs with
-                        stale accumulators (spin / lost writes). Keep
-                        the default exit — the enclosing splice
-                        threads the outer continuation through it
-                        exactly like the take-last shape — and only
-                        re-export the record for a higher loop. *)
-                     ignore (lane86_reexport ctx r)))
+                     (* Lane 86 r11 (review r9 B3): the inner exit keeps
+                        the default, so no take tuple or body-end pack
+                        carries the arm flag's value outward — but the
+                        re-exported record still names the flag, and a
+                        capturing outer TEST AFTER reads it out of
+                        scope (unlocated BE-CPS-WF on a lane86arm flag). Keep
+                        the default exit and do NOT re-export: there
+                        is no take information to propagate. The r8 B1
+                        spin cells keep their fix via the
+                        non-capturing arm below and the tuple/body-end
+                        arms above, which still re-export. *)
+                     ()))
        else (
          (* Lane 86 r9 (review r8 B1): see above — the bare flag has
             no consumer without a capturing outer loop. *)
@@ -5362,6 +5384,25 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      when test_after && cps_rest = None && own_exits = [] && own_cycles = []
           && not complex_here
      ->
+       (* Lane 86 r11 (review r9 B3): a deep record's arm flag is bound
+          only inside the take's own loop arms. Selecting on it bare
+          here reads an unbound name (unlocated BE-CPS-WF): a
+          non-sink-pushing middle loop (PERFORM TIMES) undercounts
+          [arm_nesting], so the re-export guard above does not refuse.
+          Refuse located instead. Agreed splits never read the flag
+          (see [lane86_select_rest]) and tuple packs rebind through
+          the export, so only a bare real split refuses. *)
+       let deep =
+         not (List.exists (fun s -> s == r.arm_stmt) body)
+       in
+       if deep && esc_opt = None && r.arm_exports = [] && r.arm_flag <> ""
+          && r.arm_ovf_end != r.arm_fit_end
+          && r.arm_ovf_end <> r.arm_fit_end
+       then
+         Error.raise_located !Utils.current_stmt_loc
+           "error: [CBL-86] cannot lower a SIZE ERROR take nested \
+            inside two loops (three-deep propagation of overflow/fit \
+            states is not yet implemented)";
        let flag =
          match esc_opt with Some esc -> esc | None -> r.arm_flag
        in
@@ -5426,16 +5467,18 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     (* Lane 86 r9 (review r8 B1): no capturing outer
-                        loop, so no consumer exists for the bare arm
-                        flag: emitting it as the exit drops the arm
-                        values and the enclosing loop recurs with
-                        stale accumulators (spin / lost writes). Keep
-                        the default exit — the enclosing splice
-                        threads the outer continuation through it
-                        exactly like the take-last shape — and only
-                        re-export the record for a higher loop. *)
-                     ignore (lane86_reexport ctx r)))
+                     (* Lane 86 r11 (review r9 B3): the inner exit keeps
+                        the default, so no take tuple or body-end pack
+                        carries the arm flag's value outward — but the
+                        re-exported record still names the flag, and a
+                        capturing outer TEST AFTER reads it out of
+                        scope (unlocated BE-CPS-WF on a lane86arm flag). Keep
+                        the default exit and do NOT re-export: there
+                        is no take information to propagate. The r8 B1
+                        spin cells keep their fix via the
+                        non-capturing arm below and the tuple/body-end
+                        arms above, which still re-export. *)
+                     ()))
        else (
          (* Lane 86 r9 (review r8 B1): see above — the bare flag has
             no consumer without a capturing outer loop. *)
@@ -8172,6 +8215,17 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
         | None -> false)
     | TLocated (_, t) -> hole_used t
     | TLet (_, _, body) -> hole_used body
+    | TLetCont (_, _, c, a) ->
+        (* Lane 86 r11 (review r9 B2): the hole threads through both
+           the continuation body and the argument ([res_tail]
+           propagates it to both), so either side embedding it means
+           the sibling below must be dropped. Without this a paste
+           whose transfer sits in a primitive continuation (an ADD
+           chain ending in a paragraph marker) keeps a stale copy of
+           the caller rest after the threaded one (c7 at b0 gave 0
+           for 22). *)
+        hole_used c || hole_used a
+    | TApp (f, args) -> hole_used f || List.exists hole_used args
     | TIf (_, th, el) -> hole_used th && hole_used el
     | THalt _ | TError _ -> true
     | _ -> false
@@ -8203,6 +8257,191 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
   let params_suppliable bound (spec : func_spec) =
     List.for_all (suppliable bound) spec.params
   in
+  (* Lane 86 r11 (review r9 B2): the nested performed paragraphs of
+     the pasted paragraph [f] (markers in its splice body naming a
+     known shared function) that need a name no caller binding or
+     declaration reaches: the first such (paragraph, name) pair, or
+     [None]. A shared-route paste of [f] would compile such a use
+     from a binder the shared callee cannot see (an undeclared loop
+     counter read across the paragraph boundary); the caller must
+     refuse located [CBL-84] instead. *)
+  (* Lane 86 r11: paragraph markers occurring in [t] (walk order). *)
+  let rec splice_markers acc t =
+    match strip_located_term t with
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some n -> n :: acc
+        | None -> acc)
+    | TLet (_, e, body) -> splice_markers (splice_markers acc e) body
+    | TLetCont (_, _, c, a) -> splice_markers (splice_markers acc c) a
+    | TIf (c, th, el) -> splice_markers (splice_markers (splice_markers acc c) th) el
+    | TApp (f_, args) ->
+        List.fold_left splice_markers (splice_markers acc f_) args
+    | TContApp (_, args) | TPrimApp (_, args, _) ->
+        List.fold_left splice_markers acc args
+    | _ -> acc
+  in
+  let nested_unreached_callee bound f =
+    let is_supplied v =
+      suppliable bound v
+      || VarSet.exists (fun u -> Transform_expr.same_ident u v) bound
+    in
+    let is_declared v =
+      Transform_expr.find_data_desc ctx v <> None
+      || List.exists
+           (fun u -> Transform_expr.same_ident u v)
+           (linkage_declared_names ctx)
+      || List.exists
+           (fun u -> Transform_expr.same_ident u v)
+           (condition_spellings ctx)
+      || List.exists
+           (fun (r, _) -> Transform_expr.same_ident r v)
+           ctx.Transform_context.redefines
+    in
+    let rec scan = function
+      | [] -> None
+      | n :: rest -> (
+          match find n with
+          | None -> scan rest
+          | Some g -> (
+              match
+                List.find_opt
+                  (fun p -> not (is_supplied p) && not (is_declared p))
+                  g.spec.params
+              with
+              | Some p -> Some (n, p)
+              | None -> scan rest))
+    in
+    scan (splice_markers [] f.splice_body)
+  in
+  (* Lane 86 r11 (review r9 B2): a paragraph marker sitting in a loop
+     take branch of the pasted paragraph [f] that names a known shared
+     function with results. The take arm resolves with no hole, so its
+     paste ends in a unit/return stub and the take's writes never reach
+     the caller rest (128 q1 c7 loop-context cells at b0 gave 0 for the
+     COBOL value). Refuse located [CBL-84] instead of emitting the
+     wrong value. *)
+  let take_branch_unreached_callee f =
+    let rec contains_self_app self t =
+      match strip_located_term t with
+      | TVar _ -> false
+      | TApp (g, args) -> (
+          match strip_located_term g with
+          | TVar s when s = self -> true
+          | _ ->
+              contains_self_app self g
+              || List.exists (contains_self_app self) args)
+      | TLet (_, e, body) ->
+          contains_self_app self e || contains_self_app self body
+      | TLetCont (_, _, c, a) ->
+          contains_self_app self c || contains_self_app self a
+      | TIf (c, th, el) ->
+          contains_self_app self c || contains_self_app self th
+          || contains_self_app self el
+      | TContApp (_, args) ->
+          List.exists (contains_self_app self) args
+      | TPrimApp (_, args, _) ->
+          List.exists (contains_self_app self) args
+      | _ -> false
+    in
+    let rec collect acc t =
+      match strip_located_term t with
+      | TLet (_, e, body) -> (
+          match loop_self_of e with
+          | Some self -> (
+              let take_markers_here =
+                take_markers_of_loop self e
+              in
+              collect (collect (take_markers_here @ acc) e) body)
+          | None -> collect (collect acc e) body)
+      | TLetCont (_, _, c, a) -> collect (collect acc c) a
+      | TIf (c, th, el) -> collect (collect (collect acc c) th) el
+      | TApp (g, args) -> List.fold_left collect (collect acc g) args
+      | TContApp (_, args) | TPrimApp (_, args, _) ->
+          List.fold_left collect acc args
+      | _ -> acc
+    and take_markers_of_loop self fixapp =
+      let branches = ref [] in
+      let rec walk t =
+        match strip_located_term t with
+        | TIf (c, th, el) ->
+            let th_self = contains_self_app self th in
+            let el_self = contains_self_app self el in
+            if th_self <> el_self then
+              branches :=
+                (if th_self then el else th) :: !branches;
+            walk c;
+            walk th;
+            walk el
+        | TLet (_, e, body) ->
+            walk e;
+            walk body
+        | TLetCont (_, _, c, a) ->
+            walk c;
+            walk a
+        | TApp (g, args) ->
+            walk g;
+            List.iter walk args
+        | TContApp (_, args) | TPrimApp (_, args, _) ->
+            List.iter walk args
+        | _ -> ()
+      in
+      walk fixapp;
+      List.concat_map (fun b -> splice_markers [] b) (List.rev !branches)
+    in
+    let rec scan = function
+      | [] -> None
+      | n :: rest -> (
+          match find n with
+          | Some g when g.spec.results <> [] ->
+              let v =
+                match g.spec.results with
+                | r :: _ -> r
+                | [] -> n
+              in
+              Some (n, v)
+          | _ -> scan rest)
+    in
+    scan (collect [] f.splice_body)
+  in
+  (* Lane 86 r11 (review r9 B2): names the resolved paste [term]
+     reads that neither [bound] nor any declaration reaches (sorted).
+     Such a read is a free variable (unlocated [BE-CPS-WF]) or a
+     stale literal on the shared route: the fallback must refuse
+     located instead of emitting it. *)
+  let unreached_names bound term =
+    (* Shared-function binders are free in pasted fragments (the
+       functions are wrapped around the resolved entry afterwards):
+       never report them. *)
+    let generated =
+      List.map (fun e -> e.spec.fname) funcs
+      @ List.map (fun e -> e.spec.kname) funcs
+    in
+    let free =
+      List.filter
+        (fun v ->
+          perform_marker_name v = None && not (List.mem v generated))
+        (body_free_vars_list term)
+    in
+    let is_bound v =
+      VarSet.mem v bound
+      || VarSet.exists (fun u -> Transform_expr.same_ident u v) bound
+    in
+    let is_declared v =
+      Transform_expr.find_data_desc ctx v <> None
+      || List.exists
+           (fun u -> Transform_expr.same_ident u v)
+           (linkage_declared_names ctx)
+      || List.exists
+           (fun u -> Transform_expr.same_ident u v)
+           (condition_spellings ctx)
+      || List.exists
+           (fun (r, _) -> Transform_expr.same_ident r v)
+           ctx.Transform_context.redefines
+    in
+    List.sort String.compare
+      (List.filter (fun v -> not (is_bound v) && not (is_declared v)) free)
+  in
   let is_lambda_head f =
     match strip_located_term f with
     | TValue (VBuiltin "lambda") -> true
@@ -8225,17 +8464,64 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                    && params_suppliable bound f.spec ->
                 rewrap locs (build_call ~ctx ?site:call_site f.spec body')
             | Some f ->
-                (* [x] is used, or a parameter has no caller binding
-                   (paste instead of emitting a free variable): splice
-                   the pasted expansion with today's exact splice
-                   semantics, then resolve nested function markers
-                   inside it. *)
+                (* Lane 86 r11 (review r9 B2): the shared-route
+                   fallback must never silently miscompile. A
+                   paragraph the fallback pastes while a nested
+                   performed paragraph needs a name no caller
+                   binding or declaration reaches (an undeclared
+                   loop counter read across the paragraph
+                   boundary) is refused located [CBL-84] at the
+                   call site instead of compiling. Where the paste
+                   still reads a name no caller binding or
+                   declaration reaches after resolution, it is
+                   likewise refused instead of emitting a free
+                   variable (unlocated [BE-CPS-WF]) or a wrong
+                   value. *)
+                (match nested_unreached_callee bound f with
+                 | Some (gname, v) -> (
+                     match call_site with
+                     | None -> ()
+                     | Some _ as loc ->
+                         Error.raise_located loc
+                           (Printf.sprintf
+                              "error: [CBL-84] %s is not declared in \
+                               this scope; no declaration or binder \
+                               reaches this shared-route use \
+                               (paragraph %s performs %s)."
+                              v f.spec.pname gname))
+                 | None -> ());
+                (match take_branch_unreached_callee f with
+                 | Some (gname, v) -> (
+                     match call_site with
+                     | None -> ()
+                     | Some _ as loc ->
+                         Error.raise_located loc
+                           (Printf.sprintf
+                              "error: [CBL-84] %s does not reach this \
+                               shared-route loop take; the shared route \
+                               cannot thread the take's writes \
+                               (paragraph %s performs %s)."
+                              v f.spec.pname gname))
+                 | None -> ());
                 let s', _ =
                   substitute_paragraph_markers
                     [ (f.spec.pname, f.splice_body) ]
                     (TLet (x, e, body'))
                 in
-                res_nohole site bound s'
+                let r = res_nohole site bound s' in
+                (match unreached_names bound r with
+                 | [] -> r
+                 | v :: _ -> (
+                     match call_site with
+                     | None -> r
+                     | Some _ as loc ->
+                         Error.raise_located loc
+                           (Printf.sprintf
+                              "error: [CBL-84] %s is not declared in \
+                               this scope; no declaration or binder \
+                               reaches this shared-route use \
+                               (paragraph %s)."
+                              v f.spec.pname)))
             | None -> TLet (x, res_nohole site bound e, body'))
         | None ->
             if uses_var x body' then TLet (x, res_nohole site bound e, body')
@@ -8251,13 +8537,50 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                 (* Lane 86 r9: the caller binds no parameter (see
                    above) — splice the pasted expansion around the
                    hole instead of building a call with a free
-                   variable. *)
+                   variable. Lane 86 r11 (review r9 B2): the hole is
+                   the caller rest, so it must run where the paste
+                   completes. A paste ending in [VUnit] receives the
+                   hole at every terminal unit; a paste ending in
+                   its shared return application ([kname] applied to
+                   the results, which never returns, so sequencing
+                   the hole after it strands the caller rest with
+                   stale binders — c7 at b0 gave 0 for 22) rebinds
+                   the return continuation to the hole instead, so
+                   the paste's tails invoke it with the computed
+                   results exactly as a built call's return
+                   continuation would. *)
                 let s', _ =
                   substitute_paragraph_markers
                     [ (f.spec.pname, f.splice_body) ]
                     (TVar v)
                 in
-                res_tail bound s' (Some h) site
+                let s1, no_hole =
+                  if Utils.has_terminal_unit s' then
+                    (Utils.replace_terminal_unit s' h, true)
+                  else (s', false)
+                in
+                let s2 =
+                  if List.mem f.spec.kname (body_free_vars_list s1) then
+                    TLetCont (f.spec.kname, f.spec.results, h, s1)
+                  else s1
+                in
+                let r =
+                  if no_hole then res_nohole site bound s2
+                  else res_tail bound s2 (Some h) site
+                in
+                (match unreached_names bound r with
+                 | [] -> r
+                 | v :: _ -> (
+                     match site with
+                     | None -> r
+                     | Some _ as loc ->
+                         Error.raise_located loc
+                           (Printf.sprintf
+                              "error: [CBL-84] %s is not declared in \
+                               this scope; no declaration or binder \
+                               reaches this shared-route use \
+                               (paragraph %s)."
+                              v f.spec.pname)))
             | None ->
                 let s', _ =
                   substitute_paragraph_markers
