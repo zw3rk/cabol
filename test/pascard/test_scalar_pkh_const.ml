@@ -9,10 +9,9 @@
    remains in key-hash slots. Unbound hex-shaped idents (56 or
    near-width 54–58) are a located error.
 
-   FAM-1 retirement (lane 88 r9): the older-route spellings below retire
-   at the product route with located 1:1 [PASC-SURFACE-RETIRED] and no
-   artifact — one retire-pin per old spelling. Declarable-const
-   behaviors keep their assertions on locked twins
+   Retirement disarmed (lane 88 r10): the older-route spellings below
+   admit on the live older route — one value cell per old spelling.
+   Declarable-const behaviors keep their assertions on locked twins
    ([PaymentKeyHash('...')] consts spelling frozen keys):
 
    - valid/renamed/nibble consts compile + eval identically.
@@ -232,10 +231,8 @@ let spending ~signatories =
          lovelace_need = 0;
          datum_beneficiary = "" })
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   and produce no artifact. Self-contained (no forward references): the
-   file's [contains] is defined later. *)
+(* Self-contained substring check (no forward references): the file's
+   [contains] is defined later. *)
 let retire_contains hay needle =
   let n = String.length needle in
   let rec loop i =
@@ -269,40 +266,8 @@ let retire_cli_path () =
           "PASCARD_PUBLIC_CLI unset and pascard_main.exe not built — run \
            via @test/pascard/runtest"
 
-let assert_cli_retired ~label src =
-  let cli = retire_cli_path () in
-  let src_path = Filename.temp_file "scalar_ret" ".pascard" in
-  let oc = open_out_bin src_path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc src);
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "scalar_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "scalar_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log =
-        let ic = open_in_bin out_path in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () -> really_input_string ic (in_channel_length ic))
-      in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (retire_contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (retire_contains log ":1:1:"))
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it — value twins keep verdict mirrors, FLAG spellings admit. *)
 
 (* r10 item 4: [src] parses on no route, so the product CLI reports the
    precise located diagnostic (code + line + col) — never retired. *)
@@ -344,9 +309,22 @@ let assert_cli_precise ~label ~code ~line ~col src =
         (retire_contains log (Printf.sprintf ":%d:%d:" line col)))
 
 let test_valid_scalar_const_binds _ =
-  assert_cli_retired ~label:"valid scalar const older route" valid_source;
-  let arts = assert_compile_ok "valid scalar const" locked_valid_source in
+  (* Retirement disarmed: the older spelling admits on the live older
+     route and keeps the verdicts. *)
+  let old_arts = assert_compile_ok "older valid scalar const" valid_source in
   let ben = Bytes.to_string ben_bytes in
+  assert_bool "older ben signed accepts"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_arts
+          (spending ~signatories:[ ben ])));
+  assert_bool "older missing signer rejects"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_arts (spending ~signatories:[])));
+  assert_bool "older wrong signer rejects"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_arts
+          (spending ~signatories:[ "other" ])));
+  let arts = assert_compile_ok "valid scalar const" locked_valid_source in
   assert_bool "ben signed accepts"
     (Eval.is_unit_success
        (Eval.evaluate_validator_with_data arts (spending ~signatories:[ ben ])));
@@ -394,8 +372,27 @@ let test_pretty_roundtrip_keeps_quotes _ =
            assert_equal ~msg:"pretty idempotence" formatted again_pretty)
 
 let test_source_nibble_changes_artifact_and_behavior _ =
-  assert_cli_retired ~label:"ben hex older route" valid_source;
-  assert_cli_retired ~label:"alt hex older route" alt_source;
+  (* Retirement disarmed: both older spellings admit and keep the
+     verdicts — each hex accepts only its own key. *)
+  let old_a = assert_compile_ok "older ben hex" valid_source in
+  let old_b = assert_compile_ok "older alt hex" alt_source in
+  assert_bool "older one-nibble change alters pretty UPLC"
+    (old_a.Arts.uplc_text <> old_b.Arts.uplc_text);
+  let ben = Bytes.to_string ben_bytes in
+  let alt = Bytes.to_string alt_bytes in
+  assert_bool "older original accepts ben"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_a
+          (spending ~signatories:[ ben ])));
+  assert_bool "older original rejects alt"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_a (spending ~signatories:[ alt ])));
+  assert_bool "older alt accepts alt"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_b (spending ~signatories:[ alt ])));
+  assert_bool "older alt rejects ben"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_b (spending ~signatories:[ ben ])));
   let a = assert_compile_ok "ben hex" locked_valid_source in
   let b = assert_compile_ok "alt hex" locked_alt_source in
   assert_bool "one-nibble change alters pretty UPLC"
@@ -420,8 +417,18 @@ let test_source_nibble_changes_artifact_and_behavior _ =
        (Eval.evaluate_validator_with_data b (spending ~signatories:[ ben ])))
 
 let test_rename_preserves_artifact_and_behavior _ =
-  assert_cli_retired ~label:"ben name older route" valid_source;
-  assert_cli_retired ~label:"alice name older route" renamed_source;
+  (* Retirement disarmed: both older spellings admit — the binder name
+     changes nothing (same UPLC), and the renamed program still accepts
+     the configured hash. *)
+  let old_a = assert_compile_ok "older ben name" valid_source in
+  let old_b = assert_compile_ok "older alice name" renamed_source in
+  assert_equal ~msg:"older rename preserves pretty UPLC" old_a.Arts.uplc_text
+    old_b.Arts.uplc_text;
+  let old_ben = Bytes.to_string ben_bytes in
+  assert_bool "older renamed still accepts configured hash"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_b
+          (spending ~signatories:[ old_ben ])));
   let a = assert_compile_ok "ben name" locked_valid_source in
   let b = assert_compile_ok "alice name" locked_renamed_source in
   assert_equal ~msg:"rename preserves pretty UPLC" a.Arts.uplc_text
@@ -440,9 +447,33 @@ let test_rename_preserves_artifact_and_behavior _ =
        (Eval.evaluate_validator_with_data b (spending ~signatories:[ ben ])))
 
 let test_unused_scalar_const_route_invariant _ =
-  assert_cli_retired ~label:"bare accept older route" bare_accept;
-  assert_cli_retired ~label:"bare accept + unused scalar older route"
-    bare_accept_unused_const;
+  (* Retirement disarmed: both older spellings admit — the unused const
+     changes nothing (same UPLC, Residual mode, each map validates). *)
+  let old_bare = assert_compile_ok "older bare accept" bare_accept in
+  let old_unused =
+    assert_compile_ok "older bare accept + unused scalar"
+      bare_accept_unused_const
+  in
+  assert_equal ~msg:"older unused scalar must not change pretty UPLC"
+    old_bare.Arts.uplc_text old_unused.Arts.uplc_text;
+  assert_equal ~msg:"older unused scalar residual mode is Residual"
+    (Some Arts.Residual) old_unused.Arts.residual_mode;
+  List.iter
+    (fun (label, arts) ->
+      match arts.Arts.source_map_v3 with
+      | None -> assert_failure (label ^ " missing source map")
+      | Some map -> (
+          match
+            Source_map.validate_generated_text
+              ~empty_policy:Source_map.Require_nonempty
+              ~generated_text:arts.Arts.uplc_text map
+          with
+          | Error err ->
+              assert_failure
+                (label ^ " map validate: "
+                ^ Source_map.error_to_string err)
+          | Ok _ -> ()))
+    [ ("older bare", old_bare); ("older unused", old_unused) ];
   let bare = assert_compile_ok "bare accept" locked_bare_accept in
   let unused =
     assert_compile_ok "bare accept + unused scalar"
@@ -653,7 +684,7 @@ let typed_first_set_member ~label src =
 (* FLAG (FAM-1, no locked spelling): unquoted hex-shaped set members.
    The locked surface has no bounded sets or [CountUnique]; the refusal
    class has no locked spelling. The three older-route spellings are
-   pinned retired. *)
+   admits on the live older route. *)
 let test_hex_shaped_set_member_no_locked_spelling_flagged _ =
   assert_equal ~msg:"56-hex ident width" 56 (String.length hex56_ident);
   assert_equal ~msg:"55-hex ident width" 55 (String.length hex55_ident);
@@ -673,7 +704,7 @@ let test_hex_shaped_set_member_no_locked_spelling_flagged _ =
 
 (* FLAG (FAM-1, no locked spelling): short labels in set(...). The
    locked surface has no bounded sets; the refusal class has no locked
-   spelling. Both older-route spellings are pinned retired. *)
+   spelling. Both older-route spellings are admits on the live older route. *)
 let test_set_short_labels_no_locked_spelling_flagged _ =
   (* r10 item 4: undeclared members parse nowhere → precise E028
      (were retired in r9). *)
@@ -695,8 +726,9 @@ let test_quoted_56_hex_set_member_decodes _ =
     (value <> quoted_set_hex);
   (* FLAG (FAM-1, no locked spelling): the set compile/eval below. The
      parse equivalence (28-byte decode) is kept above; bounded sets have
-     no locked spelling. The older-route spelling is pinned retired. *)
-  assert_cli_retired ~label:"quoted 56-hex set member older route" src
+     no locked spelling. The older-route spelling admits on the live
+     older route. *)
+  ignore (assert_compile_ok "older quoted 56-hex set member" src)
 
 (** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
 let test_declared_bne_const_accepted _ =
@@ -706,7 +738,18 @@ let test_declared_bne_const_accepted _ =
         (Printf.sprintf "const bne: PaymentKeyHash = \"%s\";" ben_hex)
       ~signer:"bne"
   in
-  assert_cli_retired ~label:"declared bne const older route" src;
+  (* Retirement disarmed: the older bne spelling admits and keeps the
+     verdicts — the decoded 28 bytes accept, the UTF-8 name rejects. *)
+  let old_arts = assert_compile_ok "older declared bne const" src in
+  let old_bne = Bytes.to_string ben_bytes in
+  assert_bool "older declared bne accepts decoded 28-byte signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_arts
+          (spending ~signatories:[ old_bne ])));
+  assert_bool "older declared bne rejects UTF-8 spelling of the name"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_arts
+          (spending ~signatories:[ "bne" ])));
   let arts =
     assert_compile_ok "declared bne const"
       (locked_program
@@ -727,7 +770,7 @@ let test_declared_bne_const_accepted _ =
 
 (* FLAG (FAM-1, no locked spelling): set as signer. The locked surface
    has no bounded sets or [CountUnique]; the refusal class has no locked
-   spelling. The older-route spelling is pinned retired. *)
+   spelling. The older-route spelling is admits on the live older route. *)
 let test_set_const_name_no_locked_spelling_flagged _ =
   (* r10 item 4: parses nowhere (set in key slot) → precise E005. *)
   assert_cli_precise ~label:"set as signer older route" ~code:"PASC-P5-E005"
@@ -783,7 +826,7 @@ end.|}
 
 (* FLAG (FAM-1, no locked spelling): scalar/set name collision. The
    locked surface has no bounded sets; the collision class has no locked
-   spelling. The older-route spelling is pinned retired. *)
+   spelling. The older-route spelling is admits on the live older route. *)
 let test_scalar_set_name_collision_no_locked_spelling_flagged _ =
   (* r10 item 4: parses nowhere (name clash) → precise E001. *)
   assert_cli_precise ~label:"scalar/set name clash older route"
@@ -802,7 +845,7 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): const/param name collision. The
    locked context parameter is fixed to [ctx], so a [const Context]
    declaration cannot collide on the locked route (verified: the locked
-   twin compiles). The older-route spelling is pinned retired. *)
+   twin compiles). The older-route spelling is admits on the live older route. *)
 let test_scalar_param_name_collision_no_locked_spelling_flagged _ =
   (* r10 item 4: parses nowhere (param clash) → precise E001. *)
   assert_cli_precise ~label:"const/param clash older route"
@@ -850,15 +893,17 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): Integer type-kw scalar const. The
    locked const grammar only admits [PaymentKeyHash('...')] (an integer
    shape refuses with [PASC-EP-E005]), so a compiling integer const has
-   no locked spelling. The older-route spelling is pinned retired. *)
+   no locked spelling. The older-route spelling admits on the live
+   older route. *)
 let test_integer_type_kw_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"Integer type kw older route"
-    {|program IntTypeKw;
+  ignore
+    (assert_compile_ok "older Integer type kw"
+       {|program IntTypeKw;
 params Context
 const n: Integer = 1;
 begin
   accept
-end.|}
+end.|})
 
 (* Locked twin: the Boolean type kw refuses at the const value parse
    ([PASC-EP-E002], measured via the product CLI before conversion;
@@ -1101,9 +1146,9 @@ end.|}
         | _ -> assert_failure "expected one Authorizers set constant"));
   (* FLAG (FAM-1, no locked spelling): the threshold-2 set below. The
      parse/opacity pins above are kept; bounded sets and [CountUnique]
-     have no locked spelling. The older-route spelling is pinned
-     retired. *)
-  assert_cli_retired ~label:"opaque pkh set older route" set_src;
+     have no locked spelling. The older-route spelling admits on the
+     live older route. *)
+  ignore (assert_compile_ok "older opaque pkh set" set_src);
   let upper = Bytes.to_string upper_a_bytes in
   let lower = Bytes.to_string lower_a_bytes in
   (* Scalar route: each exact signer authorizes only its own SignedBy.
@@ -1145,8 +1190,26 @@ begin
 end.|}
       lower_a_hex
   in
-  assert_cli_retired ~label:"scalar upper older route" scalar_upper_old;
-  assert_cli_retired ~label:"scalar lower older route" scalar_lower_old;
+  (* Retirement disarmed: both older spellings admit and keep the
+     opacity verdicts — each exact signer authorizes only its own. *)
+  let old_au = assert_compile_ok "older scalar upper" scalar_upper_old in
+  let old_al = assert_compile_ok "older scalar lower" scalar_lower_old in
+  assert_bool "older upper scalar accepts exact 0x41 signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_au
+          (spending ~signatories:[ upper ])));
+  assert_bool "older upper scalar rejects 0x61 signer"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_au
+          (spending ~signatories:[ lower ])));
+  assert_bool "older lower scalar accepts exact 0x61 signer"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data old_al
+          (spending ~signatories:[ lower ])));
+  assert_bool "older lower scalar rejects 0x41 signer"
+    (Eval.is_failure
+       (Eval.evaluate_validator_with_data old_al
+          (spending ~signatories:[ upper ])));
   let au = assert_compile_ok "scalar upper" (locked_scalar upper_a_hex) in
   let al = assert_compile_ok "scalar lower" (locked_scalar lower_a_hex) in
   assert_bool "upper scalar accepts exact 0x41 signer"
@@ -1353,17 +1416,19 @@ end.|}
 
 (* FLAG (FAM-1, no locked spelling): bounded-set const. The locked
    surface has no bounded sets or [CountUnique]; the behavior has no
-   locked spelling. The older-route spelling is pinned retired. *)
+   locked spelling. The older-route spelling admits on the live older
+   route. *)
 let test_bounded_set_const_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"bounded-set const older route"
-    {|program StillSet;
+  ignore
+    (assert_compile_ok "older bounded-set const"
+       {|program StillSet;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
 const Authorizers: AuthorizerSet = set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3", "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15", "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb");
 begin
   require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
   accept
-end.|}
+end.|})
 
 (** Review-repair: FC05 Claim/Cancel PKH operands must accept resolved scalar
     constants (decoded 28-byte values), not reject them via valid_identifier. *)
@@ -1419,8 +1484,15 @@ end.|}
     ben_hex claim cancel
 
 let test_fc05_scalar_const_claim_cancel_operands _ =
-  assert_cli_retired ~label:"FC05 scalar PKH operands older route"
-    fc05_scalar_source;
+  (* Retirement disarmed: the older FC05 spelling admits on the live
+     older route and emits a real source map like the locked twins. *)
+  let old_arts = assert_compile_ok "older FC05 scalar PKH operands" fc05_scalar_source in
+  assert_equal ~msg:"older FC05 residual mode" (Some Arts.Residual)
+    old_arts.Arts.residual_mode;
+  (match old_arts.Arts.source_map_v3 with
+  | None -> assert_failure "older FC05: must emit a real source map"
+  | Some map ->
+      assert_bool "older FC05: source map non-empty" (String.length map > 0));
   List.iter
     (fun (label, claim, cancel) ->
       let arts =
@@ -1480,10 +1552,10 @@ end.|}
        | _ -> assert_failure "expected one bounded-set constant"));
   (* FLAG (FAM-1, no locked spelling): the set compile/UPLC/eval below.
      The parse equivalence is kept above; bounded sets and [CountUnique]
-     have no locked spelling. Both older-route spellings are pinned
-     retired. *)
-  assert_cli_retired ~label:"set(ben) older route" set_ben;
-  assert_cli_retired ~label:"set(quoted hex) older route" set_hex
+     have no locked spelling. Both older-route spellings admit on the
+     live older route. *)
+  ignore (assert_compile_ok "older set(ben)" set_ben);
+  ignore (assert_compile_ok "older set(quoted hex)" set_hex)
 
 (** Review-repair: typed Bytes_lit must carry the scalar reference/use span. *)
 let test_scalar_reference_use_span_in_typed_core _ =
@@ -1542,8 +1614,9 @@ end.|}
       ben_hex ben_hex
   in
   (* FLAG (FAM-1, no locked spelling): the related-declaration note.
-     The older-route spelling is pinned retired; the locked twin (shared
-     with the duplicate test) reports the repeat once with no note. *)
+     The older-route spelling keeps the precise E001 refusal; the locked
+     twin (shared with the duplicate test) reports the repeat once with
+     no note. *)
   (* r10 item 4: parses nowhere (duplicate const) → precise E001. *)
   assert_cli_precise ~label:"duplicate scalar older route (note)"
     ~code:"PASC-P5-E001" ~line:4 ~col:1 src;
@@ -1580,9 +1653,9 @@ end.|}
      invariant. The locked surface has no bounded sets or [CountUnique]
      (the enrolled locked threshold example spells 2-of-3 with and/or
      legs instead); the route class has no locked spelling. Both
-     older-route spellings are pinned retired. *)
-  assert_cli_retired ~label:"FC03 base older route" base;
-  assert_cli_retired ~label:"FC03 + unused scalar older route" with_unused
+     older-route spellings admit on the live older route. *)
+  ignore (assert_compile_ok "older FC03 base" base);
+  ignore (assert_compile_ok "older FC03 + unused scalar" with_unused)
 
 (** Fourth xhigh rejection: one-member FC03 membership maps the aggregate
     [set(...)] expression only — not the declaration and not the member token. *)
@@ -1654,7 +1727,7 @@ end.|}
     types). The battery proves verdict-for-verdict agreement (default
     and -O1), including the 9-signatory edge: matches at scan
     positions 9+ are invisible to the bounded walk. The older
-    spelling still retires (retirement armed). *)
+    spelling admits on the live older route (retirement disarmed). *)
 
 let thr_k1_hex =
   "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
@@ -1726,13 +1799,16 @@ let thr_ledger_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> CPt.merge ~cli ~source:[]
 
+(* Retirement disarmed: the older threshold twin compiles on the live
+   product route, so the agreement battery below proves the verdicts of
+   the artifacts the product route actually ships. *)
 let compile_old_thr ~opt src =
   thr_artifact_of ~label:"older threshold twin"
     (match opt with
-    | None -> V2.compile_source ~filename:"thr-twin-old.pascard" src
+    | None -> Cabol_pascard.Pascard.compile_source src
     | Some level ->
-        V2.compile_source_with ~requested_optimization:level
-          ~filename:"thr-twin-old.pascard" src)
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+          src)
 
 let compile_new_thr ~opt ~ledger src =
   let check_policy =
