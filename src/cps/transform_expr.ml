@@ -2647,7 +2647,8 @@ let check_cbl84_flow_scope ctx body =
                      binder anywhere does the program-wide
                      case-only search below run (rule 1). *)
                   (match Utils.cbl84_map_binder_intro_seq name with
-                  | Some (b, _, _) when b = name -> true
+                  | Some (b, q, _) when b = name
+                    && not (Utils.cbl84_is_plumbing_seq q) -> true
                   | _ ->
                   (match cbl77_data_named ctx.cbl77_decls name with
                   | ds when List.exists
@@ -2655,7 +2656,9 @@ let check_cbl84_flow_scope ctx body =
                       ds -> true
                   | _ ->
                   List.exists
-                    (fun (n, def, _, _) -> n = name && def <> op)
+                    (fun (n, def, _, q) ->
+                      n = name && def <> op
+                      && not (Utils.cbl84_is_plumbing_seq q))
                     installs))) -> (
                   (* Lane 69 r20 (controller decision, rules 1-2):
                      exact spellings never become candidates — the
@@ -3291,22 +3294,6 @@ let check_cbl84_flow_scope ctx body =
               | Some [] -> None
               | Some (bscope :: _) -> Some bscope
             in
-            (* Lane 69 r21 (exact-COBINDER-EXACT): the body's own
-               exact binder settles a shared occurrence — it mirrors
-               the walk's [consider] scope-hit rule (exact spellings
-               settle, conduits included) and pre-empts both the
-               look-past below and the caller-scope check. A body
-               with no exact binder (or only a dead one, skipped by
-               [innermost_denoting]) still falls through to the
-               caller scope, preserving the CALLED-* refusal pins. *)
-            let body_exact =
-              match bscope_opt with
-              | None -> false
-              | Some bscope -> (
-                  match innermost_denoting bscope name with
-                  | Some (b, _, _) when b = name -> true
-                  | _ -> false)
-            in
 
             (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
                CALLED-* refusal pins): an exact REAL binder in the
@@ -3391,13 +3378,7 @@ let check_cbl84_flow_scope ctx body =
                               (Printf.sprintf "%s seq %d" name body_seq)
                         | Some bscope -> (
                             match resolve_bare_decl ctx name with
-                            | R_unknown when not body_exact -> (
-                                (* The look-past below fires only when no
-                                   exact binder denotes the occurrence;
-                                   [body_exact] (computed above from
-                                   [innermost_denoting], which skips dead
-                                   binders) already settled the exact
-                                   cases, mirroring the walk. *)
+                            | R_unknown -> (
                                   match innermost_case_diff bscope name with
                                   | None -> ()
                                   | Some (b, inst_opt, _) -> (
@@ -3432,11 +3413,9 @@ let check_cbl84_flow_scope ctx body =
                          every occurrence joins the candidate order —
                          [consider] itself never refuses an exact
                          spelling (rule 2). *)
-                      if body_exact then ()
-                      else
-                        ignore
-                          (consider ~is_write:false ~first_wins:false
-                             body_seq name body_op caller_scope))
+                      ignore
+                        (consider ~is_write:false ~first_wins:false
+                           body_seq name body_op caller_scope))
               | None -> (
                   match find_write body_seq with
                   | Some _ ->
