@@ -3696,8 +3696,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      MAP key/value accumulators — which always install flow-local
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
-  Transform_expr.check_write_target ctx ~introduction:true ~target:0
-    varying;
+  (* Lane 69 r21 (controller correction): a case-only VARYING
+     over a declared WS item is a reference and refuses here. *)
+  Transform_expr.check_write_target ctx ~introduction:true ~varying_intro:true
+    ~target:0 varying;
   (* Lane 69 r7: record the counter installation for the post-splice
      scope check (no CPS effect). The definition site is the counter
      operand span, exactly as the reference checks render it. Lane
@@ -3790,8 +3792,11 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      declaration only by case shadows it with a flow-local for the
      loop's scope (body, UNTIL, rest) — the loop already steps the
      exact source spelling ([counter_var] above), so the reads bind
-     the counter instead of refusing against the declaration. Exact
-     and undeclared counters keep today's resolution. *)
+     the counter instead of refusing against the declaration. Lane
+     69 r21 (controller correction): this arm survives only for
+     undeclared names — a VARYING over a DECLARED WS item refuses
+     above, so the WS case never reaches the shadow. Exact and
+     undeclared counters keep today's resolution. *)
   let counter_shadow =
     if Transform_expr.introduction_shadows_decl ctx varying then
       (* The shadowed counter holds the FROM value exactly like an

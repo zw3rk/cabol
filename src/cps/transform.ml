@@ -5426,10 +5426,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
      name is refused, unless it is a genuine iteration binder
      shadowing consistently within the body. *)
+  (* Lane 69 r21 (controller correction): the offset VARYING is a
+     VARYING introduction too — a case-only spelling over a declared
+     WS item refuses here. Unreachable for such spellings today (the
+     shadow rule above folds the offset away first), so SEARCH pins
+     are unaffected. *)
   (match offset_varying with
   | Some v ->
-      Transform_expr.check_write_target ctx ~introduction:true ~target:0
-        v
+      Transform_expr.check_write_target ctx ~introduction:true
+        ~varying_intro:true ~target:0 v
   | None -> ());
   (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
      at SEARCH entry whenever the offset rule applies. Minted lazily:

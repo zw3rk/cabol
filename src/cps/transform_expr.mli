@@ -97,6 +97,7 @@ val classify_write_target :
 val check_write_target :
   Transform_context.context ->
   ?introduction:bool ->
+  ?varying_intro:bool ->
   target:int ->
   string ->
   unit
@@ -282,11 +283,15 @@ val check_cbl80_numeric_value_fits :
     Lane 69 r9, rule FIX-3: [~introduction:true] marks a binding
     site (pattern/MATCHING binder, VARYING introduction), which is
     exempt from the reference checks against every declaration
-    kind — only multi-declaration ambiguity still refuses. *)
+    kind — only multi-declaration ambiguity still refuses. Lane 69
+    r21 (controller correction): [~varying_intro:true] marks a
+    PERFORM VARYING introduction, which stays a reference — a
+    case-only spelling over a declared WS item refuses CBL-84. *)
 val check_cbl77_bare :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
   ?introduction:bool ->
+  ?varying_intro:bool ->
   string ->
   unit
 

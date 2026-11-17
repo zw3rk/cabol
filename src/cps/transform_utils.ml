@@ -978,6 +978,43 @@ let cbl84_map_binder_intro_seq name =
   | None -> None
   | Some (b, (q, def)) -> Some (b, q, def)
 
+(** Lane 69 r21 (review r20 B3): the lowering-order-first recorded
+    operand span of a source-level read of [name] — the read's own
+    span ([cbl84_unbound_spans]: the operand token when the parser
+    recorded one, else the enclosing statement's span, else a dummy).
+    Reads come first, then SEARCH VARYING references (their operand
+    span is the VARYING operand), then writes. Names are matched
+    exactly: the lowering emits unbound reads under the source
+    spelling ([Transform_context.lookup_var] falls back to it), so a
+    free variable spelled differently is a different name. Records
+    whose sequence the lowering marked plumbing (a desugared or
+    synthesized occurrence with no parser id) never count: an
+    internal (compiler-generated) free variable has no source-level
+    read. Empty-filename spans (dummies) are dropped. [None] when no
+    such record exists — the validator and the backend keep the
+    historical behavior for that name. *)
+let cbl84_recorded_read_span name =
+  let non_plumbing q = not (cbl84_is_plumbing_seq q) in
+  let span_of (l : Cabol_common.Ast.loc) =
+    if String.equal l.filename "" then None else Some l
+  in
+  let find_uses tbl =
+    List.find_map
+      (fun (n, l, _, q) -> if n = name && non_plumbing q then span_of l else None)
+      tbl
+  in
+  match find_uses !cbl84_unbound_uses with
+  | Some _ as s -> s
+  | None -> (
+      match
+        List.find_map
+          (fun (n, l, _, q, _) ->
+            if n = name && non_plumbing q then span_of l else None)
+          !cbl84_search_refs
+      with
+      | Some _ as s -> s
+      | None -> find_uses !cbl84_unbound_writes)
+
 (** Lane 69 r13 (review r12 B1): definite-path provenance.
     A lowered IF test that decides from literals names the taken arm
     on every path. The literal environment tracks let/continuation-

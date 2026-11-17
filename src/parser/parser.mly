@@ -2769,6 +2769,12 @@ times_count:
   | id = IDENTIFIER
     { let op = OpIdentifier id in
       cbl62_note_operand_span op $startpos $endpos;
+      (* Lane 69 r21 (review r20 B2, c24): the TIMES count is a
+         read position — it carries occurrence identity like every
+         other identifier use, so the post-splice scope check sees
+         it (a case-only count refuses CBL-84 naming the counter
+         instead of dying as an unlocated free variable). *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       mk_node op $startpos $endpos }
   | n = INTEGER_LITERAL { mk_node (OpInteger n) $startpos $endpos }
   | MINUS n = INTEGER_LITERAL { mk_node (OpInteger (- n)) $startpos $endpos }

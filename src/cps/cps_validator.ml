@@ -20,10 +20,12 @@ open Cps_ast
 module S = Set.Make (String)
 
 (** What the validator can report. A free variable carries the
-    nearest enclosing source location of its first occurrence when
-    the lowered term still has one (user reads keep their
-    [TLocated] span through optimization); generated names with no
-    source span carry [None]. *)
+    lowering-recorded operand span of its source-level read when the
+    lowering recorded one ([Transform_utils.cbl84_recorded_read_span]:
+    lowering-order-first, exact name match, plumbing excluded);
+    otherwise the nearest enclosing source location of its first
+    occurrence when the lowered term still has one; generated names
+    with no source span carry [None]. *)
 type issue =
   | FreeVar of var * Cabol_common.Ast.loc option
   | FreeCont of cont
@@ -82,10 +84,22 @@ let rec free_var_locs bound acc enclosing = function
         | Some _ -> acc
         | None ->
             let here =
-              match enclosing with
-              | Some (l : Cabol_common.Ast.loc) ->
-                  if String.equal l.filename "" then None else Some l
-              | None -> None
+              (* Lane 69 r21 (review r20 B3): a free variable the
+                 lowering recorded as a source-level read carries the
+                 read's own operand span — no longer the nearest
+                 enclosing span (a statement start, a caller's
+                 PERFORM, a paragraph header, or a consumer the
+                 optimizer moved the leaf into). Anything else keeps
+                 the enclosing span (generated names keep the
+                 compiler-bug class downstream). Empty-filename spans
+                 (dummies) are dropped to [None]. *)
+              match Transform_utils.cbl84_recorded_read_span x with
+              | Some _ as s -> s
+              | None -> (
+                  match enclosing with
+                  | Some (l : Cabol_common.Ast.loc) ->
+                      if String.equal l.filename "" then None else Some l
+                  | None -> None)
             in
             M.add x here acc)
   | TLet (x, e1, e2) ->
@@ -159,7 +173,11 @@ let validate_program (prog : program) =
     is a user program error under the lane-69 exact-spelling rule
     (controller decision 2026-11-17, rule 3): the read names no
     declaration, loop counter or binder that reaches it. An
-    unlocated one keeps the historical compiler-bug text. *)
+    unlocated one keeps the historical compiler-bug text. Lane 69
+    r21: the backend gates this user-facing text to CABOL
+    source-level reads ([Compile.cps_wf_diagnostics]); other
+    languages and internal free variables keep the compiler-bug
+    class there. *)
 let string_of_issue = function
   | FreeVar (v, None) ->
       Printf.sprintf "Free variable in CPS (compiler bug): %s" v

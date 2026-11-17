@@ -250,6 +250,14 @@ val cbl84_record_map_binder_intro :
 val cbl84_map_binder_intro_seq :
   string -> (string * int * Cabol_common.Ast.loc) option
 
+(** Lane 69 r21 (review r20 B3): the lowering-order-first recorded
+    operand span of a source-level read of [name] (reads, then SEARCH
+    VARYING references, then writes; matched exactly; plumbing
+    records and empty-filename spans excluded). [None] when nothing
+    was recorded — internal (compiler-generated) free variables keep
+    the historical handling. *)
+val cbl84_recorded_read_span : string -> Cabol_common.Ast.loc option
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

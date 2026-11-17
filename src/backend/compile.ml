@@ -137,13 +137,27 @@ let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
   (* Lane 69 r20 (controller decision, rule 3): a free variable that
      still carries its source read becomes a LOCATED refusal naming
      the read site — same verdict class as main's unlocated
-     [BE-CPS-WF]. [Cabol_common.Ast] columns are 0-based; the
-     diagnostic renders them 1-based like every located lane error.
-     An unlocated free variable keeps the historical text. *)
+     [BE-CPS-WF]. Lane 69 r21 (review r20 nonblocking note 1): that
+     user-facing wording applies only to CABOL source-level reads — a
+     name the lowering recorded ([Transform_utils.
+     cbl84_recorded_read_span] is [Some], so the validator carries
+     the read's own span). Every other language and every internal
+     (compiler-generated) free variable keep the historical
+     compiler-bug class, so a real backend bug is never reported as
+     a user misspelling. [Cabol_common.Ast] columns are 0-based; the
+     diagnostic renders them 1-based like every located lane error. *)
+  let is_cabol_source_read v =
+    match language_id with
+    | Some id when String.equal id "cabol" -> (
+        match Transform_utils.cbl84_recorded_read_span v with
+        | Some _ -> true
+        | None -> false)
+    | _ -> false
+  in
   let one issue =
     let message = Cps_validator.string_of_issue issue in
     match issue with
-    | Cps_validator.FreeVar (_, Some loc) ->
+    | Cps_validator.FreeVar (v, Some loc) when is_cabol_source_read v ->
         Diagnostic.error ~code:"BE-CPS-WF" ~message
           ~primary:
             {
@@ -158,6 +172,18 @@ let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
             [
               "The read names no declaration, loop counter or binder \
                that reaches it; names are case-sensitive.";
+            ]
+          ()
+    | Cps_validator.FreeVar (v, _) ->
+        Diagnostic.error
+          ~code:"BE-CPS-WF"
+          ~message:
+            (Printf.sprintf "Free variable in CPS (compiler bug): %s" v)
+          ~origin:Diagnostic.Backend ?language_id
+          ~notes:
+            [
+              "CPS well-formedness failed after optimize; this is a \
+               frontend/compiler bug, not a user program error.";
             ]
           ()
     | _ ->
