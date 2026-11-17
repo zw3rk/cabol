@@ -239,6 +239,8 @@ val cbl84_prepass_clear_names : unit -> unit
 
 val cbl84_any_counter_intro_mem : string -> bool
 
+val cbl84_any_counter_intro_seq : string -> int option
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

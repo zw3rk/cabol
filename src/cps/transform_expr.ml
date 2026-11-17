@@ -2361,13 +2361,38 @@ let cbl84_map_binder_span ctx fallback name =
        (recorded VARYING / MAP / MATCHING introductions are not
        references; SEARCH stepped bindings are skipped the same way
        so only rule 5 fires for them) and the static checks of
-       rounds 1-3.
+       rounds 1-3. Lane 69 r18 (a) carves one exception: a case-only
+       WS read the declaration-side check exempted for an
+       exact-spelled VARYING counter takes the unbound path below —
+       the lowering binds the WS item, never the counter, so only
+       this scope can settle it.
 
     Exact programs are untouched: they contribute no free variable,
     no undeclared write under a case-differing binder, and no
     unanchored SEARCH reference, so the walk never fires and the CPS
     is byte-identical. No-op off the Cardano target and when the
     lowering installed no flow-local binder at all. *)
+let exact_counter_visible _ctx name =
+  if Utils.cbl84_in_prepass_phase () then
+    (* Lane 69 r17 (review r15 B3): walk-order visibility plus the
+       cross-paragraph flow (a straight-line caller after its PERFORM,
+       a paragraph performed from inside the loop). Anything else
+       refuses here with today's diagnostic. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_census_may_carry name
+  else
+    (* Lane 69 r17 (review r15 B3): the lowering-time check sees the
+       procedure-wide pre-pass census as well as the introductions
+       lowered so far — a use in a paragraph lowered before its loop
+       (a performed paragraph textually above the loop) still
+       resolves; the post-splice scope check keeps deciding
+       reachability against the lowered term.
+       Lane 69 r18 (a): hoisted above the flow check (was beside
+       [check_cbl77_bare]); the flow check's exempt-WS branch calls
+       it, and OCaml needs the definition first. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_any_counter_intro_mem name
+
 let check_cbl84_flow_scope ctx body =
   if not ctx.cbl57_active then ()
   else
@@ -2503,7 +2528,7 @@ let check_cbl84_flow_scope ctx body =
           true)
         else false
       in
-      let consider occ_seq name op scope =
+      let consider ~is_write occ_seq name op scope =
         (* Lane 69 r13: the innermost case-insensitive match wins
            (COBOL binding is case-insensitive — a nearer
            same-spelled-differing binder shadows an outer exact
@@ -2518,10 +2543,50 @@ let check_cbl84_flow_scope ctx body =
         | Some (n, _, _) when n = name -> true
         | _ -> false)
         || plumbed_occ occ_seq name op
-        || (match resolve_bare_decl ctx name with
+        || (match
+              (* Lane 69 r18 (a): a case-only WS read the
+                 declaration-side check exempted for an exact-spelled
+                 VARYING counter takes the unbound path — the
+                 lowering binds the WS item, never the counter, so
+                 only the scope deciding below can settle it. Writes
+                 keep today's silent path (a write installs its own
+                 binding). *)
+              (match resolve_bare_decl ctx name with
+              | R_ws chain
+                when
+                  (not is_write)
+                  && (match List.rev chain with
+                      | last :: _ -> last.Cabol_common.Ast.name <> name
+                      | [] -> false)
+                  && exact_counter_visible ctx name ->
+                  R_unknown
+              | rd -> rd)
+            with
           | R_unknown -> (
               match innermost_denoting scope name with
-              | None -> false
+              | None -> (
+                  match
+                    ( if is_write then None
+                      else Utils.cbl84_any_counter_intro_seq name )
+                  with
+                  | None -> false
+                  | Some q -> (
+                      match find_install q with
+                      | None ->
+                          gap "install" op
+                            (Printf.sprintf "%s counter-install %d" name q);
+                          true
+                      | Some (_, def, _, _) ->
+                          (* Lane 69 r18 (a): an exact-spelled
+                             counter read no binder denotes and the
+                             flow does not carry — the lowering
+                             emitted a free variable (BE-CPS-WF) on
+                             both compilers. Join the candidate
+                             order; the first-error rule renders the
+                             same-spelling "does not reach this use"
+                             refusal against the introduction. *)
+                          add_cand (occ_seq, q, name, op, name, def);
+                          true))
               | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
@@ -2656,7 +2721,7 @@ let check_cbl84_flow_scope ctx body =
                             (scopes @ [ scope ]));
                       match find_use q with
                       | Some (name, op, _, _) ->
-                          ignore (consider q name op scope)
+                          ignore (consider ~is_write:false q name op scope)
                       | None -> (
                           match find_callarg q with
                           | Some
@@ -2768,7 +2833,7 @@ let check_cbl84_flow_scope ctx body =
                     List.find_opt (fun (_, _, _, q) -> q = wq) writes
                   with
                   | Some (name, op, _, _) ->
-                      ignore (consider wq name op scope)
+                      ignore (consider ~is_write:true wq name op scope)
                   | None ->
                       gap "write-emission"
                         (match cur with
@@ -3177,7 +3242,8 @@ let check_cbl84_flow_scope ctx body =
                       (* The captured caller scope: a body-free occurrence
                          reads the caller's value at the call. *)
                       ignore
-                        (consider body_seq name body_op caller_scope))
+                        (consider ~is_write:false body_seq name body_op
+                           caller_scope))
               | None -> (
                   match find_write body_seq with
                   | Some _ ->
@@ -3185,7 +3251,8 @@ let check_cbl84_flow_scope ctx body =
                          check; only the captured caller scope below
                          decides. *)
                       ignore
-                        (consider body_seq name body_op caller_scope)
+                        (consider ~is_write:true body_seq name body_op
+                           caller_scope)
                   | None ->
                       gap "callarg-use" body_op
                         (Printf.sprintf "%s seq %d" name body_seq)))
@@ -3385,24 +3452,6 @@ let introduction_shadows_decl ctx name =
     like a visible counter is the counter's own spelling, never a
     misspelling of a declaration. Names with no visible exact
     introduction keep today's paths. *)
-let exact_counter_visible _ctx name =
-  if Utils.cbl84_in_prepass_phase () then
-    (* Lane 69 r17 (review r15 B3): walk-order visibility plus the
-       cross-paragraph flow (a straight-line caller after its PERFORM,
-       a paragraph performed from inside the loop). Anything else
-       refuses here with today's diagnostic. *)
-    Utils.cbl84_prepass_varying_mem name
-    || Utils.cbl84_census_may_carry name
-  else
-    (* Lane 69 r17 (review r15 B3): the lowering-time check sees the
-       procedure-wide pre-pass census as well as the introductions
-       lowered so far — a use in a paragraph lowered before its loop
-       (a performed paragraph textually above the loop) still
-       resolves; the post-splice scope check keeps deciding
-       reachability against the lowered term. *)
-    Utils.cbl84_prepass_varying_mem name
-    || Utils.cbl84_any_counter_intro_mem name
-
 let check_cbl77_bare ctx ?loc ?(introduction = false) name =
   (* Lane 69 r17 (review r15 B3): the census pass records VARYING
      counter introductions without checking anything — the checking
@@ -12156,9 +12205,37 @@ let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
                  identity fallback through the lowering, hence the spelling
                  the read carries. Same term the old WS fallthrough built. *)
               (mk_var (lookup_var ctx id), K_element)
-          | R_ws chain ->
+          | R_ws chain -> (
               reject_r1_ledger_fallback ctx id;
-              (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+              match List.rev chain with
+              | last :: _
+                when
+                  last.Cabol_common.Ast.name <> id
+                  && exact_counter_visible ctx id ->
+                  (* Lane 69 r18 (a): a case-only WS read spelled
+                     exactly like a visible VARYING counter. The
+                     declaration-side check stayed silent for the
+                     counter (user decision 2026-11-12), but the
+                     lowering binds the WS item — the emitted free
+                     variable dies unlocated in the backend on both
+                     compilers where the flow does not carry the
+                     counter. Record and tag exactly like an unbound
+                     read so the lowering's own post-splice scope
+                     check settles it (refusal where the flow does
+                     not carry; silence where the flow binds the
+                     counter exactly, as today). *)
+                  let op_loc, stmt_loc = cbl84_unbound_spans ctx ?loc id in
+                  let q =
+                    Utils.cbl84_record_use
+                      ~occ:(Utils.occ_id_of ctx.occ_identities id)
+                      id op_loc stmt_loc
+                  in
+                  let v = mk_var (lookup_var ctx id) in
+                  Utils.cbl84_tag_occ v q;
+                  (v, kind_of_ws_chain ctx id chain)
+              | _ ->
+                  (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+              )
           | R_unknown ->
               reject_r1_ledger_fallback ctx id;
               (* Lane 69 r9, rule 1: record the unbound-name emission

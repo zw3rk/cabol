@@ -857,6 +857,18 @@ let cbl84_census_may_carry name =
 let cbl84_any_counter_intro_mem name =
   List.exists (fun ((_, n), _) -> n = name) !cbl84_loop_counter_intro
 
+(** Lane 69 r18 (a): any VARYING counter introduction installation
+    sequence for an exact-spelled counter, regardless of paragraph —
+    for the located "does not reach this use" refusal of an
+    out-of-flow exact read (the post-splice check names the
+    introduction site via [find_install]). First recorded wins
+    (deterministic: lowering visits paragraphs in order); [None] when
+    no loop introduces it. Diagnostic-only. *)
+let cbl84_any_counter_intro_seq name =
+  match List.find_opt (fun ((_, n), _) -> n = name) !cbl84_loop_counter_intro with
+  | None -> None
+  | Some (_, q) -> Some q
+
 (** Lane 69 r17 (review r15 B1): accumulator names per loop, for
     every loop kind. The UNTIL/VARYING builders record the body's exit
     installs at build time but cannot know the reaching pre-loop
