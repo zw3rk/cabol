@@ -656,9 +656,32 @@ diagnostics.
   refund +6743, FC02 port +8016, FC03 port +4242, FC04 port +11691,
   FC05 cancel +4159 / claim +5883 / port +92419, FC06 port +95980 /
   refund +5063, FC07 port +31708), 105 corpus-idiomatic programs, 7
-  others (legacy/shared_signer +4261, shared_valid_from +23222,
+  others (examples/adabasic/shared_signer +4261, shared_valid_from +23222,
   ledgershape general/unused-spending +947/+915, locked_fc01
-  family_vesting_claim +846). No other -O1 change in the lane.
+  family_vesting_claim +846). No other -O1 change in the lane with
+  checks ON (default OFF bytes identical on all 221 files).
+  **Lane l99 r2 B4 (Fable review r1, 2026-11-17):** with
+  `--unchecked=ledger-context` at -O1 — the ADDENDUM 4 UPDATE / ADDENDUM 5
+  twin cost-cap configuration — ten tracked programs grow (UPLC text
+  bytes, BASE `50d59c95e` vs HEAD, measured `T/l99-adabasic/r2`
+  off-bytes): `examples/adabasic/shared_signer.abas` 26331->27800
+  (+1469), FC01-vesting `claim.abas` 63866->84471 (+20605), `port.abas`
+  63383->83949 (+20566), `refund.abas` 20178->21559 (+1381), FC05
+  `cancel.abas` 22083->23501 (+1418), `claim.abas` 103144->105424
+  (+2280), `port.abas` 175725->235677 (+59952), FC06-htlc `port.abas`
+  132594->195576 (+62982), `refund.abas` 37122->39164 (+2042), FC07
+  `port.abas` 41443->57991 (+16548); default OFF bytes identical on all
+  221 files. Cause: the D2 signatories kind probe, the datum kind/null
+  probes and the spent-ref null proofs stay under OFF — they are decided
+  checks (D2 named rejects; spent-ref walk; datum-shape ADDENDUM 2), not
+  the ledger-context class — so ADDENDUM 5 allows the rise once listed
+  here with the per-check cause. Verdicts identical throughout.
+  **Lane l99 r2 item 2 OFF fees (ADDENDUM 4 UPDATE twins, accept cell,
+  exact lovelace, `T/l99-adabasic/r2/fees-off.json`):** FC02 hello-owner
+  checked->unchecked default 24895.21->17227.31 (-O1 58157.04->36940.58);
+  FC04 mint-one-shot checked->unchecked default 28491.49->9594.14 (-O1
+  65621.74->18758.63, same without the authority input — the dropped
+  spent-input class).
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF
