@@ -6,11 +6,12 @@
     datum record (not field+index inference), and retained-artifact boundary
     evaluation.
 
-    FAM-1 retirement (lane 88 r9): the Menhir script-record spellings below
-    retire at the product route with located 1:1 [PASC-SURFACE-RETIRED] and
-    no artifact — one retire-pin per old spelling. Subrange verdicts keep
-    their assertions on locked twins ([AttemptCount = 0 .. 100] in-file
-    types + SpendingScript/Datum casts, subrange enforced at decode):
+    Retirement disarmed (lane 88 r10): the Menhir script-record
+    spellings below admit on the live older route — one value cell per
+    old spelling. Subrange verdicts keep their assertions on locked
+    twins ([AttemptCount = 0 .. 100] in-file types +
+    SpendingScript/Datum casts, subrange enforced at decode) and replay
+    them on the older-route artifacts:
 
     - nominal/retained/shape/arity/adversarial eval batteries keep their
       verdicts on the locked twin (1/16 accept; 0/17/reversed-wrong-shape
@@ -63,46 +64,9 @@ let read_text path =
     ~finally:(fun () -> close_in_noerr ic)
     (fun () -> really_input_string ic (in_channel_length ic))
 
-(* FAM-1 retirement (lane 88 r9): [src] is a Menhir script-record program.
-   It must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   and produce no artifact. *)
-let assert_cli_retired ~label src =
-  let path = Filename.temp_file "ox_e10_ret_" ".pascard" in
-  let oc = open_out_bin path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc src);
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc = path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      (try Sys.remove uplc with Sys_error _ -> ());
-      (try Sys.remove map with Sys_error _ -> ());
-      let out_p = Filename.temp_file "ox_e10_ret_out" ".txt" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli_path)
-             (Filename.quote path) (Filename.quote uplc)
-             (Filename.quote out_p))
-      in
-      let log =
-        let ic = open_in_bin out_p in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () -> really_input_string ic (in_channel_length ic))
-      in
-      (try Sys.remove out_p with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc) in
-      let no_map = not (Sys.file_exists map) in
-      (try Sys.remove uplc with Sys_error _ -> ());
-      (try Sys.remove map with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) (no_uplc && no_map);
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains ~sub:"[PASC-SURFACE-RETIRED]" log);
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains ~sub:":1:1:" log))
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it — vesting/subrange pins keep admission + verdict mirrors,
+   refusal pins keep precise codes, FLAG batteries are enabled. *)
 
 (* r10 item 4: [src] parses on no route, so the product CLI reports the
    precise located diagnostic (code + line + col) — never retired. *)
@@ -471,7 +435,11 @@ let test_parse_nominal_deadline_subrange _ =
    before conversion), so the Teaching Typing [PASC-E2501] refusal has no
    locked spelling. The older-route spelling is pinned retired. *)
 let test_reversed_bounds_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"reversed bounds older route" reversed_bounds_source
+  (* Retirement disarmed: the older route keeps the precise E2501
+     refusal (4:17-22; check/CLI family-diagnostic agreement lives in
+     the enabled family-diagnostic test below). *)
+  assert_cli_precise ~label:"reversed bounds older route"
+    ~code:reversed_bounds_code ~line:4 ~col:17 reversed_bounds_source
 
 (* —— 3. Singleton + arbitrary-precision (±) parse/type + signed spans —— *)
 
@@ -672,8 +640,22 @@ let locked_ambiguous_two_records_source =
       "" ]
 
 let test_params_selects_record_not_field_index _ =
-  assert_cli_retired ~label:"ambiguous records older route"
-    ambiguous_two_records_source;
+  (* Retirement disarmed: the older ambiguous spelling admits on the
+     live older route and keeps the verdicts (selects RecA). *)
+  let old_arts =
+    match (Pascard.compile_source ambiguous_two_records_source).artifacts with
+    | None -> assert_failure "older ambiguous records produced no artifact"
+    | Some arts -> arts
+  in
+  let old_eval d =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_unit ~msg:"older RecA: 1 accepts" (old_eval (Z.of_int 1));
+  assert_unit ~msg:"older RecA: 16 accepts" (old_eval (Z.of_int 16));
+  assert_fail_ev ~msg:"older RecA: 0 rejects" (old_eval Z.zero);
+  assert_fail_ev ~msg:"older RecA: 17 rejects" (old_eval (Z.of_int 17));
+  assert_fail_ev ~msg:"older RecA: 100 rejects" (old_eval (Z.of_int 100));
   with_temp_source ~prefix:"ox_e10_amb_" ambiguous_two_records_source
     (fun path ->
       match Parse.of_file path with
@@ -725,7 +707,21 @@ let test_params_selects_record_not_field_index _ =
 (* —— 6. Retained artifact: 1/16 accept, 0/17 reject, bad shape reject —— *)
 
 let test_retained_artifact_boundary_evaluations _ =
-  assert_cli_retired ~label:"bounded vesting older route" valid_bounded_vesting;
+  (* Retirement disarmed: the older vesting spelling admits on the live
+     older route and keeps the boundary verdicts. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older bounded vesting produced no artifact"
+  | Some old_arts ->
+      let validity_lower = 100 in
+      let old_eval d =
+        Eval.evaluate_validator_with_data old_arts
+          (spending_ctx_deadline ~deadline:d ~validity_lower)
+      in
+      assert_unit ~msg:"older deadline 1 accepts" (old_eval (Z.of_int 1));
+      assert_unit ~msg:"older deadline 16 accepts" (old_eval (Z.of_int 16));
+      assert_fail_ev ~msg:"older deadline 0 rejects" (old_eval Z.zero);
+      assert_fail_ev ~msg:"older deadline 17 rejects"
+        (old_eval (Z.of_int 17)));
   with_temp_source ~prefix:"ox_e10_bound_" locked_bounded_vesting (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
@@ -1035,8 +1031,10 @@ let locked_invalid_use_source =
       "" ]
 
 let test_invalid_subrange_use_typing _ =
-  assert_cli_retired ~label:"invalid subrange use older route"
-    invalid_subrange_use_source;
+  (* Retirement disarmed: the older route keeps the precise E2504
+     refusal (a Deadline-typed field in a PubKeyHash slot). *)
+  assert_cli_precise ~label:"invalid subrange use older route"
+    ~code:"PASC-E2504" ~line:9 ~col:45 invalid_subrange_use_source;
   let filename = "invalid_subrange_use.pascard" in
   let diags = Pascard.check_source ~filename locked_invalid_use_source in
   let hits =
@@ -1094,7 +1092,12 @@ let forward_ref_source =
    the record-before-Subrange allowance has no locked spelling. The
    older-route spelling is pinned retired. *)
 let test_forward_ref_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"forward ref older route" forward_ref_source
+  (* Retirement disarmed: the older forward-ref spelling admits on the
+     live older route (no locked spelling: the locked surface refuses
+     out-of-order declarations). *)
+  (match (Pascard.compile_source forward_ref_source).artifacts with
+  | None -> assert_failure "older forward ref produced no artifact"
+  | Some _ -> ())
 
 (** Wrong Constr tag / arity / shape against one retained artifact. *)
 let wrong_tag_ctx ~(validity_lower : int) : U.data =
@@ -1146,7 +1149,11 @@ let wrong_arity_extra_ctx ~(validity_lower : int) : U.data =
   | _ -> assert_failure "unexpected SC shape"
 
 let test_retained_shape_and_arity_rejects _ =
-  assert_cli_retired ~label:"shape suite older route" valid_bounded_vesting;
+  (* Retirement disarmed: the older vesting spelling admits on the live
+     older route; the locked shape/arity rows below are unchanged. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older shape suite produced no artifact"
+  | Some _ -> ());
   with_temp_source ~prefix:"ox_e10_shape_" locked_bounded_vesting (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
@@ -1227,8 +1234,24 @@ let locked_two_field_subrange_source =
       "" ]
 
 let test_declared_arity_two_field_record _ =
-  assert_cli_retired ~label:"two-field record older route"
-    two_field_subrange_source;
+  (* Retirement disarmed: the older two-field spelling admits on the
+     live older route and keeps the arity verdicts. *)
+  let old_arts =
+    match (Pascard.compile_source two_field_subrange_source).artifacts with
+    | None -> assert_failure "older two-field record produced no artifact"
+    | Some arts -> arts
+  in
+  let vl = 100 in
+  let old_eval fields =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_fields ~fields ~validity_lower:vl)
+  in
+  assert_unit ~msg:"older declared arity 2 accepts"
+    (old_eval [ U.I (Z.of_int 8); U.I Z.zero ]);
+  assert_fail_ev ~msg:"older arity 1 rejects (used only field 0)"
+    (old_eval [ U.I (Z.of_int 8) ]);
+  assert_fail_ev ~msg:"older arity 3 rejects"
+    (old_eval [ U.I (Z.of_int 8); U.I Z.zero; U.I Z.one ]);
   with_temp_source ~prefix:"ox_e10_arity2_" locked_two_field_subrange_source
     (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
@@ -1354,7 +1377,22 @@ let locked_mutated_bound_source =
       "" ]
 
 let test_adversarial_rename_and_bounds _ =
-  assert_cli_retired ~label:"renamed older route" renamed_source;
+  (* Retirement disarmed: the older renamed spelling admits on the live
+     older route and keeps the bound verdicts. *)
+  let old_arts =
+    match (Pascard.compile_source renamed_source).artifacts with
+    | None -> assert_failure "older renamed produced no artifact"
+    | Some arts -> arts
+  in
+  let vl = 100 in
+  let old_eval d =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:vl)
+  in
+  assert_unit ~msg:"older renamed 1" (old_eval (Z.of_int 1));
+  assert_unit ~msg:"older renamed 16" (old_eval (Z.of_int 16));
+  assert_fail_ev ~msg:"older renamed 0" (old_eval Z.zero);
+  assert_fail_ev ~msg:"older renamed 17" (old_eval (Z.of_int 17));
   with_temp_source ~prefix:"ox_e10_ren_" locked_renamed_source (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
@@ -1369,7 +1407,21 @@ let test_adversarial_rename_and_bounds _ =
           assert_unit ~msg:"renamed 16" (eval (Z.of_int 16));
           assert_fail_ev ~msg:"renamed 0" (eval Z.zero);
           assert_fail_ev ~msg:"renamed 17" (eval (Z.of_int 17)));
-  assert_cli_retired ~label:"mutated-lower older route" mutated_lower_source;
+  (* Retirement disarmed: the older mutated-lower spelling admits and
+     keeps the bound verdicts. *)
+  let old_lower_arts =
+    match (Pascard.compile_source mutated_lower_source).artifacts with
+    | None -> assert_failure "older mutated-lower produced no artifact"
+    | Some arts -> arts
+  in
+  let old_lower_eval d =
+    Eval.evaluate_validator_with_data old_lower_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_fail_ev ~msg:"older lower mut: 1 now rejects"
+    (old_lower_eval (Z.of_int 1));
+  assert_unit ~msg:"older lower mut: 2 accepts"
+    (old_lower_eval (Z.of_int 2));
   with_temp_source ~prefix:"ox_e10_mulo_" locked_mutated_lower_source
     (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
@@ -1383,7 +1435,21 @@ let test_adversarial_rename_and_bounds _ =
           in
           assert_fail_ev ~msg:"lower mut: 1 now rejects" (eval (Z.of_int 1));
           assert_unit ~msg:"lower mut: 2 accepts" (eval (Z.of_int 2)));
-  assert_cli_retired ~label:"mutated-upper older route" mutated_bound_source;
+  (* Retirement disarmed: the older mutated-upper spelling admits and
+     keeps the bound verdicts. *)
+  let old_upper_arts =
+    match (Pascard.compile_source mutated_bound_source).artifacts with
+    | None -> assert_failure "older mutated-upper produced no artifact"
+    | Some arts -> arts
+  in
+  let old_upper_eval d =
+    Eval.evaluate_validator_with_data old_upper_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_unit ~msg:"older upper mut: 17 accepts"
+    (old_upper_eval (Z.of_int 17));
+  assert_fail_ev ~msg:"older upper mut: 18 rejects"
+    (old_upper_eval (Z.of_int 18));
   with_temp_source ~prefix:"ox_e10_muhi_" locked_mutated_bound_source
     (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
@@ -1494,9 +1560,15 @@ let assert_map_pins ~msg ~path ~uplc_text ~source map_text =
    spelling. The older-route spelling is pinned retired; the retired
    body below is kept inert as provenance. *)
 let test_source_map_v3_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"source-map older route" valid_bounded_vesting
+  (* Retirement disarmed: the older route publishes the v3 source map;
+     the library+CLI fidelity battery below is enabled. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older source-map produced no artifact"
+  | Some arts ->
+      assert_bool "older route emits source_map_v3"
+        (Option.is_some arts.source_map_v3))
 
-let _retired_source_map_v3_library_and_cli _ =
+let test_source_map_v3_library_and_cli _ =
   (* Ruling 25: site-mapping fidelity pins the O1 lowering. *)
   with_temp_source ~prefix:"ox_e10_map_" valid_bounded_vesting (fun path ->
       let uplc = path ^ ".uplc" in
@@ -1553,7 +1625,16 @@ let _retired_source_map_v3_library_and_cli _ =
 
 (** Valid [pascard check]: exit 0, no UPLC/map artifacts, library parity. *)
 let test_cli_check_valid_no_artifacts _ =
-  assert_cli_retired ~label:"check-valid older route" valid_bounded_vesting;
+  (* Retirement disarmed: the older vesting spelling checks clean on
+     the live older route; the locked checks below are unchanged. *)
+  with_temp_source ~prefix:"ox_e10_chkok_old_" valid_bounded_vesting
+    (fun old_path ->
+      let old_src_diags =
+        Pascard.check_source ~filename:old_path valid_bounded_vesting
+      in
+      let old_file_diags = Pascard.check_file old_path in
+      assert_bool "older check_source clean" (not (Diag.has_error old_src_diags));
+      assert_bool "older check_file clean" (not (Diag.has_error old_file_diags)));
   with_temp_source ~prefix:"ox_e10_chkok_" locked_bounded_vesting (fun path ->
       let src_diags =
         Pascard.check_source ~filename:path locked_bounded_vesting
@@ -1588,10 +1669,13 @@ let test_cli_check_valid_no_artifacts _ =
    older-route spelling is pinned retired; the retired body below is
    kept inert as provenance. *)
 let test_cli_check_reversed_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"reversed family-diagnostic older route"
-    reversed_bounds_source
+  (* Retirement disarmed: the older route keeps the precise E2501
+     refusal; the check/CLI family-diagnostic agreement battery below
+     is enabled. *)
+  assert_cli_precise ~label:"reversed family-diagnostic older route"
+    ~code:reversed_bounds_code ~line:4 ~col:17 reversed_bounds_source
 
-let _retired_cli_check_reversed_family_diagnostic _ =
+let test_cli_check_reversed_family_diagnostic _ =
   with_temp_source ~prefix:"ox_e10_revchk_" reversed_bounds_source (fun path ->
       let src_diags =
         Pascard.check_source ~filename:path reversed_bounds_source
@@ -1676,10 +1760,12 @@ end.|}
    older-route spelling is pinned retired; the retired body below is
    kept inert as provenance. *)
 let test_starts_after_literal_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"starts-after older route"
-    starts_after_literal_source
+  (* Retirement disarmed: the older route keeps the precise E022
+     refusal; the check/compile agreement battery below is enabled. *)
+  assert_cli_precise ~label:"starts-after older route"
+    ~code:unsupported_teaching_code ~line:4 ~col:3 starts_after_literal_source
 
-let _retired_starts_after_literal_check_matches_compile _ =
+let test_starts_after_literal_check_matches_compile _ =
   with_temp_source ~prefix:"ox_e10_e022_" starts_after_literal_source
     (fun path ->
       let uplc = path ^ ".uplc" in
@@ -1758,9 +1844,13 @@ let datum_constr_field_site = "fld6.constr"
    older-route spelling is pinned retired; the retired body below is
    kept inert as provenance. *)
 let test_constr_field_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"constr field older route" constr_field_source
+  (* Retirement disarmed: the older constr-field spelling admits on the
+     live older route; the no-collision battery below is enabled. *)
+  (match (Pascard.compile_source constr_field_source).artifacts with
+  | None -> assert_failure "older constr-field produced no artifact"
+  | Some _ -> ())
 
-let _retired_constr_field_no_site_collision _ =
+let test_constr_field_no_site_collision _ =
   with_temp_source ~prefix:"ox_e10_constr_" constr_field_source (fun path ->
       let check_diags =
         Pascard.check_source ~filename:path constr_field_source
@@ -2139,13 +2229,17 @@ let test_b1_comment_neutrals_threshold_v2_route _ =
         "end.";
         "" ]
   in
-  (* FAM-1 retirement (lane 88 r9): the FAM-1 threshold spelling is
-     retired with the route — a leading comment changes neither the
-     refusal nor the retirement. Both spellings must fail at the public
-     CLI with [PASC-SURFACE-RETIRED] and no artifact. *)
+  (* Retirement disarmed: the FAM-1 threshold spelling admits on the
+     live older route — a leading comment changes neither admission nor
+     verdicts. Both spellings must compile at the public CLI with an
+     artifact. *)
   let commented = "# plutus v comment only\n" ^ base in
-  assert_cli_retired ~label:"threshold base older route" base;
-  assert_cli_retired ~label:"threshold commented older route" commented
+  (match (Pascard.compile_source base).artifacts with
+  | None -> assert_failure "older threshold base produced no artifact"
+  | Some _ -> ());
+  (match (Pascard.compile_source commented).artifacts with
+  | None -> assert_failure "older threshold commented produced no artifact"
+  | Some _ -> ())
 
 (** B1 — identical residual programs differ only by name: same success. *)
 let test_b1_program_name_does_not_route _ =
@@ -2274,8 +2368,10 @@ let retired_plutus_span_source =
 (** B1 — plutus span from tokens: comment text must not steal the
     version-gate primary. *)
 let test_b1_plutus_span_ignores_comment_text _ =
-  assert_cli_retired ~label:"plutus-span older route"
-    retired_plutus_span_source;
+  (* Retirement disarmed: the older plutus-v1 spelling keeps the precise
+     BE-E011 version-gate refusal at the real decl line. *)
+  assert_cli_precise ~label:"plutus-span older route" ~code:"BE-E011"
+    ~line:3 ~col:1 retired_plutus_span_source;
   let filename = "ox_e10_plutus_comment_span.pascard" in
   let diags = Pascard.check_source ~filename locked_plutus_span_source in
   let hits =
@@ -2344,9 +2440,13 @@ let test_b2_site_namespace_no_locked_spelling_flagged _ =
         "end.";
         "" ]
   in
-  assert_cli_retired ~label:"hyphenated-site older route" source
+  (* Retirement disarmed: the older hyphenated spelling admits on the
+     live older route; the cross-category battery below is enabled. *)
+  (match (Pascard.compile_source source).artifacts with
+  | None -> assert_failure "older hyphenated-site produced no artifact"
+  | Some _ -> ())
 
-let _retired_b2_site_namespace_cross_category _ =
+let test_b2_site_namespace_cross_category _ =
   let filename = "ox_e10_site_collide.pascard" in
   let source =
     String.concat "\n"
@@ -2429,13 +2529,20 @@ let suite =
          "adversarial_rename_and_bounds" >:: test_adversarial_rename_and_bounds;
          "source_map_v3_no_locked_spelling_FLAG"
          >:: test_source_map_v3_no_locked_spelling_flagged;
+         "source_map_v3_library_and_cli" >:: test_source_map_v3_library_and_cli;
          "cli_check_valid_no_artifacts" >:: test_cli_check_valid_no_artifacts;
          "cli_check_reversed_no_locked_spelling_FLAG"
          >:: test_cli_check_reversed_no_locked_spelling_flagged;
+         "cli_check_reversed_family_diagnostic"
+         >:: test_cli_check_reversed_family_diagnostic;
          "starts_after_literal_no_locked_spelling_FLAG"
          >:: test_starts_after_literal_no_locked_spelling_flagged;
+         "starts_after_literal_check_matches_compile"
+         >:: test_starts_after_literal_check_matches_compile;
          "constr_field_no_locked_spelling_FLAG"
          >:: test_constr_field_no_locked_spelling_flagged;
+         "constr_field_no_site_collision"
+         >:: test_constr_field_no_site_collision;
          "v2_arb_scanner_earlier_keeps_canonical"
          >:: test_v2_arb_scanner_earlier_keeps_canonical;
          "v2_arb_same_line_appends_canonical"
@@ -2475,7 +2582,9 @@ let suite =
          "b1_string_literal_plutus_neutral"
          >:: test_b1_string_literal_plutus_neutral;
          "b2_site_namespace_no_locked_spelling_FLAG"
-         >:: test_b2_site_namespace_no_locked_spelling_flagged
+         >:: test_b2_site_namespace_no_locked_spelling_flagged;
+         "b2_site_namespace_cross_category"
+         >:: test_b2_site_namespace_cross_category
        ]
 
 let () = run_test_tt_main suite
