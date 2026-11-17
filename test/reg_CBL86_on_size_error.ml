@@ -1564,6 +1564,177 @@ let f6_n7_dangling_not _ =
          \       COMPUTE A = 10 / Z ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE.\n\
          \       GOBACK RETURNING A.")
 
+(* Lane 86 r9 (review r8 B1): a statement after the checked take
+   inside an inner TEST AFTER body, under an outer UNTIL loop. The
+   inner until-exit used to fall back to the bare arm flag (the
+   outer recursed with stale accumulators and spun); it now keeps
+   the default exit and the enclosing splice threads the outer
+   continuation through. 1 outer x 1 inner iteration: A = 20,
+   S = 1. *)
+let f6_b1_take_trailing_until _ =
+  check_value_budgets ~label:"f6-b1-take-trailing-until"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 1 ADD 1 TO I PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE ADD 1 TO S END-PERFORM END-PERFORM. COMPUTE R = A * 100000 + S * 1000 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "2001000")
+
+(* Lane 86 r9 (review r8 B1): NOT-only take with a trailing
+   statement (the NOT arm writes every iteration). A = 20,
+   S = 1 (NOT), K = 1 (trail). *)
+let f6_b1_take_trailing_not _ =
+  check_value_budgets ~label:"f6-b1-take-trailing-not"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 1 ADD 1 TO I PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE A = 10 * Z NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE ADD 1 TO K END-PERFORM END-PERFORM. COMPUTE R = A * 100000 + S * 1000 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "2001001")
+
+(* Lane 86 r9 (review r8 B1): same shape under a VARYING outer
+   (covers the VARYING lowering's copy of the fix). 1 outer x 1
+   inner iteration: A = 20, S = 1. *)
+let f6_b1_take_trailing_varying _ =
+  check_value_budgets ~label:"f6-b1-take-trailing-varying"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 MOVE 0 TO J PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE ADD 1 TO S END-PERFORM END-PERFORM. COMPUTE R = A * 100000 + S * 1000 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "2001000")
+
+(* Lane 86 r9 (review r8 B1): overflow take followed by a trailing
+   rewrite (the f_u1ta_native_ovf_add_a shape). 505 * 2 overflows
+   twice (A preserved: 3 -> 4 -> 5); the review's hand value 4
+   undercounts the second iteration. *)
+let f6_b1_ovf_then_add _ =
+  check_value_budgets ~label:"f6-b1-ovf-then-add"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 1 ADD 1 TO I PERFORM WITH TEST AFTER UNTIL J = 2 ADD 1 TO J COMPUTE A = 505 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE ADD 1 TO A END-PERFORM END-PERFORM. GOBACK RETURNING A.")
+    ~expected:(int_result "5")
+
+(* Lane 86 r9 (review r8 B2): an IF inside the ON handler body used
+   to yield unit () on the handler arm (the splice stopped at the
+   user's unmarked IF join); fixed by the NEW-ITEM splice, pinned
+   here. ON runs once (505 * 2 overflows 9(3)): F = 7, A = 3. *)
+let f6_b2_handler_if _ =
+  check_value_budgets ~label:"f6-b2-handler-if"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 1 ADD 1 TO I PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE A = 505 * Z ON SIZE ERROR IF F = 0 MOVE 7 TO F ELSE ADD 1 TO F END-IF END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100000 + S * 1000 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "300070")
+
+(* Lane 86 r9 (review r8 B2): IF/ELSE in the ON handler with a NOT
+   clause present (the h_u1is_on_ifelse_not shape). F = 7, A = 3. *)
+let f6_b2_handler_ifelse_not _ =
+  check_value_budgets ~label:"f6-b2-handler-ifelse-not"
+    ~source:(prog
+       "01 I PIC 9 VALUE 0.\n\
+         \       01 J PIC 9 VALUE 0.\n\
+         \       01 K PIC 9 VALUE 0.\n\
+         \       01 S PIC 9(3) VALUE 0.\n\
+         \       01 A PIC 9(3) VALUE 3.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 Z PIC 9 VALUE 2.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM UNTIL I = 1 ADD 1 TO I PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE A = 505 * Z ON SIZE ERROR IF F = 0 MOVE 7 TO F ELSE ADD 1 TO F END-IF NOT ON SIZE ERROR ADD 1 TO S END-COMPUTE END-PERFORM END-PERFORM. COMPUTE R = A * 100000 + S * 1000 + F * 10 + K. GOBACK RETURNING R.")
+    ~expected:(int_result "300070")
+
+(* Lane 86 r9 (review r8 B3): P-scaling capacity is high-order loss
+   only — 949 into PIC 9PP fits (stores 900, runs NOT), while 1000
+   overflows. R = N * 10 + F = 9001. *)
+let f6_b3_p_band _ =
+  check_value_budgets ~label:"f6-b3-p-band"
+    ~source:(prog
+       "01 N PIC 9PP VALUE 0.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 949 ON SIZE ERROR MOVE 7 TO F NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "9001")
+
+(* Lane 86 r9 (review r8 B3): the fit store scales too — 7 into
+   PIC 9PP stores 0 (ON skipped, F stays 0, R = 0). *)
+let f6_b3_p_fit _ =
+  check_value_budgets ~label:"f6-b3-p-fit"
+    ~source:(prog
+       "01 N PIC 9PP VALUE 0.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 7 ON SIZE ERROR MOVE 7 TO F END-COMPUTE. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "0")
+
+(* Lane 86 r9 (review r8 B3): bare (unchecked) arithmetic stores
+   scale as well — COMPUTE N = 1234 into PIC 9PP stores 200. *)
+let f6_b3_p_bare _ =
+  check_value_budgets ~label:"f6-b3-p-bare"
+    ~source:(prog
+       "01 N PIC 9PP VALUE 0.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 1234. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "2000")
+
+(* Lane 86 r9 (review r8 B3): leading-P (below-1) pictures truncate
+   every non-zero integer to 0, bare included. *)
+let f6_b3_p_leading_bare _ =
+  check_value_budgets ~label:"f6-b3-p-leading-bare"
+    ~source:(prog
+       "01 N PIC PP9 VALUE 0.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 5. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "0")
+
+(* Lane 86 r9 (review r8 B3): a negative into an unsigned P picture
+   stays a size error (decided rule); N keeps 0, ON runs F = 7. *)
+let f6_b3_p_neg_unsigned _ =
+  check_value_budgets ~label:"f6-b3-p-neg-unsigned"
+    ~source:(prog
+       "01 N PIC 9PP VALUE 0.\n\
+         \       01 F PIC 9(2) VALUE 0.\n\
+         \       01 R PIC S9(15) VALUE 0."
+       "       MAIN.\n\
+         \       COMPUTE N = 0 - 7 ON SIZE ERROR MOVE 7 TO F END-COMPUTE. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
+    ~expected:(int_result "7")
+
 (* Lane 86 r3: loop-div0-depth1.cabol. A divisor take with no
    enclosing loop lowers locally (the take's own loop handles the
    three arms): DIVIDE BY zero is a size error, the ON body runs
@@ -2188,6 +2359,17 @@ let suite =
          "f6-n3-trailing-p-neg" >:: f6_n3_trailing_p_neg;
          "f6-n4-literal-zero-nested" >:: f6_n4_literal_zero_nested;
          "f6-n7-dangling-not" >:: f6_n7_dangling_not;
+         "f6-b1-take-trailing-until" >:: f6_b1_take_trailing_until;
+         "f6-b1-take-trailing-not" >:: f6_b1_take_trailing_not;
+         "f6-b1-take-trailing-varying" >:: f6_b1_take_trailing_varying;
+         "f6-b1-ovf-then-add" >:: f6_b1_ovf_then_add;
+         "f6-b2-handler-if" >:: f6_b2_handler_if;
+         "f6-b2-handler-ifelse-not" >:: f6_b2_handler_ifelse_not;
+         "f6-b3-p-band" >:: f6_b3_p_band;
+         "f6-b3-p-fit" >:: f6_b3_p_fit;
+         "f6-b3-p-bare" >:: f6_b3_p_bare;
+         "f6-b3-p-leading-bare" >:: f6_b3_p_leading_bare;
+         "f6-b3-p-neg-unsigned" >:: f6_b3_p_neg_unsigned;
          "f6-loop-seq-two" >:: f6_loop_seq_two;
          "f6-loop-nested-multi-inner" >:: f6_loop_nested_multi_inner;
          "f6-loop-nested-idata-handler" >:: f6_loop_nested_idata_handler;
