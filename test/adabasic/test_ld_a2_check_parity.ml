@@ -1388,6 +1388,113 @@ let test_row4_single_views_compile _ =
   ignore (compile_ok ~filename:"ld-a2.abas" row4_single_views_ok)
 
 (* ------------------------------------------------------------------ *)
+(* Lane 99 r4 B1: payload-free REQUIRE+ACCEPT bodies under the four
+   fallback-owned purposes (REWARDING / CERTIFYING / VOTING / PROPOSING)
+   check and compile through the CLI general_fallback rescue — the
+   boundary admission refuses exactly what the full chain (route plus
+   fallback) refuses. The 12 shapes below (time lock, signer-IN, both
+   legs under each purpose) pass both sides; the 8 shapes the general
+   route declines (TRANSACTION_SIGNED_BY, WITH PAYLOAD over a non-family
+   leg) keep the route triple on both sides. *)
+
+let boundary_purposes = [ "REWARDING"; "CERTIFYING"; "VOTING"; "PROPOSING" ]
+
+let boundary_source purpose body_lines =
+  lines
+    ([ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V"; "  " ^ purpose ^ " CONTEXT Ctx" ]
+    @ body_lines)
+
+let boundary_accept_bodies =
+  [
+    ("time lock", [ "  REQUIRE Ctx.ValidityStart >= 1790000000"; "  ACCEPT" ]);
+    ( "signer-IN",
+      [
+        Printf.sprintf "  REQUIRE PaymentKeyHash(\"%s\") IN Ctx.Signers" key_hex;
+        "  ACCEPT";
+      ] );
+    ( "both legs",
+      [
+        "  REQUIRE Ctx.ValidityStart >= 1790000000";
+        Printf.sprintf "  REQUIRE PaymentKeyHash(\"%s\") IN Ctx.Signers" key_hex;
+        "  ACCEPT";
+      ] );
+  ]
+
+let test_boundary_payload_free_accepts _ =
+  List.iter
+    (fun purpose ->
+      List.iter
+        (fun (label, body) ->
+          let src = boundary_source purpose body in
+          ignore (check_ok ~filename:"ld-a2.abas" src);
+          ignore (compile_ok ~filename:"ld-a2.abas" src);
+          ignore label)
+        boundary_accept_bodies)
+    boundary_purposes
+
+let boundary_refuse_message purpose =
+  let legs =
+    match purpose with
+    | "REWARDING" -> "REWARD_*"
+    | "CERTIFYING" -> "CERT_*"
+    | "VOTING" -> "VOTER_*"
+    | _ -> "PROPOSAL_*"
+  in
+  let code = if String.equal purpose "REWARDING" then "ABAS-XR-CORE" else "ABAS-XA-CORE" in
+  Printf.sprintf "[%s] a %s CONTEXT validator decodes its policy payload with \
+                  WITH PAYLOAD AS <record> and states %s REQUIRE legs before \
+                  ACCEPT"
+    code purpose legs
+
+let boundary_payload_message purpose =
+  let legs =
+    match purpose with
+    | "REWARDING" -> "REWARD_*"
+    | "CERTIFYING" -> "CERT_*"
+    | "VOTING" -> "VOTER_*"
+    | _ -> "PROPOSAL_*"
+  in
+  let code = if String.equal purpose "REWARDING" then "ABAS-XR-CORE" else "ABAS-XA-CORE" in
+  Printf.sprintf "[%s] a %s CONTEXT payload body states only %s REQUIRE legs \
+                  before ACCEPT"
+    code purpose legs
+
+let boundary_payload_source purpose =
+  lines
+    [
+      "CONTRACT T";
+      "TARGET PlutusV3";
+      "TYPE R AS RECORD";
+      "PayTo AS Credential";
+      "END TYPE";
+      "VALIDATOR V";
+      "  " ^ purpose ^ " CONTEXT Ctx";
+      "  WITH PAYLOAD AS R";
+      "  REQUIRE Ctx.ValidityStart >= 1790000000";
+      "  ACCEPT";
+      "  END WITH";
+    ]
+
+let test_boundary_nonfamily_refusals _ =
+  List.iter
+    (fun purpose ->
+      let signed =
+        boundary_source purpose
+          [
+            Printf.sprintf
+              "  REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))" key_hex;
+            "  ACCEPT";
+          ]
+      in
+      expect_exact_parity ~label:(purpose ^ " signed_by") ~code:"ABAS-LOWER"
+        ~line:3 ~column:1 ~message:(boundary_refuse_message purpose) signed;
+      expect_exact_parity ~label:(purpose ^ " payload validity")
+        ~code:"ABAS-LOWER" ~line:6 ~column:1
+        ~message:(boundary_payload_message purpose)
+        (boundary_payload_source purpose))
+    boundary_purposes
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "LD-A2 check-compile parity"
@@ -1480,6 +1587,9 @@ let suite =
          >:: test_ctx_flat_paid_negative_minimum_refused;
          "CTX flat paid huge minimum refused"
          >:: test_ctx_flat_paid_huge_minimum_refused;
+         "B1 boundary payload-free accepts"
+         >:: test_boundary_payload_free_accepts;
+         "B1 boundary nonfamily refusals" >:: test_boundary_nonfamily_refusals;
        ]
 
 let () = run_test_tt_main suite
