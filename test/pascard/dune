@@ -135,7 +135,7 @@
 (test
  (name test_gen10_context_purpose)
  (modules test_gen10_context_purpose)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

@@ -26,6 +26,31 @@ module Purpose = Cabol_kernel.Script_context
 module U = Cabol_uplc.Uplc_ast
 module Pv3 = Cabol_common.Plutus_v3
 module Diag = Cabol_backend.Diagnostic
+module Cost = Cabol_pascard.Flagship_envelope
+module Opt = Cabol_common.Optimization_level
+
+(* Pluc Data-argument spelling (same shape as the twin-9 battery's
+   renderer): Constr/tag, I, B #hex, List, Map pairs. *)
+let rec render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (render_data k) (render_data v))
+              pairs))
 
 let pkh_ben = "ben"
 
@@ -602,6 +627,139 @@ let test_older_extra_ghost_retired _ =
   assert_refuses ~label:"older extra ghost" ~code:"PASC-P5-E022"
     retired_extra_ghost_source
 
+(* MintLock twin battery (lane 88 r10): verdict agreement between the
+   older minting+hashlock program and the locked Minting-cast twin on
+   minting fixtures, at default and -O1, old/off/on all three. Cost caps
+   (twin-9 convention: old vs ledger-OFF twin) HOLD at both levels;
+   ledger-ON figures reported alongside. *)
+let mintlock_off_policy () =
+  match Cabol_common.Check_policy.add_unchecked
+    Cabol_common.Check_policy.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+
+let test_mintlock_twin_battery _ =
+  let accept_ctx =
+    minting_data
+      ~entries:[ (policy, [ ("tok", 1) ]) ]
+      ~redeemer_bytes:(Some secret_preimage) ()
+  in
+  let rows =
+    [
+      ("accept", accept_ctx, true);
+      ( "wrong-preimage",
+        minting_data
+          ~entries:[ (policy, [ ("tok", 1) ]) ]
+          ~redeemer_bytes:(Some "other") (),
+        false );
+      ( "empty-mint",
+        minting_data ~entries:[] ~redeemer_bytes:(Some secret_preimage) (),
+        false );
+      ("spending-ctx", spending_ctx ~redeemer_bytes:secret_preimage (), false);
+    ]
+  in
+  let compile_with opt check_policy src =
+    let out =
+      match opt, check_policy with
+      | None, None -> compile src
+      | Some level, None ->
+          Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+            src
+      | None, Some policy ->
+          Cabol_pascard.Pascard.compile_source ~check_policy:policy src
+      | Some level, Some policy ->
+          Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+            ~check_policy:policy src
+    in
+    match out.Cabol_backend.Compile.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          ("mintlock battery did not compile: "
+          ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
+  in
+  let cost_of ~what arts =
+    match
+      Cost.cost_with_data
+        ~data:(Printf.sprintf "(con data (%s))" (render_data accept_ctx))
+        arts.Arts.uplc_text
+    with
+    | Cost.Measured_cost { cpu; memory } -> (cpu, memory)
+    | Cost.Uncosted reason -> assert_failure (what ^ ": uncosted: " ^ reason)
+  in
+  let run_level ~label opt =
+    (* Cap convention (twin-9): old vs ledger-OFF twin; the ledger-ON
+       twin runs the verdict rows (extra envelope checks) but never the
+       cap. *)
+    let old_arts =
+      compile_with opt None retired_minting_plus_hashlock_source
+    in
+    let off_arts =
+      compile_with opt
+        (Some (mintlock_off_policy ()))
+        minting_plus_hashlock_source
+    in
+    let on_arts =
+      compile_with opt
+        (Some Cabol_common.Check_policy.all_on)
+        minting_plus_hashlock_source
+    in
+    List.iter
+      (fun (name, ctx, wants) ->
+        let check what arts =
+          match Eval.evaluate_validator_with_data arts ctx with
+          | Eval.Success (Eval.VConst U.Unit) ->
+              assert_bool (label ^ "/" ^ what ^ "/" ^ name ^ " must accept")
+                wants
+          | Eval.Failure _ ->
+              assert_bool (label ^ "/" ^ what ^ "/" ^ name ^ " must reject")
+                (not wants)
+          | Eval.Unsupported message ->
+              assert_failure
+                (label ^ "/" ^ what ^ "/" ^ name ^ " unsupported: " ^ message)
+          | Eval.Success _ ->
+              assert_failure
+                (label ^ "/" ^ what ^ "/" ^ name ^ " non-unit success")
+        in
+        check "old" old_arts;
+        check "twin-off" off_arts;
+        check "twin-on" on_arts)
+      rows;
+    let old_cpu, old_mem = cost_of ~what:("old/" ^ label) old_arts in
+    let off_cpu, off_mem = cost_of ~what:("twin-off/" ^ label) off_arts in
+    let on_cpu, on_mem = cost_of ~what:("twin-on/" ^ label) on_arts in
+    Printf.printf
+      "mintlock-twin cost %s accept: old=%d/%d off=%d/%d on=%d/%d\n%!" label
+      old_cpu old_mem off_cpu off_mem on_cpu on_mem;
+    (old_cpu, old_mem, off_cpu, off_mem)
+  in
+  let default_old_cpu, default_old_mem, default_twin_cpu, default_twin_mem =
+    run_level ~label:"default" None
+  in
+  let old_cpu, old_mem, twin_cpu, twin_mem =
+    run_level ~label:"-O1" (Some Opt.O1)
+  in
+  (* Default cap HOLDS (ADDENDUM 6(1) MAIN baseline: 12798367/48504).
+     The session-8 OPEN was a measurement artifact: that campaign cost
+     the ledger-ON twin (on=~9.9M/39k, still under old but closer);
+     the cap convention compares ledger-OFF (twin-9), which holds
+     with ~30% margin. *)
+  assert_bool
+    (Printf.sprintf "mintlock default: twin CPU %d <= old CPU %d"
+       default_twin_cpu default_old_cpu)
+    (default_twin_cpu <= default_old_cpu);
+  assert_bool
+    (Printf.sprintf "mintlock default: twin mem %d <= old mem %d"
+       default_twin_mem default_old_mem)
+    (default_twin_mem <= default_old_mem);
+  (* -O1 cap HOLDS (ADDENDUM 6(1) MAIN baseline: 30745569/118100). *)
+  assert_bool
+    (Printf.sprintf "mintlock -O1: twin CPU %d <= old CPU %d" twin_cpu old_cpu)
+    (twin_cpu <= old_cpu);
+  assert_bool
+    (Printf.sprintf "mintlock -O1: twin mem %d <= old mem %d" twin_mem old_mem)
+    (twin_mem <= old_mem)
+
 let test_older_minting_plus_hashlock_retired _ =
   let compiled =
     compile_ok "older minting + hashlock" retired_minting_plus_hashlock_source
@@ -648,6 +806,8 @@ let suite =
          "older extra ghost retired" >:: test_older_extra_ghost_retired;
          "older minting + hashlock retired"
          >:: test_older_minting_plus_hashlock_retired;
+         "mintlock twin battery (verdicts agree; -O1 cap)"
+         >:: test_mintlock_twin_battery;
        ]
 
 let () = run_test_tt_main suite
