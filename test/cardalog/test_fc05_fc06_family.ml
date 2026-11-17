@@ -204,6 +204,18 @@ let dispatch_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog
 let fc05_locked_fixture_path =
   Filename.concat project_root
     "test/cardalog/fixtures/fc05_locked_dispatch.clog"
+let fc05_claim_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ]
+
+(* R3-B1 (lane 91 r10): the shipped FC05 claim is main's text again (atom
+   key `ben`); on HEAD it refuses with the located FAM-2/LD-D4 key error
+   (CLOG-E2013) — the same decided class as the fc01 raw-atom files — so
+   main's flat artifact is unreachable without weakening FAM-2 (the
+   flat-identity criterion needs a controller ruling). The locked rewrite
+   lives on ONLY as this fixture, where the equal-split rows still
+   collapse until lane 94's every-output fold. *)
+let fc05_locked_claim_fixture_path =
+  Filename.concat project_root
+    "test/cardalog/fixtures/fc05_locked_claim.clog"
 let fc06_dispatch_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]
 let fc06_claim_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "claim.clog" ]
 let fc06_refund_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "refund.clog" ]
@@ -325,6 +337,34 @@ let test_fc05_equal_payouts_expected_failure _ =
     skip_if true
       "expected failure until lane 94: identical rows collapse \
        (user decision 2026-11-14 every-output-counts)"
+
+(* R3-B1 (lane 91 r10): the locked claim rewrite collapses identical
+   rows (20+20 rejects at default and -O1, ON and OFF) — the R3-B1 defect
+   preserved for lane 94 — so this row is an expected failure until lane
+   94 lands (user decision 2026-11-14 every-output-counts), mirroring the
+   locked-dispatch cell above. *)
+let test_fc05_claim_equal_payouts_expected_failure _ =
+  let arts, _ = compile_file fc05_locked_claim_fixture_path in
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  let got =
+    eval
+      (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+         ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ())
+  in
+  if got then ()
+  else
+    skip_if true
+      "expected failure until lane 94: identical rows collapse \
+       (user decision 2026-11-14 every-output-counts)"
+
+(* R3-B1 (lane 91 r10): the shipped claim keeps main's text (atom `ben`),
+   so on HEAD it refuses with the located FAM-2/LD-D4 key error
+   (CLOG-E2013) — the same decided class as the fc01 raw-atom files —
+   instead of compiling to main's artifact. *)
+let test_fc05_shipped_claim_atom_refused _ =
+  let out = refused_file fc05_claim_path in
+  assert_bool "shipped claim refused with CLOG-E2013"
+    (contains (diagnostic_codes out) "CLOG-E2013")
 
 (* R2-B1 (lane 91 r9): the shipped dispatch keeps main's verdicts, so
    the identical-row split accepts on the older route. *)
@@ -951,6 +991,9 @@ let suite =
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
     "fc05 equal payouts expected failure" >:: test_fc05_equal_payouts_expected_failure;
     "fc05 shipped equal payouts accept" >:: test_fc05_shipped_equal_payouts_accept;
+    "fc05 claim equal payouts expected failure"
+    >:: test_fc05_claim_equal_payouts_expected_failure;
+    "fc05 shipped claim atom refused" >:: test_fc05_shipped_claim_atom_refused;
     "fc05 reordered orders agree" >:: test_fc05_reordered_orders_agree;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;

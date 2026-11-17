@@ -802,7 +802,7 @@ claim(
 
 (* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
+(* FAM-1 (lane 91) moved eleven canonical examples to locked modules:
    they check clean (exit 0); FC06 dispatch joined in the Item-4
    rewrite (G9 htlc datum schema, G9b redeemer field bytes). The FC06
    claim now enrolls the validated buyer key (r7) and checks clean on
@@ -811,7 +811,10 @@ claim(
    below (verified against the restored route chooser). R2-B1 (lane 91
    r9, user decision 2026-11-17): the FC05 dispatch is the older-route
    program again, so it leaves this list (its verdicts are pinned by
-   the family suite on the older route instead).
+   the family suite on the older route instead). R3-B1 (lane 91 r10):
+   the FC05 claim is main's text again (atom `ben`), so it leaves this
+   list too: it refuses with the located FAM-2/LD-D4 key error
+   (CLOG-E2013, pinned by the STOP set below and the family suite).
    FAM-2/LD-D4 atom errors fire on the library route
    (Surface.compile) and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
@@ -823,20 +826,23 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
     "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog";
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 4, updated r7): the gap inventory keeps
+(* STOP set (lane 91 round 4, updated r7, r10): the gap inventory keeps
    the remaining support file on the live older route until the locked
    surface reaches parity (FC02, FC04 and the FC06 dispatch moved to
    locked modules in the Item-4 rewrites; the FC06 claim now enrolls
    the validated buyer key and compiles on the older route, while
-   port.clog is not the enrolled policy and stays typed). *)
+   port.clog is not the enrolled policy and stays typed). R3-B1
+   (lane 91 r10): the shipped FC05 claim is main's text again, so it
+   refuses here with the located FAM-2/LD-D4 key error (decided class,
+   same as the fc01 raw-atom files). *)
 let pre_lock_regression_stop : (string * string) list =
   [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
+    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", "CLOG-E2013");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =

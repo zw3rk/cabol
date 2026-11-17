@@ -311,7 +311,9 @@
        (modules test_fc05_fc06_family)
        (deps ../../src/cardalog/cardalog_main.exe
              ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+             ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
              fixtures/fc05_locked_dispatch.clog
+             fixtures/fc05_locked_claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
