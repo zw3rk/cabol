@@ -663,6 +663,18 @@ diagnostics.
   FC06-refund +210 B, shared_paid_to +203 B, vector_paid_to +326 B;
   -O1 marginal (controller call): FC06-port +180 B both legs (bytes
   pass with the 226 B decided allowance; fee inside the probe fee).
+  FC04 ON-path ruling-18 attribution (evidence `regions_r10.md`): lock
+  minus off (same binary+source, only `--unchecked=ledger-context`
+  differs; the dropped set is exactly the ruling-18 class) is +119 B /
+  +5981.7 fee default and +592 B / +31397.9 fee -O1; net ON overage
+  +16 B / +165 B is ruling-18 checks offset by P2 savings — no uncaused
+  ON-path residue. OFF-switch byte identity: lane binary on main sources
+  reproduces main's shipped artifact byte-for-byte, so the off-vs-old gap
+  is 100% locked rewrite. Pilot region splits (off-basis): hello narrow
+  91 B default (purpose-tag + unused-`s` casts) with body at parity;
+  shared_paid_to narrow 97 B with body 84 B better than canonical. Probe
+  `strictness_r10.md`: two unlisted decided strictness rows for hello
+  (malformed outref index, datum tag 9; N3 family).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in
