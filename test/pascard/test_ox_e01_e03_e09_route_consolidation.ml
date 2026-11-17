@@ -831,64 +831,23 @@ let test_private_retired_clients_cannot_compile_or_link _ =
 
 (* —— D. Purpose ledger —— *)
 
-(** FAM-1 retirement (lane 88 r9): an older-route accept source refuses
-    through the public route with located 1:1 [PASC-SURFACE-RETIRED]
-    naming [route_label] and the locked form, and produces no artifact. *)
-let assert_product_retired ~label ~route_label source =
+(** FAM-1 retirement disarmed (lane 88 r10): an older-route accept
+    source admits at the product route — it compiles with no errors and
+    produces an artifact. *)
+let assert_product_admits ~label source =
   let outcome = P.compile_source source in
-  assert_bool (label ^ ": no artifact")
-    (Option.is_none outcome.Compile.artifacts);
-  assert_bool (label ^ ": reports an error")
-    (Diag.has_error outcome.Compile.diagnostics);
-  let codes =
-    List.map (fun d -> d.Diag.code) outcome.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ ": carries PASC-SURFACE-RETIRED, got: " ^ String.concat ", " codes)
-    (List.mem "PASC-SURFACE-RETIRED" codes);
-  match
-    List.find_opt
-      (fun d -> d.Diag.code = "PASC-SURFACE-RETIRED")
-      outcome.Compile.diagnostics
-  with
-  | None -> assert_failure (label ^ ": retire diagnostic missing")
-  | Some d -> (
-      (match d.Diag.primary with
-      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": retire primary line") 1
-            loc.Diag.line_start;
-          assert_equal ~msg:(label ^ ": retire primary column") 1
-            loc.Diag.col_start);
-      assert_bool (label ^ ": names " ^ route_label)
-        (let msg = d.Diag.message in
-         let n = String.length route_label and m = String.length msg in
-         let rec go i =
-           if i + n > m then false
-           else if String.sub msg i n = route_label then true
-           else go (i + 1)
-         in
-         go 0);
-      assert_bool (label ^ ": names the locked form")
-        (let msg = d.Diag.message in
-         let needle = "locked surface" in
-         let n = String.length needle and m = String.length msg in
-         let rec go i =
-           if i + n > m then false
-           else if String.sub msg i n = needle then true
-           else go (i + 1)
-         in
-         go 0))
+  assert_bool (label ^ ": compiles clean")
+    (not (Diag.has_error outcome.Compile.diagnostics));
+  assert_bool (label ^ ": produces an artifact")
+    (Option.is_some outcome.Compile.artifacts)
 
 let test_v2_parses_all_six_purposes _ =
-  (* FAM-1 retirement (lane 88 r9): the six canonical purpose shapes keep
-     their classification but retire at the product route — located 1:1
-     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no artifact.
+  (* FAM-1 retirement disarmed (lane 88 r10): the six canonical purpose
+     shapes keep their classification and admit at the product route.
      Purpose-gated evaluation now lives on the locked route. *)
   List.iter
     (fun (label, source) ->
-      assert_product_retired ~label
-        ~route_label:"canonical v2 surface is retired" source)
+      assert_product_admits ~label source)
     [ "spending", spending_accept_source; "minting", minting_accept_source;
       "rewarding", rewarding_source; "certifying", certifying_accept_source;
       "voting", voting_accept_source; "proposing", proposing_accept_source ]
@@ -902,14 +861,12 @@ let test_enrolled_routes_exist _ =
     (List.length enrolled_routes)
 
 let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
-  (* FAM-1 retirement (lane 88 r9): the six canonical purpose shapes retire
-     at the product route — located 1:1 [PASC-SURFACE-RETIRED] naming the
-     canonical v2 surface, no artifact. The purpose matrix now lives on
-     the locked route (see the enrolled-purpose test below). *)
+  (* Retirement disarmed: the six canonical purpose shapes admit at the
+     product route. The purpose matrix now lives on the locked route
+     (see the enrolled-purpose test below). *)
   List.iter
     (fun (label, source) ->
-      assert_product_retired ~label
-        ~route_label:"canonical v2 surface is retired" source)
+      assert_product_admits ~label source)
     [ "spending-accept", spending_accept_source;
       "minting-accept", minting_accept_source;
       "rewarding-accept", rewarding_source;
@@ -918,14 +875,11 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
       "proposing-accept", proposing_accept_source ]
 
 let test_canonical_payload_gate_error_term _ =
-  (* FAM-1 retirement (lane 88 r9): the canonical accept shapes retire at
-     the product route before any payload gate runs — located 1:1
-     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no artifact.
-     The payload gate now lives on the locked route. *)
+  (* Retirement disarmed: the canonical accept shapes admit at the
+     product route. The payload gate now lives on the locked route. *)
   List.iter
     (fun (label, source) ->
-      assert_product_retired ~label
-        ~route_label:"canonical v2 surface is retired" source)
+      assert_product_admits ~label source)
     [ "spend-accept", spending_accept_source;
       "mint-accept", minting_accept_source;
       "reward-accept", rewarding_source;
@@ -953,18 +907,15 @@ end.
     program_name purpose_name
 
 let test_menhir_payload_gate_error_term _ =
-  (* FAM-1 retirement (lane 88 r9): the menhir accept shapes retire at the
-     product route before any payload gate runs — located 1:1
-     [PASC-SURFACE-RETIRED] naming the menhir script-record surface, no
-     artifact. The payload gate now lives on the locked route. *)
+  (* Retirement disarmed: the menhir accept shapes admit at the product
+     route. The payload gate now lives on the locked route. *)
   let accept_source purpose_name program_name =
     menhir_accept_source ~purpose_name program_name
   in
   List.iter
     (fun (purpose_name, program_name) ->
-      assert_product_retired
+      assert_product_admits
         ~label:("menhir-own-ok-" ^ purpose_name)
-        ~route_label:"menhir script-record surface is retired"
         (accept_source purpose_name program_name))
     [ ("spending", "GateSpending");
       ("minting", "GateMinting");
@@ -1057,12 +1008,9 @@ let test_recovery_vault_is_current_v2_adapter _ =
   | Ok compiled ->
       assert_equal ~msg:"adapter retains specialization" canonical
         compiled.Vault.plan.specialization;
-      (* FAM-1 retirement (lane 88 r9): the adapter still emits the
-         canonical v2 shape, which now retires at the direct public
-         route — located 1:1 [PASC-SURFACE-RETIRED] naming the canonical
-         v2 surface, no artifact. *)
-      assert_product_retired ~label:"adapter source direct public route"
-        ~route_label:"canonical v2 surface is retired"
+      (* Retirement disarmed: the adapter still emits the canonical v2
+         shape, which admits at the direct public route. *)
+      assert_product_admits ~label:"adapter source direct public route"
         compiled.Vault.plan.source
 
 let test_capability_ledger_is_exported _ =
