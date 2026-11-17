@@ -5872,9 +5872,30 @@ let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
     consistent. *)
 let max_encodable_program_depth = 1024
 
+(* Ruling 1 (lane 91 r10): the pinned evaluator counts type nesting in
+   list/pair constants against the same 1024 budget. Calibrated
+   2026-11-17 against pluc: `(con (list integer) …)` under 1021 lambdas
+   fails "Type nesting too deep" (1020 loads); list-of-pair under 1019
+   (1018 loads); pair under 1020 (1021 fails); atoms (unit, integer,
+   bytestring, bool, string) and Data add nothing (1022 loads, 1023
+   fails on term depth alone). A constant therefore contributes its
+   full type-tree count with a list node counting 2 (list-of-int: 3;
+   pair: 3; list-of-pair: 5; atoms: 1, the node itself). *)
+let rec type_tree_nodes = function
+  | TyList element -> 2 + type_tree_nodes element
+  | TyPair (left, right) -> 1 + type_tree_nodes left + type_tree_nodes right
+  | _ -> 1
+
+let constant_depth = function
+  | List (element_type, _) -> type_tree_nodes (TyList element_type)
+  | Pair (left_type, right_type, _, _) ->
+      type_tree_nodes (TyPair (left_type, right_type))
+  | _ -> 1
+
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
-  | Var _ | Constant _ | Error | Builtin _ -> 1
+  | Var _ | Error | Builtin _ -> 1
+  | Constant constant -> constant_depth constant
   | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
   | Apply (f, x) -> 1 + max (term_nesting_depth f) (term_nesting_depth x)
   | Case (scrutinee, branches) ->
@@ -5889,16 +5910,26 @@ let program_nesting_depth term = 1 + term_nesting_depth term
 let depth_fits term =
   program_nesting_depth term <= max_encodable_program_depth
 
+(* Ruling 1 (lane 91 r10): the rescue ladder may rewrite a term ONLY
+   when the unguarded term cannot load in the evaluator (it then is not
+   deployable at all); everywhere else the term returns physically
+   unchanged. When the ladder ends still over the limit (e.g. CABOL
+   CU-229), there is no artifact: [None] tells the backend to refuse
+   with a located compile diagnostic instead of returning an unloadable
+   term silently. *)
 let ensure_encodable_depth term =
-  if depth_fits term then term
+  if depth_fits term then Some term
   else
     let rung1 = term |> beta_reduce |> eliminate_dead_bindings_fixpoint in
-    if depth_fits rung1 then rung1
+    if depth_fits rung1 then Some rung1
     else
       let rung2 =
         rung1 |> constant_fold |> eliminate_dead_bindings_fixpoint
       in
-      if depth_fits rung2 then rung2 else optimize_o3_term ~factor:true rung2
+      if depth_fits rung2 then Some rung2
+      else
+        let rung3 = optimize_o3_term ~factor:true rung2 in
+        if depth_fits rung3 then Some rung3 else None
 
 (** Apply optimizations based on level *)
 let optimize_at_level level term =

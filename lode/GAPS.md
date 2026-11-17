@@ -1,3 +1,89 @@
+## 2026-11-17 CardaLog FAM-1 r10: review-r3 blockers + controller rulings (lane 91, r10)
+
+- **R3-B1 (shipped FC05 claim; commit e611f6822).** The shipped
+  `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`
+  is main's text again (byte-identical; verified empty diff). The locked
+  rewrite lives on as `test/cardalog/fixtures/fc05_locked_claim.clog`
+  with the equal-split rows as expected failures (user decision +
+  lane 94). NOTE: main's text carries the atom key `ben`, so on HEAD it
+  refuses with the located FAM-2/LD-D4 key error (CLOG-E2013, decided
+  class, same as the fc01 raw-atom files) instead of compiling to main's
+  artifact — "flat bytes == main" is unreachable without weakening FAM-2
+  (controller decision recorded in the lane 91 r10 report). BASE accepts
+  20+20 / 25+25 / 15x3; the fixture collapses them (reject, default and
+  -O1, ON and OFF). The reviewer N8 cost pair belongs here: claim.clog
+  old vs twin OFF FAILs the ADDENDUM 7 cap (+62.9%/+34.8%); part of the
+  rise is the FAM-2 key width (3-byte atom vs 28-byte key), an allowance
+  that has not been measured.
+- **R3-B2 (BE-PARAM-TYPE on `:- param`; commit 0e4dda2b3).** FIXED. The
+  locked `:- param` route validates every sidecar value against the
+  checker's own resolved `:- argument` types (payment_key_hash: 28
+  bytes; integer: integer; tx_info/data/untyped: any Data), with a
+  located error naming the parameter (expected + actual type/length) —
+  the family posture, as in pascard/adabasic/karda. 12 misfit rows +
+  4 fitting rows through the real CLI seam in
+  `test/cardalog/test_locked_params.ml`.
+- **R3-B3 (installed API baseline; commit 3c6379597).** Re-pinned for the
+  two r9 readers; additive only; ox_h11 (2), ox_h12 (3), rb01 (10) green.
+- **RULING 1 (depth guard; shared code `src/uplc/optimize.ml`,
+  `src/backend/compile.ml`).** The guard may rewrite an artifact (and
+  thin its -O1 source map) ONLY where the unguarded artifact cannot load
+  in the evaluator; everywhere else it returns the term physically
+  unchanged. The measure now counts type nesting in list/pair constants
+  as pluc does (calibrated 2026-11-17: list-of-int fails under 1021 lams
+  and loads under 1020; list-of-pair under 1019; pair under 1020; atoms
+  and Data add nothing). Where the ladder still ends over the limit
+  (CABOL CU-229), the compile refuses with located BE-UPLC-DEPTH naming
+  the measured depth and the 1024 limit — never a silent unloadable term
+  (proved: pre-fix CU-229 emitted 1344593 B of text pluc refuses with
+  "Term nesting too deep"; post-fix it refuses BE-UPLC-DEPTH with no
+  artifact). The four rescued non-CardaLog artifacts, before (BASE -O1,
+  unloadable) vs after (HEAD -O1, loads in pluc), map density
+  segments/names:
+
+  | unit | BASE map | HEAD map | HEAD flat |
+  | CU-006 (CABOL) | 19757 / 671 | 14253 / 228 | 6329 B |
+  | CU-059 (CABOL) | 107257 / 2177 | 67497 / 497 | 29675 B |
+  | CU-017 (PasCard) | 14641 / 898 | 9009 / 206 | 3788 B |
+  | CU-106 (PasCard) | 8857 / 547 | 5511 / 135 | 2335 B |
+
+- **RULING 2 (five unported tx_info `:- param`s reverted; in tree).** The
+  deployment-value sanction (ADDENDUM 6(4)) does not cover checks: the
+  five tx_info-typed parameters standing in for unported logic are back
+  to main's text (`:- predicate` + `:- argument` + `:- determinism`, no
+  clauses) — ledger_mint_redeemer_present (CU-051),
+  validity_entirely_before_epoch + groth16_proof_verifies (CU-063),
+  guess_verified (CU-141), unvested_value_preserved (CU-154) — and all
+  four units refuse located CLOG-E3013 on HEAD (decided class, same as
+  the nine sweep units). They are UNPORTED (logic in the off-chain
+  remainder / CLG-15): no sidecar, no artifact, no accepting context.
+  CU-154 keeps `:- param(vesting_owner/1)` (payment_key_hash deployment
+  value, sanctioned) but the unit stays refused on the unported check.
+- **RULING 3 (what the migrations preserve + sizes).** The `:- param`
+  migrations preserve verdicts vs main ONLY for non-matching sidecar
+  values (0 diffs on the compiling corpus units x contexts x levels);
+  matching values newly ACCEPT, by design — the deployed leg can now
+  pass (42 accepting rows: CU-031 8, CU-035 12, CU-111 20, CU-214 2). Applied
+  flat sizes, BASE (main text) vs HEAD (applied, non-matching sidecar),
+  default and -O1:
+
+  | unit | default | -O1 |
+  | CU-031 | 1256 -> 1279 (+23) | 3244 -> 3254 (+10) |
+  | CU-035 | 579 -> 619 (+40) | 1656 -> 1691 (+35) |
+  | CU-111 | 728 -> 791 (+63) | 1981 -> 2061 (+80) |
+  | CU-144 | 495 -> 762 (+267) | 1436 -> 1761 (+325) |
+  | CU-203 | 306 -> 564 (+258) | 843 -> 1340 (+497) |
+  | CU-214 | 940 -> 3680 (+2740) | 2487 -> 6937 (+4450) |
+
+  BASE's clauseless relations lowered to `false` with the continuation
+  dropped, pruning the guarded legs; `:- param` performs the real check
+  (decode + unify + surviving leg).
+- **RULING 4 (round-trip cell; in tree).** `test_pluc_roundtrip.ml` no
+  longer evaluates the curried CU-214 audit form with the context as its
+  first argument: the verdict-agreement cell compiles CU-214 applied
+  (expiry 999999, owner 28x0x44, both levels) and evaluates the true
+  single-argument application (reject/reject).
+
 ## 2026-11-17 CardaLog FAM-1 r9b: R2-B2 fixed, :- param convention shipped (lane 91, r9b)
 
 - **R2-B2 FIXED (commits 071d573a0..4a5ac211d + test, r9 + r9b).**

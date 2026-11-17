@@ -138,19 +138,37 @@ let pluc_eval_verdict ~label flat ctx_data =
     [compile_bounded_auth_structured_with] entry the CLI [-o] flag
     uses). Returns [None] for refused sources (no artifact); the
     sweep skips those. *)
-let compile ~level rel =
+let compile ?sidecar_json ~level rel =
   let path = Filename.concat project_root rel in
   let level_opt =
     match level with
     | `O3 -> Some Cabol_common.Optimization_level.O3
     | `O1 -> Some Cabol_common.Optimization_level.O1
   in
-  match
-    Tooling.compile_bounded_auth_structured_with
-      ~requested_optimization:level_opt ~params_sidecar:None ~input_file:path
-  with
-  | Error _ -> None
-  | Ok artifact -> Some artifact.Tooling.uplc_text
+  let sidecar_file =
+    match sidecar_json with
+    | None -> None
+    | Some json ->
+        let sidecar_path = Filename.temp_file "clog_roundtrip_params_" ".json" in
+        let oc = open_out_bin sidecar_path in
+        Fun.protect
+          ~finally:(fun () -> close_out_noerr oc)
+          (fun () -> output_string oc json);
+        Some sidecar_path
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      match sidecar_file with
+      | None -> ()
+      | Some sidecar_path -> (try Sys.remove sidecar_path with Sys_error _ -> ()))
+    (fun () ->
+      match
+        Tooling.compile_bounded_auth_structured_with
+          ~requested_optimization:level_opt ~params_sidecar:sidecar_file
+          ~input_file:path
+      with
+      | Error _ -> None
+      | Ok artifact -> Some artifact.Tooling.uplc_text)
 
 (* The two R2-B2 repros, relative to the project root. *)
 let cu214 =
@@ -183,8 +201,50 @@ let test_guard_noop_shallow _ =
       ( U.Lambda (U.Name ("x", 1), U.Var (U.Name ("x", 1))),
         U.Constant (U.Integer (Z.of_int 41)) )
   in
-  assert_bool "shallow terms must return physically unchanged"
-    (Opt.ensure_encodable_depth term == term)
+  match Opt.ensure_encodable_depth term with
+  | Some identical ->
+      assert_bool "shallow terms must return physically unchanged"
+        (identical == term)
+  | None -> assert_failure "a shallow term must fit the depth limit"
+
+(* Ruling 1 (lane 91 r10): type nesting in list/pair constants counts
+   against the same 1024 budget (calibrated against pluc): a list-of-int
+   constant under 1021 lambdas does not fit, under 1020 it does; a
+   list-of-pair constant under 1019 does not fit; atoms add nothing. *)
+let nested_const_lams n constant =
+  let rec lams i body =
+    if i <= 0 then body
+    else lams (i - 1) (U.Lambda (U.Name ("x", i), body))
+  in
+  lams n (U.Constant constant)
+
+let test_guard_type_nesting_list _ =
+  let list_int = U.List (U.TyInteger, [ U.Integer Z.zero ]) in
+  assert_equal 1024
+    (Opt.program_nesting_depth (nested_const_lams 1020 list_int))
+    ~msg:"1020 lams around a list-of-int constant measure 1024";
+  assert_equal 1025
+    (Opt.program_nesting_depth (nested_const_lams 1021 list_int))
+    ~msg:"1021 lams around a list-of-int constant measure 1025";
+  let fitting = nested_const_lams 10 list_int in
+  assert_bool "a fitting list constant returns physically unchanged"
+    (match Opt.ensure_encodable_depth fitting with
+    | Some identical -> identical == fitting
+    | None -> false)
+
+let test_guard_type_nesting_pair _ =
+  let pair_int =
+    U.Pair (U.TyInteger, U.TyInteger, U.Integer Z.zero, U.Integer Z.zero)
+  in
+  assert_equal 1023
+    (Opt.program_nesting_depth (nested_const_lams 1019 pair_int))
+    ~msg:"1019 lams around a pair constant measure 1023 (loads)";
+  assert_equal 1024
+    (Opt.program_nesting_depth (nested_const_lams 1020 pair_int))
+    ~msg:"1020 lams around a pair constant measure 1024 (loads)";
+  assert_equal 1025
+    (Opt.program_nesting_depth (nested_const_lams 1021 pair_int))
+    ~msg:"1021 lams around a pair constant measure 1025 (refused)"
 
 let test_repro_loads _ =
   List.iter
@@ -198,23 +258,39 @@ let test_repro_loads _ =
           ())
     [ (cu214, `O3); (cu214, `O1); (fc05_fixture, `O3); (fc05_fixture, `O1) ]
 
+(* Ruling 4 (lane 91 r10): the CU-214 row must evaluate the APPLIED
+   instance (deployment values bound from a sidecar), not the curried
+   audit form misapplied with the script context as its first argument.
+   Non-matching values (nobody signs, deadline far past): both levels
+   reject, and the agreement is over a true application. *)
+let cu214_sidecar_miss =
+  let owner_hex = String.concat "" (List.init 28 (fun _ -> "44")) in
+  Printf.sprintf {|{"params":[{"name":"expiry","data":"1a000f423f"},{"name":"owner_pkh","data":"581c%s"}]}|}
+    owner_hex
+
 let test_repro_verdicts_agree _ =
   let ctx = Pluc.data_constant (spending_ctx_data ()) in
+  let load ?sidecar_json rel level =
+    let level_name = match level with `O3 -> "default" | `O1 -> "-O1" in
+    let label = Printf.sprintf "%s @%s" rel level_name in
+    match compile ?sidecar_json ~level rel with
+    | None -> assert_failure (label ^ ": repro must compile")
+    | Some text -> pluc_load ~label text
+  in
   List.iter
-    (fun rel ->
-      let load level =
-        let level_name = match level with `O3 -> "default" | `O1 -> "-O1" in
-        let label = Printf.sprintf "%s @%s" rel level_name in
-        match compile ~level rel with
-        | None -> assert_failure (label ^ ": repro must compile")
-        | Some text -> pluc_load ~label text
+    (fun (rel, sidecar_json) ->
+      let v3 =
+        pluc_eval_verdict ~label:(rel ^ " @default")
+          (load ?sidecar_json rel `O3)
+          ctx
       in
-      let v3 = pluc_eval_verdict ~label:(rel ^ " @default") (load `O3) ctx in
-      let v1 = pluc_eval_verdict ~label:(rel ^ " @-O1") (load `O1) ctx in
+      let v1 =
+        pluc_eval_verdict ~label:(rel ^ " @-O1") (load ?sidecar_json rel `O1) ctx
+      in
       assert_equal v3 v1
         ~msg:(Printf.sprintf "%s: default and -O1 verdicts must agree" rel)
         ~printer:(function `Accept -> "accept" | `Reject -> "reject"))
-    [ cu214; fc05_fixture ]
+    [ (cu214, Some cu214_sidecar_miss); (fc05_fixture, None) ]
 
 let contains_sub ~sub text =
   let n = String.length sub and m = String.length text in
@@ -274,6 +350,8 @@ let suite =
          "depth limit is 1024" >:: test_depth_limit;
          "depth arithmetic" >:: test_depth_arithmetic;
          "guard no-op on shallow terms" >:: test_guard_noop_shallow;
+         "guard counts list type nesting" >:: test_guard_type_nesting_list;
+         "guard counts pair type nesting" >:: test_guard_type_nesting_pair;
          "repro artifacts load at default and -O1" >:: test_repro_loads;
          "repro verdicts agree across levels" >:: test_repro_verdicts_agree;
          "every tracked source round-trips" >:: test_family_wide;

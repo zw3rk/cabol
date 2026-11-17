@@ -240,16 +240,22 @@ val max_encodable_program_depth : int
 
 val term_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a term: leaves count 1, [TLocated] is transparent
-    (omitted from serialization), every other node adds 1. *)
+    (omitted from serialization), every other node adds 1 — except a
+    constant, which contributes its type-tree node count (atoms: 1, the
+    node itself; list/pair constants count type nesting as the pinned
+    evaluator does, lane 91 r10 ruling 1). *)
 
 val program_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a program with the given body: 1 (the program
     wrapper) plus [term_nesting_depth]. Encodable iff at most
     [max_encodable_program_depth]. *)
 
-val ensure_encodable_depth : Uplc_ast.term -> Uplc_ast.term
-(** Depth guard (lane 91 r9b, R2-B2): a term at or under
-    [max_encodable_program_depth] returns physically unchanged; a
-    deeper term climbs a semantics-preserving ladder (beta plus dead
-    bindings, then constant folding, then the full O3 UPLC shaping)
-    until it fits. *)
+val ensure_encodable_depth : Uplc_ast.term -> Uplc_ast.term option
+(** Depth guard (lane 91 r9b, R2-B2; ruling 1, lane 91 r10): a term at
+    or under [max_encodable_program_depth] returns physically unchanged
+    ([Some] the identical value); a deeper term climbs a
+    semantics-preserving ladder (beta plus dead bindings, then constant
+    folding, then the full O3 UPLC shaping) until it fits. When the
+    ladder ends still over the limit, the result is [None]: the backend
+    refuses with a located compile diagnostic instead of emitting an
+    artifact the evaluator cannot load. *)

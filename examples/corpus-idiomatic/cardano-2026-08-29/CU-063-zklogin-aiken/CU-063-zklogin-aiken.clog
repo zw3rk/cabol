@@ -106,20 +106,12 @@
 
 % Carriers of the two fail-closed legs (CU-117 form): declared, with no
 % defining clauses - see the header posture note (CLG-17 b).
-:- param(validity_entirely_before_epoch/1).
+:- predicate(validity_entirely_before_epoch/1).
 :- argument(validity_entirely_before_epoch/1, 1, tx_info, in).
-
-% r9 (lane 91, :- param): the validity-window check is not ported (see the
-% header); the relation carries the spend leg reject-closed as a deployment
-% pin whose sidecar value no transaction blob satisfies — the check itself
-% remains unported (CLG-15).
-:- param(groth16_proof_verifies/1).
+:- determinism(validity_entirely_before_epoch/1, semidet).
+:- predicate(groth16_proof_verifies/1).
 :- argument(groth16_proof_verifies/1, 1, tx_info, in).
-
-% r9 (lane 91, :- param): Groth16 verification is not ported (off-chain
-% remainder, see the header); the relation carries the spend leg
-% reject-closed as a deployment pin whose sidecar value no transaction blob
-% satisfies — the check itself remains unported (CLG-15).
+:- determinism(groth16_proof_verifies/1, semidet).
 
 % The head exposes the complete outer V3 path used by this validator. The
 % redeemer and the spent datum are named ignores exactly as the source

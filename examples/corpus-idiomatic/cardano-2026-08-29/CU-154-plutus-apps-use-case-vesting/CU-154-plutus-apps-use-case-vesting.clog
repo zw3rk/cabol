@@ -138,13 +138,9 @@
 % (source lines 134-140): declared, with no defining clauses — see the
 % header posture note (CLG-17 b). semidet is consistent with a relation
 % that yields no solutions.
-:- param(unvested_value_preserved/1).
+:- predicate(unvested_value_preserved/1).
 :- argument(unvested_value_preserved/1, 1, tx_info, in).
-
-% r9 (lane 91, :- param): the value-preservation check is not ported (see
-% the header); the relation carries the guarded leg reject-closed as a
-% deployment pin whose sidecar value no transaction blob satisfies — the
-% check itself remains unported (CLG-15).
+:- determinism(unvested_value_preserved/1, semidet).
 
 owner_signed(TxInfo) :-
     tx_signer(TxInfo, Owner),
