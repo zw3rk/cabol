@@ -7,12 +7,11 @@
    arity gate passes and the unread field is never decoded), a disclosed
    accepted class under the decoding-strictness decision.
 
-   FAM-1 retirement (lane 88 r9): the older-route spelling below
-   ([program FlatSigner; params Context / purpose spending / type X
-   record ... end;]) retires at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and no artifact. The locked twin keeps every
-   verdicts on the locked twin: like the case path, the locked datum
-   cast only decodes the fields the body reads, so a wrong-kind unread
+   FAM-1 retirement disarmed (lane 88 r10): the older-route spelling
+   below ([program FlatSigner; params Context / purpose spending /
+   type X record ... end;]) admits on the live older route and keeps
+   every verdict of the locked twin: like the case path, the datum
+   read only decodes the fields the body reads, so a wrong-kind unread
    field still accepts. The beneficiary key length is enforced (28
    bytes), so the battery carries decoded keys. *)
 
@@ -38,78 +37,6 @@ let compile_ok label src =
       assert_failure
         (label ^ " did not compile: " ^ diagnostics_text
            out.Cabol_backend.Compile.diagnostics)
-
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   and produce no artifact. *)
-let cli_path () =
-  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
-  | Some p when p <> "" && Sys.file_exists p -> p
-  | _ ->
-      let rec loop directory =
-        if Sys.file_exists (Filename.concat directory "dune-project") then
-          directory
-        else
-          let parent = Filename.dirname directory in
-          if parent = directory then
-            failwith
-              "PASCARD_PUBLIC_CLI unset and project root not found — run \
-               via @test/pascard/runtest"
-          else loop parent
-      in
-      let root = loop (Filename.dirname Sys.executable_name) in
-      let candidate =
-        Filename.concat root "_build/default/src/pascard/pascard_main.exe"
-      in
-      if Sys.file_exists candidate then candidate
-      else
-        failwith
-          "PASCARD_PUBLIC_CLI unset and pascard_main.exe not built — run \
-           via @test/pascard/runtest"
-
-let contains hay needle =
-  let n = String.length needle and m = String.length hay in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub hay i n = needle then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
-let assert_cli_retired ~label src =
-  let cli = cli_path () in
-  let src_path = Filename.temp_file "flat_signer_ret" ".pascard" in
-  let oc = open_out_bin src_path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc src);
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "flat_signer_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "flat_signer_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log =
-        let ic = open_in_bin out_path in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () -> really_input_string ic (in_channel_length ic))
-      in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains log ":1:1:"))
 
 let data_i n = U.I (Z.of_int n)
 let data_b s = U.B (Bytes.of_string s)
@@ -153,8 +80,8 @@ let reject artifact label data =
       assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
 
-(* Older-route spelling: retired (FAM-1). Kept as the retire-pin subject;
-   every verdict below runs on the locked twin. *)
+(* Older-route spelling: admits (retirement disarmed). Every verdict
+   below runs on the locked twin and on this older spelling. *)
 let retired_flat_signer_source =
   {|program FlatSigner;
 params Context
@@ -260,11 +187,26 @@ let test_wrong_kind_read_rejects _ =
   reject compiled "wrong-kind signer field"
     (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
 
-(* FAM-1 retirement: the older-route spelling fails at the product
-   route with located 1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* Retirement disarmed: the older-route spelling admits and keeps
+   the boundary verdicts of the locked twin. *)
 let test_older_route_retired _ =
-  assert_cli_retired ~label:"flat signer older route"
-    retired_flat_signer_source
+  let compiled = compile_ok "older flat signer" retired_flat_signer_source in
+  assert_equal ~msg:"older flat signer residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older well-formed datum, signer present"
+    (ctx ~datum:good_datum ~signatories:[ owner_key ]);
+  reject compiled "older well-formed datum, wrong signer"
+    (ctx ~datum:good_datum ~signatories:[ other_key ]);
+  reject compiled "older wrong datum tag"
+    (ctx ~datum:wrong_tag_datum ~signatories:[ owner_key ]);
+  reject compiled "older missing deadline field"
+    (ctx ~datum:missing_field_datum ~signatories:[ owner_key ]);
+  reject compiled "older extra trailing field"
+    (ctx ~datum:extra_field_datum ~signatories:[ owner_key ]);
+  accept compiled "older wrong-kind unread deadline"
+    (ctx ~datum:wrong_kind_unread_datum ~signatories:[ owner_key ]);
+  reject compiled "older wrong-kind signer field"
+    (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
 
 let suite =
   "flat-signer-datum-boundary"
@@ -277,7 +219,7 @@ let suite =
          "wrong-kind unread field accepts (case-path rule)"
          >:: test_wrong_kind_unread_accepts;
          "wrong-kind read field rejects" >:: test_wrong_kind_read_rejects;
-         "older route retires PASC-SURFACE-RETIRED"
+         "older route keeps the boundary verdicts"
          >:: test_older_route_retired ]
 
 let () = run_test_tt_main suite
