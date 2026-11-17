@@ -108,6 +108,40 @@ END CONTRACT S02A-%s.
      | A.Proposing -> "PROPOSING")
     c.label
 
+(** Lane 95 reader twin: the same untagged spending shape, but the body
+    reads the datum field, so Nothing must still reject fail-closed with
+    the named check. *)
+let spending_reader_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-READER.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-AMOUNT IS NOT LESS THAN 0
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "NEG"
+    END-IF.
+
+END CONTRACT S02A-SPENDING-READER.
+|}
+
 let contains haystack needle =
   try
     ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
@@ -233,8 +267,8 @@ let ledger_context_off_cli =
   | Error message ->
       failwith ("ledger-context is a known check class: " ^ message)
 
-let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
-  let source = source_for c in
+let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty_cli) ?source c =
+  let source = Option.value source ~default:(source_for c) in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
   match Cabol_parser.Parse.parse_string ~filename source with
   | Error error ->
@@ -637,12 +671,22 @@ let test_v3_preamble_runtime _ =
           (with_script_info c c.script_tag wrong);
       (match c.purpose with
        | A.Spending ->
+           (* Lane 95 (user decision 2026-11-13): the S-02A spending
+              source never reads its datum (FILLER-only datum group),
+              so Nothing accepts; malformed Maybe shapes still
+              reject. *)
            assert_reject c artifact "non-Constr Maybe datum"
              (with_script_info c c.script_tag
                 [ tx_out_ref; i 0 ]);
-           assert_reject c artifact "Nothing datum"
+           assert_accept c artifact
              (with_script_info c c.script_tag
                 [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+           assert_reject c artifact "wrong Maybe tag"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr 2 [] ]);
+           assert_reject c artifact "Nothing with fields"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr P.Maybe.nothing_tag [ datum ] ]);
            assert_reject c artifact "short Just fields"
              (with_script_info c c.script_tag
                 [ tx_out_ref; constr P.Maybe.just_tag [] ]);
@@ -730,6 +774,545 @@ let test_v3_preamble_runtime _ =
         artifact.source_map_v3 artifact_again.source_map_v3)
     cases
 
+(** Lane 95 (user decision 2026-11-13: "ignorers accept, readers
+    reject"). The S-02A spending source never reads its datum
+    (FILLER-only datum group): Nothing accepts at default and -O1,
+    while malformed Maybe shapes still reject. Its reader twin
+    ([spending_reader_source], whose body reads the datum field)
+    still rejects Nothing with the named check and accepts a
+    well-formed Just — never weakened. *)
+let test_v3_preamble_spending_datum_none _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let reader_just = constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] in
+  let levels =
+    [ None; Some Cabol_common.Optimization_level.O1 ]
+  in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ = compile ~optimization spending in
+      assert_accept spending artifact (valid_context spending);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("non-Constr Maybe datum", i 0);
+          ("wrong Maybe tag", constr 2 []);
+          ("Nothing with fields",
+           constr P.Maybe.nothing_tag [ datum ]);
+          ("short Just fields", constr P.Maybe.just_tag []);
+          ("surplus Just fields",
+           constr P.Maybe.just_tag [ datum; extra ]) ];
+      let reader_artifact, _, _ =
+        compile ~optimization ~source:spending_reader_source spending
+      in
+      assert_accept spending reader_artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; reader_just ]);
+      assert_reject_check spending reader_artifact "reader Nothing datum"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending reader_artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("reader non-Constr Maybe datum", i 0);
+          ("reader wrong Maybe tag", constr 2 []);
+          ("reader short Just fields", constr P.Maybe.just_tag []) ])
+    levels
+
+(** Lane 95 r2 B1: a datum item used as a reference-input filter
+    operand is a datum read. The operand is lifted into the preamble
+    wrapper ([wrap_reference_input_lookups]), so the reader test must
+    run on the exact term the spending arm wraps; testing the raw
+    body classed this program an ignorer and left the datum unbound
+    ([BE-CPS-WF] free FIELD-DATUM). The body itself never names the
+    datum — only the WITH DATUM-FIELD filter operand does — so this
+    source compiles only with the wrapped-term test, and takes the
+    reader path: Nothing rejects with the named check. End-to-end
+    Just accept/mismatch cells need a ledger-shaped reference-input
+    context and run under pluc (report evidence); here the preamble
+    rejects Nothing before the walker runs, so the existing fixtures
+    suffice. *)
+let spending_refinput_filter_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REFINPUT-FILTER.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-INPUT-CONTROL.
+    SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+        AT SCRIPT-HASH
+        "abababababababababababababababababababababababababababab"
+        WITH DATUM-FIELD 0 EQUAL TO D-AMOUNT.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+01 PRICE-FEED.
+   05 ROUND-ID PIC S9(18) USAGE COMP-5.
+   05 PRICE PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF PRICE IS NOT GREATER THAN 0
+       REJECT BECAUSE "PRICE"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REFINPUT-FILTER.
+|}
+
+let test_v3_preamble_spending_refinput_filter _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_refinput_filter_source spending
+      in
+      assert_reject_check spending artifact "filter-reader Nothing datum"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("filter-reader non-Constr Maybe datum", i 0);
+          ("filter-reader wrong Maybe tag", constr 2 []);
+          ("filter-reader Nothing with fields",
+           constr P.Maybe.nothing_tag [ datum ]);
+          ("filter-reader short Just fields",
+           constr P.Maybe.just_tag []) ])
+    levels
+
+(** Lane 95 r2 N1: a datum read through the script-info root is
+    still a read. [D-AMOUNT OF FIELD-DATUM OF SCRIPT-INFO] resolves
+    through the script-info variable ([si_var]), not the datum
+    variable, so the datum-var test alone classed it an ignorer and
+    Nothing rejected by a [headList] fault instead of the named S-02A
+    check. A body with [si_var] free — any explicit SCRIPT-INFO
+    reference or OF SCRIPT-INFO qualification — is a reader and keeps
+    the historical reader bytes. Covers the OF SCRIPT-INFO, OF
+    FIELD-DATUM, and full-path spellings (all resolve to the datum
+    subtree) plus a MOVE of the script-info root matched against
+    Constr 1. The IF forms discriminate the path (ignorer would fault
+    on Nothing with headList instead of the named check); the siroot
+    form only pins fail-closed Nothing rejection since its own
+    WHEN OTHER also ends in the error term — its reader path is
+    pinned by byte-identity with BASE in the lane report. *)
+let spending_qualified_source subject =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-QUALIFIED.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF %s IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-QUALIFIED.
+|}
+    subject
+
+let spending_siroot_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-SIROOT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-D USAGE DATA.
+77 WS-REF USAGE DATA.
+77 WS-MD USAGE DATA.
+77 WS-X USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    MOVE SCRIPT-INFO TO WS-D.
+    EVALUATE MATCHING WS-D
+       WHEN CONSTR 1 (WS-REF, WS-MD)
+          EVALUATE MATCHING WS-MD
+             WHEN CONSTR 0 (WS-X)
+                ACCEPT
+             WHEN OTHER
+                REJECT BECAUSE "NODATUM"
+          END-EVALUATE
+       WHEN OTHER
+          REJECT BECAUSE "SI"
+    END-EVALUATE.
+
+END CONTRACT S02A-SPENDING-SIROOT.
+|}
+
+let test_v3_preamble_spending_qualified_reads _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  let nothing =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.nothing_tag [] ]
+  in
+  List.iter
+    (fun subject ->
+      List.iter
+        (fun optimization ->
+          let artifact, _, _ =
+            compile ~optimization
+              ~source:(spending_qualified_source subject) spending
+          in
+          assert_reject_check spending artifact
+            (Printf.sprintf "qualified reader Nothing datum (%s)" subject)
+            nothing)
+        levels)
+    [ "D-AMOUNT OF SCRIPT-INFO";
+      "D-AMOUNT OF FIELD-DATUM";
+      "D-AMOUNT OF FIELD-DATUM OF SCRIPT-INFO" ];
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization ~source:spending_siroot_source spending
+      in
+      assert_reject_check spending artifact "siroot reader Nothing datum"
+        nothing)
+    levels
+
+(** Lane 95 r2 N3: a REDEFINES overlay occupies no position, so
+    it is skipped when resolving the datum role. A datum group
+    followed by a REDEFINES alias of itself resolves the datum to
+    the base group: the body reads the real datum (Nothing rejects
+    named, a well-formed Just accepts). Before the fix the alias
+    took the role and the body read the TxOutRef bytes as the datum
+    field (always-fault on Just). *)
+let spending_redefines_datum_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-DATUM.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-DATUM.
+|}
+
+let test_v3_preamble_spending_redefines_datum _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_redefines_datum_source spending
+      in
+      assert_reject_check spending artifact "redefines datum Nothing"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]);
+      assert_reject spending artifact "redefines datum wrong Maybe tag"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr 2 [] ]))
+    levels
+
+(** Lane 95 r3 B2: a read through a REDEFINES alias whose layout is
+    identical to the datum group's (same children, same pictures —
+    names differ by design) resolves to the datum group itself, so it
+    lowers, classifies, and evaluates exactly like a read through the
+    base group: Nothing rejects named (reader path), a well-formed
+    Just accepts (the BASE verdict — HEAD used to fault with
+    [unIData] on the Maybe). A layout-differing alias is refused at
+    compile time with a located error instead. *)
+let spending_redefines_alias_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-ALIAS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF A-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-ALIAS.
+|}
+
+let spending_redefines_alias_differs_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-REDEFINES-ALIAS-DIFFERS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+10 FIELD-ALT REDEFINES FIELD-DATUM.
+   15 A-AMOUNT PIC X(3).
+
+PROCEDURE DIVISION.
+MAIN.
+    IF A-AMOUNT IS LESS THAN 0
+       REJECT BECAUSE "NEG"
+    END-IF.
+    ACCEPT.
+
+END CONTRACT S02A-SPENDING-REDEFINES-ALIAS-DIFFERS.
+|}
+
+let test_v3_preamble_spending_redefines_alias _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ =
+        compile ~optimization
+          ~source:spending_redefines_alias_source spending
+      in
+      assert_reject_check spending artifact "redefines alias Nothing"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]);
+      assert_reject spending artifact "redefines alias wrong Maybe tag"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr 2 [] ]))
+    levels
+
+let test_v3_preamble_spending_redefines_alias_differs _ =
+  (match
+     Cabol_parser.Parse.parse_string ~filename:"s02a_spending.cabol"
+       spending_redefines_alias_differs_source
+   with
+  | Error error ->
+      assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program -> (
+      try
+        ignore
+          (Cabol_cps.Transform.transform_program_with_locations
+             ~optimization:None program);
+        assert_failure
+          "redefines alias with a different layout must be refused"
+      with
+      | Cabol_cps.Transform_error.Error
+          (Cabol_cps.Transform_error.Located (Some loc, msg)) -> (
+          let prefix = "error: REDEFINES alias FIELD-ALT" in
+          if
+            String.length msg < String.length prefix
+            || String.sub msg 0 (String.length prefix) <> prefix
+          then
+            assert_failure
+              (Printf.sprintf
+                 "redefines alias refusal must name the alias, got: %s" msg);
+          if loc.Cabol_common.Ast.line_start <= 0 then
+            assert_failure "redefines alias refusal must be located")
+      | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            (Printf.sprintf
+               "redefines alias refusal must be located, got: %s"
+               (Cabol_cps.Transform_error.to_string err))))
+
+(** Lane 95 r3 (review r2 N1): reads through the whole-context root
+    ([EVALUATE MATCHING SCRIPT-CONTEXT]) resolve through the context
+    record root, not the datum variable, so they take the ignorer
+    path. That is fail-closed, not fail-open: on Nothing the dispatch
+    accepts and the body itself observes the Maybe — only an explicit
+    user arm on the Nothing shape accepts; a program without one
+    rejects with its own REJECT (a no-match EVALUATE rejects; there
+    is no fall-through to ACCEPT). *)
+let spending_context_root_source accept_nothing =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-CONTEXT-ROOT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-T USAGE DATA.
+77 WS-R USAGE DATA.
+77 WS-S USAGE DATA.
+77 WS-REF USAGE DATA.
+77 WS-MD USAGE DATA.
+77 WS-X USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 SPENDING-REF.
+   15 FILLER PIC X(1).
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    EVALUATE MATCHING SCRIPT-CONTEXT
+       WHEN CONSTR 0 (WS-T, WS-R, WS-S)
+          EVALUATE MATCHING WS-S
+             WHEN CONSTR 1 (WS-REF, WS-MD)
+                EVALUATE MATCHING WS-MD
+                   WHEN CONSTR %s
+                      ACCEPT
+                   WHEN OTHER
+                      REJECT BECAUSE "MD"
+                END-EVALUATE
+             WHEN OTHER
+                REJECT BECAUSE "SI"
+          END-EVALUATE
+       WHEN OTHER
+          REJECT BECAUSE "CTX"
+    END-EVALUATE.
+
+END CONTRACT S02A-SPENDING-CONTEXT-ROOT.
+|}
+    accept_nothing
+
+let test_v3_preamble_spending_context_root _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let levels = [ None; Some Cabol_common.Optimization_level.O1 ] in
+  let nothing =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.nothing_tag [] ]
+  in
+  let just =
+    with_script_info spending spending.script_tag
+      [ tx_out_ref; constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] ]
+  in
+  List.iter
+    (fun optimization ->
+      let explicit, _, _ =
+        compile ~optimization
+          ~source:(spending_context_root_source "1 ()")
+          spending
+      in
+      assert_accept spending explicit nothing;
+      assert_reject spending explicit "context-root explicit Just" just;
+      let fallclosed, _, _ =
+        compile ~optimization
+          ~source:(spending_context_root_source "0 (WS-X)")
+          spending
+      in
+      assert_reject spending fallclosed "context-root no-Nothing-arm" nothing;
+      assert_accept spending fallclosed just)
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -744,6 +1327,20 @@ let suite =
     "B1 minting currency kind faults at default, named at O1" >::
       test_v3_minting_currency_kind_forced;
     "ledger-off still accepts well-formed ScriptInfo" >::
-      test_v3_payload_law_ledger_off ]
+      test_v3_payload_law_ledger_off;
+    "spending datum Nothing: ignorers accept, readers reject" >::
+      test_v3_preamble_spending_datum_none;
+    "spending datum in reference-input filter reads" >::
+      test_v3_preamble_spending_refinput_filter;
+    "spending datum through qualified and root paths reads" >::
+      test_v3_preamble_spending_qualified_reads;
+    "spending datum role skips REDEFINES aliases" >::
+      test_v3_preamble_spending_redefines_datum;
+    "spending datum REDEFINES alias with identical layout reads" >::
+      test_v3_preamble_spending_redefines_alias;
+    "spending datum REDEFINES alias with different layout refused" >::
+      test_v3_preamble_spending_redefines_alias_differs;
+    "spending whole-context match handles Nothing itself" >::
+      test_v3_preamble_spending_context_root ]
 
 let () = run_test_tt_main suite

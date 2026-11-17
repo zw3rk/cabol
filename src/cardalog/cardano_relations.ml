@@ -264,12 +264,13 @@ type limitations = {
      for a proposing context, zero rows for a non-proposing context —
      fail-closed, never a fabricated proposal). *)
   proposing_boundary_fixture_row_identity : semantic_status;
-  (* The reference model materializes tx_output with SET semantics (declared
-     multiplicity is Set; duplicate identical tuples collapse to one row and
-     keep duplicate provenance). Since the S1 migration's distinct-pair sum
-     walk landed in the shared backend fragment (2026-08-22), the residual
-     dedups byte-identical outputs the same way — model and chain agree on
-     duplicate UTxOs, and this field reports Supported. *)
+  (* L97 (user decision 2026-11-14, "every output counts"): the tx_output
+     tables admit one row per fixture occurrence — ledger row identity
+     includes the output index, so byte-identical outputs are distinct rows
+     and a sum over them counts every output (declared multiplicity stays
+     Set). The shared on-chain residual paid-value walk sums every output
+     the same way — model and chain agree on duplicate UTxOs, and this
+     field reports Supported. *)
   tx_output_residual_sum_multiplicity : semantic_status;
   duplicate_rule_derivation_analysis : semantic_status;
   script_context_data_decoding : semantic_status;
@@ -1791,8 +1792,18 @@ let empty_typed_external_relation kind finite_bound =
     duplicates = [];
   }
 
+(* L97 (user decision 2026-11-14, "every output counts"): the tx_output
+   tables model the ledger outputs list, whose row identity includes the
+   output index — two byte-identical outputs are distinct UTxOs and both
+   pay. Every fixture occurrence is therefore admitted as its own row (the
+   row id already carries the fixture index, so rows are distinct by
+   index); a sum over the rows counts every output. All other tables keep
+   Set materialization. *)
+let admits_ledger_rows = function Tx_output | Tx_output_lovelace -> true | _ -> false
+
 let materialize_typed ~span ~kind ~finite_bound values :
     (typed_external_relation, error) result =
+  let ledger_rows = admits_ledger_rows kind in
   let rec loop index admitted_count (rows : typed_external_row list)
       (duplicates : typed_external_duplicate list)
       (retained : (Fact_catalog.tuple * string) list) = function
@@ -1818,9 +1829,11 @@ let materialize_typed ~span ~kind ~finite_bound values :
           let origin = { relation = kind; fixture_index = index; fixture_values = values } in
           let row_id = typed_external_id kind index values in
           match
-            List.find_opt
-              (fun (retained_values, _) -> tuple_equal retained_values values)
-              retained
+            (if ledger_rows then None
+             else
+               List.find_opt
+                 (fun (retained_values, _) -> tuple_equal retained_values values)
+                 retained)
           with
           | Some (_, retained_row_id) ->
               loop (Z.add index Z.one) admitted_count rows
@@ -3235,9 +3248,9 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   summed_asset_computed_semantics = Supported;
                   own_script_hash_fixture_row_identity = Supported;
                   script_party_enumerated_fixture_row_identity = Supported;
-                  (* S1: the shared residual paid-value walk now dedups
-                     byte-identical outputs (PEqualsData seen-list), matching
-                     this model Set semantics. *)
+                  (* L97: the shared residual paid-value walk sums every
+                     output; this model admits one row per output index,
+                     so both count byte-identical outputs. *)
                   tx_output_residual_sum_multiplicity = Supported;
                   duplicate_rule_derivation_analysis = Deferred;
                   script_context_data_decoding = Deferred;
@@ -3547,8 +3560,10 @@ let validate_external_tables analysis =
         else
           error "CLOG-E2619" reserved.declaration.span
             (Printf.sprintf
-               "%s table is not the exact Set materialization of its raw origins"
-               (relation_name kind))
+               "%s table is not the exact materialization of its raw origins%s"
+               (relation_name kind)
+               (if admits_ledger_rows kind then " (one row per output index)"
+                else " (Set rows)"))
   in
   let* () =
     validate_typed Tx_validity_lower registry.validity_lower
@@ -3804,9 +3819,9 @@ let explain relation =
        Printf.sprintf "limitation tx_output_fixture_row_identity=%s"
          (status_name relation.limitations.tx_output_fixture_row_identity);
        Printf.sprintf "limitation tx_output_residual_sum_multiplicity=%s \
-                       (model Set-deduplicates duplicate identical outputs; the \
-                       shared residual paid-value walk deduplicates \
-                       byte-identical outputs the same way)"
+                       (model admits one row per output index and sums every \
+                       output; the shared residual paid-value walk sums every \
+                       output the same way)"
          (status_name relation.limitations.tx_output_residual_sum_multiplicity);
        Printf.sprintf "limitation tx_redeemer_int_fixture_row_identity=%s"
          (status_name relation.limitations.tx_redeemer_int_fixture_row_identity);

@@ -385,6 +385,10 @@ module Cli = struct
     result
 end
 
+(* Lane 96 r3 (Fable review r1 B1): the parameterized Claim/Cancel support
+   stems compile on the public route through their structural plans, so the
+   bare check/compile pins stay at the BASE accept exit (exit 0), as do the
+   combined ports and the non-catalog Refund stem. *)
 let test_cli_family_ports _ =
   let cust_hex = hex_of_bytes (key "cust") in
   let ben_hex = hex_of_bytes (key "ben") in

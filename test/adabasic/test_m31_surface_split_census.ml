@@ -10,7 +10,8 @@
    {ul
    {- {b +} the split layout builds and the facade still routes every
       sub-surface end to end (the existing suite is the witness; the
-      library-level compile below re-checks one route per sub-surface);}
+      library-level retirement below re-checks one route per sub-surface
+      now that FAM-1 (lane 96) is armed);}
    {- {b −} n/a — the refactor introduces no new refusal (noted in the
       work-order report);}
    {- {b R} [reg_M31_split_census] pins the module census: exactly the four
@@ -59,18 +60,40 @@ let definition_count path name =
    header). *)
 let size_budget = 1400
 
-(** PARITY GAP (lane 89 r2): one compile per sub-surface still routes
-    through the facade names — legacy residual-SC legs, the record route
+(** FAM-1 (lane 96): the flip is armed — one retirement per sub-surface
+    through the facade names: legacy residual-SC legs, the record route
     and the narrowing route (fixtures reuse the shapes pinned by
     test_ox_b05_cps_spans, test_a4k_scriptcontext_record and
-    test_a4l_narrowing). The legs key discipline (FAM-2 bare-label
-    refusal) lands here with item B4. *)
+    test_a4l_narrowing). Each retires with the located
+    ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT model —
+    no artifact on any route. The legs key discipline (FAM-2 bare-label
+    refusal) is subsumed by the retirement. *)
 let test_facade_routes_every_sub_surface _ =
-  let assert_artifacts ~route = function
-    | Some out when out.Compile.artifacts <> None -> ()
+  let assert_retired ~route = function
+    | Some out when out.Compile.artifacts = None -> (
+        match out.Compile.diagnostics with
+        | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+            assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+            assert_equal ~msg:"retirement is located at the head"
+              ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.line_start;
+            assert_bool
+              (route ^ " names the forward model")
+              (List.exists
+                 (fun (d : Cabol_backend.Diagnostic.t) ->
+                   let text = Cabol_backend.Diagnostic.to_string d in
+                   let needle = "vesting_fc01.abas" in
+                   let n = String.length needle in
+                   let rec loop i =
+                     i + n <= String.length text
+                     && (String.sub text i n = needle || loop (i + 1))
+                   in
+                   loop 0)
+                 out.Compile.diagnostics)
+        | _ ->
+            assert_failure (route ^ " route: retirement carried no diagnostic"))
     | Some out ->
         assert_failure
-          (route ^ " route: no artifacts ("
+          (route ^ " route: retired route produced artifacts ("
          ^ String.concat "; "
              (List.map Cabol_backend.Diagnostic.to_string out.Compile.diagnostics)
          ^ ")")
@@ -78,7 +101,7 @@ let test_facade_routes_every_sub_surface _ =
   in
   (* Legacy residual-SC legs route (lane 89 B4, FAM-2: exact 56-hex
      key; the "ab" hex decodes to 28 0xab bytes). *)
-  assert_artifacts ~route:"legs"
+  assert_retired ~route:"legs"
     (Residual_sc_surface.try_compile
        (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
           (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b'))));
@@ -93,7 +116,7 @@ let test_facade_routes_every_sub_surface _ =
      REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline\n\
      ACCEPT\n"
   in
-  assert_artifacts ~route:"record"
+  assert_retired ~route:"record"
     (Residual_sc_surface.try_compile record_src);
   (* Narrowing route (CONTEXT + WITH). *)
   let narrowing_src =
@@ -108,7 +131,7 @@ let test_facade_routes_every_sub_surface _ =
      \032 END WITH\n\
      END WITH\n"
   in
-  assert_artifacts ~route:"narrowing"
+  assert_retired ~route:"narrowing"
     (Residual_sc_surface.try_compile narrowing_src)
 
 (** R: reg_M31_split_census — the module census pinning the split layout. *)

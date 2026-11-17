@@ -196,6 +196,69 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
+
+Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96
+head `ea5d55904`, merged with main `f15e8565b` in r2): ledger-context
+opt-out refused with located `ABAS-CHECK-ROUTE` on the core IF/enrolled
+shapes instead of the misleading E2401/CTX-CORE (the CONTEXT
+purpose-gated ACCEPT shape falls through to the context route, which
+honours the opt-out — r2 B1); the fused spent-TxOutRef check extended to
+the structural accept/Signer_present/Validity arms, the FC05
+Cancel/Claim and FC06 Refund plans, the core IF arm, and the novel
+no-CONTEXT enrolled Spending shapes (GEN-6/GEN-11, FC02 port — r2 item
+(a)) (all six malformed-TxOutRef mutants now named-reject at default and
+-O1, the check dropped with the class off); bare `check` refuses unowned
+legs-shaped bodies under every validator name (name-uniform,
+check==compile on all 144 q2 cells); `explain` retires narrowing/record
+sources with `ABAS-SURFACE-RETIRED`; the dead flat-route arm text
+removed; the D2 evaluator-fault rows listed (DEBT-ABAS-D2-FAULTS).
+Ruling-18 ON deltas default/-O1: accept +3389.73/+9448.77, deadline
++3463.89/+9492.77, sharedsigner +3412.97/+9448.77, sharedvalid
++3463.89/+9492.77, cancel +3345.73/+9448.77, claim +2880.05/+9492.77,
+refund +3450.03/+9492.77, ifbody +3389.74/+9492.77, enrolled
++3382.81/+9448.76; FC01 `refund.abas`
+rise confirmed as the lane-96 item-3 cost only (+3389.74/+9492.77 over
+BASE 10877.86/25009.72); FC05 Claim plan replaces the stale combo pin
+(ON 32754.93/68057.32, OFF 28154.91/57641.68 at l96 HEAD; lane-98 ON
+35634.98/77550.09; merged tree ON 33041.55/71779.11, OFF
+25545.18/51914.69). Whole `test/adabasic` green except pre-existing
+`test_adabasic_installed_api` (3 cells; l96 r4 shipped a stale
+`basic_context_residual.mli` digest pin — neither file touched by this
+lane); whole `test/family` green; q4 sweep 0 BASE-ok→HEAD-fail with
+14 explained DIFFs (fee rises all listed ruling-18 costs).
+
+### 2026-11-14 — AdaBasic FAM-1 parity flip (lane l96)
+
+Retirement armed at parity: `Residual_sc_surface.retirement_enabled`
+is an immutable constant `true`, so `ABAS-SURFACE-RETIRED` fires,
+located, on every older route (CLI, both installed facades, legs).
+Item-1 parity audit (`T/l96-adabasic/parity-table.md`): 25 of 221
+tracked files reach an older route, each with a forward twin and
+agreeing verdicts/fees (paid-only legs with a constant key have no
+twin — language decision pending). R3-N3 option (a), r3 ownership
+rule (Fable review r1 B1): the factory-hint and row-5 check refusals
+fire only where no plan or route owns the body, so `adabasic check`
+never passes a program `compile` refuses for those shapes
+(factory-hint code/text/span parity; DEBT-ABAS-LD-A2-RESIDUAL row 5
+closed); the FC05 `Claim`/`Cancel` stems check and compile bare,
+byte-identically to BASE. The residual check-pass/compile-refuse
+splits outside the hint/row-5 shapes are listed in
+DEBT-ABAS-LD-A2-RESIDUAL. Full `test/adabasic` (95 runners) and
+`test/family` green; q4 sweep 268 byte-identical, 0 BASE-ok ->
+HEAD-fail.
+Lane l96 r4 (2026-11-14, branch `family/adabasic-parity-flip-20261114`):
+ledger-context opt-out honoured on structural/core/context/parameterized
+routes (item 1); spent-ref check nested then fused into the gate walk on
+the flat context route (item 2, paid twin default 28740.02 -> 27477.40);
+spent-ref check added on the structural signer route (item 3, signer
+twin default 10877.86 -> 14267.60, all six malformed-ref contexts now
+named-reject); cap table per row (OFF <= old, ON = old + measured cost;
+count -O1 under old even checks-on). Final examples sweep (186 tracked
+`.abas`, HEAD vs main): 122 byte-identical, 63 fail-identical on both,
+1 intended diff (FC01 `refund.abas`, the signer route). Sibling gap
+(deadline/accept arms skip the ref check) in DEBT-ABAS-SPENT-SIBLING.
+
 ### 2026-08-21/22 — adversarial-review fix wave (branch `fix/adv0821`)
 
 Six-agent adversarial review (`lode/critical-review/adversarial-deep-review-2026-08-21.md`,
@@ -219,9 +282,10 @@ baseline `44348396`); all S1–S8 findings fixed:
   the datum (CLI baked values cross-validated + loud warnings). AdaBasic
   FC01 sources can state Beneficiary/Deadline literals which must agree
   with CLI (mismatch = located refusal). CardaLog canonical-source refusal
-  located+explanatory; `tx_output` Set-vs-bag resolved (Set semantics;
-  residual dedups identical outputs; limitation now `supported` in plan
-  JSON).
+  located+explanatory; `tx_output` multiplicity resolved per-output-row
+  (one row per output index; both the reference model and the residual
+  walk sum every output; limitation stays `supported` in plan JSON with a
+  truthful reason — user decision 2026-11-14, lane 97 r2).
 - **S4 — comments inert everywhere.** All comment-substring mode sniffing
   removed: Karda MODE directive + `--mode` flag; CardaLog `MODE HOST-FOLD.`
   pragma + dispatch by parsed state; AdaBasic/PasCard MODE directives via

@@ -104,8 +104,46 @@ let v3_preamble_primop_count primop =
         ("v3 preamble baseline failed to parse: " ^ Parse.format_error err)
 
 (** [count_primop] minus the fixed contribution of the V3 preamble. *)
+(* Lane 95: the untagged spending preamble takes one of two Maybe paths.
+   The baseline above measures the datum-ignoring dispatch, so a reader
+   program (historical Just requirement: one fewer tag compare, one
+   fewer arity proof) gets the dispatch delta added back; every other
+   primop costs the same on both paths. The path is detected by the
+   dispatch's Nothing-arity error text, which only it emits. *)
+let rec takes_nonreader_maybe_path = function
+  | Cps_ast.TLocated (_, term) -> takes_nonreader_maybe_path term
+  | Cps_ast.TError msg -> msg = "S-02A: invalid Spending Nothing arity"
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists takes_nonreader_maybe_path args
+  | Cps_ast.TLet (_, e1, e2) ->
+      takes_nonreader_maybe_path e1 || takes_nonreader_maybe_path e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      takes_nonreader_maybe_path e1 || takes_nonreader_maybe_path e2
+  | Cps_ast.TIf (c, t, f) ->
+      takes_nonreader_maybe_path c || takes_nonreader_maybe_path t
+      || takes_nonreader_maybe_path f
+  | Cps_ast.TApp (fn, args) ->
+      takes_nonreader_maybe_path fn
+      || List.exists takes_nonreader_maybe_path args
+  | Cps_ast.TContApp (_, args) -> List.exists takes_nonreader_maybe_path args
+  | Cps_ast.TSelect (term, _) -> takes_nonreader_maybe_path term
+  | Cps_ast.THalt term -> takes_nonreader_maybe_path term
+  | _ -> false
+
+(* Lane 95 r2 N2: the list-case-first dispatch compares the tag in
+   each arm (two PEq nodes in both trees) and proves the Just tail
+   with one null test, so the ignorer tree carries the same two null
+   tests as the reader's explicit arity walk (fields-empty plus
+   tail-empty vs the walk's two position tests): no PNullList delta
+   to add back for readers. *)
+let maybe_dispatch_extra = function
+  | Cps_ast.PEq -> 1
+  | _ -> 0
+
 let count_user_primop primop body =
   count_primop primop body - v3_preamble_primop_count primop
+  + (if takes_nonreader_maybe_path body then 0
+     else maybe_dispatch_extra primop)
 
 let rec count_builtin name = function
   | Cps_ast.TLocated (_, term) -> count_builtin name term
@@ -5677,9 +5715,14 @@ let test_v3_preamble_primop_baseline _ =
      count below gains 3 from the same check: the 2-field TxOutRef
      constructor is walked with an explicit null test per position
      (2 steps + the end-of-list test), so no short or long list
-     reaches a TailList fault. *)
+     reaches a TailList fault. Lane 95 adds the datum-ignoring
+     Maybe dispatch to the measured (non-reader FILLER) baseline: one
+     more tag compare (Nothing vs Just, +1 PEq). Lane 95 r2 N2
+     reshapes the dispatch list-case-first: fields-empty plus
+     tail-empty (2 PNullList, same as the reader's explicit arity
+     walk), one fewer null test than the tag-first shape's 3. *)
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble equality checks" 12
+    ~msg:"V3 preamble equality checks" 13
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
     ~msg:"V3 preamble null checks" 29
@@ -5700,8 +5743,9 @@ let test_v3_preamble_primop_baseline _ =
   with
   | Ok prog ->
       let body = (Transform.transform_program prog).body in
-      (* Same +3 as the baseline pin above: the preamble validates the
-         outer ScriptContext rather than the declared fields. *)
+      (* Same count as the baseline pin above (and the lane-95
+         dispatch, also shape-independent): the preamble validates
+         the outer ScriptContext rather than the declared fields. *)
       assert_equal ~printer:string_of_int
         ~msg:"V3 preamble is independent of the declared context shape" 29
         (count_primop Cps_ast.PNullList body)

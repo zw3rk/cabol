@@ -213,11 +213,12 @@ let test_second_program_is_general _ =
     Ctx.known_purposes
 
 (* ------------------------------------------------------------------ *)
-(* The two other public surfaces with a declared spending context:      *)
-(* the narrowing surface (PLUTUS V3 WITH ... AS SPENDING) and the record *)
-(* surface (PURPOSE SPENDING). Both check the reference before any body, *)
-(* also when the program never reads it.                                 *)
-(* PARITY GAP (lane 89 r2): restored — both compile as on main. *)
+(* The two other public surfaces with a declared spending context were the *)
+(* narrowing surface (PLUTUS V3 WITH ... AS SPENDING) and the record     *)
+(* surface (PURPOSE SPENDING). FAM-1 (lane 96): the flip is armed, so both *)
+(* retire with ABAS-SURFACE-RETIRED instead of compiling. The reference   *)
+(* boundary itself is covered on the forward surface (locked fixture and  *)
+(* second program below, plus the capabilities ref-id rows).             *)
 
 let narrow_unread_source =
   String.concat "\n"
@@ -239,59 +240,234 @@ let record_source =
       "REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary";
       "REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline"; "ACCEPT"; "" ]
 
-(* [accepting] are well-formed references the program's policy accepts. *)
-let check_surface ?(base = vesting_context) label source ~accepting =
-  let arts = Ctx.compile_ok label ~filename:(label ^ ".abas") source in
-  let arts_o1 = compile_o1 label ~filename:(label ^ ".abas") source in
-  assert_accepts arts (label ^ " accepts the context") base;
-  List.iter
-    (fun (name, outref) ->
-      assert_accepts arts (label ^ " accepts " ^ name)
-        (with_outref outref base))
-    accepting;
+(* FAM-1 (lane 96): an older-route source retires on the real compile
+   route (default and -O1) with the located ABAS-SURFACE-RETIRED
+   diagnostic naming the forward model — no artifact on either level. *)
+let assert_retired label ~filename source =
+  let check level out =
+    assert_bool
+      (label ^ " " ^ level ^ " produces no artifact")
+      (out.Cabol_backend.Compile.artifacts = None);
+    match out.Cabol_backend.Compile.diagnostics with
+    | { Cabol_backend.Diagnostic.code; primary = Some loc; _ } :: _ ->
+        assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+        assert_equal ~msg:"retirement is located at the head"
+          ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.line_start;
+        assert_bool (label ^ " " ^ level ^ " names the forward model")
+          (let text =
+             Cabol_backend.Diagnostic.to_string
+               (List.hd out.Cabol_backend.Compile.diagnostics)
+           in
+           let needle = "vesting_fc01.abas" in
+           let n = String.length needle in
+           let rec loop i =
+             i + n <= String.length text
+             && (String.sub text i n = needle || loop (i + 1))
+           in
+           loop 0)
+    | _ -> assert_failure (label ^ " retirement carried no diagnostic")
+  in
+  check "default" (Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename source);
+  check "o1"
+    (Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+       ~requested_optimization:Cabol_common.Optimization_level.O1 ~filename source)
+
+let test_narrowing_unread _ =
+  assert_retired "narrowing unread reference" ~filename:"unread.abas"
+    narrow_unread_source
+
+let test_narrowing_ref_id _ =
+  assert_retired "narrowing REF.ID" ~filename:"ref-id.abas" narrow_ref_id_source
+
+let test_record_surface _ =
+  assert_retired "record surface" ~filename:"record.abas" record_source
+
+(* Lane 98 (Fable r3 N2): the fused spent-reference check on the other
+   forward Spending arms. Each program below accepts its well-formed
+   context and rejects every malformed TxOutRef by name at default and
+   -O1 (the lane-96 item-2b machinery); with ledger-context off the
+   check is dropped and the well-formed context still accepts. *)
+let ab_key = String.make 28 '\171'
+let ss_key = String.make 28 '\023'
+
+let hex_of key =
+  String.concat "" (List.init (String.length key) (fun i -> Printf.sprintf "%02x" (Char.code key.[i])))
+
+let arm_accept_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING"; "ACCEPT";
+      "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_deadline_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)"; "ACCEPT";
+      "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_signer_present_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3";
+      "TYPE S AS LIST OF PaymentKeyHash MAX 8"; "VALIDATOR V SPENDING";
+      "PARAMETER L AS S";
+      Printf.sprintf "REQUIRE SIGNER_PRESENT(L, PaymentKeyHash(\"%s\"))"
+        (hex_of ss_key);
+      "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let arm_if_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      Printf.sprintf "IF TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) THEN"
+        (hex_of ab_key);
+      "ACCEPT"; "ELSE"; "REJECT \"unsigned\""; "END IF"; "END VALIDATOR";
+      "END CONTRACT"; "" ]
+
+(* Lane 98 r2 (fused spent-ref on the enrolled arm): the novel no-CONTEXT
+   enrolled shape (FC02 port: redeemer message + signer, Spending). *)
+let arm_enrolled_source =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      "REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"Hello, World!\")";
+      Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+        (hex_of ab_key);
+      "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let spending_with_signers signatories =
+  match Ctx.spending_data ~signatories () with
+  | U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ]) ->
+      let range = constr 0 [ bound (finite deadline);
+                             bound (finite 9_999_999_999) ] in
+      let fields = replace_at Cabol_common.Plutus_v3.TxInfo.valid_range range fields in
+      let script_info =
+        match script_info with
+        | U.Constr (si_tag, [ outref; _ ]) ->
+            U.Constr
+              ( si_tag,
+                [ outref;
+                  constr 0 [ constr 0 [ bytes beneficiary; int deadline ] ] ] )
+        | _ -> assert_failure "expected Spending ScriptInfo"
+      in
+      U.Constr (tag, [ U.Constr (tx_tag, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let hello_redeemer = U.B (Bytes.of_string "Hello, World!")
+
+let enrolled_accept_ctx =
+  match spending_with_signers [ ab_key ] with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; hello_redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let compile_ok label ~filename source =
+  Ctx.compile_ok label ~filename source
+
+let compile_off label ~filename source =
+  let policy =
+    match Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
+            "ledger-context" with
+    | Error msg -> assert_failure msg
+    | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+  in
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with ~check_policy:policy
+      ~filename source
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact
+    when not (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics) ->
+      artifact
+  | _ ->
+      assert_failure
+        (label ^ " unchecked did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+(* Fable's six malformed-TxOutRef mutants, as file rows. *)
+let n2_mutants =
+  List.filter
+    (fun (name, _) ->
+      List.mem name
+        [ "reference_tag_1"; "reference_missing_field";
+          "reference_extra_field"; "reference_id_not_bytes";
+          "reference_index_not_integer"; "reference_integer" ])
+    malformed_refs
+
+let test_n2_arm label ~filename source accept_ctx =
+  let arts = compile_ok (label ^ " on") ~filename source in
+  let arts_o1 = compile_o1 (label ^ " on") ~filename source in
+  assert_accepts arts (label ^ " accepts well-formed") accept_ctx;
   List.iter
     (fun ((name, _) as row) ->
       assert_reject_both label arts arts_o1 (label ^ " rejects " ^ name) row
-        base)
-    (malformed_refs_for beneficiary);
-  (* Other purposes keep rejecting: the new prefix does not replace the
-     purpose gate. *)
-  List.iter
-    (fun purpose ->
-      if purpose <> Purpose.Spending then
-        Ctx.reject arts
-          (label ^ " rejects " ^ Ctx.purpose_name purpose)
-          (Ctx.context_of_purpose purpose))
-    Ctx.known_purposes
+        accept_ctx)
+    n2_mutants
 
-let test_narrowing_unread _ =
-  check_surface "narrowing unread reference" narrow_unread_source
-    ~accepting:
-      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
-        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
-        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
+let test_n2_off_accepts label ~filename source accept_ctx =
+  let arts = compile_off (label ^ " off") ~filename source in
+  assert_accepts arts (label ^ " unchecked accepts well-formed") accept_ctx
 
-let test_narrowing_ref_id _ =
-  check_surface
-    ~base:(with_outref (constr 0 [ bytes beneficiary; int 0 ]) vesting_context)
-    "narrowing REF.ID" narrow_ref_id_source
-    ~accepting:
-      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
-        ("a negative index", constr 0 [ bytes beneficiary; int (-1) ]) ];
-  (* The policy still bites: a well-formed reference whose id is no signer. *)
-  let arts =
-    Ctx.compile_ok "narrowing REF.ID" ~filename:"ref-id.abas"
-      narrow_ref_id_source
+let test_n2_accept_arm _ =
+  test_n2_arm "accept arm" ~filename:"n2-accept.abas" arm_accept_source
+    vesting_context;
+  test_n2_off_accepts "accept arm" ~filename:"n2-accept.abas" arm_accept_source
+    vesting_context
+
+let test_n2_deadline_arm _ =
+  test_n2_arm "validity arm" ~filename:"n2-deadline.abas" arm_deadline_source
+    vesting_context;
+  test_n2_off_accepts "validity arm" ~filename:"n2-deadline.abas"
+    arm_deadline_source vesting_context
+
+let test_n2_signer_present_arm _ =
+  let accept_ctx = spending_with_signers [ ss_key ] in
+  test_n2_arm "signer-present arm" ~filename:"n2-signer-present.abas"
+    arm_signer_present_source accept_ctx;
+  test_n2_off_accepts "signer-present arm" ~filename:"n2-signer-present.abas"
+    arm_signer_present_source accept_ctx
+
+let test_n2_if_arm _ =
+  (* The core IF arm refuses the opt-out outright (lane 98 N1, pinned in
+     test_check_policy); only the checked behaviour is pinned here. *)
+  test_n2_arm "core IF arm" ~filename:"n2-if.abas" arm_if_source
+    (spending_with_signers [ ab_key ])
+
+let contains_sub hay needle =
+  let n = String.length needle in
+  let rec go i =
+    if i + n > String.length hay then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
   in
-  Ctx.reject arts "REF.ID not among the signatories"
-    (with_outref good_ref vesting_context)
+  if n = 0 then true else go 0
 
-let test_record_surface _ =
-  check_surface "record surface" record_source
-    ~accepting:
-      [ ("a well-formed reference", constr 0 [ bytes tx_id; int 0 ]);
-        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
-        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
+let test_n2_enrolled_arm _ =
+  (* The core enrolled arm refuses the opt-out outright (same route as the
+     core IF arm, pinned in test_check_policy); only the checked behaviour
+     is pinned here, plus the outright OFF refusal. *)
+  test_n2_arm "enrolled arm" ~filename:"n2-enrolled.abas" arm_enrolled_source
+    enrolled_accept_ctx;
+  let policy =
+    match
+      Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
+        "ledger-context"
+    with
+    | Error msg -> assert_failure msg
+    | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+  in
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+      ~check_policy:policy ~filename:"n2-enrolled.abas" arm_enrolled_source
+  in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure "enrolled arm unchecked compiled");
+  let text =
+    String.concat "\n"
+      (List.map Cabol_backend.Diagnostic.to_string
+         out.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool "enrolled arm unchecked: no ABAS-CHECK-ROUTE"
+    (contains_sub text "ABAS-CHECK-ROUTE")
 
 let suite =
   "EQ spent output reference"
@@ -301,6 +477,11 @@ let suite =
          "second program is general" >:: test_second_program_is_general;
          "narrowing surface, reference unread" >:: test_narrowing_unread;
          "narrowing surface, REF.ID bound" >:: test_narrowing_ref_id;
-         "record surface" >:: test_record_surface ]
+         "record surface" >:: test_record_surface;
+         "n2 accept arm" >:: test_n2_accept_arm;
+         "n2 validity arm" >:: test_n2_deadline_arm;
+         "n2 signer-present arm" >:: test_n2_signer_present_arm;
+         "n2 core IF arm" >:: test_n2_if_arm;
+         "n2 enrolled arm" >:: test_n2_enrolled_arm ]
 
 let () = run_test_tt_main suite

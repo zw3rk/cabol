@@ -32,7 +32,10 @@ val narrowing_retire_outcome :
 val parse_summary : Syntax_ast.program -> string
 
 val check_source :
-  filename:string -> string -> (Basic_core.contract, Syntax.error) result
+  filename:string ->
+  ?skip_single_validator_rule:bool ->
+  string ->
+  (Basic_core.contract, Syntax.error) result
 
 (** Parser-phase diagnostic wrapper: one Parser-origin Error carrying the
     precise [ABAS-E*] code and no artifacts. (MENV: these outcomes used to

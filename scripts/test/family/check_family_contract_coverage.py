@@ -384,7 +384,7 @@ MANUAL_HASHES = {
     "examples/family/contracts/FC03-multisig-threshold/STATUS.md":"73a0538eaf9f37f6e8d81467feb7f62879586fb89459b27570bbfffcafcb8fa5",
     "examples/family/contracts/FC04-nft-mint-one-shot/SPEC.md":"763ff9c0331253c371cc7fb157e836ff1cfe68cfeee35673ab2958a404dfbfd5",
     "examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md":"5c10756d60456a10200b7decf9ed5aa863f146e3773f17a8998234ed13a72bca",
-    "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md":"df0c0c5e165be2f024b991429f0a798bb57f7aa3d5a049f800aa43904c85792d",
+    "examples/family/contracts/FC05-vault-claim-cancel/SPEC.md":"a9faf67096fb5cafc80df2a90068983c5deeb4f2c6fd5128d91138c5a7f2601b",
     "examples/family/contracts/FC05-vault-claim-cancel/STATUS.md":"6ea78f45361dd46c8751bffdb7eaa00d4446c69c6636301b5f791dbb21adfcfd",
     "examples/family/contracts/FC06-htlc-hashlock/SPEC.md":"993c1484dd135a41aa0cb5b593edb695e280a33ad83551c8969fc2f40ca6353c",
     "examples/family/contracts/FC06-htlc-hashlock/STATUS.md":"eabddfdb3c4a888ad3cde715234af53b843bff1af001a93a63a25c075bba2da2",

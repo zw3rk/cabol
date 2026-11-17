@@ -2503,9 +2503,9 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
   | Adabasic_canonical_cli.Canonical ->
       Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
-      (* PARITY GAP (lane 89 r2): narrowing/record sources compile through
-         the residual surface as on main; the retirement inside
-         [Residual_sc_surface] is gated off until forward parity. *)
+      (* FAM-1 (lane 96): narrowing/record/legs sources retire inside
+         [Residual_sc_surface] (armed); only the teaching PROGRAM
+         fallback below still compiles. *)
       match Residual_sc_surface.try_compile_with ?requested_optimization src with
       | Some out -> out
       | None ->
