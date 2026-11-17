@@ -280,37 +280,10 @@ let contains_ci haystack needle =
 (* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
    It must fail at the product route with located 1:1
    [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired
+   with it — the helper pins keep value cells; the extra ghost keeps
+   a precise E022 refusal. *)
 
-(* r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
 let assert_precise ~label ~code ~line ~col src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
@@ -560,24 +533,74 @@ let test_recursive_helper_fail_closes _ =
   assert_fail_closed ~label:"recursive call Check inside procedure Check"
     ~must_codes:[ "PASC-EP-E014" ] recursive_helper_source
 
-(* FAM-1 retirement pins: the older-route spellings fail with located
-   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* Retirement disarmed: the older helper spellings admit on the live
+   older route and keep the verdicts; the extra-ghost mix has no
+   teaching lowerer (precise E022). *)
 let test_older_helper_sha256_retired _ =
-  assert_retired ~label:"older helper Sha256" retired_helper_sha256_source
+  let compiled =
+    compile_ok "older helper + Sha256" retired_helper_sha256_source
+  in
+  assert_equal ~msg:"older helper + Sha256 residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older secret preimage accepts"
+    (spending_ctx ~redeemer_bytes:secret_preimage ());
+  reject compiled "older other bytes reject"
+    (spending_ctx ~redeemer_bytes:"other" ());
+  reject compiled "older empty redeemer rejects"
+    (spending_ctx ~redeemer_bytes:"" ())
 
 let test_older_signed_by_plus_sha256_retired _ =
-  assert_retired ~label:"older SignedBy helper + Sha256"
-    retired_signed_by_plus_sha256_source
+  let compiled =
+    compile_ok "older SignedBy helper + Sha256"
+      retired_signed_by_plus_sha256_source
+  in
+  assert_equal ~msg:"older SignedBy helper + Sha256 residual mode"
+    (Some Arts.Residual) compiled.Arts.residual_mode;
+  let data ~signatories ~redeemer_bytes =
+    spending_ctx ~signatories ~outputs:[ (owner_pkh, 40) ] ~redeemer_bytes ()
+  in
+  accept compiled "older secret + Owner"
+    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:secret_preimage);
+  reject compiled "older secret + wrong signer"
+    (data ~signatories:[ pkh_ben ] ~redeemer_bytes:secret_preimage);
+  reject compiled "older wrong bytes + Owner"
+    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:"other")
 
 let test_older_single_helper_retired _ =
-  assert_retired ~label:"older single helper" retired_single_helper_source
+  let compiled =
+    compile_ok "older single helper" retired_single_helper_source
+  in
+  assert_equal ~msg:"older single helper residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  let data ~signatories =
+    spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
+  in
+  accept compiled "older Owner signer" (data ~signatories:[ owner_pkh ]);
+  reject compiled "older wrong signer" (data ~signatories:[ pkh_ben ]);
+  reject compiled "older missing signer" (data ~signatories:[])
 
 let test_older_minting_plus_hashlock_retired _ =
-  assert_retired ~label:"older minting + hashlock"
-    retired_minting_plus_hashlock_source
+  let compiled =
+    compile_ok "older minting + hashlock" retired_minting_plus_hashlock_source
+  in
+  assert_equal ~msg:"older minting + hashlock residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older exactly one token and secret preimage"
+    (minting_data
+       ~entries:[ (policy, [ ("tok", 1) ]) ]
+       ~redeemer_bytes:(Some secret_preimage) ());
+  reject compiled "older matching mint, wrong preimage"
+    (minting_data
+       ~entries:[ (policy, [ ("tok", 1) ]) ]
+       ~redeemer_bytes:(Some "other") ());
+  reject compiled "older empty mint, secret preimage"
+    (minting_data ~entries:[] ~redeemer_bytes:(Some secret_preimage) ());
+  reject compiled "older spending context is not a minting residual"
+    (spending_ctx ~redeemer_bytes:secret_preimage ())
 
 let test_older_extra_ghost_retired _ =
-  assert_retired ~label:"older extra ghost" retired_extra_ghost_source
+  assert_fail_closed ~label:"older extra ghost" ~must_codes:[ "PASC-P5-E022" ]
+    retired_extra_ghost_source
 
 let test_older_recursive_retired _ =
   (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
@@ -599,14 +622,14 @@ let suite =
          >:: test_extra_ghost_composes;
          "self-call inside the same routine fail-closes"
          >:: test_recursive_helper_fail_closes;
-         "older helper Sha256 retired" >:: test_older_helper_sha256_retired;
-         "older SignedBy helper + Sha256 retired"
+         "older helper Sha256 values" >:: test_older_helper_sha256_retired;
+         "older SignedBy helper + Sha256 values"
          >:: test_older_signed_by_plus_sha256_retired;
-         "older single helper retired" >:: test_older_single_helper_retired;
-         "older minting + hashlock retired"
+         "older single helper values" >:: test_older_single_helper_retired;
+         "older minting + hashlock values"
          >:: test_older_minting_plus_hashlock_retired;
-         "older extra ghost retired" >:: test_older_extra_ghost_retired;
-         "older recursive helper retired" >:: test_older_recursive_retired;
+         "older extra ghost refused" >:: test_older_extra_ghost_retired;
+         "older recursive helper refused" >:: test_older_recursive_retired;
        ]
 
 let () = run_test_tt_main suite
