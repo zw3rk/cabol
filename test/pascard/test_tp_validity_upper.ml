@@ -1109,6 +1109,182 @@ begin
 end.|}
 
 (* ------------------------------------------------------------------ *)
+(* 11t3. Twin 15 (lane 88 r10): the redeemer Constr tag as an integer *)
+(* operand ([ctx.Redeemer.Tag], mirroring twin-1's output-datum Tag).  *)
+(* The older read only lowers under case dispatch (survey row R); a   *)
+(* flat older read refuses E022. The battery pairs the older           *)
+(* case-program (Mint fixtures) with the flat twin at verdict level.  *)
+(* ------------------------------------------------------------------ *)
+
+let twin15_old_tag_case =
+  {|program TagGate;
+params Context
+purpose spending;
+type Act = (Seed, Mint);
+begin
+  case Context.Redeemer of
+  Seed: begin
+    require Context.Tx.SignedBy(Context.Redeemer.BytesField(0));
+    accept
+  end;
+  Mint: begin
+    require Context.Validity.StartsAtOrAfter(Context.Redeemer.Tag);
+    accept
+  end
+  end
+end.|}
+
+let twin15_new_tag_lower =
+  {|program TagTwinLower;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ctx.Redeemer.Tag));
+  accept
+end.|}
+
+(* The interval with a parameterized lower endpoint (the shared [lower]
+   is finite 0 closed; the tag battery needs lowers at and above the
+   Mint tag 1). Same encoding as [interval]. *)
+let interval_lower lo ~(upper : upper) : U.data =
+  let closure c = U.Constr (Z.of_int (if c then 1 else 0), []) in
+  let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+  let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+  let lower = bound (finite_ext lo) (closure true) in
+  let upper_data =
+    match upper with
+    | Finite (t, closed) -> bound (finite_ext t) (closure closed)
+    | PosInf -> bound (U.Constr (Z.of_int 2, [])) (closure false)
+    | NegInf -> bound (U.Constr (Z.zero, [])) (closure false)
+  in
+  U.Constr (Z.zero, [ lower; upper_data ])
+
+(* Replace the ScriptContext redeemer (field 1) with [Constr tag []]: a
+   Mint redeemer is tag 1, a Seed-shaped redeemer tag 0. *)
+let set_redeemer_tag tag ctx =
+  match ctx with
+  | U.Constr (t, [ txinfo; _; script_info ]) ->
+      U.Constr (t, [ txinfo; U.Constr (Z.of_int tag, []); script_info ])
+  | _ -> assert_failure "tp15: ScriptContext not Constr"
+
+let ctx_with_lower lo upper =
+  set_valid_range (interval_lower lo ~upper) (base_ctx ())
+
+let run_twin15_tag ~label ~opt =
+  let old_arts = compile_ok ~msg:"old tag case" twin15_old_tag_case in
+  let off_arts =
+    twin11_arts ~label:(label ^ "-off") ~opt ~ledger:false
+      twin11_compile_new twin15_new_tag_lower
+  in
+  let on_arts =
+    twin11_arts ~label:(label ^ "-on") ~opt ~ledger:true twin11_compile_new
+      twin15_new_tag_lower
+  in
+  let check ~what wants ctx =
+    let verdict ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
+    assert_equal ~msg:("older/" ^ what) ~printer:show wants
+      (verdict (eval old_arts ctx));
+    assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+      (verdict (eval off_arts ctx));
+    assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+      (verdict (eval on_arts ctx))
+  in
+  let mint lower =
+    set_redeemer_tag 1 (ctx_with_lower lower (Finite (5000, true)))
+  in
+  (* The Mint arm bound is the tag (1): the fixture lower decides. *)
+  check ~what:"mint lower 5 accepts" `Accept (mint 5);
+  check ~what:"mint lower 1 boundary accepts" `Accept (mint 1);
+  check ~what:"mint lower 0 rejects" `Reject (mint 0);
+  check ~what:"mint lower 0 posinf rejects" `Reject
+    (set_redeemer_tag 1 (ctx_with_lower 0 PosInf));
+  (* A non-Constr redeemer faults fail-closed on both routes (the older
+     case dispatch cannot match it; the twin unConstrData faults). *)
+  check ~what:"non-constr redeemer rejects" `Reject
+    (match ctx_with_lower 5 (Finite (5000, true)) with
+    | U.Constr (t, [ txinfo; _; script_info ]) ->
+        U.Constr (t, [ txinfo; U.I Z.zero; script_info ])
+    | _ -> assert_failure "tp15: ScriptContext not Constr");
+  (* Tag-0 (Seed-shaped) fixtures have no older counterpart exercising
+     the tag read (the older program takes the SignedBy Seed arm —
+     redeemer-field key reads are out of BL-1 scope): the twin-only row
+     pins the walk total on tag 0 (bound 0 holds against lower 0). *)
+  assert_unit ~msg:"twin tag-0 lower 0 accepts"
+    (eval off_arts
+       (set_redeemer_tag 0 (ctx_with_lower 0 (Finite (5000, true)))));
+  (* Cost cap on the Mint accept fixture (the twin is a single leg
+     against the older case dispatch). *)
+  let accept_ctx = mint 5 in
+  let cost_of ~which arts =
+    match
+      Twin11_Env.cost_with_data
+        ~data:
+          (Printf.sprintf "(con data (%s))"
+             (twin11_render_data accept_ctx))
+        arts.Arts.uplc_text
+    with
+    | Twin11_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+    | Twin11_Env.Uncosted reason ->
+        assert_failure (which ^ ": uncosted: " ^ reason)
+  in
+  let old_cost = cost_of ~which:"old" old_arts in
+  let off_cost = cost_of ~which:"off" off_arts in
+  let on_cost = cost_of ~which:"on" on_arts in
+  let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+  Printf.printf "twin11-twin uplc tag-%s: old_len=%d off_len=%d on_len=%d\n%!"
+    label
+    (String.length old_arts.Arts.uplc_text)
+    (String.length off_arts.Arts.uplc_text)
+    (String.length on_arts.Arts.uplc_text);
+  Printf.printf "twin11-twin cost tag-%s accept: old=%s off=%s on=%s\n%!" label
+    (show old_cost) (show off_cost) (show on_cost);
+  assert_bool
+    (Printf.sprintf "twin11 tag-%s: twin CPU %d <= old CPU %d" label
+       (fst off_cost) (fst old_cost))
+    (fst off_cost <= fst old_cost);
+  assert_bool
+    (Printf.sprintf "twin11 tag-%s: twin mem %d <= old mem %d" label
+       (snd off_cost) (snd old_cost))
+    (snd off_cost <= snd old_cost)
+
+let test_twin15_tag _ = run_twin15_tag ~label:"tag-default" ~opt:None
+
+let test_twin15_tag_o1 _ =
+  run_twin15_tag ~label:"tag-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+
+let test_twin15_tag_laws _ =
+  (* A tag in a key slot refuses (tags are integers, not keys). *)
+  assert_locked_refuses14 ~msg:"tag key" ~code:"PASC-EP-E008"
+    {|program TagKey15;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(SignedBy(ctx.TxInfo, ctx.Redeemer.Tag));
+  accept
+end.|};
+  (* A tag in an upper fence bound refuses (upper bounds keep
+     literal+datum only, the older law). *)
+  assert_locked_refuses14 ~msg:"tag upper bound" ~code:"PASC-EP-E008"
+    {|program TagUpper15;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(EndsBefore(ctx.TxInfo, ctx.Redeemer.Tag));
+  accept
+end.|}
+
+(* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
@@ -1139,6 +1315,12 @@ let suite =
          >:: test_twin14_lower_datum_o1;
          "twin 14 fence bound operand laws"
          >:: test_twin14_operand_laws;
+         "twin 15 Redeemer.Tag locked twin"
+         >:: test_twin15_tag;
+         "twin 15 Redeemer.Tag locked twin -O1"
+         >:: test_twin15_tag_o1;
+         "twin 15 redeemer tag operand laws"
+         >:: test_twin15_tag_laws;
          "composite fences lower in order" >:: test_composite;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
