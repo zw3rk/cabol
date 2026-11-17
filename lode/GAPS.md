@@ -719,9 +719,23 @@ diagnostics.
   requires only — adapter checks and dispatch arities keep the walk so
   the FC00 Aiken parity pin holds). 15/15 contracts PASS; every default
   row passes STRICT (FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%).
-  Tolerance-only rows now just the 4 o1 rows (allowance-assisted):
-  FC05-port o1 +0.45%/+2.72%, FC06-port o1 +1.70%/+1.51%. No remaining
-  size work; the FAM-1 final optimisation run DEBT row closes.
+  No remaining size work; the FAM-1 final optimisation run DEBT row
+  closes.
+  **Lane 90 r11 R2 correction (2026-11-18, measured with the pinned
+  pluc, evidence `T/l90-karda/r11/q4_pairs.json` + `q4_r11.out`):**
+  there are NO tolerance-only pairs on this tree — the r10b
+  "Tolerance-only rows now just the 4 o1 rows" line is superseded.
+  FC05-port o1 (claim +0.45%, cancel +2.72% over old) and FC06-port
+  o1 (claim +1.70%, refund +1.51%) pass on the decided-check
+  allowance alone (154 B / 6776 fee each; margins vs old + allowance:
+  FC05-port claim -7.25%, cancel -5.79%; FC06-port claim -9.09%,
+  refund -8.95%), so no pair passes only by the 2% tolerance.
+  Without the allowance FC05-port o1 cancel would fail at +2.72% >
+  2%, so its pass rests on the per-mutant decided rows. The B1 fix
+  (fused single-needle membership) moved FC02-port, FC05-claim,
+  FC05-cancel and FC06-refund DOWN (e.g. FC02-port off 213->209 B
+  default / 376->370 B -O1; FC06-refund off 750->743 B -O1); every
+  other pair is byte- and fee-identical to the r10 table.
   N1 (controller ruling, ledger-unreachable shape, PRE == HEAD): the
   FC04 twin ACCEPTS a mint Value whose own policy appears twice with an
   EMPTY second token map (`{POL: {nft: 1}, POL: {}}`), which main's
@@ -731,6 +745,23 @@ diagnostics.
   quantity and outer-policy cell fail-closed — stricter than the old
   route on malformed inputs only (same shape class as the KRD-08
   refusals).
+  **Lane 90 r11 R1 (paid_to match-before-lovelace parity, fixed-HEAD
+  evidence `T/l90-karda/r11/q2_paid_r11.out`):** a malformed output
+  Value under a NON-matching credential no longer faults — the
+  credential match runs before the lovelace lookup, mirroring the
+  older filter-then-sum route. FC05-claim, FC05-port and
+  shared_paid_to now ACCEPT where PRE rejected by evaluator, agreeing
+  with main's shipped artifact (which accepts there too).
+  vector_paid_to is the one ledger-unreachable shape where the twin is
+  MORE lenient than main (main rejects by evaluator, HEAD accepts: a
+  Value whose non-matching output carries `I 5` or bytes lovelace):
+  documented per the N1 ruling, not changed. A malformed Value under
+  the MATCHING credential still faults everywhere, and every
+  well-formed row agrees BASE == PRE == HEAD. The same commit also
+  fixed a PRE-only defect (PRE never shipped): PRE read a script
+  credential as credential `""` and summed it, so FC05-port with an
+  empty-bytes datum beneficiary accepted a payment to ANY script
+  address under ledger-context off — BASE and HEAD reject.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

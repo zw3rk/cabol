@@ -3678,20 +3678,28 @@ granularity from `named-language` (name_count 228) to
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
 
-## FAM-1 final optimisation run (2026-11-17, CLOSED r10b ITEM 2)
+## FAM-1 final optimisation run (2026-11-17, CLOSED r10b ITEM 2;
+  verified r11 with the pinned pluc)
 
-**OPEN (lane 90 r10 ADDENDUM 7).** The FAM-1 cost cap now carries a 2%
-fee tolerance: a twin passes iff, with ledger-context off,
-`twin_off_fee <= (old_fee + decided-check allowance) * 1.02` at default
-and -O1. Pairs passing ONLY by the tolerance stop size work but stay
-tracked here with fee, bytes, and % over (evidence
-`T/l90-karda/r10/tol_table_r10.md`).
+The FAM-1 cost cap carries the ADDENDUM 7 2% fee tolerance: a twin
+passes iff, with ledger-context off, `twin_off_fee <= (old_fee +
+decided-check allowance) * 1.02` at default and -O1 (evidence
+`T/l90-karda/r10/tol_table_r10.md`, refreshed
+`T/l90-karda/r11/q4_pairs.json`).
 **CLOSED (lane 90 r10b ITEM 2, 2026-11-17).** The d2-gated exact
 small-count fuse closed every remaining default gap; the refreshed
 `tols` show 15/15 contracts PASS with every default row STRICT
-(FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%). Tolerance-only
-rows remaining (allowance-assisted o1): FC05-port o1 +0.45%/+2.72%,
-FC06-port o1 +1.70%/+1.51%. No remaining size work. Historical
+(FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%). No remaining size
+work.
+**Lane 90 r11 correction (2026-11-18).** Measured with the pinned pluc,
+there are NO tolerance-only pairs on this tree — the r10b
+"Tolerance-only rows remaining (allowance-assisted o1)" line is
+superseded, not kept: FC05-port o1 and FC06-port o1 pass on the
+decided-check allowance alone (margins vs old + allowance: FC05-port
+claim -7.25%, cancel -5.79%; FC06-port claim -9.09%, refund -8.95%).
+Without the allowance FC05-port o1 cancel would fail at +2.72% > 2%,
+so its pass rests on the per-mutant decided rows. The row stays CLOSED.
+Historical
 pre-close snapshot: the tolerance-only rows at opening were FC06-port
 o1 claim +967.9 (+1.70%, -19 B), FC06-port o1 refund +889.1 (+1.51%,
 -19 B), FC06-refund o1 +362.4 (+0.81%, +11 B); the post-tolerance OVER
