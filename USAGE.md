@@ -324,16 +324,18 @@ name the route; all refusals are located `file:line:col` diagnostics):
   O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
   surface (`uses PlutusV3;`, `plutus v3;`,
   `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
-  `test/family/locked_fc01/family_vesting_claim.pascard`) is the only
-  compiling route. Canonical v2 and menhir script-record/narrowing refuse
-  `compile`, `check` and `parse` with located 1:1
-  `[PASC-SURFACE-RETIRED]`, which names the locked form and produces no
-  artifact — but only for sources that parse on the retired route (the
-  route's own parse entry succeeds). A source that is neither valid locked
-  nor parses on a retired older route — unlexable bytes, nongoal
-  exclusions (`PASC-E24xx`), and any other lex/parse/resolve failure —
-  refuses with its precise located lex/parse diagnostic (code,
-  `file:line:col`) instead; the retired diagnostic never masks it. The
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the
+  forward form. The older-route retirement is DISARMED (Fable review r9
+  BL-1, lane 88 r10): canonical v2 and menhir script-record/narrowing
+  compile again until every older-route capability has a locked twin
+  with preserved verdicts (re-arm reinstates the located 1:1
+  `[PASC-SURFACE-RETIRED]` refusal, naming the locked form with no
+  artifact, for sources that parse on a retired older route). A source
+  that is neither valid locked nor parses on an older route —
+  unlexable bytes, nongoal exclusions (`PASC-E24xx`), and any other
+  lex/parse/resolve failure — refuses with its precise located
+  lex/parse diagnostic (code, `file:line:col`) instead; the retired
+  diagnostic never masks it. The
   legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
   (archived samples under `examples/pascard/legacy/` are not compiled).
   `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
@@ -406,8 +408,10 @@ name the route; all refusals are located `file:line:col` diagnostics):
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
 whose tag and arity must match the declared record — a datum with any
-other tag or arity rejects at the B1 boundary. Only the locked surface
-decodes datums now (canonical, menhir and teaching routes are retired).
+other tag or arity rejects at the B1 boundary. The locked surface is
+the forward decoding form (older-route retirement is DISARMED, lane 88
+r10, so canonical, menhir and teaching routes decode again until twin
+parity).
 Fields the body never
 reads are never decoded: a datum of the declared width accepts
 regardless of unread-field kinds or values (for example a
@@ -430,9 +434,16 @@ explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
 (`and`/`or`/`not`/`if`-`then`-`else`): a false leg runs the other
 branch, while malformed shapes, overflow and duplicate mint/authority
 entries stay located rejects. Key slots (`SignedBy` signer,
-`ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take
-only a `PaymentKeyHash('<56 hex digits>')` const or a declared key
-constant; a quoted string is refused with located `[PASC-P5-E005]`.
+`ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take a
+`PaymentKeyHash('<56 hex digits>')` const, a declared key constant, a
+`PaymentKeyHash` parameter, or a typed bytes read (datum field,
+redeemer field, the whole redeemer); a quoted string is refused with
+located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
+Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
+value level (fail-closed), never a forgery vector. A purpose-specific
+leg under the wrong purpose (no matching cast) is leg-false under
+connectives today (top-level: the gate rejects); ADDENDUM 6(3) will
+make it a located compile error naming the needed cast instead.
 `RewardCredIs` compares credential payload bytes only (the
 `PubKey`/`Script` variant is ignored). A locked program without a
 cast is R2 (any purpose); the flat older-route form defaults to

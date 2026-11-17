@@ -63,7 +63,7 @@ records admit `PaymentKeyHash` and `PosixTime` fields. There is **no**
 | 3 | Value views | `ValuePaidToAtLeast(ctx.TxInfo, key, min)` |
 | 4 | Mint views | `MintsExactlyOne(ctx.TxInfo)`, `AuthoritySpent(ctx.TxInfo, txid, index)` |
 | 5 | Redeemer sha256 | `Sha256(ctx.TxInfo, digest)` |
-| 6 | Open-bound time | `StartsAtOrAfter(ctx.TxInfo, deadline)`, `SignedBy(ctx.TxInfo, key)` |
+| 6 | Open-bound time | `StartsAtOrAfter(ctx.TxInfo.Validity, deadline)`, `SignedBy(ctx.TxInfo, key)` |
 | 7 | Integer datum reads + comparisons | `Int` datum fields, comparison operands |
 | 8 | `OutputDatum` continuation reads | datum reads off outputs |
 | 9 | Reward credential | `RewardCredIs(ctx.ScriptInfo, key)` — payload bytes only |
@@ -88,10 +88,13 @@ to spending.
 | `../family/contracts/*/pascard/` | Family ports: FC00 accept-all, FC01 vesting (claim/port/refund), FC03 threshold, FC05 cancel, FC07 gift |
 
 `canonical_claim_v2.pascard`, `canonical_recovery_vault.pascard` and
-`shared_paid_to.pascard` (value checks: no value traversal on the locked
-surface) and the FC02/FC04/FC05-vault+claim/FC06 ports (message, mint,
-dispatch, hash checks: not on the locked surface) retire with
-`PASC-SURFACE-RETIRED` until their recorded lane decisions land.
+`shared_paid_to.pascard` are locked-surface programs and compile (they
+are the STOP pairs, with verdict agreement on the 33-context battery);
+the FC02/FC04/FC05-vault+claim/FC06 family ports are likewise locked
+and compile. The older-route retirement is DISARMED (Fable review r9
+BL-1, lane 88 r10): older routes compile again until every older-route
+capability has a locked twin with preserved verdicts, so no tracked
+source retires today.
 
 ## CLI
 

@@ -631,6 +631,25 @@ diagnostics.
   SpendingScript casts). Malformed-key/arity rows are pinned in the
   committed suites (m26 hex-const E002, B2 E005 refusal cells, leg
   arity/kind E008 cells) rather than the shared pair files.
+  PasCard status 2026-11-17 (lane l88 r9, Fable review REVISE): the r9
+  retirement (gate + nongoal conformance, ~330 converted cases) is
+  twin-less for older-route capabilities with no locked spelling
+  (output-datum `.Tag` reads, `Redeemer.Tag` operand, two-sha256
+  conjunction, duplicate-type E2502, gov/rewarding guards, validity
+  upper bounds, asset/token legs, menhir narrowing/redeemer-key/infix
+  arithmetic) and deleted value assertions for four of them; the
+  two-sha256 shape crashed the locked compiler
+  (`A4G-E-UNGATED-CONTEXT`, fixed in r10). The r9 "all fees fall" claim
+  is corrected: at default with ledger-context OFF the twin fee rises
+  for CU-117/vault by the FAM-2 allowance (39370.29 -> 39611.84 and
+  38975.15 -> 39204.45 lovelace). Retirement DISARMED in r10
+  (re-arm only at full twin parity); rows 1/2/4 value assertions
+  restored on the older route; twins 1-6 landed (Tag, two-sha256,
+  CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly,
+  SpendsAssetAtLeast). OPEN: twins 7-15, ADDENDUM 6(3) purpose-cast
+  refusal, 6(2) -O1 prepass removal + map re-pin revert, 6(1) re-baseline
+  vs MAIN artifacts, remaining retire-pin conversions, final batteries
+  and family gates.
 
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
