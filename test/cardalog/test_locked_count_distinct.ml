@@ -1144,6 +1144,107 @@ let check_malformed label uplc =
   let actual = classify (label ^ "/malformed-sigs") (eval_arg uplc malformed_sigs) in
   assert_equal ~msg:(label ^ "/malformed-sigs") Reject actual
 
+(* {2 Lane 94 r10 N-I: sort-path deductible cells}
+
+   Each cell runs at default and -O1 via run_cell_raw. S1 pins an
+   all-equal helper (dedup to 1); S2 an empty direct walk (0); S3
+   negative/zero integer heads through a mint helper, with a count twin
+   and an exact-sum twin (0 + -5 + 7 = 2); S4 the ("3031","0")/("30","310")
+   prefix-ambiguity pair (one naive string concatenation, two typed
+   rows); S5
+   the two-clause pm/1 union helper over the input walk. *)
+
+let ni_s1_paid threshold =
+  ":- module(l94_ni_s1, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(paid/1).\n\
+   :- argument(paid/1, 1, payment_key_hash, out).\n\
+   :- determinism(paid/1, nondet).\n\
+   paid(P) :- tx_output(P, _).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+   \    count(paid(_), N), N >= "
+  ^ string_of_int threshold ^ ".\n"
+
+let ni_s2_empty threshold =
+  ":- module(l94_ni_s2, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+   \    count(tx_output(_, _), N), N >= "
+  ^ string_of_int threshold ^ ".\n"
+
+let ni_s3_mm_count threshold =
+  ":- module(l94_ni_s3, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(mm/3).\n\
+   :- argument(mm/3, 1, currency_symbol, out).\n\
+   :- argument(mm/3, 2, token_name, out).\n\
+   :- argument(mm/3, 3, integer, out).\n\
+   :- determinism(mm/3, nondet).\n\
+   mm(C, T, Q) :- tx_mint(C, T, Q).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+   \    count(mm(_, _, _), N), N >= "
+  ^ string_of_int threshold ^ ".\n"
+
+let ni_s3_mm_sum threshold =
+  ":- module(l94_ni_s3_sum, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(mm/3).\n\
+   :- argument(mm/3, 1, currency_symbol, out).\n\
+   :- argument(mm/3, 2, token_name, out).\n\
+   :- argument(mm/3, 3, integer, out).\n\
+   :- determinism(mm/3, nondet).\n\
+   mm(C, T, Q) :- tx_mint(C, T, Q).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+   \    sum(mm(_, _, Q), Q, Total), Total >= "
+  ^ string_of_int threshold ^ ".\n"
+
+let ni_s4_ambig threshold =
+  ":- module(l94_ni_s4, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(outval/4).\n\
+   :- argument(outval/4, 1, payment_key_hash, out).\n\
+   :- argument(outval/4, 2, currency_symbol, out).\n\
+   :- argument(outval/4, 3, token_name, out).\n\
+   :- argument(outval/4, 4, integer, out).\n\
+   :- determinism(outval/4, nondet).\n\
+   outval(P, C, T, Q) :- tx_output_value(P, C, T, Q).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+   \    count(outval(_, _, _, _), N), N >= "
+  ^ string_of_int threshold ^ ".\n"
+
+let ni_s5_pm threshold =
+  ":- module(l94_ni_s5, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- predicate(pm/1).\n\
+   :- argument(pm/1, 1, payment_key_hash, out).\n\
+   :- determinism(pm/1, nondet).\n\
+   pm(X) :- tx_output(X, _).\n\
+   pm(X) :- tx_input_value(X, _, _, _).\n\
+   go(script_context(TxInfo, R, spending_script(_Ref, _Datum))) :-\n\
+   \    count(pm(_), N), N >= "
+  ^ string_of_int threshold ^ ".\n"
+
+(* Mint edge context: no outputs, one policy with quantities 0, -5, 7. *)
+let ctx_ni_mint =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #, I 0), (B #746f6b, I -5), (B #3031, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+(* Prefix-ambiguity context: same payee, (T="3031", Q=0) vs (T="30", Q=310):
+   "3031"+"0" = "30"+"310" as strings, two typed rows. *)
+let ctx_ni_ambig =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #3031, I 0)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #30, I 310)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
 (* {1 Suite} *)
 
 let threshold_suite shape_name source =
@@ -1424,4 +1525,28 @@ let () =
              ("r7/sum-identical/exact10") >:: (fun _ ->
                run_cell_raw "r7_sum-identical-exact10" r7_sum_identical_exact10 ctx_duplicate Accept);
              ("r6/malcred/count") >:: (fun _ ->
-               run_cell_raw "r6_malcred-count" r6_malcred_count ctx_r6_malcred Reject); ]))
+               run_cell_raw "r6_malcred-count" r6_malcred_count ctx_r6_malcred Reject);
+             ("r10/ni_s1/all-equal-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s1-accept" (ni_s1_paid 1) ctx_duplicate Accept);
+             ("r10/ni_s1/all-equal-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s1-reject" (ni_s1_paid 2) ctx_duplicate Reject);
+             ("r10/ni_s2/empty-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s2-accept" (ni_s2_empty 0) (context_of_sigs []) Accept);
+             ("r10/ni_s2/empty-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s2-reject" (ni_s2_empty 1) (context_of_sigs []) Reject);
+             ("r10/ni_s3/count-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s3-count-accept" (ni_s3_mm_count 3) ctx_ni_mint Accept);
+             ("r10/ni_s3/count-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s3-count-reject" (ni_s3_mm_count 4) ctx_ni_mint Reject);
+             ("r10/ni_s3/sum-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s3-sum-accept" (ni_s3_mm_sum 2) ctx_ni_mint Accept);
+             ("r10/ni_s3/sum-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s3-sum-reject" (ni_s3_mm_sum 3) ctx_ni_mint Reject);
+             ("r10/ni_s4/ambig-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s4-accept" (ni_s4_ambig 2) ctx_ni_ambig Accept);
+             ("r10/ni_s4/ambig-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s4-reject" (ni_s4_ambig 3) ctx_ni_ambig Reject);
+             ("r10/ni_s5/pm-accept") >:: (fun _ ->
+               run_cell_raw "r10_ni_s5-accept" (ni_s5_pm 2) ctx_two_inputs Accept);
+             ("r10/ni_s5/pm-reject") >:: (fun _ ->
+               run_cell_raw "r10_ni_s5-reject" (ni_s5_pm 3) ctx_two_inputs Reject); ]))

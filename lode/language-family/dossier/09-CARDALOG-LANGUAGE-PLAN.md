@@ -119,6 +119,8 @@ authorized(recover, D, C, Proof) :-
 
 means `authorized(...)` holds when all body goals hold. Source goal order may guide diagnostics but must not change declarative meaning. The compiler chooses an evaluation order consistent with modes and cost.
 
+A bodyless clause whose head arguments are all ground literals (integer, string, atom, or single-argument `pkh/1` over a literal) is a fact, not a rule with an empty body: it is accepted and evaluates to its literal value. A bodyless clause over anything else is a rule with an empty body, and its head patterns walk like a rule head.
+
 ## 6. Types and data declarations
 
 ### 6.1 Primitive and Cardano types
@@ -198,6 +200,9 @@ The compiler constructs a variable-binding graph. It rejects:
 
 - reading an unbound variable in a builtin requiring `in`;
 - negating a goal with unbound variables;
+- a helper-clause head variable that no positive body literal binds
+  (range restriction, user decision 2026-11-17 ADDENDUM 6(5); located
+  `CLOG-E3103`; `In`-declared head positions are caller-supplied and exempt);
 - ambiguous output modes;
 - a declared `det` predicate that can fail or produce multiple results;
 - a `semidet` predicate with duplicate derivations unless proof identity is intentionally a bag.
@@ -711,6 +716,7 @@ CLOG-E2104 recursion in delegated/3 has no checked decreasing bound
 CLOG-E2201 negation depends on the same stratum through a cycle
 CLOG-E2307 aggregate input cardinality is unbounded
 CLOG-E2402 bag-to-set conversion requires explicit distinct
+CLOG-E3103 head variable `X` of clause `pm/1` is not bound by a positive body literal
 CLOG-E3105 witness field output_index is accepted but never checked against transaction outputs
 CLOG-W4001 rule literal order is expensive; compiler selected a different join order
 ```
