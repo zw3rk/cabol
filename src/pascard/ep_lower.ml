@@ -101,11 +101,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     let rec scan_operand datum = function
       | Chk.O_datum { index; _ } -> index :: datum
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
-      | Chk.O_redeemer | Chk.O_redeemer_field _ | Chk.O_bytes_lit _
+      | Chk.O_redeemer | Chk.O_redeemer_field _ | Chk.O_redeemer_tag
+      | Chk.O_bytes_lit _
       | Chk.O_output_datum _ | Chk.O_output_datum_tag _ ->
-          (* Output-datum reads walk inline from the context per use
-             (like the value walk projects outputs itself); no holder
-             operands. *)
+          (* Output-datum and redeemer reads walk inline from the
+             context per use (like the value walk projects outputs
+             itself); no holder operands. *)
           datum
     and scan_bool (ti, datum) = function
       | Chk.E_signed_by { signer; sigs_field; _ } ->
@@ -324,6 +325,18 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             (fun redeemer_d ->
               D.un_constr b ~scrut:redeemer_d (fun _tag fields ->
                   D.proj_field b ~fields ~index (fun d -> k d))))
+    (* Twin 15 (lane 88 r10): read the redeemer Constr tag inline from
+       the context and hand it to [k] as an integer (the tag half of
+       unConstrData is already an integer in the CPS term language, so
+       no decode follows — the older route's Tag read likewise feeds
+       the tag straight into the leg). A non-Constr redeemer faults
+       the builtin fail-closed. *)
+    and with_redeemer_tag ~at (k : string -> C.term) : C.term =
+      let _ = at in
+      D.un_constr b ~scrut:c.ctx_var (fun _ctx_tag ctx_fields ->
+          D.proj_field b ~fields:ctx_fields ~index:schema.Ep_schema.re_field
+            (fun redeemer_d ->
+              D.un_constr b ~scrut:redeemer_d (fun tag _fields -> k tag)))
     and with_int_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
       let _ = at in
@@ -383,6 +396,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              tag as an integer (already an integer in the term
              language — no decode, like the older Tag read). *)
           with_output_datum_tag ~output ~arity ~at k
+      | Chk.O_redeemer_tag ->
+          (* Twin 15 (lane 88 r10): the redeemer Constr tag as an
+             integer (already an integer in the term language — no
+             decode, like the older Tag read). *)
+          with_redeemer_tag ~at k
       | Chk.O_redeemer_field { index; spec = Chk.F_int; _ } ->
           (* Capability 10: an int field read from the redeemer
              constructor (same decode as a datum int field; the

@@ -61,6 +61,7 @@ type operand =
   | O_lit of Z.t
   | O_redeemer
   | O_redeemer_field of { index : int; spec : fspec }
+  | O_redeemer_tag
   | O_bytes_lit of string
 
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
@@ -501,6 +502,14 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
          undecoded redeemer Data; the leg unBData's it with no length
          gate, like the older route's Message walk). *)
       Ok O_redeemer
+  | [ s1; s2 ], _ when String.equal s1 (canon re_name)
+      && String.equal (canon s2) "tag" ->
+      (* Twin 15 (lane 88 r10): [ctx.Redeemer.Tag] reads the redeemer
+         Constr tag as an integer (the older route's Tag read feeds the
+         tag straight into the leg). Any tag is accepted — the tag IS
+         the value; a non-Constr redeemer faults the builtin
+         fail-closed, like the output-datum Tag twin. *)
+      Ok O_redeemer_tag
   | [ s1; s2; field ], Some record_ref
     when String.equal s1 (canon si_name)
          && String.equal s2 (canon record_ref.dr_opt_field) -> (
@@ -539,6 +548,7 @@ let operand_is_bytes = function
   | O_param { pty = P_pkh; _ } ->
       true
   | O_datum _ | O_output_datum _ | O_output_datum_tag _ | O_redeemer_field _
+  | O_redeemer_tag
   | O_const_int _ | O_lit _ | O_param _ ->
       false
 
@@ -548,6 +558,7 @@ let operand_is_int = function
   | O_output_datum { spec = F_int; _ }
   | O_output_datum { spec = F_sub _; _ }
   | O_output_datum_tag _
+  | O_redeemer_tag
   | O_redeemer_field { spec = F_int; _ }
   | O_const_int _
   | O_lit _
@@ -603,6 +614,7 @@ let operand_why = function
   | O_param { name; pty = P_pkh } ->
       Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
   | O_redeemer -> " (the redeemer reads as bytes here)"
+  | O_redeemer_tag -> " (the redeemer Constr tag reads as an integer here)"
   | O_redeemer_field { index; _ } ->
       Printf.sprintf " (redeemer field %d reads here)" index
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
