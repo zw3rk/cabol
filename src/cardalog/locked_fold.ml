@@ -1227,20 +1227,36 @@ and dedup_count_sorted scope span loc reps lst k =
             (fun b -> Ok b)
         in
         with_prim scope span C.PUnListData [ h ] (fun ulh ->
-        let* tag =
+        let* tagterm =
           cmp_sorted_lists scope span loc reps (Builder.var span pul) ulh
+        in
+        let tagv = fresh scope "sort_ptag" in
+        let* is_same =
+          with_prim scope span C.PEq
+            [ Builder.var span tagv; Builder.integer span Z.zero ]
+            (fun b -> Ok b)
         in
         let* is_bad =
           with_prim scope span C.PEq
-            [ tag; Builder.var span bad ]
+            [ Builder.var span tagv; Builder.var span bad ]
             (fun b -> Ok b)
+        in
+        let* go_same =
+          Ok
+            (Builder.app span (Builder.var span pself)
+               [ ulh; t; Builder.var span pacc; Builder.var span bad ])
         in
         let* go =
           Ok
             (Builder.app span (Builder.var span pself)
                [ ulh; t; bump; Builder.var span bad ])
         in
-        Ok (Builder.if_ span is_bad violated go))))
+        let* decided =
+          Ok
+            (Builder.if_ span is_same go_same
+               (Builder.if_ span is_bad violated go))
+        in
+        Ok (Builder.let_ span tagv tagterm decided))))
       in
       Ok (Builder.if_ span is_null pdone pstep))
   in
@@ -1369,20 +1385,36 @@ and dedup_sum_sorted scope span loc reps lst k =
             [ Builder.var span pacc; value ]
             (fun b -> Ok b)
         in
-        let* tag =
+        let* tagterm =
           cmp_sorted_lists scope span loc reps (Builder.var span pul) ukey
+        in
+        let stagv = fresh scope "sort_sptag" in
+        let* is_same =
+          with_prim scope span C.PEq
+            [ Builder.var span stagv; Builder.integer span Z.zero ]
+            (fun b -> Ok b)
         in
         let* is_bad =
           with_prim scope span C.PEq
-            [ tag; Builder.var span bad ]
+            [ Builder.var span stagv; Builder.var span bad ]
             (fun b -> Ok b)
+        in
+        let* go_same =
+          Ok
+            (Builder.app span (Builder.var span pself)
+               [ ukey; t; Builder.var span pacc; Builder.var span bad ])
         in
         let* go =
           Ok
             (Builder.app span (Builder.var span pself)
                [ ukey; t; bump; Builder.var span bad ])
         in
-        Ok (Builder.if_ span is_bad violated go)))))
+        let* decided =
+          Ok
+            (Builder.if_ span is_same go_same
+               (Builder.if_ span is_bad violated go))
+        in
+        Ok (Builder.let_ span stagv tagterm decided)))))
       in
       Ok (Builder.if_ span is_null pdone pstep))
   in
