@@ -1020,9 +1020,120 @@ let test_twin15_rekey _ =
   run_rekey ~label:"default" ~opt:None;
   run_rekey ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
+(** Malformed-shape agreement (lane 88 r10): the twin must agree with
+    the old route on every malformed context shape — except the datum
+    record tag/arity, where the locked route is deliberately strict
+    (exact-record gate like the case path, pinned by the flat-signer
+    suite) while the old route projects tag-blind. Those three rows pin
+    the divergence explicitly so no lowering "fix" can silently flip
+    them. Every other row must match old on all three artifacts. *)
+let test_malformed_agreement _ =
+  let set_datum datum ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ txinfo; redeemer; si ]) -> (
+        match si with
+        | U.Constr (si_tag, [ txoutref; maybe ]) -> (
+            match maybe with
+            | U.Constr (tag, [ _ ]) when Z.equal tag Z.zero ->
+                U.Constr
+                  (sc_tag,
+                    [ txinfo; redeemer;
+                      U.Constr (si_tag, [ txoutref; U.Constr (Z.zero, [ datum ]) ]) ])
+            | _ -> assert_failure "probe: no Just datum")
+        | _ -> assert_failure "probe: SI not Constr")
+    | _ -> assert_failure "probe: ctx not Constr"
+  in
+  let set_txoutref txoutref ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ txinfo; redeemer; si ]) -> (
+        match si with
+        | U.Constr (si_tag, [ _; maybe ]) ->
+            U.Constr (sc_tag, [ txinfo; redeemer; U.Constr (si_tag, [ txoutref; maybe ]) ])
+        | _ -> assert_failure "probe: SI not Constr")
+    | _ -> assert_failure "probe: ctx not Constr"
+  in
+  let set_maybe maybe ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ txinfo; redeemer; si ]) -> (
+        match si with
+        | U.Constr (si_tag, [ txoutref; _ ]) ->
+            U.Constr (sc_tag, [ txinfo; redeemer; U.Constr (si_tag, [ txoutref; maybe ]) ])
+        | _ -> assert_failure "probe: SI not Constr")
+    | _ -> assert_failure "probe: ctx not Constr"
+  in
+  let old_arts =
+    twin9_arts ~label:"old" ~opt:None ~ledger:true
+      (fun ~opt ~ledger:_ src -> twin9_compile_old ~opt src)
+      twin9_old_datum_source
+  in
+  let off_arts =
+    twin9_arts ~label:"off" ~opt:None ~ledger:false twin9_compile_new
+      twin9_new_datum_source
+  in
+  let on_arts =
+    twin9_arts ~label:"on" ~opt:None ~ledger:true twin9_compile_new
+      twin9_new_datum_source
+  in
+  let verdict ev =
+    if Eval.is_unit_success ev then `Accept
+    else if Eval.is_failure ev then `Reject
+    else assert_failure "unsupported outcome"
+  in
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  let base = Fix.to_script_context_data (c01_with_datum_beneficiary own_ascii) |> set_inputs own_inputs in
+  let ben = U.B (Bytes.of_string own_ascii) in
+  (* (row, ctx, twin-on verdict): twin-off must match old everywhere
+     below; twin-on additionally runs the ledger-context checks, so the
+     TxOutRef tag the old route ignores rejects there. *)
+  let agree_rows =
+    [
+      ("datum-wrong-kind-minimum", set_datum (U.Constr (Z.zero, [ ben; U.B (Bytes.of_string "junk") ])) base, `Accept);
+      ("datum-wrong-kind-beneficiary", set_datum (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject);
+      ("datum-no-datum", set_maybe (U.Constr (Z.of_int 1, [])) base, `Reject);
+      ("txoutref-wrong-tag", set_txoutref (U.Constr (Z.of_int 9, [ U.B (Bytes.of_string "c01tx"); U.I Z.zero ])) base, `Reject);
+      ("txoutref-bytes-as-int", set_txoutref (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject);
+      ("ctx-wrong-tag", (match base with U.Constr (_, [ ti; r; si ]) -> U.Constr (Z.of_int 7, [ ti; r; si ]) | _ -> assert_failure "x"), `Reject);
+      ("si-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.of_int 9, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
+      ("si-minting-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.zero, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
+      ("ti-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (_, f) -> U.Constr (sc, [ U.Constr (Z.of_int 9, f); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
+      ("ti-short-arity", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (t, _ :: rest) -> U.Constr (sc, [ U.Constr (t, rest); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
+      ("maybe-wrong-tag", set_maybe (U.Constr (Z.of_int 9, [ ben ])) base, `Reject);
+      ("just-arity-2", set_maybe (U.Constr (Z.zero, [ ben; U.I Z.zero ])) base, `Reject);
+    ]
+  in
+  List.iter
+    (fun (name, ctx, on_want) ->
+      let want = verdict (eval old_arts ctx) in
+      assert_equal ~msg:("twin-off/" ^ name) ~printer:show want
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ name) ~printer:show on_want
+        (verdict (eval on_arts ctx)))
+    agree_rows;
+  (* Deliberate strictness divergence: the old route projects the datum
+     record tag-blind; the locked route enforces the exact record gate
+     (flat-signer suite pins it). Old accepts, twin rejects — by design,
+     never to be "aligned" by a lowering. *)
+  let diverge_rows =
+    [
+      ("datum-wrong-tag", set_datum (U.Constr (Z.of_int 5, [ ben; U.I Z.zero ])) base);
+      ("datum-arity-1", set_datum (U.Constr (Z.zero, [ ben ])) base);
+      ("datum-arity-3", set_datum (U.Constr (Z.zero, [ ben; U.I Z.zero; U.I Z.one ])) base);
+    ]
+  in
+  List.iter
+    (fun (name, ctx) ->
+      assert_equal ~msg:("older/" ^ name) ~printer:show `Accept
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ name) ~printer:show `Reject
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ name) ~printer:show `Reject
+        (verdict (eval on_arts ctx)))
+    diverge_rows
+
 let suite =
   "IP own-script identity and credential equality"
   >::: [
+         "malformed-shape agreement (old vs twins)" >:: test_malformed_agreement;
          "parse positive (2 forms, own-keyed probes, 2 shells, operands)"
          >:: test_parse_positive;
          "OwnHashIs bytewise equality semantics" >:: test_own_hash_is_semantics;
