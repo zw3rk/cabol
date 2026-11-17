@@ -14,6 +14,11 @@ val fresh_var : string -> var
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
+(** Lane 69 r21 (review r20 B3): like [reset_var_counter] but keeps
+    the CBL-84 lowering records for the backend diagnostic gate.
+    The lowering entry clears them per compilation instead. *)
+val reset_var_counter_preserving_cbl84 : unit -> unit
+
 (** Lane-42 R9 G2: snapshot/restore the CPS fresh-name counter so the
     direct CLI routes can restart each gate variant from the same
     supply state (see the [.ml] comment for why the side tables are

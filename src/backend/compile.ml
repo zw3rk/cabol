@@ -29,7 +29,10 @@ type compile_outcome = {
 
     See [lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md]. *)
 let reset_per_call_state () =
-  Transform_utils.reset_var_counter ();
+  (* Lane 69 r21: preserve the lowering's CBL-84 records — the
+     validator and [cps_wf_diagnostics] read the recorded read spans.
+     The lowering entry clears them per compilation. *)
+  Transform_utils.reset_var_counter_preserving_cbl84 ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ();
   Cabol_uplc.Optimize.clear_span_keeper_decls ()

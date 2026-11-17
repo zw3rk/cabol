@@ -1505,14 +1505,23 @@ let cbl84_tables_clear () =
   cbl84_dead_arm_nodes := [];
   cbl84_coverage_gaps := []
 
-let reset_var_counter () =
+(** Lane 69 r21 (review r20 B3): the backend entry reset keeps the
+    lowering's CBL-84 records. The validator and the backend
+    diagnostic gate read the recorded read spans after lowering, so
+    the per-call name-supply reset must not wipe them — the lowering
+    entry ([Transform.transform_procedure]) clears them per
+    compilation instead. *)
+let reset_var_counter_preserving_cbl84 () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
   Hashtbl.clear loop_machinery_names;
   current_stmt_loc := None;
   current_stmt_node := None;
-  lane38_pending := [];
+  lane38_pending := []
+
+let reset_var_counter () =
+  reset_var_counter_preserving_cbl84 ();
   cbl84_tables_clear ()
 
 (** Lane-42 R9 G2: snapshot/restore the CPS fresh-name counter only
