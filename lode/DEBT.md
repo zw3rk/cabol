@@ -3792,14 +3792,27 @@ IData-packed Data while the aggregate result must be a raw Integer
 Evidence: value twins exact on all probe cells both levels; exclusive
 60-row rerun of the reviewer's growth table (both levels, budget
 column): every row main evaluates inside the budget stays inside on
-HEAD with margin, and where main is <= 30% HEAD is <= 60% (e.g.
-count(outval) 64x4 def 59.3% vs 26.6% main, o1 91.9% vs 43.7% main;
-count(outval) 32x4 o1 46.7% vs 22.6% main; several sum rows where main
-is over budget now evaluate inside on HEAD, e.g. sum(outval) 64x4 def
-67.5% vs 246% main). The 6 rows where main itself exceeds budget are
-excluded from the criterion. Thin margins to watch: count(outval) 64x4
-def 59.3% (target 60%) and o1 91.9% (8% margin); both numbers are
-deterministic exclusive measurements.
+HEAD, and where main is <= 30% HEAD is <= 60% on 53 of 54 rows (e.g.
+count(outval) 64x4 o1 94.8% vs 43.7% main; count(outval) 32x4 o1 48.2%
+vs 22.6% main; several sum rows where main is over budget now
+evaluate inside on HEAD, e.g. sum(outval) 64x4 def 69.2% vs 246%
+main). The 6 rows where main itself exceeds budget are excluded from
+the criterion. The one margin miss is count(outval) 64x4 def at 60.9%
+(+0.9pp over the 60% target, main 26.6%; deterministic exclusive
+measurement) — the per-row cost of the same-key test below, accepted
+rather than micro-optimized against proven-exact code.
+
+Correctness fix after the first measurement (committed signed,
+lane 94 r10, same file): the ledger-11 differential (9308 evals)
+caught a real overcount — the established-direction loop bumped the
+accumulator on same-key (tag 0) rows, overcounting sorted inputs with
+adjacent duplicate derived keys (e.g. count(paid2) with N>=3 accepted
+instead of rejecting). The same class affected sum. The loop now
+branches on is_same first (same rows carry acc through unbumped) and
+only then applies the forbidden-tag test; G and P2 tags are each bound
+once with a UPLC let (the tag had been double-evaluated, +~30% mem).
+Twins exact after the fix; ledger seeds 11+12, rev seed 2026, and fact
+seeds 7+8 all 0 mismatches.
 
 Open follow-ups (not lane-94 regressions): (1) the HEAD-only pluc
 nesting limit on a 2-walk helper at -O1 (nesting 1071 vs 1024) is
