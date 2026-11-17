@@ -1180,10 +1180,31 @@ let test_older_ladder_retired _ =
 let test_older_strict_retired _ =
   assert_retired ~label:"older strict ladder" retired_strict_source
 
+(* Restored (Fable r9 BL-1, disarmed): the older Tag-only spelling
+   compiles at the product route again. Value assertions mirror the
+   locked [.Tag] twin cells: the gate pins the arity (zero fields),
+   never the tag. *)
 let test_older_tag_retired _ =
-  (* The older spelling still retires (retirement armed); the [.Tag]
-     twin above is the forward path (agreement in test_ep_output_datum). *)
-  assert_retired ~label:"older Tag gate retired" retired_tag_source
+  let artifact = compile_ok "older Tag gate shell" retired_tag_source in
+  (* Non-strict: tag 2 against effective lower 2 accepts. *)
+  accept artifact "older tag at lower"
+    (tag_ctx ~validity_lower:2 (U.Constr (Z.of_int 2, [])));
+  (* The gate pins the arity, never the tag: tags 0 and 9 both read. *)
+  accept artifact "older tag 0 below lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.zero, [])));
+  accept artifact "older tag 9 at lower"
+    (tag_ctx ~validity_lower:9 (U.Constr (Z.of_int 9, [])));
+  (* Tag 9 beyond the validity lower 5 rejects. *)
+  reject artifact "older tag above lower"
+    (tag_ctx ~validity_lower:5 (U.Constr (Z.of_int 9, [])));
+  (* The arity-zero gate: a one-field datum rejects, whatever its tag. *)
+  reject artifact "older tag read of fielded datum"
+    (tag_ctx ~validity_lower:7 (U.Constr (Z.of_int 7, [ U.I (Z.of_int 1) ])));
+  (* A missing or hash-only datum rejects at the read. *)
+  reject artifact "older tag read of NoDatum output"
+    (datum_ctx ~validity_lower:5 No_datum);
+  reject artifact "older tag read of hash-only output"
+    (datum_ctx ~validity_lower:5 (Hash_only "aabbccdd"))
 
 let test_older_mix_retired _ =
   assert_retired ~label:"older ladder mix" retired_mix_source
@@ -1287,7 +1308,7 @@ let () =
           >:: test_sha256_prior_semantics_unchanged;
           "older ladder retired" >:: test_older_ladder_retired;
           "older strict ladder retired" >:: test_older_strict_retired;
-          "older Tag gate retired (twin above)"
+          "older Tag gate value (restored, twin above)"
           >:: test_older_tag_retired;
           "older ladder mix retired" >:: test_older_mix_retired;
           "older IntField in bytes slot retired"
