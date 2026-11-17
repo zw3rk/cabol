@@ -1,3 +1,34 @@
+## 2026-11-18 CardaLog FAM-1 r11: R3-B1 decision (C) + cost-unit pin (lane 91, r11)
+
+- **R3-B1 decision (C) (shipped FC05 claim; r11).** The controller
+  rejected both (A) ship-it-refusing and (B) weaken-FAM-2 and ordered
+  (C): keep the shipped
+  `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`
+  on main's text and main's older every-output-counting route, changing
+  ONLY the key literal `ben` (line 8) to the FAM-2-valid frozen
+  beneficiary key `82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b`
+  (the FC05 SPEC / sibling PasCard value; mirrors the r7 FC06 buyer fix).
+  It compiles on HEAD again; verdicts equal main's text on main's
+  compiler for every key-substituted vector (20+20, 25+25, 15x3 accept;
+  underpaid, wrong beneficiary, wrong signer reject; plus ok/exact/
+  split-distinct/early cells), default and -O1, real pluc probe
+  `T/l91-cardalog/r11/probe_b1_r11.py`. Flat bytes (main text vs
+  key-substituted, MAIN-ref compiler): 582 B -> 632 B default,
+  1187 B -> 1237 B -O1; the pretty-UPLC diff is exactly 2 lines, each a
+  key-constant-only swap at the signer-match and paid-to-match sites
+  (2 sites x 25 B = +50 B). HEAD vs MAIN-ref on the new text is
+  flat-byte-identical at both levels (same route/codegen). The locked
+  rewrite stays `test/cardalog/fixtures/fc05_locked_claim.clog` with its
+  equal-split expected failures (lane 94). Supersedes the r10 row's
+  "flat-identity unreachable" NOTE below (kept as history).
+- **test-cost-unit pin (r11).** `test_the_five_gaps_are_named` failed
+  because lane 91 r2's FC04 cardalog-port rewrite gave the port
+  accepting/rejecting contexts, so `fc04-cardalog-port` is no longer a
+  declared gap. Proven lane-caused (on MAIN 50d59c95e the row is
+  note-only CLOG-E2001, so the five-list passes; only the manifest row
+  changed). Re-pinned to the exact four remaining gaps with the reason
+  (commit 610ca6313); the assertion stays an exact equality.
+
 ## 2026-11-17 CardaLog FAM-1 r10: review-r3 blockers + controller rulings (lane 91, r10)
 
 - **R3-B1 (shipped FC05 claim; commit e611f6822).** The shipped
