@@ -22,6 +22,7 @@ type prim =
   | Mints_asset_at_least
   | Mints_asset_exactly
   | Spends_asset_at_least
+  | Output_pays_asset_at_least
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -38,6 +39,7 @@ let of_name name =
   | "mints_asset_at_least" -> Some Mints_asset_at_least
   | "mints_asset_exactly" -> Some Mints_asset_exactly
   | "spends_asset_at_least" -> Some Spends_asset_at_least
+  | "output_pays_asset_at_least" -> Some Output_pays_asset_at_least
   | _ -> None
 
 let name = function
@@ -54,6 +56,7 @@ let name = function
   | Mints_asset_at_least -> "mints_asset_at_least"
   | Mints_asset_exactly -> "mints_asset_exactly"
   | Spends_asset_at_least -> "spends_asset_at_least"
+  | Output_pays_asset_at_least -> "output_pays_asset_at_least"
 
 let known_names =
   [
@@ -70,6 +73,7 @@ let known_names =
     "mints_asset_at_least";
     "mints_asset_exactly";
     "spends_asset_at_least";
+    "output_pays_asset_at_least";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -93,7 +97,10 @@ let known_names =
    mint Value (the asset walk projects that slot);
    [mints_asset_exactly(field)] names the same slot for the exact
    read; [spends_asset_at_least(field)] names the TxInfo field
-   holding the inputs list (the input-side walk scans that slot). *)
+   holding the inputs list (the input-side walk scans that slot);
+   [output_pays_asset_at_least(field)] names the TxInfo field
+   holding the outputs list (the per-output existence walk scans
+   that slot). *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -108,6 +115,7 @@ let linkage_arity = function
   | Mints_asset_at_least -> 1
   | Mints_asset_exactly -> 1
   | Spends_asset_at_least -> 1
+  | Output_pays_asset_at_least -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -123,7 +131,8 @@ let linkage_arity = function
    symbol, the token name, and the bound; the exact leg takes the
    same operands with a quantity; the input-side spends leg takes
    the transaction, the currency symbol, the token name, and the
-   bound. *)
+   bound; the output-side pays leg takes the transaction, the paid
+   party, the currency symbol, the token name, and the bound. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -134,6 +143,7 @@ let call_arity = function
   | Mints_asset_at_least -> 4
   | Mints_asset_exactly -> 4
   | Spends_asset_at_least -> 4
+  | Output_pays_asset_at_least -> 5
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3

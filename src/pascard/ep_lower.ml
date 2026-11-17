@@ -135,6 +135,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              the context; only datum-backed symbol/token operands join
              the holder scan (the bound is a compile-time const). *)
           (ti, scan_operand (scan_operand datum symbol) token)
+      | Chk.E_output_pays_asset { party; symbol; token; _ } ->
+          (* The per-output existence walk projects the outputs list
+             itself from the context; datum-backed party/symbol/token
+             operands join the holder scan (the bound is a
+             compile-time const). *)
+          (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -565,6 +571,43 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                      rej at "pascard locked: spent asset below bound"
                    else fail)
                 ~success:ok))
+    (* Lane 88 r10 (twin 7): the per-output existence leg runs the
+       older route's own output-side walk (some output paid to the
+       party carries at least the bound of the asset). A walk with no
+       matching output runs [fail] (the B1 continuation); malformed
+       output shapes stay located rejects. *)
+    and with_output_pays_asset ~party ~symbol ~token ~bound ~at ~ok ~fail
+        ~top : C.term =
+      with_bytes_operand ~operand:party ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed output party (want bytes)")
+        (fun pvar ->
+          bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
+            ~reject_malformed:
+              (rej at
+                 "pascard locked: malformed currency symbol (want hex)")
+            (fun svar ->
+              bind_asset_bytes ~operand:token ~label:"token name" ~at
+                ~reject_malformed:
+                  (rej at "pascard locked: malformed token name (want hex)")
+                (fun tvar ->
+                  Value_predicates.output_existence_leg_term b
+                    ~context_var:c.ctx_var
+                    ~asset:
+                      ( Value_predicates.B_var svar,
+                        Value_predicates.B_var tvar )
+                    ~quantity_term:(Value_predicates.I_lit bound)
+                    ~party_term:(Value_predicates.B_var pvar)
+                    ~reject_message:
+                      "pascard locked: malformed outputs (want an outputs \
+                       list with TxOut Values)"
+                    ~leg_false:
+                      (if top then
+                         rej at
+                           "pascard locked: no output pays the asset to the \
+                            party"
+                       else fail)
+                    ~success:ok)))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1011,6 +1054,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           share_fail ~fail ~top (fun fail' ->
               with_spends_asset ~symbol ~token ~bound ~at ~ok ~fail:fail'
                 ~top)
+      | Chk.E_output_pays_asset { party; symbol; token; bound; at; _ } ->
+          (* Lane 88 r10 (twin 7, B1): the per-output existence leg
+             honors the connective continuations like the mint legs: a
+             walk with no matching output runs [fail]; malformed output
+             shapes stay located rejects. The walk is the older route's
+             own existence walk (same CPS builders), so verdicts match
+             by construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_output_pays_asset ~party ~symbol ~token ~bound ~at ~ok
+                ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

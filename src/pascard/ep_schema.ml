@@ -60,6 +60,10 @@ type leg =
       inputs_field : int;
       inputs_field_name : string;
     }
+  | Output_pays_asset_at_least of {
+      outputs_field : int;
+      outputs_field_name : string;
+    }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
@@ -524,6 +528,28 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                 slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Output_pays_asset_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          (* Lane 88 r10 (twin 7): the per-output existence walk scans
+             the outputs list (the shared existence walk projects that
+             slot). *)
+          Ok
+            (Output_pays_asset_at_least
+               { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared existence walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
   | Ep_prim.Authority_spent, [ (field, _) ] -> (
       match tx_field_index field with
       | None ->
