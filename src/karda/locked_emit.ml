@@ -1282,15 +1282,20 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
           C.TVar signatories;
           ret_lambda k_result ]))
 
-(** Lane 90 r10 ITEM 2 (single-needle count): one walk over a byte
-    haystack counting the rows equal to a scalar needle — the fused
-    lowering of [+/] over a one-element needle list ([owner] in
-    signatories, then int[]). No needle-list materialization, no outer
-    needle walk; the needle rides inline. The per-element contract is
-    the vector walk's loose compare (strict:false): bytewise on the
-    Data cells, with the plain-bytes strictness unwrap kept. Verdicts
-    equal the nested fold (finite lists; every fault the nested fold
-    raises, this walk raises at the same element). *)
+(** Lane 90 r10 ITEM 2 (single-needle count), fixed lane 90 r11 B1:
+    one walk over a byte haystack computing MEMBERSHIP (0/1) for a
+    scalar needle — the fused lowering of [+/] over a one-element
+    needle list ([owner] in signatories, then int[]), which sums a
+    one-flag vector and is 1 iff the needle is present. No
+    needle-list materialization, no outer needle walk; the needle
+    rides inline. On a match the accumulator becomes the constant 1
+    (later matches keep it 1); on a miss it keeps the incoming
+    accumulator — never acc+1, which counted haystack occurrences
+    instead of needle presence. The walk still traverses the whole
+    haystack, so every fault the nested fold raises fires at the same
+    element. The per-element contract is the vector walk's loose
+    compare (strict:false): bytewise on the Data cells, with the
+    plain-bytes strictness unwrap kept. *)
 let count_match_shared ~(elem : byte_elem) () : C.var =
   let key =
     "count1:"
@@ -1333,19 +1338,19 @@ let count_match_shared ~(elem : byte_elem) () : C.var =
         let inspect =
           H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head compare
         in
+        (* Lane 90 r11 B1: membership, not a count — a match sets
+           the accumulator to the constant 1 (later matches keep it
+           1); only a miss keeps the incoming accumulator. *)
         let on_match =
           C.TIf (C.TVar matched,
             H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
-              (C.TLetCont (k_add, [ new_acc ],
+              (C.TLet (one, C.TValue (C.VInt 1),
                  C.TApp
                    (C.TVar o_self,
                      [ C.TVar o_tail;
-                       C.TVar new_acc;
+                       C.TVar one;
                        C.TVar o_needle;
-                       C.TVar o_ret ]),
-                 C.TLet (one, C.TValue (C.VInt 1),
-                   C.TPrimApp
-                     (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)))),
+                       C.TVar o_ret ]))),
             H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
               (C.TLetCont (k_add, [ new_acc ],
                  C.TApp
@@ -3501,10 +3506,11 @@ and emit_reduce ~(path : string) ~(env : lenv)
   in
   match operand with
   | LInVec (LBytesList ([ needle ], _), list_side, elem) when sum ->
-      (* Single-needle count (lane 90 r10 ITEM 2): one walk over the
-         haystack, no needle-list materialization, no outer needle
-         walk. Only the counting reduction fuses this way; [&/] keeps
-         the nested all-fold below. *)
+      (* Single-needle count (lane 90 r10 ITEM 2, fixed lane 90 r11
+         B1): one membership (0/1) walk over the haystack, no
+         needle-list materialization, no outer needle walk. Only the
+         counting reduction fuses this way; [&/] keeps the nested
+         all-fold below. *)
       emit_as_data ~path ~env ~txinfo ~own_policy needle ~k:(fun nd ->
           emit_as_list ~path ~env ~txinfo ~own_policy list_side
             ~k:(fun lst ->
