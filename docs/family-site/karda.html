@@ -21,7 +21,7 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Locked module surface.</strong> The one forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes are retired (<code>KARD-SURFACE-RETIRED</code>). No FE LSP.
+    <strong>Locked module surface.</strong> The forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes still compile as on main while the parity switch is OFF; retirement (<code>KARD-SURFACE-RETIRED</code>) is prepared behind the switch. No FE LSP.
   </section>
 
   <section class="page-hero">
@@ -55,7 +55,7 @@
       <li>✅ <code>(datum`beneficiary) in tx`signatories</code> membership + validity fences</li>
       <li>✅ arity-exact datum modules (<code>VestingDatumV1.VestingDatum</code>), byte and mint views</li>
       <li>✅ <code>0x</code> + 56 hex key literals (28 bytes); strings/symbols never keys</li>
-      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — retired (<code>KARD-SURFACE-RETIRED</code>), do not teach them</li>
+      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — compile as on main while the parity switch is OFF (retirement to <code>KARD-SURFACE-RETIRED</code> prepared behind the switch), do not teach them</li>
       <li>⬜ retired TABLE/ROW/THRESHOLD dialect — do not teach it</li>
       <li>⬜ prefix <code>|</code> (reverse) is a named refusal; the supported q/K subset is published in <code>examples/karda/README.md</code></li>
       <li>⬜ FE LSP · thin examples/karda/</li>
@@ -87,9 +87,10 @@ PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">retired route refusal (FAM-1)</div>
-        <pre><code class="language-karda">% Any non-locked source — narrowing, constr-case, script-argument,
-% vector, or canonical — refuses located and writes no artifact:
+        <div class="example-caption">retired route refusal (FAM-1, armed behind the parity switch)</div>
+        <pre><code class="language-karda">% After the parity gate flips, any non-locked source — narrowing,
+% constr-case, script-argument, vector, or canonical — refuses located
+% and writes no artifact (until then these routes compile as on main):
 %
 %   KARD-SURFACE-RETIRED line 1, column 1: this source uses the retired
 %   canonical array route (bindings, projections, reductions, require
