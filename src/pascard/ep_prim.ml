@@ -27,6 +27,8 @@ type prim =
   | Own_hash_is
   | Withdraws_from
   | Withdraws_at_least
+  | Ends_before
+  | Ends_at_or_before
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -48,6 +50,8 @@ let of_name name =
   | "own_hash_is" -> Some Own_hash_is
   | "withdraws_from" -> Some Withdraws_from
   | "withdraws_at_least" -> Some Withdraws_at_least
+  | "ends_before" -> Some Ends_before
+  | "ends_at_or_before" -> Some Ends_at_or_before
   | _ -> None
 
 let name = function
@@ -69,6 +73,8 @@ let name = function
   | Own_hash_is -> "own_hash_is"
   | Withdraws_from -> "withdraws_from"
   | Withdraws_at_least -> "withdraws_at_least"
+  | Ends_before -> "ends_before"
+  | Ends_at_or_before -> "ends_at_or_before"
 
 let known_names =
   [
@@ -90,6 +96,8 @@ let known_names =
     "own_hash_is";
     "withdraws_from";
     "withdraws_at_least";
+    "ends_before";
+    "ends_at_or_before";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -122,7 +130,9 @@ let known_names =
    resolves the ScriptInfo reference against that slot);
    [withdraws_from(field)] and [withdraws_at_least(field)] name the
    TxInfo field holding the withdrawals map (the withdrawals walks
-   scan that slot). *)
+   scan that slot); [ends_before(field)] and [ends_at_or_before(field)]
+   name the TxInfo field holding the validity range (the upper-bound
+   fence walks project that slot). *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -142,6 +152,8 @@ let linkage_arity = function
   | Own_hash_is -> 1
   | Withdraws_from -> 1
   | Withdraws_at_least -> 1
+  | Ends_before -> 1
+  | Ends_at_or_before -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -163,7 +175,8 @@ let linkage_arity = function
    takes the transaction and the expected credential; the
    withdrawals-from leg takes the transaction and the stake
    credential; the withdrawals-at-least leg takes the transaction,
-   the stake credential, and the minimum. *)
+   the stake credential, and the minimum; the upper-bound fence legs
+   take the transaction and the bound. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -179,6 +192,8 @@ let call_arity = function
   | Own_hash_is -> 2
   | Withdraws_from -> 2
   | Withdraws_at_least -> 3
+  | Ends_before -> 2
+  | Ends_at_or_before -> 2
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3

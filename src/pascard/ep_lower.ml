@@ -159,6 +159,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              rewarding route, and the minimum is a compile-time
              literal). *)
           (ti, scan_operand datum cred)
+      | Chk.E_ends_before _ | Chk.E_ends_at_or_before _ ->
+          (* The upper-bound fence walks project the validity range
+             itself from the context (the bound is a compile-time
+             literal, so no operand joins the holder scan). *)
+          (ti, datum)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -744,6 +749,25 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                         credential does not appear)"
                    else fail)
                 ~success:ok))
+    (* Lane 88 r10 (twin 11): the upper-bound fence legs run the
+       older route's own fence walk (the shared ends_upper_core over
+       the TxInfo validity range). A missed fence runs [fail] (the B1
+       continuation); malformed shapes — non-finite upper bounds,
+       bad closures, excess fields — stay located rejects. *)
+    and with_ends_fence ~strict ~bound ~at ~ok ~fail ~top : C.term =
+      Validity_upper.ends_upper_core b ~strict ~context_var:c.ctx_var
+        ~bound_term:(Value_predicates.int_term_of b (Value_predicates.I_lit bound))
+        ~reject:
+          (rej at
+             "pascard locked: the validity range upper bound is malformed \
+              (or the fence does not hold)")
+        ~leg_false:
+          (if top then
+             rej at
+               "pascard locked: the validity range ends after the fence \
+                bound"
+           else fail)
+        ~success:ok
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1235,6 +1259,20 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              located rejects. Same shared walk as the presence leg. *)
           share_fail ~fail ~top (fun fail' ->
               with_withdraws_at_least ~cred ~bound ~at ~ok ~fail:fail' ~top)
+      | Chk.E_ends_before { bound; at; _ } ->
+          (* Lane 88 r10 (twin 11, B1): the strict upper-bound fence
+             honors the connective continuations: a fence the effective
+             upper endpoint misses runs [fail]; malformed shapes stay
+             located rejects. The walk is the older route's own fence
+             walk (same CPS builders), so verdicts match by
+             construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_ends_fence ~strict:true ~bound ~at ~ok ~fail:fail' ~top)
+      | Chk.E_ends_at_or_before { bound; at; _ } ->
+          (* Lane 88 r10 (twin 11, B1): the non-strict fence honors the
+             same continuations as the strict one. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_ends_fence ~strict:false ~bound ~at ~ok ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

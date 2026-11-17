@@ -161,6 +161,18 @@ type bool_expr =
       wdrl_field_name : string;
       at : span;
     }
+  | E_ends_before of {
+      bound : Z.t;
+      validity_field : int;
+      validity_field_name : string;
+      at : span;
+    }
+  | E_ends_at_or_before of {
+      bound : Z.t;
+      validity_field : int;
+      validity_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -845,6 +857,26 @@ let check_withdraw_bound scope name a =
                 minimum%s"
                name (operand_why operand)))
 
+(* Lane 88 r10 (twin 11): the fence bound is a finite integer literal
+   (the older fence route admits literals and datum fields; datum and
+   arithmetic bounds stay a twin gap, like the mint-twin bound gaps —
+   so the twin mirrors the literal form exactly). *)
+let check_fence_bound scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n ->
+          if not (Z.fits_int n) then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf "'%s' needs a finite integer fence bound%s" name
+                 (operand_why operand))
+          else Ok n
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf "'%s' needs a finite integer fence bound%s" name
+               (operand_why operand)))
+
 (* Lane 88 r10 (twin 5): the mint quantity is a finite integer
    literal or const of ANY sign (a negative quantity is a burn, like
    the older R4MV exact read — no non-negative law). *)
@@ -927,6 +959,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "withdraws leg takes 2 operands"
                       | Ep_schema.Withdraws_at_least _ ->
                           failwith "withdraws leg takes 3 operands"
+                      | Ep_schema.Ends_before _ ->
+                          failwith "ends-before leg takes 2 operands"
+                      | Ep_schema.Ends_at_or_before _ ->
+                          failwith "ends-at-or-before leg takes 2 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -1003,6 +1039,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "withdraws leg takes 2 operands"
                             | Ep_schema.Withdraws_at_least _ ->
                                 failwith "withdraws leg takes 3 operands"
+                            | Ep_schema.Ends_before _ ->
+                                failwith "ends-before leg takes 2 operands"
+                            | Ep_schema.Ends_at_or_before _ ->
+                                failwith "ends-at-or-before leg takes 2 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1412,6 +1452,56 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                        wdrl_field_name;
                                        at;
                                      }))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Ends_before { validity_field; validity_field_name } -> (
+            (* Lane 88 r10 (twin 11): the strict upper-bound fence reads
+               the transaction and a finite integer-literal bound (the
+               older fence route admits literals and datum fields; datum
+               and arithmetic bounds stay a twin gap). *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_fence_bound scope name.text a1 with
+                        | Error _ as e -> e
+                        | Ok bound ->
+                            Ok
+                              (E_ends_before
+                                 { bound; validity_field; validity_field_name; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Ends_at_or_before { validity_field; validity_field_name } -> (
+            (* Lane 88 r10 (twin 11): the non-strict upper-bound fence
+               reads the same operands as the strict one. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_fence_bound scope name.text a1 with
+                        | Error _ as e -> e
+                        | Ok bound ->
+                            Ok
+                              (E_ends_at_or_before
+                                 { bound; validity_field; validity_field_name; at })))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

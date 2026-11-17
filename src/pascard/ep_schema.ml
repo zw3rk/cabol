@@ -80,6 +80,14 @@ type leg =
       wdrl_field : int;
       wdrl_field_name : string;
     }
+  | Ends_before of {
+      validity_field : int;
+      validity_field_name : string;
+    }
+  | Ends_at_or_before of {
+      validity_field : int;
+      validity_field_name : string;
+    }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
@@ -650,6 +658,48 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                 project that slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.wdrl))
+  | Ep_prim.Ends_before, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_record _)
+        when index = Cabol_common.Plutus_v3.TxInfo.valid_range ->
+          (* Lane 88 r10 (twin 11): the upper-bound fence walks project
+             the validity range record (the shared fence walks project
+             that slot; the walk decodes by fixed V3 indices). *)
+          Ok (Ends_before { validity_field = index; validity_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the validity range \
+                record at TxInfo index %d (the shared fence walks project \
+                that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.valid_range))
+  | Ep_prim.Ends_at_or_before, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_record _)
+        when index = Cabol_common.Plutus_v3.TxInfo.valid_range ->
+          (* Lane 88 r10 (twin 11): the upper-bound fence walks project
+             the validity range record (the shared fence walks project
+             that slot; the walk decodes by fixed V3 indices). *)
+          Ok
+            (Ends_at_or_before
+               { validity_field = index; validity_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the validity range \
+                record at TxInfo index %d (the shared fence walks project \
+                that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.valid_range))
   | Ep_prim.Authority_spent, [ (field, _) ] -> (
       match tx_field_index field with
       | None ->

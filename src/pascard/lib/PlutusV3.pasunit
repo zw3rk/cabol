@@ -75,5 +75,7 @@ function AssetPaidToAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHa
 function OwnHashIs(tx: TxInfo; expected: PaymentKeyHash): Boolean; primitive own_hash_is(inputs);
 function WithdrawsFrom(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive withdraws_from(withdrawals);
 function WithdrawsAtLeast(tx: TxInfo; cred: PaymentKeyHash; minimum: Integer): Boolean; primitive withdraws_at_least(withdrawals);
+function EndsBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_before(validity);
+function EndsAtOrBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_at_or_before(validity);
 implementation
 end.
