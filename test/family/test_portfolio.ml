@@ -1051,13 +1051,8 @@ let fc05_claim_vectors =
     ("other-paid", [ frozen_ben ], 2000, [ (frozen_other, 50) ], false);
   ]
 
-let check_fc05_cardalog ~label filename =
-  let a =
-    assert_arts ~label
-      (compile_cardalog
-         (read_file
-            (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; filename ])))
-  in
+let check_fc05_cardalog ~label path =
+  let a = assert_arts ~label (compile_cardalog (read_file path)) in
   List.iter
     (fun (case, signatories, lower, outputs, expect) ->
       let ctx = sc ~signatories ~validity_lower:lower ~output_addrs:outputs in
@@ -1080,7 +1075,30 @@ let check_fc05_cardalog ~label filename =
        (user decision 2026-11-14 every-output-counts)"
 
 let test_fc05_vault_claim_cardalog _ =
-  check_fc05_cardalog ~label:"FC05 cardalog claim" "claim.clog"
+  (* R3-B1 (lane 91 r10): the shipped claim is main's text again (atom
+     `ben`), so on HEAD it refuses with the located FAM-2/LD-D4 key error
+     (CLOG-E2013, decided class); the verdict vectors run on the locked
+     rewrite fixture, where the equal-split row still collapses until
+     lane 94 (user decision 2026-11-14 every-output-counts). *)
+  check_fc05_cardalog ~label:"FC05 cardalog claim (locked fixture)"
+    (List.fold_left Filename.concat root
+       [ "test"; "cardalog"; "fixtures"; "fc05_locked_claim.clog" ])
+
+(* R3-B1 (lane 91 r10): the shipped claim keeps main's text (atom `ben`),
+   so on HEAD it refuses with the located FAM-2/LD-D4 key error
+   (CLOG-E2013) — the same decided class as the fc01 raw-atom files —
+   instead of compiling to main's artifact. *)
+let test_fc05_vault_claim_shipped_atom_refused _ =
+  let src =
+    read_file
+      (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ])
+  in
+  let out = Cabol_cardalog.Surface.compile src in
+  assert_bool "shipped claim must have no artifacts"
+    (Option.is_none out.Compile.artifacts);
+  let codes = List.map (fun (d : Diagnostic.t) -> d.code) out.Compile.diagnostics in
+  assert_bool "shipped claim refused with CLOG-E2013"
+    (List.mem "CLOG-E2013" codes)
 
 let test_fc05_vault_cancel_cardalog _ =
   let a =
@@ -1768,6 +1786,8 @@ let suite =
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
          "FC05 vault claim cardalog" >:: test_fc05_vault_claim_cardalog;
+         "FC05 vault claim shipped atom refused"
+         >:: test_fc05_vault_claim_shipped_atom_refused;
          "FC05 vault cancel cardalog" >:: test_fc05_vault_cancel_cardalog;
          "shared examples exist in every language"
          >:: test_shared_examples_exist_in_every_language;
