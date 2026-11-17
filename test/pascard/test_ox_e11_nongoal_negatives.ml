@@ -1,10 +1,9 @@
 (** OX-E11 — PasCard general-purpose non-goal negatives.
 
-    FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
-    item 4): the canonical v2 surface is retired, so canonical-shaped
-    WELL-FORMED sources retire at the product route with located 1:1
-    [PASC-SURFACE-RETIRED] naming the canonical v2 surface and the locked
-    form, and no artifact. Non-goal sources parse nowhere, so every leg —
+    FAM-1 retirement disarmed (lane 88 r10) + precise-error rule
+    (lane 88 r10 item 4): canonical-shaped WELL-FORMED sources admit at
+    the product route (bridge + internal + public all accept).
+    Non-goal sources parse nowhere, so every leg —
     including the product route ([Pascard.compile_source],
     [Pascard.compile_file], [pascard check], [pascard compile
     --source-map]) — reports the precise located [PASC-E24xx]: pointers,
@@ -16,7 +15,7 @@
     Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood;
     exact-word binders/callees prove syntax-context detection. Canonical
     accept-neighborhoods still bridge-accept through the internals and
-    (parsing on the retired route) retire at the product route. *)
+    admit at the product route. *)
 
 open OUnit2
 
@@ -144,44 +143,10 @@ let assert_canonical_reject ~msg expect source =
   assert_compile_reject ~msg ~route:"Canonical_v2.compile_source" expect
     outcome
 
-let retire_code = "PASC-SURFACE-RETIRED"
-
-(** FAM-1 retirement pin for a product-route outcome: no artifact, carries
-    [PASC-SURFACE-RETIRED] located at [filename]:1:1 naming [route_label]
-    and the locked form. Canonical-shaped sources name the canonical v2
-    surface; non-goal inputs belong to no route and name the nongoal
-    surface. *)
-let assert_outcome_retired ~msg ~route ~filename ~route_label
-    (outcome : Compile.compile_outcome) =
-  assert_bool (msg ^ ": " ^ route ^ " no artifacts") (outcome.artifacts = None);
-  assert_bool
-    (msg ^ ": " ^ route ^ " has error")
-    (D.has_error outcome.diagnostics);
-  match
-    List.find_opt (fun d -> d.D.code = retire_code) outcome.diagnostics
-  with
-  | None -> assert_failure (msg ^ ": " ^ route ^ " missing " ^ retire_code)
-  | Some d -> (
-      (match d.D.primary with
-      | None ->
-          assert_failure (msg ^ ": " ^ route ^ " retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(msg ^ ": " ^ route ^ " retire line")
-            ~printer:string_of_int 1 loc.D.line_start;
-          assert_equal ~msg:(msg ^ ": " ^ route ^ " retire column")
-            ~printer:string_of_int 1 loc.D.col_start;
-          assert_bool (msg ^ ": " ^ route ^ " retire filename")
-            (String.equal loc.D.filename filename));
-      assert_bool (msg ^ ": " ^ route ^ " names " ^ route_label)
-        (contains ~sub:route_label d.D.message);
-      assert_bool (msg ^ ": " ^ route ^ " names the locked form")
-        (contains ~sub:"locked surface" d.D.message))
-
-let assert_smoke_retired ~msg ~route_label source =
-  (* Smoke's public [compile_source] stamps locations as [<input>]. *)
-  assert_outcome_retired ~msg ~route:"Smoke.compile_source" ~filename:"<input>"
-    ~route_label (Smoke.compile_source source)
-
+(** FAM-1 retirement disarmed (lane 88 r10): the product route admits
+    canonical neighborhoods instead of retiring them; the precise-error
+    pins below cover sources that parse nowhere.
+    Non-goal inputs belong to no route and keep their precise E24xx. *)
 let assert_v1_source_reject ~msg expect source =
   let expect = { expect with filename = "<input>" } in
   assert_compile_reject ~msg ~route:"host Parse.of_string" expect
@@ -369,16 +334,15 @@ let assert_library_accept ?(surface = Canonical_v2) ~msg source =
        | Error e ->
            assert_failure
              (msg ^ ": bridge reject " ^ B.error_to_string e));
-      (* FAM-1 retirement: the public routes retire instead of accepting.
-         Well-formed canonical neighborhoods name the canonical v2
-         surface. *)
-      assert_smoke_retired ~msg ~route_label:"canonical v2 surface is retired"
-        source;
+      (* FAM-1 retirement disarmed: the public routes admit instead of
+         retiring. Well-formed canonical neighborhoods keep the
+         canonical v2 surface. *)
+      assert_outcome_accept ~msg ~route:"Smoke.compile_source"
+        (Smoke.compile_source source);
       assert_outcome_accept ~msg ~route:"Canonical_v2.compile_source"
         (V2.compile_source ~filename:"ox-e11-ok.pascard" source);
       with_temp_source ~prefix:"ox_e11_ok_" source (fun path ->
-          assert_outcome_retired ~msg ~route:"Pascard.compile_file"
-            ~filename:path ~route_label:"canonical v2 surface is retired"
+          assert_outcome_accept ~msg ~route:"Pascard.compile_file"
             (Pascard.compile_file path);
           assert_outcome_accept ~msg ~route:"Canonical_v2.compile_file"
             (V2.compile_file path))
