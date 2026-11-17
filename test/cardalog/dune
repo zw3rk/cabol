@@ -778,6 +778,16 @@
  (deps (glob_files ../golden/params/*))
  (package cabol))
 
+; Lane 91 r9: `:- param(name/1).` compiles on the locked route — check
+; admission and located refusals, the declared-unvalued AUDIT form, and
+; value-level applied-instance verdicts through the pinned pluc at
+; default and -O1.
+(test
+ (name test_locked_params)
+ (modules test_locked_params)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; EP-F1 M1: the standard library — embedded texts, schema parsing,
 ; resolution, and the shipped declarations.
 (test

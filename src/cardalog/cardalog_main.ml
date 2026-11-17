@@ -680,7 +680,9 @@ let cmd_compile_native ?requested_optimization
       if params_sidecar = None then
         let audit_names =
           match Cardalog_tooling.read_file path with
-          | Ok source -> Cardalog_tooling.declared_param_names source
+          | Ok source ->
+              Cardalog_tooling.declared_param_names source
+              @ Cardalog_tooling.locked_declared_param_names source
           | Error _ -> []
         in
         if audit_names <> [] then
@@ -932,19 +934,29 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
                emit_structured_failure ~command failure ~family_diagnostic;
                1
            | Ok (Some locked) -> (
-               let rendered, status =
-                 match locked_command with
-                 | "cost" ->
-                     let text, status =
-                       Cardalog_tooling.cost_locked_with_status locked signers
-                     in
-                     text, Some status
-                 | _ -> Cardalog_tooling.map_locked locked, None
-               in
-               print_cli_text rendered;
-               match status with
-               | None -> 0
-               | Some status -> bounded_auth_status_code command status)
+               match locked_command with
+               | "cost" -> (
+                   (* R4-P1 (lane 91 r9): a param-bearing module has no
+                      evaluable artifact without its sidecar values. *)
+                   match
+                     (match Cardalog_tooling.read_file path with
+                     | Ok source ->
+                         Cardalog_tooling.locked_cost_refusal ~input_file:path
+                           ~source
+                     | Error _ -> None)
+                   with
+                   | Some failure ->
+                       emit_structured_failure ~command failure ~family_diagnostic;
+                       1
+                   | None ->
+                       let text, status =
+                         Cardalog_tooling.cost_locked_with_status locked signers
+                       in
+                       print_cli_text text;
+                       bounded_auth_status_code command status)
+               | _ ->
+                   print_cli_text (Cardalog_tooling.map_locked locked);
+                   0)
            | Ok None -> (
                match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
                | Error failure ->

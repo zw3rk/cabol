@@ -645,6 +645,13 @@ type check_state = {
   (* R4-P1 (CLG-28): declared deployment facts (:- param(name/1).), keyed
      like [defined]/[declarations]; value = the directive span. *)
   params : (string * int, Syntax.span) Hashtbl.t;
+  (* R4-P1 (CLG-28, lane 91 r9): per-position value types for deployment
+     facts, from `:- argument(name/1, 1, TYPE, MODE).` (which a param
+     relation may carry without a `:- predicate` declaration). Positions
+     with no declaration lower as opaque Data. *)
+  param_args :
+    (string * int, (Locked_core.ltyp * Locked_core.lmode * Syntax.span) option array)
+      Hashtbl.t;
   (* G7 (lane 91): program-level `:- primitive` wirings, keyed like
      [defined]/[declarations]; value = the builtin name and the
      directive span (arities match the table in Locked_primitive). *)
@@ -857,6 +864,26 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
               else
                 let* args = check_arguments declared in
                 Ok (args, Locked_typed.K_declared (signature_of_declaration declaration))
+          | None when Hashtbl.mem st.params (name, arity) ->
+              (* R4-P1 (CLG-28, lane 91 r9): a deployment-fact call. Value
+                 types come from `:- argument`, if declared; undeclared
+                 positions type by use and lower as opaque Data. *)
+              let expected =
+                match Hashtbl.find_opt st.param_args (name, arity) with
+                | None -> List.map (fun _ -> None) atom.node.arguments
+                | Some slots ->
+                    Array.to_list slots
+                    |> List.map (function
+                         | Some (typ, mode, _span) -> Some (typ, mode)
+                         | None -> None)
+              in
+              let value_type =
+                match expected with
+                | [ Some (typ, _) ] -> Some typ
+                | _ -> None
+              in
+              let* args = check_arguments expected in
+              Ok (args, Locked_typed.K_param value_type)
           | None ->
               (* Defined-but-undeclared: parameters type by use across the
                  file (classic Prolog reading; CLG-12 declarations are
@@ -1760,12 +1787,42 @@ let check_directives (st : check_state) (program : module_program) :
           Ok ())
     | Some (D_argument { relation; index; typ; mode; span }) -> (
         match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
+        | None when Hashtbl.mem st.params (relation.iname, relation.iarity) -> (
+            (* R4-P1 (CLG-28, lane 91 r9): a deployment fact carries its
+               value type here, without a `:- predicate` declaration. The
+               lowerer decodes the sidecar Data to this type at the call. *)
+            let key = (relation.iname, relation.iarity) in
+            let slots =
+              match Hashtbl.find_opt st.param_args key with
+              | Some slots -> slots
+              | None ->
+                  let slots = Array.make relation.iarity None in
+                  Hashtbl.replace st.param_args key slots;
+                  slots
+            in
+            if index < 1 || index > Array.length slots then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf "argument index %d out of range for `%s` (arity %d)" index
+                      (indicator_string relation)
+                      (Array.length slots)))
+            else (
+              match slots.(index - 1) with
+              | Some _ ->
+                  Error
+                    (err "CLOG-E3006" span
+                       (Printf.sprintf "duplicate argument declaration at position %d for `%s`"
+                          index (indicator_string relation)))
+              | None ->
+                  slots.(index - 1) <- Some (typ, mode, span);
+                  Ok ()))
         | None ->
             Error
               (err "CLOG-E3006" relation.ispan
                  (Printf.sprintf
-                    "argument directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
-                    relation.iname relation.iname relation.iarity))
+                    "argument directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` or `:- param(%s/%d).` first"
+                    relation.iname relation.iname relation.iarity relation.iname
+                    relation.iarity))
         | Some declaration ->
             if index < 1 || index > Array.length declaration.d_args then
               Error
@@ -1784,13 +1841,20 @@ let check_directives (st : check_state) (program : module_program) :
                   declaration.d_args.(index - 1) <- Some (typ, mode, span);
                   Ok ()))
     | Some (D_determinism { relation; det; span }) -> (
-        match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
-        | None ->
-            Error
-              (err "CLOG-E3006" relation.ispan
-                 (Printf.sprintf
-                    "determinism directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
-                    relation.iname relation.iname relation.iarity))
+        if Hashtbl.mem st.params (relation.iname, relation.iarity) then
+          Error
+            (err "CLOG-E3006" span
+               (Printf.sprintf
+                  "determinism directive for deployment fact `%s`: a deployment fact is semidet by construction (one sidecar value); drop the directive"
+                  (indicator_string relation)))
+        else (
+          match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
+          | None ->
+              Error
+                (err "CLOG-E3006" relation.ispan
+                   (Printf.sprintf
+                      "determinism directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
+                      relation.iname relation.iname relation.iarity))
         | Some declaration -> (
             match declaration.d_det with
             | Some _ ->
@@ -1800,7 +1864,7 @@ let check_directives (st : check_state) (program : module_program) :
                         (indicator_string relation)))
             | None ->
                 declaration.d_det <- Some (det, span);
-                Ok ()))
+                Ok ())))
     | Some (D_primitive { relation; builtin; span }) -> (
         (* G7 (lane 91): wire a locally declared relation to a builtin.
            The wiring needs complete predicate/argument/determinism
@@ -1878,7 +1942,11 @@ let check_directives (st : check_state) (program : module_program) :
            relation, one source of truth. The reserved/imported-name
            refusals need the resolved imports (EP-F1 M1), so they run
            after the schema loads ([check_deferred_param_names]). *)
-        if
+        if String.equal relation.iname "ctx" then
+          Error
+            (err "CLOG-E3006" span
+               "deployment fact may not be named `ctx` (the name is the script-context binder on the locked lowering)")
+        else if
           Hashtbl.mem st.params (relation.iname, relation.iarity)
           || IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
@@ -2266,7 +2334,7 @@ let check_no_empty_called (st : check_state) : (unit, locked_error) result =
                     Error
                       (err "CLOG-E3013" first
                          (Printf.sprintf
-                            "declared relation `%s/%d` has no clauses but is called in this module (a declared helper with no clauses fails every leg it guards; add the missing clauses or drop the declaration)"
+                            "declared relation `%s/%d` has no clauses but is called in this module (a declared helper with no clauses fails every leg it guards; add the missing clauses or drop the declaration; use :- param(p/n) for a deployment value whose value arrives from the deployment sidecar)"
                             name arity)))))
     st.declarations (Ok ())
 
@@ -2547,6 +2615,7 @@ let check_library_clauses ~filename (schema_env : Locked_schema.env) =
       predicate_order = [];
       defined = grouped;
       params = Hashtbl.create 4;
+      param_args = Hashtbl.create 4;
       user_primitives = Hashtbl.create 4;
       library_defined = grouped;
       schema = { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 };
@@ -2628,6 +2697,7 @@ let check ~filename (source : string) :
             predicate_order = [];
             defined = Hashtbl.create 16;
             params = Hashtbl.create 4;
+            param_args = Hashtbl.create 4;
             user_primitives = Hashtbl.create 4;
             library_defined = Hashtbl.create 16;
             schema =
@@ -2756,8 +2826,8 @@ let check ~filename (source : string) :
               | _ -> None)
             program.items
         in
-        (* The same params with their directive spans, for the lowering
-           refusal in [check_program_typed]. *)
+        (* The same params with their directive spans, for the summary
+           facing (the lowerer reads [typed_params] above). *)
         let param_spans =
           List.filter_map
             (function
@@ -2792,6 +2862,18 @@ let check ~filename (source : string) :
                      (List.length aggregate.inner.node.arguments),
                    line,
                    column ))
+        in
+        (* R4-P1 (CLG-28, lane 91 r9): deployment facts in declaration
+           order with their directive spans, for the lowerer's leading
+           script-parameter binders (same walk as [param_spans], which
+           stays the summary-facing rendering). *)
+        let typed_params =
+          List.filter_map
+            (function
+              | { directive = Some (D_param { relation; span }); _ } ->
+                  Some (relation.iname, span)
+              | _ -> None)
+            program.items
         in
         let typed_program : Locked_typed.program =
           let loaded =
@@ -2833,6 +2915,7 @@ let check ~filename (source : string) :
                       Some (klass, span)
                   | _ -> None)
                 program.items;
+            params = typed_params;
           }
         in
         Ok
@@ -2860,23 +2943,13 @@ let check_program ~filename source =
 
 (* EP-F1 M2: the same check, returning the typed program for lowering.
 
-   A module that declares deployment parameters (R4-P1, CLG-28) passes
-   [check_program], but it has no lowering yet: the locked lowering does
-   not bind sidecar values, and a param relation has no clauses, so the
-   script would reject every transaction. Refuse it here, at the first
-   `:- param` directive, with the boundary code such a module had before
-   locked modules lowered (accepted-pending-route, A6). *)
+   Lane 91 r9: a module that declares deployment parameters (R4-P1,
+   CLG-28) lowers them as leading script-parameter binders
+   ([Locked_lower] binds the deployment sidecar against
+   [typed.params]); a param relation needs no clauses. *)
 let check_program_typed ~filename source =
   match check ~filename source with
-  | Ok (_summary, typed, []) -> Ok typed
-  | Ok (_summary, _typed, ((_, span) :: _ as params)) ->
-      Error
-        (err "CLOG-LOCKED-ROUTE" span
-           (Printf.sprintf
-              "the module declares deployment parameter(s) %s (`:- param`): \
-               `cardalog check` accepts them, but the locked lowering does not \
-               bind deployment parameters yet, so this module does not compile"
-              (String.concat ", " (List.map fst params))))
+  | Ok (_summary, typed, _params) -> Ok typed
   | Error _ as error -> error
 
 (* {1 Manifest} *)

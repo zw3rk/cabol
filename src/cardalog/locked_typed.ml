@@ -56,6 +56,12 @@ type call_kind =
   | K_imported of Locked_core.signature
   | K_declared of Locked_core.signature
   | K_defined
+  (* R4-P1 (CLG-28, lane 91 r9): a call to a declared deployment fact
+     (`:- param(name/1).`). The payload is the position-1 declared value
+     type from `:- argument(name/1, 1, TYPE, MODE).`, if any; [None]
+     lowers the parameter as opaque Data. The parser's unary law keeps
+     every param call single-argument. *)
+  | K_param of Locked_core.ltyp option
 
 type goal =
   | G_call of {
@@ -117,4 +123,9 @@ type program = {
   (* `:- unchecked(class).` directives, in source order. The first
      directive for a class is the warning location. *)
   unchecked : (Cabol_common.Check_policy.klass * Syntax.span) list;
+  (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts
+     (`:- param(name/1).`), in declaration order with their directive
+     spans. The lowerer binds one leading script-parameter binder per
+     entry, in this order. *)
+  params : (string * Syntax.span) list;
 }

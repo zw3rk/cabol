@@ -286,6 +286,19 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
       match kind with
       | T.K_imported signature ->
           fold_imported scope loc span bound mode name arity args signature fk
+      | T.K_param value_type -> (
+          (* R4-P1 (CLG-28, lane 91 r9): the deployment value rides the
+             program's leading binder of the same name (shared helper with
+             the Bool spine). *)
+          match List.find_opt (fun declared -> String.equal declared name) scope.params with
+          | None ->
+              lower_error span
+                (Printf.sprintf
+                   "cannot lower: deployment fact `%s` is not a declared program parameter"
+                   name)
+          | Some binder ->
+              lower_param_call scope ~mode loc span bound name binder value_type args
+                (fun bound' -> fk mode bound'))
       | T.K_declared _ | T.K_defined ->
           fold_call scope loc span bound mode name arity args fk)
 

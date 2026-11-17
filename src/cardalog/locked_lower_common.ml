@@ -91,6 +91,11 @@ type scope = {
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
+  (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts, in
+     declaration order. A binder of the same name rides the program's
+     leading parameters ([Locked_lower] establishes them); a [K_param]
+     goal reads its binder here. *)
+  params : string list;
   (* G7 (lane 91): program-level `:- primitive` wirings ((name, arity),
      builtin name), resolved through Locked_primitive at the call site.
      User-wired calls lower through these before the library
@@ -2153,6 +2158,97 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
           | _ ->
               lower_error loc
                 "cannot lower: equality needs one rep (the checker refuses cross-rep pairs)"))
+
+(* R4-P1 (CLG-28, lane 91 r9): lower a deployment-fact call. The value
+   is the program's leading binder for the parameter (Data); the
+   declared `:- argument` type, if any, decodes it once here (integer
+   via unIData, bytes via unBData — a wrong-shaped sidecar value faults
+   fail-closed, like the readers' own decodes), and the single actual
+   unifies against the decoded value (an unbound variable binds, a bound
+   variable or ground literal tests). The parser's unary law keeps every
+   param call single-argument. Mode-polymorphic: the Bool spine and the
+   fold spine share this helper. *)
+let lower_param_call scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound (name : string) (binder : string)
+    (value_type : Locked_core.ltyp option) (args : T.call_arg list)
+    (k : bound -> (C.term, error) result) =
+  let data_value = Builder.var span binder in
+  let with_decoded (f : rep -> C.term -> (C.term, error) result) =
+    match value_type with
+    | None -> f RData data_value
+    | Some typ -> (
+        match rep_of_typ scope.env typ with
+        | RData -> f RData data_value
+        | RInt ->
+            with_prim scope span C.PUnIData [ data_value ] (fun decoded -> f RInt decoded)
+        | RBytes ->
+            with_prim scope span C.PUnBData [ data_value ] (fun decoded -> f RBytes decoded))
+  in
+  let test_ground rep decoded datum =
+    let* then_ = k bound in
+    if_eq scope span rep decoded datum ~then_ ~else_:(fail_term mode span)
+  in
+  match args with
+  | [ actual ] -> (
+      match actual with
+      | T.A_var _ ->
+          with_decoded (fun rep decoded ->
+              out_unify scope ~mode span loc bound actual rep decoded k)
+      | T.A_int literal ->
+          with_decoded (fun rep decoded ->
+              match rep with
+              | RInt -> test_ground RInt decoded (Builder.integer span literal)
+              | RData ->
+                  with_prim scope span C.PIData [ Builder.integer span literal ]
+                    (fun datum -> test_ground RData decoded datum)
+              | RBytes ->
+                  lower_error loc
+                    (Printf.sprintf
+                       "cannot lower: integer literal against deployment fact `%s` of non-integer type"
+                       name))
+      | T.A_string literal ->
+          with_decoded (fun rep decoded ->
+              match rep with
+              | RBytes ->
+                  test_ground RBytes decoded
+                    (Builder.value span (C.VByteString (Bytes.of_string literal)))
+              | RData ->
+                  with_prim scope span C.PBData
+                    [ Builder.value span (C.VByteString (Bytes.of_string literal)) ]
+                    (fun datum -> test_ground RData decoded datum)
+              | RInt ->
+                  lower_error loc
+                    (Printf.sprintf
+                       "cannot lower: string literal against deployment fact `%s` of non-bytes type"
+                       name))
+      | T.A_pkh literal -> (
+          match hex_to_bytes literal with
+          | None ->
+              lower_error loc
+                (Printf.sprintf
+                   "cannot lower: `%s` is not a 56-hex key literal" literal)
+          | Some bytes ->
+              with_decoded (fun rep decoded ->
+                  match rep with
+                  | RBytes ->
+                      test_ground RBytes decoded
+                        (Builder.value span (C.VByteString bytes))
+                  | RData ->
+                      with_prim scope span C.PBData
+                        [ Builder.value span (C.VByteString bytes) ]
+                        (fun datum -> test_ground RData decoded datum)
+                  | RInt ->
+                      lower_error loc
+                        (Printf.sprintf
+                           "cannot lower: key literal against deployment fact `%s` of non-bytes type"
+                           name)))
+      | T.A_atom value ->
+          lower_error loc
+            (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: deployment fact `%s` takes exactly one argument" name)
 
 (* All variable names read or written by these goals. *)
 let vars_in_goals (goals : T.goal list) : string list =

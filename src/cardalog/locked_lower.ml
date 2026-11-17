@@ -592,6 +592,17 @@ and lower_goal scope (goal : T.goal) bound k =
       match kind with
       | T.K_imported signature ->
           lower_imported scope loc span bound name arity args signature k
+      | T.K_param value_type -> (
+          (* R4-P1 (CLG-28, lane 91 r9): the deployment value rides the
+             program's leading binder of the same name. *)
+          match List.find_opt (fun declared -> String.equal declared name) scope.params with
+          | None ->
+              lower_error span
+                (Printf.sprintf
+                   "cannot lower: deployment fact `%s` is not a declared program parameter"
+                   name)
+          | Some binder ->
+              lower_param_call scope loc span bound name binder value_type args k)
       | T.K_declared _ | T.K_defined -> inline_call scope loc span bound name arity args k)
 
 and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name arity
@@ -1191,6 +1202,7 @@ let compile_program ~policy ~filename (program : T.program) =
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
+          params = List.map fst program.T.params;
           user_primitives = program.T.user_primitives;
           filename;
           decoded = Hashtbl.create 16;
@@ -1295,7 +1307,12 @@ let compile_program ~policy ~filename (program : T.program) =
               ~body ~sp:span ()
         | None -> body
       in
-      Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
+      (* R4-P1 (CLG-28, lane 91 r9): deployment parameters are the
+         leading binders, ahead of the script-context entry parameter —
+         the family's parameter-application seam (binder-order law: the
+         names equal the `:- param` declarations, in order). *)
+      let entry_params = List.map fst program.T.params @ [ context_var ] in
+      Ok (Builder.program ~name:program.T.module_name ~params:entry_params ~body ()))
 
 (** Lane 48 (G3): when the module declares no entry clauses the
     product is the fail-closed always-reject stub. The message names the
@@ -1313,7 +1330,9 @@ type compiled = {
   fail_closed_stub : string option;
 }
 
-let compile_with ?requested_optimization ?output_file ~filename (source : string) =
+let compile_with ?requested_optimization ?output_file
+    ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+    ~filename (source : string) =
   let* typed =
     match Locked_surface.check_program_typed ~filename source with
     | Ok typed -> Ok typed
@@ -1332,6 +1351,37 @@ let compile_with ?requested_optimization ?output_file ~filename (source : string
         Cabol_common.Check_policy.report policy;
         policy
   in
+  (* R4-P1 (CLG-28, lane 91 r9, SUB-PARAM-1): deployment parameters ride
+     the program's leading binders (the backend's binder-order law
+     checks the names). A param-bearing program never compiles without
+     its declaration: with no sidecar the program takes the
+     declared-unvalued AUDIT form (curried, BE-PARAM-AUDIT, not
+     deployable) — never a plain declaration-free artifact. *)
+  let no_source_span =
+    { Syntax.start_pos = { filename; line = 1; column = 1 };
+      end_pos = { filename; line = 1; column = 1 };
+    }
+  in
+  let* script_params =
+    match (typed.T.params, script_params) with
+    | [], [] -> Ok []
+    | [], _supplied ->
+        Error
+          { code = "BE-PARAM-ARITY";
+            span = no_source_span;
+            message =
+              "this module declares no deployment parameters; the sidecar supplies values for none of them (SUB-PARAM-1: values bind declared leading binders only)";
+          }
+    | declared, [] ->
+        Ok
+          (List.map
+             (fun (name, _) ->
+               { Cabol_backend.Backend_config.sp_name = name;
+                 Cabol_backend.Backend_config.sp_data = None;
+               })
+             declared)
+    | _, supplied -> Ok supplied
+  in
   let* program = compile_program ~policy ~filename typed in
   let open Backend in
   let config =
@@ -1342,6 +1392,7 @@ let compile_with ?requested_optimization ?output_file ~filename (source : string
       deterministic_seed = "cardalog-locked-epf1-v1";
       emit_source_map = true;
       residual_mode = Some Backend_artifacts.Residual;
+      script_params;
     }
   in
   (* Parity with the older public route: when the caller knows the pretty
