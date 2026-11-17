@@ -1814,6 +1814,16 @@ PERFORM CYCLE, nested; dead and live IF arms; 1 and many
 iterations; default/b0/-O1/-O0). Regression:
 test/reg_CBL86b_pasted_loop_writes.ml (45 cells).
 
+Reopened 2026-11-17 (lane 86 r11, review r9 B1): the 41-probe
+matrix did not cover a loop body ending in `ADD` then an
+unconditional `EXIT PERFORM CYCLE` — the default route still lost
+the loop writes and the write after the loop there (72 wrong
+cells per route; `ends_in_jump` did not see a jump after an
+`ADD`). Fixed in `src/cps/transform_perform.ml` (`ends_in_jump`
+now recognises a jump after any statements); re-closed with the
+B1 regression cells (lane-69 m2 program plus `ADD 1 TO K` gives
+COBOL 1 on default/`-O1`/`-O0`).
+
 Note 2026-11-17 (lane 86 r9, review r8 B1/B2/B3, closed): B1 — a
 statement after a checked take inside an inner TEST AFTER body,
 under an outer UNTIL/TIMES/VARYING/counter-TEST-AFTER loop, spun
@@ -1836,10 +1846,12 @@ commit (same splice family); pinned by new f6-b2-* cells
 ON for 901..999 into PIC 9PP), and arithmetic stores
 (ADD/SUBTRACT/COMPUTE, checked and bare) scale via
 `lane86_fit_store` (7 into 9PP stores 0; 1234 bare into 9PP stores
-2000; leading-P truncates to 0). `MOVE` and array-element stores
-keep the historical raw store (e.g. bare `MOVE 1234` into `PIC 9PP`
-stores 12340 = BASE; COBOL decimal alignment stores 200) — open
-gap, no tracked source affected. The r8
+2000; leading-P truncates to 0). `MOVE` stores keep the historical raw store (e.g. bare `MOVE 1234`
+into `PIC 9PP` stores 12340 = BASE; COBOL decimal alignment stores
+200), and so does `MOVE` into an array element — open gap, no
+tracked source affected. Checked arithmetic into an array element
+scales like the scalar case instead (checked `ADD 949` into `PIC
+9PP` stores `900`; verified lane 86 r11). The r8
 `(10^d - 1) * 10^tp` capacity note above is superseded.
 Regression: new f6-b3-* cells; the reviewer's 100-cell p_* family
 gives the COBOL EXPECT.tsv values on all four routes.
@@ -1847,7 +1859,9 @@ Boundary (pre-existing r3, not a regression): a take with a
 trailing statement nested two loops deep (triple nest) keeps the
 located `[CBL-86] cannot lower a SIZE ERROR take nested inside two
 loops` refusal (three-deep propagation is not implemented); BASE
-spins there, HEAD refuses located. Take-last triple nests lower
+lowers the fit case to the COBOL value (verified lane 86 r11:
+tri_c4f23498/tri_6751c116 give 200010000 on all four routes), HEAD
+refuses located. Take-last triple nests lower
 fine.
 
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality

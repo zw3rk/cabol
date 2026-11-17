@@ -1511,9 +1511,11 @@ with or without a handler; `949` into `PIC 9PP` fits (stores `900`,
 runs `NOT ON SIZE ERROR`) while `1000` overflows (a size error is
 high-order loss only: `|v| >= 10^digits`, where the digit count
 already includes the `P` positions); leading-`P` (below-1) pictures
-truncate every non-zero integer to `0`. `MOVE` and array-element
-stores keep the historical raw store (a `MOVE` gap, not a lane
-regression). `COMP-5` fields are bounded by their `PIC` digits (no
+truncate every non-zero integer to `0`. `MOVE` stores keep the
+historical raw store (a `MOVE` gap, not a lane regression); checked
+arithmetic into an array element scales exactly like the scalar
+case (checked `ADD 949` into `PIC 9PP` stores `900`), while `MOVE`
+into an array element keeps the raw store (`949`). `COMP-5` fields are bounded by their `PIC` digits (no
 binary storage). A with-clause division nested inside inline loops lowers
 in every swept shape, including `Data`-holding receivers and live
 zero divisors (the `ON` body runs and receivers keep their values,
