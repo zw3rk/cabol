@@ -1,5 +1,5 @@
 (* EP-PASCARD capability 11b — explicit-preimage Sha256Of (FAM-1 parity
-   row 11) + FC06 enrollment.
+   row 11) + FC06 enrollment (retirement disarmed, lane 88 r10).
 
    Locked [require(Sha256Of(ctx.TxInfo, preimage, digest));] binds any
    bytes operand as the hashed value — a quoted literal, a declared
@@ -15,8 +15,8 @@
    datum digest only lowers through the FC06 family plan — so the
    field-preimage/datum-digest twin is the verbatim FC06 original,
    and the whole-redeemer twin is the verbatim flat general leg
-   (both retired under FAM-1: the cells below pin the retirement and
-   keep the locked battery against the expected table).
+   (both live on the older route: the cells below run the vector
+   batteries on the twin and the locked port and require agreement).
 
    FC06 enrollment: the rewritten port
    (examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard)
@@ -30,18 +30,15 @@
    and wrong-seller rows.
 
    Tests (cells, all through the pinned pluc under direnv):
-   + claim_agrees[_o1] — the rewritten port accepts the claim vector
-     and rejects the rest against the expected table; the verbatim
-     original is retired (located 1:1 PASC-SURFACE-RETIRED, no
-     artifact) (default, -O1).
-   + refund_agrees[_o1] — refund accepts past the deadline and rejects
-     the boundary, early and wrong-seller rows against the expected
-     table; the twin is retired (default, -O1).
-   + whole_parity — explicit whole-redeemer preimage
-     [Sha256Of(ctx.TxInfo, ctx.Redeemer, hex)] keeps the expected table
-     on match, mismatch, empty, int, constr and list redeemers; the
-     verbatim older flat [Context.Redeemer.Sha256] twin is retired
-     (default, -O1).
+   + claim_agrees[_o1] — the verbatim older-route twin and the
+     rewritten port both run the claim vectors against the expected
+     table and must agree (default, -O1).
+   + refund_agrees[_o1] — the twin and the port both run the refund
+     vectors against the expected table and must agree (default, -O1).
+   + whole_parity — the verbatim older flat
+     [Context.Redeemer.Sha256] twin and the locked explicit-preimage
+     program both run the whole-redeemer vectors against the expected
+     table and must agree (default, -O1).
    + lit_const — literal and const preimages accept against their own
      datum digests and reject against each other's (locked-only: the
      older surface has no explicit-preimage form; default, -O1).
@@ -144,36 +141,10 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the locked form, and produce no artifact. *)
-let assert_cli_retired ~label ~opt src =
-  let src_path = Filename.temp_file "ep_sha256of_ret" ".pascard" in
-  write_file src_path src;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "ep_sha256of_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "ep_sha256of_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
-             (if opt = "" then "" else "-O " ^ opt)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log = read_file out_path in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains log ":1:1:"))
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it. Older-route twins compile at the public CLI and keep the
+   vector batteries against the expected table next to the locked
+   port. *)
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for sha256of cells"
@@ -477,41 +448,44 @@ let run_vectors ~label uplc vectors =
     vectors
 
 let test_claim_agrees_at opt _ =
-  (* FAM-1 retirement (lane 88 r9): the verbatim older-route FC06 twin
-     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     The locked port keeps the claim vectors against the expected table;
-     cross-route agreement was proven pre-retirement. *)
-  assert_cli_retired ~label:"twin/claim retired" ~opt twin_fc06_src;
+  (* Retirement disarmed (lane 88 r10): the verbatim older-route FC06
+     twin compiles on the live older route and must agree with the
+     locked port on every claim vector (cross-route agreement, proven
+     live at this opt level). *)
+  let twin = compile_cli ~label:"twin/claim" ~opt twin_fc06_src in
   let locked = compile_cli ~label:"locked/claim" ~opt (port_src ()) in
   let vectors = List.map vector_ctx claim_vectors in
+  run_vectors ~label:("twin/claim/" ^ opt) twin vectors;
   run_vectors ~label:("locked/claim/" ^ opt) locked vectors
 
 let test_claim_agrees ctxt = test_claim_agrees_at "" ctxt
 let test_claim_agrees_o1 ctxt = test_claim_agrees_at "1" ctxt
 
 let test_refund_agrees_at opt _ =
-  (* FAM-1 retirement (lane 88 r9): the verbatim older-route FC06 twin
-     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     The locked port keeps the refund vectors against the expected
-     table; cross-route agreement was proven pre-retirement. *)
-  assert_cli_retired ~label:"twin/refund retired" ~opt twin_fc06_src;
+  (* Retirement disarmed (lane 88 r10): the verbatim older-route FC06
+     twin compiles on the live older route and must agree with the
+     locked port on every refund vector (cross-route agreement, proven
+     live at this opt level). *)
+  let twin = compile_cli ~label:"twin/refund" ~opt twin_fc06_src in
   let locked = compile_cli ~label:"locked/refund" ~opt (port_src ()) in
   let vectors = List.map vector_ctx refund_vectors in
+  run_vectors ~label:("twin/refund/" ^ opt) twin vectors;
   run_vectors ~label:("locked/refund/" ^ opt) locked vectors
 
 let test_refund_agrees ctxt = test_refund_agrees_at "" ctxt
 let test_refund_agrees_o1 ctxt = test_refund_agrees_at "1" ctxt
 
 let test_whole_parity _ =
-  (* FAM-1 retirement (lane 88 r9): the verbatim older-route flat twin
-     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     The locked explicit-preimage program keeps the whole-redeemer
-     vectors against the expected table. *)
+  (* Retirement disarmed (lane 88 r10): the verbatim older-route flat
+     twin compiles on the live older route and must agree with the
+     locked explicit-preimage program on every whole-redeemer vector
+     (cross-route agreement, proven live at both opt levels). *)
   List.iter
     (fun opt ->
-      assert_cli_retired ~label:"twin/whole retired" ~opt twin_whole_src;
+      let twin = compile_cli ~label:"twin/whole" ~opt twin_whole_src in
       let locked = compile_cli ~label:"locked/whole" ~opt locked_whole_src in
       let vectors = List.map whole_ctx whole_vectors in
+      run_vectors ~label:("twin/whole/" ^ opt) twin vectors;
       run_vectors ~label:("locked/whole/" ^ opt) locked vectors)
     [ ""; "1" ]
 
@@ -653,13 +627,13 @@ let test_refusals_arity _ =
 let suite =
   "ep-sha256of"
   >::: [
-         "claim rows hold on the locked port, original retired" >:: test_claim_agrees;
-         "claim rows hold on the locked port at -O1, original retired"
+         "claim rows agree on the twin and the locked port" >:: test_claim_agrees;
+         "claim rows agree on the twin and the locked port at -O1"
          >:: test_claim_agrees_o1;
-         "refund rows hold on the locked port, original retired" >:: test_refund_agrees;
-         "refund rows hold on the locked port at -O1, original retired"
+         "refund rows agree on the twin and the locked port" >:: test_refund_agrees;
+         "refund rows agree on the twin and the locked port at -O1"
          >:: test_refund_agrees_o1;
-         "whole-redeemer preimage holds, flat twin retired"
+         "whole-redeemer preimage agrees on the flat twin and locked"
          >:: test_whole_parity;
          "literal and const preimages hash against datum digests"
          >:: test_lit_const;
