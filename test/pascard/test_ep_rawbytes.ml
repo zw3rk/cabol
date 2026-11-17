@@ -118,37 +118,6 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the locked form, and produce no artifact. *)
-let assert_cli_retired ~label ~opt src =
-  let src_path = Filename.temp_file "ep_rawbytes_ret" ".pascard" in
-  write_file src_path src;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "ep_rawbytes_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "ep_rawbytes_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
-             (if opt = "" then "" else "-O " ^ opt)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log = read_file out_path in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains log ":1:1:"))
-
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for raw-bytes cells"
     (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
@@ -466,7 +435,7 @@ let test_raw_eq _ = run_raw_eq ~label:"default" ~opt:""
 let test_raw_eq_o1 _ = run_raw_eq ~label:"-O1" ~opt:"1"
 
 (* Older-route positional twin for the output-cast raw field (the
-   ladder shape). Retired under FAM-1. *)
+   ladder shape). Admits (retirement disarmed). *)
 let twin_output_raw_src =
   {|program OutputRawTwin;
 params Context
@@ -478,14 +447,14 @@ end.
 |}
 
 (* + the output-cast raw field keeps the expected table on the locked
-   route (raw; the ladder shape). The older positional twin is
-   retired. *)
+   route (raw; the ladder shape), and the older positional twin keeps
+   the same table. *)
 let run_output_raw_agrees ~label ~opt =
-  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
-     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     Cross-route agreement was proven pre-retirement. *)
-  assert_cli_retired ~label:("older output raw twin retired " ^ label) ~opt
-    twin_output_raw_src;
+  (* Retirement disarmed: the older positional twin admits and keeps
+     the expected table. *)
+  let twin =
+    compile_cli ~label:("older output raw twin " ^ label) ~opt twin_output_raw_src
+  in
   let locked =
     compile_cli ~label:("locked output raw " ^ label) ~opt locked_output_raw_src
   in
@@ -513,7 +482,9 @@ let run_output_raw_agrees ~label ~opt =
     (fun (name, datum_value, signatories, want) ->
       let arg = go datum_value signatories in
       assert_verdict ("locked-output-raw/" ^ name) want
-        (evaluate ("locked-output-raw/" ^ name) locked arg))
+        (evaluate ("locked-output-raw/" ^ name) locked arg);
+      assert_verdict ("older-output-raw/" ^ name) want
+        (evaluate ("older-output-raw/" ^ name) twin arg))
     [
       ( "match-accepts",
         U.Constr (Z.of_int 2, [ U.Constr (Z.zero, [ U.B h28 ]) ]),
@@ -530,10 +501,10 @@ let test_output_raw_agrees _ = run_output_raw_agrees ~label:"default" ~opt:""
 
 let test_output_raw_agrees_o1 _ = run_output_raw_agrees ~label:"-O1" ~opt:"1"
 
-(* + the older route's datum-digest refusal (E022) is retired with the
-   route. *)
+(* + the older route's datum-digest refusal (E022) stays: the
+   checked require combination has no correct residual lowerer. *)
 let test_datum_digest_twin_refuses _ =
-  assert_cli_retired ~label:"older datum digest retired" ~opt:""
+  assert_cli_refuses ~label:"older datum digest" ~code:"PASC-P5-E022"
     twin_datum_digest_src
 
 (* + a raw field in an int slot stays E008. *)
@@ -566,10 +537,10 @@ let suite =
          "raw digest makes the leg live at -O1" >:: test_raw_digest_o1;
          "raw equality against a literal" >:: test_raw_eq;
          "raw equality against a literal at -O1" >:: test_raw_eq_o1;
-         "output-cast raw holds on locked, twin retired" >:: test_output_raw_agrees;
-         "output-cast raw holds on locked at -O1, twin retired"
+         "output-cast raw holds on locked and older twin" >:: test_output_raw_agrees;
+         "output-cast raw holds on locked and older twin at -O1"
          >:: test_output_raw_agrees_o1;
-         "older datum-digest refusal retired with the route" >:: test_datum_digest_twin_refuses;
+         "older datum-digest refusal stays E022" >:: test_datum_digest_twin_refuses;
          "raw field in int slot refused (E008)" >:: test_raw_int_slot_refuses;
        ]
 
