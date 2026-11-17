@@ -23,12 +23,14 @@ let port_path env_var rel =
           (Filename.concat "../../../../" rel)
 
 (** Pre-rewrite FC05 dispatch (one Constr claim/cancel Horn program). Kept
-    ONLY as older-route regression material: the malformed-source
+    as older-route regression material: the malformed-source
     diagnostic and rename cells below run this byte-identical pre-rewrite
     program (d76427e0d^) on the Surface route, where the retired typed
-    recognizer still refuses equal tags (CLOG-E2773). Every
-    shipped-behaviour cell (frozen vectors, anti-specialization,
-    noninterference) runs on the shipped locked dispatch instead.
+    recognizer still refuses equal tags (CLOG-E2773). R2-B1 (lane 91 r9,
+    user decision 2026-11-17): the shipped dispatch IS this program
+    again, so every shipped-behaviour cell (frozen vectors,
+    anti-specialization, noninterference) runs on the shipped file via
+    Surface and pins main's verdicts.
     CARDALOG_FC05_PORT still overrides the source for ad-hoc runs. *)
 let legacy_fc05_dispatch =
   "% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
@@ -93,7 +95,8 @@ let fc05_shipped_path () =
 
 module LL = Cabol_cardalog.Locked_lower
 
-(** Shipped dispatches (locked modules since the FAM-1 rewrites). The
+(** Shipped dispatches (FC06 locked since the FAM-1 rewrite; FC05 the
+    older-route program again since R2-B1, lane 91 r9). The
     frozen-vector, anti-specialization, strict-validity and
     noninterference cells compile these files — exactly what a user
     compiles — routing locked modules through Locked_lower (as `cardalog

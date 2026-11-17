@@ -196,6 +196,14 @@ let malformed_outer_tag data =
   | _ -> assert_failure "fixture is not a ScriptContext"
 
 let dispatch_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "dispatch.clog" ]
+
+(* R2-B1 (lane 91 r9, user decision 2026-11-17): the shipped FC05
+   dispatch is the older-route program again (main's verdicts hold);
+   the locked rewrite lives on ONLY as this fixture, where the
+   equal-split rows still collapse until lane 94's every-output fold. *)
+let fc05_locked_fixture_path =
+  Filename.concat project_root
+    "test/cardalog/fixtures/fc05_locked_dispatch.clog"
 let fc06_dispatch_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]
 let fc06_claim_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "claim.clog" ]
 let fc06_refund_path = fam_path [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "refund.clog" ]
@@ -300,9 +308,12 @@ let test_fc05_dispatch_vectors _ =
    split (20+20) accepts (40 >= 40). The locked fold still collapses
    identical rows (lane 94, branch family/cardalog-count-20261114, not
    on main), so this row is an expected failure until lane 94 lands —
-   same treatment as the portfolio split-identical row (B5). *)
+   same treatment as the portfolio split-identical row (B5).
+   R2-B1 (lane 91 r9, user decision 2026-11-17): the shipped dispatch
+   is the older-route program again, so this cell runs on the locked
+   fixture (the rewrite), where the collapse still happens. *)
 let test_fc05_equal_payouts_expected_failure _ =
-  let arts, _ = compile_file dispatch_path in
+  let arts, _ = compile_file fc05_locked_fixture_path in
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
   let got =
     eval
@@ -314,6 +325,16 @@ let test_fc05_equal_payouts_expected_failure _ =
     skip_if true
       "expected failure until lane 94: identical rows collapse \
        (user decision 2026-11-14 every-output-counts)"
+
+(* R2-B1 (lane 91 r9): the shipped dispatch keeps main's verdicts, so
+   the identical-row split accepts on the older route. *)
+let test_fc05_shipped_equal_payouts_accept _ =
+  let arts, _ = compile_file dispatch_path in
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  assert_bool "shipped dispatch accepts the identical-row split"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+          ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ()))
 
 let test_fc05_dispatch_artifact _ =
   let arts, _ = compile_file dispatch_path in
@@ -469,7 +490,7 @@ let test_fc06_refund_vectors _ =
 (** {1 FE-boundary refusals for malformed ports} *)
 
 let with_dispatch_source f =
-  f (read_file dispatch_path)
+  f (read_file fc05_locked_fixture_path)
 
 let temp_source ?(suffix = ".clog") contents f =
   let path = Filename.temp_file "cardalog_family_" suffix in
@@ -486,8 +507,10 @@ let temp_source ?(suffix = ".clog") contents f =
     with the canonical order on every vector. The locked lowering lays
     clauses out in source order (bytes differ), but verdicts are order
     insensitive. *)
+(* R2-B1 (lane 91 r9): the reorder needles are the locked rewrite's
+   entry heads, so this cell runs on the locked fixture. *)
 let test_fc05_reordered_orders_agree _ =
-  let source = read_file dispatch_path in
+  let source = read_file fc05_locked_fixture_path in
   let reorder_facts =
     replace_once ~needle:"claim_tag(0).\ncancel_tag(1)."
       ~replacement:"cancel_tag(1).\nclaim_tag(0)." source
@@ -927,6 +950,7 @@ let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
     "fc05 equal payouts expected failure" >:: test_fc05_equal_payouts_expected_failure;
+    "fc05 shipped equal payouts accept" >:: test_fc05_shipped_equal_payouts_accept;
     "fc05 reordered orders agree" >:: test_fc05_reordered_orders_agree;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;

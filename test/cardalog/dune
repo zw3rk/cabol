@@ -311,6 +311,7 @@
        (modules test_fc05_fc06_family)
        (deps ../../src/cardalog/cardalog_main.exe
              ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+             fixtures/fc05_locked_dispatch.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
@@ -361,11 +362,13 @@
  (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif str ounit2 yojson)
-; The shipped FC05 and FC06 dispatch.clog files are locked modules since
-; the FAM-1 rewrites; the cells run the byte-identical pre-rewrite Horn
-; programs (inlined in the test) on the older public routes until parity.
-; CARDALOG_FC05_PORT / CARDALOG_FC06_PORT still override the sources for
-; ad-hoc runs (the dune gate leaves them unset so the inlines run).
+; The shipped FC06 dispatch.clog file is a locked module since the
+; FAM-1 rewrite; the shipped FC05 dispatch.clog is the older-route
+; program again (R2-B1, lane 91 r9: main's verdicts hold). The cells
+; auto-route each shipped file (locked via Locked_lower, anything else
+; via Surface). CARDALOG_FC05_PORT / CARDALOG_FC06_PORT still override
+; the sources for ad-hoc runs (the dune gate leaves them unset so the
+; shipped files run).
  (deps
   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
   ../../test/family/frozen_semantic_cases.json)
@@ -377,17 +380,20 @@
     (run %{test})))))
 
 ; Review follow-up: exact tags, miswiring refuse, order-insensitive sets.
+; R2-B1 (lane 91 r9): the shipped FC05 dispatch is the older-route
+; program again; the FC05 honesty cells run on the locked-rewrite
+; fixture (expected failures cite lane 94). FC06 shipped stays locked.
 (test
  (name test_fc0506_dispatch_honesty)
  (modules test_fc0506_dispatch_honesty)
  (libraries cabol.cardalog cabol.backend cabol.common ounit2 str)
  (deps
-  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+  fixtures/fc05_locked_dispatch.clog
   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
  (package cabol)
  (action
   (setenv CARDALOG_FC05_PORT
-    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+    %{dep:fixtures/fc05_locked_dispatch.clog}
    (setenv CARDALOG_FC06_PORT
     %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
     (setenv OUNIT_RUNNER sequential

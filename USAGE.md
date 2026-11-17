@@ -303,10 +303,13 @@ classes left off (all are located `file:line:col`). `--checked=all` leaves every
 on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The CardaLog FC05 and FC06 dispatch legs live in locked modules
-(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
-`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`; r2 N8)
-and thread the effective policy into the shared purpose-shape gate:
+The CardaLog FC06 dispatch leg lives in a locked module
+(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`;
+r2 N8); the FC05 dispatch leg is the older-route program again (R2-B1,
+lane 91 r9: main's verdicts hold until lane 94's every-output fold —
+the locked rewrite lives on as
+`test/cardalog/fixtures/fc05_locked_dispatch.clog`). Both thread the
+effective policy into the shared purpose-shape gate:
 `--unchecked=ledger-context` drops the envelope kind/arity checks and
 `--unchecked=fault-guards` drops the structural guards, exactly as on
 the purpose-gated path (the purpose tag and the arms' own exact-shape

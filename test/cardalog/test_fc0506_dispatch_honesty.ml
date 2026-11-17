@@ -1,5 +1,9 @@
 (* Review follow-up (red-first, lane 91 r7): semantic honesty for the
    FC05/FC06 locked dispatches.
+   R2-B1 (lane 91 r9, user decision 2026-11-17): the shipped FC05
+   dispatch is the older-route program again; the locked rewrite lives
+   on only as the test/cardalog/fixtures/fc05_locked_dispatch.clog
+   fixture, which these FC05 cells run on.
 
    Every mutant is pinned at BASE strength or stronger:
    - a mutant the locked route refuses: artifact None, the exact
@@ -38,7 +42,7 @@ let port_path env_var rel =
 
 let fc05_port =
   port_path "CARDALOG_FC05_PORT"
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
+    "test/cardalog/fixtures/fc05_locked_dispatch.clog"
 
 let fc06_port =
   port_path "CARDALOG_FC06_PORT"

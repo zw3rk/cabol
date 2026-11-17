@@ -802,13 +802,16 @@ claim(
 
 (* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* FAM-1 (lane 91) moved thirteen canonical examples to locked modules:
+(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
    they check clean (exit 0); FC06 dispatch joined in the Item-4
    rewrite (G9 htlc datum schema, G9b redeemer field bytes). The FC06
    claim now enrolls the validated buyer key (r7) and checks clean on
    the older route; only port.clog cannot move yet and stays typed:
    the live older route refuses it with exactly the recorded code
-   below (verified against the restored route chooser).
+   below (verified against the restored route chooser). R2-B1 (lane 91
+   r9, user decision 2026-11-17): the FC05 dispatch is the older-route
+   program again, so it leaves this list (its verdicts are pinned by
+   the family suite on the older route instead).
    FAM-2/LD-D4 atom errors fire on the library route
    (Surface.compile) and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
@@ -821,7 +824,6 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog";
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog";
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
