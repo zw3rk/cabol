@@ -455,15 +455,6 @@ let test_fc06_branch_field_noninterference _ =
    pinned), and a valid literal vault of the same shape must keep
    compiling. Before the fail-closed fix the GEN-1 general case route
    rescued the skeleton into a vacuous accept-all residual. *)
-let contains_str ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub text i n = sub then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
 let test_reg_fail_closed_malformed_case_arm _ =
   let bad =
     {|program Probe;
@@ -485,31 +476,27 @@ end.
   (match out.Compile.artifacts with
   | None -> ()
   | Some _ -> assert_failure "reg: malformed case-arm source must not compile");
-  (* FAM-1 retirement (lane 88 r9): the canonical-shaped probe retires at
-     1:1 before any case-arm check runs — the old located PASC-P5-E019
-     refusal is replaced by [PASC-SURFACE-RETIRED] naming the canonical
-     v2 surface. *)
-  let retired =
+  (* Retirement disarmed (lane 88 r10): the fail-closed PASC-P5-E019
+     refusal runs again — bare-accept case arms stay refused. *)
+  let refused =
     List.find_opt
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Diagnostic.code = "PASC-SURFACE-RETIRED")
+        d.Diagnostic.code = "PASC-P5-E019")
       out.diagnostics
   in
-  (match retired with
+  (match refused with
   | None ->
       assert_failure
-        ("reg: expected the located PASC-SURFACE-RETIRED refusal, got: "
+        ("reg: expected the located PASC-P5-E019 refusal, got: "
         ^ String.concat "; "
             (List.map Diagnostic.to_string out.diagnostics))
-  | Some d ->
-      assert_bool "reg: refusal names the canonical v2 surface"
-        (contains_str ~sub:"canonical v2 surface is retired" d.message);
-      (match d.primary with
+  | Some d -> (
+      match d.primary with
       | None -> assert_failure "reg: refusal must be located"
       | Some loc ->
-          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 1
+          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 5
             loc.line_start;
-          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 1
+          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 3
             loc.col_start));
   (* Positive control: the shipped literal vault of the same skeleton still
      compiles. *)
