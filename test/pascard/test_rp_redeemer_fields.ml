@@ -58,35 +58,11 @@ let compile_ok label src =
         (label ^ " did not compile: " ^ diagnostics_text
            out.Cabol_backend.Compile.diagnostics)
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors = error_diagnostics out in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired with
+   it — the Pay/Close and prior-Sha256 pins keep value assertions, the
+   mixed-combo pin keeps a precise E022 refusal.
 
-(* r10 item 4: [src] parses on no route, so the product route reports
+   r10 item 4: [src] parses on no route, so the product route reports
    the precise located diagnostic (code + line + col) — never retired. *)
 let assert_precise ~label ~code ~line ~col src =
   let out = compile src in
@@ -659,8 +635,35 @@ let test_sha256_prior_semantics_unchanged _ =
 (* FAM-1 retirement pins                                               *)
 (* ------------------------------------------------------------------ *)
 
+(* Restored (disarmed): the older Pay/Close program compiles at the
+   product route again. Value assertions mirror the locked Pay/Close
+   cells on the same fixtures. *)
 let test_older_pay_close_retired _ =
-  assert_retired ~label:"older Pay/Close" retired_pay_close_source
+  let artifact = compile_ok "older Pay/Close shell" retired_pay_close_source in
+  accept artifact "older Pay matching"
+    (with_redeemer
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben);
+                            U.B (Bytes.of_string pkh_ben);
+                            U.I (Z.of_int 40) ]))
+       (spending_ctx ()));
+  reject artifact "older Pay wrong signer"
+    (with_redeemer
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_other);
+                            U.B (Bytes.of_string pkh_ben);
+                            U.I (Z.of_int 40) ]))
+       (spending_ctx ()));
+  reject artifact "older Pay below minimum"
+    (with_redeemer
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben);
+                            U.B (Bytes.of_string pkh_ben);
+                            U.I (Z.of_int 50) ]))
+       (spending_ctx ~outputs:[ (pkh_ben, 40) ] ()));
+  accept artifact "older Close at deadline"
+    (with_redeemer (U.Constr (Z.of_int 1, [ U.I (Z.of_int 5) ]))
+       (spending_ctx ~validity_lower:5 ()));
+  reject artifact "older Close before deadline"
+    (with_redeemer (U.Constr (Z.of_int 1, [ U.I (Z.of_int 7) ]))
+       (spending_ctx ~validity_lower:5 ()))
 
 (* Restored (Fable r9 BL-1, disarmed): the older Redeemer.Tag operand
    compiles at the product route again. The Mint arm projects the
@@ -702,10 +705,19 @@ let test_older_digest_slot_retired _ =
     ~col:37 retired_digest_slot_source
 
 let test_older_mixed_combo_retired _ =
-  assert_retired ~label:"older mixed combo" retired_mixed_combo_source
+  (* r10: the quoted-beneficiary/field mix has no teaching lowerer —
+     precise E022 (was retired in r9). *)
+  assert_precise ~label:"older mixed combo" ~code:"PASC-P5-E022" ~line:8
+    ~col:5 retired_mixed_combo_source
 
+(* Restored (disarmed): the older prior-Sha256 program compiles at the
+   product route again, with the same preimage verdicts. *)
 let test_older_sha256_prior_retired _ =
-  assert_retired ~label:"older prior Sha256" retired_sha256_prior_source
+  let artifact = compile_ok "older prior Sha256" retired_sha256_prior_source in
+  accept artifact "older prior sha256 preimage"
+    (with_redeemer (U.B (Bytes.of_string secret_preimage)) (spending_ctx ()));
+  reject artifact "older prior sha256 non-preimage"
+    (with_redeemer (U.B (Bytes.of_string "nope")) (spending_ctx ()))
 
 let () =
   run_test_tt_main
