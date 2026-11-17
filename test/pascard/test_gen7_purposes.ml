@@ -256,10 +256,10 @@ uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 var
-  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
   accept
 end.|}
@@ -347,15 +347,16 @@ let test_gen5_minting_still_compiles _ =
   reject compiled "spending context is not a minting residual" (spending_data ())
 
 (* − default spending + MintsExactlyOne: the older-route compile-time
-   purpose refusal is retired; the locked gate compiles but rejects at
-   runtime (fail closed). *)
+   purpose refusal is retired; the locked Minting-gated program rejects
+   spending contexts at runtime via the purpose gate (fail closed) and
+   accepts a valid single mint (ADDENDUM 6(3)). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   let compiled =
-    compile_ok "locked spending + MintsExactlyOne"
+    compile_ok "locked minting + MintsExactlyOne"
       spending_mints_exactly_one_source
   in
   reject compiled "empty mint on spending context" (spending_data ());
-  reject compiled "minting context is not a spending residual"
+  accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
 (* FAM-1 retirement pins: the older-route spellings fail with located

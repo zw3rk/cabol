@@ -86,8 +86,10 @@ begin
   end;
 end.|}
 
-(* Locked third arm carrying MintsExactlyOne: compiles; rejects at
-   runtime on a spending context. *)
+(* Locked third arm carrying MintsExactlyOne: compiles under the
+   required Minting cast (ADDENDUM 6(3): a Spending cast with
+   MintsExactlyOne is PASC-EP-E008); rejects at runtime on a spending
+   context via the purpose gate. *)
 let unsupported_third_arm_source =
   {|program GoStopWaitUnsupported;
 uses PlutusV3;
@@ -96,10 +98,10 @@ params ctx: PlutusV3.ScriptContext;
 |}
   ^ consts_block
   ^ {|var
-  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, ben));

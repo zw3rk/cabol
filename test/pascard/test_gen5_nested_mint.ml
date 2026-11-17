@@ -84,19 +84,22 @@ begin
   accept
 end.|}
 
-(* Locked spending-gated mint shape: compiles (the checker leaves
-   purpose interplay to the fragment guards) but rejects at runtime
-   (fail closed). *)
+(* Locked mint shape, Minting-gated: compiles; rejects spending
+   contexts at runtime via the purpose gate, and accepts a valid
+   single mint (ADDENDUM 6(3): a Spending cast with MintsExactlyOne no
+   longer compiles — PASC-EP-E008 names the Minting cast — so the old
+   "spending-gated mint program" scenario is expressed with the
+   required Minting cast evaluated on a spending context). *)
 let spending_mints_exactly_one_source =
   {|program AnySpend;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 var
-  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
   accept
 end.|}
@@ -452,15 +455,16 @@ let test_gen4_single_helper_still_compiles _ =
   reject compiled "missing signer" (data ~signatories:[])
 
 (* − default spending + MintsExactlyOne: retired at compile time on the
-   older route; the locked SpendingScript gate compiles but rejects at
-   runtime (fail closed). *)
+   older route; the locked Minting-gated program rejects spending
+   contexts at runtime via the purpose gate (fail closed) and accepts
+   a valid single mint (ADDENDUM 6(3)). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   let compiled =
-    compile_ok "locked spending + MintsExactlyOne" spending_mints_exactly_one_source
+    compile_ok "locked minting + MintsExactlyOne" spending_mints_exactly_one_source
   in
   reject compiled "empty mint on spending context"
     (spending_data ~signatories:[ owner_pkh ] ());
-  reject compiled "minting context is not a spending residual"
+  accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
 (* − self-call inside the same routine is refused (PASC-EP-E014). *)

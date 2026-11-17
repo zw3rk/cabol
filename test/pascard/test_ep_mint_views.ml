@@ -37,9 +37,9 @@
    + mint_connectives / authority_connectives — [not]/[if] over the
      mint leg and [or]/[not]/[if] over the authority leg (B1; default,
      -O1).
-   + mint_cross_purpose — the purpose gate routes to [fail] under
-     connectives, so guarded legs are false in a spending context
-     (B1; default, -O1).
+   + mint_cross_purpose — purpose-bound legs without a cast are a
+     located E008 refusal (B1; ADDENDUM 6(3) removed the runtime
+     leg-false path, so the connective interplay never evaluates).
    − mint_refusals — located checker refusals (E008 locked; the old
      route's E2330 refusal is retired), no artifact.
    R mint_exemplar — the older-route original is retired
@@ -655,12 +655,11 @@ let test_mint_connectives _ =
   check "";
   check "1"
 
-(* + cross-purpose guard routing (B1): the mint/authority purpose
-   gate rejects a non-minting ScriptInfo, which under a connective runs
-   the [fail] continuation — so [not MintsExactlyOne] and
-   [not AuthoritySpent] accept in a spending context even with matching
-   mint data present, and an [if] over a guarded leg takes the else
-   branch there. Default and -O1, pinned pluc. *)
+(* + cross-purpose guard routing (B1): purpose-bound legs without a
+   cast are a located E008 refusal naming the needed cast (ADDENDUM
+   6(3) removed the old runtime leg-false-under-wrong-purpose path, so
+   [not MintsExactlyOne]/[if]-over-guard interplay never evaluates;
+   correct-cast connectives live under B1). *)
 let cross_not_src =
   {|program MintCrossNot;
 uses PlutusV3;
@@ -699,33 +698,17 @@ begin
 end.|} txid_hex
 
 let test_mint_cross_purpose _ =
-  let run label uplc' entries refs want =
-    let arg =
-      arg_of_data (spending_base_ctx ~mint:entries ~input_refs:refs)
-    in
-    assert_verdict label want (evaluate label uplc' arg)
-  in
-  let check opt =
-    let tag = if opt = "" then "" else "-O1" in
-    let n = compile_cli ~label:("cross-not" ^ tag) ~opt cross_not_src in
-    let im =
-      compile_cli ~label:("cross-if-mint" ^ tag) ~opt (cross_if_src `Mint)
-    in
-    let ia =
-      compile_cli ~label:("cross-if-auth" ^ tag) ~opt (cross_if_src `Authority)
-    in
-    (* The guarded legs are false in a spending context (even with
-       matching mint data), so [not] accepts. *)
-    run ("cross-not" ^ tag ^ "/spending-accepts") n good_entries good_refs
-      Accept;
-    (* An [if] over a guarded leg takes the else branch in spending. *)
-    run ("cross-if-mint" ^ tag ^ "/spending-accepts") im good_entries
-      good_refs Accept;
-    run ("cross-if-auth" ^ tag ^ "/spending-accepts") ia good_entries
-      good_refs Accept
-  in
-  check "";
-  check "1"
+  (* ADDENDUM 6(3): purpose-bound legs without a cast are a located
+     compile-time error (PASC-EP-E008 naming the needed cast); the old
+     runtime leg-false-under-wrong-purpose path is gone, so the
+     connective interplay below never evaluates. The [not]/[if] over a
+     guarded leg now only occurs with correct casts (B1 connectives).
+     The check is opt-independent (fires before optimization). *)
+  assert_cli_refuses ~label:"cross-not" ~code:"PASC-EP-E008" cross_not_src;
+  assert_cli_refuses ~label:"cross-if-mint" ~code:"PASC-EP-E008"
+    (cross_if_src `Mint);
+  assert_cli_refuses ~label:"cross-if-auth" ~code:"PASC-EP-E008"
+    (cross_if_src `Authority)
 
 let test_authority_connectives _ =
   let run label uplc' entries refs want =

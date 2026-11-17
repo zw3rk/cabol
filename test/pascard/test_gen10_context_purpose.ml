@@ -310,10 +310,10 @@ uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 var
-  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
   accept
 end.|}
@@ -335,10 +335,10 @@ uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 var
-  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
   accept
 end.|}
@@ -392,7 +392,7 @@ begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
-  require(Sha256(ctx.TxInfo, '%s'));
+  require(Sha256Of(ctx.TxInfo, ctx.Redeemer, '%s'));
   accept
 end.
 |}
@@ -497,26 +497,30 @@ let test_gen6_sha256_only_still_compiles _ =
   reject compiled "empty redeemer rejects" (spending_ctx ~redeemer_bytes:"" ())
 
 (* − default spending + mint primitive: the older-route located purpose
-   refusal is retired; the locked gate compiles but rejects at runtime. *)
+   refusal is retired; the locked Minting-gated program rejects spending
+   contexts at runtime via the purpose gate (fail closed) and accepts a
+   valid single mint (ADDENDUM 6(3)). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   let compiled =
-    compile_ok "locked spending + MintsExactlyOne"
+    compile_ok "locked minting + MintsExactlyOne"
       spending_mints_exactly_one_source
   in
   reject compiled "empty mint on spending context" (spending_data ());
-  reject compiled "minting context is not a spending residual"
+  accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
 (* Lane 49 P2 cell, retired form: the older-route mint-under-spending
-   [PASC-E2330] refusal becomes a locked gate that compiles but
-   rejects at runtime (fail closed). *)
+   [PASC-E2330] refusal becomes a locked Minting-gated program that
+   rejects spending contexts at runtime via the purpose gate (fail
+   closed) and accepts a valid single mint (ADDENDUM 6(3);
+   PASC-EP-E008 names the Minting cast for the old spending spelling). *)
 let test_mint_under_spending_names_purpose _ =
   let compiled =
-    compile_ok "locked mint under spending gate"
+    compile_ok "locked mint under minting gate"
       locked_spending_mint_source_for_purpose
   in
   reject compiled "empty mint on spending context" (spending_data ());
-  reject compiled "minting context is not a spending residual"
+  accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
 (* + extra StartsAfter leg on a certifying accept: retired refusal
