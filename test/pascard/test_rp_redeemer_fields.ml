@@ -662,8 +662,26 @@ let test_sha256_prior_semantics_unchanged _ =
 let test_older_pay_close_retired _ =
   assert_retired ~label:"older Pay/Close" retired_pay_close_source
 
+(* Restored (Fable r9 BL-1, disarmed): the older Redeemer.Tag operand
+   compiles at the product route again. The Mint arm projects the
+   arm's tag (1) as the deadline: 1 >= 1 accepts, 1 < 2-style lowers
+   reject; the Seed arm binds its BytesField signer. *)
 let test_older_tag_retired _ =
-  assert_retired ~label:"older Tag gate" retired_tag_source
+  let artifact = compile_ok "older Tag gate shell" retired_tag_source in
+  accept artifact "older Mint tag at validity"
+    (with_redeemer (U.Constr (Z.of_int 1, []))
+       (spending_ctx ~validity_lower:1 ()));
+  reject artifact "older Mint validity before tag"
+    (with_redeemer (U.Constr (Z.of_int 1, []))
+       (spending_ctx ~validity_lower:0 ()));
+  accept artifact "older Seed with field signer"
+    (with_redeemer
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben) ]))
+       (spending_ctx ()));
+  reject artifact "older Seed wrong signer"
+    (with_redeemer
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_other) ]))
+       (spending_ctx ()))
 
 (* r10 item 4: these spellings parse on no route, so the product
    route reports their precise located diagnostics (were retired in r9). *)
@@ -725,7 +743,7 @@ let () =
           "prior Sha256 semantics unchanged"
           >:: test_sha256_prior_semantics_unchanged;
           "older Pay/Close retired" >:: test_older_pay_close_retired;
-          "older Tag gate retired" >:: test_older_tag_retired;
+          "older Tag gate value (restored)" >:: test_older_tag_retired;
           "older wrong slot retired" >:: test_older_wrong_slot_retired;
           "older bare require retired" >:: test_older_bare_require_retired;
           "older unknown context retired"
