@@ -613,6 +613,253 @@ let test_additive_fc05_still_compiles _ =
       in
       assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
 
+(* ------------------------------------------------------------------ *)
+(* 9t. Twin 9 (lane 88 r10): locked OwnHashIs forward spelling         *)
+(* ------------------------------------------------------------------ *)
+
+module Twin9_Pc = Cabol_pascard.Pascard
+module Twin9_Env = Cabol_pascard.Flagship_envelope
+module Twin9_CPt = Cabol_common.Check_policy
+
+let twin9_old_datum_source =
+  shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n"
+
+let twin9_old_const_source =
+  shell1_const "  require Context.OwnHashIs(expected);\n"
+
+let twin9_new_const_source =
+  Printf.sprintf
+    {|program OwnTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  cred: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(OwnHashIs(ctx.TxInfo, cred));
+  accept
+end.|}
+    own_hex
+
+let twin9_new_datum_source =
+  {|program OwnDatumTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    minimum: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingDatum;
+  require(OwnHashIs(ctx.TxInfo, D.beneficiary));
+  accept
+end.|}
+
+let twin9_off_policy () =
+  match Twin9_CPt.add_unchecked Twin9_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin9_CPt.merge ~cli ~source:[]
+
+let twin9_compile_old ~opt src =
+  match opt with
+  | None -> CV2.compile_source ~filename src
+  | Some level ->
+      CV2.compile_source_with ~requested_optimization:level ~filename src
+
+let twin9_compile_new ~opt ~ledger src =
+  let check_policy = if ledger then Twin9_CPt.all_on else twin9_off_policy () in
+  match opt with
+  | None -> Twin9_Pc.compile_source ~check_policy src
+  | Some level ->
+      Twin9_Pc.compile_source_with ~requested_optimization:level ~check_policy
+        src
+
+let twin9_arts ~label ~opt ~ledger compile src =
+  let outcome = compile ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let rec twin9_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin9_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map twin9_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin9_render_data k)
+                  (twin9_render_data v))
+              pairs))
+
+let test_own_hash_is_twin _ =
+  let run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+    let old_arts =
+      twin9_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin9_compile_old ~opt src)
+        old_src
+    in
+    let off_arts =
+      twin9_arts ~label:"off" ~opt ~ledger:false twin9_compile_new new_src
+    in
+    let on_arts =
+      twin9_arts ~label:"on" ~opt ~ledger:true twin9_compile_new new_src
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    let cost_of ~what arts =
+      match
+        Twin9_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin9_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin9_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin9_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    Printf.printf "twin9-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+      (String.length old_arts.Arts.uplc_text)
+      (String.length off_arts.Arts.uplc_text)
+      (String.length on_arts.Arts.uplc_text);
+    (* UPLC sizes are reported alongside costs: like twin-3, the twin-9
+       -O1 program may unroll a shared projection the old program
+       keeps folded; sizes track which -O1 unrolling fired. *)
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin9-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin9 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin9 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  let ctx_of datum_beneficiary inputs =
+    Fix.to_script_context_data (c01_with_datum_beneficiary datum_beneficiary)
+    |> set_inputs inputs
+  in
+  let run_datum ~label ~opt =
+    run_pair ~label ~opt ~old_src:twin9_old_datum_source
+      ~new_src:twin9_new_datum_source
+      ~accept_ctx:(ctx_of own_ascii own_inputs)
+      ~rows:
+        [
+          ("datum-equals-accept", `Accept, ctx_of own_ascii own_inputs);
+          ("datum-differs-reject", `Reject, ctx_of other_ascii own_inputs);
+          ( "unresolved-reject",
+            `Reject,
+            Fix.to_script_context_data (c01_with_datum_beneficiary own_ascii) );
+          ( "txid-mismatch-reject",
+            `Reject,
+            ctx_of own_ascii
+              (U.DataList
+                 [ txin ~tx_id:"wrong_tx" ~index:0
+                     ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
+          ( "pubkey-credential-reject",
+            `Reject,
+            ctx_of own_ascii
+              (U.DataList
+                 [ txin ~tx_id:"c01tx" ~index:0
+                     ~txout:(txout_pubkey ~pkh:own_ascii ~lovelace:9) ]) );
+          ( "duplicate-reference-reject",
+            `Reject,
+            ctx_of own_ascii
+              (U.DataList
+                 [ txin ~tx_id:"c01tx" ~index:0
+                     ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9);
+                   txin ~tx_id:"c01tx" ~index:0
+                     ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
+        ]
+  in
+  let run_const ~label ~opt =
+    let ctx =
+      Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
+      |> set_inputs
+           (U.DataList
+              [ txin ~tx_id:"c01tx" ~index:0
+                  ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])
+    in
+    run_pair ~label:(label ^ "-const") ~opt ~old_src:twin9_old_const_source
+      ~new_src:twin9_new_const_source ~accept_ctx:ctx
+      ~rows:[ ("const-equals-accept", `Accept, ctx) ]
+  in
+  run_datum ~label:"default" ~opt:None;
+  run_datum ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1);
+  run_const ~label:"default" ~opt:None;
+  run_const ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+(* FAM-2 strictness (not a verdict flip): the older route accepts a
+   quoted 56-hex credential while the locked twin refuses quoted
+   strings in key slots with PASC-P5-E005. *)
+let test_own_hash_is_twin_quoted_refused _ =
+  let src =
+    {|program OwnQuoted;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(OwnHashIs(ctx.TxInfo, "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"));
+  accept
+end.|}
+  in
+  let outcome = Twin9_Pc.compile_source src in
+  assert_equal ~msg:"quoted own credential: no artifacts" None
+    outcome.Cabol_backend.Compile.artifacts;
+  let codes =
+    List.map
+      (fun (d : Diag.t) -> d.Diag.code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool "quoted own credential refuses PASC-P5-E005"
+    (List.mem "PASC-P5-E005" codes)
+
 let suite =
   "IP own-script identity and credential equality"
   >::: [
@@ -621,6 +868,10 @@ let suite =
          "OwnHashIs bytewise equality semantics" >:: test_own_hash_is_semantics;
          "OwnHashIs literal and const operands"
          >:: test_own_hash_is_literal_and_const;
+         "twin 9 OwnHashIs locked twin"
+         >:: test_own_hash_is_twin;
+         "twin 9 quoted credential refused (FAM-2)"
+         >:: test_own_hash_is_twin_quoted_refused;
          "own-keyed value probes (outputs-at-own-script, role-token mint)"
          >:: test_own_keyed_probes;
          "fail-closed runtime shapes" >:: test_fail_closed_shapes;
