@@ -2966,6 +2966,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_exports = [];
               arm_nesting =
                 Transform_context.lane86_enclosing_loop_count ctx;
+              arm_gap_up = Transform_perform.lane86_gap_up ctx;
             }
             :: !cell;
           ctx.lane86_loop_flag := None;
@@ -2992,6 +2993,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
               arm_exports = [];
               arm_nesting =
                 Transform_context.lane86_enclosing_loop_count ctx;
+              arm_gap_up = Transform_perform.lane86_gap_up ctx;
             }
             :: !cell;
           ctx.lane86_loop_flag := None;

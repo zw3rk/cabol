@@ -315,6 +315,10 @@ type context = {
           when the enclosing loop captures them; otherwise the
           historical exit is kept byte-identical. See the [.ml]
           comment. *)
+  lane86_loop_depth : int ref;
+      (** Lane 86 r11 (review r9 B3): number of inline-loop
+          lowerings enclosing the statement currently lowering.
+          See the [.ml] comment. *)
 }
 
 (** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
@@ -335,6 +339,7 @@ and lane86_arm_record = {
     Cabol_common.Ast.statement Cabol_common.Ast.node;
   arm_exports : string list;
   arm_nesting : int;
+  arm_gap_up : int;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split —

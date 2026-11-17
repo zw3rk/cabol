@@ -2839,6 +2839,25 @@ and stmt_has_exit_cycle (s : statement node) =
   | ExitCircuitStmt -> false
   | ContinueStmt -> false
 
+(** Lane 86 r11 (review r9 B3): take-time sinkless-loop excess. The
+    take's own sink counts one when it is a [LoopSink]; loops below
+    count via [lane86_enclosing_loop_count]. The excess over
+    [lane86_loop_depth] is the number of loops above the take's loop
+    that pushed no arm sink (PERFORM TIMES): the enclosing splice
+    cannot thread the take's flag scope through them, so a TEST
+    AFTER consumer above such a loop reads the flag out of scope.
+    Stored on each arm record at take time ([arm_gap_up]); the
+    until-exit selection compares it against the consumer-side
+    excess and refuses located when the path crosses a gap. *)
+let lane86_gap_up ctx =
+  let sink_all =
+    match !(ctx.lane86_arm_sinks) with
+    | LoopSink _ :: _ -> 1 + Transform_context.lane86_enclosing_loop_count ctx
+    | ParaSink _ :: _ -> Transform_context.lane86_enclosing_loop_count ctx
+    | [] -> 0
+  in
+  !(ctx.lane86_loop_depth) - sink_all
+
 (** Lane 86 r3 (review r2 F6, rest-carrying inner): re-export one arm
     record past this loop's own sink to the enclosing sink (second
     from top). Used when this loop consumes a take for a non-empty
@@ -2935,6 +2954,7 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
                                arm_exports = [];
                                arm_nesting =
                                  lane86_enclosing_loop_count ctx;
+                               arm_gap_up = lane86_gap_up ctx;
                              });
                       let ro = lower_rest p.pending_ovf
                       and rf = lower_rest p.pending_fit in
@@ -2953,9 +2973,11 @@ let lane86_push_sink ctx =
       !(ctx.lane86_loop_single),
       !(ctx.lane86_arm_sinks),
       !(ctx.lane86_arm_complex),
-      !(ctx.lane86_outer_esc) )
+      !(ctx.lane86_outer_esc),
+      !(ctx.lane86_loop_depth) )
   in
   ctx.lane86_arm_complex := false;
+  ctx.lane86_loop_depth := !(ctx.lane86_loop_depth) + 1;
   let records = ref [] in
   ctx.lane86_arm_sinks := LoopSink records :: !(ctx.lane86_arm_sinks);
   (saved, records)
@@ -2965,7 +2987,8 @@ let lane86_push_sink ctx =
     popped records (the enclosing sink is the new top, for
     re-export). *)
 let lane86_pop_sink ctx (saved, records) =
-  let saved_flag, saved_single, saved_sinks, saved_complex, saved_esc =
+  let saved_flag, saved_single, saved_sinks, saved_complex, saved_esc,
+      saved_depth =
     saved
   in
   ctx.lane86_loop_flag := saved_flag;
@@ -2973,6 +2996,7 @@ let lane86_pop_sink ctx (saved, records) =
   ctx.lane86_arm_sinks := saved_sinks;
   ctx.lane86_arm_complex := saved_complex;
   ctx.lane86_outer_esc := saved_esc;
+  ctx.lane86_loop_depth := saved_depth;
   !records
 
 (** Lane 86 r3 (review r2 F6): keep only records whose checked
@@ -3148,6 +3172,7 @@ let lane86_take_stranded_stash ctx ~body ~entry ~has_rest ~captured
                     arm_exports = [];
                     arm_nesting =
                       lane86_enclosing_loop_count ctx;
+                    arm_gap_up = lane86_gap_up ctx;
                   }
               in
               ctx.lane86_loop_flag := None;
@@ -3360,6 +3385,9 @@ let lane86_body_end_export body_end accumulators stmt =
                  needs physically distinct ends), so the nesting
                  count is moot; 0 keeps them always forwarding. *)
               arm_nesting = 0;
+              (* No flag read either: takeless exports rebind through
+                 the pack, so the gap is moot too. *)
+              arm_gap_up = 0;
             },
             tup )
 
@@ -3491,6 +3519,10 @@ let lane86_takeless_nested_exit ctx body_end shadows stmt body_flag =
                     arm_stmt = stmt;
                     arm_exports = [];
                     arm_nesting = 0;
+                    (* Propagates only tuple-packed (see below); the
+                       gap is live-equal to take time here, so a bare
+                       escape would still refuse correctly. *)
+                    arm_gap_up = lane86_gap_up ctx;
                   }
                 in
                 (match lane86_take_export_tuple flag shadows r with
@@ -4930,18 +4962,16 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     (* Lane 86 r11 (review r9 B3): the inner exit keeps
-                        the default, so no take tuple or body-end pack
-                        carries the arm flag's value outward — but the
-                        re-exported record still names the flag, and a
-                        capturing outer TEST AFTER reads it out of
-                        scope (unlocated BE-CPS-WF on a lane86arm flag). Keep
-                        the default exit and do NOT re-export: there
-                        is no take information to propagate. The r8 B1
-                        spin cells keep their fix via the
-                        non-capturing arm below and the tuple/body-end
-                        arms above, which still re-export. *)
-                     ()))
+                     (* Lane 86 r9 (review r8 B1): no capturing outer
+                        loop, so no consumer exists for the bare arm
+                        flag: emitting it as the exit drops the arm
+                        values and the enclosing loop recurs with
+                        stale accumulators (spin / lost writes). Keep
+                        the default exit — the enclosing splice
+                        threads the outer continuation through it
+                        exactly like the take-last shape — and only
+                        re-export the record for a higher loop. *)
+                     ignore (lane86_reexport ctx r)))
        else (
          (* Lane 86 r9 (review r8 B1): see above — the bare flag has
             no consumer without a capturing outer loop. *)
@@ -5384,20 +5414,27 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      when test_after && cps_rest = None && own_exits = [] && own_cycles = []
           && not complex_here
      ->
-       (* Lane 86 r11 (review r9 B3): a deep record's arm flag is bound
-          only inside the take's own loop arms. Selecting on it bare
-          here reads an unbound name (unlocated BE-CPS-WF): a
-          non-sink-pushing middle loop (PERFORM TIMES) undercounts
-          [arm_nesting], so the re-export guard above does not refuse.
-          Refuse located instead. Agreed splits never read the flag
-          (see [lane86_select_rest]) and tuple packs rebind through
-          the export, so only a bare real split refuses. *)
-       let deep =
-         not (List.exists (fun s -> s == r.arm_stmt) body)
-       in
-       if deep && esc_opt = None && r.arm_exports = [] && r.arm_flag <> ""
+       (* Lane 86 r11 (review r9 B3): refuse a deep bare-flag record
+          with a real split when a sinkless loop sits on the
+          take-to-here path. [r.arm_gap_up] counts sinkless loops
+          above the take's loop at take time; recompute the
+          consumer-side excess the same way (the own sink is already
+          popped, so it counts sinkless loops strictly above this
+          loop). A strict excess means the take's flag scope was
+          never threaded here — a non-sink-pushing loop such as
+          PERFORM TIMES stands between — so selecting on the flag
+          would read an unbound name (unlocated BE-CPS-WF). When the
+          splice is intact the excesses agree and selection proceeds
+          exactly as before (own-level selections always agree, so
+          they never refuse). Agreed splits never read the flag (see
+          [lane86_select_rest]) and tuple packs rebind through the
+          export, so only a bare real split refuses; a bound capture
+          variable ([esc_opt]) keeps the historical selection. *)
+       let gap_here = lane86_gap_up ctx in
+       if esc_opt = None && r.arm_exports = [] && r.arm_flag <> ""
           && r.arm_ovf_end != r.arm_fit_end
           && r.arm_ovf_end <> r.arm_fit_end
+          && r.arm_gap_up > gap_here
        then
          Error.raise_located !Utils.current_stmt_loc
            "error: [CBL-86] cannot lower a SIZE ERROR take nested \
@@ -5467,18 +5504,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     (* Lane 86 r11 (review r9 B3): the inner exit keeps
-                        the default, so no take tuple or body-end pack
-                        carries the arm flag's value outward — but the
-                        re-exported record still names the flag, and a
-                        capturing outer TEST AFTER reads it out of
-                        scope (unlocated BE-CPS-WF on a lane86arm flag). Keep
-                        the default exit and do NOT re-export: there
-                        is no take information to propagate. The r8 B1
-                        spin cells keep their fix via the
-                        non-capturing arm below and the tuple/body-end
-                        arms above, which still re-export. *)
-                     ()))
+                     (* Lane 86 r9 (review r8 B1): no capturing outer
+                        loop, so no consumer exists for the bare arm
+                        flag: emitting it as the exit drops the arm
+                        values and the enclosing loop recurs with
+                        stale accumulators (spin / lost writes). Keep
+                        the default exit — the enclosing splice
+                        threads the outer continuation through it
+                        exactly like the take-last shape — and only
+                        re-export the record for a higher loop. *)
+                     ignore (lane86_reexport ctx r)))
        else (
          (* Lane 86 r9 (review r8 B1): see above — the bare flag has
             no consumer without a capturing outer loop. *)
@@ -5816,7 +5851,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
   in
+  (* Lane 86 r11 (review r9 B3): this loop pushes no arm sink, so
+     count it in [lane86_loop_depth] around the body lowering for
+     the take-time gap (see [lane86_gap_up]); the rest chain above
+     observes the pre-loop depth. *)
+  let saved_depth = !(ctx.lane86_loop_depth) in
+  ctx.lane86_loop_depth := saved_depth + 1;
   let body_term = transform_stmts body_ctx body in
+  ctx.lane86_loop_depth := saved_depth;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for
      the code after the loop (review r7 B3) — the join of the entry
      state and the body's end state for every name the body may
@@ -6155,7 +6197,14 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
   in
+  (* Lane 86 r11 (review r9 B3): this loop pushes no arm sink, so
+     count it in [lane86_loop_depth] around the body lowering for
+     the take-time gap (see [lane86_gap_up]); the rest chain above
+     observes the pre-loop depth. *)
+  let saved_depth = !(ctx.lane86_loop_depth) in
+  ctx.lane86_loop_depth := saved_depth + 1;
   let body_term = transform_stmts body_ctx body in
+  ctx.lane86_loop_depth := saved_depth;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.

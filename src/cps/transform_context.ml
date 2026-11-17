@@ -675,6 +675,15 @@ type context = {
       before its body is lowered (so a nested exit knows whether
       its tuple will be captured); saved and restored by each
       loop/paragraph sink push/pop. *)
+  lane86_loop_depth : int ref;
+  (** Lane 86 r11 (review r9 B3): number of inline-loop lowerings
+      enclosing the statement currently lowering. Incremented by
+      every loop lowering (UNTIL/VARYING via [lane86_push_sink],
+      TIMES around its body lowering); paragraphs do not count.
+      Saved and restored with the sink cells. Compared against the
+      sink count at take time: a strict excess means a loop on the
+      path pushed no arm sink (PERFORM TIMES), so the enclosing
+      splice cannot thread the take's flag scope outward. *)
 }
 
 (** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
@@ -692,7 +701,12 @@ type context = {
     nested two loops deep needs the depth-3 tuple repack chain the
     loop exits do not build, so a real split at [arm_nesting >= 2]
     is refused with a located diagnostic instead of faulting; a
-    take with one enclosing loop (or none) forwards as today. *)
+    take with one enclosing loop (or none) forwards as today.
+    [arm_gap_up] is the take-time excess of [lane86_loop_depth]
+    over the sink count (own sink included): the number of loops
+    above the take's loop that pushed no arm sink. A TEST AFTER
+    consumer above such a loop reads the arm flag out of scope,
+    so it refuses located (see the until-exit selection). *)
 and lane86_arm_record = {
   arm_flag : string;
   arm_ovf_end : (lane76_repr_key * lane76_value_repr) list;
@@ -700,6 +714,7 @@ and lane86_arm_record = {
   arm_stmt : statement node;
   arm_exports : string list;
   arm_nesting : int;
+  arm_gap_up : int;
 }
 
 (** Lane 86 r3 (review r2 F6): where a take records its arm split.
@@ -1031,6 +1046,7 @@ let empty_context =
     lane86_para_arms = ref [];
     lane86_arm_complex = ref false;
     lane86_outer_esc = ref None;
+    lane86_loop_depth = ref 0;
   }
 
 (** {2 LINKAGE ScriptContext pieces}
