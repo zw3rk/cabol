@@ -2542,7 +2542,7 @@ let check_cbl84_flow_scope ctx body =
          is a coverage gap, like the scope-binder rule. Shared by
          the no-binder arm below and the orphan-occurrence sweep
          (unperformed paragraphs). *)
-      let anywhere_fallback ~flow_ordered occ_seq name op =
+      let anywhere_fallback ~first_wins occ_seq name op =
         let decl_hit =
           match cbl77_data_named ctx.cbl77_decls name with
           | [ d ] when d.c77_spelling <> name ->
@@ -2551,20 +2551,22 @@ let check_cbl84_flow_scope ctx body =
               true
           | _ -> false
         in
-        (* Lane 69 r21 (q1-loop-then-stmt-move): in-flow occurrences
-           only see installs established before them (installation
-           sequence below the occurrence's own) — a later write in
-           another case elsewhere in the program is not yet a
-           declaration when this occurrence lowers, so the earlier
-           occurrence never refuses against it (first-writer-wins).
-           The orphan sweep passes [~flow_ordered:false]: an
-           unperformed paragraph never executes in flow, so every
-           program-wide install counts there. *)
+        (* Lane 69 r21 (q1-loop-then-stmt-move, y01): competing
+           introductions keep first-writer-wins — an in-flow write
+           sees only installs established before it (installation
+           sequence below the occurrence's own), so a later write in
+           another case is not yet a declaration when the earlier
+           write lowers. Reads (and the orphan sweep) consult every
+           program-wide binder: a read nothing reaching declares but
+           a case-variant binder anywhere denotes is a case-only
+           reference no matter which lowered first (R20-B1(a)). An
+           unperformed paragraph never executes in flow, so the
+           sweep counts every program-wide install. *)
         let wide =
           List.filter
             (fun (n, _, _, q) ->
               same_ident n name && n <> name
-              && ((not flow_ordered) || q < occ_seq))
+              && ((not first_wins) || q < occ_seq))
             installs
         in
         let live, plumbing =
@@ -2587,7 +2589,7 @@ let check_cbl84_flow_scope ctx body =
         | _ -> ());
         decl_hit || live <> []
       in
-      let consider ~is_write ~flow_ordered occ_seq name op scope =
+      let consider ~is_write ~first_wins occ_seq name op scope =
         (* Lane 69 r13: the innermost case-insensitive match wins
            (COBOL binding is case-insensitive — a nearer
            same-spelled-differing binder shadows an outer exact
@@ -2648,7 +2650,7 @@ let check_cbl84_flow_scope ctx body =
                   let map_fallback () =
                     match Utils.cbl84_map_binder_intro_seq name with
                     | Some (b, q, def)
-                      when b <> name && ((not flow_ordered) || q < occ_seq)
+                      when b <> name && ((not first_wins) || q < occ_seq)
                       ->
                         add_cand (occ_seq, q, name, op, b, def);
                         true
@@ -2677,10 +2679,10 @@ let check_cbl84_flow_scope ctx body =
                           true
                       | _ ->
                           if map_fallback () then true
-                          else anywhere_fallback ~flow_ordered occ_seq name op)
+                          else anywhere_fallback ~first_wins occ_seq name op)
                   | `Unknown ->
                       if map_fallback () then true
-                      else anywhere_fallback ~flow_ordered occ_seq name op))
+                      else anywhere_fallback ~first_wins occ_seq name op))
               | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
@@ -2837,7 +2839,7 @@ let check_cbl84_flow_scope ctx body =
                              use — [consider] itself never refuses an
                              exact spelling (rule 2). *)
                           ignore
-                            (consider ~is_write:false ~flow_ordered:true q
+                            (consider ~is_write:false ~first_wins:false q
                                name op scope)
                       | None -> (
                           match find_callarg q with
@@ -2954,7 +2956,7 @@ let check_cbl84_flow_scope ctx body =
                   with
                   | Some (name, op, _, _) ->
                       ignore
-                        (consider ~is_write:true ~flow_ordered:true wq name
+                        (consider ~is_write:true ~first_wins:true wq name
                            op scope)
                   | None ->
                       gap "write-emission"
@@ -3381,7 +3383,7 @@ let check_cbl84_flow_scope ctx body =
                          [consider] itself never refuses an exact
                          spelling (rule 2). *)
                       ignore
-                        (consider ~is_write:false ~flow_ordered:true
+                        (consider ~is_write:false ~first_wins:false
                            body_seq name body_op caller_scope))
               | None -> (
                   match find_write body_seq with
@@ -3390,7 +3392,7 @@ let check_cbl84_flow_scope ctx body =
                          check; only the captured caller scope below
                          decides. *)
                       ignore
-                        (consider ~is_write:true ~flow_ordered:true
+                        (consider ~is_write:true ~first_wins:true
                            body_seq name body_op caller_scope)
                   | None ->
                       gap "callarg-use" body_op
@@ -3408,20 +3410,20 @@ let check_cbl84_flow_scope ctx body =
       List.iter
         (fun (name, op, _, q) ->
           if not (Hashtbl.mem occ_scopes q) then
-            ignore (consider ~is_write:false ~flow_ordered:false q name op []))
+            ignore (consider ~is_write:false ~first_wins:false q name op []))
         uses;
       List.iter
         (fun (name, op, _, q) ->
           if not (Hashtbl.mem seen_writes q) then
             ignore
-              (consider ~is_write:true ~flow_ordered:false q name op []))
+              (consider ~is_write:true ~first_wins:false q name op []))
         writes;
       List.iter
         (fun (v, op, _, seq, _) ->
           if not (List.mem seq !evaluated_search) then
             match resolve_bare_decl ctx v with
             | R_unknown ->
-                ignore (anywhere_fallback ~flow_ordered:false seq v op)
+                ignore (anywhere_fallback ~first_wins:false seq v op)
             | _ -> ())
         searchrefs;
       (* Lane 69 r9, rules 1-4: every candidate above carries its
