@@ -252,7 +252,14 @@ begin
 end.|}
 
 let test_minting_purpose_not_spending_guard _ =
-  assert_cli_retired ~label:"minting accept older route" minting_accept_source;
+  (* Retirement disarmed: the older route admits the minting accept and
+     keeps the verdicts (rejects Spending, accepts Minting), matching
+     the locked twin. *)
+  let old_arts = arts_of ~label:"minting accept older route" minting_accept_source in
+  assert_fail ~label:"older minting accept rejects Spending context" old_arts
+    (spending_ctx ());
+  assert_unit ~label:"older minting accept accepts Minting context" old_arts
+    (minting_ctx ());
   let arts = arts_of ~label:"minting accept" locked_minting_accept_source in
   assert_fail ~label:"minting accept rejects Spending context" arts
     (spending_ctx ());
@@ -297,15 +304,30 @@ begin
 end.|}
 
 let test_two_validity_conjunction _ =
-  assert_cli_retired ~label:"two validity older route"
-    (two_validity_source ~d1:1000 ~d2:2000);
-  assert_cli_retired ~label:"one validity older route"
-    {|program OneValidity;
+  (* Retirement disarmed: the older route admits both conjunction
+     members and keeps the verdicts — both bounds load-bearing,
+     the single bound accepts the middle. *)
+  let old_arts =
+    arts_of ~label:"two validity older route"
+      (two_validity_source ~d1:1000 ~d2:2000)
+  in
+  assert_fail ~label:"older validity between bounds fails" old_arts
+    (spending_ctx ~validity_lower:1500 ());
+  assert_fail ~label:"older validity meets first only" old_arts
+    (spending_ctx ~validity_lower:1000 ());
+  assert_unit ~label:"older validity meets both" old_arts
+    (spending_ctx ~validity_lower:2000 ());
+  let old_single_arts =
+    arts_of ~label:"one validity older route"
+      {|program OneValidity;
 params Context
 begin
   require Context.Validity.StartsAtOrAfter(1000);
   accept
-end.|};
+end.|}
+  in
+  assert_unit ~label:"older single validity accepts 1500" old_single_arts
+    (spending_ctx ~validity_lower:1500 ());
   let src = locked_two_validity_source ~d1:1000 ~d2:2000 in
   let arts = arts_of ~label:"two validity" src in
   assert_fail ~label:"validity between bounds fails" arts
@@ -402,8 +424,18 @@ end.|}
     frozen_ben_hex frozen_carol_hex a1 n1 a2 n2
 
 let test_two_paid_conjunction _ =
-  assert_cli_retired ~label:"two paid older route"
-    (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10);
+  (* Retirement disarmed: the older route admits the paid conjunction
+     and keeps the verdicts — each party load-bearing. *)
+  let old_arts =
+    arts_of ~label:"two paid older route"
+      (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10)
+  in
+  assert_fail ~label:"older paid missing carol" old_arts
+    (spending_ctx ~outputs:[ (key_ben, 40) ] ());
+  assert_fail ~label:"older paid missing ben" old_arts
+    (spending_ctx ~outputs:[ (key_carol, 10) ] ());
+  assert_unit ~label:"older paid both" old_arts
+    (spending_ctx ~outputs:[ (key_ben, 40); (key_carol, 10) ] ());
   let src = locked_two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10 in
   let arts = arts_of ~label:"two paid" src in
   assert_fail ~label:"paid missing carol" arts
@@ -467,15 +499,28 @@ end.|}
 let test_two_message_conjunction _ =
   (* Distinct messages: honest conjunction cannot accept either alone.
      First-leg-only would wrongly accept m1 and ignore m2. *)
-  assert_cli_retired ~label:"two message older route"
-    (two_message_source ~m1:"alpha" ~m2:"beta");
-  assert_cli_retired ~label:"single message older route"
-    {|program OneMessage;
+  (* Retirement disarmed: the older route admits both message members
+     and keeps the verdicts — neither message alone accepts; the single
+     message accepts its own. *)
+  let old_arts =
+    arts_of ~label:"two message older route"
+      (two_message_source ~m1:"alpha" ~m2:"beta")
+  in
+  assert_fail ~label:"older message alpha alone must fail" old_arts
+    (spending_ctx ~redeemer_bytes:"alpha" ());
+  assert_fail ~label:"older message beta alone must fail" old_arts
+    (spending_ctx ~redeemer_bytes:"beta" ());
+  let old_single_arts =
+    arts_of ~label:"single message older route"
+      {|program OneMessage;
 params Context
 begin
   require Context.Redeemer.Message("hello");
   accept
-end.|};
+end.|}
+  in
+  assert_unit ~label:"older single message accepts hello" old_single_arts
+    (spending_ctx ~redeemer_bytes:"hello" ());
   let src = locked_two_message_source ~m1:"alpha" ~m2:"beta" in
   let arts = arts_of ~label:"two message" src in
   assert_fail ~label:"message alpha alone must fail" arts
@@ -508,8 +553,9 @@ let digest_a =
 let digest_b =
   "769dd0c7de94c9d1d3f1f9ee05c94761c8be536afec78e2bc85213574cf006e9"
 (* Two-sha256 conjunction twins below (lane 88 r10): the locked crash is
-   fixed; the older spellings still retire. [digest_secret] is the
-   sha256 of [preimage_secret] (the D-P prior-sha256 pair). *)
+   fixed; the older spellings admit on the live older route.
+   [digest_secret] is the sha256 of [preimage_secret] (the D-P
+   prior-sha256 pair). *)
 
 let two_sha256_source ~h1 ~h2 =
   Printf.sprintf
@@ -531,9 +577,8 @@ end.|}
    narrows SpendingScript, so the inner gate always passes). The
    battery below proves verdict-for-verdict agreement with the older
    route (default and -O1) plus the cost cap (ledger-context off <=
-   old; ON rises only the ruling-18 gate). The older spellings still
-   retire (retirement armed). *)
-module Sha_old = Cabol_pascard.Canonical_v2
+   old; ON rises only the ruling-18 gate). The older artifacts are
+   compiled on the product route now that the retirement is disarmed. *)
 module Sha_pol = Cabol_common.Check_policy
 module Sha_opt = Cabol_common.Optimization_level
 module Sha_costs = Cabol_pascard.Flagship_envelope
@@ -585,13 +630,17 @@ let sha_ledger_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> Sha_pol.merge ~cli ~source:[]
 
+(* Retirement disarmed: the older sha twin compiles on the live product
+   route (the teaching/canonical route it shared the lowerer with), so the
+   agreement battery below proves the verdicts of the artifacts the
+   product route actually ships. *)
 let compile_old_sha ~opt src =
   sha_artifact_of ~label:"older sha twin"
     (match opt with
-    | None -> Sha_old.compile_source ~filename:"sha-twin-old.pascard" src
+    | None -> Cabol_pascard.Pascard.compile_source src
     | Some level ->
-        Sha_old.compile_source_with ~requested_optimization:level
-          ~filename:"sha-twin-old.pascard" src)
+        Cabol_pascard.Pascard.compile_source_with
+          ~requested_optimization:level src)
 
 let compile_new_sha ~opt ~ledger src =
   let check_policy =
@@ -744,17 +793,22 @@ let run_two_sha256_agrees ~label ~opt =
   sha_assert_cost_le ~label:("sha-twin/" ^ label ^ "/accept") old_cost off_cost
 
 let test_two_sha256_conjunction _ =
-  assert_cli_retired ~label:"two sha256 older route"
-    (two_sha256_source ~h1:digest_a ~h2:digest_b);
-  assert_cli_retired ~label:"single sha256 older route"
-    (Printf.sprintf
-       {|program OneSha256;
+  (* Retirement disarmed: both older spellings admit on the product
+     route (the agreement battery below replays the verdicts on the
+     product-route artifacts at both opt levels). *)
+  ignore
+    (compile_old_sha ~opt:None
+       (two_sha256_source ~h1:digest_a ~h2:digest_b));
+  ignore
+    (compile_old_sha ~opt:None
+       (Printf.sprintf
+          {|program OneSha256;
 params Context
 begin
   require Context.Redeemer.Sha256("%s");
   accept
 end.|}
-       digest_a);
+          digest_a));
   run_two_sha256_agrees ~label:"default" ~opt:None
 
 let test_two_sha256_conjunction_o1 _ =
@@ -799,8 +853,20 @@ end.|}
     tx1 ix1 tx2 ix2
 
 let test_two_authority_conjunction _ =
-  assert_cli_retired ~label:"two authority older route"
-    (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1);
+  (* Retirement disarmed: the older route admits the authority
+     conjunction and keeps the verdicts — both present accepts,
+     a missing one (or a Spending context) rejects. *)
+  let old_arts =
+    arts_of ~label:"two authority older route"
+      (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1)
+  in
+  let policy = String.make 28 'p' in
+  assert_unit ~label:"older both authorities present" old_arts
+    (minting_ctx ~policy ~input_refs:[ (txid_a, 0); (txid_b, 1) ] ());
+  assert_fail ~label:"older missing second authority" old_arts
+    (minting_ctx ~policy ~input_refs:[ (txid_a, 0) ] ());
+  assert_fail ~label:"older authority program rejects Spending" old_arts
+    (spending_ctx ());
   let src =
     locked_two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1
   in
@@ -868,7 +934,21 @@ end.|}
     frozen_alice_hex frozen_ben_hex
 
 let test_mixed_legs_preserve_all _ =
-  assert_cli_retired ~label:"mixed legs older route" mixed_source;
+  (* Retirement disarmed: the older route admits the mixed conjunction
+     and keeps the verdicts — each leg load-bearing, all ok accepts. *)
+  let old_arts = arts_of ~label:"mixed legs older route" mixed_source in
+  assert_fail ~label:"older mixed missing signer" old_arts
+    (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
+       ~outputs:[ (key_ben, 40) ] ());
+  assert_fail ~label:"older mixed missing validity" old_arts
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:0
+       ~outputs:[ (key_ben, 40) ] ());
+  assert_fail ~label:"older mixed missing paid" old_arts
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
+       ~outputs:[ (key_ben, 1) ] ());
+  assert_unit ~label:"older mixed all ok" old_arts
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
+       ~outputs:[ (key_ben, 40) ] ());
   let arts = arts_of ~label:"mixed" locked_mixed_source in
   assert_fail ~label:"mixed missing signer" arts
     (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
@@ -926,7 +1006,38 @@ begin
 end.|}
 
 let test_datum_shortcut_keeps_both_legs _ =
-  assert_cli_retired ~label:"datum shortcut older route" datum_shortcut_source;
+  (* Retirement disarmed: the older route admits the datum shortcut and
+     keeps the verdicts — both legs load-bearing, Minting rejected. *)
+  let old_arts =
+    arts_of ~label:"datum shortcut older route" datum_shortcut_source
+  in
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "datum-short";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = key_ben;
+      }
+  in
+  let old_good =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
+  in
+  let old_bad_signer =
+    Fx.to_script_context_data ~signatories:[ key_alice ] ~validity_lower:1000
+      fx
+  in
+  let old_bad_time =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
+  in
+  assert_unit ~label:"older datum both legs ok" old_arts old_good;
+  assert_fail ~label:"older datum signer leg load-bearing" old_arts old_bad_signer;
+  assert_fail ~label:"older datum validity leg load-bearing" old_arts old_bad_time;
+  assert_fail ~label:"older datum shortcut rejects Minting context" old_arts
+    (minting_ctx ());
   let arts = arts_of ~label:"datum shortcut" locked_datum_shortcut_source in
   let fx =
     Fx.Spending
@@ -1333,8 +1444,37 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_plus_validity_datum _ =
-  assert_cli_retired ~label:"fixed signer + datum deadline older route"
-    fixed_signer_datum_deadline_source;
+  (* Retirement disarmed: the older route admits the fixed-signer
+     composition and keeps the verdicts. *)
+  let old_arts =
+    arts_of ~label:"fixed signer + datum deadline older route"
+      fixed_signer_datum_deadline_source
+  in
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "fixed-ddl";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = "c01_beneficiary_pkh";
+      }
+  in
+  let old_good =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
+  in
+  let old_bad_signer =
+    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+  in
+  let old_bad_time =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
+  in
+  assert_unit ~label:"older fixed+datum both legs ok" old_arts old_good;
+  assert_fail ~label:"older fixed signer leg load-bearing" old_arts old_bad_signer;
+  assert_fail ~label:"older datum deadline leg load-bearing" old_arts old_bad_time;
+  assert_fail ~label:"older fixed+datum rejects Minting" old_arts (minting_ctx ());
   let arts =
     arts_of ~label:"fixed signer + datum deadline"
       locked_fixed_signer_datum_deadline_source
@@ -1433,10 +1573,49 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_deadline_source_order_emitted _ =
-  assert_cli_retired ~label:"Signer then deadline older route"
-    fixed_signer_datum_deadline_source;
-  assert_cli_retired ~label:"deadline then Signer older route"
-    fixed_deadline_then_signer_source;
+  (* Retirement disarmed: the older route admits both orders and keeps
+     the verdicts on each — signer and deadline each load-bearing in
+     both orders. *)
+  let old_arts_signer_first =
+    arts_of ~label:"Signer then deadline older route"
+      fixed_signer_datum_deadline_source
+  in
+  let old_arts_deadline_first =
+    arts_of ~label:"deadline then Signer older route"
+      fixed_deadline_then_signer_source
+  in
+  let fx =
+    Fx.Spending
+      {
+        tx_id = "order-ddl";
+        out_index = 0;
+        redeemer_int = 0;
+        deadline_posix_ms = 1000;
+        lovelace_have = 100;
+        lovelace_need = 0;
+        datum_beneficiary = "c01_beneficiary_pkh";
+      }
+  in
+  let old_good =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
+  in
+  let old_bad_signer =
+    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
+  in
+  let old_bad_time =
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
+  in
+  assert_unit ~label:"older signer-first both ok" old_arts_signer_first old_good;
+  assert_fail ~label:"older signer-first signer load-bearing"
+    old_arts_signer_first old_bad_signer;
+  assert_fail ~label:"older signer-first deadline load-bearing"
+    old_arts_signer_first old_bad_time;
+  assert_unit ~label:"older deadline-first both ok" old_arts_deadline_first
+    old_good;
+  assert_fail ~label:"older deadline-first signer load-bearing"
+    old_arts_deadline_first old_bad_signer;
+  assert_fail ~label:"older deadline-first deadline load-bearing"
+    old_arts_deadline_first old_bad_time;
   let arts_signer_first =
     arts_of ~label:"Signer then Datum.deadline"
       locked_fixed_signer_datum_deadline_source
@@ -2161,8 +2340,27 @@ begin
 end.|}
 
 let test_datum_swapped_record_reads_declared_indices _ =
-  assert_cli_retired ~label:"datum swapped record older route"
-    datum_swapped_record_source;
+  (* Retirement disarmed: the older route admits the swapped record and
+     keeps the verdicts — indices resolve from the declared order. *)
+  let old_arts =
+    arts_of ~label:"datum swapped record older route"
+      datum_swapped_record_source
+  in
+  let fields deadline beneficiary =
+    [ U.I (Z.of_int deadline); U.B (Bytes.of_string beneficiary) ]
+  in
+  assert_unit ~label:"older swapped record accepts the intended datum shape"
+    old_arts
+    (datum_ctx_with_fields (fields 1000 key_ben) ~signatories:[ key_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"older swapped record rejects wrong beneficiary bytes"
+    old_arts
+    (datum_ctx_with_fields (fields 1000 key_alice) ~signatories:[ key_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"older swapped record rejects before the real deadline"
+    old_arts
+    (datum_ctx_with_fields (fields 2000 key_ben) ~signatories:[ key_ben ]
+       ~validity_lower:1000);
   let arts =
     arts_of ~label:"datum swapped record" locked_datum_swapped_record_source
   in
@@ -2207,8 +2405,30 @@ begin
 end.|}
 
 let test_datum_extra_field_reads_real_deadline _ =
-  assert_cli_retired ~label:"datum extra field older route"
-    datum_extra_field_source;
+  (* Retirement disarmed: the older route admits the extra-field record
+     and keeps the verdicts — the real deadline gates, never the extra
+     field. *)
+  let old_arts =
+    arts_of ~label:"datum extra field older route" datum_extra_field_source
+  in
+  let fields deadline extra beneficiary =
+    [
+      U.B (Bytes.of_string beneficiary);
+      U.I (Z.of_int extra);
+      U.I (Z.of_int deadline);
+    ]
+  in
+  assert_fail ~label:"older extra field never substitutes for the deadline"
+    old_arts
+    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
+       ~validity_lower:500);
+  assert_unit ~label:"older real deadline field gates acceptance" old_arts
+    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
+       ~validity_lower:1000);
+  assert_fail ~label:"older wrong signer still rejected with extra field"
+    old_arts
+    (datum_ctx_with_fields (fields 1000 500 key_alice) ~signatories:[ key_ben ]
+       ~validity_lower:1000);
   let arts =
     arts_of ~label:"datum extra field" locked_datum_extra_field_source
   in
@@ -2266,8 +2486,24 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_unlock_time_validity_admits _ =
-  assert_cli_retired ~label:"fixed signer + datum unlock_time older route"
-    fixed_signer_unlock_time_validity_source;
+  (* Retirement disarmed: the older route admits the unlock_time
+     composition and keeps the verdicts. *)
+  let old_arts =
+    arts_of ~label:"fixed signer + datum unlock_time older route"
+      fixed_signer_unlock_time_validity_source
+  in
+  assert_unit ~label:"older signer + bound met accepts" old_arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:1000);
+  assert_fail ~label:"older below bound rejects" old_arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:999);
+  assert_fail ~label:"older wrong key rejects" old_arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_alice ] ~validity_lower:1000);
   let arts =
     arts_of ~label:"fixed signer + datum unlock_time"
       locked_fixed_signer_unlock_time_validity_source
@@ -2310,8 +2546,24 @@ begin
 end.|}
 
 let test_datum_unlock_time_validity_admits _ =
-  assert_cli_retired ~label:"datum signer + datum unlock_time older route"
-    datum_unlock_time_validity_source;
+  (* Retirement disarmed: the older route admits the unlock_time
+     composition and keeps the verdicts. *)
+  let old_arts =
+    arts_of ~label:"datum signer + datum unlock_time older route"
+      datum_unlock_time_validity_source
+  in
+  assert_unit ~label:"older signer + bound met accepts" old_arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:1000);
+  assert_fail ~label:"older below bound rejects" old_arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:999);
+  assert_fail ~label:"older wrong key rejects" old_arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_alice ] ~validity_lower:1000);
   let arts =
     arts_of ~label:"datum signer + datum unlock_time"
       locked_datum_unlock_time_validity_source
@@ -2332,9 +2584,17 @@ let test_datum_unlock_time_validity_admits _ =
 let test_datum_shortcut_check_agrees_with_compile _ =
   (* pascard check and pascard compile must agree on the exact shortcut:
      both admit when the declared record resolves both fields. The locked
-     twin checks and compiles clean; the older spelling is pinned retired. *)
-  assert_cli_retired ~label:"swapped-order shortcut older route"
-    datum_swapped_record_source;
+     twin checks and compiles clean; the older spelling now checks and
+     compiles clean on the live older route too. *)
+  let old_diags = Cabol_pascard.Pascard.check_source datum_swapped_record_source in
+  assert_bool "check admits older swapped-order record (no errors)"
+    (not
+       (List.exists
+          (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+          old_diags));
+  let old_out = Cabol_pascard.Pascard.compile_source datum_swapped_record_source in
+  assert_bool "compile produces artifacts for older swapped-order record"
+    (match old_out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false);
   let diags =
     Cabol_pascard.Pascard.check_source locked_datum_swapped_record_source
   in
