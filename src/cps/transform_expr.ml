@@ -2528,6 +2528,80 @@ let check_cbl84_flow_scope ctx body =
           true)
         else false
       in
+      (* Lane 69 r19 (review r18 B1): per-visit liveness of tagged
+         leaves. A use leaf that is the direct right-hand side of a
+         [TLet] whose binder never occurs in the rest is dead code:
+         the O1 single-use substitution drops that [TLet] (the
+         right-hand side is a bare variable, so the substitution is
+         always capture-safe) along with the free leaf, and the
+         program compiles on main with the legacy value (a THRU
+         range confines the paragraph's write under a dead
+         sequence-marker binding, so the reader observes the
+         pre-existing binding — 0 for an undeclared name). A live
+         leaf (the binder is read) keeps the free variable and dies
+         unlocated on main. The walk threads the dead flag for the
+         direct-leaf visit only; the visit counts below let the
+         deferred call-site check apply the same rule per
+         occurrence (refuse when any visit is live). *)
+      let visit_total : (int, int) Hashtbl.t = Hashtbl.create 64 in
+      let visit_dead : (int, int) Hashtbl.t = Hashtbl.create 64 in
+      let note_visit seq dead =
+        let bump tbl =
+          Hashtbl.replace tbl seq
+            (1
+            +
+            match Hashtbl.find_opt tbl seq with
+            | Some n -> n
+            | None -> 0)
+        in
+        bump visit_total;
+        if dead then bump visit_dead
+      in
+      let seq_all_dead seq =
+        match Hashtbl.find_opt visit_total seq with
+        | None | Some 0 -> false
+        | Some total ->
+            total
+            = (match Hashtbl.find_opt visit_dead seq with
+              | Some n -> n
+              | None -> 0)
+      in
+      (* Textual [TVar x] occurrence (binders ignored — a shadowing
+         binder still counts as occurring, keeping today's refusal:
+         the rule only ever skips where the name is textually
+         absent, so the O1 substitution it mirrors is a no-op on the
+         rest and always capture-safe). *)
+      let rec tvar_occurs x term =
+        match term with
+        | TLocated (_, t) -> tvar_occurs x t
+        | TVar y -> y = x
+        | TValue _ | TError _ -> false
+        | TLet (_, e, r) -> tvar_occurs x e || tvar_occurs x r
+        | TLetCont (_, _, c, r) -> tvar_occurs x c || tvar_occurs x r
+        | TApp (f, args) ->
+            tvar_occurs x f || List.exists (tvar_occurs x) args
+        | TContApp (_, args) -> List.exists (tvar_occurs x) args
+        | TPrimApp (_, args, _) -> List.exists (tvar_occurs x) args
+        | TIf (c, t, e) ->
+            tvar_occurs x c || tvar_occurs x t || tvar_occurs x e
+        | TSelect (e, _) -> tvar_occurs x e
+        | THalt t -> tvar_occurs x t
+      in
+      let strip_loc term =
+        let rec go t =
+          match t with TLocated (_, t') -> go t' | _ -> t
+        in
+        go term
+      in
+      (* A pure undeclared read: no declaration spells the name in
+         any letter case. Reads through the r18 (a) case-only-WS
+         exemption still refuse (user decision 2026-11-11), even in
+         a dead write. *)
+      let is_pure_unknown name =
+        match resolve_bare_decl ctx name with
+        | R_unknown -> true
+        | _ -> false
+      in
       let consider ~is_write occ_seq name op scope =
         (* Lane 69 r13: the innermost case-insensitive match wins
            (COBOL binding is case-insensitive — a nearer
@@ -2671,7 +2745,7 @@ let check_cbl84_flow_scope ctx body =
          evaluates every scope identically. Diagnostic-only. *)
       let push_loop_exits = Utils.cbl84_push_installs in
       let tail_loop_exits = Utils.cbl84_tail_loop_exits in
-      let rec walk scope cur term =
+      let rec walk ?(dead = false) scope cur term =
         (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
            records tagged on this node, with the incoming scope —
            selection by lowered occurrence identity, never by
@@ -2680,7 +2754,12 @@ let check_cbl84_flow_scope ctx body =
         (match term with
         | TLocated (loc, t) ->
             visited_spans := loc :: !visited_spans;
-            walk scope (Some loc) t
+            (* Lane 69 r19: forward the dead-write flag through
+               location wrappers (a use leaf is usually
+               [TLocated] of the tagged [TVar]); every other arm
+               resets it by passing no flag, so only the direct
+               right-hand-side leaf itself ever observes it. *)
+            walk ~dead scope (Some loc) t
         | TValue _ | TError _ -> ()
         | (TVar x as node) -> (
             match Utils.cbl84_occ_tagged node with
@@ -2714,6 +2793,7 @@ let check_cbl84_flow_scope ctx body =
                   (fun q ->
                     if is_search_seq q then ()
                     else (
+                      note_visit q dead;
                       (match Hashtbl.find_opt occ_scopes q with
                       | None -> Hashtbl.replace occ_scopes q [ scope ]
                       | Some scopes ->
@@ -2721,7 +2801,17 @@ let check_cbl84_flow_scope ctx body =
                             (scopes @ [ scope ]));
                       match find_use q with
                       | Some (name, op, _, _) ->
-                          ignore (consider ~is_write:false q name op scope)
+                          (* Lane 69 r19 (review r18 B1): a
+                             dead-write pure-undeclared read compiles
+                             on main (the O1 substitution drops the
+                             dead [TLet] along with the free leaf),
+                             so it never becomes a candidate. Reads
+                             through the r18 (a) case-only-WS
+                             exemption keep refusing. *)
+                          if dead && is_pure_unknown name then ()
+                          else
+                            ignore
+                              (consider ~is_write:false q name op scope)
                       | None -> (
                           match find_callarg q with
                           | Some
@@ -2805,7 +2895,29 @@ let check_cbl84_flow_scope ctx body =
                   | _ -> scope)
               | _ -> scope
             in
-            walk value_scope cur e;
+            (* Lane 69 r19 (review r18 B1): when the value is a bare
+               tagged use leaf and the binder never occurs in the
+               rest, the write is dead — the O1 single-use
+               substitution drops it along with the free leaf, so
+               main compiles. The direct leaf visit below then skips
+               the out-of-flow candidate (pure-undeclared names
+               only). *)
+            let dead_here =
+              match strip_loc e with
+              | TVar _ as leaf -> (
+                  match Utils.cbl84_occ_tagged leaf with
+                  | [] -> false
+                  | qs ->
+                      List.exists
+                        (fun q ->
+                          match find_use q with
+                          | Some _ -> true
+                          | None -> false)
+                        qs
+                      && not (tvar_occurs x rest))
+              | _ -> false
+            in
+            walk ~dead:dead_here value_scope cur e;
             let inst =
               match
                 List.find_opt
@@ -3240,10 +3352,18 @@ let check_cbl84_flow_scope ctx body =
                             | _ -> ())
                       in
                       (* The captured caller scope: a body-free occurrence
-                         reads the caller's value at the call. *)
-                      ignore
-                        (consider ~is_write:false body_seq name body_op
-                           caller_scope))
+                         reads the caller's value at the call.
+                         Lane 69 r19 (review r18 B1): a
+                         pure-undeclared occurrence dead in every
+                         visit compiles on main, so it never becomes
+                         a candidate (refuse when any visit is
+                         live). *)
+                      if seq_all_dead body_seq && is_pure_unknown name
+                      then ()
+                      else
+                        ignore
+                          (consider ~is_write:false body_seq name body_op
+                             caller_scope))
               | None -> (
                   match find_write body_seq with
                   | Some _ ->
