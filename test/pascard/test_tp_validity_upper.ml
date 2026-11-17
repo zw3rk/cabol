@@ -1288,6 +1288,207 @@ end.|}
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
+(* ------------------------------------------------------------------ *)
+(* 15c. Twin 15 (lane 88 r10): narrowing parity (survey row 13). The *)
+(* older menhir `with...as...do` + let-bound predicates + `if not ... *)
+(* then reject` shape has a flattened locked twin: spending/datum     *)
+(* casts, an inlined `if not ... then reject`, and plain requires     *)
+(* (locked `:=` is cast-only, so the let-bound predicate inlines;     *)
+(* the dead `unused` let has no twin and no verdict effect).          *)
+(* ------------------------------------------------------------------ *)
+
+let narrow_key = String.make 28 'n'
+let narrow_other = String.make 28 'z'
+
+(** Replace TxInfo field 8 (signatories) with [B] keys. *)
+let set_signatories keys ctx =
+  let sigs =
+    U.DataList (List.map (fun k -> U.B (Bytes.of_string k)) keys)
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi (fun i field -> if i = 8 then sigs else field) fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "tp15c: TxInfo not Constr")
+  | _ -> assert_failure "tp15c: ScriptContext not Constr"
+
+(** Replace the spending datum's field 0 (beneficiary bytes). *)
+let set_datum_beneficiary key ctx =
+  let swap_datum (maybe_datum : U.data) : U.data =
+    match maybe_datum with
+    | U.Constr (just_tag, [ datum ]) -> (
+        match datum with
+        | U.Constr (d_tag, fields) when List.length fields >= 2 ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i = 0 then U.B (Bytes.of_string key) else field)
+                fields
+            in
+            U.Constr (just_tag, [ U.Constr (d_tag, fields) ])
+        | _ -> assert_failure "tp15c: datum not Constr with 2+ fields")
+    | _ -> assert_failure "tp15c: Maybe datum not Just"
+  in
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; redeemer; script_info ]) -> (
+      match script_info with
+      | U.Constr (si_tag, [ ref; maybe_datum ]) ->
+          U.Constr
+            ( sc_tag,
+              [
+                txinfo;
+                redeemer;
+                U.Constr (si_tag, [ ref; swap_datum maybe_datum ]);
+              ] )
+      | _ -> assert_failure "tp15c: ScriptInfo not Spending")
+  | _ -> assert_failure "tp15c: ScriptContext not 3-field Constr"
+
+let twin15_old_narrow =
+  {|program NarrowOccurrences;
+plutus v3
+type VestingDatum record beneficiary:PubKeyHash deadline:Integer
+params ctx: ScriptContext
+begin
+  with ctx.script as Spending do
+    with datum as VestingDatum do
+    begin
+      let unused := ctx.tx.SignedBy(beneficiary);
+      let chosen := ctx.tx.SignedBy(beneficiary);
+      if not chosen then reject;
+      require ctx.tx.Validity.StartsAtOrAfter(deadline);
+      accept
+    end;
+end.|}
+
+let twin15_new_narrow =
+  {|program NarrowTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: VestingDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as VestingDatum;
+  if not SignedBy(ctx.TxInfo, R.beneficiary) then reject;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, R.deadline));
+  accept
+end.|}
+
+(** The survey menhir shell (`with...as...do`) is not a canonical-v2
+    shell: the older program compiles through the singular product
+    route (the same entry the CLI binds), like the survey artifacts. *)
+let twin15c_compile_old ~opt src =
+  match opt with
+  | None -> Twin11_Pc.compile_source src
+  | Some level ->
+      Twin11_Pc.compile_source_with ~requested_optimization:level src
+
+let test_twin15_narrow _ =
+  let run_narrow ~label ~opt =
+    let old_arts =
+      twin11_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin15c_compile_old ~opt src)
+        twin15_old_narrow
+    in
+    let off_arts =
+      twin11_arts ~label:"off" ~opt ~ledger:false twin11_compile_new
+        twin15_new_narrow
+    in
+    let on_arts =
+      twin11_arts ~label:"on" ~opt ~ledger:true twin11_compile_new
+        twin15_new_narrow
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    (* The c01 datum carries deadline 1000; the accept context sets a
+       closed lower of 1000, the beneficiary key, and its signature. *)
+    let accept_ctx =
+      set_signatories [ narrow_key ]
+        (set_datum_beneficiary narrow_key
+           (ctx_with_lower 1000 (Finite (5000, true))))
+    in
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ("narrow-accept", `Accept, accept_ctx);
+        ( "unsigned-reject",
+          `Reject,
+          set_signatories []
+            (set_datum_beneficiary narrow_key
+               (ctx_with_lower 1000 (Finite (5000, true)))) );
+        ( "wrong-signer-reject",
+          `Reject,
+          set_signatories [ narrow_other ]
+            (set_datum_beneficiary narrow_key
+               (ctx_with_lower 1000 (Finite (5000, true)))) );
+        ( "datum-mismatch-reject",
+          `Reject,
+          set_signatories [ narrow_key ]
+            (set_datum_beneficiary narrow_other
+               (ctx_with_lower 1000 (Finite (5000, true)))) );
+        ( "early-validity-reject",
+          `Reject,
+          set_signatories [ narrow_key ]
+            (set_datum_beneficiary narrow_key
+               (ctx_with_lower 0 (Finite (5000, true)))) );
+      ];
+    (* Cost cap on the accept path. *)
+    let cost_of ~what arts =
+      match
+        Twin11_Env.cost_with_data
+          ~data:
+            (Printf.sprintf "(con data (%s))"
+               (twin11_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin11_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin11_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin15c-narrow %s accept: old=%s off=%s\n%!" label
+      (show old_cost) (show off_cost);
+    assert_bool
+      (Printf.sprintf "twin15c-narrow %s: twin CPU %d <= old CPU %d" label
+         (fst off_cost) (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin15c-narrow %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_narrow ~label:"default" ~opt:None;
+  run_narrow ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
 let suite =
   "TP validity upper fences"
   >::: [
@@ -1321,6 +1522,7 @@ let suite =
          >:: test_twin15_tag_o1;
          "twin 15 redeemer tag operand laws"
          >:: test_twin15_tag_laws;
+         "twin 15 narrowing parity locked twin" >:: test_twin15_narrow;
          "composite fences lower in order" >:: test_composite;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
