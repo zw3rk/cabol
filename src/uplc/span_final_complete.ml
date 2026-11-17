@@ -27,22 +27,29 @@ let rec string_of_builtin_type = function
         (string_of_builtin_type ty1)
         (string_of_builtin_type ty2)
 
-(** Serialize Plutus Data to UPLC text format *)
+(** Serialize Plutus Data to UPLC text format.
+
+    Lane 91 r9b (R2-B2): the constructor names are uppercase. The pinned
+    evaluator's text parser accepts only [Constr]/[Map]/[List]/[I]/[B]
+    and rejects the lowercase spellings with a parse error, so any
+    artifact carrying a Data constant (every applied [--params]
+    instance) was unloadable as text. Same length as before, so source
+    map positions are unchanged. *)
 let rec string_of_data = function
   | Constr (tag, fields) ->
-      Printf.sprintf "(constr %s [%s])" (Z.to_string tag)
+      Printf.sprintf "(Constr %s [%s])" (Z.to_string tag)
         (String.concat ", " (List.map string_of_data fields))
   | Map pairs ->
-      Printf.sprintf "(map [%s])"
+      Printf.sprintf "(Map [%s])"
         (String.concat ", "
            (List.map (fun (k, v) ->
               Printf.sprintf "(%s, %s)" (string_of_data k) (string_of_data v))
               pairs))
   | DataList ds ->
-      Printf.sprintf "(list [%s])"
+      Printf.sprintf "(List [%s])"
         (String.concat ", " (List.map string_of_data ds))
-  | I n -> Printf.sprintf "(i %s)" (Z.to_string n)
-  | B bytes -> Printf.sprintf "(b #%s)" (hex_of_bytes bytes)
+  | I n -> Printf.sprintf "(I %s)" (Z.to_string n)
+  | B bytes -> Printf.sprintf "(B #%s)" (hex_of_bytes bytes)
 
 (** Serialize a UPLC constant to text format *)
 let rec string_of_constant = function

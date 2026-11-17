@@ -663,6 +663,13 @@ let compile_once ?requested_optimization (config : Backend_config.t)
               | Some locs -> List.map fst locs.loc_map
               | None -> []
             in
+            (* Lane 91 r9b (R2-B2): nesting-depth guard. Sub-O2 levels
+               run no depth compression, so a long goal chain can come
+               out deeper than the pinned evaluator loads (its O2/O3
+               twin compresses below the limit). Terms at or under the
+               limit return physically unchanged, so every encodable
+               program in every language keeps byte-identical output;
+               only over-limit terms climb the rescue ladder. *)
             let optimized_term =
               Phase_timings.with_phase Phase_timings.Uplc_optimize
                 (fun () ->
@@ -670,8 +677,9 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                   Fun.protect
                     ~finally:Cabol_uplc.Optimize.clear_span_keeper_decls
                     (fun () ->
-                      Cabol_uplc.Optimize.optimize_at_level optimization
-                        uplc_prog.term))
+                      Cabol_uplc.Optimize.ensure_encodable_depth
+                        (Cabol_uplc.Optimize.optimize_at_level optimization
+                           uplc_prog.term)))
             in
             note_uplc_stage "post-uplc-opt" optimization optimized_term;
             let uplc_prog =

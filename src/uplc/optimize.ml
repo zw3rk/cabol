@@ -5852,6 +5852,54 @@ let optimize_o3_term ~factor term =
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
 
+(** Nesting-depth guard (lane 91 r9b, R2-B2): the pinned evaluator
+    refuses terms nested past 1024 AST levels. The count covers the
+    program wrapper plus every term node including leaves, and
+    [TLocated] is transparent (omitted from serialization) — calibrated
+    against pluc (1022 nested lambdas around a constant parse, 1023 do
+    not; the same boundary holds for applications).
+
+    Sub-O2 levels run no depth compression (O1 is identity plus dead
+    bindings only), so a long goal chain — a deployed CardaLog clause
+    spine, the FC05 fold spine — can exceed the limit while its O2/O3
+    twin compresses below it. The guard is level-agnostic: a term at or
+    under the limit returns physically unchanged (zero byte impact on
+    every encodable program in every language); a term over the limit
+    climbs a semantics-preserving ladder (beta plus dead bindings, then
+    constant folding, then the full O3 UPLC shaping) until it fits.
+    Spans ride the rewritten nodes exactly as in the named passes, and
+    the backend emits source maps after this step, so maps stay
+    consistent. *)
+let max_encodable_program_depth = 1024
+
+let rec term_nesting_depth = function
+  | TLocated (_, t) -> term_nesting_depth t
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+  | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
+  | Apply (f, x) -> 1 + max (term_nesting_depth f) (term_nesting_depth x)
+  | Case (scrutinee, branches) ->
+      1
+      + List.fold_left
+          (fun m b -> max m (term_nesting_depth b))
+          (term_nesting_depth scrutinee)
+          branches
+
+let program_nesting_depth term = 1 + term_nesting_depth term
+
+let depth_fits term =
+  program_nesting_depth term <= max_encodable_program_depth
+
+let ensure_encodable_depth term =
+  if depth_fits term then term
+  else
+    let rung1 = term |> beta_reduce |> eliminate_dead_bindings_fixpoint in
+    if depth_fits rung1 then rung1
+    else
+      let rung2 =
+        rung1 |> constant_fold |> eliminate_dead_bindings_fixpoint
+      in
+      if depth_fits rung2 then rung2 else optimize_o3_term ~factor:true rung2
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with
