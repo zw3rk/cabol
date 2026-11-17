@@ -8004,35 +8004,29 @@ let test_pc_id06_canonical_diagnostics _ =
       ("menhir", Pascard_legacy_regression.Parse.menhir_of_string);
       ("of_string", Pascard_legacy_regression.Parse.of_string);
     ];
-  (* FAM-1 retirement (lane 88 r9): the menhir-shaped duplicate-type
-     source retires at [check_source] with located 1:1
-     [PASC-SURFACE-RETIRED] naming the menhir surface — the old Typing
-     [PASC-E2502] at 5:6-12 never runs. *)
+  (* Retirement disarmed (lane 88 r10): the menhir-shaped duplicate-type
+     source is refused at [check_source] with the owned Typing
+     [PASC-E2502] located at 5:6 (BL-1 item 4: the locked surface
+     silently accepts with first-wins, so the older refusal stays
+     pinned here until the locked twin lands). *)
   let diags = Pascard.check_source ~filename:dup_file duplicate_type_source in
-  assert_equal ~msg:"duplicate type name: no E2502" ~printer:string_of_int 0
-    (List.length
-       (List.filter
-          (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
-          diags));
   let hits =
     List.filter
-      (fun (d : Diagnostic.t) -> String.equal d.code "PASC-SURFACE-RETIRED")
+      (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
       diags
   in
-  assert_equal ~msg:"duplicate type name: one PASC-SURFACE-RETIRED"
+  assert_equal ~msg:"duplicate type name: one PASC-E2502"
     ~printer:string_of_int 1 (List.length hits);
   let (d : Diagnostic.t) = List.hd hits in
-  assert_bool "duplicate type name: names the menhir surface"
-    (contains_substr d.message "menhir script-record surface is retired");
   (match d.primary with
   | None -> assert_failure "duplicate type name: missing primary"
   | Some loc ->
       assert_equal ~msg:"duplicate type name: filename" ~printer:(fun s -> s)
         dup_file loc.filename;
-      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 1
+      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 5
         loc.line_start;
       assert_equal ~msg:"duplicate type name: col_start" ~printer:string_of_int
-        1 loc.col_start)
+        6 loc.col_start)
 
 let test_pc_id06_mixed_enum_owner_is_located _ =
   let source =
