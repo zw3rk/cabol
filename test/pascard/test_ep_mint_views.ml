@@ -100,6 +100,9 @@ let compile_cli ~label ~opt src =
   Fun.protect
     ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
     (fun () ->
+      (* The temp file pre-exists empty: remove it first so a failed
+         compile cannot masquerade as an empty artifact. *)
+      (try Sys.remove uplc_path with Sys_error _ -> ());
       let cmd =
         Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
           (if opt = "" then "" else "-O " ^ opt)
@@ -142,37 +145,6 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must refuse") (status <> 0);
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
-
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the locked form, and produce no artifact. *)
-let assert_cli_retired ~label ~opt src =
-  let src_path = Filename.temp_file "ep_mint_ret" ".pascard" in
-  write_file src_path src;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "ep_mint_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "ep_mint_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
-             (if opt = "" then "" else "-O " ^ opt)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log = read_file out_path in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains log ":1:1:"))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for mint cells"
@@ -471,13 +443,14 @@ let test_mint_accepts_battery _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_mint_twin_agrees _ =
-  (* FAM-1 retirement (lane 88 r9): the older-route FC04 port no longer
-     compiles — it fails with located 1:1 PASC-SURFACE-RETIRED and no
-     artifact at default and -O1. The locked side keeps the whole
-     battery against the expected table below; cross-route agreement
-     was proven pre-retirement. *)
-  assert_cli_retired ~label:"twin/default retired" ~opt:"" twin_mint_src;
-  assert_cli_retired ~label:"twin/-O1 retired" ~opt:"1" twin_mint_src;
+  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the older-route FC04
+     port compiles again. Cross-route agreement: the older artifact
+     runs the whole battery against the expected table at default
+     and -O1, alongside the locked twin. *)
+  let old_default = compile_cli ~label:"older/default" ~opt:"" twin_mint_src in
+  run_battery ~label:"older/default" old_default;
+  let old_o1 = compile_cli ~label:"older/-O1" ~opt:"1" twin_mint_src in
+  run_battery ~label:"older/-O1" old_o1;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
   run_battery ~label:"locked/default" locked_default;
@@ -502,19 +475,18 @@ let test_mint_malformed_and_purpose _ =
     (evaluate "purpose/locked" locked spending)
 
 let test_mint_spending_gate _ =
-  (* Mint legs under a locked SpendingScript cast compile but reject
-     at runtime (fail closed); the older route's same shape is retired
-     (located 1:1 PASC-SURFACE-RETIRED, no artifact). The loosening was
-     one-directional: no program the older route accepted changes
-     verdict. *)
-  let locked = compile_cli ~label:"locked-spending/default" ~opt:"" locked_spending_src in
-  let spending =
-    arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
-  in
-  assert_verdict "spending-gate/locked" Reject
-    (evaluate "spending-gate/locked" locked spending);
-  assert_cli_retired ~label:"spending+mint retired on the old route"
-    ~opt:"" old_spending_mint_src
+  (* ADDENDUM 6(3): purpose-bound legs without the matching cast are a
+     located compile-time error naming the needed cast (opt-independent:
+     fires before optimization). The locked SpendingScript shape
+     (AuthoritySpent + MintsExactlyOne under a Spending cast) is
+     PASC-EP-E008; the older route keeps its own purpose-mismatch
+     refusal (PASC-E2330). The old runtime leg-false-under-wrong-purpose
+     path is gone on both routes: no program the older route accepted
+     changes verdict. *)
+  assert_cli_refuses ~label:"spending+mint locked" ~code:"PASC-EP-E008"
+    locked_spending_src;
+  assert_cli_refuses ~label:"spending+mint older" ~code:"PASC-E2330"
+    old_spending_mint_src
 
 let test_mint_or_terminal _ =
   (* An or-left mint leg runs the right branch on mismatch (B1): a
@@ -772,11 +744,10 @@ let test_mint_arity _ =
        (Printf.sprintf "AuthoritySpent(ben, '%s', 0)" txid_hex))
 
 let test_mint_exemplar _ =
-  (* FAM-1 retirement (lane 88 r9): the verbatim original (older route)
-     no longer compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     The enrolled FC04 port rewrite (locked) keeps the battery against
-     the expected table; cross-route agreement was proven
-     pre-retirement. *)
+  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the verbatim original
+     (older route) compiles again. The enrolled FC04 port rewrite
+     (locked) keeps the battery against the expected table, and the
+     verbatim original runs the same battery: cross-route agreement. *)
   assert_bool "enrolled FC04 port rewrite exists"
     (Sys.file_exists fc04_port_path);
   let src = read_file fc04_port_path in
@@ -785,15 +756,19 @@ let test_mint_exemplar _ =
     && contains src ("AuthoritySpent(ctx.TxInfo, '" ^ txid_hex ^ "', 0)"));
   let uplc = compile_cli ~label:"fc04/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc04/-O1" ~opt:"1" src in
-  assert_cli_retired ~label:"verbatim original retired" ~opt:"" twin_mint_src;
-  assert_cli_retired ~label:"verbatim original retired at -O1" ~opt:"1" twin_mint_src;
+  let old = compile_cli ~label:"verbatim-original/default" ~opt:"" twin_mint_src in
+  let old_o1 = compile_cli ~label:"verbatim-original/-O1" ~opt:"1" twin_mint_src in
   List.iter
     (fun (name, entries, refs, want) ->
       let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
       assert_verdict ("exemplar/default/" ^ name) want
         (evaluate ("exemplar/default/" ^ name) uplc arg);
       assert_verdict ("exemplar/-O1/" ^ name) want
-        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg);
+      assert_verdict ("original/default/" ^ name) want
+        (evaluate ("original/default/" ^ name) old arg);
+      assert_verdict ("original/-O1/" ^ name) want
+        (evaluate ("original/-O1/" ^ name) old_o1 arg))
     battery
 
 let () =
