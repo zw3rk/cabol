@@ -2974,9 +2974,11 @@ let lane86_push_sink ctx =
       !(ctx.lane86_arm_sinks),
       !(ctx.lane86_arm_complex),
       !(ctx.lane86_outer_esc),
+      !(ctx.lane86_take_below),
       !(ctx.lane86_loop_depth) )
   in
   ctx.lane86_arm_complex := false;
+  ctx.lane86_take_below := 0;
   ctx.lane86_loop_depth := !(ctx.lane86_loop_depth) + 1;
   let records = ref [] in
   ctx.lane86_arm_sinks := LoopSink records :: !(ctx.lane86_arm_sinks);
@@ -2988,7 +2990,7 @@ let lane86_push_sink ctx =
     re-export). *)
 let lane86_pop_sink ctx (saved, records) =
   let saved_flag, saved_single, saved_sinks, saved_complex, saved_esc,
-      saved_depth =
+      saved_below, saved_depth =
     saved
   in
   ctx.lane86_loop_flag := saved_flag;
@@ -2996,6 +2998,7 @@ let lane86_pop_sink ctx (saved, records) =
   ctx.lane86_arm_sinks := saved_sinks;
   ctx.lane86_arm_complex := saved_complex;
   ctx.lane86_outer_esc := saved_esc;
+  ctx.lane86_take_below := max saved_below !(ctx.lane86_take_below);
   ctx.lane86_loop_depth := saved_depth;
   !records
 
@@ -5258,9 +5261,18 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      a nested exit consults the capturer that was in force when this
      loop was entered, not this loop's own [esc_opt]. *)
   let lane86_enclosing_esc = !(ctx.lane86_outer_esc) in
+  (* Lane 86 r11 (review r9 B3): scope the single-statement mark to
+     this loop's own body. Leaving an enclosing loop's mark in place
+     makes a take last in a multi-statement body stand its stash down
+     (the sequencing stand-down mistakes it for a single-statement
+     take): nothing records, the enclosing custom loop exit then has
+     no re-export to consume and silently keeps stale accumulators
+     (triple-nest take-last shapes accept with wrong values). With
+     the mark scoped, such a take stashes, assembles and records, and
+     the depth-3 re-export guard refuses located instead. *)
   (match body with
    | [ _ ] -> ctx.lane86_loop_single := true
-   | _ -> ());
+   | _ -> ctx.lane86_loop_single := false);
   (* Lane 86 r3 (review r2 F6): a single nested TEST AFTER loop or a
      single paragraph PERFORM lowers customly so the flag value
      escapes to the exit (bound to [esc]); everything else lowers
@@ -5378,11 +5390,39 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      the name the take's flag scopes bind. *)
   let body_flag = !(ctx.lane86_loop_flag) in
   let complex_here = !(ctx.lane86_arm_complex) in
+  (* Lane 86 r11 (review r9 B3): read the deepest take below before
+     the pop accumulates it upward (see [lane86_take_below]). *)
+  let take_below_here = !(ctx.lane86_take_below) in
   let all_records =
     List.map
       (lane86_refine_record_with_entry lane76_entry)
       (lane86_pop_sink ctx sink_saved)
   in
+  (* Lane 86 r11 (review r9 B3, t2_u1): a custom single-nested-loop
+     splice threads only its accumulators through the nested exit —
+     the nested loop's take-split tuple is computed and dropped, so
+     the post-loop rest reads stale accumulators (a silent wrong
+     value where BASE faults). No flagged record means no loop
+     selected the split (a flagged record arrives exactly when the
+     nested exit selected it, and the existing nesting/gap refusals
+     then apply). Refuse located when a take lowered three-deep (or
+     deeper) below such a splice with nothing selected. Double-nest
+     custom splices (take at depth 2) keep the historical
+     splice-through; TEST BEFORE, transfer, and paragraph bodies are
+     untouched. *)
+  (if
+     test_after && cps_rest = None && own_exits = [] && own_cycles = []
+     && custom_shape = Some CustomLoop
+     && (not
+           (List.exists
+              (fun r -> r.arm_flag <> "")
+              all_records))
+     && take_below_here >= 3
+   then
+     Error.raise_located !Utils.current_stmt_loc
+       "error: [CBL-86] cannot lower a SIZE ERROR take nested inside \
+        two loops under a single-nested-loop exit (three-deep \
+        propagation of overflow/fit states is not yet implemented)");
   let recs =
     match custom_shape with
     | Some CustomLoop -> all_records

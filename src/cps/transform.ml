@@ -2537,7 +2537,15 @@ let lane86_flag_wrap ctx is_ovf prefix =
      shape. *)
   if not (!(ctx.lane86_loop_single) || !(ctx.lane86_arm_sinks) <> [])
   then prefix
-  else
+  else (
+    (* Lane 86 r11 (review r9 B3): mark the deepest take lowering in
+       this loop-body lowering (see [lane86_take_below]): [flag_wrap]
+       fires on every split-producing take lowering, so a custom
+       splice above a deep unselected take can refuse instead of
+       silently threading stale accumulators. *)
+    if !(ctx.lane86_arm_sinks) <> [] then
+      ctx.lane86_take_below :=
+        max !(ctx.lane86_take_below) !(ctx.lane86_loop_depth);
     let flag =
       match !(ctx.lane86_loop_flag) with
       | Some flag -> flag
@@ -2546,7 +2554,7 @@ let lane86_flag_wrap ctx is_ovf prefix =
           ctx.lane86_loop_flag := Some flag;
           flag
     in
-    TLet (flag, mk_value (VBool is_ovf), prefix)
+    TLet (flag, mk_value (VBool is_ovf), prefix))
 
 (** Lane 86: [TIf] selecting [on_body] on overflow of [TVar result_var]
     against [bound], else [fit_body]. The decision variable carries the

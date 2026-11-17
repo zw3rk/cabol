@@ -2558,6 +2558,43 @@ let f6_r11_b3_triple_until_middle _ =
     [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
       (Opt.O0, None) ]
 
+(** Lane 86 r11 (review r9 B3, t2_u1): the take sits last in a
+    two-statement TEST AFTER body two loops deep under a custom
+    single-nested-loop middle splice. The middle threads only its
+    accumulators through the nested exit and drops the take's split
+    tuple, so the post-loop rest would read stale accumulators (a
+    silent wrong value where BASE faults). Every route refuses
+    located [CBL-86]. *)
+let f6_r11_b3_triple_splice_middle _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9 VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM UNTIL I = 1\n\
+       \           ADD 1 TO I\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           ADD 1 TO S\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R.\n"
+  in
+  List.iter
+    (fun (level, budget) ->
+      expect_transform_error_at ~label:"f6-r11-b3-triple-splice-middle"
+        ~source ~level ~budget ~needle:"[CBL-86]")
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
+      (Opt.O0, None) ]
+
 (** Lane 86 r11 (review r9 N1): checked arithmetic into a P-scaled
     array element scales like the scalar case. *)
 let f6_r11_n1_array_checked_add _ =
@@ -2665,6 +2702,7 @@ let suite =
          "f6-r11-b2-caseonly-nomain" >:: f6_r11_b2_caseonly_nomain;
          "f6-r11-b3-triple-times-middle" >:: f6_r11_b3_triple_times_middle;
          "f6-r11-b3-triple-until-middle" >:: f6_r11_b3_triple_until_middle;
+         "f6-r11-b3-triple-splice-middle" >:: f6_r11_b3_triple_splice_middle;
          "f6-r11-n1-array-checked-add" >:: f6_r11_n1_array_checked_add;
          "f6-r11-n1-array-move-raw" >:: f6_r11_n1_array_move_raw;
        ]

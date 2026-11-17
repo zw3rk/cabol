@@ -315,6 +315,9 @@ type context = {
           when the enclosing loop captures them; otherwise the
           historical exit is kept byte-identical. See the [.ml]
           comment. *)
+  lane86_take_below : int ref;
+      (** Lane 86 r11 (review r9 B3): maximum take depth in the
+          current loop-body lowering. See the [.ml] comment. *)
   lane86_loop_depth : int ref;
       (** Lane 86 r11 (review r9 B3): number of inline-loop
           lowerings enclosing the statement currently lowering.

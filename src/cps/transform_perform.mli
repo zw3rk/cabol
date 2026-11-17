@@ -97,12 +97,12 @@ val body_has_exit_perform :
 val lane86_push_sink :
   Transform_context.context ->
   (string option * bool * Transform_context.lane86_arm_sink list * bool
-   * string option * int)
+   * string option * int * int)
   * Transform_context.lane86_arm_record list ref
 val lane86_pop_sink :
   Transform_context.context ->
   (string option * bool * Transform_context.lane86_arm_sink list * bool
-   * string option * int)
+   * string option * int * int)
   * Transform_context.lane86_arm_record list ref ->
   Transform_context.lane86_arm_record list
 val lane86_gap_up :

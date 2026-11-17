@@ -675,6 +675,18 @@ type context = {
       before its body is lowered (so a nested exit knows whether
       its tuple will be captured); saved and restored by each
       loop/paragraph sink push/pop. *)
+  lane86_take_below : int ref;
+  (** Lane 86 r11 (review r9 B3): maximum [lane86_loop_depth] at
+      which a SIZE ERROR take lowered inside the current loop-body
+      lowering (0 when none). Every split-producing take lowering
+      marks it ([lane86_flag_wrap] fires on all of them: both arm
+      bodies, the divisor zero-test body, and every per-receiver
+      tree leaf body). Saved and reset by each sink push; popped by
+      accumulation (the parent sees the deepest take in the whole
+      subtree). A custom single-nested-loop splice with no selectable
+      record above a take at depth >= 3 discards the take's split
+      (the nested exit tuple is dropped by the splice-through), so
+      it refuses located (see the until-exit selection). *)
   lane86_loop_depth : int ref;
   (** Lane 86 r11 (review r9 B3): number of inline-loop lowerings
       enclosing the statement currently lowering. Incremented by
@@ -1046,6 +1058,7 @@ let empty_context =
     lane86_para_arms = ref [];
     lane86_arm_complex = ref false;
     lane86_outer_esc = ref None;
+    lane86_take_below = ref 0;
     lane86_loop_depth = ref 0;
   }
 
