@@ -647,6 +647,22 @@ diagnostics.
   `shared_valid_from.karda` and `vault_s3_cancel.karda` each reject the
   same 21 malformed spent-TxOutRef / Maybe rows the main artifact
   accepts (ruling-18 Spending-narrow strictness, decided).
+  **Lane l90 r10 ITEM 1 (2026-11-17, HEAD `d1fc83313`, ADDENDUM 6(1) old
+  column, evidence `T/l90-karda/r10/fee_table_r10.md` from
+  `pairs_r10.json`; 0 verdict flips on all 84 rows at both levels):**
+  P2 fusing moved FC04 off to 437 B / 24041.5 (default) and 700 B /
+  38667.0 (-O1): FC04 now passes outright at both levels, no allowance
+  needed (the r9 1280 B / 77532.5 row is superseded); FC03 -O1 passes
+  (784 B < 797 B; +217.8 fee inside the decided probe fee ~3650).
+  Still OVER with ledger-context off — default (allowance 0):
+  FC01-refund +20 B, FC02 +99 B, FC03 +826.8 fee (-1 B), FC05-claim
+  +106 B, FC05-port +65 B (both legs), FC06-port +46 B (both legs),
+  FC06-refund +64 B, shared_paid_to +28 B, vector_paid_to +71 B; -O1:
+  FC01-refund +101 B (allowance 73 B, insufficient), FC02 +223 B,
+  FC05-claim +371 B, FC05-port +385 B (allowance 226 B, insufficient),
+  FC06-refund +210 B, shared_paid_to +203 B, vector_paid_to +326 B;
+  -O1 marginal (controller call): FC06-port +180 B both legs (bytes
+  pass with the 226 B decided allowance; fee inside the probe fee).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in
