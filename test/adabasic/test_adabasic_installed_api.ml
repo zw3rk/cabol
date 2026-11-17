@@ -151,7 +151,10 @@ let baseline_interfaces =
     (* Lane l96 (item 2 flip + item 3 option (a)): [check_source] gains the
        enrolled-route [?skip_single_validator_rule] gate. Additive only;
        digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "a861755d210ae903546c36a4e1f5dbc9");
+    (* Lane 99 r2 item 3: [check_subcommand_outcome] joins the interface
+       (shared check/compile check-echo home). Additive only; digest
+       re-pinned. *)
+    ("adabasic_canonical_cli.mli", "ca628a7883b70191063f50007f782e7a");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -176,7 +179,10 @@ let baseline_interfaces =
        the route's own admission — [malformed_core],
        [purpose_gate_message], [nest], [parse_nest], [flat_legs_body]
        join the interface. Additive only; digest re-pinned. *)
-    ("basic_context_residual.mli", "38abd3b6fb17fb023299e5283aa8c381");
+    (* Lane 99 r2 item 3 (q2 d1): [nest_paid_legs_admitted] joins the
+       interface (shared nest paid-leg admission). Additive only; digest
+       re-pinned. *)
+    ("basic_context_residual.mli", "2231b24b5641bb7b04c9a5b267f9fb33");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.
