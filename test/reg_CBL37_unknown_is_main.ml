@@ -1321,7 +1321,7 @@ let cells =
       cout =
         RefuseBothMsg
           { head_message =
-              "12:12: error: [BE-CPS-WF] ZZ is read where no declaration \
+              "12:19: error: [BE-CPS-WF] ZZ is read where no declaration \
                or loop counter reaches it";
             main_message =
               "error: [BE-CPS-WF] Free variable in CPS (compiler bug): \
@@ -1330,7 +1330,9 @@ let cells =
         "undeclared; HEAD reports the located lane-69 r20 \
          free-variable refusal — same verdict class as MAIN's \
          unlocated BE-CPS-WF (controller decision 2026-11-17, rule \
-         3: every main BE-CPS-WF becomes located)";
+         3: every main BE-CPS-WF becomes located). Lane-69 r21 \
+         R20-B3 re-pin 12:12->12:19: the read's own span (ZZ token) \
+         now reaches the validator (f81b8ec9a)";
       cbudgets = b1 };
     (* STRING delimiter. *)
     { cname = "d01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
