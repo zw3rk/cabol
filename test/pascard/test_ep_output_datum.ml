@@ -30,16 +30,17 @@
    Tests (cells, all through the pinned pluc under direnv):
    + cont_agrees[_o1] — the continuation gate (SignedBy owner,
      strict StartsAfter deadline, both from output 0's inline datum)
-     keeps the accept/reject truth table on the locked route; the
-     older twin is retired (default, -O1).
+     keeps the accept/reject truth table on both routes; the older
+     twin admits on the live older route and must agree (default, -O1).
    + shape_agrees[_o1] — missing / hash-only / short / long /
-     mistyped-payload datums reject on the locked route; the older
-     twin is retired (default, -O1).
+     mistyped-payload datums reject on both routes; the older twin
+     admits and must agree (default, -O1).
    + tag_gate — a wrong-tag payload rejects against the default
      record on locked while the older route ignored tags (recorded
-     divergence); the declared-tag port accepts. The twin is retired.
+     divergence, kept live); the declared-tag port accepts.
    + oob_agrees — output index 1 on a single-output context rejects
-     on the locked route; the older twin is retired (default, -O1).
+     on both routes; the older twin admits and must agree
+     (default, -O1).
    + tag_agrees[_o1] (lane 88 r10) — the older Tag read has a locked
      twin now: [.Tag] on the empty-record-bound output var agrees
      verdict-for-verdict with the older gate (default, -O1) over the
@@ -867,13 +868,14 @@ end.|}
 let suite =
   "ep-output-datum"
   >::: [
-         "continuation gate holds on locked, twin retired" >:: test_cont_agrees;
-         "continuation gate holds at -O1, twin retired" >:: test_cont_agrees_o1;
-         "malformed datums reject on locked, twin retired" >:: test_shape_agrees;
-         "malformed datums reject at -O1, twin retired" >:: test_shape_agrees_o1;
-         "Constr tag pinned; declared-tag port accepts, twin retired" >:: test_tag_gate;
-         "out-of-range output rejects on locked, twin retired" >:: test_oob_agrees;
-         "out-of-range output rejects at -O1, twin retired" >:: test_oob_agrees_o1;
+         "continuation gate agrees on twin and locked" >:: test_cont_agrees;
+         "continuation gate agrees at -O1" >:: test_cont_agrees_o1;
+         "malformed datums reject on twin and locked" >:: test_shape_agrees;
+         "malformed datums reject at -O1" >:: test_shape_agrees_o1;
+         "Constr tag pinned; declared-tag port accepts, twin keeps divergent accept"
+         >:: test_tag_gate;
+         "out-of-range output rejects on twin and locked" >:: test_oob_agrees;
+         "out-of-range output rejects at -O1" >:: test_oob_agrees_o1;
          "tag twin agrees with the older Tag gate" >:: test_tag_agrees;
          "tag twin agrees with the older Tag gate at -O1" >:: test_tag_agrees_o1;
          "checker refusals (E007/E008/E002 locked)" >:: test_refusals;
