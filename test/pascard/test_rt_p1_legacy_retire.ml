@@ -11,11 +11,9 @@
 
    Tests (test law +/−/R), through the public [Pascard] facade:
    + rt_p1_pos_legacy_gets_retire_diagnostic — legacy sources get the
-     retirement diagnostic with migration guidance. FAM-1 retirement
-     (lane 88 r9): the current-route controls (canonical + script-record)
-     no longer compile — they retire with located 1:1
-     [PASC-SURFACE-RETIRED] naming their surface and the locked form,
-     with no artifact.
+     retirement diagnostic with migration guidance. Retirement disarmed
+     (lane 88 r10): the current-route controls (canonical +
+     script-record) compile with an artifact and no error.
    − rt_p1_neg_no_generic_e010_for_legacy — no legacy-class source reports
      the generic [PASC-P5-E010] anymore.
    R reg_RT_P1_expected_semicolon_gone — the review's captured refusal
@@ -85,44 +83,20 @@ begin
   accept
 end.|}
 
-let contains_sub hay needle =
-  let n = String.length needle and len = String.length hay in
-  let rec go i =
-    if i + n > len then false
-    else if String.sub hay i n = needle then true
-    else go (i + 1)
-  in
-  go 0
-
-(* FAM-1 retirement (lane 88 r9) control: [src] is an older-route program.
-   It must refuse through [P.compile_source] with located 1:1
-   [PASC-SURFACE-RETIRED] naming [route_label] and the locked form, and
-   produce no artifact. *)
-let assert_surface_retired ~label ~route_label src =
+(* Retirement disarmed (lane 88 r10) control: [src] is an older-route
+   program. It must compile through [P.compile_source] with an artifact
+   and no error. *)
+let assert_surface_admits ~label src =
   let outcome = P.compile_source src in
   (match outcome.Compile.artifacts with
-  | None -> ()
-  | Some _ -> assert_failure (label ^ ": retired source must be refused"));
-  assert_bool (label ^ ": reports an error")
-    (Diag.has_error outcome.Compile.diagnostics);
-  (match
-     List.find_opt
-       (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
-       outcome.Compile.diagnostics
-   with
-  | None -> assert_failure (label ^ ": retire diagnostic missing")
-  | Some d ->
-      assert_bool (label ^ ": names " ^ route_label)
-        (contains_sub d.Diag.message route_label);
-      assert_bool (label ^ ": names the locked form")
-        (contains_sub d.Diag.message "locked surface");
-      (match d.Diag.primary with
-      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": retire primary line") 1
-            loc.Diag.line_start;
-          assert_equal ~msg:(label ^ ": retire primary column") 1
-            loc.Diag.col_start))
+  | None ->
+      assert_failure
+        (label ^ ": admitted source must compile, got: "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+  | Some _ -> ());
+  assert_bool (label ^ ": reports no error")
+    (not (Diag.has_error outcome.Compile.diagnostics))
 
 let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
   List.iter
@@ -162,13 +136,11 @@ let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
           | Some loc -> assert_equal ~msg:(label ^ ": primary line") 1 loc.Diag.line_start
           | None -> assert_failure (label ^ ": retire diagnostic unlocated"))))
     legacy_sources;
-  (* FAM-1 retirement (lane 88 r9): the older-route controls retire at
-     the product route — located 1:1 [PASC-SURFACE-RETIRED] naming their
-     surface and the locked form, with no artifact. *)
-  assert_surface_retired ~label:"canonical control"
-    ~route_label:"canonical v2 surface is retired" canonical_source;
-  assert_surface_retired ~label:"script-record control"
-    ~route_label:"menhir script-record surface is retired" script_record_source
+  (* Retirement disarmed (lane 88 r10): the older-route controls
+     compile at the product route — the legacy retirement above is a
+     separate W6-era surface and still refuses. *)
+  assert_surface_admits ~label:"canonical control" canonical_source;
+  assert_surface_admits ~label:"script-record control" script_record_source
 
 let test_rt_p1_neg_no_generic_e010_for_legacy _ =
   List.iter
