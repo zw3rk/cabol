@@ -664,6 +664,23 @@ diagnostics.
   caps, remaining retire-pin conversions (~50 cells), twin-9 datum -O1
   mem (+21 words), final 102-pair/B1/B2/STOP/full test-pascard +
   test-family gates, DONE report.
+  Update 2026-11-18 (lane l88 r10, HEAD 52a69f6e3):
+  retire-pin conversions COMPLETE (zero call sites; full `test/pascard`
+  gate DUNE-EXIT=0 over 96 suites, `test/family` gate DUNE-EXIT=0);
+  twin-9 -O1 cap HOLDS (SI-tag skip; exclusive re-measure
+  off=29599160/115660 vs MAIN 30563114/117973); MintLock twin battery
+  NEW — default and -O1 caps both HOLD (old numbers reproduce the
+  MAIN baseline to the digit; the session-8 default OPEN measured the
+  ledger-ON artifact); 102-pair battery ALL-AGREE (pairs-3/4/5/7,
+  refusals; pairs-6 flip set byte-identical to baseline); B1 33/33.
+  STOP re-measured on the final tree: def rows PASS (CU-53 much
+  better; CU-117/vault PASS caused-only as in r9; cc2 PASS), O1 rows
+  CU-53/cc2 PASS but CU-117 O1 (+531) and vault O1 (+528) OVER —
+  regression from the controller-ordered 6(2) prepass removal, not yet
+  offset by lowering on those corpus programs; binding 6(1) twin-vs-
+  MAIN caps all hold. Retirement still DISARMED. OPEN: STOP O1
+  lowering for CU-117/vault, BL-1 locked twins for the remaining
+  twin-less rows, family gate targets, DONE report.
 
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:

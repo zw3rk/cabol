@@ -451,7 +451,10 @@ walks read explicit mint entries on any `ScriptInfo`.
 `RewardCredIs` compares credential payload bytes only (the
 `PubKey`/`Script` variant is ignored). A locked program without a
 cast is R2 (any purpose); the flat older-route form defaults to
-spending.
+spending. In-file type names share one namespace across records,
+variants, subranges and arrays: a second declaration of the same
+name is a located `PASC-EP-E013` refusal (BL-1 item 4 twin of the
+older route's `PASC-E2502`).
   and fails identically with and without the flag.
 - AdaBasic `Ctx` value views: the supported view positions (ordering
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
