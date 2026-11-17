@@ -38,7 +38,13 @@
     Exact-spelling controls compile and evaluate with the real [pluc]
     on PATH (fail closed when absent). Every refusal cell fails on the
     base compiler, which compiles or crashes there (see the lane
-    probes). *)
+    probes).
+    Lane 69 r21 (controller correction 2026-11-12): PERFORM VARYING
+    over a declared WS item is a case-only reference refusing CBL-84
+    at the VARYING operand (PERF-VARYING, R17-B3 declared shapes,
+    R18A-ws, review-r20 c44/c45); case-only writes refuse wherever
+    they sit, live or dead (THRU-EXIT-WRITE, R12-qq-EXACT); free-var
+    pins name the read's own span (R11-shared-b0, R15-B2-b0). *)
 
 open OUnit2
 
@@ -733,25 +739,33 @@ let r2_classes =
       ~key:"           IF slx = SLX COMPUTE L = 1 END-IF.\n"
       ~ref_needle:"IF slx =" ~ref_offset:3 ~ref_name:"slx"
       ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8" ();
-    (* Lane 69 r9 FIX-3: VARYING introductions shadowing a
-       declaration compile (the loop steps its own flow-local). The
-       [prog] sources are byte-identical to the old refusal cells;
-       only the verdict changed. Values are not pinned: SPENDING-mode
+    (* Lane 69 r9 FIX-3: SEARCH/SELECT VARYING introductions
+       shadowing a declaration compile (the loop steps its own
+       flow-local). Values are not pinned: SPENDING-mode
        VARYING+COMPUTE evaluation is a pre-existing runtime repr gap
-       (exact programs fail identically), tracked in the backlog. *)
+       (exact programs fail identically), tracked in the backlog.
+       Lane 69 r21 (controller correction 2026-11-12): PERFORM VARYING
+       over a DECLARED WS item is a case-only REFERENCE, not an
+       introduction, so the PERF-VARYING class below re-pins to the
+       default CBL-84 refusal at the VARYING operand. *)
     custom_cells ~tag:"SEARCH-VARYING"
       ~build:(fun ~id ~main_body ~extra_paras ->
         prog ~id ~main_body ~extra_paras ())
       ~key:search_varying_key ~ref_needle:"VARYING j" ~ref_offset:8
       ~ref_name:"j" ~decl_name:"J" ~decl_at:"18:11" ~decl_at_shared:"18:11"
       ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
+    (* Lane 69 r21 (controller correction 2026-11-12, second
+       sentence): `PERFORM VARYING ws-i` over declared `01 WS-I` is a
+       case-only REFERENCE, refusing CBL-84 at the VARYING operand on
+       both routes — the r9 FIX-3 introduction reading is wrong for
+       PERFORM VARYING over a declared WS item. The new-counter rule
+       applies only with no declaration in any case (PERF-UNDECL). *)
     custom_cells ~tag:"PERF-VARYING"
       ~build:(fun ~id ~main_body ~extra_paras ->
         prog ~id ~main_body ~extra_paras ())
       ~key:perf_varying_key ~ref_needle:"VARYING ws-i" ~ref_offset:8
       ~ref_name:"ws-i" ~decl_name:"WS-I" ~decl_at:"17:11"
-      ~decl_at_shared:"17:11" ~expect_pasted:(Compiled None)
-      ~expect_shared:(Compiled None) ();
+      ~decl_at_shared:"17:11" ();
     (* Lane 69 r9 FIX-3: the SELECT-VARYING introduction shadows
        the SELECT name with a flow-local (values not pinned: see the
        note on the SEARCH-VARYING class above). *)
@@ -2024,6 +2038,19 @@ let r6_refusal_specs =
       "qq",
       "VARYING QQ",
       8 );
+    (* Lane 69 r21 (rules 1, R20-B1(b)): the exit-paragraph write is
+       case-only against the loop-counter binder, so the dead write
+       refuses — liveness no longer saves it. The r18 compile-with-0
+       judgement call is superseded: the write names the VARYING QQ
+       binder as the declaration. *)
+    ( "THRU-EXIT-WRITE",
+      (fun ~id qtail -> r6_thru_prog ~id ~qtail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
     ( "SEQUENTIAL-READ",
       (fun ~id qtail -> r6_sequential_prog ~id ~qtail),
       r6_read_tail,
@@ -2213,9 +2240,8 @@ let r6_new_exact_specs =
     ("WRAPPER-EXIT-READ-EXACT",
      (fun ~id tail -> r6_wrapper_prog ~id ~tail),
      r6_read_exact_tail, Some "(program 1.1.0 (con integer 7))");
-    ("THRU-EXIT-WRITE",
-     (fun ~id tail -> r6_thru_prog ~id ~qtail:tail),
-     r6_write_tail, Some "(program 1.1.0 (con integer 0))");
+    (* Lane 69 r21: THRU-EXIT-WRITE moved to [r6_refusal_specs] —
+       the dead case-only write refuses (rules 1, R20-B1(b)). *)
     ("WRAPPER-SHADOW-EXACT", (fun ~id _tail -> r6_shadow_prog ~id),
      "", Some "(program 1.1.0 (con integer 10))");
   ]
@@ -3092,11 +3118,14 @@ let r11_exact_cells =
                     (* Lane 69 r20 (controller decision, rules 2-3):
                        exact spelling — the name checker stays silent
                        and the lowering dies where BASE dies, now
-                       located. The surviving free leaf on the shared
-                       route is attributed to the caller's first
-                       `PERFORM M` statement span, so the pin names
-                       that statement's position. *)
-                    let ref_idx = index_of ~label:id source "PERFORM M." in
+                       located.
+                       Lane 69 r21 (R20-B3): the validator carries the
+                       read's own span, so the pin names the `COMPUTE
+                       L = QQ` read in M rather than the caller's
+                       `PERFORM M` statement span. *)
+                    let ref_idx =
+                      index_of ~label:id source "COMPUTE L = QQ" + 12
+                    in
                     let rline, rcol0 = line_col_of_index source ref_idx in
                     let expected =
                       Printf.sprintf
@@ -3561,6 +3590,40 @@ let r12_nested_search_source ~id ~outer ~step =
   ^ "           END-SEARCH.\n"
   ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
+(** Lane 69 r21 (rules 1, R20-B1(b)): the outer=qq "EXACT" program
+    mixes spellings — `COMPUTE qq = 0` in MAIN is a case-only write
+    against the QQ binders below — so it refuses CBL-84 at the write,
+    naming the SEARCH VARYING QQ binder. The outer=QQ/Z programs stay
+    exact and compile with value 0. *)
+let r12_nested_search_qq_exact_bad_cells =
+  List.map
+    (fun (suffix, budget) ->
+      let tag = "R12-NESTED-SEARCH-qq-EXACT" in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source =
+        r12_nested_search_source ~id ~outer:"qq" ~step:"QQ"
+      in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label ~source ~budget
+          in
+          let ref_idx = index_of ~label source "COMPUTE qq" + 8 in
+          let rline, rcol0 = line_col_of_index source ref_idx in
+          let didx =
+            index_of ~label source "SEARCH T VARYING QQ" + 17
+          in
+          let dline, dcol0 = line_col_of_index source didx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did you \
+               mean QQ (declared at %d:%d)? Names are case-sensitive."
+              label rline (rcol0 + 1) dline (dcol0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(label ^ ": mixed-spelling write refuses located")))
+    [ ("", None); ("-b0", Some 0) ]
+
 let r12_nested_search_exact_cells =
   List.concat_map
     (fun outer ->
@@ -3588,7 +3651,7 @@ let r12_nested_search_exact_cells =
               assert_equal "(program 1.1.0 (con integer 0))" (first_line out)
                 ~msg:(id ^ ": value")))
         [ ("", None); ("-b0", Some 0) ])
-    [ "qq"; "QQ"; "Z" ]
+    [ "QQ"; "Z" ]
 
 let r12_nested_search_bad_cells =
   (* Lane 69 r13 B1: MAIN's exact binder never settles the SEARCH
@@ -4070,10 +4133,10 @@ let r15_b2_nomain_default =
 (** Lane 69 r20 (controller decision, rules 2-3): without MAIN's
     write the exact counter read compiles at default with BASE's
     value (cell above) and dies at budget-0 where BASE dies — now
-    with the located free-variable error. The surviving free leaf on
-    the shared route is attributed to the caller's first `PERFORM P`
-    statement span (the splice re-wraps the pasted body there), so
-    the pin names that statement's position. *)
+    with the located free-variable error.
+    Lane 69 r21 (R20-B3): the validator carries the read's own span,
+    so the pin names the orphaned loop-condition read (`UNTIL QQ` in
+    P) rather than the caller's `PERFORM P` statement span. *)
 let r15_b2_nomain_bad =
   ("R15-B2-PLAIN-NOMAIN-b0" >:: fun _ ->
     let label = "REG-C84-R15-B2-PLAIN-NOMAIN-b0" in
@@ -4083,7 +4146,7 @@ let r15_b2_nomain_bad =
         ~sbody:"           COMPUTE L = QQ.\n"
     in
     let text = refusal_text_isolated ~label ~source ~budget:(Some 0) in
-    let ref_idx = index_of ~label source "PERFORM P." in
+    let ref_idx = index_of ~label source "UNTIL QQ" + 6 in
     let rline, rcol0 = line_col_of_index source ref_idx in
     let expected =
       Printf.sprintf
@@ -4540,10 +4603,17 @@ let r17_b2_extra_cells =
     counter wherever the flow carries it: after the loop in the same
     paragraph or a straight-line caller, and in a performed paragraph
     wherever it sits in source order (before, between, after) or
-    transitively under the loop. Uses the flow cannot carry the
-    counter to (before any PERFORM, under a conditional PERFORM, via
-    a transitive caller) refuse located CBL-84 naming the WS item —
-    where BASE crashes unlocated. The b0 route matches BASE values
+    transitively under the loop — while NO WS item of that name is
+    declared in any case (the new-counter rule). Uses the flow cannot
+    carry the counter to (before any PERFORM, under a conditional
+    PERFORM, via a transitive caller) refuse located CBL-84 naming
+    the WS item — where BASE crashes unlocated.
+    Lane 69 r21 (controller correction 2026-11-12, second sentence):
+    with a WS item declared in any case, `PERFORM VARYING QQ` is a
+    case-only REFERENCE to the declared item, so every declared
+    shape below refuses CBL-84 at the VARYING operand (the pre-pass
+    reports the first case-only reference; the flow-carried reads
+    after the loop settle silently). The b0 route matches BASE values
     everywhere BASE compiles, improving three BASE b0 crashes to the
     default route's value. *)
 let r17_b3_source ~id ~ws ~paras =
@@ -4607,21 +4677,50 @@ let r17_b3_bad_cell ~tag ~ws ~paras (suffix, budget) =
       assert_equal expected text
         ~msg:(label ^ ": unreached counter refuses located"))
 
+(** Lane 69 r21 (controller correction 2026-11-12): with the WS item
+    declared, the VARYING operand itself is the case-only reference,
+    so these cells pin the CBL-84 refusal at the VARYING operand
+    (naming the declared spelling) rather than a value. [varying] is
+    the VARYING-operand needle (e.g. "VARYING QQ"), [varying_off] its
+    offset to the operand, [decl] the declaration needle ("01 qq" /
+    "01 QQ"). *)
+let r17_b3_varying_cell ~tag ~ws ~paras ~varying ~varying_off ~ref_name
+    ~decl_name ~decl (suffix, budget) =
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = r17_b3_source ~id ~ws ~paras in
+  let label = id in
+  (tag ^ suffix) >:: (fun _ ->
+      let text = refusal_text_isolated ~label ~source ~budget in
+      let ref_idx = index_of ~label source varying + varying_off in
+      let rline, rcol0 = line_col_of_index source ref_idx in
+      let didx = index_of ~label source decl + 3 in
+      let dline, dcol0 = line_col_of_index source didx in
+      let expected =
+        Printf.sprintf
+          "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did you mean \
+           %s (declared at %d:%d)? Names are case-sensitive."
+          label rline (rcol0 + 1) ref_name decl_name dline (dcol0 + 1)
+      in
+      assert_equal expected text
+        ~msg:(label ^ ": VARYING over declared item refuses located"))
+
 let r17_b3_budgets = [ ("", None); ("-b0", Some 0) ]
 
 let r17_b3_cells =
   List.concat
     [
-      (* Loop inline in MAIN, read after: value 2 (BASE both pins). *)
+      (* Loop inline in MAIN over declared `01 qq`: the VARYING QQ
+         operand itself refuses (controller correction 2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-MAIN-AFTER" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-MAIN-AFTER" ~ws:r17_b3_ws_qq
            ~paras:(r17_b3_main_inline ^ r17_b3_p_continue)
-           ~value:"(program 1.1.0 (con integer 2))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         r17_b3_budgets;
-      (* Loop in P, read after in P: value 2 (BASE default; BASE b0
-         crashes — HEAD improves to the default value). *)
+      (* Loop in P over declared `01 qq`: the VARYING QQ operand
+         itself refuses (controller correction 2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-P-AFTER" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-P-AFTER" ~ws:r17_b3_ws_qq
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4631,12 +4730,14 @@ let r17_b3_cells =
              ^ "           CONTINUE\n"
              ^ "           END-PERFORM.\n"
              ^ "           COMPUTE L = QQ.\n")
-           ~value:"(program 1.1.0 (con integer 2))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         r17_b3_budgets;
-      (* Read in S performed from the loop, single call site: value 1
-         (BASE both pins). *)
+      (* Read in S performed from the loop over declared `01 qq`:
+         the VARYING QQ operand itself refuses (controller correction
+         2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-S-SINGLE" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-S-SINGLE" ~ws:r17_b3_ws_qq
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4647,13 +4748,14 @@ let r17_b3_cells =
              ^ "           END-PERFORM.\n"
              ^ "       S.\n"
              ^ "           COMPUTE L = QQ.\n")
-           ~value:"(program 1.1.0 (con integer 1))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         r17_b3_budgets;
-      (* Read in S performed twice from the loop: value 1 at default
-         (BASE default; both b0 routes crash identically — no b0
-         cell, like the pre-existing shared-route crash). *)
+      (* Read in S performed twice from the loop over declared `01
+         qq`: the VARYING QQ operand itself refuses (controller
+         correction 2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-S-DOUBLE" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-S-DOUBLE" ~ws:r17_b3_ws_qq
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4665,12 +4767,14 @@ let r17_b3_cells =
              ^ "           END-PERFORM.\n"
              ^ "       S.\n"
              ^ "           COMPUTE L = QQ.\n")
-           ~value:"(program 1.1.0 (con integer 1))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         [ ("", None) ];
-      (* Mirror spellings (01 QQ, VARYING qq, read qq in S): value 1
-         (BASE both pins). *)
+      (* Mirror spellings (01 QQ, VARYING qq, read qq in S): the
+         VARYING qq operand itself refuses (controller correction
+         2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-MIRROR" ~ws:r17_b3_ws_QQ
+        (r17_b3_varying_cell ~tag:"R17-B3-MIRROR" ~ws:r17_b3_ws_QQ
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4681,12 +4785,14 @@ let r17_b3_cells =
              ^ "           END-PERFORM.\n"
              ^ "       S.\n"
              ^ "           COMPUTE L = qq.\n")
-           ~value:"(program 1.1.0 (con integer 1))")
+           ~varying:"VARYING qq" ~varying_off:8 ~ref_name:"qq"
+           ~decl_name:"QQ" ~decl:"01 QQ")
         r17_b3_budgets;
-      (* Performed paragraph textually before the loop: value 1
-         (BASE both pins). *)
+      (* Performed paragraph textually before the loop over declared
+         `01 qq`: the VARYING QQ operand itself refuses (controller
+         correction 2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-S-BEFORE" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-S-BEFORE" ~ws:r17_b3_ws_qq
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4697,13 +4803,15 @@ let r17_b3_cells =
              ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
              ^ "           PERFORM S\n"
              ^ "           END-PERFORM.\n")
-           ~value:"(program 1.1.0 (con integer 1))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         r17_b3_budgets;
       (* Performed paragraph reached transitively under the loop
-         (loop performs Q, Q performs S): value 1 (BASE both
-         pins). *)
+         over declared `01 qq` (loop performs Q, Q performs S): the
+         VARYING QQ operand itself refuses (controller correction
+         2026-11-12). *)
       List.map
-        (r17_b3_value_cell ~tag:"R17-B3-S-UNDER" ~ws:r17_b3_ws_qq
+        (r17_b3_varying_cell ~tag:"R17-B3-S-UNDER" ~ws:r17_b3_ws_qq
            ~paras:
              ("       MAIN-LOGIC.\n"
              ^ "           PERFORM P.\n"
@@ -4716,7 +4824,8 @@ let r17_b3_cells =
              ^ "           PERFORM S.\n"
              ^ "       S.\n"
              ^ "           COMPUTE L = QQ.\n")
-           ~value:"(program 1.1.0 (con integer 1))")
+           ~varying:"VARYING QQ" ~varying_off:8 ~ref_name:"QQ"
+           ~decl_name:"qq" ~decl:"01 qq")
         r17_b3_budgets;
       (* No WS item at all, read after the loop in P: value 2 (BASE
          default; BASE b0 crashes — HEAD improves). *)
@@ -4870,16 +4979,25 @@ let r18a_cells =
                   let text =
                     refusal_text_isolated ~label ~source ~budget
                   in
-                  let ref_idx =
-                    index_of ~label source "COMPUTE L = QQ" + 12
-                  in
-                  let rline, rcol0 = line_col_of_index source ref_idx in
                   match ws_tag with
                   | "ws" ->
                       (* Lane 69 r20 (controller decision, rule 1):
                          case-only against the reachable `01 qq`
                          declaration — the counter candidate is gone
-                         (rule 2), so the declaration is named. *)
+                         (rule 2), so the declaration is named.
+                         Lane 69 r21 (controller correction
+                         2026-11-12): `PERFORM VARYING QQ` over the
+                         declared item is itself the case-only
+                         reference, so the refusal sits at the VARYING
+                         operand (the first `VARYING QQ`, P's loop);
+                         the straight-line `COMPUTE L = QQ` reads
+                         settle against the flow-carried counter. *)
+                      let ref_idx =
+                        index_of ~label source "VARYING QQ" + 8
+                      in
+                      let rline, rcol0 =
+                        line_col_of_index source ref_idx
+                      in
                       let didx =
                         index_of ~label source "01 qq PIC 9 VALUE 5." + 3
                       in
@@ -4899,7 +5017,14 @@ let r18a_cells =
                       (* Lane 69 r20 (controller decision, rules 2-3):
                          exact spelling, no declaration — the name
                          checker stays silent and the lowering dies
-                         where main dies, now located. *)
+                         where main dies, now located at the COMPUTE
+                         read. *)
+                      let noref_idx =
+                        index_of ~label source "COMPUTE L = QQ" + 12
+                      in
+                      let rline, rcol0 =
+                        line_col_of_index source noref_idx
+                      in
                       let expected =
                         Printf.sprintf
                           "%s.cabol:%d:%d: error: [BE-CPS-WF] QQ is read \
@@ -5025,6 +5150,7 @@ let suite =
            r11_file_cells;
            r12_nested_overwrite_cells;
            r12_nested_search_exact_cells;
+           r12_nested_search_qq_exact_bad_cells;
            r12_nested_search_bad_cells;
            r15_b1a_cells;
            r15_times_cells;
