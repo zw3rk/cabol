@@ -2,16 +2,16 @@
    identifiers in key-hash slots are a located refusal, not silence and
    no longer a teaching atom.
 
-   FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
-   item 4): an older-route spelling that parses on a retired route
-   retires at the product route with located 1:1 [PASC-SURFACE-RETIRED]
-   and no artifact — one retire-pin per old spelling. A spelling that
-   parses nowhere (unresolvable names, wrong slots) keeps its precise
-   located flat diagnostic at the product route (one precise-pin per
-   old spelling, [assert_cli_precise]). Every behavior with a locked
-   spelling keeps its assertion on the locked twin (flat code → locked
-   code noted inline); behaviors with no locked spelling are pinned
-   (retired or precise per the parse rule) and FLAGged explicitly:
+   FAM-1 retirement disarmed (lane 88 r10) + precise-error rule
+   (lane 88 r10 item 4): an older-route spelling that parses on the
+   live older route admits and keeps the locked verdicts. A spelling
+   that parses nowhere (unresolvable names, wrong slots) keeps its
+   precise located flat diagnostic at the product route (one
+   precise-pin per old spelling, [assert_cli_precise]). Every behavior
+   with a locked spelling keeps its assertion on the locked twin
+   (flat code → locked code noted inline); behaviors with no locked
+   spelling keep an admission cell on the older route and stay
+   FLAGged explicitly:
 
    - bare undeclared names (key slots, int slots, digest): flat
      [PASC-P5-E028] → locked [PASC-EP-E008] (int slots already refused
@@ -142,41 +142,6 @@ let cli_path () =
         failwith
           "PASCARD_PUBLIC_CLI unset and pascard_main.exe not built — run \
            via @test/pascard/runtest"
-
-let assert_cli_retired ~label src =
-  let cli = cli_path () in
-  let src_path = Filename.temp_file "undeclared_ret" ".pascard" in
-  let oc = open_out_bin src_path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc src);
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "undeclared_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "undeclared_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log =
-        let ic = open_in_bin out_path in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () -> really_input_string ic (in_channel_length ic))
-      in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains ~sub:"[PASC-SURFACE-RETIRED]" log);
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains ~sub:":1:1:" log))
 
 (* r10 item 4: [src] parses on no route (neither valid locked nor valid
    older-route), so the product CLI reports the precise located
@@ -341,21 +306,34 @@ begin
 end.|}
     "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 
+(* Retirement disarmed: the declared-const older spelling admits on
+   the live older route (no diagnostics, artifact present). *)
 let test_declared_const_older_route_retired _ =
-  assert_cli_retired ~label:"declared const older route" declared_const_old_src
+  let out = compile declared_const_old_src in
+  assert_bool "declared const older route: no error"
+    (not (Diag.has_error out.Compile.diagnostics));
+  assert_bool "declared const older route: artifact present"
+    (out.Compile.artifacts <> None)
 
 (* FLAG (FAM-1, no locked spelling): quoted key literals compile on the
    older route but the locked surface takes only [PaymentKeyHash('...')]
    consts or declared key constants (a quoted string is refused with
-   [PASC-P5-E005]). The older-route spelling is pinned retired. *)
+   [PASC-P5-E005]). The older-route spelling admits (retirement
+   disarmed); the locked refusal is pinned by the lit cell. *)
 let test_quoted_literal_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"quoted literal older route"
-    {|program UndeclaredProbe;
+  let out =
+    compile
+      {|program UndeclaredProbe;
 params Context
 begin
   require Context.Tx.SignedBy("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b");
   accept
 end.|}
+  in
+  assert_bool "quoted literal older route: no error"
+    (not (Diag.has_error out.Compile.diagnostics));
+  assert_bool "quoted literal older route: artifact present"
+    (out.Compile.artifacts <> None)
 
 (* FLAG (FAM-1, no locked spelling): asset symbol/token slots. The
    locked surface has no [MintsAssetAtLeast] predicate (it knows exactly
@@ -801,8 +779,22 @@ let test_txid_quoted_compiles _ =
         (out.Compile.artifacts <> None))
     [ None; Some Opt.O1 ]
 
+(* Retirement disarmed: the older TxId(quoted) spelling admits at
+   both levels like the locked twin. *)
 let test_txid_quoted_older_route_retired _ =
-  assert_cli_retired ~label:"TxId(quoted) older route" txid_quoted_old_src
+  List.iter
+    (fun level ->
+      let out =
+        match level with
+        | None -> compile txid_quoted_old_src
+        | Some requested_optimization ->
+            P.compile_source_with ~requested_optimization txid_quoted_old_src
+      in
+      assert_bool "TxId(quoted) older route: no error"
+        (not (Diag.has_error out.Compile.diagnostics));
+      assert_bool "TxId(quoted) older route: artifact present"
+        (out.Compile.artifacts <> None))
+    [ None; Some Opt.O1 ]
 
 let () =
   run_test_tt_main
@@ -810,17 +802,17 @@ let () =
     >::: [
            "SignedBy(owner) refuses E008 naming it"
            >:: test_signed_by_undeclared_refuses;
-           "SignedBy(owner) older route retires"
+           "SignedBy(owner) older route stays precise"
            >:: test_signed_by_undeclared_retired;
            "SignedBy(owner) rejects the teaching signatory"
            >:: test_signed_by_undeclared_rejects_teaching_signatory;
            "56-hex ident still E002"
            >:: test_hex_shaped_undeclared_refuses;
-           "56-hex ident older route retires"
+           "56-hex ident older route stays precise"
            >:: test_hex_shaped_undeclared_retired;
            "declared const: no diagnostics"
            >:: test_declared_const_no_warning;
-           "declared const older route retires"
+           "declared const older route admits"
            >:: test_declared_const_older_route_retired;
            "quoted literal has no locked spelling (FLAG)"
            >:: test_quoted_literal_no_locked_spelling_flagged;
@@ -828,15 +820,15 @@ let () =
            >:: test_asset_symbol_no_locked_spelling_flagged;
            "int deadline refuses E008"
            >:: test_int_undeclared_refuses;
-           "int deadline older route retires"
+           "int deadline older route stays precise"
            >:: test_int_undeclared_retired;
            "datum field refuses E008"
            >:: test_datum_field_undeclared_refuses;
-           "datum field older route retires"
+           "datum field older route stays precise"
            >:: test_datum_field_undeclared_retired;
            "context refuses E008"
            >:: test_context_undeclared_refuses;
-           "context older route retires"
+           "context older route stays precise"
            >:: test_context_undeclared_retired;
            "set name has no locked spelling (FLAG)"
            >:: test_set_name_no_locked_spelling_flagged;
@@ -844,7 +836,7 @@ let () =
            >:: test_set_member_no_locked_spelling_flagged;
            "digest refuses E008"
            >:: test_digest_undeclared_refuses;
-           "digest older route retires"
+           "digest older route stays precise"
            >:: test_digest_undeclared_retired;
            "OwnHashIs expected has no locked spelling (FLAG)"
            >:: test_own_hash_expected_no_locked_spelling_flagged;
@@ -852,35 +844,35 @@ let () =
            >:: test_withdraws_cred_no_locked_spelling_flagged;
            "TxId(mytxid) refuses E008 naming the law"
            >:: test_txid_undeclared_name_refuses;
-           "TxId(mytxid) older route retires"
+           "TxId(mytxid) older route stays precise"
            >:: test_txid_undeclared_name_retired;
            "TxId(unquoted hex64) refuses E008 (quote it)"
            >:: test_txid_unquoted_hex_refuses;
-           "TxId(unquoted hex64) older route retires"
+           "TxId(unquoted hex64) older route stays precise"
            >:: test_txid_unquoted_hex_retired;
            "TxId(declared const) refuses E008 (quoted-only)"
            >:: test_txid_declared_const_refuses;
-           "TxId(declared const) older route retires"
+           "TxId(declared const) older route stays precise"
            >:: test_txid_declared_const_retired;
            "TxId(quoted hex64) compiles clean"
            >:: test_txid_quoted_compiles;
-           "TxId(quoted hex64) older route retires"
+           "TxId(quoted hex64) older route admits"
            >:: test_txid_quoted_older_route_retired;
            "digest hex8 refuses E008"
            >:: test_digest_hex8_refuses;
-           "digest hex8 older route retires"
+           "digest hex8 older route stays precise"
            >:: test_digest_hex8_retired;
            "digest hex4 refuses E008"
            >:: test_digest_hex4_refuses;
-           "digest hex4 older route retires"
+           "digest hex4 older route stays precise"
            >:: test_digest_hex4_retired;
            "digest odd hex refuses E008 naming it"
            >:: test_digest_odd_hex_refuses;
-           "digest odd hex older route retires"
+           "digest odd hex older route stays precise"
            >:: test_digest_odd_hex_retired;
            "digest hex64 refuses E008"
            >:: test_digest_hex64_refuses;
-           "digest hex64 older route retires"
+           "digest hex64 older route stays precise"
            >:: test_digest_hex64_retired;
            "digest hex64 in case arm has no locked spelling (FLAG)"
            >:: test_digest_case_hex_no_locked_spelling_flagged;
