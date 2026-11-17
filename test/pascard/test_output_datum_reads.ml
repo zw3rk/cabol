@@ -70,35 +70,11 @@ let compile_ok label src =
         (label ^ " did not compile: " ^ diagnostics_text
            out.Cabol_backend.Compile.diagnostics)
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors = error_diagnostics out in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired with
+   it — the ladder/strict/mix pins keep value assertions, the
+   composition pins keep precise E025 refusals.
 
-(* r10 item 4: [src] parses on no route, so the product route reports
+   r10 item 4: [src] parses on no route, so the product route reports
    the precise located diagnostic (code + line + col) — never retired. *)
 let assert_precise ~label ~code ~line ~col src =
   let out = compile src in
@@ -1117,9 +1093,10 @@ let test_digest_slot_located _ =
     digest_slot_source
 
 let test_case_placement_located _ =
-  (* FAM-1 retirement FLAG (see above): no locked refusal. *)
-  assert_retired ~label:"older read under case dispatch"
-    retired_case_placement_source
+  (* FAM-1 retirement FLAG (see above): no locked refusal. r10: the
+     older route keeps the precise E025 (was retired in r9). *)
+  assert_precise ~label:"older read under case dispatch" ~code:"PASC-P5-E025"
+    ~line:8 ~col:5 retired_case_placement_source
 
 let test_paid_mix_located _ =
   assert_single_error
@@ -1127,9 +1104,10 @@ let test_paid_mix_located _ =
     ~line:19 ~col:7 paid_mix_source
 
 let test_redeemer_mix_located _ =
-  (* FAM-1 retirement FLAG (see above): the locked arm composes. *)
-  assert_retired ~label:"older flat redeemer/output mix"
-    retired_redeemer_mix_source
+  (* FAM-1 retirement FLAG (see above): the locked arm composes. r10:
+     the older flat mix keeps the precise E025 (was retired in r9). *)
+  assert_precise ~label:"older flat redeemer/output mix" ~code:"PASC-P5-E025"
+    ~line:5 ~col:3 retired_redeemer_mix_source
 
 (* A mid-body accept is refused (PASC-EP-E007): the policy already ended. *)
 let test_mid_accept_located _ =
@@ -1174,11 +1152,35 @@ let test_sha256_prior_semantics_unchanged _ =
 (* FAM-1 retirement pins                                               *)
 (* ------------------------------------------------------------------ *)
 
+(* Restored (disarmed): the older ladder compiles at the product route
+   again. Value assertions mirror the locked ladder cells. *)
 let test_older_ladder_retired _ =
-  assert_retired ~label:"older ladder" retired_ladder_source
+  let artifact = compile_ok "older ladder shell" retired_ladder_source in
+  accept artifact "older ladder matching"
+    (ladder_ctx ~validity_lower:5
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben); U.I (Z.of_int 5) ])));
+  accept artifact "older ladder early deadline"
+    (ladder_ctx ~validity_lower:5
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben); U.I (Z.of_int 4) ])));
+  reject artifact "older ladder wrong signer"
+    (ladder_ctx ~validity_lower:5
+       (U.Constr
+          ( Z.zero,
+            [ U.B (Bytes.of_string pkh_mix); U.I (Z.of_int 5) ] )));
+  reject artifact "older ladder late deadline"
+    (ladder_ctx ~validity_lower:5
+       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben); U.I (Z.of_int 9) ])));
+  reject artifact "older ladder NoDatum output"
+    (datum_ctx ~validity_lower:5 No_datum);
+  reject artifact "older ladder hash-only output"
+    (datum_ctx ~validity_lower:5 (Hash_only "aabbccdd"))
 
 let test_older_strict_retired _ =
-  assert_retired ~label:"older strict ladder" retired_strict_source
+  let artifact = compile_ok "older strict shell" retired_strict_source in
+  accept artifact "older strict before lower"
+    (strict_ctx ~validity_lower:6 (U.I (Z.of_int 5)));
+  reject artifact "older strict at lower"
+    (strict_ctx ~validity_lower:5 (U.I (Z.of_int 5)))
 
 (* Restored (Fable r9 BL-1, disarmed): the older Tag-only spelling
    compiles at the product route again. Value assertions mirror the
@@ -1206,8 +1208,18 @@ let test_older_tag_retired _ =
   reject artifact "older tag read of hash-only output"
     (datum_ctx ~validity_lower:5 (Hash_only "aabbccdd"))
 
+(* Restored (disarmed): the older datum/output mix compiles at the
+   product route again. Value assertions mirror the locked mix cells:
+   the spending datum carries beneficiary pkh_mix; the continuation
+   output's deadline 5 sits at the validity lower 5. *)
 let test_older_mix_retired _ =
-  assert_retired ~label:"older ladder mix" retired_mix_source
+  let artifact = compile_ok "older mix shell" retired_mix_source in
+  accept artifact "older mix matching"
+    (mix_base_ctx ~signatories:[ pkh_mix ] ~validity_lower:5 5);
+  reject artifact "older mix wrong signer"
+    (mix_base_ctx ~signatories:[ pkh_ben ] ~validity_lower:5 5);
+  reject artifact "older mix late continuation deadline"
+    (mix_base_ctx ~signatories:[ pkh_mix ] ~validity_lower:5 9)
 
 (* r10 item 4: these spellings parse on no route, so the product
    route reports their precise located diagnostics (were retired in r9). *)
@@ -1232,7 +1244,11 @@ let test_older_digest_slot_retired _ =
     ~col:35 retired_digest_slot_source
 
 let test_older_paid_mix_retired _ =
-  assert_retired ~label:"older paid mix" retired_paid_mix_source
+  (* r10: output-datum reads still lower as one pascard-side residual,
+     so a paid leg cannot compose with them — precise E025 (was retired
+     in r9). *)
+  assert_precise ~label:"older paid mix" ~code:"PASC-P5-E025" ~line:5
+    ~col:3 retired_paid_mix_source
 
 let test_older_mid_accept_retired _ =
   (* r10 item 4: parses nowhere (mid accept is E012) → precise. *)
