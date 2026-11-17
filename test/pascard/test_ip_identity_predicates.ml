@@ -860,6 +860,161 @@ end.|}
   assert_bool "quoted own credential refuses PASC-P5-E005"
     (List.mem "PASC-P5-E005" codes)
 
+(* ------------------------------------------------------------------ *)
+(* 15d. Twin 15 (lane 88 r10): declared-redeemer-key parity (survey  *)
+(* row 14). The older menhir `redeemer key: bytes` + `SignedBy(key)` *)
+(* shape has a locked twin spelling `SignedBy` over the whole        *)
+(* redeemer bytes (`ctx.Redeemer` reads as bytes, Capability 2 — the *)
+(* leg unBData's it with no length gate, like the older Message      *)
+(* walk). The key-length question is answered at value level: byte   *)
+(* comparison decides, so a short key simply never matches while a   *)
+(* listed non-28-byte key still authorizes.                          *)
+(* ------------------------------------------------------------------ *)
+
+(** Replace the ScriptContext redeemer (field 1) with [B bytes]. *)
+let with_redeemer_bytes bytes ctx =
+  match ctx with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; U.B (Bytes.of_string bytes); script_info ])
+  | _ -> assert_failure "ip15d: ScriptContext not Constr"
+
+(** The survey menhir shell (`redeemer key: bytes`) is not a
+    canonical-v2 shell: the older program compiles through the
+    singular product route (the same entry the CLI binds). *)
+let twin15d_compile_old ~opt src =
+  match opt with
+  | None -> Twin9_Pc.compile_source src
+  | Some level ->
+      Twin9_Pc.compile_source_with ~requested_optimization:level src
+
+let twin15d_old_rekey =
+  {|program RedeemerOccurrences;
+plutus v3
+purpose spending
+params Context: ScriptContext
+redeemer key: bytes
+begin
+  let first := Context.Tx.SignedBy(key);
+    let second := Context.Tx.SignedBy(key);
+  if not first then reject;
+  accept
+end.|}
+
+let twin15d_new_rekey =
+  {|program RekeyTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(SignedBy(ctx.TxInfo, ctx.Redeemer));
+  accept
+end.|}
+
+let test_twin15_rekey _ =
+  let short_key = "abc" in
+  let narrow19 = String.make 19 'q' in
+  let run_rekey ~label ~opt =
+    let old_arts =
+      twin9_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin15d_compile_old ~opt src)
+        twin15d_old_rekey
+    in
+    let off_arts =
+      twin9_arts ~label:"off" ~opt ~ledger:false twin9_compile_new
+        twin15d_new_rekey
+    in
+    let on_arts =
+      twin9_arts ~label:"on" ~opt ~ledger:true twin9_compile_new
+        twin15d_new_rekey
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    let ctx_with redeemer signatories =
+      Fix.to_script_context_data ~signatories
+        (Fix.c01_accept_fixture ())
+      |> with_redeemer_bytes redeemer
+    in
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ( "key-matches-signer-accept",
+          `Accept,
+          ctx_with own_ascii [ own_ascii ] );
+        ( "unsigned-reject",
+          `Reject,
+          ctx_with own_ascii [] );
+        ( "wrong-key-reject",
+          `Reject,
+          ctx_with other_ascii [ own_ascii ] );
+        ( "short-key-reject",
+          `Reject,
+          ctx_with short_key [ own_ascii ] );
+        ( "int-redeemer-reject",
+          `Reject,
+          Fix.to_script_context_data ~signatories:[ own_ascii ]
+            (Fix.c01_accept_fixture ()) );
+      ];
+    (* FAM-2 strictness (twin-9 quoted-row precedent): a listed
+       non-28-byte key authorizes off-product but the ledger-context
+       checks refuse it on-product; the older route has no such check.
+       Pinned per-route, not agreed. *)
+    let narrow_ctx = ctx_with narrow19 [ narrow19 ] in
+    let verdict ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else assert_failure "non28: unsupported outcome"
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
+    assert_equal ~msg:"older/non28" ~printer:show `Accept
+      (verdict (eval old_arts narrow_ctx));
+    assert_equal ~msg:"twin-off/non28" ~printer:show `Accept
+      (verdict (eval off_arts narrow_ctx));
+    assert_equal ~msg:"twin-on/non28" ~printer:show `Reject
+      (verdict (eval on_arts narrow_ctx));
+    (* Cost cap on the accept path. *)
+    let accept_ctx = ctx_with own_ascii [ own_ascii ] in
+    let cost_of ~what arts =
+      match
+        Twin9_Env.cost_with_data
+          ~data:
+            (Printf.sprintf "(con data (%s))" (twin9_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin9_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin9_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin15d-rekey %s accept: old=%s off=%s\n%!" label
+      (show old_cost) (show off_cost);
+    assert_bool
+      (Printf.sprintf "twin15d-rekey %s: twin CPU %d <= old CPU %d" label
+         (fst off_cost) (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin15d-rekey %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_rekey ~label:"default" ~opt:None;
+  run_rekey ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
 let suite =
   "IP own-script identity and credential equality"
   >::: [
@@ -874,6 +1029,7 @@ let suite =
          >:: test_own_hash_is_twin_quoted_refused;
          "own-keyed value probes (outputs-at-own-script, role-token mint)"
          >:: test_own_keyed_probes;
+         "twin 15 declared redeemer-key parity" >:: test_twin15_rekey;
          "fail-closed runtime shapes" >:: test_fail_closed_shapes;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
