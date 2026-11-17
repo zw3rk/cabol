@@ -1738,6 +1738,761 @@ let test_output_pays_lovelace_twin _ =
   run_twin ~label:"default" ~opt:None ~bound:10;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
 
+(* ------------------------------------------------------------------ *)
+(* 15b. Twin 15b (lane 88 r10): call-form integer arithmetic in value *)
+(* legs (Mul/Div/Mod — the locked idiom for the older route's infix   *)
+(* operators; the twin spelling decision is recorded in the r10       *)
+(* report). Only the value-builder legs admit arithmetic bounds       *)
+(* (mirroring the older admission set, which refuses arithmetic on    *)
+(* every other leg); fences keep literal-or-datum bounds (E008).      *)
+(* Literal-only trees fold at check time with exact Z arithmetic      *)
+(* (the older static-fold law); a literal zero divisor refuses at     *)
+(* check time (E008, the older E026 law); dynamic Div/Mod guard a     *)
+(* computed zero at run time with a located reject (the older         *)
+(* runtime div-by-zero law). A negative live bound rejects            *)
+(* fail-closed on both routes (the shared guard_non_negative walk,    *)
+(* pinned by test_existence_negative_datum_bound).                    *)
+(* ------------------------------------------------------------------ *)
+
+(** Replace the ScriptContext redeemer (field 1) with [Constr tag []]: *)
+let twin15b_set_redeemer_tag tag ctx =
+  match ctx with
+  | U.Constr (t, [ txinfo; _; script_info ]) ->
+      U.Constr (t, [ txinfo; U.Constr (Z.of_int tag, []); script_info ])
+  | _ -> assert_failure "vp15b: ScriptContext not Constr"
+
+(** Locked compile must fail with [code] located at [line]. *)
+let assert_locked_refuses15b ~msg ~code ~line src =
+  let outcome = twin4_compile_new ~opt:None ~ledger:false src in
+  assert_bool
+    (msg ^ ": locked source must report an error")
+    (Diag.has_error outcome.Cabol_backend.Compile.diagnostics);
+  (match
+     List.find_opt
+       (fun (d : Diag.t) -> String.equal d.Diag.code code)
+       outcome.Cabol_backend.Compile.diagnostics
+   with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected %s in [%s]" msg code
+           (String.concat "; "
+              (List.map Diag.to_string
+                 outcome.Cabol_backend.Compile.diagnostics)))
+  | Some d -> (
+      match d.Diag.primary with
+      | Some primary ->
+          assert_bool
+            (Printf.sprintf "%s: expected primary at line %d; got %s:%d (%s)"
+               msg line primary.Diag.filename primary.Diag.line_start
+               d.Diag.message)
+            (primary.Diag.line_start = line)
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: diagnostic has no primary" msg)))
+
+(** Locked lovelace program with a flat (datum-free) bound. *)
+let twin15b_new_flat bound_text =
+  Printf.sprintf
+    {|program ArithTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %s));
+  accept
+end.|}
+    out_addr0_hex bound_text
+
+(** Locked lovelace program with a datum-bound ([Dd.x]) bound. *)
+let twin15b_new_datum bound_text =
+  Printf.sprintf
+    {|program ArithTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    x: Integer;
+  end;
+const
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+  Dd: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Dd :=
+    Spend.Datum as D;
+  require(OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %s));
+  accept
+end.|}
+    out_addr0_hex bound_text
+
+(** Locked datum-bound program with an arbitrary require line. *)
+let twin15b_new_datum_req req_text =
+  Printf.sprintf
+    {|program ArithTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    x: Integer;
+  end;
+const
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+  Dd: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Dd :=
+    Spend.Datum as D;
+  require(%s);
+  accept
+end.|}
+    out_addr0_hex policyA_hex req_text
+
+let twin15b_old_lovelace bound_text =
+  shell1
+    (Printf.sprintf
+       "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, %s);\n"
+       bound_text)
+
+let test_twin15b_fold _ =
+  let run_fold ~label ~opt ~old_expr ~new_expr ~value =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin15b_old_lovelace old_expr)
+    in
+    let off_fold =
+      twin4_arts ~label:"off-fold" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_flat new_expr)
+    in
+    let on_fold =
+      twin4_arts ~label:"on-fold" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_flat new_expr)
+    in
+    let off_lit =
+      twin4_arts ~label:"off-lit" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_flat (string_of_int value))
+    in
+    let on_lit =
+      twin4_arts ~label:"on-lit" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_flat (string_of_int value))
+    in
+    let uplc_size s = Printf.sprintf "<uplc %d bytes>" (String.length s) in
+    (* The check-time fold: a literal-only tree compiles byte-identical
+       to the folded literal, off and on. *)
+    assert_equal
+      ~msg:(label ^ ": off fold is byte-identical to the literal bound")
+      ~printer:uplc_size off_lit.Arts.uplc_text off_fold.Arts.uplc_text;
+    assert_equal
+      ~msg:(label ^ ": on fold is byte-identical to the literal bound")
+      ~printer:uplc_size on_lit.Arts.uplc_text on_fold.Arts.uplc_text;
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_fold ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_fold ctx))
+    in
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ( "fold-accept",
+          `Accept,
+          keyed_outputs [ (out_addr0, value) ] );
+        ( "fold-reject",
+          `Reject,
+          keyed_outputs [ (out_addr0, value - 1) ] );
+      ];
+    (* Cost cap on the accept path. *)
+    let accept_ctx = keyed_outputs [ (out_addr0, value) ] in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_fold in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin15b-fold %s accept: old=%s off=%s\n%!" label
+      (show old_cost) (show off_cost);
+    assert_bool
+      (Printf.sprintf "twin15b-fold %s: twin CPU %d <= old CPU %d" label
+         (fst off_cost) (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin15b-fold %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_fold ~label:"mul-default" ~opt:None ~old_expr:"6 * 7" ~new_expr:"Mul(6, 7)"
+    ~value:42;
+  run_fold ~label:"mul-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_expr:"6 * 7" ~new_expr:"Mul(6, 7)" ~value:42;
+  run_fold ~label:"div-default" ~opt:None ~old_expr:"41 div 5"
+    ~new_expr:"Div(41, 5)" ~value:8;
+  run_fold ~label:"div-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_expr:"41 div 5" ~new_expr:"Div(41, 5)" ~value:8;
+  run_fold ~label:"mod-default" ~opt:None ~old_expr:"43 mod 5"
+    ~new_expr:"Mod(43, 5)" ~value:3;
+  run_fold ~label:"mod-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_expr:"43 mod 5" ~new_expr:"Mod(43, 5)" ~value:3
+
+let test_twin15b_dynamic_datum _ =
+  let run_dyn ~label ~opt ~old_op ~new_op ~x ~bound =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op))
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    let ctx_at n = set_datum_int x (keyed_outputs [ (out_addr0, n) ]) in
+    List.iter
+      (fun (name, wants, n) -> check ~what:name wants (ctx_at n))
+      [
+        ("dyn-accept", `Accept, bound);
+        ("dyn-reject", `Reject, bound - 1);
+      ];
+    let accept_ctx = ctx_at bound in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin15b-dyn %s accept: old=%s off=%s\n%!" label
+      (show old_cost) (show off_cost);
+    (* The -O1 cap is met by the ADDENDUM 6(2) lowering work (prepass
+       removal + re-baseline); until then -O1 costs are figures. *)
+    (match opt with
+    | None ->
+        assert_bool
+          (Printf.sprintf "twin15b-dyn %s: twin CPU %d <= old CPU %d" label
+             (fst off_cost) (fst old_cost))
+          (fst off_cost <= fst old_cost);
+        assert_bool
+          (Printf.sprintf "twin15b-dyn %s: twin mem %d <= old mem %d" label
+             (snd off_cost) (snd old_cost))
+          (snd off_cost <= snd old_cost)
+    | Some _ ->
+        Printf.printf
+          "twin15b-dyn %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
+          label)
+  in
+  run_dyn ~label:"mul-default" ~opt:None ~old_op:"*" ~new_op:"Mul" ~x:7
+    ~bound:14;
+  run_dyn ~label:"mul-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_op:"*" ~new_op:"Mul" ~x:7 ~bound:14;
+  run_dyn ~label:"div-default" ~opt:None ~old_op:"div" ~new_op:"Div" ~x:7
+    ~bound:3;
+  run_dyn ~label:"div-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_op:"div" ~new_op:"Div" ~x:7 ~bound:3;
+  run_dyn ~label:"mod-default" ~opt:None ~old_op:"mod" ~new_op:"Mod" ~x:7
+    ~bound:1;
+  run_dyn ~label:"mod-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_op:"mod" ~new_op:"Mod" ~x:7 ~bound:1;
+  (* Truncation toward zero and the sign-of-dividend remainder, dynamic:
+     7 div 2 = 3 and 7 mod 2 = 1 are covered above; the negative rows
+     below pin the guard: a negative live bound rejects fail-closed on
+     both routes (the shared guard_non_negative walk). *)
+  let run_neg ~label ~opt ~old_op ~new_op =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op))
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
+    in
+    let ctx = set_datum_int (-7) (keyed_outputs [ (out_addr0, 10) ]) in
+    let verdict ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else assert_failure (label ^ ": unsupported outcome")
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
+    assert_equal ~msg:("older/" ^ label) ~printer:show `Reject
+      (verdict (eval old_arts ctx));
+    assert_equal ~msg:("twin-off/" ^ label) ~printer:show `Reject
+      (verdict (eval off_arts ctx));
+    assert_equal ~msg:("twin-on/" ^ label) ~printer:show `Reject
+      (verdict (eval on_arts ctx))
+  in
+  run_neg ~label:"div-neg-guard" ~opt:None ~old_op:"div" ~new_op:"Div";
+  run_neg ~label:"mod-neg-guard" ~opt:None ~old_op:"mod" ~new_op:"Mod"
+
+let test_twin15b_tag _ =
+  (* Twin-only rows: no older program expresses a tag-indexed value
+     bound — value legs refuse under case (PASC-P5-E025) and the flat
+     older tag read refuses (E022, survey row R). The rows pin the
+     walk totals per tag, including the computed-zero guard at tag 0. *)
+  let run_tag ~label ~opt ~new_expr rows =
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_flat new_expr)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_flat new_expr)
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    List.iter
+      (fun (name, wants, tag, n) ->
+        check ~what:name wants
+          (twin15b_set_redeemer_tag tag (keyed_outputs [ (out_addr0, n) ])))
+      rows;
+    (* No older artifact exists to cap against; record the accept cost
+       as a figure for the report. *)
+    let _, tag0, n0 =
+      match rows with
+      | (_, `Accept, tag, n) :: _ -> ((), tag, n)
+      | _ -> assert_failure (label ^ ": no accept row for the cost figure")
+    in
+    let accept_ctx =
+      twin15b_set_redeemer_tag tag0 (keyed_outputs [ (out_addr0, n0) ])
+    in
+    (match
+       Twin4_Env.cost_with_data
+         ~data:
+           (Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+         off_arts.Arts.uplc_text
+     with
+    | Twin4_Env.Measured_cost { cpu; memory } ->
+        Printf.printf "twin15b-tag %s accept figure: %d/%d\n%!" label cpu
+          memory
+    | Twin4_Env.Uncosted reason ->
+        assert_failure (label ^ ": uncosted: " ^ reason))
+  in
+  run_tag ~label:"mul-default" ~opt:None ~new_expr:"Mul(ctx.Redeemer.Tag, 10)"
+    [
+      ("tag0-bound0-accept", `Accept, 0, 10);
+      ("tag1-bound10-accept", `Accept, 1, 10);
+      ("tag1-bound10-reject", `Reject, 1, 9);
+      ("tag2-bound20-accept", `Accept, 2, 20);
+      ("tag2-bound20-reject", `Reject, 2, 19);
+    ];
+  run_tag ~label:"mul-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~new_expr:"Mul(ctx.Redeemer.Tag, 10)"
+    [
+      ("tag0-bound0-accept", `Accept, 0, 10);
+      ("tag1-bound10-accept", `Accept, 1, 10);
+      ("tag1-bound10-reject", `Reject, 1, 9);
+      ("tag2-bound20-accept", `Accept, 2, 20);
+      ("tag2-bound20-reject", `Reject, 2, 19);
+    ];
+  run_tag ~label:"div-default" ~opt:None ~new_expr:"Div(20, ctx.Redeemer.Tag)"
+    [
+      ("tag1-20-accept", `Accept, 1, 20);
+      ("tag1-20-reject", `Reject, 1, 19);
+      ("tag2-10-accept", `Accept, 2, 10);
+      ("tag0-zero-reject", `Reject, 0, 100);
+    ];
+  run_tag ~label:"div-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~new_expr:"Div(20, ctx.Redeemer.Tag)"
+    [
+      ("tag1-20-accept", `Accept, 1, 20);
+      ("tag1-20-reject", `Reject, 1, 19);
+      ("tag2-10-accept", `Accept, 2, 10);
+      ("tag0-zero-reject", `Reject, 0, 100);
+    ]
+
+let test_twin15b_zero _ =
+  (* Literal zero divisors refuse at check time (the older E026 law;
+     the locked code is E008), located at the divisor. *)
+  assert_locked_refuses15b ~msg:"literal zero divisor refuses"
+    ~code:"PASC-EP-E008" ~line:8
+    (twin15b_new_flat "Div(7, 0)");
+  assert_locked_refuses15b ~msg:"literal zero modulus refuses"
+    ~code:"PASC-EP-E008" ~line:8
+    (twin15b_new_flat "Mod(7, 0)");
+  assert_locked_refuses15b ~msg:"dynamic dividend, literal zero divisor refuses"
+    ~code:"PASC-EP-E008" ~line:20
+    (twin15b_new_datum "Div(Dd.x, 0)");
+  assert_locked_refuses15b ~msg:"dynamic dividend, literal zero modulus refuses"
+    ~code:"PASC-EP-E008" ~line:20
+    (twin15b_new_datum "Mod(Dd.x, 0)");
+  (* The older literal-zero law keeps its own code (parity of law,
+     distinct surface codes). *)
+  assert_diagnostic ~msg:"older literal zero divisor refuses"
+    ~code:"PASC-P5-E026" ~line:12
+    (twin15b_old_lovelace "Datum.minimum div 0");
+  (* A computed zero divisor rejects at run time, fail-closed, on both
+     routes (the older runtime div-by-zero law). *)
+  let run_zero ~opt ~new_expr ~old_expr ~x rows =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin15b_old_lovelace old_expr)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_datum new_expr)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_datum new_expr)
+    in
+    let check ~what wants n =
+      let ctx = set_datum_int x (keyed_outputs [ (out_addr0, n) ]) in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    List.iter (fun (name, wants, n) -> check ~what:name wants n) rows
+  in
+  run_zero ~opt:None ~new_expr:"Div(42, Dd.x)"
+    ~old_expr:"42 div Datum.minimum" ~x:0 [ ("zero-reject", `Reject, 100) ];
+  run_zero ~opt:None ~new_expr:"Mod(42, Dd.x)"
+    ~old_expr:"42 mod Datum.minimum" ~x:0 [ ("zero-reject", `Reject, 100) ];
+  run_zero ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~new_expr:"Div(42, Dd.x)" ~old_expr:"42 div Datum.minimum" ~x:0
+    [ ("zero-reject", `Reject, 100) ];
+  run_zero ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~new_expr:"Mod(42, Dd.x)" ~old_expr:"42 mod Datum.minimum" ~x:0
+    [ ("zero-reject", `Reject, 100) ];
+  (* Controls: a non-zero datum divisor divides (42 div 2 = 21). *)
+  run_zero ~opt:None ~new_expr:"Div(42, Dd.x)"
+    ~old_expr:"42 div Datum.minimum" ~x:2
+    [ ("div-accept", `Accept, 21); ("div-reject", `Reject, 20) ];
+  run_zero ~opt:None ~new_expr:"Mod(42, Dd.x)"
+    ~old_expr:"42 mod Datum.minimum" ~x:5
+    [ ("mod-accept", `Accept, 2); ("mod-reject", `Reject, 1) ]
+
+let test_twin15b_refusals _ =
+  (* Fences keep literal-or-datum bounds: call-form arithmetic in a
+     fence bound refuses (the upper-bound law). *)
+  assert_locked_refuses15b ~msg:"fence arithmetic bound refuses"
+    ~code:"PASC-EP-E008" ~line:6
+    {|program FenceArith;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(EndsBefore(ctx.TxInfo, Mul(6, 7)));
+  accept
+end.|};
+  (* A byte-string literal is not an integer bound (the operand law). *)
+  assert_locked_refuses15b ~msg:"bytes bound refuses" ~code:"PASC-EP-E008"
+    ~line:8
+    (twin15b_new_flat "\"abc\"");
+  (* The locked surface has no infix operators (E002 at [*]). *)
+  assert_locked_refuses15b ~msg:"infix star refuses" ~code:"PASC-EP-E002"
+    ~line:8
+    (twin15b_new_flat "2 * 3");
+  (* Unary minus is not a locked integer literal. *)
+  assert_locked_refuses15b ~msg:"negative literal refuses" ~code:"PASC-EP-E008"
+    ~line:8
+    (twin15b_new_flat "-5")
+
+let test_twin15b_other_legs _ =
+  (* One dynamic bound per remaining value leg: the quantity_bound path
+     is shared, so a single Mul row each (plus caps) covers the legs;
+     Div/Mod/zero-guard per-op semantics live in the shared
+     with_int_operand walk pinned by the lovelace battery above. *)
+  let run_leg ~label ~opt ~old_req ~new_req ~accept_ctx rows =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (shell1 old_req)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin15b_new_datum_req new_req)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin15b_new_datum_req new_req)
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("older/" ^ what) ~printer:show wants
+        (verdict (eval old_arts ctx));
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:
+            (Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin15b-leg %s accept: old=%s off=%s\n%!" label
+      (show old_cost) (show off_cost);
+    (* The -O1 cap is met by the ADDENDUM 6(2) lowering work (prepass
+       removal + re-baseline); until then -O1 costs are figures. *)
+    (match opt with
+    | None ->
+        assert_bool
+          (Printf.sprintf "twin15b-leg %s: twin CPU %d <= old CPU %d" label
+             (fst off_cost) (fst old_cost))
+          (fst off_cost <= fst old_cost);
+        assert_bool
+          (Printf.sprintf "twin15b-leg %s: twin mem %d <= old mem %d" label
+             (snd off_cost) (snd old_cost))
+          (snd off_cost <= snd old_cost)
+    | Some _ ->
+        Printf.printf
+          "twin15b-leg %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
+          label)
+  in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  let mints_old op =
+    Printf.sprintf "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, %s);\n" op
+  in
+  let mints_new op =
+    Printf.sprintf "MintsAssetAtLeast(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
+  in
+  let exact_old op =
+    Printf.sprintf "  require Context.Tx.MintsAssetExactly(policyA, tokenA, %s);\n" op
+  in
+  let exact_new op =
+    Printf.sprintf "MintsAssetExactly(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
+  in
+  let spends_old op =
+    Printf.sprintf "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, %s);\n" op
+  in
+  let spends_new op =
+    Printf.sprintf "SpendsAssetAtLeast(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
+  in
+  let pays_old op =
+    Printf.sprintf
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, %s);\n"
+      op
+  in
+  let pays_new op =
+    Printf.sprintf
+      "OutputPaysAssetAtLeast(ctx.TxInfo, party, sym, \"%s\", %s)"
+      tokenA_hex op
+  in
+  let paid_old op =
+    Printf.sprintf
+      "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, %s);\n"
+      op
+  in
+  let paid_new op =
+    Printf.sprintf
+      "AssetPaidToAtLeast(ctx.TxInfo, party, sym, \"%s\", %s)"
+      tokenA_hex op
+  in
+  let run_all ~tag ~opt =
+    let x = 2 in
+    let bound = 4 in
+    run_leg ~label:(tag ^ "-mints") ~opt
+      ~old_req:(mints_old "Datum.minimum * 2")
+      ~new_req:(mints_new "Mul(Dd.x, 2)")
+      ~accept_ctx:
+        (set_datum_int x
+           (ctx_with_mint (mint_value policyA [ (tokenA, bound) ])))
+      [
+        ( "mints-accept",
+          `Accept,
+          set_datum_int x
+            (ctx_with_mint (mint_value policyA [ (tokenA, bound) ])) );
+        ( "mints-reject",
+          `Reject,
+          set_datum_int x
+            (ctx_with_mint (mint_value policyA [ (tokenA, bound - 1) ])) );
+      ];
+    run_leg ~label:(tag ^ "-exact") ~opt
+      ~old_req:(exact_old "Datum.minimum * 2")
+      ~new_req:(exact_new "Mul(Dd.x, 2)")
+      ~accept_ctx:
+        (set_datum_int x
+           (ctx_with_mint (mint_value policyA [ (tokenA, bound) ])))
+      [
+        ( "exact-accept",
+          `Accept,
+          set_datum_int x
+            (ctx_with_mint (mint_value policyA [ (tokenA, bound) ])) );
+        ( "exact-reject",
+          `Reject,
+          set_datum_int x
+            (ctx_with_mint (mint_value policyA [ (tokenA, bound + 1) ])) );
+      ];
+    run_leg ~label:(tag ^ "-spends") ~opt
+      ~old_req:(spends_old "Datum.minimum * 2")
+      ~new_req:(spends_new "Mul(Dd.x, 2)")
+      ~accept_ctx:
+        (set_datum_int x
+           (set_inputs
+              (U.DataList [ twin6_txin 2 0; twin6_txin 2 1 ])
+              (base_ctx ())))
+      [
+        ( "spends-accept",
+          `Accept,
+          set_datum_int x
+            (set_inputs
+               (U.DataList [ twin6_txin 2 0; twin6_txin 2 1 ])
+               (base_ctx ())) );
+        ( "spends-reject",
+          `Reject,
+          set_datum_int x
+            (set_inputs
+               (U.DataList [ twin6_txin 1 0; twin6_txin 1 1 ])
+               (base_ctx ())) );
+      ];
+    run_leg ~label:(tag ^ "-pays") ~opt
+      ~old_req:(pays_old "Datum.minimum * 2")
+      ~new_req:(pays_new "Mul(Dd.x, 2)")
+      ~accept_ctx:
+        (set_datum_int x
+           (map_output_values
+              (fun _ -> mint_value policyA [ (tokenA, bound) ])
+              (base_ctx ())))
+      [
+        ( "pays-accept",
+          `Accept,
+          set_datum_int x
+            (map_output_values
+               (fun _ -> mint_value policyA [ (tokenA, bound) ])
+               (base_ctx ())) );
+        ( "pays-reject",
+          `Reject,
+          set_datum_int x
+            (map_output_values
+               (fun _ -> mint_value policyA [ (tokenA, bound - 1) ])
+               (base_ctx ())) );
+      ];
+    run_leg ~label:(tag ^ "-paid") ~opt
+      ~old_req:(paid_old "Datum.minimum * 2")
+      ~new_req:(paid_new "Mul(Dd.x, 2)")
+      ~accept_ctx:
+        (set_datum_int x
+           (set_outputs
+              (U.DataList [ twin8_txout out_addr0 2; twin8_txout out_addr0 2 ])
+              (base_ctx ())))
+      [
+        ( "paid-accept",
+          `Accept,
+          set_datum_int x
+            (set_outputs
+               (U.DataList
+                  [ twin8_txout out_addr0 2; twin8_txout out_addr0 2 ])
+               (base_ctx ())) );
+        ( "paid-reject",
+          `Reject,
+          set_datum_int x
+            (set_outputs
+               (U.DataList
+                  [ twin8_txout out_addr0 1; twin8_txout out_addr0 2 ])
+               (base_ctx ())) );
+      ]
+  in
+  run_all ~tag:"default" ~opt:None;
+  run_all ~tag:"O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
 let suite =
   "VP value and token predicates"
   >::: [
@@ -1768,6 +2523,15 @@ let suite =
          >:: test_asset_paid_to_at_least_twin;
          "twin 12 OutputPaysLovelaceAtLeast locked twin"
          >:: test_output_pays_lovelace_twin;
+         "twin 15b call-form arithmetic folds + verdicts"
+         >:: test_twin15b_fold;
+         "twin 15b dynamic datum arithmetic" >:: test_twin15b_dynamic_datum;
+         "twin 15b redeemer-tag arithmetic (twin-only)"
+         >:: test_twin15b_tag;
+         "twin 15b zero laws" >:: test_twin15b_zero;
+         "twin 15b bound refusals" >:: test_twin15b_refusals;
+         "twin 15b arithmetic on the other value legs"
+         >:: test_twin15b_other_legs;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
          "declared purpose source-wins (PASC-P5-E013)"
