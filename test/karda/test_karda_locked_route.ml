@@ -2865,6 +2865,43 @@ let test_eval_spending_narrow_unused_cast_off _ =
         malformed_outrefs)
     (List.filter (fun (tag, _) -> tag = "-off" || tag = "-off-O1") sets)
 
+(** Lane 90 r10: a dead context-cell cast shadowed by a dead alias (the
+    V2-skeleton shape — an unread narrow chain under a constant body) must
+    still compile under ledger-context off. The emitted cast keeps the
+    shadowed bind alive; the name-keyed fixpoint once let the alias
+    silence the cast's mention and died with [unbound name rawCtx]. *)
+let skeleton_shadow_source =
+  String.concat "\n"
+    [ "/ skeleton shadow.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  require[\"skeleton\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let skeleton_ctx () =
+  let txinfo_data =
+    mint_txinfo ~inputs:[] ~mint:(U.Map [])
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; constr 0 [] ]
+
+let test_eval_skeleton_shadow_off _ =
+  let label = "eval-skeleton-shadow" in
+  let sets =
+    [ ("-off", compile_ledger_off ~label skeleton_shadow_source);
+      ("-off-O1", compile_ledger_off_o1 ~label skeleton_shadow_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-accept") arts (skeleton_ctx ()))
+    sets
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -3226,6 +3263,7 @@ let () =
              "spending-payload-verdicts" >:: test_eval_spending_narrow_payload_verdicts;
              "spending-unused-cast-off" >::
              test_eval_spending_narrow_unused_cast_off;
+             "skeleton-shadow-off" >:: test_eval_skeleton_shadow_off;
              "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

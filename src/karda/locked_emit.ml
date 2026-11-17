@@ -347,6 +347,20 @@ let ledger_payload_require (message : string) =
       true
   | _ -> false
 
+(** The emitter's require gates as a predicate for the liveness analysis:
+    a require dropped here never evaluates, so it contributes no live
+    names. This must mirror the [CRequire] arms of [emit_stmts] exactly:
+    a gate added there without updating this predicate keeps dead binds
+    alive (safe, never unsound). *)
+let drop_requirement (origin : require_origin) (message : string) =
+  ((not (purpose_on () && purpose_tag_on ()))
+   && origin = Adapter_require
+   && purpose_require message)
+  ||
+  ((not (ledger_on ()))
+   && origin = Adapter_require
+   && ledger_payload_require message)
+
 (** A TxInfo field already headed by the arity walk, or a fresh extract. *)
 let lookup_shared_txfield (txinfo : C.var) (idx : int) : C.var option =
   Hashtbl.find_opt shared_txflds (txinfo, idx)
@@ -3860,12 +3874,19 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
              | LWhere _ -> true
              | _ -> false)
          || (match value with
-             | LCast { cnarrow = true; cctx = None; _ }
+             | LCast { cnarrow = true; cctx = None; _ } as cast
                when not (ledger_on ())
-                    && not (List.mem name (live_names rest final)) ->
+                    && List.mem name
+                         (elidable_names ~drop_req:drop_requirement
+                            (CBind (name, cast, vty))
+                            rest final) ->
                  true
-             | LName _ when not (ledger_on ())
-                    && not (List.mem name (live_names rest final)) ->
+             | LName _ as alias
+               when not (ledger_on ())
+                    && List.mem name
+                         (elidable_names ~drop_req:drop_requirement
+                            (CBind (name, alias, vty))
+                            rest final) ->
                  true
              | _ -> false)
       then
@@ -3882,8 +3903,8 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
            stays, and the unread binding validated nothing the rest
            observes. Used narrow bindings keep every check. A dead
            alias (a renaming that performs no check) is skipped with
-           the dead chain it belongs to, so an unread narrow binding
-           leaves no dangling reference behind. *)
+           the dead chain it belongs to; the elision set is closed
+           under reference, so no emitted bind can dangle. *)
         emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
           ~is_r2 rest final ~k_result
       else begin

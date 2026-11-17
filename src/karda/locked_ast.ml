@@ -842,13 +842,17 @@ let rec free_expr acc = function
     reader is another dead narrow cast) stay out. The set only grows, so
     shadowing can only keep a binding, never drop a read one; the
     emitter raises [Invalid_argument] on any unbound read, so a missed
-    use would fail loudly at compile time rather than miscompile. *)
-let live_names (stmts : checked_stmt list) (final : lexpr option) :
-    string list =
+    use would fail loudly at compile time rather than miscompile.
+    [drop_req] mirrors the emitter's require gates: a dropped require
+    contributes no roots, since it never evaluates. *)
+let live_names ?(drop_req = fun _ _ -> false)
+    (stmts : checked_stmt list) (final : lexpr option) : string list =
   let rec free_all_stmts acc = function
     | [] -> acc
-    | CRequire (_, cond, _, _) :: rest ->
-        free_all_stmts (free_expr acc cond) rest
+    | CRequire (message, cond, _, origin) :: rest ->
+        free_all_stmts
+          (if drop_req origin message then acc else free_expr acc cond)
+          rest
     | CBind (_, value, _) :: rest ->
         free_all_stmts (free_expr acc value) rest
     | CExpr (value, _) :: rest -> free_all_stmts (free_expr acc value) rest
@@ -867,7 +871,8 @@ let live_names (stmts : checked_stmt list) (final : lexpr option) :
     in
     List.fold_left
       (fun acc -> function
-        | CRequire (_, cond, _, _) -> free_expr acc cond
+        | CRequire (message, cond, _, origin) ->
+            if drop_req origin message then acc else free_expr acc cond
         | CBind _ -> acc
         | CExpr (value, _) -> free_expr acc value
         | CConstrDecl _ -> acc
@@ -885,6 +890,92 @@ let live_names (stmts : checked_stmt list) (final : lexpr option) :
       | _ -> ())
     (List.rev stmts);
   !live
+
+(** Bindings the emitter may drop under ledger-context off: unread narrow
+    casts and dead pure aliases, closed under reference. Liveness alone is
+    not enough: a dead-but-emitted bind (any other value shape) still
+    evaluates its references, so skipping a name requires every mention to
+    sit inside likewise-skipped binds. The fixpoint starts from the dead
+    skippable-typed binds and shrinks to those whose mentions never escape
+    the set; mentions from live code are impossible (they would be live).
+    The escape test is per occurrence, not per name: a non-candidate
+    occurrence is always emitted, so its mentions escape even when a
+    same-named skipped alias shares the name (shadowing).
+    The emitter additionally gates on ledger-context off. *)
+let elidable_names ?(drop_req = fun _ _ -> false)
+    (cur : checked_stmt) (rest : checked_stmt list)
+    (final : lexpr option) : string list =
+  (* [cur] joins the analysis so the bind under consideration is itself
+     skippable, and so a live [cur] contributes its value's names (its
+     dependencies must stay bound). A dead [cur] contributes nothing. *)
+  let stmts = cur :: rest in
+  let live = live_names ~drop_req stmts final in
+  let show = function
+    | CBind (n, LCast { cnarrow; cctx; _ }, _) ->
+        Printf.sprintf "%s:cast(nw=%b,ctx=%s)" n cnarrow
+          (match cctx with None -> "none" | Some _ -> "some")
+    | CBind (n, LName _, _) -> n ^ ":alias"
+    | CBind (n, _, _) -> n ^ ":other"
+    | CRequire (msg, _, _, _) ->
+        "req:" ^ String.sub msg 0 (min 20 (String.length msg))
+    | CExpr _ -> "expr"
+    | CConstrDecl _ -> "decl"
+    | COn _ -> "on"
+  in
+  let dump skip =
+    if Sys.getenv_opt "LANE90_DUMP_ELIDABLE" <> None then
+      Printf.eprintf "LANE90 live=[%s] skip=[%s] binds=[%s]\n%!"
+        (String.concat "," live)
+        (String.concat "," skip)
+        (String.concat "," (List.map show stmts))
+  in
+  let is_cand = function
+    | CBind (_, LCast { cnarrow = true; cctx = None; _ }, _) -> true
+    | CBind (_, LName _, _) -> true
+    | _ -> false
+  in
+  let rec binds_everywhere acc = function
+    | [] -> acc
+    | (CBind (n, v, _) as s) :: rest ->
+        let acc = (n, v, is_cand s) :: acc in
+        binds_everywhere acc rest
+    | (CRequire _ | CExpr _ | CConstrDecl _) :: rest ->
+        binds_everywhere acc rest
+    | COn { con_arms; _ } :: rest ->
+        binds_everywhere
+          (List.fold_left
+             (fun a (_, _, _, ss) -> binds_everywhere a ss)
+             acc con_arms)
+          rest
+  in
+  let all = binds_everywhere [] stmts in
+  let cands =
+    List.fold_left
+      (fun acc (n, _, c) -> if c && not (List.mem n live) then n :: acc else acc)
+      [] all
+  in
+  let rec close skip =
+    let skip' =
+      List.filter
+        (fun n ->
+          not
+            (List.exists
+               (fun (m, v, c) ->
+                 (* An occurrence is emitted unless it is itself a skipped
+                    candidate; a same-named skipped alias must not silence
+                    the mentions of an emitted same-named cast (lane 90
+                    r10: the V2-skeleton context cell and its shadowing
+                    alias share [ctx]). *)
+                 ((not c) || (not (List.mem m skip)))
+                 && List.mem n (free_expr [] v))
+               all))
+        skip
+    in
+    if List.length skip' = List.length skip then skip else close skip'
+  in
+  let result = close cands in
+  dump result;
+  result
 
 and body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
