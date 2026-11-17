@@ -57,6 +57,61 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
       then Ledger
       else User
 
+(** Extension F lockstep domain (lane 90 r9 F1): element-wise [`&`] pairs
+    rows of ONE ledger list in walk order — two per-row [`=`] legs over
+    tx[`inputs;...], or two over tx[`mint;...] — and [where] keeps the
+    masked rows of ONE ledger list. The surface documents per-walk
+    composition only (the Inputs-walk row composes per-row [`=`] legs
+    with [`&`]; the Mint-walk row masks rows with [where]); rows from
+    different lists have no defined pairing, so the checker refuses them
+    located instead of pairing silently. A [None] domain (an unreachable
+    shape — every admitted vector core resolves to a walk) refuses too:
+    pairing is defined only within one known list. *)
+type walk_domain = DInputs | DMint
+
+let rec walk_domain_of_lexpr (env : (string * ty * lexpr) list)
+    (seen : string list) (e : lexpr) : walk_domain option =
+  match e with
+  | LInputsTxid | LInputsIndex -> Some DInputs
+  | LMintPolicy | LMintQuantity -> Some DMint
+  | LEqVec (a, b, _, _) -> (
+      (* Exactly one side is the walked list (the checker admits a row
+         list only against a scalar); take whichever side resolves to a
+         list, refusing a clash. *)
+      match (walk_domain_of_lexpr env seen a, walk_domain_of_lexpr env seen b) with
+      | Some x, None | None, Some x -> Some x
+      | Some x, Some y -> if x = y then Some x else None
+      | None, None -> None)
+  | LAndVec (a, b) | LWhere (a, b) -> (
+      match (walk_domain_of_lexpr env seen a, walk_domain_of_lexpr env seen b) with
+      | Some x, Some y -> if x = y then Some x else None
+      | _ -> None)
+  | LName n ->
+      if List.mem n seen then None
+      else (
+        match List.find_opt (fun (m, _, _) -> m = n) env with
+        | None -> None
+        | Some (_, _, bound) -> walk_domain_of_lexpr env (n :: seen) bound)
+  | _ -> None
+
+(** Extension F lockstep (lane 90 r9 F1): true when the resolved row
+    list is a filtered [where] result rather than a full walk. A filtered
+    list is shorter than the walk, so masking it again pairs a short
+    list against a full-length mask with no defined alignment (the
+    reviewer's W1/W2: front-pairing accepts where back-pairing
+    rejects). Only full walks mask. *)
+let rec list_is_filtered (env : (string * ty * lexpr) list)
+    (seen : string list) (e : lexpr) : bool =
+  match e with
+  | LWhere _ -> true
+  | LName n ->
+      if List.mem n seen then false
+      else (
+        match List.find_opt (fun (m, _, _) -> m = n) env with
+        | None -> false
+        | Some (_, _, bound) -> list_is_filtered env (n :: seen) bound)
+  | _ -> false
+
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
     checked program never reaches an [invalid_arg] in code generation.
@@ -776,7 +831,35 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  | None -> e)
              | _ -> e
            in
-           (LWhere (llx, resolve_name env mlx), TIntList)
+           let mask = resolve_name env mlx in
+           (* Extension F lockstep (lane 90 r9 F1): LIST where MASK keeps
+              the masked rows of ONE ledger list — the list and the mask
+              walk the same list. Cross-list masking refuses located. *)
+           (if list_is_filtered env [] llx then
+              (* A filtered where result is shorter than the walk, so
+                 masking it again pairs a short list against a
+                 full-length mask with no defined alignment (W1/W2:
+                 front-pairing accepts where back-pairing rejects).
+                 Conjoin the masks and filter the walk once. *)
+              refuse code_cmp_types span
+                "where masks a full per-row ledger list: masking a \
+                 filtered where result pairs a short list against a \
+                 full-length mask, so no row pairing is defined. \
+                 Conjoin the masks and filter the walk once, as in \
+                 qty where ((qty <> 7) & (qty = 5)) (KRD-08)"
+            else
+              match
+                (walk_domain_of_lexpr env [] llx, walk_domain_of_lexpr env [] mask)
+              with
+              | (Some DInputs, Some DInputs) | (Some DMint, Some DMint) ->
+                  (LWhere (llx, mask), TIntList)
+              | _ ->
+                  refuse code_cmp_types span
+                    "where keeps the masked rows of one ledger list: an \
+                     integer row list masked by an element-wise Boolean \
+                     vector over the same list (both tx[`inputs;...], or \
+                     both tx[`mint;...]). These sides walk different \
+                     ledger lists, so no row pairing is defined (KRD-08)")
        | TIntList, TBoolVec ->
            refuse code_cmp_types span
              "where masks by an element-wise Boolean vector (a per-row \
@@ -818,8 +901,24 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       in
       if lty = TBoolVec && rty = TBoolVec then
         match vec_core env le, vec_core env re with
-        | `Elem, `Elem ->
-            (LAndVec (resolve_name env le, resolve_name env re), TBoolVec)
+        | `Elem, `Elem -> (
+            (* Extension F lockstep (lane 90 r9 F1): element-wise & pairs
+               rows of ONE ledger list in walk order — two per-row `=`
+               legs over the same walk. Cross-list pairing refuses
+               located. *)
+            match
+              (walk_domain_of_lexpr env [] le, walk_domain_of_lexpr env [] re)
+            with
+            | (Some DInputs, Some DInputs) | (Some DMint, Some DMint) ->
+                (LAndVec (resolve_name env le, resolve_name env re), TBoolVec)
+            | _ ->
+                refuse code_cmp_types span
+                  "element-wise & pairs rows of one ledger list in walk \
+                   order: two per-row `=` legs over tx[`inputs;...], or \
+                   two over tx[`mint;...] (as in (tx[`inputs;`txid] = t) \
+                   & (tx[`inputs;`index] = i)). These sides walk different \
+                   ledger lists, so no row pairing is defined — reduce \
+                   each side first (KRD-08)")
         | _ ->
             refuse code_cmp_types span
               "element-wise & composes element-wise equalities (per-row \

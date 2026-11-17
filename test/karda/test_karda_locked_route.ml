@@ -1914,6 +1914,66 @@ let test_diag_where_scalar_mask _ =
     ~line:3
     (mint_diag_source "q: ctx`tx[`mint;`quantity] where 1;")
 
+(* Extension F lockstep (lane 90 r9 F1): element-wise & pairs rows of one
+   ledger list and LIST where MASK masks one list. Operands from
+   different lists (inputs vs mint) have no defined pairing and refuse
+   located (KRD-08) instead of pairing silently. *)
+let cross_domain_and_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  a: ctx`tx[`inputs;`index] = 0;";
+      "  b: ctx`tx[`mint;`quantity] = 1;";
+      "  n: +/ (a & b);";
+      "  require[\"cross\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_cross_domain_and _ =
+  assert_refusal_at ~label:"diag-cross-domain-and" ~code:"KARD-E2823"
+    ~line:6 cross_domain_and_source
+
+let cross_domain_where_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  mask: ctx`tx[`inputs;`index] = 0;";
+      "  q: +/ (ctx`tx[`mint;`quantity] where mask);";
+      "  require[\"w\"; q = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_cross_domain_where _ =
+  assert_refusal_at ~label:"diag-cross-domain-where" ~code:"KARD-E2823"
+    ~line:5 cross_domain_where_source
+
+(* Extension F lockstep (lane 90 r9 F1): a filtered where result is
+   shorter than the walk, so masking it again has no defined alignment
+   (front-pairing accepts where back-pairing rejects). Only full walks
+   mask; conjoin the masks and filter once. *)
+let nested_where_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  inner: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  q: +/ (inner where (ctx`tx[`mint;`quantity] = 5));";
+      "  require[\"w1\"; q = 5];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_nested_where _ =
+  assert_refusal_at ~label:"diag-nested-where" ~code:"KARD-E2823"
+    ~line:5 nested_where_source
+
 let test_diag_bad_txid_literal _ =
   assert_refusal_at ~label:"diag-bad-txid-literal" ~code:"KARD-E2823"
     ~line:3
@@ -2794,6 +2854,9 @@ let () =
              "row-ordering" >:: test_diag_row_ordering;
              "mixed-and" >:: test_diag_mixed_and;
              "where-scalar-mask" >:: test_diag_where_scalar_mask;
+             "cross-domain-and" >:: test_diag_cross_domain_and;
+             "cross-domain-where" >:: test_diag_cross_domain_where;
+             "nested-where" >:: test_diag_nested_where;
              "bad-txid-literal" >:: test_diag_bad_txid_literal;
              "near-txid-literal" >:: test_diag_near_txid_literal;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
