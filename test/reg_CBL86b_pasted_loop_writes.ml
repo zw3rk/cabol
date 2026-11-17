@@ -177,6 +177,7 @@ let prog ws_division main_paragraphs =
 
 let ws_plain = "       01 L PIC 9(3) VALUE 0."
 let ws_decl_i = "       01 L PIC 9(3) VALUE 0.\n       01 I PIC 9(2) VALUE 0."
+let ws_decl_k = "       01 L PIC 9(3) VALUE 0.\n       01 K PIC 9(3) VALUE 0."
 
 let main_twice p_body extra_paras =
   Printf.sprintf
@@ -600,6 +601,54 @@ let suite =
                 \           END-PERFORM.\n")
               "")
            (int 1);
+         (* Lane 86 r11 (review r9 B1): loop bodies ending in ADD then
+            an unconditional EXIT PERFORM CYCLE. ends_in_jump used to
+            miss the jump after an ADD, so the default route lost the
+            loop writes and the write after the loop. *)
+         cell "r11-b1-times-add-cycle"
+           ws_decl_k
+           (main_twice
+              (perform_r
+              ^ "           PERFORM 2 TIMES\n\
+                \           ADD 1 TO K\n\
+                \           COMPUTE QQ = 1\n\
+                \           EXIT PERFORM CYCLE\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 1);
+         cell "r11-b1-tb-add-cycle"
+           ws_decl_k
+           (main_twice
+              (perform_r
+              ^ "           MOVE 0 TO K.\n\
+                \           PERFORM UNTIL K >= 2\n\
+                \           ADD 1 TO K\n\
+                \           COMPUTE QQ = QQ + 1\n\
+                \           EXIT PERFORM CYCLE\n\
+                \           END-PERFORM.\n")
+              "")
+           (int 4);
+         (* Lane 86 r11 (review r9 B2): double-PERFORM paragraph with
+            an ADD before the shared PERFORM. The shared route used to
+            crash unlocated (BE-CPS-WF Free variable K); it now gives
+            the COBOL value. *)
+         cell "r11-b2-double-paste-add"
+           ws_plain
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P.\n\
+           \           PERFORM P.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           MOVE 0 TO K.\n\
+           \           ADD 1 TO K.\n\
+           \           PERFORM S.\n\
+           \       R.\n\
+           \           COMPUTE QQ = QQ * 10 + 1.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + 2.\n"
+           (int 22);
        ]
 
 let () = run_test_tt_main suite

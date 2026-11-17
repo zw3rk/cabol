@@ -2341,6 +2341,251 @@ let f6_odd_12 _ =
          \                  MOVE MV TO GD.\n\
          \                  GOBACK RETURNING GA.") ~needle:"[CBL-85]"
 
+(** Lane 86 r11 (review r9 B2/B3): assert a located transform refusal
+    mentioning [needle] at one (level, budget) route. The budgeted
+    (shared-route) compile runs in a forked child like
+    [compile_isolated]. *)
+let expect_transform_error_at ~label ~source ~level ~budget ~needle =
+  let tag =
+    Printf.sprintf "%s (%s, budget %s)" label (Opt.to_string level)
+      (match budget with None -> "default" | Some n -> string_of_int n)
+  in
+  let detail =
+    match budget with
+    | None -> (
+        match
+          (try Ok (compile_source ~label ~source level)
+           with Cabol_cps.Transform_error.Error err -> Error err)
+        with
+        | Ok _ -> None
+        | Error err -> Some (Cabol_cps.Transform_error.to_string err))
+    | Some n -> (
+        let err_path = Filename.temp_file "reg_c86_rerr_" ".txt" in
+        let outcome =
+          match Unix.fork () with
+          | 0 -> (
+              let refused =
+                try
+                  Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+                    (string_of_int n);
+                  ignore (compile_source ~label ~source level);
+                  None
+                with Cabol_cps.Transform_error.Error err ->
+                  Some (Cabol_cps.Transform_error.to_string err)
+              in
+              (match refused with
+              | Some msg -> (
+                  try
+                    let oc = open_out_bin err_path in
+                    Fun.protect
+                      ~finally:(fun () -> close_out_noerr oc)
+                      (fun () -> output_string oc msg)
+                  with Sys_error _ -> ())
+              | None -> ());
+              exit (match refused with None -> 0 | Some _ -> 1))
+          | pid ->
+              let _, status = Unix.waitpid [] pid in
+              status
+        in
+        let detail =
+          match outcome with
+          | Unix.WEXITED 1 -> (
+              try read_file err_path with Sys_error _ -> "")
+          | _ -> ""
+        in
+        (try Sys.remove err_path with Sys_error _ -> ());
+        match outcome with
+        | Unix.WEXITED 0 -> None
+        | Unix.WEXITED 1 -> Some detail
+        | _ ->
+            assert_failure (tag ^ ": budgeted child failed, got: " ^ detail))
+  in
+  match detail with
+  | None -> assert_failure (tag ^ ": expected a transform refusal, compiled")
+  | Some msg ->
+      assert_bool
+        (tag ^ ": refusal mentions " ^ needle ^ ", got: " ^ msg)
+        (str_contains msg needle)
+
+(** Lane 86 r11 (review r9 B2): double-PERFORM paragraph whose loop
+    body is ADD-then-EXIT-PERFORM-CYCLE. The default routes give the
+    COBOL value; the shared route refuses located [CBL-84] (BASE
+    crashed unlocated there). *)
+let f6_r11_b2_loop_take_shared _ =
+  let source =
+    prog
+      "       01 L PIC 9(18) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           COMPUTE QQ = 0.\n\
+       \           PERFORM P\n\
+       \           PERFORM P.\n\
+       \           COMPUTE L = QQ.\n\
+       \           GOBACK RETURNING L.\n\
+       \       P.\n\
+       \           PERFORM R\n\
+       \           MOVE 0 TO K\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \             ADD 1 TO K\n\
+       \             COMPUTE QQ = QQ * 10 + 2\n\
+       \             EXIT PERFORM CYCLE\n\
+       \           END-PERFORM\n\
+       \           PERFORM T.\n\
+       \       R.\n\
+       \           COMPUTE QQ = QQ * 10 + 1.\n\
+       \       S.\n\
+       \           COMPUTE QQ = QQ * 10 + 2.\n\
+       \       T.\n\
+       \           COMPUTE QQ = QQ * 10 + 3.\n"
+  in
+  check_value ~label:"f6-r11-b2-loop-take-shared" ~source
+    ~expected:(int_result "123123");
+  expect_transform_error_at ~label:"f6-r11-b2-loop-take-shared" ~source
+    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+
+(** Lane 86 r11 (review r9 B2): shared-route use of a paragraph-local
+    name with no reaching binder refuses located [CBL-84] instead of
+    compiling to a wrong value (BASE crashed unlocated). *)
+let f6_r11_b2_undeclared_shared _ =
+  expect_transform_error_at
+    ~label:"f6-r11-b2-undeclared-shared"
+    ~source:
+      (prog
+         "       01 L PIC 9(3) VALUE 0."
+         "       MAIN-LOGIC.\n\
+          \           COMPUTE QQ = 0.\n\
+          \           PERFORM P.\n\
+          \           PERFORM P.\n\
+          \           IF QQ NOT = 99\n\
+          \              REJECT BECAUSE \"QQ must be 99\"\n\
+          \           END-IF.\n\
+          \           COMPUTE L = QQ.\n\
+          \           GOBACK RETURNING L.\n\
+          \       P.\n\
+          \           COMPUTE QQ = 1.\n\
+          \           PERFORM R.\n\
+          \       R.\n\
+          \           COMPUTE ZZ = 2.\n\
+          \           COMPUTE QQ = QQ + ZZ.\n")
+    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+
+(** Lane 86 r11 (review r9 B2, lane-69 R15-B2-PLAIN-NOMAIN): a
+    case-only reference must always refuse with [CBL-84] (user
+    decision 2026-11-11); the shared-route fallback must not compile
+    it. *)
+let f6_r11_b2_caseonly_nomain _ =
+  expect_transform_error_at
+    ~label:"f6-r11-b2-caseonly-nomain"
+    ~source:
+      (prog
+         "       01 L PIC 9(3) VALUE 0.\n\
+          \       01 T PIC 9 OCCURS 2 TIMES VALUE 7."
+         "       MAIN-LOGIC.\n\
+          \           PERFORM P.\n\
+          \           PERFORM P.\n\
+          \           GOBACK RETURNING L.\n\
+          \       P.\n\
+          \           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n\
+          \           PERFORM S\n\
+          \           END-PERFORM.\n\
+          \       S.\n\
+          \           COMPUTE L = QQ.\n")
+    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+
+(** Lane 86 r11 (review r9 B3): take with a trailing statement nested
+    two loops deep under a PERFORM 1 TIMES middle loop. The arm flag
+    does not reach the outer TEST AFTER exit, so every route refuses
+    located [CBL-86] (BASE lowers the fit case to 200010000). *)
+let f6_r11_b3_triple_times_middle _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9 VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL I = 1\n\
+       \           ADD 1 TO I\n\
+       \           PERFORM 1 TIMES\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R.\n"
+  in
+  List.iter
+    (fun (level, budget) ->
+      expect_transform_error_at ~label:"f6-r11-b3-triple-times-middle"
+        ~source ~level ~budget ~needle:"[CBL-86]")
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
+      (Opt.O0, None) ]
+
+(** Lane 86 r11 (review r9 B3): same boundary with a PERFORM UNTIL
+    middle loop (the re-export guard's own nesting count fires). *)
+let f6_r11_b3_triple_until_middle _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9 VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL I = 1\n\
+       \           ADD 1 TO I\n\
+       \           PERFORM UNTIL J = 1\n\
+       \           ADD 1 TO J\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R.\n"
+  in
+  List.iter
+    (fun (level, budget) ->
+      expect_transform_error_at ~label:"f6-r11-b3-triple-until-middle"
+        ~source ~level ~budget ~needle:"[CBL-86]")
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
+      (Opt.O0, None) ]
+
+(** Lane 86 r11 (review r9 N1): checked arithmetic into a P-scaled
+    array element scales like the scalar case. *)
+let f6_r11_n1_array_checked_add _ =
+  check_value_budgets ~label:"f6-r11-n1-array-checked-add"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9PP OCCURS 2 TIMES.\n\
+          \       01 WS-R PIC 9(5) VALUE 0."
+         "       MAIN-LOGIC.\n\
+          \           ADD 949 TO WS-A (1) ON SIZE ERROR CONTINUE NOT ON SIZE ERROR CONTINUE END-ADD.\n\
+          \           COMPUTE WS-R = WS-A (1).\n\
+          \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "900")
+
+(** Lane 86 r11 (review r9 N1): MOVE into an array element keeps the
+    historical raw store. *)
+let f6_r11_n1_array_move_raw _ =
+  check_value_budgets ~label:"f6-r11-n1-array-move-raw"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9PP OCCURS 2 TIMES.\n\
+          \       01 WS-R PIC 9(5) VALUE 0."
+         "       MAIN-LOGIC.\n\
+          \           MOVE 949 TO WS-A (1).\n\
+          \           COMPUTE WS-R = WS-A (1).\n\
+          \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "949")
+
 let suite =
   "cbl86-on-size-error"
   >::: [
@@ -2415,6 +2660,13 @@ let suite =
          "comp5-wide-fit" >:: comp5_wide_fit;
          "vpic-overflow" >:: vpic_overflow;
          "vpic-fit" >:: vpic_fit;
+         "f6-r11-b2-loop-take-shared" >:: f6_r11_b2_loop_take_shared;
+         "f6-r11-b2-undeclared-shared" >:: f6_r11_b2_undeclared_shared;
+         "f6-r11-b2-caseonly-nomain" >:: f6_r11_b2_caseonly_nomain;
+         "f6-r11-b3-triple-times-middle" >:: f6_r11_b3_triple_times_middle;
+         "f6-r11-b3-triple-until-middle" >:: f6_r11_b3_triple_until_middle;
+         "f6-r11-n1-array-checked-add" >:: f6_r11_n1_array_checked_add;
+         "f6-r11-n1-array-move-raw" >:: f6_r11_n1_array_move_raw;
        ]
 
 let () = run_test_tt_main suite
