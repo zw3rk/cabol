@@ -3753,6 +3753,64 @@ malformed sweep where BASE rejects and HEAD accepts). Pinned as
 Reject in `test_locked_count_distinct` (`r6/malcred/count`). No action;
 recorded so a future strictness audit can find it.
 
+### DEBT-CARDALOG-COUNT-R10-DERIVED-ROWS: F10 on-chain budget overruns on derived rows, bottom-up sort plus sorted-input fast path (shipped r10)
+
+Lane 94 r10 F10 (blocking): 11 rows of the 60-row derived growth
+table that main 50d59c95e evaluates inside the Plutus V3 budget (cpu
+1e10, mem 1.4e7) left the r9 HEAD budget over (e.g. count(outval)
+64x4 default 105%/246% and -O1 156%/416%; count(paid) 64x4 -O1 116%
+mem; sum(outval) 16x4 -O1 140% mem vs 38% BASE). Root cause,
+established by per-derivation cpu/mem splits: the dedup machinery,
+not the blobs — the top-down sort's split pass plus per-step
+whole-key compares on length-prefixed concatenated multi-field keys.
+Legacy-key elision and hashed multi blobs (P1/P2) bought only ~2-3%.
+
+Fix, committed signed in lane 94 r10 (locked_fold.ml): (a) the sort
+is now bottom-up (pair_up/merge_pairs, fused merge_count/merge_total,
+no materialized sorted list; runs travel Constr-wrapped because pluc
+checks mkCons element types); (b) multi-field derived heads
+(SH_fields only: every head field scalar, classified at compile time)
+cons a structured key (the head field Datas as a Data list,
+positional and injective, no per-row blobs or hashes) and the
+assembly verifies monotonic order linearly with a lazy per-field tag
+compare (0 same / 1 asc / 2 desc; deeper fields sit under the
+all-equal-so-far Delay thunk; per-field sames double as the equality
+test, so no whole-key equalsData). On success the checked total is
+returned directly (no rehash, no sort); on an order violation the
+assembly falls back to rehash plus the bottom-up sort on the let-bound
+original collect, so semantics stay byte-identical. A lean
+established-direction loop (previous key carried unlisted, single
+forbidden-tag test, no direction bookkeeping) runs the hot path after
+a dir-less general loop orders the first pair. Single/const/legacy
+shapes keep byte-identical codegen. Two codegen bugs found via raw
+pluc probes and fixed: the sum collect consed a bare [key;value] UPLC
+list into the Data seen-set (mkCons element-type fault; fixed by
+wrapping the pair with listData), and the checked total was
+IData-packed Data while the aggregate result must be a raw Integer
+(fixed by unIData in the success branch).
+
+Evidence: value twins exact on all probe cells both levels; exclusive
+60-row rerun of the reviewer's growth table (both levels, budget
+column): every row main evaluates inside the budget stays inside on
+HEAD with margin, and where main is <= 30% HEAD is <= 60% (e.g.
+count(outval) 64x4 def 59.3% vs 26.6% main, o1 91.9% vs 43.7% main;
+count(outval) 32x4 o1 46.7% vs 22.6% main; several sum rows where main
+is over budget now evaluate inside on HEAD, e.g. sum(outval) 64x4 def
+67.5% vs 246% main). The 6 rows where main itself exceeds budget are
+excluded from the criterion. Thin margins to watch: count(outval) 64x4
+def 59.3% (target 60%) and o1 91.9% (8% margin); both numbers are
+deterministic exclusive measurements.
+
+Open follow-ups (not lane-94 regressions): (1) the HEAD-only pluc
+nesting limit on a 2-walk helper at -O1 (nesting 1071 vs 1024) is
+walk/gate-dominated and backend-level — the same program shape needs
+backend shallowing outside this lane; (2) the -O1 program-size
+inflation (~1.6x mem vs default, systemic across old-path rows too)
+is a backend inliner effect; (3) dead `is_sorted_*` code verified
+removed (no references); in-tree cells cover the sort path (N-I S1-S5
+in test_locked_count_distinct); value-correct literal-clause-head
+acceptance is documented in the register (§5.3) and USAGE.
+
 ## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
 
 ### DEBT-L97-MATCHES-NAME: the stable "matches" language-row source-map name is gone (open)
