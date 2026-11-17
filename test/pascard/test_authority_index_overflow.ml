@@ -209,7 +209,7 @@ let assert_cli_refusal ~label ~index =
    index must be finite), so the product route reports the precise
    PASC-P5-E010 at the index start (line 5, col 105 for both overflow
    spellings) — never the retired diagnostic. *)
-let assert_cli_retired ~label ~index =
+let assert_cli_precise_overflow ~label ~index =
   if not (Sys.file_exists pascard_exe) then
     assert_failure
       "pascard_main.exe not built — the lane suite builds this dependency
@@ -253,8 +253,8 @@ let test_boundary_min_int_minus_one_cli _ =
   assert_cli_refusal ~label:"min_int-1 cli" ~index:min_int_minus_one
 
 let test_older_route_retired _ =
-  assert_cli_retired ~label:"max_int+1 older route" ~index:max_int_plus_one;
-  assert_cli_retired ~label:"huge +index older route" ~index:huge_positive
+  assert_cli_precise_overflow ~label:"max_int+1 older route" ~index:max_int_plus_one;
+  assert_cli_precise_overflow ~label:"huge +index older route" ~index:huge_positive
 
 let suite =
   "pascard-authority-index-overflow"
@@ -265,7 +265,7 @@ let suite =
          "huge negative index API" >:: test_huge_negative_api;
          "boundary max_int+1 CLI" >:: test_boundary_max_int_plus_one_cli;
          "boundary min_int-1 CLI" >:: test_boundary_min_int_minus_one_cli;
-         "older route retires PASC-SURFACE-RETIRED"
+         "older route overflows stay PASC-P5-E010 at 5:105"
          >:: test_older_route_retired;
        ]
 
