@@ -2933,7 +2933,8 @@ let rec emit_expr ~(path : string) ~(env : lenv)
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
-  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes; cledger }
+  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes; cledger;
+            cnarrow = _ }
     ->
       (* Every cast is the total walk: [chooseData], the constructor tag,
          and a null-proven field count. [None] counts a field and does not
@@ -3858,6 +3859,15 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
              match value with
              | LWhere _ -> true
              | _ -> false)
+         || (match value with
+             | LCast { cnarrow = true; cctx = None; _ }
+               when not (ledger_on ())
+                    && not (List.mem name (live_names rest final)) ->
+                 true
+             | LName _ when not (ledger_on ())
+                    && not (List.mem name (live_names rest final)) ->
+                 true
+             | _ -> false)
       then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
@@ -3866,7 +3876,14 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
            checker to the whole where nest (the reduction resolves the
            name via vector_of; any other position refuses located), so
            the name must never reach lowering. A static binding (M2)
-           likewise never lowers. *)
+           likewise never lowers. A narrow cast whose bound name is never
+           read likewise never lowers under ledger-context off (lane 90
+           r10): the adapter requires already dropped, the tag require
+           stays, and the unread binding validated nothing the rest
+           observes. Used narrow bindings keep every check. A dead
+           alias (a renaming that performs no check) is skipped with
+           the dead chain it belongs to, so an unread narrow binding
+           leaves no dangling reference behind. *)
         emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
           ~is_r2 rest final ~k_result
       else begin

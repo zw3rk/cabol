@@ -455,7 +455,7 @@ type lexpr =
   | LField of lexpr * int               (* 3G: field[xs; n] — positional projection *)
   | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
                cctx : ctx_shape option; cshapes : shape_kind option list;
-               cledger : bool }
+               cledger : bool; cnarrow : bool }
       (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell).
          [cshapes] is index-aligned with the fields. [None] is the historical
          cast (no field-kind check). [Some] is an explicit Data-kind check
@@ -465,7 +465,13 @@ type lexpr =
          and its subject value is at a ledger-built position. Only such a
          cast may drop checks under ledger-context (the whole cast) or
          purpose (the tag of a purpose script). A user cast, a user-module
-         target, and a ledger-named target over user Data stay checked. *)
+         target, and a ledger-named target over user Data stay checked.
+         [cnarrow] marks a purpose-narrow desugar cast (the Spending /
+         Minting / governance narrow nominals and their payload
+         refinements): under ledger-context off the emitter may skip the
+         whole cast when the bound name is never read, since the adapter
+         requires already dropped and the binding validates nothing the
+         rest of the program observes. Used bindings keep every check. *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
   (* R4BS re-base: the byte views — computations over byte-valued
@@ -797,6 +803,88 @@ let rec stmt_mentions_mint = function
       || List.exists
            (fun (_, _, _, stmts) -> List.exists stmt_mentions_mint stmts)
            con_arms
+
+(** Free names: every [LName] occurrence. Binders are ignored
+    (conservative: shadowing only adds apparent uses, never hides one).
+    No wildcard arm: a new lexpr constructor breaks this match and must
+    be classified. *)
+let rec free_expr acc = function
+  | LName n -> n :: acc
+  | LBool _ | LInt _ | LBytes _ | LTxSignatories | LValidityFrom
+  | LValidityTo | LMintCount | LInputsTxid | LInputsIndex | LMintPolicy
+  | LMintQuantity | LMintAsset _ | LMintCountAt ->
+      acc
+  | LPaidTo key -> free_expr acc key
+  | LIn (a, b, _) | LInVec (a, b, _) | LCmpInt (_, a, b) | LEqBytes (a, b)
+  | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
+  | LOr (a, b) | LAdd (a, b) | LMul (a, b) | LEqVec (a, b, _, _)
+  | LAndVec (a, b) | LWhere (a, b) ->
+      free_expr (free_expr acc a) b
+  | LSumVec a | LAllVec a | LNot a -> free_expr acc a
+  | LConstrTag a | LConstrFields a | LCount a | LFirst a | LDataKind a ->
+      free_expr acc a
+  | LField (a, _) -> free_expr acc a
+  | LCast { csubject = a; _ } -> free_expr acc a
+  | LNominalField (a, _) -> free_expr acc a
+  | LByteLen a | LByteInt a -> free_expr acc a
+  | LByteAt (a, b) -> free_expr (free_expr acc a) b
+  | LByteSlice (a, b, c) ->
+      free_expr (free_expr (free_expr acc a) b) c
+  | LByteConcat (a, b) -> free_expr (free_expr acc a) b
+  | LSha256 a -> free_expr acc a
+  | LBytesList (elems, _) -> List.fold_left free_expr acc elems
+
+(** Live bind names over a statement tail and final expression: a single
+    backward pass. Roots are the names read by non-bind statements, arm
+    bodies (over-approximated, arms included), and the final expression;
+    a [CBind] name joins only when read by live code, contributing its
+    own value's names. Dead chains (an unread narrow cast whose only
+    reader is another dead narrow cast) stay out. The set only grows, so
+    shadowing can only keep a binding, never drop a read one; the
+    emitter raises [Invalid_argument] on any unbound read, so a missed
+    use would fail loudly at compile time rather than miscompile. *)
+let live_names (stmts : checked_stmt list) (final : lexpr option) :
+    string list =
+  let rec free_all_stmts acc = function
+    | [] -> acc
+    | CRequire (_, cond, _, _) :: rest ->
+        free_all_stmts (free_expr acc cond) rest
+    | CBind (_, value, _) :: rest ->
+        free_all_stmts (free_expr acc value) rest
+    | CExpr (value, _) :: rest -> free_all_stmts (free_expr acc value) rest
+    | CConstrDecl _ :: rest -> free_all_stmts acc rest
+    | COn { con_scrut; con_arms; _ } :: rest ->
+        let acc =
+          List.fold_left
+            (fun a (_, _, _, ss) -> free_all_stmts a ss)
+            (free_expr acc con_scrut) con_arms
+        in
+        free_all_stmts acc rest
+  in
+  let roots =
+    let r =
+      match final with None -> [] | Some fe -> free_expr [] fe
+    in
+    List.fold_left
+      (fun acc -> function
+        | CRequire (_, cond, _, _) -> free_expr acc cond
+        | CBind _ -> acc
+        | CExpr (value, _) -> free_expr acc value
+        | CConstrDecl _ -> acc
+        | COn { con_scrut; con_arms; _ } ->
+            List.fold_left
+              (fun a (_, _, _, ss) -> free_all_stmts a ss)
+              (free_expr acc con_scrut) con_arms)
+      r stmts
+  in
+  let live = ref roots in
+  List.iter
+    (function
+      | CBind (name, value, _) ->
+          if List.mem name !live then live := free_expr !live value
+      | _ -> ())
+    (List.rev stmts);
+  !live
 
 and body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =

@@ -675,6 +675,24 @@ diagnostics.
   shared_paid_to narrow 97 B with body 84 B better than canonical. Probe
   `strictness_r10.md`: two unlisted decided strictness rows for hello
   (malformed outref index, datum tag 9; N3 family).
+  **Lane l90 r10b P3 (narrow-cast skip, `cnarrow` + `live_names`):**
+  unread narrow nominal casts (all six narrows) and dead aliases skip
+  under ledger-context off only; lock artifacts byte-identical, lock
+  verdicts unchanged, off now matches the older route on every si row
+  except SI-arity-1 (off accepts, old rejects — listed in
+  `strictness_r10.md`, same class as the survey envelope off-accepts).
+  Maintained cell `spending-unused-cast-off` in
+  `test/karda/test_karda_locked_route.ml` (lock rejects malformed
+  outref at default/-O1, off accepts, wrong purpose rejects
+  everywhere). New standing (off vs old, `fee_table_r10.md`): default
+  OVER (7): FC02 +29B, FC05-claim +36B, FC05-port +26B x2, FC06-port
+  +5B x2, FC06-refund +24B; o1 OVER (5): FC05-claim +98B, FC05-port
+  +186B x2, FC06-refund +11B, vector +53B; o1 marginal (controller
+  call): FC06-port x2 (bytes pass outright, fee +968/+889).
+  New passes: FC01-refund both levels, FC03 both, shared_paid_to
+  both, vector default, FC05-cancel both, FC02-o1. Verdict gates
+  green: locked suite 111/111, pairs 84 rows 0 flips, survey lock 0
+  flips, share battery only the known S7/N1 float-arms off-difference.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

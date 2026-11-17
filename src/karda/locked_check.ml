@@ -1392,11 +1392,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    ( nothing_tag,
                      LCmpInt (IEq, datum_arity, LInt (Z.of_int 0)) ) ));
           let spending = nominal_of_ref "PlutusV3" "SpendingScript" pspan pspan in
-          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env spending slx in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env spending slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let txoutref = nominal_of_ref "PlutusV3" "TxOutRef" pspan pspan in
           let (out_lx, out_ty) =
-            cast_cells ~scope ~stack ~env txoutref
+            cast_cells ~narrow:true ~scope ~stack ~env txoutref
               (LNominalField (cell_lx, 0))
           in
           let _ = bind_cell out_lx out_ty in
@@ -1435,7 +1435,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           require_adapter "karda locked surface: minting currency is not bytes"
             (LCmpInt (IEq, LDataKind raw_currency, LInt (Z.of_int 4)));
           let minting = nominal_of_ref "PlutusV3" "MintingScript" pspan pspan in
-          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env minting slx in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env minting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let view =
             { nspelling = "Minting";
@@ -1482,7 +1482,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             nominal_of_ref "PlutusV3" "CertifyingScript" pspan pspan
           in
           let (cast_lx, cast_ty) =
-            cast_cells ~scope ~stack ~env certifying slx
+            cast_cells ~narrow:true ~scope ~stack ~env certifying slx
           in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let view =
@@ -1521,7 +1521,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             "karda locked surface: voting voter has an unexpected tag"
             (LCmpInt (ILt, LConstrTag raw_voter, LInt (Z.of_int 3)));
           let voting = nominal_of_ref "PlutusV3" "VotingScript" pspan pspan in
-          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env voting slx in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env voting slx in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let view =
             { nspelling = "Voting";
@@ -1601,7 +1601,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             nominal_of_ref "PlutusV3" "ProposingScript" pspan pspan
           in
           let (cast_lx, cast_ty) =
-            cast_cells ~scope ~stack ~env proposing slx
+            cast_cells ~narrow:true ~scope ~stack ~env proposing slx
           in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let view =
@@ -1654,7 +1654,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             nominal_of_ref "PlutusV3" "RewardingScript" pspan pspan
           in
           let (cast_lx, cast_ty) =
-            cast_cells ~scope ~stack ~env rewarding slx
+            cast_cells ~narrow:true ~scope ~stack ~env rewarding slx
           in
           let (cell_lx, _) = bind_cell cast_lx cast_ty in
           let view =
@@ -1911,7 +1911,7 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
     against a resolved nominal — the shared core of the [cast] prim and
     the [$] casts. The caller checks the subject and resolves the target;
     only the record build (tag, arity, shapes, ledger mark) is shared. *)
-and cast_cells ~(scope : scope) ~(stack : string list)
+and cast_cells ?(narrow = false) ~(scope : scope) ~(stack : string list)
     ~(env : (string * ty * lexpr) list) (nominal : nominal) (lx : lexpr) :
     lexpr * ty =
   let shape_of = function
@@ -1937,7 +1937,8 @@ and cast_cells ~(scope : scope) ~(stack : string list)
         cctx = ctx_shape_of nominal;
         cshapes =
           List.map (fun (_, field) -> shape_of field) nominal.nfields;
-        cledger },
+        cledger;
+        cnarrow = narrow },
     TNominal nominal )
 
 (** M4: [cast[Type; value]] checks one Constr data cell against a declared

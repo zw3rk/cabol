@@ -2788,6 +2788,83 @@ let test_eval_spending_narrow_payload_verdicts _ =
         (spending_maybe_ctx ~maybe ()))
     malformed
 
+(** Lane 90 r10: an unread narrow binding keeps the purpose gate but drops
+    its nominal casts under ledger-context off. The [s] binding above is
+    never read, so the off artifact no longer validates the unread
+    TxOutRef: malformed outref nodes accept (as on the older route),
+    while the default route still named-rejects them (ruling-18
+    strictness stands) and a non-Spending purpose still rejects
+    everywhere (the tag require stays). Before the skip, the off builds
+    below rejected the malformed outref rows (scratch si_probe,
+    off=reject/evaluator); after, they accept like the older route. *)
+let spending_outref_ctx ~outref ~maybe () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 2000) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[ fb pkh_a ] ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag [ outref; maybe ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+let test_eval_spending_narrow_unused_cast_off _ =
+  let label = "eval-spending-unused-cast" in
+  let good_outref = constr 0 [ b "in_tx"; i 0 ] in
+  let good_just = just (constr 0 [ b "datum-bytes" ]) in
+  let malformed_outrefs =
+    [ constr 0 [ b "in_tx"; b "not-an-int" ];
+      constr 0 [ i 999; i 0 ];
+      i 7 ]
+  in
+  let wrong_purpose_ctx () =
+    let txinfo_data =
+      txinfo
+        ~valid_range:
+          (interval_data ~lower_closed:true (Finite 2000)
+             ~upper_closed:true Pos_inf)
+        ~signatories:[ fb pkh_a ] ()
+    in
+    let script_info =
+      constr P.ScriptInfo.minting_tag [ b "policy-bytes" ]
+    in
+    constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+  in
+  let sets =
+    [ ("", artifacts_of ~label
+          (compile_auto ~path:(label ^ ".karda")
+             spending_payload_ignorer_source));
+      ("-o1", compile_o1 ~label spending_payload_ignorer_source);
+      ("-off", compile_ledger_off ~label spending_payload_ignorer_source);
+      ("-off-O1", compile_ledger_off_o1 ~label spending_payload_ignorer_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-wellformed-accept") arts
+        (spending_outref_ctx ~outref:good_outref ~maybe:good_just ());
+      assert_reject ~label:(label ^ tag ^ "-wrong-purpose-reject") arts
+        (wrong_purpose_ctx ()))
+    sets;
+  List.iter
+    (fun (tag, arts) ->
+      List.iter
+        (fun outref ->
+          assert_reject ~label:(label ^ tag ^ "-lock-malformed-outref-reject")
+            arts
+            (spending_outref_ctx ~outref ~maybe:good_just ()))
+        malformed_outrefs)
+    (List.filter (fun (tag, _) -> tag = "" || tag = "-o1") sets);
+  List.iter
+    (fun (tag, arts) ->
+      List.iter
+        (fun outref ->
+          assert_accept ~label:(label ^ tag ^ "-off-malformed-accept") arts
+            (spending_outref_ctx ~outref ~maybe:good_just ()))
+        malformed_outrefs)
+    (List.filter (fun (tag, _) -> tag = "-off" || tag = "-off-O1") sets)
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -3147,6 +3224,8 @@ let () =
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
              "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;
              "spending-payload-verdicts" >:: test_eval_spending_narrow_payload_verdicts;
+             "spending-unused-cast-off" >::
+             test_eval_spending_narrow_unused_cast_off;
              "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
