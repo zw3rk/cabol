@@ -56,54 +56,38 @@ let contains text needle =
   in
   if String.length needle = 0 then true else loop 0
 
-(* FAM-1 retirement (lane 88 r9): [source] is a canonical flagship source,
-   so [E.measure] must fail before any artifact exists — the Error pins
-   the located 1:1 [PASC-SURFACE-RETIRED] naming the canonical v2 surface.
-   Fixture data is accepted but never evaluated. *)
-let assert_measure_retired ~label flagship source data =
-  match
-    E.measure ~flagship ~scenario:label ~expected:E.Accept ~source
-      ~fixture_data:data
-  with
-  | Ok _ -> assert_failure (label ^ ": retired source unexpectedly measured")
-  | Error message ->
-      assert_bool (label ^ ": retirement code, got: " ^ message)
-        (contains message "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": retired at 1:1, got: " ^ message)
-        (contains message ":1:1:");
-      assert_bool (label ^ ": names the canonical v2 surface, got: " ^ message)
-        (contains message "canonical v2 surface is retired")
+(* FAM-1 retirement disarmed (lane 88 r10): [source] is a canonical
+   flagship source, so [E.measure] runs the native route — the report
+   pins the observed verdict against the expected one (agreement). *)
+let assert_measure_agrees ~label flagship source expected data =
+  (match
+     E.measure ~flagship ~scenario:label ~expected ~source ~fixture_data:data
+   with
+  | Error message -> assert_failure (label ^ ": measure failed: " ^ message)
+  | Ok (E.Native_report report) ->
+      assert_bool (label ^ ": agreement") report.E.agreement;
+      (match expected, report.E.observed with
+      | E.Accept, E.Observed_accept -> ()
+      | E.Reject, E.Observed_reject _ -> ()
+      | _, _ ->
+          assert_failure
+            (label ^ ": observed verdict does not match expected"))
+  | Ok (E.Unavailable_report _) ->
+      assert_failure (label ^ ": flagship unexpectedly unavailable"))
 
-(* FAM-1 retirement (lane 88 r9): the public route retires a
-   canonical-shaped source with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the canonical v2 surface, and no artifact. *)
-let assert_public_retired ~label source =
+(* FAM-1 retirement disarmed (lane 88 r10): the public route admits a
+   canonical-shaped source — it compiles with an artifact and no
+   errors. *)
+let assert_public_admits ~label source =
   let outcome = Cabol_pascard.Pascard.compile_source source in
-  assert_bool (label ^ ": no artifact")
+  assert_bool (label ^ ": artifact present")
     (match outcome.Cabol_backend.Compile.artifacts with
-    | None -> true
-    | Some _ -> false);
-  assert_bool (label ^ ": public route reports an error")
-    (Cabol_backend.Diagnostic.has_error
-       outcome.Cabol_backend.Compile.diagnostics);
-  match
-    List.find_opt
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.code = "PASC-SURFACE-RETIRED")
-      outcome.Cabol_backend.Compile.diagnostics
-  with
-  | None -> assert_failure (label ^ ": missing PASC-SURFACE-RETIRED")
-  | Some d ->
-      (match d.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": retire line") 1
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": retire column") 1
-            loc.Cabol_backend.Diagnostic.col_start);
-      let msg = d.Cabol_backend.Diagnostic.message in
-      assert_bool (label ^ ": names the canonical v2 surface")
-        (contains msg "canonical v2 surface is retired")
+    | None -> false
+    | Some _ -> true);
+  assert_bool (label ^ ": public route reports no error")
+    (not
+       (Cabol_backend.Diagnostic.has_error
+          outcome.Cabol_backend.Compile.diagnostics))
 
 let existing_path paths =
   let rec find = function
@@ -129,34 +113,30 @@ let fake_input ?pid_file mode =
   | None -> mode ^ "\n"
 
 let test_fc01_accept_reject _ =
-  (* FAM-1 retirement (lane 88 r9): the canonical FC01 source retires at
-     the product route inside [E.measure] — retirement is independent of
-     the fixture data, so both the accept and reject vectors retire. *)
-  assert_measure_retired ~label:"FC01-accept" E.Fc01 E.fc01_source
+  (* Retirement disarmed: the canonical FC01 source measures natively —
+     the accept vector observes accept, the reject vector observes
+     reject. *)
+  assert_measure_agrees ~label:"FC01-accept" E.Fc01 E.fc01_source E.Accept
     (fc01_accept_data ());
-  assert_measure_retired ~label:"FC01-reject" E.Fc01 E.fc01_source
+  assert_measure_agrees ~label:"FC01-reject" E.Fc01 E.fc01_source E.Reject
     (fc01_reject_data ())
 
 let test_fc03_accept_reject _ =
-  (* FAM-1 retirement (lane 88 r9): the canonical FC03 source retires at
-     the product route inside [E.measure] — retirement is independent of
-     the fixture data, so both the accept and reject vectors retire. *)
-  assert_measure_retired ~label:"FC03-accept" E.Fc03 E.fc03_source
+  (* Retirement disarmed: the canonical FC03 source measures natively. *)
+  assert_measure_agrees ~label:"FC03-accept" E.Fc03 E.fc03_source E.Accept
     (fc03_accept_data ());
-  assert_measure_retired ~label:"FC03-reject" E.Fc03 E.fc03_source
+  assert_measure_agrees ~label:"FC03-reject" E.Fc03 E.fc03_source E.Reject
     (fc03_reject_data ())
 
 let test_fc01_public_direct_source_map_honesty _ =
-  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
-     FC01 source, so there is no public artifact whose source map could
-     be honest. *)
-  assert_public_retired ~label:"FC01" E.fc01_source
+  (* Retirement disarmed: the public route admits the canonical FC01
+     source, so the artifact (with its source map) exists. *)
+  assert_public_admits ~label:"FC01" E.fc01_source
 
 let test_fc03_public_direct_source_map_honesty _ =
-  (* FAM-1 retirement (lane 88 r9): the public route retires the canonical
-     FC03 source, so there is no public artifact whose source map could
-     be honest. *)
-  assert_public_retired ~label:"FC03" E.fc03_source
+  (* Retirement disarmed: the public route admits the canonical FC03
+     source, so the artifact (with its source map) exists. *)
+  assert_public_admits ~label:"FC03" E.fc03_source
 
 let test_parser_and_lower_route _ =
   let legacy_fc01 =
@@ -209,14 +189,12 @@ let test_parser_and_lower_route _ =
   | _ -> assert_failure "FC03 lower plan is not exact Threshold"
 
 let test_native_artifact_and_sizes _ =
-  (* FAM-1 retirement (lane 88 r9): the canonical flagship sources retire
-     inside [E.measure] before any artifact exists — there are no native
-     sizes, ceilings, costs, or source maps to pin. The retired Error pins
-     the located 1:1 [PASC-SURFACE-RETIRED] naming the canonical v2
-     surface. *)
-  assert_measure_retired ~label:"FC01-artifact" E.Fc01 E.fc01_source
+  (* Retirement disarmed: the canonical flagship sources measure
+     natively — the reports pin artifact metrics, ceilings, costs and
+     source maps with observed/expected agreement. *)
+  assert_measure_agrees ~label:"FC01-artifact" E.Fc01 E.fc01_source E.Accept
     (fc01_accept_data ());
-  assert_measure_retired ~label:"FC03-artifact" E.Fc03 E.fc03_source
+  assert_measure_agrees ~label:"FC03-artifact" E.Fc03 E.fc03_source E.Accept
     (fc03_accept_data ())
 
 let test_fc05_unavailable _ =
@@ -543,21 +521,19 @@ let test_configured_timeout_above_retired_clamp _ =
       assert_failure ("configured timeout was clamped away: " ^ reason)
 
 let test_deterministic_rendering _ =
-  (* FAM-1 retirement (lane 88 r9): both measures fail identically with the
-     retirement Error — determinism now pins the repeated refusal. *)
-  let error_of label =
+  (* Retirement disarmed: both measures succeed — determinism pins the
+     repeated native report rendering. *)
+  let json_of label =
     match
       E.measure ~flagship:E.Fc03 ~scenario:label ~expected:E.Accept
         ~source:E.fc03_source ~fixture_data:(fc03_accept_data ())
     with
-    | Ok _ -> assert_failure (label ^ ": retired source unexpectedly measured")
-    | Error message -> message
+    | Error message -> assert_failure (label ^ ": measure failed: " ^ message)
+    | Ok report -> E.to_json report
   in
-  let err_a = error_of "FC03\\nquote\"" in
-  let err_b = error_of "FC03\\nquote\"" in
-  assert_equal err_a err_b;
-  assert_bool "retirement code" (contains err_a "[PASC-SURFACE-RETIRED]");
-  assert_bool "retired at 1:1" (contains err_a ":1:1:")
+  let json_a = json_of "FC03\\nquote\"" in
+  let json_b = json_of "FC03\\nquote\"" in
+  assert_equal json_a json_b
 
 let suite =
   "flagship-envelope"
