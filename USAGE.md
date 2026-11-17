@@ -828,8 +828,9 @@ the target name), `REDEFINES` targets (refused at the alias
 declaration), `SCRIPT-PARAMETERS` items, `SELECT` binder names
 (reads, writes, and `SEARCH VARYING`), flow-local binders
 (`EVALUATE MATCHING` / `WHEN CONSTR` binds, `MAP-OF` key/value,
-`SEARCH` stepped names), and a `SEARCH VARYING` name over a table
-without `INDEXED BY` matching a declaration or in-scope binder. A
+`SEARCH` stepped names). A `SEARCH VARYING` introduction shadows a
+same-spelled declaration even over a table without `INDEXED BY`
+(the loop steps its own flow-local). A
 case-variant use of a binder after its loop is refused the same way,
 naming the binding (the `VARYING` counter operand, the `MAP-OF`
 binder token). The `PROCEDURE DIVISION USING` clause is checked in
@@ -873,9 +874,9 @@ literal arms do not. Programs that mix spellings and compiled
 before (including a mixed-case `SEARCH VARYING` program) now
 refuse — that flip is the intended 2026-11-11 behaviour. An
 exact-spelled reference is never refused as a misspelling of
-itself: when its same-spelled declaration does not reach the use
-on the shared route, the diagnostic says so without a "did you
-mean" suggestion.
+itself: when its same-spelled declaration does not reach the use,
+the diagnostic says so without a "did you mean" suggestion (on
+both the default pasted route and the shared route).
 
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
 

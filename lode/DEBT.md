@@ -3666,6 +3666,33 @@ are case-sensitive) the exact spelling should read the binder. Probe:
 regression. The fix touches `src/validation` (linked by the Midnight
 gate); follow-up work.
 
+### DEBT-NAMECASE-R18-OUT-OF-FLOW-EXACT: exact VARYING-counter reads the flow does not carry refuse located (open)
+
+An exact-spelled read of an undeclared `VARYING` counter that the
+flow does not carry to the use — a straight-line caller after its
+`PERFORM`, a `THRU` middle/end use, two loops, an unperformed
+paragraph, a paragraph performed before an inline loop — now refuses
+located `[CBL-84] ... does not reach this use` naming the counter
+introduction on both routes, where BASE (`main` 50d59c95e) died
+unlocated `[BE-CPS-WF] Free variable in CPS (compiler bug)` on both
+compilers at all four cells (default/b0 x none/-O1). The located
+refusal is the r18 second-arm outcome the order allows (no BASE
+value exists: BASE crashes too), not a false refusal. Exception
+(r19): `q3-thru-use-before-loop-nows.cbl` — a read before the
+counter's loop inside the same `THRU` range — compiles with value 0
+on both compilers (the THRU splice confines the paragraph's write
+under a dead sequence binding; main's O1 substitution drops it;
+pinned in `test/reg_CBL84_case_sensitive_names.ml` as `R19-NOWS`).
+The write confinement itself (P's writes lost when S holds a
+`VARYING` loop) is lane-86 area, not this lane. Probes:
+`T/namecase/review-r17/probes-r17/q3-main-after-perform-nows.cbl`,
+`q3-s-after-p-mainseq-nows.cbl`, `q3-s-before-p-mainseq-nows.cbl`,
+`q3-two-loops-nows.cbl`, `q3-thru-use-after-nows.cbl`,
+`q3-thru-use-in-range-end-nows.cbl`, `q3-thru-loop-middle-nows.cbl`,
+`q3-loop-in-times-nows.cbl`,
+`T/namecase/review-r17/aprobes/b3-dual-performed.cbl`,
+`b3-undecl-before-loop.cbl`.
+
 ### DEBT-NAMECASE-R3-AFTER-LOOP-SCOPE: exact binder use after its loop keeps route-dependent behavior (open, lane-68 area)
 
 The lowering drops loop binders at `END-PERFORM` on both routes, so an
@@ -3678,7 +3705,10 @@ spelling is unaffected by the CBL-84 after-loop rule (lane 69 r3),
 which only refuses case-variant references. A case-variant reference
 after the loop is now a located CBL-84 naming the binder on both
 routes. Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
-and `pv3_undecl_after_exact.*`. Do not change here.
+and `pv3_undecl_after_exact.*`. For `VARYING`-counter reads the flow
+does not carry (straight-line callers, THRU middle/end uses), see
+DEBT-NAMECASE-R18-OUT-OF-FLOW-EXACT: those now refuse located
+instead of crashing. Do not change here.
 
 ### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
 
