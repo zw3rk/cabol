@@ -206,13 +206,12 @@ let fc05_locked_fixture_path =
     "test/cardalog/fixtures/fc05_locked_dispatch.clog"
 let fc05_claim_path = fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ]
 
-(* R3-B1 (lane 91 r10): the shipped FC05 claim is main's text again (atom
-   key `ben`); on HEAD it refuses with the located FAM-2/LD-D4 key error
-   (CLOG-E2013) — the same decided class as the fc01 raw-atom files — so
-   main's flat artifact is unreachable without weakening FAM-2 (the
-   flat-identity criterion needs a controller ruling). The locked rewrite
-   lives on ONLY as this fixture, where the equal-split rows still
-   collapse until lane 94's every-output fold. *)
+(* Controller decision (C) on R3-B1 (lane 91 r11): the shipped FC05
+   claim is main's text and route with ONLY the key literal enrolled
+   (frozen c32.credential:ben); the controller's flat-identity criterion
+   is met by key bytes (see the r11 probe). The locked rewrite lives on
+   ONLY as this fixture, where the equal-split rows still collapse until
+   lane 94's every-output fold. *)
 let fc05_locked_claim_fixture_path =
   Filename.concat project_root
     "test/cardalog/fixtures/fc05_locked_claim.clog"
@@ -357,14 +356,58 @@ let test_fc05_claim_equal_payouts_expected_failure _ =
       "expected failure until lane 94: identical rows collapse \
        (user decision 2026-11-14 every-output-counts)"
 
-(* R3-B1 (lane 91 r10): the shipped claim keeps main's text (atom `ben`),
-   so on HEAD it refuses with the located FAM-2/LD-D4 key error
-   (CLOG-E2013) — the same decided class as the fc01 raw-atom files —
-   instead of compiling to main's artifact. *)
-let test_fc05_shipped_claim_atom_refused _ =
-  let out = refused_file fc05_claim_path in
-  assert_bool "shipped claim refused with CLOG-E2013"
-    (contains (diagnostic_codes out) "CLOG-E2013")
+(* Controller decision (C) on R3-B1 (lane 91 r11): the shipped claim
+   keeps main's text and route with ONLY the key literal enrolled (the
+   frozen c32.credential:ben 28-byte key, as the FC06 buyer since r7), so
+   it compiles on the forward route again. Claim-leg verdicts are pinned
+   here on the older route with the 28-byte beneficiary key as
+   signatory; the equal split accepts (user decision 2026-11-14
+   every-output-counts) — the older route is the decided-accept
+   reference while the locked fold waits for lane 94. *)
+let test_fc05_claim_compiles _ =
+  let source = read_file fc05_claim_path in
+  let out = Cabol_cardalog.Surface.compile ~name:fc05_claim_path source in
+  let arts =
+    match out.Compile.artifacts with
+    | Some arts -> arts
+    | None ->
+        assert_failure
+          (Printf.sprintf "r11 claim produces no artifacts: %s"
+             (String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   out.Compile.diagnostics)))
+  in
+  assert_bool "claim UPLC enrolls the validated beneficiary key"
+    (contains arts.uplc_text "#82fdbc92");
+  let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  assert_bool "claim + 20+25"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+          ~outputs:[ frozen_ben, 20; frozen_ben, 25 ] ~lower:1000 ()));
+  assert_bool "claim + identical-row split 20+20"
+    (eval
+       (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+          ~outputs:[ frozen_ben, 20; frozen_ben, 20 ] ~lower:1000 ()));
+  assert_bool "claim -underpaid"
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 5 ] ~lower:1000 ())));
+  assert_bool "claim -wrong signer"
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_cust ]
+             ~outputs:[ frozen_ben, 50 ] ~lower:1000 ())));
+  assert_bool "claim -wrong beneficiary"
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_cust, 50 ] ~lower:1000 ())));
+  assert_bool "claim -early validity"
+    (not
+       (eval
+          (fc05_context ~redeemer:claim_redeemer ~signatories:[ frozen_ben ]
+             ~outputs:[ frozen_ben, 50 ] ~lower:999 ())))
 
 (* R2-B1 (lane 91 r9): the shipped dispatch keeps main's verdicts, so
    the identical-row split accepts on the older route. *)
@@ -733,7 +776,8 @@ let test_cli_compiles_family_ports _ =
         assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
   in
   List.iter compile_ok
-    [ dispatch_path; fc06_refund_path; fc06_dispatch_path; fc06_claim_path ]
+    [ dispatch_path; fc05_claim_path; fc06_refund_path; fc06_dispatch_path;
+      fc06_claim_path ]
 
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
@@ -993,7 +1037,7 @@ let suite =
     "fc05 shipped equal payouts accept" >:: test_fc05_shipped_equal_payouts_accept;
     "fc05 claim equal payouts expected failure"
     >:: test_fc05_claim_equal_payouts_expected_failure;
-    "fc05 shipped claim atom refused" >:: test_fc05_shipped_claim_atom_refused;
+    "fc05 claim compiles" >:: test_fc05_claim_compiles;
     "fc05 reordered orders agree" >:: test_fc05_reordered_orders_agree;
     "fc05 dispatch artifact" >:: test_fc05_dispatch_artifact;
     "fc06 dispatch vectors" >:: test_fc06_dispatch_vectors;

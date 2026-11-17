@@ -1030,12 +1030,14 @@ let test_fc05_cancel_pascard _ =
 
 (** {1 FC05 vault claim/cancel cardalog} *)
 
-(** The locked FC05 claim/cancel must agree with the pascard reference on
-    every vector (lane 91 verdict preservation). User decision 2026-11-14
-    "every output counts" makes the correct verdict for the identical-row
-    split (25+25) accept (50 >= 40); the locked fold still collapses
-    identical rows (lane 94, branch family/cardalog-count-20261114, not
-    on main), so that row is an expected failure until lane 94 lands. *)
+(** The shipped FC05 claim must agree with the pascard reference on every
+    vector (lane 91 verdict preservation). User decision 2026-11-14 "every
+    output counts" makes the correct verdict for the identical-row split
+    (25+25) accept (50 >= 40); the shipped claim is the older-route
+    program, so that row accepts here. The locked rewrite's collapse of
+    identical rows (lane 94, branch family/cardalog-count-20261114, not on
+    main) stays an expected failure in the family suite
+    (test_fc05_claim_equal_payouts_expected_failure). *)
 let fc05_claim_vectors =
   [
     ("ok", [ frozen_ben ], 2000, [ (frozen_ben, 50) ], true);
@@ -1075,30 +1077,13 @@ let check_fc05_cardalog ~label path =
        (user decision 2026-11-14 every-output-counts)"
 
 let test_fc05_vault_claim_cardalog _ =
-  (* R3-B1 (lane 91 r10): the shipped claim is main's text again (atom
-     `ben`), so on HEAD it refuses with the located FAM-2/LD-D4 key error
-     (CLOG-E2013, decided class); the verdict vectors run on the locked
-     rewrite fixture, where the equal-split row still collapses until
-     lane 94 (user decision 2026-11-14 every-output-counts). *)
-  check_fc05_cardalog ~label:"FC05 cardalog claim (locked fixture)"
-    (List.fold_left Filename.concat root
-       [ "test"; "cardalog"; "fixtures"; "fc05_locked_claim.clog" ])
-
-(* R3-B1 (lane 91 r10): the shipped claim keeps main's text (atom `ben`),
-   so on HEAD it refuses with the located FAM-2/LD-D4 key error
-   (CLOG-E2013) — the same decided class as the fc01 raw-atom files —
-   instead of compiling to main's artifact. *)
-let test_fc05_vault_claim_shipped_atom_refused _ =
-  let src =
-    read_file
-      (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ])
-  in
-  let out = Cabol_cardalog.Surface.compile src in
-  assert_bool "shipped claim must have no artifacts"
-    (Option.is_none out.Compile.artifacts);
-  let codes = List.map (fun (d : Diagnostic.t) -> d.code) out.Compile.diagnostics in
-  assert_bool "shipped claim refused with CLOG-E2013"
-    (List.mem "CLOG-E2013" codes)
+  (* Controller decision (C) on R3-B1 (lane 91 r11): the shipped claim is
+     main's text and route with ONLY the key literal enrolled, so it
+     compiles again and the verdict vectors run on it — including the
+     25+25 equal split, which accepts on the older every-output-counting
+     route. *)
+  check_fc05_cardalog ~label:"FC05 cardalog claim (shipped)"
+    (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ])
 
 let test_fc05_vault_cancel_cardalog _ =
   let a =
@@ -1786,8 +1771,6 @@ let suite =
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
          "FC05 vault claim cardalog" >:: test_fc05_vault_claim_cardalog;
-         "FC05 vault claim shipped atom refused"
-         >:: test_fc05_vault_claim_shipped_atom_refused;
          "FC05 vault cancel cardalog" >:: test_fc05_vault_cancel_cardalog;
          "shared examples exist in every language"
          >:: test_shared_examples_exist_in_every_language;

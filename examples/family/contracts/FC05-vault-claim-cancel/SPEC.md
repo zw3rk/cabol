@@ -5,7 +5,9 @@
 where valuePaidTo sums every output to the beneficiary — one row per
 transaction output, so two outputs paying the same amount (including
 byte-identical outputs) both count; outputs form a list, not a set
-(user decision 2026-11-14: "every output counts").  
+(user decision 2026-11-14: "every output counts"). `ben` is the frozen
+family credential `82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b`
+(FAM-2: the CardaLog claim enrolls it literally, PasCard as `const ben`).  
 **Cancel:** custodian signed.
 ## Scenarios
 Composite residual claim −/+ and cancel −/+ (W9).
