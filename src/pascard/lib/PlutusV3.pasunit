@@ -68,5 +68,6 @@ function RewardCredIs(si: ScriptInfo; cred: PaymentKeyHash): Boolean; primitive 
 function Sha256Of(tx: TxInfo; preimage: Bytes; digest: Bytes): Boolean; primitive sha256_of();
 function CountUniqueAtLeast(tx: TxInfo; bound: Integer; threshold: Integer; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash): Boolean; primitive threshold_count(signatories);
 function MintsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive mints_asset_at_least(mint);
+function MintsAssetExactly(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; qty: Integer): Boolean; primitive mints_asset_exactly(mint);
 implementation
 end.

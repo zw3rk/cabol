@@ -126,6 +126,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              the context; only datum-backed symbol/token operands join
              the holder scan (the bound is a compile-time const). *)
           (ti, scan_operand (scan_operand datum symbol) token)
+      | Chk.E_mints_asset_exactly { symbol; token; _ } ->
+          (* The exact read shares the at-least walk and scans; the
+             quantity is a compile-time const of any sign. *)
+          (ti, scan_operand (scan_operand datum symbol) token)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -488,6 +492,46 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                           ~bound:(Value_predicates.I_lit bound)
                           ~have:q (fun okb ->
                           C.TIf (D.v b okb, ok, leg_false))))))))
+    (* Lane 88 r10 (twin 5): the exact-quantity mint read shares the
+       at-least symbol/token binding and mint-Value walk; only the
+       comparison differs (equality, no non-negative guard — a burn
+       is a legitimate negative, like the older R4MV read). *)
+    and with_mints_exact ~symbol ~token ~quantity ~at ~ok ~fail ~top : C.term
+        =
+      bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
+        ~reject_malformed:
+          (rej at
+             "pascard locked: malformed currency symbol (want hex)")
+        (fun svar ->
+          bind_asset_bytes ~operand:token ~label:"token name" ~at
+            ~reject_malformed:
+              (rej at "pascard locked: malformed token name (want hex)")
+            (fun tvar ->
+              let leg_false =
+                if top then
+                  rej at "pascard locked: minted asset deviates"
+                else fail
+              in
+              let malformed =
+                rej at
+                  "pascard locked: malformed mint (want a mint Value with \
+                   the asset)"
+              in
+              Value_predicates.txinfo_fields b ~context_var:c.ctx_var
+                ~reject:malformed (fun ti_fields ->
+                Value_predicates.mint_value b ~ti_fields (fun mint_d ->
+                    Value_predicates.value_qty b ~value:mint_d
+                      ~cs_term_term:
+                        (Value_predicates.bytes_term_of b
+                           (Value_predicates.B_var svar))
+                      ~tn_term_term:
+                        (Value_predicates.bytes_term_of b
+                           (Value_predicates.B_var tvar))
+                      ~reject:malformed (fun q ->
+                      Value_predicates.int_equal b
+                        ~quantity:(Value_predicates.I_lit quantity)
+                        ~have:q (fun okb ->
+                        C.TIf (D.v b okb, ok, leg_false)))))))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -913,6 +957,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              construction. *)
           share_fail ~fail ~top (fun fail' ->
               with_mints_asset ~symbol ~token ~bound ~at ~ok ~fail:fail'
+                ~top)
+      | Chk.E_mints_asset_exactly { symbol; token; quantity; at; _ } ->
+          (* Lane 88 r10 (twin 5, B1): the exact read honors the
+             connective continuations like the at-least leg: a
+             quantity deviation runs [fail]; malformed mint shapes
+             stay located rejects. No non-negative guard: equality is
+             not trivially true on the absent-asset zero, and a burn
+             is a legitimate negative. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_mints_exact ~symbol ~token ~quantity ~at ~ok ~fail:fail'
                 ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective

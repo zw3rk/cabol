@@ -20,6 +20,7 @@ type prim =
   | Sha256_of
   | Threshold_count
   | Mints_asset_at_least
+  | Mints_asset_exactly
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -34,6 +35,7 @@ let of_name name =
   | "sha256_of" -> Some Sha256_of
   | "threshold_count" -> Some Threshold_count
   | "mints_asset_at_least" -> Some Mints_asset_at_least
+  | "mints_asset_exactly" -> Some Mints_asset_exactly
   | _ -> None
 
 let name = function
@@ -48,6 +50,7 @@ let name = function
   | Sha256_of -> "sha256_of"
   | Threshold_count -> "threshold_count"
   | Mints_asset_at_least -> "mints_asset_at_least"
+  | Mints_asset_exactly -> "mints_asset_exactly"
 
 let known_names =
   [
@@ -62,6 +65,7 @@ let known_names =
     "sha256_of";
     "threshold_count";
     "mints_asset_at_least";
+    "mints_asset_exactly";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -82,7 +86,9 @@ let known_names =
    gate reads (the bounded authorized-signer walk projects the
    signatories itself from the context, like the mint walks);
    [mints_asset_at_least(field)] names the TxInfo field holding the
-   mint Value (the asset walk projects that slot). *)
+   mint Value (the asset walk projects that slot);
+   [mints_asset_exactly(field)] names the same slot for the exact
+   read. *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -95,6 +101,7 @@ let linkage_arity = function
   | Sha256_of -> 0
   | Threshold_count -> 1
   | Mints_asset_at_least -> 1
+  | Mints_asset_exactly -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -107,7 +114,8 @@ let linkage_arity = function
    digest; the threshold-count leg takes the transaction, the
    signatory-scan bound, the threshold, and the three authorized
    keys; the asset-mint leg takes the transaction, the currency
-   symbol, the token name, and the bound. *)
+   symbol, the token name, and the bound; the exact leg takes the
+   same operands with a quantity. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -116,6 +124,7 @@ let call_arity = function
   | Mints_exactly_one -> 1
   | Authority_spent -> 3
   | Mints_asset_at_least -> 4
+  | Mints_asset_exactly -> 4
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3

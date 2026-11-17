@@ -649,6 +649,112 @@ let test_mints_asset_twin _ =
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 (* ------------------------------------------------------------------ *)
+(* 5t. Twin 5 (lane 88 r10): locked MintsAssetExactly forward spelling *)
+(* ------------------------------------------------------------------ *)
+
+let twin5_old_source qty =
+  shell1
+    (Printf.sprintf "  require Context.Tx.MintsAssetExactly(policyA, tokenA, %d);\n"
+       qty)
+
+let twin5_new_source qty =
+  Printf.sprintf
+    {|program MintExactTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(MintsAssetExactly(ctx.TxInfo, sym, "%s", %d));
+  accept
+end.|}
+    policyA_hex tokenA_hex qty
+
+let test_mints_exact_twin _ =
+  let run_twin ~label ~opt ~qty =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin5_old_source qty)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin5_new_source qty)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin5_new_source qty)
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    let ctx_with_mint mint =
+      Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+    in
+    (* Verdict rows: the walk is shared with the older route; a burn
+       (-1) is a legitimate negative quantity. *)
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      (let m q = ctx_with_mint (mint_value policyA [ (tokenA, q) ]) in
+       [
+         ("exact-accept", `Accept, m qty);
+         ("off-by-one-reject", `Reject, m (qty + 1));
+         ( "empty-reject",
+           `Reject,
+           Fix.to_script_context_data (Fix.c01_accept_fixture ()) );
+         ( "wrong-policy-reject",
+           `Reject,
+           ctx_with_mint (mint_value "policyB" [ (tokenA, qty) ]) );
+       ]);
+    let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, qty) ]) in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin5-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin5 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin5 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_twin ~label:"default" ~opt:None ~qty:4;
+  run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~qty:4
+(* Twin gap (not a verdict flip): the locked surface has no negative
+   integer literals (arithmetic is refused), so a -1 burn quantity is
+   inexpressible on the twin while the older route accepts it at
+   quantity -1. Exact non-negative quantities agree above. *)
+
+(* ------------------------------------------------------------------ *)
 (* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
 (*     levels (the backend mint-walk law), on both routes that share   *)
 (*     the walk.                                                       *)
@@ -1071,6 +1177,7 @@ let suite =
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
          "twin 4 MintsAssetAtLeast locked twin" >:: test_mints_asset_twin;
+         "twin 5 MintsAssetExactly locked twin" >:: test_mints_exact_twin;
          "R4MV MintsAssetExactly exact-quantity view" >::
          test_r4mv_mints_asset_exactly;
          "R4MV MintsAssetExactly burn census (negative quantity)" >::
