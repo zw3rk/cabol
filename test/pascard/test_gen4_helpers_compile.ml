@@ -7,9 +7,10 @@
    ([PASC-EP-E014]), as are unknown callees. GEN-3 three-arm Constr
    dispatch stays enrolled.
 
-   The older-route [function]/[call] spellings are retired: they fail
-   at the product route with located 1:1 PASC-SURFACE-RETIRED and no
-   artifact (pinned by the [test_older_*_retired] cells). *)
+   The older-route [function]/[call] spellings admit on the live older
+   route (retirement disarmed) and keep the locked verdicts; the
+   no-cast MintsExactlyOne mix keeps a precise E022 fail-close
+   (pinned by the [test_older_*] cells). *)
 
 open OUnit2
 
@@ -313,38 +314,6 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
-
 (* r10 item 4: [src] parses on no route, so the product route reports
    the precise located diagnostic (code + line + col) — never retired. *)
 let assert_precise ~label ~code ~line ~col src =
@@ -510,17 +479,52 @@ let test_unsupported_helper_require_fail_closes _ =
   assert_fail_closed ~label:"call in case arm"
     ~must_codes:[ "PASC-EP-E014" ] unsupported_helper_source
 
-(* FAM-1 retirement pins: the older-route spellings fail with located
-   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* Retirement disarmed: the older-route [function]/[call] spellings admit
+   on the live older route and keep the verdicts of the locked cells. *)
 let test_older_signed_by_helper_retired _ =
-  assert_retired ~label:"older SignedBy helper" retired_signed_by_helper_source
+  let compiled =
+    compile_ok "older SignedBy helper" retired_signed_by_helper_source
+  in
+  assert_equal ~msg:"older SignedBy helper residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  let data ~signatories =
+    spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
+  in
+  accept compiled "older Owner signer" (data ~signatories:[ owner_pkh ]);
+  reject compiled "older wrong signer" (data ~signatories:[ pkh_ben ]);
+  reject compiled "older missing signer" (data ~signatories:[])
 
 let test_older_signed_by_validity_helper_retired _ =
-  assert_retired ~label:"older SignedBy+validity helper"
-    retired_signed_by_and_validity_helper_source
+  let compiled =
+    compile_ok "older SignedBy+validity helper"
+      retired_signed_by_and_validity_helper_source
+  in
+  assert_equal ~msg:"older SignedBy+validity helper residual mode"
+    (Some Arts.Residual) compiled.Arts.residual_mode;
+  let data ~signatories ~validity_lower =
+    spending_data ~signatories ~validity_lower ~outputs:[ (owner_pkh, 40) ] ()
+  in
+  accept compiled "older Owner + validity_lower = 1000"
+    (data ~signatories:[ owner_pkh ] ~validity_lower:1000);
+  reject compiled "older Owner + validity_lower = 999"
+    (data ~signatories:[ owner_pkh ] ~validity_lower:999);
+  reject compiled "older wrong signer at time 1000"
+    (data ~signatories:[ pkh_ben ] ~validity_lower:1000)
 
 let test_older_go_stop_wait_retired _ =
-  assert_retired ~label:"older Go/Stop/Wait" retired_go_stop_wait_source
+  let compiled =
+    compile_ok "older Go/Stop/Wait" retired_go_stop_wait_source
+  in
+  assert_equal ~msg:"older Go/Stop/Wait residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older Go + ben"
+    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_ben ]);
+  reject compiled "older Go + cust"
+    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_cust ]);
+  accept compiled "older Stop + cust"
+    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_cust ]);
+  accept compiled "older Wait + wait"
+    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ])
 
 let test_older_recursive_retired _ =
   (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
@@ -533,7 +537,11 @@ let test_older_unknown_call_retired _ =
     ~col:3 retired_unknown_call_source
 
 let test_older_unsupported_helper_retired _ =
-  assert_retired ~label:"older unsupported helper" retired_unsupported_helper_source
+  (* r10: the no-cast MintsExactlyOne leg has no teaching lowerer, so
+     the older spelling fail-closes E022 (ADDENDUM 6(3): purpose-specific
+     leg, no minting cast); the call-in-arm never gets to lower. *)
+  assert_fail_closed ~label:"older call in case arm"
+    ~must_codes:[ "PASC-P5-E022" ] retired_unsupported_helper_source
 
 let suite =
   "gen4-helpers-compile"
