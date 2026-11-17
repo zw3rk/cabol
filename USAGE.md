@@ -348,12 +348,14 @@ name the route; all refusals are located `file:line:col` diagnostics):
   Every other off class still refuses
   on those routes, naming only the unhonoured classes
   (`[ABAS-CHECK-ROUTE] route ...`, located).
-  Pure, value, datum, validity-end,
+  Value, datum, validity-end,
   minting, governance, parameters, narrowing:
-  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). The rewarding route
-  honours `ledger-context` off like the forward routes above (raw
-  envelope projection, tag-only gate; ScriptInfo, payload and leg checks
-  stay) and refuses every other off class. Legacy is retired
+  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). The pure route takes
+  no context and proves no checks, so it compiles byte-identically under
+  `ledger-context` off. The rewarding route honours `ledger-context` off
+  like the forward routes above (raw envelope projection, tag-only gate;
+  ScriptInfo, payload and leg checks stay). Both refuse every other off
+  class. Legacy is retired
 - AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
   (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
   and bare `PROGRAM` sources refuse on every route with the located
