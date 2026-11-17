@@ -626,7 +626,10 @@ diagnostics.
   ≈3650; default +826.8 fee overage is pure pass-count residue, not
   allowance, so the default level stays OVER);
   FC04 1127/59949.5; 1280/77532.5; +153 — FAIL (probe = 38 B duplicated
-  only, 0 decided rows, allowance 0);
+  only, 0 decided rows, allowance 0; F-B 2026-11-17: this row describes
+  the pre-fusing tree and is SUPERSEDED — P2 fusing moved the FC04 off
+  twin to 437 B / 24041.5 default and 700 B / 38667.0 -O1, passing the
+  cap at both levels with no allowance; see the r10 row below);
   FC05-claim 1172/62016.5; 1543/79314.1; +371 — FAIL;
   FC05-port 1556/81651.0; 1941/100872.4; +385 — FAIL (allowance ≈226 B
   < +385 B; residue +121 B and fee uncaused — fusing must remove it);
@@ -693,6 +696,33 @@ diagnostics.
   both, vector default, FC05-cancel both, FC02-o1. Verdict gates
   green: locked suite 111/111, pairs 84 rows 0 flips, survey lock 0
   flips, share battery only the known S7/N1 float-arms off-difference.
+  **Lane l90 r10b F-A/N3 + ADDENDUM 7 (2026-11-17, evidence
+  `T/l90-karda/r10/tol_table_r10.md` from `pairs_r10.json` +
+  `probe_isolation_r10b.json`):** Fable r9 F-A (lane-introduced crash:
+  `=`/`<>` over a where-bound bare name died unlocated with
+  `unbound name sel`) fixed in ECmp by resolving the list side through
+  `resolve_where_alias` to the nest; N3 (pre-existing scalar-left crash
+  on both routes) fixed by normalizing element-wise legs list-first
+  (equality is symmetric; the emitter's eq fold assumes the list left).
+  Cells: `sel = k`, `sel <> k`, `+/ int[sel = k]`, scalar-left `0 = …`
+  and `2 <> …`, each at default/-O1, checks ON and ledger-context off.
+  ADDENDUM 7 2% fee-tolerance re-classification
+  (`off_fee <= (old_fee + allowance_fee) * 1.02`, allowance_fee 0 at
+  default, decided-bytes*44 at -O1, conservative): 9/15 contracts PASS.
+  Tolerance-only passes (stop size work; tracked under the FAM-1 final
+  optimisation run DEBT row): FC06-port o1 claim fee +967.9 (+1.70%,
+  -19 B), FC06-port o1 refund +889.1 (+1.51%, -19 B), FC06-refund o1
+  +362.4 (+0.81%, +11 B). Remaining size work: FC02-default, FC05-claim
+  both, FC05-port all 4, FC06-port/refund default, vector o1.
+  N1 (controller ruling, ledger-unreachable shape, PRE == HEAD): the
+  FC04 twin ACCEPTS a mint Value whose own policy appears twice with an
+  EMPTY second token map (`{POL: {nft: 1}, POL: {}}`), which main's
+  shipped artifact rejects by a named check. Ledger-unreachable (a
+  ledger Value is a canonical map: unique keys, no empty inner maps);
+  documented, not changed. N2: the fused walkers decode every
+  quantity and outer-policy cell fail-closed — stricter than the old
+  route on malformed inputs only (same shape class as the KRD-08
+  refusals).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

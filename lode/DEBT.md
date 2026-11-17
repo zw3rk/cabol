@@ -3677,3 +3677,22 @@ granularity from `named-language` (name_count 228) to
 `test_tooling_cli` granularity pin records the downgrade, not an
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
+
+## FAM-1 final optimisation run (2026-11-17, open)
+
+**OPEN (lane 90 r10 ADDENDUM 7).** The FAM-1 cost cap now carries a 2%
+fee tolerance: a twin passes iff, with ledger-context off,
+`twin_off_fee <= (old_fee + decided-check allowance) * 1.02` at default
+and -O1. Pairs passing ONLY by the tolerance stop size work but stay
+tracked here with fee, bytes, and % over (evidence
+`T/l90-karda/r10/tol_table_r10.md`):
+- FC06-port o1 claim: fee +967.9 (+1.70%), -19 B;
+- FC06-port o1 refund: fee +889.1 (+1.51%), -19 B;
+- FC06-refund o1: fee +362.4 (+0.81%), +11 B.
+Remaining size work (still OVER post-tolerance, per-region fusing
+candidates): FC02-default (+14.04%), FC05-claim both (+6.14% /
++4.76%), FC05-port all 4 rows (+5.11% / +5.97% / +10.85% / +14.04%),
+FC06-port default (+3.00% / +3.51%), FC06-refund default (+7.01%),
+vector_paid_to o1 (+2.39%). Closes when every pair passes both levels
+with ledger-context off (ITEM 3 retirement), or when the controller
+re-points the residue.
