@@ -344,7 +344,9 @@ let test_applied_instance_keeps_only_ctx _ =
   assert_bool "the applied instance keeps the ctx entry binder"
     (contains_sub ~sub:"ctx_" arts.uplc_text);
   assert_bool "the sidecar value is an applied constant"
-    (contains_sub ~sub:"(con data (i 100))" arts.uplc_text)
+    (* Lane 91 r9b: the printer spells Data constructors uppercase,
+       which is what the pinned evaluator parses. *)
+    (contains_sub ~sub:"(con data (I 100))" arts.uplc_text)
 
 (* Declared-unvalued (no sidecar): the curried AUDIT form plus the
    BE-PARAM-AUDIT not-deployable warning naming the parameter. Never a
