@@ -1216,9 +1216,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           "pascard locked: the reward credential does not match the \
            required credential (or the rewarding ScriptInfo is malformed)"
       in
-      (* Lane 88 (B1): under connectives the well-formed-but-wrong
-         purpose/variant and the bytes mismatch run [fail]; the envelope
-         and malformed-operand rejects stay located. *)
+      (* Lane 88 (B1): under connectives a well-formed-but-wrong
+         variant and the bytes mismatch run [fail]; the envelope, the
+         Rewarding tag check (ADDENDUM 6(3): dead after the checked
+         cast, whose gate dominates) and malformed-operand rejects stay
+         located. *)
       let fail_mismatch = if top then reject_mismatch else fail in
       with_bytes_operand ~operand:cred ~at
         ~reject_malformed:
@@ -1228,7 +1230,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         (fun cvar ->
           Reward_cred.reward_cred_payload b ~context_var:c.ctx_var
             ~reject:reject_mismatch
-            ?fail_purpose:(if top then None else Some fail)
+            ?fail_variant:(if top then None else Some fail)
             (fun payload ->
               D.equals_bytes_term b ~left:payload ~right_term:(D.v b cvar)
                 (fun eq -> C.TIf (D.v b eq, ok, fail_mismatch))))
@@ -1670,9 +1672,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               with_sha256 ~digest ~at ~ok ~fail:fail' ~top)
       | Chk.E_reward_cred_is { cred; at } ->
           (* Lane 88 (B1): the reward-credential leg honors the
-             connective continuations: a well-formed-but-wrong
-             purpose/variant or a bytes mismatch runs [fail]; the
-             envelope and malformed-operand rejects stay located. *)
+             connective continuations: a well-formed-but-wrong variant
+             or a bytes mismatch runs [fail]; the envelope, the
+             Rewarding tag check (ADDENDUM 6(3): dead after the checked
+             cast) and malformed-operand rejects stay located. *)
           share_fail ~fail ~top (fun fail' ->
               with_reward_cred_is ~cred ~at ~ok ~fail:fail' ~top)
       | Chk.E_sha256_of { preimage; digest; at } ->

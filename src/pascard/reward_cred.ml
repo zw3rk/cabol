@@ -334,18 +334,20 @@ let check_guard_operands (body : (P.v2_predicate * S.span) list) :
     ScriptInfo must be Constr 2 with the credential at field 0, and the
     credential must be the PubKey (Constr 0) or Script (Constr 1) variant;
     its payload bytes are the reward credential. Wrong shapes reject.
-    [fail_purpose], when [Some t], runs [t] on the well-formed-but-wrong
-    purpose/variant instead (leg-false routing for connectives). *)
-let reward_cred_payload b ~context_var ~reject ?fail_purpose
+    [fail_variant], when [Some t], runs [t] on the well-formed-but-wrong
+    variant instead (leg-false routing for connectives). *)
+let reward_cred_payload b ~context_var ~reject ?fail_variant
     (k : string -> C.term) : C.term
     =
-  (* Lane 88 (B1): [fail_purpose], when [Some t], runs [t] where the
-     ScriptInfo is well-formed but not Rewarding, or the credential
-     variant is outside {PubKey, Script} — the leg cannot hold, so it
-     honors [or]/[not]/[if] like the signer leg. The ScriptContext
-     envelope check keeps [reject]. *)
-  let purpose_mismatch =
-    match fail_purpose with None -> reject | Some t -> t
+  (* Lane 88 (B1): [fail_variant], when [Some t], runs [t] where the
+     credential variant is outside {PubKey, Script} — the leg cannot
+     hold, so it honors [or]/[not]/[if] like the signer leg. The
+     ScriptContext envelope check keeps [reject]; so does the
+     Rewarding tag check (ADDENDUM 6(3): the checked program carries
+     the Rewarding cast, whose gate dominates the leg, so a
+     non-Rewarding ScriptInfo is unreachable and rejects). *)
+  let variant_mismatch =
+    match fail_variant with None -> reject | Some t -> t
   in
   Vp.expect_constr b ~scrut:context_var
     ~tag:0 (* ScriptContext = Constr 0 [TxInfo; Redeemer; ScriptInfo] *)
@@ -353,7 +355,7 @@ let reward_cred_payload b ~context_var ~reject ?fail_purpose
       Vp.proj_field b ~fields:c_fields ~index:2 (fun si_d ->
         Vp.expect_constr b ~scrut:si_d ~tag:P3.ScriptInfo.rewarding_tag
           (* Rewarding = Constr 2 [Credential] *)
-          ~reject:purpose_mismatch (fun si_fields ->
+          ~reject (fun si_fields ->
             Vp.proj_field b ~fields:si_fields
               ~index:P3.ScriptInfo.Rewarding.credential_idx (fun cred_d ->
                 Vp.un_constr b ~scrut:cred_d (fun cred_tag cred_fields ->
@@ -386,7 +388,7 @@ let reward_cred_payload b ~context_var ~reject ?fail_purpose
                             payload_branch (),
                             Vp.lc b tag0_k [ tag0 ]
                               (C.TIf
-                                 (Vp.v b tag0, payload_branch (), purpose_mismatch))
+                                 (Vp.v b tag0, payload_branch (), variant_mismatch))
                               eq0 ))
                        eq1))))))
 
