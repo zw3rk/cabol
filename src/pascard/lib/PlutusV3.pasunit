@@ -71,5 +71,6 @@ function MintsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: I
 function MintsAssetExactly(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; qty: Integer): Boolean; primitive mints_asset_exactly(mint);
 function SpendsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive spends_asset_at_least(inputs);
 function OutputPaysAssetAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive output_pays_asset_at_least(outputs);
+function AssetPaidToAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive asset_paid_to_at_least(outputs);
 implementation
 end.

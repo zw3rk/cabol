@@ -141,6 +141,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              operands join the holder scan (the bound is a
              compile-time const). *)
           (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
+      | Chk.E_asset_paid { party; symbol; token; _ } ->
+          (* The every-output sum walk projects the outputs list itself
+             from the context; datum-backed party/symbol/token operands
+             join the holder scan (the bound is a compile-time const). *)
+          (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -608,6 +613,43 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             party"
                        else fail)
                     ~success:ok)))
+    (* Lane 88 r10 (twin 8): the every-output sum leg runs the older
+       route's own output-side sum walk (every output paid to the party
+       contributes its asset quantity, compare against the bound). A
+       below-bound paid sum runs [fail] (the B1 continuation);
+       malformed output shapes stay located rejects. *)
+    and with_asset_paid_to_at_least ~party ~symbol ~token ~bound ~at ~ok
+        ~fail ~top : C.term =
+      with_bytes_operand ~operand:party ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed output party (want bytes)")
+        (fun pvar ->
+          bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
+            ~reject_malformed:
+              (rej at
+                 "pascard locked: malformed currency symbol (want hex)")
+            (fun svar ->
+              bind_asset_bytes ~operand:token ~label:"token name" ~at
+                ~reject_malformed:
+                  (rej at "pascard locked: malformed token name (want hex)")
+                (fun tvar ->
+                  Value_predicates.output_sum_leg_term b
+                    ~context_var:c.ctx_var
+                    ~asset:
+                      ( Value_predicates.B_var svar,
+                        Value_predicates.B_var tvar )
+                    ~bound_term:(Value_predicates.I_lit bound)
+                    ~party_term:(Value_predicates.B_var pvar)
+                    ~reject_message:
+                      "pascard locked: malformed outputs (want an outputs \
+                       list with TxOut Values)"
+                    ~leg_false:
+                      (if top then
+                         rej at
+                           "pascard locked: asset paid to the party below \
+                            bound"
+                       else fail)
+                    ~success:ok)))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1064,6 +1106,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           share_fail ~fail ~top (fun fail' ->
               with_output_pays_asset ~party ~symbol ~token ~bound ~at ~ok
                 ~fail:fail' ~top)
+      | Chk.E_asset_paid { party; symbol; token; bound; at; _ } ->
+          (* Lane 88 r10 (twin 8, B1): the every-output sum leg honors
+             the connective continuations like the mint legs: a
+             below-bound paid sum runs [fail]; malformed output shapes
+             stay located rejects. The walk is the older route's own
+             sum walk (same CPS builders), so verdicts match by
+             construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_asset_paid_to_at_least ~party ~symbol ~token ~bound ~at
+                ~ok ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

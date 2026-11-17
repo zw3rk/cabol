@@ -133,6 +133,15 @@ type bool_expr =
       outputs_field_name : string;
       at : span;
     }
+  | E_asset_paid of {
+      party : operand;
+      symbol : operand;
+      token : operand;
+      bound : Z.t;
+      outputs_field : int;
+      outputs_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -841,6 +850,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "spends asset leg takes 4 operands"
                       | Ep_schema.Output_pays_asset_at_least _ ->
                           failwith "pays asset leg takes 5 operands"
+                      | Ep_schema.Asset_paid_to_at_least _ ->
+                          failwith "paid asset leg takes 5 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -909,6 +920,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "spends asset leg takes 4 operands"
                             | Ep_schema.Output_pays_asset_at_least _ ->
                                 failwith "pays asset leg takes 5 operands"
+                            | Ep_schema.Asset_paid_to_at_least _ ->
+                                failwith "paid asset leg takes 5 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1155,6 +1168,58 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                   | Ok (symbol, token, bound) ->
                                       Ok
                                         (E_output_pays_asset
+                                           {
+                                             party;
+                                             symbol;
+                                             token;
+                                             bound;
+                                             outputs_field;
+                                             outputs_field_name;
+                                             at;
+                                           })))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Asset_paid_to_at_least { outputs_field; outputs_field_name } -> (
+            (* Lane 88 r10 (twin 8): the every-output sum leg reads the
+               same operands as the per-output existence leg (paid party
+               as key bytes, asset-bytes symbol and token, finite
+               non-negative bound). *)
+            match args with
+            | [ a0; a1; a2; a3; a4 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok party -> (
+                            match party with
+                            | O_bytes_lit _ ->
+                                refuse_bare_string_key "AssetPaidToAtLeast"
+                                  at
+                            | _ ->
+                                if not (operand_is_bytes party) then
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs a payment-key-hash \
+                                        operand%s"
+                                       name.text (operand_why party))
+                                else
+                                  (match
+                                     check_asset_call scope name.text a2 a3
+                                       a4
+                                   with
+                                  | Error _ as e -> e
+                                  | Ok (symbol, token, bound) ->
+                                      Ok
+                                        (E_asset_paid
                                            {
                                              party;
                                              symbol;
