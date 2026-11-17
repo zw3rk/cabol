@@ -116,6 +116,14 @@ type bool_expr =
       mint_field_name : string;
       at : span;
     }
+  | E_spends_asset_at_least of {
+      symbol : operand;
+      token : operand;
+      bound : Z.t;
+      inputs_field : int;
+      inputs_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -721,7 +729,7 @@ let check_asset_operand scope name ~label a =
 (* Lane 88 r10 (twin 4): the mint bound is a finite non-negative
    integer literal or const (the older route's finite non-negative
    bound law; datum/arithmetic bounds stay a twin gap). *)
-let check_mints_asset_bound scope name a symbol token =
+let check_asset_bound scope name a symbol token =
   match check_value_operand scope a with
   | Error _ as e -> e
   | Ok operand -> (
@@ -742,13 +750,13 @@ let check_mints_asset_bound scope name a symbol token =
 (* Lane 88 r10 (twin 4): the whole asset-mint call in one helper so
    the predicate arm keeps the proven nesting shape: symbol, token,
    then the bound. *)
-let check_mints_asset_call scope name a1 a2 a3 =
+let check_asset_call scope name a1 a2 a3 =
   match check_asset_operand scope name ~label:"currency symbol" a1 with
   | Error _ as e -> e
   | Ok symbol -> (
       match check_asset_operand scope name ~label:"token name" a2 with
       | Error _ as e -> e
-      | Ok token -> check_mints_asset_bound scope name a3 symbol token)
+      | Ok token -> check_asset_bound scope name a3 symbol token)
 
 (* Lane 88 r10 (twin 5): the mint quantity is a finite integer
    literal or const of ANY sign (a negative quantity is a burn, like
@@ -820,6 +828,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "mint asset leg takes 4 operands"
                       | Ep_schema.Mints_asset_exactly _ ->
                           failwith "mint exact leg takes 4 operands"
+                      | Ep_schema.Spends_asset_at_least _ ->
+                          failwith "spends asset leg takes 4 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -884,6 +894,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "mint asset leg takes 4 operands"
                             | Ep_schema.Mints_asset_exactly _ ->
                                 failwith "mint exact leg takes 4 operands"
+                            | Ep_schema.Spends_asset_at_least _ ->
+                                failwith "spends asset leg takes 4 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1007,7 +1019,7 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                     with
                     | Error _ as e -> e
                     | Ok () -> (
-                        match check_mints_asset_call scope name.text a1 a2 a3 with
+                        match check_asset_call scope name.text a1 a2 a3 with
                         | Error _ as e -> e
                         | Ok (symbol, token, bound) ->
                             Ok
@@ -1051,6 +1063,38 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                    quantity;
                                    mint_field;
                                    mint_field_name;
+                                   at;
+                                 })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Spends_asset_at_least { inputs_field; inputs_field_name } -> (
+            (* Lane 88 r10 (twin 6): the input-side asset leg takes the
+               same operands as the mint legs (asset-bytes symbol and
+               token, finite non-negative bound). *)
+            match args with
+            | [ a0; a1; a2; a3 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_asset_call scope name.text a1 a2 a3 with
+                        | Error _ as e -> e
+                        | Ok (symbol, token, bound) ->
+                            Ok
+                              (E_spends_asset_at_least
+                                 {
+                                   symbol;
+                                   token;
+                                   bound;
+                                   inputs_field;
+                                   inputs_field_name;
                                    at;
                                  })))
                 | _ ->

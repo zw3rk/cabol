@@ -1194,16 +1194,16 @@ let mint_exact_leg b ~context_var ~operands ~span ~(asset : bytes_term * bytes_t
 (** Input-side — SpendsAssetAtLeast: sum the asset quantity over DISTINCT
     inputs' TxOut Values (TxInInfo = Constr 0 [TxOutRef, TxOut]; dedup by
     serialized TxInInfo), accept iff ≥ [bound]. The bound may be an
-    arithmetic tree (M-P): materialize it in CPS before the walk. *)
-let input_sum_leg b ~context_var ~operands ~span
-    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
-    (C.term, B.Diagnostic.t) result =
+    arithmetic tree (M-P): materialize it in CPS before the walk. The
+    walk itself takes a materialized bound term, so the locked twin
+    can share it without a surface operand map. *)
+let input_sum_leg_term b ~context_var ~(asset : bytes_term * bytes_term)
+    ~bound_term ~reject_message ~leg_false ~success : C.term =
   let cs, tn = asset in
   let reject = reject_t b reject_message in
   let params = [ fresh b "iws"; fresh b "iac"; fresh b "iwd" ] in
   let term =
-    int_operand_value b ~span ~operands bound (fun bound_term ->
-      txinfo_fields b ~context_var ~reject (fun ti_fields ->
+    txinfo_fields b ~context_var ~reject (fun ti_fields ->
       inputs_list b ~ti_fields (fun ins ->
         nil_list b (fun seen0 ->
           let acc0 = fresh b "iac0" in
@@ -1229,7 +1229,7 @@ let input_sum_leg b ~context_var ~operands ~span
                   let threshold =
                     guard_non_negative b ~bound:bound_term ~reject (fun () ->
                       at_least b ~bound:bound_term ~have:acc (fun ok ->
-                        C.TIf (v b ok, success, reject)))
+                        C.TIf (v b ok, success, leg_false)))
                   in
                   let seen_walk =
                     let cparams = [ fresh b "jws" ] in
@@ -1304,7 +1304,21 @@ let input_sum_leg b ~context_var ~operands ~span
                                seen_walk)
                             (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                          (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))))
+                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+  in
+  term
+
+(** The surface-operand entry point behind {!input_sum_leg_term}:
+    materialize an integer bound through [int_operand_value], then run
+    the shared walk. *)
+let input_sum_leg b ~context_var ~operands ~span
+    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
+    (C.term, B.Diagnostic.t) result =
+  let term =
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+        input_sum_leg_term b ~context_var ~asset ~bound_term ~reject_message
+          ~leg_false:(reject_t b reject_message)
+          ~success)
   in
   Ok term
 
