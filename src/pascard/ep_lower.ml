@@ -146,6 +146,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              from the context; datum-backed party/symbol/token operands
              join the holder scan (the bound is a compile-time const). *)
           (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
+      | Chk.E_own_hash { expected; _ } ->
+          (* The own-credential walk resolves the ScriptInfo reference
+             against the inputs list itself from the context; only a
+             datum-backed expected credential joins the holder scan. *)
+          (ti, scan_operand datum expected)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -650,6 +655,29 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                             bound"
                        else fail)
                     ~success:ok)))
+    (* Lane 88 r10 (twin 9): the own-hash leg runs the older route's
+       own prologue walk (resolve the ScriptInfo spending reference
+       against the inputs, decode the script credential) and compares
+       bytewise against the expected credential. A mismatch runs [fail]
+       (the B1 continuation); malformed shapes (unresolved reference,
+       PubKey credential, duplicate reference) stay located rejects. *)
+    and with_own_hash_is ~expected ~at ~ok ~fail ~top : C.term =
+      with_bytes_operand ~operand:expected ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed own credential (want bytes)")
+        (fun evar ->
+          Value_predicates.own_hash_is_leg_term b ~context_var:c.ctx_var
+            ~expected_term:(Value_predicates.B_var evar)
+            ~reject_message:
+              "pascard locked: the running script's own credential is not \
+               the expected credential"
+            ~leg_false:
+              (if top then
+                 rej at
+                   "pascard locked: the running script's own credential is \
+                    not the expected credential"
+               else fail)
+            ~success:ok)
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1116,6 +1144,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           share_fail ~fail ~top (fun fail' ->
               with_asset_paid_to_at_least ~party ~symbol ~token ~bound ~at
                 ~ok ~fail:fail' ~top)
+      | Chk.E_own_hash { expected; at; _ } ->
+          (* Lane 88 r10 (twin 9, B1): the own-hash leg honors the
+             connective continuations like the mint legs: a credential
+             mismatch runs [fail]; malformed shapes (unresolved own
+             reference, PubKey credential, duplicate reference) stay
+             located rejects. The walk is the older route's own
+             own-credential walk (same CPS builders), so verdicts match
+             by construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_own_hash_is ~expected ~at ~ok ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

@@ -142,6 +142,12 @@ type bool_expr =
       outputs_field_name : string;
       at : span;
     }
+  | E_own_hash of {
+      expected : operand;
+      inputs_field : int;
+      inputs_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -852,6 +858,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "pays asset leg takes 5 operands"
                       | Ep_schema.Asset_paid_to_at_least _ ->
                           failwith "paid asset leg takes 5 operands"
+                      | Ep_schema.Own_hash_is _ ->
+                          failwith "own hash leg takes 2 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -922,6 +930,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "pays asset leg takes 5 operands"
                             | Ep_schema.Asset_paid_to_at_least _ ->
                                 failwith "paid asset leg takes 5 operands"
+                            | Ep_schema.Own_hash_is _ ->
+                                failwith "own hash leg takes 2 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1229,6 +1239,49 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                              outputs_field_name;
                                              at;
                                            })))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Own_hash_is { inputs_field; inputs_field_name } -> (
+            (* Lane 88 r10 (twin 9): the own-hash leg reads the
+               transaction and the expected credential as key bytes. A
+               quoted credential is refused like any other quoted key
+               (B2); a PaymentKeyHash const, declared key, parameter or
+               typed bytes read arrives decoded. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok expected -> (
+                            match expected with
+                            | O_bytes_lit _ ->
+                                refuse_bare_string_key "OwnHashIs" at
+                            | _ ->
+                                if not (operand_is_bytes expected) then
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs a payment-key-hash \
+                                        operand%s"
+                                       name.text (operand_why expected))
+                                else
+                                  Ok
+                                    (E_own_hash
+                                       {
+                                         expected;
+                                         inputs_field;
+                                         inputs_field_name;
+                                         at;
+                                       }))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

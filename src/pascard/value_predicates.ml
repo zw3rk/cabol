@@ -925,6 +925,21 @@ let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
                         loop_body ~self ~rid:decoded_rid
                           ~ridx:decoded_ridx)))))))))))))))
 
+(** Own-hash identity — OwnHashIs: the prologue walk derives the running
+    script's own credential payload from the transaction context, and
+    bytewise equality against the expected credential decides the leg.
+    The walk itself takes a materialized expected term, so the locked
+    twin can share it without a surface operand map. A credential
+    mismatch runs [leg_false] (the B1 verdict site); every malformed
+    shape fails closed in the walk. *)
+let own_hash_is_leg_term b ~context_var ~expected_term ~reject_message
+    ~leg_false ~success : C.term =
+  let reject = reject_t b reject_message in
+  own_hash_term b ~context_var ~reject (fun own ->
+    equals_bytes_term b ~left:own
+      ~right_term:(bytes_term_of b expected_term)
+      (fun eq -> C.TIf (v b eq, success, leg_false)))
+
 (* ------------------------------------------------------------------ *)
 (* Legs                                                                *)
 (* ------------------------------------------------------------------ *)
@@ -1655,17 +1670,18 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
          credential operand. Equality is bytewise on the credential
          payload; every malformed shape fails closed in the walk. *)
       let* expected_term = operand_bytes b ~span ~operands expected in
-      let reject =
-        reject_t b
-          "pascard-identity: the running script's own credential is not \
-           the declared credential (or the spending context's own \
-           reference did not resolve to a script credential)"
-      in
       let term =
-        own_hash_term b ~context_var ~reject (fun own ->
-          equals_bytes_term b ~left:own
-            ~right_term:(bytes_term_of b expected_term)
-            (fun eq -> C.TIf (v b eq, success, reject)))
+        own_hash_is_leg_term b ~context_var ~expected_term
+          ~reject_message:
+            "pascard-identity: the running script's own credential is not \
+             the declared credential (or the spending context's own \
+             reference did not resolve to a script credential)"
+          ~leg_false:
+            (reject_t b
+               "pascard-identity: the running script's own credential is \
+                not the declared credential (or the spending context's \
+                own reference did not resolve to a script credential)")
+          ~success
       in
       term_of term)
   | other ->
