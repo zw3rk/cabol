@@ -613,31 +613,26 @@ end.
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
-  (* FAM-1 retirement (lane 88 r9): the older surface keeps its
-     (non-locked) classification with or without the uses line, and both
-     spellings retire identically — located 1:1 PASC-SURFACE-RETIRED,
-     no artifact — instead of compiling to the same UPLC. *)
+  (* FAM-1 retirement disarmed (lane 88 r10): the older surface keeps
+     its (non-locked) classification with or without the uses line, and
+     both spellings admit and compile to the same UPLC. *)
   assert_bool "older surface must not route locked"
     (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
     (not (Ep_compile.is_locked_surface with_uses));
-  let assert_retired label src =
+  let uplc_of label src =
     let outcome = Cabol_pascard.Pascard.compile_source src in
-    assert_bool (label ^ ": no artifact")
-      (match outcome.Cabol_backend.Compile.artifacts with
-       | None -> true
-       | Some _ -> false);
-    let codes =
-      List.map
-        (fun (d : Cabol_backend.Diagnostic.t) -> d.code)
-        outcome.Cabol_backend.Compile.diagnostics
-    in
     assert_bool
-      (label ^ ": carries PASC-SURFACE-RETIRED, got: " ^ String.concat ", " codes)
-      (List.mem "PASC-SURFACE-RETIRED" codes)
+      (label ^ ": no errors")
+      (not (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics));
+    match outcome.Cabol_backend.Compile.artifacts with
+    | None -> assert_failure (label ^ ": no artifact")
+    | Some artifact -> artifact.Cabol_backend.Backend_artifacts.uplc_text
   in
-  assert_retired "plain older surface retires" plain;
-  assert_retired "older surface with uses retires" with_uses
+  let plain_uplc = uplc_of "plain older surface admits" plain in
+  let with_uses_uplc = uplc_of "older surface with uses admits" with_uses in
+  assert_equal ~msg:"uses line keeps the same UPLC" plain_uplc with_uses_uplc
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
@@ -815,7 +810,7 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
-          "dispatch: older surface with uses keeps its route (both retire)"
+          "dispatch: older surface with uses keeps its route (same UPLC)"
           >:: test_dispatch_uses_older_surface_same_uplc;
           "dispatch: retired record spelling refused"
           >:: test_dispatch_retired_record_spelling_refused;
