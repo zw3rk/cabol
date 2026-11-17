@@ -173,6 +173,13 @@ type bool_expr =
       validity_field_name : string;
       at : span;
     }
+  | E_output_pays_lovelace of {
+      party : operand;
+      bound : Z.t;
+      outputs_field : int;
+      outputs_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -857,6 +864,27 @@ let check_withdraw_bound scope name a =
                 minimum%s"
                name (operand_why operand)))
 
+(* Lane 88 r10 (twin 12): the lovelace minimum is a finite
+   non-negative integer literal or const (the mint-twin bound law). *)
+let check_lovelace_bound scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n | O_const_int n ->
+          if (not (Z.fits_int n)) || Z.compare n Z.zero < 0 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a finite non-negative integer lovelace \
+                  minimum%s"
+                 name (operand_why operand))
+          else Ok n
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a finite non-negative integer lovelace minimum%s"
+               name (operand_why operand)))
+
 (* Lane 88 r10 (twin 11): the fence bound is a finite integer literal
    (the older fence route admits literals and datum fields; datum and
    arithmetic bounds stay a twin gap, like the mint-twin bound gaps —
@@ -963,6 +991,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "ends-before leg takes 2 operands"
                       | Ep_schema.Ends_at_or_before _ ->
                           failwith "ends-at-or-before leg takes 2 operands"
+                      | Ep_schema.Output_pays_lovelace_at_least _ ->
+                          failwith "pays lovelace leg takes 3 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -1043,6 +1073,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "ends-before leg takes 2 operands"
                             | Ep_schema.Ends_at_or_before _ ->
                                 failwith "ends-at-or-before leg takes 2 operands"
+                            | Ep_schema.Output_pays_lovelace_at_least _ ->
+                                failwith "pays lovelace leg takes 3 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1502,6 +1534,56 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                             Ok
                               (E_ends_at_or_before
                                  { bound; validity_field; validity_field_name; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Output_pays_lovelace_at_least { outputs_field; outputs_field_name } -> (
+            (* Lane 88 r10 (twin 12): the lovelace existence leg reads
+               the transaction, the paid party as key bytes, and a
+               finite non-negative literal/const minimum. A quoted party
+               is refused like any other quoted key (B2). *)
+            match args with
+            | [ a0; a1; a2 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok party -> (
+                            match party with
+                            | O_bytes_lit _ ->
+                                refuse_bare_string_key
+                                  "OutputPaysLovelaceAtLeast" at
+                            | _ ->
+                                if not (operand_is_bytes party) then
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs a payment-key-hash \
+                                        operand%s"
+                                       name.text (operand_why party))
+                                else
+                                  (match
+                                     check_lovelace_bound scope name.text
+                                       a2
+                                   with
+                                  | Error _ as e -> e
+                                  | Ok bound ->
+                                      Ok
+                                        (E_output_pays_lovelace
+                                           {
+                                             party;
+                                             bound;
+                                             outputs_field;
+                                             outputs_field_name;
+                                             at;
+                                           })))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

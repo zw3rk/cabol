@@ -164,6 +164,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              itself from the context (the bound is a compile-time
              literal, so no operand joins the holder scan). *)
           (ti, datum)
+      | Chk.E_output_pays_lovelace { party; _ } ->
+          (* The lovelace existence walk projects the outputs list
+             itself from the context; only a datum-backed paid party
+             joins the holder scan (the minimum is a compile-time
+             literal or const). *)
+          (ti, scan_operand datum party)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -768,6 +774,31 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 bound"
            else fail)
         ~success:ok
+    (* Lane 88 r10 (twin 12): the lovelace existence leg runs the
+       older route's own per-output existence walk with the lovelace
+       pair (some output paid to the party carries at least the
+       minimum lovelace). A walk with no matching output runs [fail]
+       (the B1 continuation); malformed shapes stay located rejects. *)
+    and with_output_pays_lovelace ~party ~bound ~at ~ok ~fail ~top : C.term
+        =
+      with_bytes_operand ~operand:party ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed output party (want bytes)")
+        (fun pvar ->
+          Value_predicates.output_existence_leg_term b ~context_var:c.ctx_var
+            ~asset:(Value_predicates.B_lit "", Value_predicates.B_lit "")
+            ~quantity_term:(Value_predicates.I_lit bound)
+            ~party_term:(Value_predicates.B_var pvar)
+            ~reject_message:
+              "pascard locked: malformed outputs (want an outputs list \
+               with TxOut Values)"
+            ~leg_false:
+              (if top then
+                 rej at
+                   "pascard locked: no output pays the party the lovelace \
+                    minimum"
+               else fail)
+            ~success:ok)
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1273,6 +1304,16 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              same continuations as the strict one. *)
           share_fail ~fail ~top (fun fail' ->
               with_ends_fence ~strict:false ~bound ~at ~ok ~fail:fail' ~top)
+      | Chk.E_output_pays_lovelace { party; bound; at; _ } ->
+          (* Lane 88 r10 (twin 12, B1): the lovelace existence leg
+             honors the connective continuations like the asset legs: a
+             walk with no matching output runs [fail]; malformed output
+             shapes stay located rejects. The walk is the older route's
+             own existence walk (same CPS builders), so verdicts match
+             by construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_output_pays_lovelace ~party ~bound ~at ~ok
+                ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose
