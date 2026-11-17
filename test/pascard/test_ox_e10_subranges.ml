@@ -1409,9 +1409,8 @@ let test_adversarial_rename_and_bounds _ =
     [line_start - 1] as the original line. *)
 module SMap = Cabol_backend.Source_map_v3_reader
 
-(* Lane 88: lo8.Deadline and hi8.Deadline have no O1 node (inlined);
-   their spans are pinned by assert_span_mapped instead of by stable
-   site. *)
+let deadline_lower_site = "lo8.Deadline"
+let deadline_upper_site = "hi8.Deadline"
 let datum_deadline_site = "fld8.deadline"
 
 (** Same byte encoding [Residual_sc_fragment] uses inside generated names. *)
@@ -1469,41 +1468,6 @@ let assert_site_mapping ~msg ~path ~line ~col_start ~col_end ~token ~source
   assert_equal ~msg:(msg ^ ": half-open token width") ~printer:string_of_int
     (col_end - col_start) (String.length token)
 
-(* Lane 88 span-residue variant: when the O1 prepass inlines the node
-   carrying a stable site decl, the site name is gone but surviving
-   nodes may still map the exact span. Assert that some mapping covers
-   the span with the exact token spelling (same slice discipline as
-   assert_site_mapping, without the site-name filter). *)
-let assert_span_mapped ~msg ~path ~line ~col_start ~col_end ~token ~source
-    (decoded : SMap.decoded) =
-  let raw_col = col_start - 1 in
-  let hits =
-    List.filter
-      (fun (m : SMap.named_mapping) ->
-        String.equal m.source path && m.original_line = line - 1
-        && m.original_column = raw_col)
-      decoded.named_mappings
-  in
-  assert_bool (msg ^ ": mapping at span present") (hits <> []);
-  let lines = String.split_on_char '\n' source in
-  let source_line =
-    match List.nth_opt lines (line - 1) with
-    | Some l -> l
-    | None -> assert_failure (msg ^ ": missing source line " ^ string_of_int line)
-  in
-  let sliced =
-    let len = String.length token in
-    if raw_col < 0 || raw_col + len > String.length source_line then
-      assert_failure
-        (Printf.sprintf "%s: slice OOB line=%d raw_col=%d token=%S line=%S" msg
-           line raw_col token source_line)
-    else String.sub source_line raw_col len
-  in
-  assert_equal ~msg:(msg ^ ": source slice at decoded column")
-    ~printer:(fun s -> s) token sliced;
-  assert_equal ~msg:(msg ^ ": half-open token width") ~printer:string_of_int
-    (col_end - col_start) (String.length token)
-
 let assert_map_pins ~msg ~path ~uplc_text ~source map_text =
   match
     SMap.validate_generated_text ~empty_policy:SMap.Require_nonempty
@@ -1513,16 +1477,11 @@ let assert_map_pins ~msg ~path ~uplc_text ~source map_text =
   | Ok decoded ->
       assert_bool (msg ^ ": has named mappings")
         (decoded.stats.named_segment_count > 0);
-      (* Human pins: L4 C17 / C20 and L9 C58 (1-based).
-         Lane 88: the O1 prepass inlines the node carrying lo8.Deadline,
-         so the stable site is gone; the literal `1` (and its comparison)
-         still maps 4:17, which the span check below pins. *)
-      assert_span_mapped ~msg:(msg ^ "/lower") ~path ~line:4 ~col_start:17
-        ~col_end:18 ~token:"1" ~source decoded;
-      (* Lane 88: hi8.Deadline likewise inlined; the literal `16` still
-         maps 4:20. *)
-      assert_span_mapped ~msg:(msg ^ "/upper") ~path ~line:4 ~col_start:20
-        ~col_end:22 ~token:"16" ~source decoded;
+      (* Human pins: L4 C17 / C20 and L9 C58 (1-based). *)
+      assert_site_mapping ~msg:(msg ^ "/lower") ~path ~line:4 ~col_start:17
+        ~col_end:18 ~token:"1" ~source decoded deadline_lower_site;
+      assert_site_mapping ~msg:(msg ^ "/upper") ~path ~line:4 ~col_start:20
+        ~col_end:22 ~token:"16" ~source decoded deadline_upper_site;
       assert_site_mapping ~msg:(msg ^ "/use") ~path ~line:9 ~col_start:58
         ~col_end:66 ~token:"deadline" ~source decoded datum_deadline_site
 
@@ -2431,20 +2390,11 @@ let _retired_b2_site_namespace_cross_category _ =
               with
               | Error e -> assert_failure (SMap.error_to_string e)
               | Ok decoded ->
+                  let lo = find_site_mappings ~site:"lo7.datum-X" decoded in
                   let fld =
                     find_site_mappings ~site:"fld16.X-subrange-lower" decoded
                   in
-                  (* Lane 88: the O1 prepass inlines the node carrying
-                     lo7.datum-X, so the stable site is gone; the range
-                     lower-bound literal `1` still maps line 4 col 16
-                     (1-based), which the check below pins. *)
-                  let lo_span_mapped =
-                    List.exists
-                      (fun (m : SMap.named_mapping) ->
-                        m.original_line = 3 && m.original_column = 15)
-                      decoded.named_mappings
-                  in
-                  assert_bool "lower site span still mapped" lo_span_mapped;
+                  assert_bool "lower site" (lo <> []);
                   assert_bool "field site" (fld <> []))));
       (try Sys.remove uplc with _ -> ());
       (try Sys.remove (uplc ^ ".map") with _ -> ()))

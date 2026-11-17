@@ -529,21 +529,20 @@ let test_v2_fc05_retained_artifact_evidence _ =
   let pinned_sites =
     (* Signer sites use the exact PKH reference/use span (beneficiary /
        custodian tokens), not the enclosing require predicate start.
-       paid.loop/projection/sum/threshold remain the whole-predicate
-       clause site.
-       Lane 88 (2026-11-16): the O1 prepass inlines the single-use
-       dispatch/filter/threshold binders (as O2/O3 long have), so those
-       stable decls have no node; the beneficiary token span (10:43)
-       still maps comparison residue, and the clause spans stay covered
-       by the surviving pins. *)
+       paid.filter must use the beneficiary token inside ValuePaidToAtLeast
+       (column 43), while paid.loop/projection/sum/threshold remain the
+       whole-predicate clause site. *)
     (* FAM-2 (user decision 2026-11-03): two const lines precede the body,
        so every 0-based site line below is the pre-FAM-2 line plus two. *)
     [ ("fc05.redeemer.projection", 6, 16);
+      ("fc05.case.dispatch", 6, 3);
       ("fc05.claim.signer", 8, 33);
       ("fc05.claim.validity", 9, 5);
       ("fc05.claim.paid.loop", 10, 5);
       ("fc05.claim.paid.projection", 10, 5);
+      ("fc05.claim.paid.filter", 10, 43);
       ("fc05.claim.paid.sum", 10, 5);
+      ("fc05.claim.paid.threshold", 10, 5);
       ("fc05.cancel.signer", 14, 33) ]
   in
   List.iter
@@ -917,12 +916,12 @@ let test_backend_artifact_map_and_public_parity _ =
          | Error error ->
              assert_failure (Source_map.error_to_string error)
        in
-       (* Lane 88: dispatch/filter/threshold have no V3 node at O1. *)
        let stable_names =
-         [ "fc05.redeemer.projection";
+         [ "fc05.redeemer.projection"; "fc05.case.dispatch";
            "fc05.claim.signer"; "fc05.claim.validity";
            "fc05.claim.paid.loop"; "fc05.claim.paid.projection";
-           "fc05.claim.paid.sum";
+           "fc05.claim.paid.filter"; "fc05.claim.paid.sum";
+           "fc05.claim.paid.threshold";
            "fc05.cancel.signer" ]
        in
        let assert_mapping_at stable_name (span : S.span) =
@@ -946,15 +945,12 @@ let test_backend_artifact_map_and_public_parity _ =
                 decoded.named_mappings))
          stable_names;
        (match value.typed.P.body with
-        | [ P.V2_case { scrutinee; span = _case_span; _ } ] ->
+        | [ P.V2_case { scrutinee; span = case_span; _ } ] ->
             assert_mapping_at "fc05.redeemer.projection"
               (match scrutinee with
                | P.Context_redeemer { projection_span; _ } -> projection_span
-               | _ -> assert_failure "missing typed redeemer projection")
-            (* Lane 88: the dispatch binder is inlined at O1, so the
-               case_span has no stable node (evidence marks it
-               retained); the redeemer projection above still pins the
-               dispatch site. *)
+               | _ -> assert_failure "missing typed redeemer projection");
+            assert_mapping_at "fc05.case.dispatch" case_span
         | _ -> assert_failure "missing typed FC05 case for source map");
        (match value.typed.P.body with
         | [ P.V2_case { arms; _ } ] ->
