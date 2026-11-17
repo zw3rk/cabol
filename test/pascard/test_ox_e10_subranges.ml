@@ -827,12 +827,13 @@ let locked_unknown_field_source =
       "" ]
 
 let test_parse_meta_no_cross_contamination _ =
-  (* FLAG (FAM-1, no locked spelling): the duplicate-type pin. The locked
-     surface accepts the duplicate declaration, so [PASC-E2502] has no
-     locked spelling. The older-route spelling is pinned retired. *)
-  assert_cli_retired ~label:"duplicate types older route"
-    duplicate_deadline_source;
-  assert_cli_retired ~label:"unknown field older route" unknown_field_source;
+  (* Restored (Fable r9 BL-1, disarmed): the older route refuses again at
+     the product route. The locked surface still accepts the duplicate
+     declaration, so [PASC-E2502] has no locked spelling (NB-2). *)
+  assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
+    ~line:5 ~col:6 duplicate_deadline_source;
+  assert_cli_precise ~label:"unknown field older route" ~code:"PASC-E2503"
+    ~line:4 ~col:35 unknown_field_source;
   let run_unk () =
     let diags =
       Pascard.check_source ~filename:unk_file locked_unknown_field_source
@@ -2123,8 +2124,9 @@ let test_b3_lexer_e1001_message_no_dup_prefix _ =
         (not (contains ~sub:"PASC-E1001: PASC-E1001" msg))
 
 (** Blocker 4 — public parse is syntax-only; Typing owns duplicate types.
-    FAM-1 retirement: the E2502 check pin has no locked spelling (see
-    FLAG below); parsing assertions are unchanged. *)
+    Disarmed (Fable r9 BL-1): the E2502 check pin fires at the product
+    route again; it has no locked spelling (see note below); parsing
+    assertions are unchanged. *)
 let test_b4_duplicate_types_parse_ok_check_e2502 _ =
   (match Parse.of_string duplicate_deadline_source with
   | Error msg -> assert_failure ("parse must succeed: " ^ msg)
@@ -2139,13 +2141,12 @@ let test_b4_duplicate_types_parse_ok_check_e2502 _ =
   (match Parse.menhir_of_string duplicate_deadline_source with
   | Error msg -> assert_failure ("menhir parse must succeed: " ^ msg)
   | Ok _ -> ());
-  (* FLAG (FAM-1, no locked spelling): the duplicate-type refusal
-     ([PASC-E2502]). The locked surface accepts duplicate declarations
-     (measured via the product CLI before conversion: [check] reports
-     [ok]), so the E2502 code/span pin has no locked spelling. The
-     older-route spelling is pinned retired. *)
-  assert_cli_retired ~label:"duplicate types older route"
-    duplicate_deadline_source
+  (* Restored (Fable r9 BL-1, disarmed): the duplicate-type refusal
+     ([PASC-E2502]) fires at the product route again (5:6, second
+     declaration). The locked surface accepts duplicate declarations,
+     so the E2502 pin has no locked spelling (NB-2). *)
+  assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
+    ~line:5 ~col:6 duplicate_deadline_source
 
 (** Blocker 5 — RD parser is not a public product route (OX-E03/E09). *)
 let test_b5_parse_rd_public_exports _ =
