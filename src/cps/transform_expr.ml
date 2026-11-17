@@ -2630,7 +2630,33 @@ let check_cbl84_flow_scope ctx body =
           | `Settled -> true
           | ((`ExemptWS | `Unknown) as kind) -> (
               match innermost_denoting scope name with
-              | None -> (
+              | None when not (
+                  (* Lane 69 r21 (exact-COBINDER-EXACT, O2/O3
+                     duplicates): the optimizer can splice a copy of
+                     a bound read outside its binder's scope (or drop
+                     the binder from the walked scope); the
+                     scope-miss below must not blame a
+                     case-differing binder when the name is provided
+                     exactly elsewhere. An exact binder anywhere — a
+                     same-spelled static declaration, a same-spelled
+                     flow install other than this occurrence's own
+                     establishment (same operand span), or a
+                     same-spelled MAP-OF binder introduction —
+                     settles the occurrence exactly like an in-scope
+                     exact binder (rule 2). Only with no exact
+                     binder anywhere does the program-wide
+                     case-only search below run (rule 1). *)
+                  (match Utils.cbl84_map_binder_intro_seq name with
+                  | Some (b, _, _) when b = name -> true
+                  | _ ->
+                  (match cbl77_data_named ctx.cbl77_decls name with
+                  | ds when List.exists
+                      (fun (d : cbl77_decl) -> d.c77_spelling = name)
+                      ds -> true
+                  | _ ->
+                  List.exists
+                    (fun (n, def, _, _) -> n = name && def <> op)
+                    installs))) -> (
                   (* Lane 69 r20 (controller decision, rules 1-2):
                      exact spellings never become candidates — the
                      r18 out-of-flow exact-counter arm is gone. The
@@ -2683,6 +2709,7 @@ let check_cbl84_flow_scope ctx body =
                   | `Unknown ->
                       if map_fallback () then true
                       else anywhere_fallback ~first_wins occ_seq name op))
+              | None -> true
               | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
@@ -3264,6 +3291,23 @@ let check_cbl84_flow_scope ctx body =
               | Some [] -> None
               | Some (bscope :: _) -> Some bscope
             in
+            (* Lane 69 r21 (exact-COBINDER-EXACT): the body's own
+               exact binder settles a shared occurrence — it mirrors
+               the walk's [consider] scope-hit rule (exact spellings
+               settle, conduits included) and pre-empts both the
+               look-past below and the caller-scope check. A body
+               with no exact binder (or only a dead one, skipped by
+               [innermost_denoting]) still falls through to the
+               caller scope, preserving the CALLED-* refusal pins. *)
+            let body_exact =
+              match bscope_opt with
+              | None -> false
+              | Some bscope -> (
+                  match innermost_denoting bscope name with
+                  | Some (b, _, _) when b = name -> true
+                  | _ -> false)
+            in
+
             (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
                CALLED-* refusal pins): an exact REAL binder in the
                body scope settles the occurrence — tagged or not —
@@ -3347,10 +3391,16 @@ let check_cbl84_flow_scope ctx body =
                               (Printf.sprintf "%s seq %d" name body_seq)
                         | Some bscope -> (
                             match resolve_bare_decl ctx name with
-                            | R_unknown -> (
-                                match innermost_case_diff bscope name with
-                                | None -> ()
-                                | Some (b, inst_opt, _) -> (
+                            | R_unknown when not body_exact -> (
+                                (* The look-past below fires only when no
+                                   exact binder denotes the occurrence;
+                                   [body_exact] (computed above from
+                                   [innermost_denoting], which skips dead
+                                   binders) already settled the exact
+                                   cases, mirroring the walk. *)
+                                  match innermost_case_diff bscope name with
+                                  | None -> ()
+                                  | Some (b, inst_opt, _) -> (
                                     match inst_opt with
                                     | None ->
                                         gap "binder" body_op
@@ -3382,9 +3432,11 @@ let check_cbl84_flow_scope ctx body =
                          every occurrence joins the candidate order —
                          [consider] itself never refuses an exact
                          spelling (rule 2). *)
-                      ignore
-                        (consider ~is_write:false ~first_wins:false
-                           body_seq name body_op caller_scope))
+                      if body_exact then ()
+                      else
+                        ignore
+                          (consider ~is_write:false ~first_wins:false
+                             body_seq name body_op caller_scope))
               | None -> (
                   match find_write body_seq with
                   | Some _ ->
