@@ -728,6 +728,425 @@ end.
 (* Suite                                                               *)
 (* ------------------------------------------------------------------ *)
 
+(* ------------------------------------------------------------------ *)
+(* Twin 13: locked governance-guard twins (lane 88 r10 item 2). Each   *)
+(* twin is compiled through the locked route ([Pascard.compile_source] *)
+(* with the ledger context off/on) and evaluated on the same concrete *)
+(* V3 fixtures as the older route's tests above: kind tags are the    *)
+(* integer-literal constructor tags the older kind names resolve to.   *)
+(* ------------------------------------------------------------------ *)
+
+module Twin13_CPt = Cabol_common.Check_policy
+module Twin13_Env = Cabol_pascard.Flagship_envelope
+module Twin13_Pc = Cabol_pascard.Pascard
+
+let twin13_off_policy () =
+  match Twin13_CPt.add_unchecked Twin13_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin13_CPt.merge ~cli ~source:[]
+
+let twin13_compile_new ~opt ~ledger src =
+  let check_policy =
+    if ledger then Twin13_CPt.all_on else twin13_off_policy ()
+  in
+  match opt with
+  | None -> Twin13_Pc.compile_source ~check_policy src
+  | Some level ->
+      Twin13_Pc.compile_source_with ~requested_optimization:level
+        ~check_policy src
+
+let twin13_arts ~label ~opt ~ledger src =
+  let outcome = twin13_compile_new ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string
+             outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let assert_locked_refuses ~msg ~code src =
+  let outcome = twin13_compile_new ~opt:None ~ledger:false src in
+  assert_bool
+    (msg ^ ": locked source must report an error")
+    (Diag.has_error outcome.Cabol_backend.Compile.diagnostics);
+  assert_bool
+    (Printf.sprintf "%s: expected %s in [%s]" msg code
+       (String.concat "; "
+          (List.map Diag.to_string
+             outcome.Cabol_backend.Compile.diagnostics)))
+    (List.exists
+       (fun (d : Diag.t) -> String.equal d.Diag.code code)
+       outcome.Cabol_backend.Compile.diagnostics)
+
+let rec twin13_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin13_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map twin13_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin13_render_data k)
+                  (twin13_render_data v))
+              pairs))
+
+let twin13_cert_source =
+  Printf.sprintf
+    {|program GovTwinCert;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  key: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(CertKindIs(ctx.TxInfo, 2));
+  require(CertCredIs(ctx.TxInfo, key));
+  accept
+end.|}
+    key_hex
+
+let twin13_voter_source =
+  Printf.sprintf
+    {|program GovTwinVote;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  key: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(VoterKindIs(ctx.TxInfo, 0));
+  require(VoterCredIs(ctx.TxInfo, key));
+  accept
+end.|}
+    key_hex
+
+let twin13_proposal_source =
+  {|program GovTwinProp;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(ProposalActionIs(ctx.TxInfo, 2));
+  require(ProposalDepositAtLeast(ctx.TxInfo, 1000));
+  accept
+end.|}
+
+let voter_composite =
+  shell ~purpose:"voting"
+    (Printf.sprintf
+       "  require Context.VoterKindIs(Committee);\n  require Context.VoterCredIs(\"%s\");\n"
+       key_hex)
+
+let proposal_composite =
+  shell ~purpose:"proposing"
+    "  require Context.ProposalActionIs(TreasuryWithdrawals);\n  require Context.ProposalDepositAtLeast(1000);\n"
+
+let check_agrees ~what wants (old_arts, off_arts, on_arts) ctx =
+  let verdict ev =
+    if Eval.is_unit_success ev then `Accept
+    else if Eval.is_failure ev then `Reject
+    else
+      assert_failure
+        (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+  in
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show wants
+    (verdict (eval old_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+    (verdict (eval off_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+    (verdict (eval on_arts ctx))
+
+let assert_cost_cap ~what ~old_arts ~off_arts ~on_arts ctx =
+  let cost_of ~which arts =
+    match
+      Twin13_Env.cost_with_data
+        ~data:(Printf.sprintf "(con data (%s))" (twin13_render_data ctx))
+        arts.Arts.uplc_text
+    with
+    | Twin13_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+    | Twin13_Env.Uncosted reason ->
+        assert_failure (which ^ ": uncosted: " ^ reason)
+  in
+  let old_cost = cost_of ~which:"old" old_arts in
+  let off_cost = cost_of ~which:"off" off_arts in
+  let on_cost = cost_of ~which:"on" on_arts in
+  let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+  Printf.printf "twin13-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" what
+    (String.length old_arts.Arts.uplc_text)
+    (String.length off_arts.Arts.uplc_text)
+    (String.length on_arts.Arts.uplc_text);
+  Printf.printf "twin13-twin cost %s accept: old=%s off=%s on=%s\n%!" what
+    (show old_cost) (show off_cost) (show on_cost);
+  assert_bool
+    (Printf.sprintf "twin13 %s: twin CPU %d <= old CPU %d" what (fst off_cost)
+       (fst old_cost))
+    (fst off_cost <= fst old_cost);
+  assert_bool
+    (Printf.sprintf "twin13 %s: twin mem %d <= old mem %d" what (snd off_cost)
+       (snd old_cost))
+    (snd off_cost <= snd old_cost)
+
+let run_twin13_cert ~label ~opt =
+  let old_arts = compile_ok ~msg:"old cert composite" cert_composite in
+  let off_arts =
+    twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_cert_source
+  in
+  let on_arts =
+    twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_cert_source
+  in
+  let arts = (old_arts, off_arts, on_arts) in
+  let matching =
+    cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()
+  in
+  check_agrees ~what:"delegating+key-accept" `Accept arts matching;
+  check_agrees ~what:"wrong-kind-reject" `Reject arts
+    (cert_ctx (cert_reg_staking ~cred:(pubkey_cred key_bytes)) ());
+  check_agrees ~what:"wrong-key-reject" `Reject arts
+    (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred other_bytes)) ());
+  (* Payload law: a script credential with the same payload matches on
+     both routes. *)
+  check_agrees ~what:"script-cred-same-payload-accept" `Accept arts
+    (cert_ctx (cert_deleg_staking ~cred:(script_cred key_bytes)) ());
+  (* The raw pool pubkey (tag 7) misses the DelegStaking kind leg on
+     both routes (the kind dominates the conjunction); the
+     credential walk's third encoding is pinned by the older
+     single-leg `CertCredIs` pool rows above, and the twin shares
+     that exact builder. *)
+  check_agrees ~what:"pool-pubkey-kind-reject" `Reject arts
+    (cert_ctx (cert_pool_register ~pkh:key_bytes) ());
+  check_agrees ~what:"pool-pubkey-other-kind-reject" `Reject arts
+    (cert_ctx (cert_pool_register ~pkh:other_bytes) ());
+  (* Foreign-purpose fixtures reject on both routes (older via the S-02
+     runtime gate, twin via the located ScriptInfo projection). *)
+  check_agrees ~what:"spending-fixture-reject" `Reject arts (base_ctx ());
+  check_agrees ~what:"voting-fixture-reject" `Reject arts
+    (voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ());
+  (* Malformed certificate rejects on both routes. *)
+  check_agrees ~what:"malformed-cert-reject" `Reject arts
+    (cert_ctx (U.B (Bytes.of_string "junk")) ());
+  assert_cost_cap ~what:("cert-" ^ label) ~old_arts ~off_arts ~on_arts
+    matching
+
+let test_twin13_cert _ = run_twin13_cert ~label:"default" ~opt:None
+
+let test_twin13_cert_o1 _ =
+  run_twin13_cert ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+let run_twin13_voter ~label ~opt =
+  let old_arts = compile_ok ~msg:"old voter composite" voter_composite in
+  let off_arts =
+    twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_voter_source
+  in
+  let on_arts =
+    twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_voter_source
+  in
+  let arts = (old_arts, off_arts, on_arts) in
+  let matching =
+    voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ()
+  in
+  check_agrees ~what:"committee+key-accept" `Accept arts matching;
+  check_agrees ~what:"wrong-kind-reject" `Reject arts
+    (voter_ctx (voter_drep ~cred:(pubkey_cred key_bytes)) ());
+  check_agrees ~what:"wrong-key-reject" `Reject arts
+    (voter_ctx (voter_committee ~cred:(pubkey_cred other_bytes)) ());
+  (* The raw stake-pool pubkey (tag 2) misses the Committee kind leg
+     on both routes; the walk's third encoding is pinned by the older
+     single-leg `VoterCredIs` pool rows above, and the twin shares
+     that exact builder. *)
+  check_agrees ~what:"pool-pubkey-kind-reject" `Reject arts
+    (voter_ctx (voter_stake_pool ~pkh:key_bytes) ());
+  check_agrees ~what:"spending-fixture-reject" `Reject arts (base_ctx ());
+  check_agrees ~what:"certifying-fixture-reject" `Reject arts
+    (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ());
+  check_agrees ~what:"malformed-voter-reject" `Reject arts
+    (voter_ctx (U.B (Bytes.of_string "junk")) ());
+  assert_cost_cap ~what:("voter-" ^ label) ~old_arts ~off_arts ~on_arts
+    matching
+
+let test_twin13_voter _ = run_twin13_voter ~label:"default" ~opt:None
+
+let test_twin13_voter_o1 _ =
+  run_twin13_voter ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+let run_twin13_proposal ~label ~opt =
+  let old_arts =
+    compile_ok ~msg:"old proposal composite" proposal_composite
+  in
+  let off_arts =
+    twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_proposal_source
+  in
+  let on_arts =
+    twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_proposal_source
+  in
+  let arts = (old_arts, off_arts, on_arts) in
+  let matching =
+    propose_ctx (proposal_proc ~deposit:1000 action_treasury_withdrawals) ()
+  in
+  check_agrees ~what:"treasury+1000-accept" `Accept arts matching;
+  check_agrees ~what:"above-minimum-accept" `Accept arts
+    (propose_ctx (proposal_proc ~deposit:2000 action_treasury_withdrawals) ());
+  check_agrees ~what:"wrong-action-reject" `Reject arts
+    (propose_ctx (proposal_proc ~deposit:1000 action_info) ());
+  check_agrees ~what:"below-minimum-reject" `Reject arts
+    (propose_ctx (proposal_proc ~deposit:999 action_treasury_withdrawals) ());
+  check_agrees ~what:"spending-fixture-reject" `Reject arts (base_ctx ());
+  check_agrees ~what:"malformed-procedure-reject" `Reject arts
+    (propose_ctx (U.B (Bytes.of_string "junk")) ());
+  assert_cost_cap ~what:("proposal-" ^ label) ~old_arts ~off_arts ~on_arts
+    matching
+
+let test_twin13_proposal _ = run_twin13_proposal ~label:"default" ~opt:None
+
+let test_twin13_proposal_o1 _ =
+  run_twin13_proposal ~label:"-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+
+let test_twin13_connective _ =
+  (* B1: a mismatching or-left runs the right branch (locked-only: the
+     older routes have no connectives). *)
+  let src =
+    {|program GovTwinOr;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(CertKindIs(ctx.TxInfo, 0) or CertKindIs(ctx.TxInfo, 2));
+  accept
+end.|}
+  in
+  let run ~label ~opt =
+    let arts = twin13_arts ~label ~opt ~ledger:false src in
+    (* DelegStaking is tag 2: the left disjunct (tag 0) misses and the
+       right runs. *)
+    assert_unit ~msg:(label ^ ": mismatch-left runs right")
+      (eval arts
+         (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
+    (* PoolRegister is tag 7: both disjuncts (tags 0 and 2) miss. *)
+    assert_failure_outcome ~msg:(label ^ ": both-false rejects")
+      (eval arts (cert_ctx (cert_pool_register ~pkh:key_bytes) ()))
+  in
+  run ~label:"default" ~opt:None;
+  run ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+let test_twin13_operand_laws _ =
+  (* B2: a quoted governing key is not a key on the locked surface. *)
+  assert_locked_refuses ~msg:"quoted cert key" ~code:"PASC-P5-E005"
+    (Printf.sprintf
+       {|program GovTwinQ;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(CertCredIs(ctx.TxInfo, "%s"));
+  accept
+end.|}
+       key_hex);
+  (* Unknown constructor tags refuse naming the sanctioned spellings. *)
+  assert_locked_refuses ~msg:"unknown cert tag" ~code:"PASC-EP-E008"
+    {|program GovTwinT;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(CertKindIs(ctx.TxInfo, 11));
+  accept
+end.|};
+  assert_locked_refuses ~msg:"unknown voter tag" ~code:"PASC-EP-E008"
+    {|program GovTwinT;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(VoterKindIs(ctx.TxInfo, 3));
+  accept
+end.|};
+  assert_locked_refuses ~msg:"unknown action tag" ~code:"PASC-EP-E008"
+    {|program GovTwinT;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(ProposalActionIs(ctx.TxInfo, 7));
+  accept
+end.|};
+  (* A non-literal tag refuses (the older route's kind names resolve at
+     check time; the twin pins the literal tag). *)
+  assert_locked_refuses ~msg:"key-typed tag" ~code:"PASC-EP-E008"
+    (Printf.sprintf
+       {|program GovTwinT;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  key: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(CertKindIs(ctx.TxInfo, key));
+  accept
+end.|}
+       key_hex);
+  (* A key-typed deposit minimum refuses (literals only). *)
+  assert_locked_refuses ~msg:"key-typed deposit" ~code:"PASC-EP-E008"
+    (Printf.sprintf
+       {|program GovTwinT;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  key: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(ProposalDepositAtLeast(ctx.TxInfo, key));
+  accept
+end.|}
+       key_hex);
+  (* No datum operand exists under governance ScriptInfo shapes: even
+     the cast refuses (E009) — the locked checker's datum arm stays
+     unreachable defense-in-depth. *)
+  assert_locked_refuses ~msg:"datum under certifying" ~code:"PASC-EP-E009"
+    {|program GovTwinD;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  CertScript: PlutusV3.CertifyingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+begin
+  CertScript :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+
+  ClaimDatum :=
+    CertScript.Datum as VestingDatumV1.VestingDatum;
+
+  require(CertCredIs(ctx.TxInfo, ClaimDatum.beneficiary));
+  accept
+end.|};
+  (* Wrong arity refuses at the schema linkage. *)
+  assert_locked_refuses ~msg:"cert-kind arity" ~code:"PASC-EP-E008"
+    {|program GovTwinA;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(CertKindIs(ctx.TxInfo));
+  accept
+end.|}
+
 let suite =
   "xp-gov-boundaries"
   >::: [
@@ -747,6 +1166,22 @@ let suite =
          >:: test_proposal_action_is;
          "ProposalDepositAtLeast bound (boundary 999/1000/2000)"
          >:: test_proposal_deposit_at_least;
+         "twin 13 CertKindIs/CertCredIs locked twin"
+         >:: test_twin13_cert;
+         "twin 13 CertKindIs/CertCredIs locked twin -O1"
+         >:: test_twin13_cert_o1;
+         "twin 13 VoterKindIs/VoterCredIs locked twin"
+         >:: test_twin13_voter;
+         "twin 13 VoterKindIs/VoterCredIs locked twin -O1"
+         >:: test_twin13_voter_o1;
+         "twin 13 ProposalActionIs/DepositAtLeast locked twin"
+         >:: test_twin13_proposal;
+         "twin 13 ProposalActionIs/DepositAtLeast locked twin -O1"
+         >:: test_twin13_proposal_o1;
+         "twin 13 or-left mismatch runs right (B1)"
+         >:: test_twin13_connective;
+         "twin 13 operand laws (B2, tags, datum, arity)"
+         >:: test_twin13_operand_laws;
          "wrong purpose refuses at compile (declared, default, cross-boundary)"
          >:: test_wrong_purpose_compile_refusal;
          "wrong purpose rejects at evaluation (S-02 runtime gate)"
