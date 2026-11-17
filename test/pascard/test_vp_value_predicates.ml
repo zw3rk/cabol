@@ -755,6 +755,163 @@ let test_mints_exact_twin _ =
    quantity -1. Exact non-negative quantities agree above. *)
 
 (* ------------------------------------------------------------------ *)
+(* 6t. Twin 6 (lane 88 r10): locked SpendsAssetAtLeast forward spelling *)
+(* ------------------------------------------------------------------ *)
+
+let twin6_old_source bound =
+  shell1
+    (Printf.sprintf "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, %d);\n"
+       bound)
+
+let twin6_new_source bound =
+  Printf.sprintf
+    {|program SpendsTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(SpendsAssetAtLeast(ctx.TxInfo, sym, "%s", %d));
+  accept
+end.|}
+    policyA_hex tokenA_hex bound
+
+let twin6_txin qty index =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        U.Constr (Z.of_int 0, [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int index) ]);
+        U.Constr
+          ( Z.of_int 0,
+            [
+              Fix.data_ledger_address ~pkh:(Printf.sprintf "in_addr%d" index);
+              mint_value policyA [ (tokenA, qty) ];
+              U.Constr (Z.of_int 0, []);
+              U.Constr (Z.of_int 1, []);
+            ] );
+      ] )
+
+let test_spends_asset_twin _ =
+  let run_twin ~label ~opt ~bound =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin6_old_source bound)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin6_new_source bound)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin6_new_source bound)
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    let ctx_inputs a b =
+      set_inputs (U.DataList [ twin6_txin a 0; twin6_txin b 1 ]) (base_ctx ())
+    in
+    (* Verdict rows: the input-side walk is shared with the older route,
+       so every row agrees by construction. *)
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ("inputs-6+6-accept", `Accept, ctx_inputs 6 6);
+        ("inputs-10+0-accept", `Accept, ctx_inputs 10 0);
+        ("inputs-3+3-reject", `Reject, ctx_inputs 3 3);
+        ("empty-reject", `Reject, base_ctx ());
+        ( "wrong-policy-reject",
+          `Reject,
+          set_inputs
+            (U.DataList
+               [
+                 U.Constr
+                   ( Z.of_int 0,
+                     [
+                       U.Constr
+                         (Z.of_int 0,
+                          [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int 0) ]);
+                       U.Constr
+                         ( Z.of_int 0,
+                           [
+                             Fix.data_ledger_address ~pkh:"in_addr0";
+                             mint_value "policyB" [ (tokenA, 9) ];
+                             U.Constr (Z.of_int 0, []);
+                             U.Constr (Z.of_int 1, []);
+                           ] );
+                     ] );
+               ])
+            (base_ctx ()) );
+        ( "wrong-token-reject",
+          `Reject,
+          set_inputs
+            (U.DataList
+               [
+                 U.Constr
+                   ( Z.of_int 0,
+                     [
+                       U.Constr
+                         (Z.of_int 0,
+                          [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int 0) ]);
+                       U.Constr
+                         ( Z.of_int 0,
+                           [
+                             Fix.data_ledger_address ~pkh:"in_addr0";
+                             mint_value policyA [ ("tokenB", 9) ];
+                             U.Constr (Z.of_int 0, []);
+                             U.Constr (Z.of_int 1, []);
+                           ] );
+                     ] );
+               ])
+            (base_ctx ()) );
+      ];
+    (* Cost cap on the accept path. *)
+    let accept_ctx = ctx_inputs 6 6 in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin6-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin6 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin6 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_twin ~label:"default" ~opt:None ~bound:10;
+  run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
+
+(* ------------------------------------------------------------------ *)
 (* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
 (*     levels (the backend mint-walk law), on both routes that share   *)
 (*     the walk.                                                       *)
@@ -1189,6 +1346,7 @@ let suite =
          "existence legs negative datum bound"
          >:: test_existence_negative_datum_bound;
          "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
+         "twin 6 SpendsAssetAtLeast locked twin" >:: test_spends_asset_twin;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
          "declared purpose source-wins (PASC-P5-E013)"
