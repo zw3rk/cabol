@@ -45,6 +45,8 @@ module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 module Source_map = Cabol_backend.Source_map_v3
 module OL = Cabol_common.Optimization_level
+module CPt = Cabol_common.Check_policy
+module Env = Cabol_pascard.Flagship_envelope
 
 let ben_hex =
   "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
@@ -1643,6 +1645,236 @@ end.|}
           assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
             ~decl_span ~member_spans:[ member_span ]))
 
+(** Lane 88 r10, item 2 (twin 3/15): the CountUnique 2-of-3 threshold
+    twin. The older route counts distinct authorized signers with a
+    bounded walk (at most 8 signatories scanned per authorized key);
+    the locked forward spelling is the and/or-of-SignedBy composition
+    over three declared key consts (the enrolled shape the FC03 note
+    points at; bounded set types stay retired — locked has no set
+    types). The battery proves verdict-for-verdict agreement (default
+    and -O1), including the 9-signatory edge: matches at scan
+    positions 9+ are invisible to the bounded walk. The older
+    spelling still retires (retirement armed). *)
+
+let thr_k1_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let thr_k2_hex =
+  "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+let thr_k3_hex =
+  "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+
+let thr_decode hex =
+  let n = String.length hex in
+  Bytes.init (n / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))
+  |> Bytes.to_string
+
+let thr_k1 = thr_decode thr_k1_hex
+let thr_k2 = thr_decode thr_k2_hex
+let thr_k3 = thr_decode thr_k3_hex
+let thr_junk i = Printf.sprintf "junk-%023d" i
+
+let fc03_old_source =
+  Printf.sprintf
+    {|program CanonicalThresholdV2;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set("%s", "%s", "%s");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
+    thr_k1_hex thr_k2_hex thr_k3_hex
+
+let locked_threshold_source =
+  Printf.sprintf
+    {|program Threshold2of3;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  a: PaymentKeyHash = PaymentKeyHash('%s');
+  b: PaymentKeyHash = PaymentKeyHash('%s');
+  c: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(CountUniqueAtLeast(ctx.TxInfo, 8, 2, a, b, c));
+  accept
+end.|}
+    thr_k1_hex thr_k2_hex thr_k3_hex
+
+let thr_artifact_of ~label outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      assert_failure
+        (label ^ ": did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let thr_ledger_off_policy () =
+  match CPt.add_unchecked CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> CPt.merge ~cli ~source:[]
+
+let compile_old_thr ~opt src =
+  thr_artifact_of ~label:"older threshold twin"
+    (match opt with
+    | None -> V2.compile_source ~filename:"thr-twin-old.pascard" src
+    | Some level ->
+        V2.compile_source_with ~requested_optimization:level
+          ~filename:"thr-twin-old.pascard" src)
+
+let compile_new_thr ~opt ~ledger src =
+  let check_policy =
+    if ledger then CPt.all_on else thr_ledger_off_policy ()
+  in
+  thr_artifact_of
+    ~label:("locked threshold twin" ^ if ledger then " on" else " off")
+    (match opt with
+    | None -> Cabol_pascard.Pascard.compile_source ~check_policy src
+    | Some level ->
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+          ~check_policy src)
+
+let rec thr_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map thr_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map thr_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (thr_render_data k)
+                  (thr_render_data v))
+              pairs))
+
+let thr_arg_of_data d = Printf.sprintf "(con data (%s))" (thr_render_data d)
+
+let thr_cost_of ~label arts ctx =
+  match Env.cost_with_data ~data:(thr_arg_of_data ctx) arts.Arts.uplc_text with
+  | Env.Measured_cost { cpu; memory } -> (cpu, memory)
+  | Env.Uncosted reason ->
+      assert_failure (label ^ ": uncosted: " ^ reason)
+
+let run_fc03_threshold_twin ~label ~opt =
+  let old_arts = compile_old_thr ~opt fc03_old_source in
+  let off_arts = compile_new_thr ~opt ~ledger:false locked_threshold_source in
+  let on_arts = compile_new_thr ~opt ~ledger:true locked_threshold_source in
+  let check ~what wants ctx =
+    let want_ev = Eval.evaluate_validator_with_data old_arts ctx in
+    let off_ev = Eval.evaluate_validator_with_data off_arts ctx in
+    let on_ev = Eval.evaluate_validator_with_data on_arts ctx in
+    let verdict ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    assert_equal ~msg:("older/" ^ what) ~printer:(function
+      | `Accept -> "accept"
+      | `Reject -> "reject") wants (verdict want_ev);
+    assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+    assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+  in
+  let j i = thr_junk i in
+  (* The 9-signatory edge: matches at scan positions 9+ are invisible
+     to the older bounded walk. Both rows assert raw agreement — the
+     battery decides whether the edge bites. *)
+  let nine_k1_7_k2_8 =
+    [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; thr_k1; thr_k2 ]
+  in
+  let ten_idx_8_9 =
+    [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; j 8; thr_k1; thr_k2 ]
+  in
+  List.iter
+    (fun (name, wants, signatories) ->
+      check ~what:name wants (spending ~signatories))
+    [
+      ("two-present", `Accept, [ thr_k1; thr_k2 ]);
+      ("three-present", `Accept, [ thr_k1; thr_k2; thr_k3 ]);
+      ("one-present", `Reject, [ thr_k1 ]);
+      ("none", `Reject, []);
+      ("extra-junk", `Accept, [ thr_k1; thr_k2; j 1; j 2 ]);
+      ("early-pair-nine-total", `Accept, [ thr_k1; thr_k2; j 1; j 2; j 3; j 4; j 5 ]);
+      ("dup-single", `Reject, [ thr_k1; thr_k1 ]);
+      ("nine-k1idx7-k2idx8", `Reject, nine_k1_7_k2_8);
+      ("ten-idx8-9", `Reject, ten_idx_8_9);
+    ];
+  (* Malformed-context rows (290 style): both routes validate the
+     ScriptContext/TxInfo shape before the walk, so every
+     misshapen context rejects on all three artifacts. Rejection
+     kind is check by construction on both sides (every walk and
+     validation reject is an error term, never a builtin fault),
+     so Eval-level verdict agreement pins it. *)
+  let good_ctx = spending ~signatories:[ thr_k1; thr_k2 ] in
+  let bad_outer_tag =
+    match good_ctx with
+    | U.Constr (_, fields) -> U.Constr (Z.of_int 99, fields)
+    | d -> d
+  in
+  let short_txinfo =
+    match good_ctx with
+    | U.Constr (tag, _txinfo :: rest) ->
+        U.Constr (tag, U.Constr (Z.zero, []) :: rest)
+    | d -> d
+  in
+  List.iter
+    (fun (name, ctx) -> check ~what:name `Reject ctx)
+    [
+      ("non-constr-context", U.I Z.zero);
+      ("bad-outer-tag", bad_outer_tag);
+      ("short-txinfo", short_txinfo);
+    ];
+  (* Cost cap on the accept path (pluc emits no cost line for
+     error-term failures, so reject paths are verdict-agreement
+     only). *)
+  let accept_ctx = spending ~signatories:[ thr_k1; thr_k2 ] in
+  let old_cost = thr_cost_of ~label:"old/accept" old_arts accept_ctx in
+  let off_cost = thr_cost_of ~label:"twin-off/accept" off_arts accept_ctx in
+  let on_cost = thr_cost_of ~label:"twin-on/accept" on_arts accept_ctx in
+  Printf.printf "thr-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+    (String.length old_arts.Arts.uplc_text)
+    (String.length off_arts.Arts.uplc_text)
+    (String.length on_arts.Arts.uplc_text);
+  (* UPLC sizes are reported alongside costs: twin-3 -O1 is smaller
+     but costlier than the old program, and the sizes track which
+     -O1 unrolling fired. *)
+  let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+  Printf.printf "thr-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+    (show old_cost) (show off_cost) (show on_cost);
+  assert_bool
+    (Printf.sprintf "thr-twin %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+       (fst old_cost))
+    (fst off_cost <= fst old_cost);
+  assert_bool
+    (Printf.sprintf "thr-twin %s: twin mem %d <= old mem %d" label
+       (snd off_cost) (snd old_cost))
+    (snd off_cost <= snd old_cost)
+
+let test_fc03_threshold_twin _ = run_fc03_threshold_twin ~label:"default" ~opt:None
+
+let test_fc03_threshold_twin_o1 _ =
+  run_fc03_threshold_twin ~label:"-O1" ~opt:(Some OL.O1)
+
+
+
 let suite =
   "pascard-scalar-pkh-const"
   >::: [
@@ -1705,6 +1937,9 @@ let suite =
          >:: test_unused_scalar_on_fc03_map_route_invariant;
          "FC03 one-member membership maps aggregate set(...)"
          >:: test_fc03_one_member_membership_maps_aggregate_set_expr;
+         "FC03 2-of-3 threshold twin agrees (twin 3)" >:: test_fc03_threshold_twin;
+         "FC03 2-of-3 threshold twin agrees at -O1 (twin 3)"
+         >:: test_fc03_threshold_twin_o1;
        ]
 
 let () = run_test_tt_main suite

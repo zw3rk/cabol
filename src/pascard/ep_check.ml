@@ -72,6 +72,14 @@ type bool_expr =
       sigs_name : string;
       at : span;
     }
+  | E_threshold_count of {
+      bound : Z.t;
+      threshold : int;
+      keys : string list;
+      sigs_field : int;
+      sigs_name : string;
+      at : span;
+    }
   | E_starts_after of {
       deadline : operand;
       range_field : int;
@@ -548,6 +556,98 @@ let decode_authority_txid (value : string) : (string, string) result =
               64-character TxId is 64 hex characters (32 bytes)"
              value)
 
+(* Lane 88 r10 (twin 3): the threshold-count keys are declared
+   PaymentKeyHash consts baked into the shared bounded walk at
+   compile time (the older route's authorized set), so only const
+   bytes qualify — quoted strings are refused like every other key
+   slot, and anything that is not 28-byte key bytes is refused
+   located. *)
+let rec check_threshold_keys scope ~(pred : string) = function
+  | [] -> Ok []
+  | a :: rest -> (
+      match check_value_operand scope a with
+      | Error _ as e -> e
+      | Ok operand -> (
+          match operand with
+          | O_bytes_lit _ -> refuse_bare_string_key pred (expr_at a)
+          | O_const_bytes s ->
+              if String.length s <> 28 then
+                err "PASC-EP-E008" (expr_at a)
+                  (Printf.sprintf
+                     "'%s' needs 28-byte payment-key-hash key consts (a \
+                      PaymentKeyHash const holds 28 bytes)"
+                     pred)
+              else
+                (match check_threshold_keys scope ~pred rest with
+                | Error _ as e -> e
+                | Ok keys -> Ok (s :: keys))
+          | _ ->
+              err "PASC-EP-E008" (expr_at a)
+                (Printf.sprintf "'%s' needs a payment-key-hash operand%s" pred
+                   (operand_why operand))))
+
+(* Lane 88 r10 (twin 3): the bound caps the signatory scan per
+   authorized key (the older route's [bounded N]): a positive integer
+   literal or const, like the authority index. *)
+let check_threshold_bound scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n | O_const_int n ->
+          if (not (Z.fits_int n)) || Z.compare n Z.one < 0 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a positive signatory-scan bound (the older \
+                  CountUnique bound rule)"
+                 name)
+          else Ok n
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs an integer-literal signatory-scan bound%s" name
+               (operand_why operand)))
+
+(* Lane 88 r10 (twin 3): the threshold is the minimum
+   distinct-authorized count, 0 to the authorized cardinality (3) —
+   whatever the shared walk would reject is refused here with the
+   call-site span. *)
+let check_threshold_threshold scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n | O_const_int n ->
+          if
+            (not (Z.fits_int n)) || Z.compare n Z.zero < 0
+            || Z.compare n (Z.of_int 3) > 0
+          then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a threshold between 0 and the authorized \
+                  cardinality (3)"
+                 name)
+          else Ok (Z.to_int n)
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf "'%s' needs an integer-literal threshold%s" name
+               (operand_why operand)))
+
+(* Lane 88 r10 (twin 3): the whole threshold-count call in one
+   helper so the predicate arm keeps the proven nesting shape: bound,
+   threshold, then the three key consts. *)
+let check_threshold_call scope name a1 a2 key_args =
+  match check_threshold_bound scope name a1 with
+  | Error _ as e -> e
+  | Ok bound -> (
+      match check_threshold_threshold scope name a2 with
+      | Error _ as e -> e
+      | Ok threshold -> (
+          match check_threshold_keys scope ~pred:name key_args with
+          | Error _ as e -> e
+          | Ok keys -> Ok (bound, threshold, keys)))
+
+
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
     (bool_expr, error) result =
   match Ep_schema.find_predicate scope.schema name.text with
@@ -590,6 +690,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "reward-credential leg takes 2 operands"
                       | Ep_schema.Sha256_of ->
                           failwith "sha256_of leg takes 3 operands"
+                      | Ep_schema.Threshold_count _ ->
+                          failwith "threshold leg takes 6 operands"
                     in
                     match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
@@ -648,7 +750,9 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith
                                   "reward-credential leg takes 2 operands"
                             | Ep_schema.Sha256_of ->
-                                failwith "sha256_of leg takes 3 operands")))
+                                failwith "sha256_of leg takes 3 operands"
+                            | Ep_schema.Threshold_count _ ->
+                                failwith "threshold leg takes 6 operands")))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -967,6 +1071,38 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
             | _ -> failwith "arity checked above")
+        | Ep_schema.Threshold_count { sigs_field; sigs_field_name } ->
+            match args with
+            | [ a0; a1; a2; a3; a4; a5 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match
+                          check_threshold_call scope name.text a1 a2
+                            [ a3; a4; a5 ]
+                        with
+                        | Error _ as e -> e
+                        | Ok (bound, threshold, keys) ->
+                            Ok
+                              (E_threshold_count
+                                 {
+                                   bound;
+                                   threshold;
+                                   keys;
+                                   sigs_field;
+                                   sigs_name = sigs_field_name;
+                                   at;
+                                 })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above"
 
 let rec check_bool scope (e : expr) : (bool_expr, error) result =
   match e with

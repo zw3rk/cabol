@@ -39,6 +39,7 @@ type interval = {
 
 type leg =
   | Signed_by of { sigs_field : int; sigs_field_name : string }
+  | Threshold_count of { sigs_field : int; sigs_field_name : string }
   | Starts_after of {
       range_field : int;
       range_field_name : string;
@@ -484,6 +485,23 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
          bytes-operand walk, like the whole-redeemer digest), so the
          empty linkage validates by arity alone. *)
       Ok Sha256_of
+  | Ep_prim.Threshold_count, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_list (Ep_units.F_scalar Ep_units.Bytes28)) ->
+          (* Lane 88 r10 (twin 3): the bounded threshold-count leg
+             scans the signatory list (the shared bounded
+             authorized-signer walk reads that slot). *)
+          Ok (Threshold_count { sigs_field = index; sigs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be a list of \
+                PaymentKeyHash"
+               unit.unit_name routine.routine_name field))
   | (Ep_prim.Interval_lower | Ep_prim.Interval_lower_strict),
     [ (field, _); (closed, _) ] -> (
       (* Capability 6: the strict linkage resolves the same range and

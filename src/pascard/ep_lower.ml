@@ -121,6 +121,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context like the value walk projects outputs: no holder
              operands. *)
           (ti, datum)
+      | Chk.E_threshold_count _ ->
+          (* The threshold-count walk projects the signatories itself
+             from the context like the mint walks; bound, threshold
+             and keys are compile-time consts, so nothing joins the
+             holder scans. *)
+          (ti, datum)
       | Chk.E_sha { digest; _ } ->
           (* The sha256 walk projects the redeemer itself from the
              context; only a datum-backed digest joins the holder
@@ -455,6 +461,62 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
       Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+    (* Lane 88 r10 (twin 3): the bounded threshold-count leg reuses
+       the shared backend's bounded authorized-signer walk (the older
+       route's FC03 walk): per authorized key at most [bound]
+       signatories are scanned, the distinct-authorized count meets
+       [threshold]. The scope-based walk records its own Spending
+       guard at finalization, so no extra purpose declaration is
+       needed (and S-02 does not trip). Keys bake in at compile
+       time (the older route's authorized set); bound and threshold
+       are compile-time integers. *)
+    and with_threshold_count ~bound ~threshold ~authorized ~at ~ok ~fail ~top :
+        C.term =
+      let fail_fragment code message =
+        failwith
+          (Printf.sprintf "ep_lower: threshold fragment %s: %s" code message)
+      in
+      let loc = Ep_syntax.to_ast_loc at in
+      let site name : Frag.site = { Frag.stable_name = name; loc } in
+      let scope_name =
+        Printf.sprintf "ep-threshold-%d-%d" at.start_p.line at.start_p.col
+      in
+      let scope =
+        match Frag.scope scope_name with
+        | Ok scope -> scope
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let leaf =
+        match
+          Frag.leaf_term ~scope ~context_var:c.ctx_var
+            ~site:(site "threshold-accept") ~term:ok
+        with
+        | Ok leaf -> leaf
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      let frag =
+        match
+          Frag.bounded_authorized_signer_count_at_least ~scope
+            ~context_var:c.ctx_var
+            ~authorized:(List.map Bytes.of_string authorized)
+            ~threshold
+            ?max_signatories:(Some (Z.to_int bound))
+            ~loop_site:(site "threshold-loop")
+            ~membership_site:(site "threshold-member")
+            ~sum_site:(site "threshold-sum")
+            ~threshold_site:(site "threshold-check")
+            ~overflow_site:(site "threshold-overflow")
+            ~reject:"pascard locked: authorized signer threshold not met"
+            ~overflow_reject:"pascard locked: too many live signatories"
+            ~success:leaf
+        with
+        | Ok frag -> frag
+        | Error e ->
+            fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
     (* Capability 5: the sha256 leg reuses the shared backend's
        hash-compare walk through its leaf seam
        ([Residual_sc_fragment]: frontend-lowered terms compose as a
@@ -781,6 +843,15 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              located reject. *)
           share_fail ~fail ~top (fun fail' ->
               with_authority_spent ~txid ~index ~at ~ok ~fail:fail' ~top)
+      | Chk.E_threshold_count { bound; threshold; keys; at; _ } ->
+          (* Lane 88 r10 (twin 3, B1): the threshold-count leg honors
+             the connective continuations like the mint legs: a
+             below-threshold count (or the walk's purpose guard) runs
+             [fail]; malformed shapes and the overflow stay located
+             rejects. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_threshold_count ~bound ~threshold ~authorized:keys ~at ~ok
+                ~fail:fail' ~top)
       | Chk.E_sha { digest; at } ->
           (* Lane 88 (B1): the sha256 leg honors the connective
              continuations: a digest mismatch runs [fail]; malformed

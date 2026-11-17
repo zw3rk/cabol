@@ -18,6 +18,7 @@ type prim =
   | Sha256_preimage
   | Reward_cred_is
   | Sha256_of
+  | Threshold_count
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -30,6 +31,7 @@ let of_name name =
   | "sha256" -> Some Sha256_preimage
   | "reward_cred_is" -> Some Reward_cred_is
   | "sha256_of" -> Some Sha256_of
+  | "threshold_count" -> Some Threshold_count
   | _ -> None
 
 let name = function
@@ -42,6 +44,7 @@ let name = function
   | Sha256_preimage -> "sha256"
   | Reward_cred_is -> "reward_cred_is"
   | Sha256_of -> "sha256_of"
+  | Threshold_count -> "threshold_count"
 
 let known_names =
   [
@@ -54,6 +57,7 @@ let known_names =
     "sha256";
     "reward_cred_is";
     "sha256_of";
+    "threshold_count";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -70,7 +74,9 @@ let known_names =
    projects only the ScriptInfo credential out of the context.
    Both interval linkages name the range field and the
    closure case that is the closed bound; the strict one compares
-   strictly. *)
+   strictly; [threshold_count(field)] names the TxInfo field the
+   gate reads (the bounded authorized-signer walk projects the
+   signatories itself from the context, like the mint walks). *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -81,6 +87,7 @@ let linkage_arity = function
   | Sha256_preimage -> 0
   | Reward_cred_is -> 0
   | Sha256_of -> 0
+  | Threshold_count -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -90,7 +97,9 @@ let linkage_arity = function
    the transaction and the expected digest; the reward-credential leg
    takes the script info and the expected credential; the sha256_of
    leg takes the transaction, the explicit preimage, and the expected
-   digest. *)
+   digest; the threshold-count leg takes the transaction, the
+   signatory-scan bound, the threshold, and the three authorized
+   keys. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -101,3 +110,4 @@ let call_arity = function
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3
+  | Threshold_count -> 6

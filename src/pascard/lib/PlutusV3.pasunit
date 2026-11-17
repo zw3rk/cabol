@@ -66,5 +66,6 @@ function AuthoritySpent(tx: TxInfo; id: Bytes; index: Integer): Boolean; primiti
 function Sha256(tx: TxInfo; digest: Bytes): Boolean; primitive sha256();
 function RewardCredIs(si: ScriptInfo; cred: PaymentKeyHash): Boolean; primitive reward_cred_is();
 function Sha256Of(tx: TxInfo; preimage: Bytes; digest: Bytes): Boolean; primitive sha256_of();
+function CountUniqueAtLeast(tx: TxInfo; bound: Integer; threshold: Integer; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash): Boolean; primitive threshold_count(signatories);
 implementation
 end.
