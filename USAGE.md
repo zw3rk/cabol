@@ -1206,7 +1206,9 @@ arguments, `STRING`/`UNSTRING`, `SET`, `SEARCH`, `PERFORM VARYING`,
 `CALL USING`, `GOBACK RETURNING`, `LENGTH OF`, subscripts, 88
 condition names declared under two parents, `REDEFINES` aliases
 sharing a name with another item, group-`REDEFINES` leaves, `WS` vs
-`LINKAGE` duplicates):
+`LINKAGE` duplicates). The diagnostic locates at the ambiguous name
+token itself (lane 69 r17: e.g. the `X` in `LENGTH OF X`, not the
+`LENGTH` keyword or the statement start):
 
 ```cobol
        01 H.
