@@ -4093,9 +4093,12 @@ let r15_b2_nomain_bad =
     a literal-dead arm changes nothing — the reaching pre-loop
     installation answers on the default and budget-0 routes (default
     used to name MAIN's stale write). All loop kinds, read and write
-    twins reusing [r15_times_source]. The no-R write twin is read-only
-    here: its default-route silent compile is pre-existing (b0 refuses
-    11:20) and out of this blocker's scope. *)
+    twins reusing [r15_times_source].
+    Lane 69 r18 (review r17 B1): the TIMES exit-continuation prune —
+    a dead-only TIMES body establishes nothing even when the kernel
+    embeds the post-loop continuation (paragraph performed twice), so
+    the no-R write twin now refuses at default exactly as at b0 (it
+    used to settle silently against its own install). *)
 let r17_b1_loops =
   [
     ( "TIMES",
@@ -4192,7 +4195,9 @@ let r17_b1_loops =
       "           COMPUTE QQ = 2.\n",
       "COMPUTE QQ = 3",
       8 );
-    (* No reaching write but MAIN's: both pins name it. *)
+    (* Lane 69 r18 (review r17 B1): no reaching write but MAIN's,
+       and no established write even in the spliced continuation —
+       both pins name it for reads and writes alike. *)
     ( "NOR",
       "",
       "           PERFORM 2 TIMES\n"
@@ -4207,13 +4212,10 @@ let r17_b1_cells =
   List.concat_map
     (fun (loop, ws_extra, pbody, rbody, bind_needle, bind_offset) ->
       let uses =
-        if loop = "NOR" then
-          [ ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12) ]
-        else
-          [
-            ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12);
-            ("WRITE", "           MOVE 9 TO qq.\n", "MOVE 9 TO qq", 10);
-          ]
+        [
+          ("READ", "           COMPUTE L = qq.\n", "COMPUTE L = qq", 12);
+          ("WRITE", "           MOVE 9 TO qq.\n", "MOVE 9 TO qq", 10);
+        ]
       in
       List.concat_map
         (fun (use, useline, ref_needle, ref_offset) ->
@@ -4768,6 +4770,174 @@ let r17_b3_cells =
         r17_b3_budgets;
     ]
 
+(** Lane 69 r18 (a): out-of-flow exact-counter reads refuse located.
+    A VARYING counter's exact spelling resolves to the counter only
+    where the flow carries it (user decision 2026-11-12). A
+    straight-line read after the paragraph or range returns — where
+    BASE and HEAD alike died unlocated ([BE-CPS-WF] free variable)
+    because the lowering binds the WS item (or nothing) while the
+    declaration-side check stayed silent for the counter — now
+    refuses on both pins with "does not reach this use" against the
+    counter introduction (the WS item binder is not in the caller's
+    post-call scope, so nothing denotes; the exact-spelled counter
+    is the salient candidate, as the reviewer asked). Compiling
+    shapes (flow-carried exact uses, exact writes) are untouched:
+    the check settles them silently as today. *)
+let r18a_header ws_extra =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. PROBE.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+  ^ ws_extra
+  ^ "       PROCEDURE DIVISION.\n"
+
+let r18a_loop =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+  ^ "           CONTINUE\n"
+  ^ "           END-PERFORM.\n"
+
+let r18a_bodies =
+  [
+    ( "after",
+      "       MAIN-LOGIC.\n"
+      ^ "           PERFORM P.\n"
+      ^ "           COMPUTE L = QQ.\n"
+      ^ "           GOBACK RETURNING L.\n"
+      ^ "       P.\n"
+      ^ r18a_loop );
+    ( "thru",
+      "       MAIN-LOGIC.\n"
+      ^ "           PERFORM P THRU S.\n"
+      ^ "           COMPUTE L = QQ.\n"
+      ^ "           GOBACK RETURNING L.\n"
+      ^ "       P.\n"
+      ^ r18a_loop
+      ^ "       S.\n"
+      ^ "           CONTINUE.\n" );
+    ( "safter",
+      "       MAIN-LOGIC.\n"
+      ^ "           PERFORM P.\n"
+      ^ "           PERFORM S.\n"
+      ^ "           GOBACK RETURNING L.\n"
+      ^ "       P.\n"
+      ^ r18a_loop
+      ^ "       S.\n"
+      ^ "           COMPUTE L = QQ.\n" );
+    ( "twoloop",
+      "       MAIN-LOGIC.\n"
+      ^ "           PERFORM P.\n"
+      ^ "           PERFORM P2.\n"
+      ^ "           COMPUTE L = QQ.\n"
+      ^ "           GOBACK RETURNING L.\n"
+      ^ "       P.\n"
+      ^ r18a_loop
+      ^ "       P2.\n"
+      ^ "           PERFORM VARYING QQ FROM 3 BY 1 UNTIL QQ > 4\n"
+      ^ "           CONTINUE\n"
+      ^ "           END-PERFORM.\n" );
+  ]
+
+let r18a_cells =
+  let budgets = [ ("", None); ("-b0", Some 0) ] in
+  List.concat_map
+    (fun (shape, pbody) ->
+      List.concat_map
+        (fun (ws_tag, ws_extra) ->
+          List.map
+            (fun (suffix, budget) ->
+              let tag =
+                "R18A-" ^ shape ^ "-"
+                ^ (if ws_tag = "ws" then "ws" else "nows")
+              in
+              let id = "REG-C84-" ^ tag ^ suffix in
+              let source =
+                r18a_header ws_extra ^ pbody ^ "       END CONTRACT " ^ id
+                ^ ".\n"
+              in
+              let label = id in
+              (tag ^ suffix) >:: (fun _ ->
+                  let text =
+                    refusal_text_isolated ~label ~source ~budget
+                  in
+                  let ref_idx =
+                    index_of ~label source "COMPUTE L = QQ" + 12
+                  in
+                  let rline, rcol0 = line_col_of_index source ref_idx in
+                  let intro_needle =
+                    if shape = "twoloop" then "VARYING QQ FROM 3"
+                    else "VARYING QQ"
+                  in
+                  let didx =
+                    index_of ~label source intro_needle + 8
+                  in
+                  let dline, dcol0 = line_col_of_index source didx in
+                  let expected =
+                    Printf.sprintf
+                      "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared \
+                       in this scope; QQ (declared at %d:%d) does not \
+                       reach this use. Names are case-sensitive."
+                      label rline (rcol0 + 1) dline (dcol0 + 1)
+                  in
+                  assert_equal expected text
+                    ~msg:
+                      (Printf.sprintf "%s: out-of-flow exact-counter read"
+                         label)))
+            budgets)
+        [ ("ws", "       01 qq PIC 9 VALUE 5.\n"); ("nows", "") ])
+    r18a_bodies
+
+(** Lane 69 r18 (b): the THRU-before-loop judgement call, pinned.
+    [PERFORM P THRU S] where P reads QQ before S's VARYING QQ loop
+    introduces it, with [01 qq] declared: BASE compiles with value 0
+    (the read runs before the counter exists and reads the implicit
+    local); HEAD refuses [CBL-84] against [qq]. HEAD is correct per
+    the 2026-11-11 decision (a case-only declaration reference
+    refuses) supported by 2026-11-12 (the counter's scope begins at
+    its introduction, so the earlier read cannot be the counter) —
+    BASE's 0 is the retired invisible-variable value the 2026-11-11
+    decision removes, not a tolerance. The -nows twin (no
+    declaration) compiles with 0 on both (legacy implicit-zero
+    undeclared read, unchanged). *)
+let r18b_cells =
+  let budgets = [ ("", None); ("-b0", Some 0) ] in
+  List.map
+    (fun (suffix, budget) ->
+      let tag = "R18B-BEFORE" in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source =
+        r18a_header "       01 qq PIC 9 VALUE 5.\n"
+        ^ "       MAIN-LOGIC.\n"
+        ^ "           PERFORM P THRU S.\n"
+        ^ "           GOBACK RETURNING L.\n"
+        ^ "       P.\n"
+        ^ "           COMPUTE L = QQ.\n"
+        ^ "       S.\n"
+        ^ r18a_loop ^ "       END CONTRACT " ^ id ^ ".\n"
+      in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let text = refusal_text_isolated ~label ~source ~budget in
+          let ref_idx = index_of ~label source "COMPUTE L = QQ" + 12 in
+          let rline, rcol0 = line_col_of_index source ref_idx in
+          let didx =
+            index_of ~label source "01 qq PIC 9 VALUE 5." + 3
+          in
+          let dline, dcol0 = line_col_of_index source didx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared; did \
+               you mean qq (declared at %d:%d)? Names are case-sensitive."
+              label rline (rcol0 + 1) dline (dcol0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: thru-use-before-loop pin" label)))
+    budgets
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -4806,6 +4976,8 @@ let suite =
            r17_b2_cells;
            r17_b2_extra_cells;
            r17_b3_cells;
+           r18a_cells;
+           r18b_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
