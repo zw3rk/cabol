@@ -667,6 +667,266 @@ let test_canonical_lower_closure_tag _ =
     (shaped ~time:1000 (U.I (Z.of_int 0)))
 
 (* ------------------------------------------------------------------ *)
+(* 11t. Twin 11 (lane 88 r10): locked EndsBefore/EndsAtOrBefore       *)
+(* forward spellings (upper-bound fences over TxInfo.validity)         *)
+(* ------------------------------------------------------------------ *)
+
+module Twin11_Pc = Cabol_pascard.Pascard
+module Twin11_CPt = Cabol_common.Check_policy
+module Twin11_Env = Cabol_pascard.Flagship_envelope
+
+let twin11_old_before bound =
+  shell1 (Printf.sprintf "  require Context.Validity.EndsBefore(%d);\n" bound)
+
+let twin11_old_at_or_before bound =
+  shell1
+    (Printf.sprintf "  require Context.Validity.EndsAtOrBefore(%d);\n" bound)
+
+let twin11_new_before bound =
+  Printf.sprintf
+    {|program EndsTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(EndsBefore(ctx.TxInfo, %d));
+  accept
+end.|}
+    bound
+
+let twin11_new_at_or_before bound =
+  Printf.sprintf
+    {|program EndsTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(EndsAtOrBefore(ctx.TxInfo, %d));
+  accept
+end.|}
+    bound
+
+let twin11_new_datum_before =
+  {|program EndsDatumTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    expiry: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Dd: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Dd :=
+    Spend.Datum as D;
+  require(EndsBefore(ctx.TxInfo, Dd.expiry));
+  accept
+end.|}
+
+let twin11_off_policy () =
+  match Twin11_CPt.add_unchecked Twin11_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin11_CPt.merge ~cli ~source:[]
+
+let twin11_compile_old ~opt src =
+  match opt with
+  | None -> CV2.compile_source ~filename src
+  | Some level -> CV2.compile_source_with ~requested_optimization:level ~filename src
+
+let twin11_compile_new ~opt ~ledger src =
+  let check_policy = if ledger then Twin11_CPt.all_on else twin11_off_policy () in
+  match opt with
+  | None -> Twin11_Pc.compile_source ~check_policy src
+  | Some level ->
+      Twin11_Pc.compile_source_with ~requested_optimization:level ~check_policy
+        src
+
+let twin11_arts ~label ~opt ~ledger compile src =
+  let outcome = compile ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let rec twin11_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin11_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map twin11_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin11_render_data k)
+                  (twin11_render_data v))
+              pairs))
+
+let test_ends_twin _ =
+  let run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+    let old_arts =
+      twin11_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin11_compile_old ~opt src)
+        old_src
+    in
+    let off_arts =
+      twin11_arts ~label:"off" ~opt ~ledger:false twin11_compile_new new_src
+    in
+    let on_arts =
+      twin11_arts ~label:"on" ~opt ~ledger:true twin11_compile_new new_src
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    let cost_of ~what arts =
+      match
+        Twin11_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin11_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin11_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin11_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    Printf.printf "twin11-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+      (String.length old_arts.Arts.uplc_text)
+      (String.length off_arts.Arts.uplc_text)
+      (String.length on_arts.Arts.uplc_text);
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin11-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin11 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin11 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  (* Strict closed upper 5000 (eff 5000): boundary discriminates. *)
+  run_pair ~label:"before-closed-default" ~opt:None
+    ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
+    ~accept_ctx:(ctx_with (Finite (4999, true)))
+    ~rows:
+      [
+        ("eff-below-accept", `Accept, ctx_with (Finite (4999, true)));
+        ("eff-at-reject", `Reject, ctx_with (Finite (5000, true)));
+        ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
+      ];
+  (* Non-strict closed upper 5000: exact tick accepts. *)
+  run_pair ~label:"at-or-before-closed-default" ~opt:None
+    ~old_src:(twin11_old_at_or_before 5000)
+    ~new_src:(twin11_new_at_or_before 5000)
+    ~accept_ctx:(ctx_with (Finite (5000, true)))
+    ~rows:
+      [
+        ("eff-below-accept", `Accept, ctx_with (Finite (4999, true)));
+        ("eff-at-accept", `Accept, ctx_with (Finite (5000, true)));
+        ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
+      ];
+  (* Open upper 5000 (eff 4999): the strict fence shifts down a tick. *)
+  run_pair ~label:"before-open-default" ~opt:None
+    ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
+    ~accept_ctx:(ctx_with (Finite (5000, false)))
+    ~rows:
+      [
+        ("open-eff-below-accept", `Accept, ctx_with (Finite (4999, false)));
+        ("open-eff-at-accept", `Accept, ctx_with (Finite (5000, false)));
+        ("open-above-reject", `Reject, ctx_with (Finite (5001, false)));
+      ];
+  (* Infinite upper bounds fail closed on both routes. *)
+  run_pair ~label:"before-posinf-default" ~opt:None
+    ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
+    ~accept_ctx:(ctx_with (Finite (4999, true)))
+    ~rows:
+      [
+        ("posinf-reject", `Reject, ctx_with PosInf);
+        ("neginf-reject", `Reject, ctx_with NegInf);
+      ];
+  (* -O1 verdict agreement + caps on both legs. *)
+  run_pair ~label:"before-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
+    ~accept_ctx:(ctx_with (Finite (4999, true)))
+    ~rows:
+      [
+        ("eff-below-accept", `Accept, ctx_with (Finite (4999, true)));
+        ("eff-at-reject", `Reject, ctx_with (Finite (5000, true)));
+      ];
+  run_pair ~label:"at-or-before-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:(twin11_old_at_or_before 5000)
+    ~new_src:(twin11_new_at_or_before 5000)
+    ~accept_ctx:(ctx_with (Finite (5000, true)))
+    ~rows:
+      [
+        ("eff-at-accept", `Accept, ctx_with (Finite (5000, true)));
+        ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
+      ]
+
+(* Datum bounds stay a twin gap (not a verdict flip): the older fence
+   route admits datum bounds while the locked twin mirrors the literal
+   form only (like the mint-twin bound gaps). The old datum-bound
+   program keeps working; the twin refuses the datum operand with
+   PASC-EP-E008. *)
+let test_ends_twin_datum_gap _ =
+  let old_src =
+    shell1 "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n"
+  in
+  let old_arts = compile_ok ~msg:"old datum-bound fence" old_src in
+  assert_unit ~msg:"old datum expiry 5000, closed 5000 accepts"
+    (eval old_arts
+       (set_datum_int 5000 (ctx_with (Finite (5000, true)))));
+  let outcome = Twin11_Pc.compile_source twin11_new_datum_before in
+  assert_equal ~msg:"twin datum-bound fence: no artifacts" None
+    outcome.Cabol_backend.Compile.artifacts;
+  let codes =
+    List.map
+      (fun (d : Diag.t) -> d.Diag.code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool "twin datum-bound fence refuses PASC-EP-E008"
+    (List.mem "PASC-EP-E008" codes)
+
+(* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
@@ -685,6 +945,10 @@ let suite =
          >:: test_infinite_upper_fail_closed;
          "datum-bound fences (the one-tick expiry corner)"
          >:: test_datum_bound;
+         "twin 11 EndsBefore/EndsAtOrBefore locked twin"
+         >:: test_ends_twin;
+         "twin 11 datum-bound gap (old accepts, twin E008)"
+         >:: test_ends_twin_datum_gap;
          "composite fences lower in order" >:: test_composite;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
