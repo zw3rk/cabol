@@ -333,21 +333,27 @@ name the route; all refusals are located `file:line:col` diagnostics):
   suppression alone still compiles; behaviour otherwise unchanged).
   The forward routes structural, core, context and parameterized
   structural honour `ledger-context` off exactly as the general route
-  does (raw projection, tag-only purpose gate, no spent-reference
-  check; the datum, redeemer, parameters and the program's own
-  `REQUIRE` checks always stay) — except the core `IF` and enrolled
-  `REQUIRE` shapes, which have no projected lowering and refuse with
-  located `[ABAS-CHECK-ROUTE] route core refuses unchecked check
-  classes: ledger-context ...` instead of compiling (never the
-  misleading `E2401`/`CTX-CORE` of routes that never owned those
+  does (raw projection, tag-only purpose gate; the datum, redeemer,
+  parameters and the program's own `REQUIRE` checks always stay —
+  including the authority-spent membership leg — while the
+  envelope/payload shape checks and the Spending spent-reference SHAPE
+  check drop) — except the core `IF` shapes and the enrolled `REQUIRE`
+  shapes outside the two projected ones (Spending signer/redeemer-message
+  legs; Minting authority + exact-one-mint legs), which have no projected
+  lowering and refuse with located `[ABAS-CHECK-ROUTE] route core refuses
+  unchecked check classes: ledger-context ...` instead of compiling (never
+  the misleading `E2401`/`CTX-CORE` of routes that never owned those
   bodies); the CONTEXT purpose-gated `ACCEPT` shape is the exception,
   falling through to the context route that honours the opt-out.
   Every other off class still refuses
   on those routes, naming only the unhonoured classes
   (`[ABAS-CHECK-ROUTE] route ...`, located).
-  Pure, value, datum, validity-end, rewarding,
+  Pure, value, datum, validity-end,
   minting, governance, parameters, narrowing:
-  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). The rewarding route
+  honours `ledger-context` off like the forward routes above (raw
+  envelope projection, tag-only gate; ScriptInfo, payload and leg checks
+  stay) and refuses every other off class. Legacy is retired
 - AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
   (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
   and bare `PROGRAM` sources refuse on every route with the located

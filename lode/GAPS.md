@@ -681,7 +681,16 @@ diagnostics.
   checked->unchecked default 24895.21->17227.31 (-O1 58157.04->36940.58);
   FC04 mint-one-shot checked->unchecked default 28491.49->9594.14 (-O1
   65621.74->18758.63, same without the authority input — the dropped
-  spent-input class).
+  spent-input class; INSECURE, see r3 B1 below).
+  **Lane l99 r3 B1 (REVIEW r2 SECURITY, 2026-11-17):** the FC04 OFF
+  artifact keeps the program's own authority-spent membership leg (the
+  "spent reference" opt-out entry is the Spending ScriptInfo TxOutRef
+  SHAPE check only), so only the envelope/payload/spent-ref shape gates
+  drop. Re-measured accept cell (authority input spent, exact lovelace,
+  `T/l99-adabasic/r3/fees-off.json`): FC04 mint-one-shot
+  checked->unchecked default 28491.49->16666.61 (-O1 65621.74->33278.97);
+  the no-authority context now rejects by name at default and -O1 (no
+  fee row). FC02 rows unchanged.
 - **LD-A4** — drop mandatory ELSE on IF. Rationale: breaking grammar
   change; §8 ledger row.
   DONE (AdaBasic lane l89, `c7bfa78b1`): block IF may omit ELSE (END IF

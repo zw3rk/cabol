@@ -1183,6 +1183,16 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    check-accept; lane l98 r2 item (c));
    `REQUIRE`-only bodies with a non-`ACCEPT` terminal
    (`REQUIRE X = 1` + `REJECT`).
+   **Lane l99 r3 (review r2 N2, 2026-11-17):** one tracked program left
+   the check-ok / compile-refuse set this round by the intended item-3
+   parity, not a regression —
+   `examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.abas`:
+   BASE `check` passed while `compile` refused (`[ABAS-LOWER]`
+   `[ABAS-CTX-CORE]` @25:5); HEAD `check` refuses with the identical
+   triple. The only remaining tracked check-ok / compile-refuse
+   programs on both trees are the two listed under "Still open" above
+   (`adabasic_demoA.abas`, `structured_property_gate.abas`); the q2
+   matrix claim stays scoped to its 73 rows.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
