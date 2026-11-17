@@ -3685,7 +3685,19 @@ program main compiles keeps main's value (this fixes the r19
 `[BE-CPS-WF] Free variable in CPS (compiler bug): NAME`, the same
 failure is reported located, carrying the read's source location —
 `NAME is read where no declaration or loop counter reaches it`
-(`file:line:col`), same refusal class, better diagnostic. The r19
+(`file:line:col`), same refusal class, better diagnostic. Location
+rule (lane 69 r21, review r20 B3): the validator keeps the free
+leaf's own span when the lowered term preserves it (the enclosing
+span is one of the lowering-recorded operand spans of that name);
+otherwise it carries the lowering's first recorded operand span for
+the name — source reads first, then `SEARCH VARYING` references,
+then writes (exact match; plumbing/desugared occurrences and empty
+spans excluded). A read the lowering synthesizes carries the span
+of the statement that emits it (e.g. an unbound accumulator-init
+read is located at its `PERFORM`, as in
+`T/namecase/review-r19/q1/y06-in-loop-ZZ-X.cbl` at 13:12, while the
+`MAIN` read in `T/namecase/review-r17/aprobes/b3-undecl-before-loop.cbl`
+keeps its own 12:24). The r19
 `R19-NOWS` pin stands (`q3-thru-use-before-loop-nows.cbl` compiles
 with value 0 on both: the THRU splice confines the paragraph's
 write under a dead sequence binding; main's O1 substitution drops

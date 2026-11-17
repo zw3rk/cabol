@@ -883,7 +883,11 @@ value. Where the base compiler instead dies with an unlocated
 failure is reported as a located error naming the read site, for
 example `QQ is read where no declaration or loop counter reaches
 it` (same refusal class, better diagnostic; no other behaviour
-change).
+change). The location is the read's own source span when the lowered
+program preserves it, else the lowering's first recorded operand span
+for that name (source reads before `SEARCH VARYING` references before
+writes); a compiler-synthesized read (e.g. an unbound accumulator
+init) is located at the statement that emits it.
 
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
 
