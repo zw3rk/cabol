@@ -468,6 +468,144 @@ run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
   assert_accept ~label:"deployed 999 is not 0" program
     (spending_ctx ~validity_lower:0 ())
 
+(* ------------------------------------------------------------------ *)
+(* R3-B2: sidecar type gate (BE-PARAM-TYPE) on the locked route         *)
+(* ------------------------------------------------------------------ *)
+
+(* Negated key use: the FAM-2 bypass shape. Pre-fix, a 27-byte `banned`
+   sidecar compiled silently and the script ACCEPTED a transaction
+   signed by the intended 28-byte banned key. *)
+let neg_pkh_source =
+  {|:- module(param_neg_banned_probe, [run/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(run/1).
+:- param(banned/1).
+:- argument(banned/1, 1, payment_key_hash, out).
+run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
+    banned(Banned),
+    not(tx_signer(TxInfo, Banned)).
+|}
+
+let b2_hex_of_string s =
+  let buf = Buffer.create (2 * String.length s) in
+  String.iter (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c))) s;
+  Buffer.contents buf
+
+let b2_cbor_bytes s =
+  let n = String.length s in
+  if n <= 23 then Printf.sprintf "%02x%s" (0x40 + n) (b2_hex_of_string s)
+  else Printf.sprintf "58%02x%s" n (b2_hex_of_string s)
+
+let b2_sidecar name datahex =
+  Printf.sprintf {|{"params":[{"name":"%s","data":"%s"}]}|} name datahex
+
+let b2_key28 = String.make 28 '\xab'
+
+let b2_write_temp prefix contents =
+  let path = Filename.temp_file prefix ".tmp" in
+  let oc = open_out_bin path in
+  output_string oc contents;
+  close_out oc;
+  path
+
+let b2_delete_temp path = try Sys.remove path with Sys_error _ -> ()
+
+(* Compile a locked source through the real CLI seam
+   ([compile_bounded_auth_structured], the exact entry cardalog_main
+   calls) with a sidecar file. *)
+let b2_cli_compile source sidecar_json =
+  let input_file = b2_write_temp "b2_locked_src_" source in
+  let sidecar_file = b2_write_temp "b2_locked_sidecar_" sidecar_json in
+  Fun.protect
+    ~finally:(fun () -> b2_delete_temp input_file; b2_delete_temp sidecar_file)
+    (fun () ->
+      ( T.compile_bounded_auth_structured ~params_sidecar:(Some sidecar_file)
+          ~input_file,
+        sidecar_file ))
+
+let b2_expect_refused ~label ~param ~declared ~actual source datahex =
+  let sidecar = b2_sidecar param datahex in
+  match b2_cli_compile source sidecar with
+  | Ok _, _ -> assert_failure (label ^ ": misfit sidecar compiled")
+  | Error failure, sidecar_file ->
+      assert_equal ~msg:(label ^ ": code") "BE-PARAM-TYPE" failure.T.code;
+      assert_bool
+        (label ^ ": names '" ^ param ^ "': " ^ failure.T.message)
+        (contains_sub ~sub:("parameter '" ^ param ^ "'") failure.T.message);
+      assert_bool
+        (label ^ ": states the declared type: " ^ failure.T.message)
+        (contains_sub ~sub:declared failure.T.message);
+      assert_bool
+        (label ^ ": describes the actual value: " ^ failure.T.message)
+        (contains_sub ~sub:actual failure.T.message);
+      assert_equal ~msg:(label ^ ": located in the sidecar") sidecar_file
+        failure.T.span.Cabol_cardalog.Syntax.start_pos.Cabol_cardalog.Syntax
+          .filename
+
+let b2_expect_compiles ~label source param datahex =
+  let sidecar = b2_sidecar param datahex in
+  match b2_cli_compile source sidecar with
+  | Ok _, _ -> ()
+  | Error failure, _ ->
+      assert_failure
+        (Printf.sprintf "%s: fitting sidecar refused %s: %s" label failure.T.code
+           failure.T.message)
+
+let test_locked_param_type_misfits_refused _ =
+  let key27 = b2_cbor_bytes (String.sub b2_key28 0 27) in
+  let key29 = b2_cbor_bytes (b2_key28 ^ "b") in
+  let wrapped28 = "d87981581c" ^ b2_hex_of_string b2_key28 in
+  let pkh_decl = "is declared PaymentKeyHash (28 bytes)" in
+  let int_decl = "is declared Integer" in
+  b2_expect_refused ~label:"int for key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"an integer" pkh_source "01";
+  b2_expect_refused ~label:"0-byte key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a byte string of 0 bytes" pkh_source (b2_cbor_bytes "");
+  b2_expect_refused ~label:"3-byte key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a byte string of 3 bytes" pkh_source (b2_cbor_bytes "abc");
+  b2_expect_refused ~label:"27-byte key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a byte string of 27 bytes" pkh_source key27;
+  b2_expect_refused ~label:"29-byte key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a byte string of 29 bytes" pkh_source key29;
+  b2_expect_refused ~label:"constr-wrapped key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a constructor" pkh_source wrapped28;
+  b2_expect_refused ~label:"list for key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a list" pkh_source "8101";
+  b2_expect_refused ~label:"map for key" ~param:"owner" ~declared:pkh_decl
+    ~actual:"a map" pkh_source "a0";
+  (* The SECURITY cell: a wrong-length key in the negated check refuses
+     at compile time, so the FAM-2 bypass (accepting a transaction
+     signed by the intended banned key) cannot compile. *)
+  b2_expect_refused ~label:"negated 27-byte banned" ~param:"banned"
+    ~declared:pkh_decl ~actual:"a byte string of 27 bytes" neg_pkh_source key27;
+  b2_expect_refused ~label:"negated constr-wrapped banned" ~param:"banned"
+    ~declared:pkh_decl ~actual:"a constructor" neg_pkh_source wrapped28;
+  b2_expect_refused ~label:"bytes for int" ~param:"min_amount" ~declared:int_decl
+    ~actual:"a byte string" int_source (b2_cbor_bytes "\x42\x01\xff");
+  b2_expect_refused ~label:"constr for int" ~param:"min_amount" ~declared:int_decl
+    ~actual:"a constructor" int_source "d8798101"
+
+let test_locked_param_fitting_values_compile _ =
+  let key28 = b2_cbor_bytes b2_key28 in
+  b2_expect_compiles ~label:"28-byte key" pkh_source "owner" key28;
+  b2_expect_compiles ~label:"negated 28-byte banned" neg_pkh_source "banned" key28;
+  b2_expect_compiles ~label:"integer" int_source "min_amount" "1903e7";
+  (* tx_info/data/untyped positions take any Data: no gate there. *)
+  let txinfo_source =
+    {|:- module(param_txinfo_probe, [run/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(run/1).
+:- param(pin/1).
+:- argument(pin/1, 1, tx_info, in).
+run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
+    pin(TxInfo),
+    tx_validity_start(TxInfo, _From).
+|}
+  in
+  b2_expect_compiles ~label:"tx_info takes Data" txinfo_source "pin" "d8798101"
+
 let test_tooling_cost_refusal _ =
   (match T.locked_cost_refusal ~input_file:"<params>" ~source:int_source with
   | Some failure ->
@@ -510,6 +648,8 @@ let suite =
          "ground param call default" >:: test_ground_param_call_default;
          "ground param call mismatch" >:: test_ground_param_call_mismatch;
          "negated param call default" >:: test_negated_param_call_default;
+         "param type misfits refused" >:: test_locked_param_type_misfits_refused;
+         "param fitting values compile" >:: test_locked_param_fitting_values_compile;
          "tooling cost refusal" >:: test_tooling_cost_refusal;
        ]
 

@@ -1665,6 +1665,59 @@ let locked_declared_param_names (source : string) : string list =
         summary.Locked_surface.declared_params
   | Error _ -> []
 
+(* R3-B2 (lane 91 r10, SECURITY): the locked `:- param` route's
+   BE-PARAM-TYPE expectations, from the checker's own resolved
+   `:- argument` types (the family's posture, as in
+   pascard/adabasic/karda): [payment_key_hash] takes exactly 28 bytes,
+   [integer] takes an integer; [tx_info]/data/untyped positions take any
+   Data. A declared param the walk misses (never called: its value is
+   dead) constrains nothing. *)
+let locked_param_expectations (source : string) :
+    Cabol_backend.Apply_params.param_expect list =
+  let param_types =
+    match Locked_surface.check_program_typed ~filename:"<params>" source with
+    | Error _ -> []
+    | Ok typed ->
+        let found = Hashtbl.create 4 in
+        let rec walk_goal = function
+          | Locked_typed.G_call { name; kind = Locked_typed.K_param value_type; _ } ->
+              if not (Hashtbl.mem found name) then Hashtbl.add found name value_type
+          | Locked_typed.G_call _ -> ()
+          | Locked_typed.G_not { inner; _ } -> walk_goal inner
+          | Locked_typed.G_aggregate { inner; _ } -> walk_goal inner
+          | Locked_typed.G_compare _ | Locked_typed.G_equal _ -> ()
+        in
+        let walk_clause (clause : Locked_typed.clause) =
+          List.iter walk_goal clause.Locked_typed.body
+        in
+        List.iter walk_clause typed.Locked_typed.entry_clauses;
+        List.iter
+          (fun (_, clauses) -> List.iter walk_clause clauses)
+          typed.Locked_typed.helpers;
+        List.iter
+          (fun (_, clauses) -> List.iter walk_clause clauses)
+          typed.Locked_typed.libraries;
+        Hashtbl.fold (fun name value_type acc -> (name, value_type) :: acc) found []
+  in
+  List.map
+    (fun name ->
+      let shape, label =
+        match List.assoc_opt name param_types with
+        | Some (Some Locked_core.LInteger) ->
+            (Cabol_backend.Apply_params.Integer_data, "is declared Integer")
+        | Some (Some (Locked_core.LNamed nominated))
+          when String.equal nominated "payment_key_hash" ->
+            ( Cabol_backend.Apply_params.Bytes_data (Some 28),
+              "is declared PaymentKeyHash (28 bytes)" )
+        | _ -> (Cabol_backend.Apply_params.Any_data, "")
+      in
+      {
+        Cabol_backend.Apply_params.pe_name = name;
+        pe_shape = shape;
+        pe_label = label;
+      })
+    (locked_declared_param_names source)
+
 let locked_cost_refusal ~input_file ~source : compile_failure option =
   (* R4-P1 (CLG-28, lane 91 r9): without a sidecar a param-bearing
      module only has the curried AUDIT form, which takes the deployment
@@ -1708,9 +1761,11 @@ let failure_of_param_diagnostics ~fallback (diagnostics : Cabol_backend.Diagnost
     span;
     message = diagnostic.Cabol_backend.Diagnostic.message }
 
-(* Read + bind a sidecar against the source's declared parameter names.
-   [Ok []] for an empty sidecar and no declarations. *)
-let bind_sidecar ~input_file ~declared ~path :
+(* Read + bind a sidecar against the source's declared parameter names,
+   then validate every bound value against [expect] (the family's
+   BE-PARAM-TYPE posture). [Ok []] for an empty sidecar and no
+   declarations. *)
+let bind_sidecar ~input_file ~declared ~expect ~path :
     (Cabol_backend.Backend_config.script_param list, compile_failure) result =
   match read_file path with
   | Error message ->
@@ -1722,11 +1777,20 @@ let bind_sidecar ~input_file ~declared ~path :
         }
   | Ok text -> (
       match Cabol_backend.Apply_params.parse_and_bind ~declared ~path ~text with
-      | Ok params -> Ok params
       | Error diagnostics ->
           Error
             (failure_of_param_diagnostics ~fallback:(default_failure_span input_file)
-               diagnostics))
+               diagnostics)
+      | Ok params -> (
+          match
+            Cabol_backend.Apply_params.check_types ~sidecar:(path, text) ~expect params
+          with
+          | [] -> Ok params
+          | diagnostics ->
+              Error
+                (failure_of_param_diagnostics
+                   ~fallback:(default_failure_span input_file)
+                   diagnostics)))
 
 (* EP-F1 M2: the locked compile route. A locked module that lowers
    produces the same artifact shape as the bounded route; a module with
@@ -1754,7 +1818,8 @@ let compile_locked_structured ~direct ~requested_optimization ~output_file ~inpu
     match params_sidecar with
     | None -> Ok []
     | Some path ->
-        bind_sidecar ~input_file ~declared:(locked_declared_param_names source) ~path
+        bind_sidecar ~input_file ~declared:(locked_declared_param_names source)
+          ~expect:(locked_param_expectations source) ~path
   in
   match bound_params with
   | Error failure -> Error failure
@@ -2567,7 +2632,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                 match
                   bind_sidecar ~input_file
                     ~declared:(declared_param_names source)
-                    ~path
+                    ~expect:[] ~path
                 with
                 | Error failure -> Error failure
                 | Ok [] -> (
@@ -2608,7 +2673,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                   | Some path ->
                       bind_sidecar ~input_file
                         ~declared:(declared_param_names source)
-                        ~path
+                        ~expect:[] ~path
                 with
                 | Error sidecar_failure -> Error sidecar_failure
                 | Ok script_params -> (
