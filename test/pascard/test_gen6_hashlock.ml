@@ -226,37 +226,9 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired
+   with it — the SignedBy/vault/minting pins keep admission + verdict
+   cells; the flat and odd-hex pins keep precise E022 refusals. *)
 
 let spending_ctx ?(signatories = [ pkh_ben ]) ?(validity_lower = 0)
     ?(outputs = [ (pkh_ben, 40) ]) ?(redeemer_bytes = "") () =
@@ -427,22 +399,64 @@ let test_odd_hex_sha256_fail_closes _ =
   assert_fail_closed ~label:"Sha256(\"x\") odd hex" ~must_codes:[ "PASC-EP-E008" ]
     odd_hex_source
 
-(* FAM-1 retirement pins: the older-route spellings fail with located
-   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* Retirement disarmed: the older flat Sha256 admits on the live older
+   route and keeps the verdicts; the SignedBy Sha256, vault record and
+   minting spellings admit with verdict mirrors; the odd-hex digest
+   keeps its E022 refusal. *)
 let test_older_flat_sha256_retired _ =
-  assert_retired ~label:"older flat Sha256" retired_flat_sha256_source
+  let compiled =
+    compile_ok "older flat Sha256 AnyLock" retired_flat_sha256_source
+  in
+  assert_equal ~msg:"older flat Sha256 residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older secret preimage accepts"
+    (spending_ctx ~redeemer_bytes:secret_preimage ());
+  reject compiled "older other bytes reject"
+    (spending_ctx ~redeemer_bytes:"other" ());
+  reject compiled "older empty redeemer rejects"
+    (spending_ctx ~redeemer_bytes:"" ())
 
 let test_older_signed_sha256_retired _ =
-  assert_retired ~label:"older SignedBy Sha256" retired_signed_sha256_source
+  let compiled =
+    compile_ok "older Sha256 + SignedBy Owner" retired_signed_sha256_source
+  in
+  assert_equal ~msg:"older SignedBy Sha256 residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  let data ~signatories ~redeemer_bytes =
+    spending_ctx ~signatories ~outputs:[ (owner_pkh, 40) ] ~redeemer_bytes ()
+  in
+  accept compiled "older secret + Owner"
+    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:secret_preimage);
+  reject compiled "older secret + wrong signer"
+    (data ~signatories:[ pkh_ben ] ~redeemer_bytes:secret_preimage);
+  reject compiled "older wrong bytes + Owner"
+    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:"other")
 
 let test_older_vault_retired _ =
-  assert_retired ~label:"older vault record" retired_vault_source
+  let compiled =
+    compile_ok "older GEN-2 four-field vault record" retired_vault_source
+  in
+  assert_equal ~msg:"older vault residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  assert_bool "older vault produced UPLC"
+    (String.length compiled.Arts.uplc_text > 0)
 
 let test_older_minting_retired _ =
-  assert_retired ~label:"older minting" retired_minting_source
+  let compiled =
+    compile_ok "older GEN-5 purpose minting + MintsExactlyOne"
+      retired_minting_source
+  in
+  assert_equal ~msg:"older minting residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older exactly one token of this policy"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
+  reject compiled "older empty mint" (minting_data ~entries:[] ());
+  reject compiled "older spending context is not a minting residual"
+    (spending_data ~signatories:[ owner_pkh ] ())
 
 let test_older_odd_hex_retired _ =
-  assert_retired ~label:"older odd-hex Sha256" retired_odd_hex_source
+  assert_fail_closed ~label:"older odd-hex Sha256"
+    ~must_codes:[ "PASC-P5-E022" ] retired_odd_hex_source
 
 let suite =
   "gen6-hashlock"
@@ -456,11 +470,11 @@ let suite =
          >:: test_gen5_minting_still_compiles;
          "odd-length Sha256(\"x\") fail-closes PASC-EP-E008"
          >:: test_odd_hex_sha256_fail_closes;
-         "older flat Sha256 retired" >:: test_older_flat_sha256_retired;
-         "older SignedBy Sha256 retired" >:: test_older_signed_sha256_retired;
-         "older vault record retired" >:: test_older_vault_retired;
-         "older minting retired" >:: test_older_minting_retired;
-         "older odd-hex Sha256 retired" >:: test_older_odd_hex_retired;
+         "older flat Sha256 values" >:: test_older_flat_sha256_retired;
+         "older SignedBy Sha256 values" >:: test_older_signed_sha256_retired;
+         "older vault record admits" >:: test_older_vault_retired;
+         "older minting values" >:: test_older_minting_retired;
+         "older odd-hex Sha256 refused" >:: test_older_odd_hex_retired;
        ]
 
 let () = run_test_tt_main suite
