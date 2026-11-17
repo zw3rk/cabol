@@ -138,8 +138,8 @@ val signer_present :
   pkh:bytes ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** Constant-key membership with a mandatory complete-list bound. The same
@@ -153,8 +153,8 @@ val signer_present_with_max :
   pkh:bytes ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** W10-D003 / S-02 Minting: accept iff the script runs for the Minting purpose
@@ -197,10 +197,10 @@ val minting_exactly_one_token :
   scope:scope ->
   context_var:string ->
   ?max_policies:int ->
+  ?d2_checks:bool ->
   site:site ->
   reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** W10-D003 / FC04 authority leg: accept iff the frozen authority reference
@@ -228,10 +228,10 @@ val minting_authority_input_spent :
   tx_id:bytes ->
   index:int ->
   ?max_inputs:int ->
+  ?d2_checks:bool ->
   site:site ->
   reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
@@ -316,8 +316,8 @@ val guard_spending_datum_constr :
   constr_arity:int ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** The binder [with_datum_field] introduces, computable before the call.
@@ -363,8 +363,8 @@ val with_datum_field_in_decoded :
   element:datum_element ->
   site:site ->
   reject:string ->
-  body:(string -> (fragment, error) result) ->
   ?d2_checks:bool ->
+  body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
 (** Build the checked Spending datum envelope together with the decoded
@@ -386,8 +386,8 @@ val with_spending_datum_checked_in_context :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   context_reject:string ->
-  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   ?d2_checks:bool ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
 (** Decode the ScriptContext once, then check the inline Spending datum
@@ -413,8 +413,8 @@ val with_context_then_checked_spending_datum :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   context_reject:string ->
-  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   ?d2_checks:bool ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
 (** Decode the inline Spending datum once and project every field from the
@@ -442,8 +442,8 @@ val with_spending_datum_checked :
   constr_arity:int ->
   site:site ->
   reject:string ->
-  body:(decoded_datum -> (fragment, error) result) ->
   ?d2_checks:bool ->
+  body:(decoded_datum -> (fragment, error) result) ->
   (fragment, error) result
 
 (** Decode the Spending datum walk once, without checking its constructor
@@ -766,8 +766,8 @@ val signer_present_bound :
   pkh_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** {!signer_present_bound} with an author-declared maximum for the complete
@@ -786,8 +786,8 @@ val signer_present_bound_with_max :
   pkh_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** {!validity_starts_at_or_after} with the deadline read from a bound
@@ -798,8 +798,8 @@ val validity_starts_at_or_after_bound :
   deadline_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** Require the effective validity lower endpoint to be strictly greater than
@@ -810,8 +810,8 @@ val validity_starts_after_bound :
   deadline_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** Dispatch the live integer redeemer in ScriptContext field 1.  The teaching
@@ -847,8 +847,8 @@ val dispatch_redeemer_constr :
   projection_site:site ->
   branches:constr_branch list ->
   dispatch_site:site ->
-  reject:string ->
   ?d2_checks:bool ->
+  reject:string ->
   (fragment, error) result
 
 (** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
@@ -867,8 +867,8 @@ val with_decoded_context :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   reject:string ->
-  body:(decoded_context -> (fragment, error) result) ->
   ?d2_checks:bool ->
+  body:(decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
 (** Project the ScriptContext/TxInfo fields without proving any envelope
@@ -989,6 +989,7 @@ val bounded_authorized_signer_count_at_least :
   authorized:bytes list ->
   threshold:int ->
   ?max_signatories:int ->
+  ?d2_checks:bool ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -997,7 +998,6 @@ val bounded_authorized_signer_count_at_least :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** [max_signatories], when supplied, is the author cap at full integer
@@ -1007,6 +1007,7 @@ val bounded_authorized_signer_count_at_least_in_context :
   authorized:bytes list ->
   threshold:int ->
   ?max_signatories:Z.t ->
+  ?d2_checks:bool ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -1015,7 +1016,6 @@ val bounded_authorized_signer_count_at_least_in_context :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** S-C gap01 (R-P follow-up): {!bounded_authorized_signer_count_at_least}
@@ -1036,6 +1036,7 @@ val bounded_authorized_signer_count_at_least_bound :
   authorized:bytes list ->
   threshold_var:string ->
   ?max_signatories:int ->
+  ?d2_checks:bool ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -1044,7 +1045,6 @@ val bounded_authorized_signer_count_at_least_bound :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** {!bounded_authorized_signer_count_at_least_bound} against an already
@@ -1075,8 +1075,8 @@ val validity_starts_at_or_after :
   deadline:int ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** Strict counterpart of {!validity_starts_at_or_after} for a literal
@@ -1092,8 +1092,8 @@ val validity_starts_after :
   deadline:int ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 (** Fold [TxInfo.outputs] until the list is null, summing lovelace paid to
@@ -1109,6 +1109,7 @@ val bounded_value_paid_to_at_least :
   beneficiary_credential:bytes ->
   minimum:int ->
   ?max_outputs:int ->
+  ?d2_checks:bool ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
@@ -1118,7 +1119,6 @@ val bounded_value_paid_to_at_least :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** {!bounded_value_paid_to_at_least} with both policy operands read from
@@ -1129,6 +1129,7 @@ val bounded_value_paid_to_at_least_bound :
   beneficiary_var:string ->
   minimum_var:string ->
   ?max_outputs:int ->
+  ?d2_checks:bool ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
@@ -1138,7 +1139,6 @@ val bounded_value_paid_to_at_least_bound :
   reject:string ->
   overflow_reject:string ->
   success:fragment ->
-  ?d2_checks:bool ->
   (fragment, error) result
 
 (** [max_outputs], when supplied, is the author cap at full integer

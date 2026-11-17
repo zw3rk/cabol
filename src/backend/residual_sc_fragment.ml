@@ -641,7 +641,7 @@ let rec tails b site ~(from_var : string) ~(n : int) ~(k : string) =
    excess fields without traversing them. *)
 let[@warning "-16"] validate_exact_list b site ~(label : string)
     ~(from_var : string) ~(expected : int) ~(reject : string)
-    ~(body : C.term) ?(d2_checks = false) =
+    ?(d2_checks = false) ~(body : C.term) =
   let sp = span site in
   let rec build from_var n =
     if n <= 0 then
@@ -796,7 +796,7 @@ let validate_exact_list_with_named_fields site
   build from_var 0
 
 let[@warning "-16"] wrap_context b site n ~reject ~txinfo_validation
-    ~(body : C.term) ?(d2_checks = false) =
+    ?(d2_checks = false) ~(body : C.term) =
   let sp = span site in
   let* sc_tag_k = fresh b ~role:"context_tag_k" ~index:0 site in
   let* sc_tag = fresh b ~role:"context_tag" ~index:0 site in
@@ -1118,7 +1118,7 @@ let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
     (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
 
 let[@warning "-16"] signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -1181,7 +1181,7 @@ let[@warning "-16"] signer_present_gen ~scope ~context_var ~pkh_term ~site ~reje
 
 let[@warning "-16"] signer_present_bound_with_max_gen ~max_signatories
     ~(overflow_site : site) ~overflow_reject ~scope ~context_var ~pkh_term
-    ~(site : site) ~reject ~success ?(d2_checks = false) =
+    ~(site : site) ~reject ?(d2_checks = false) ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* bound =
@@ -1298,7 +1298,7 @@ let reserve_peer_metadata b (peer : fragment) =
 
 (** The original constant-key entry point, unchanged for callers. *)
 let[@warning "-16"] signer_present ~scope ~context_var ~pkh ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   signer_present_gen ~scope ~context_var
     ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~d2_checks ~success
 
@@ -1306,21 +1306,21 @@ let[@warning "-16"] signer_present ~scope ~context_var ~pkh ~site ~reject
     baked in. The variable must hold decoded bytes, which is what
     {!with_datum_field} produces for [Datum_bytes]. *)
 let[@warning "-16"] signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   let* () = validate_context pkh_var in
   signer_present_gen ~scope ~context_var
     ~pkh_term:(fun sp -> v sp pkh_var) ~site ~reject ~d2_checks ~success
 
 let[@warning "-16"] signer_present_with_max ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var ~pkh ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   signer_present_bound_with_max_gen ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var
     ~pkh_term:(fun sp -> bytes sp pkh) ~site ~reject ~d2_checks ~success
 
 let[@warning "-16"] signer_present_bound_with_max ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var ~pkh_var ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   let* () = validate_context pkh_var in
   signer_present_bound_with_max_gen ~max_signatories ~overflow_site
     ~overflow_reject ~scope ~context_var
@@ -1387,7 +1387,7 @@ let signer_present_in_context_gen ?max_signatories ?overflow_site
   in
   Ok (finish ~owner:(Some context.owner) b body_checked)
 
-let[@warning "-16"] signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
+let signer_present_in_context ?max_signatories ?overflow_site ?overflow_reject
     ~context ~pkh ~site ~reject ?(d2_checks = false) ~success () =
   signer_present_in_context_gen ?max_signatories ?overflow_site
     ?overflow_reject ~context ~pkh_term:(fun sp -> bytes sp pkh) ~site
@@ -1481,7 +1481,7 @@ let dispatch_redeemer_int_in_context ~context ~first_tag ~first_branch_site
    than defaulted: which purpose a route demands is a decision, and a default
    would let it be made by omission. *)
 let[@warning "-16"] with_decoded_context ~purpose ~scope ~context_var
-    ~decoder_use_site ~stable_projection_site ~reject ~body ?(d2_checks = false) =
+    ~decoder_use_site ~stable_projection_site ~reject ?(d2_checks = false) ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site decoder_use_site in
@@ -1975,7 +1975,7 @@ let dispatch_redeemer_constr_in_context ~context ~branches ~dispatch_site
           decoded_context = None })
 
 let[@warning "-16"] dispatch_redeemer_constr ~purpose ~scope ~context_var ~projection_site
-    ~branches ~dispatch_site ~reject ?(d2_checks = false) =
+    ~branches ~dispatch_site ?(d2_checks = false) ~reject =
   with_decoded_context ~purpose ~scope ~context_var
     ~decoder_use_site:projection_site
     ~stable_projection_site:(Some projection_site) ~reject ~d2_checks
@@ -2086,7 +2086,7 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     one-shot policy: it does not yet require the authority TxOutRef to be
     consumed. *)
 let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
-    ~site ~reject ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MINT-BOUND" ~label:"minting bound"
@@ -2345,7 +2345,7 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
     builtin and the validator fails closed. *)
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~site ~reject ~success ?(d2_checks = false) =
+    ~index ?max_inputs ?(d2_checks = false) ~site ~reject ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-AUTHORITY-BOUND"
@@ -2755,7 +2755,7 @@ let datum_field_role = "datum_field_value"
     index, so it cannot reject an otherwise readable constructor with the
     wrong tag or surplus fields. This guard supplies that record-level check. *)
 let[@warning "-16"] guard_spending_datum_constr ~scope ~context_var ~constr_tag ~constr_arity
-    ~site ~reject ~success ?(d2_checks = false) =
+    ~site ~reject ?(d2_checks = false) ~success =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -3249,7 +3249,7 @@ let with_spending_datum_in_context ~(context : decoded_context) ~constr_tag
               decoded_context = None }
 
 let[@warning "-16"] with_datum_field_in_decoded ~(datum : decoded_datum) ~index ~element
-    ~site ~reject ~body ?(d2_checks = false) =
+    ~site ~reject ?(d2_checks = false) ~body =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   if index < 0 || index >= datum.constr_arity then
@@ -3390,7 +3390,7 @@ let adopt_spending_datum_for_context ~(datum : decoded_datum)
     (and likewise for generated names), preserving order, uniqueness and
     ownership. *)
 let[@warning "-16"] with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
-    ~site ~reject ~body ?(d2_checks = false) =
+    ~site ~reject ?(d2_checks = false) ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -3651,7 +3651,7 @@ let[@warning "-16"] with_spending_datum_checked ~scope ~context_var ~constr_tag 
     -> context/TxInfo decode -> dispatch. *)
 let[@warning "-16"] with_spending_datum_checked_in_context ~scope ~context_var ~constr_tag
     ~constr_arity ~envelope_site ~envelope_reject ~decoder_use_site
-    ~stable_projection_site ~context_reject ~body ?(d2_checks = false) =
+    ~stable_projection_site ~context_reject ?(d2_checks = false) ~body =
   with_spending_datum_checked ~scope ~context_var ~constr_tag ~constr_arity
     ~site:envelope_site ~reject:envelope_reject ~d2_checks
     ~body:(fun envelope ->
@@ -3701,7 +3701,7 @@ let[@warning "-16"] with_spending_datum_checked_in_context ~scope ~context_var ~
 let[@warning "-16"] with_context_then_checked_spending_datum ~purpose ~scope ~context_var
     ~constr_tag ~constr_arity ~envelope_site ~envelope_reject
     ~decoder_use_site ~stable_projection_site ~context_reject
-    ~body ?(d2_checks = false) =
+    ?(d2_checks = false) ~body =
   with_decoded_context ~purpose ~scope ~context_var
     ~decoder_use_site ~stable_projection_site ~reject:context_reject
     ~d2_checks
@@ -5505,9 +5505,9 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
       threshold_body }
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
-    ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
-    ~success ?(d2_checks = false) =
+    ~authorized ~threshold ?max_signatories ?(d2_checks = false) ~loop_site
+    ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -5778,9 +5778,9 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least ~scope ~context_var
            map_generated_names = false })
 
 let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
-    ~authorized ~threshold ?max_signatories ~loop_site ~membership_site
-    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
-    ~success ?(d2_checks = false) =
+    ~authorized ~threshold ?max_signatories ?(d2_checks = false) ~loop_site
+    ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
+    ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_authorized authorized in
@@ -5965,9 +5965,9 @@ let threshold_nonnegative_guard b ~threshold_var ~site ~reject body =
     the authorized cardinality is simply never satisfied — the count can
     never exceed {!validate_authorized}'s distinct-key cardinality. *)
 let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
-    ~context_var ~authorized ~threshold_var ?max_signatories ~loop_site
-    ~membership_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success ?(d2_checks = false) =
+    ~context_var ~authorized ~threshold_var ?max_signatories
+    ?(d2_checks = false) ~loop_site ~membership_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -6211,7 +6211,7 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_bound ~scope
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
-let[@warning "-16"] bounded_authorized_signer_count_at_least_bound_in_context ~context
+let bounded_authorized_signer_count_at_least_bound_in_context ~context
     ~authorized ~threshold_var ?max_signatories ~loop_site ~membership_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
     ?(d2_checks = false) ~success () =
@@ -7039,7 +7039,7 @@ let validity_starts_after_bound_in_context ~context ~deadline_var ~site ~reject
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~success
 
 let[@warning "-16"] validity_starts_gen ~strict ~scope ~context_var ~deadline_term ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   let* () = validate_message "reject" reject in
   let* b = builder ~scope ~context_var ~success [ site ] in
   let sp = span site in
@@ -7101,12 +7101,12 @@ let[@warning "-16"] validity_starts_gen ~strict ~scope ~context_var ~deadline_te
 
 (** The original constant-deadline entry point, unchanged for callers. *)
 let[@warning "-16"] validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   validity_starts_gen ~strict:false ~scope ~context_var
     ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~d2_checks ~success
 
 let[@warning "-16"] validity_starts_after ~scope ~context_var ~deadline ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   validity_starts_gen ~strict:true ~scope ~context_var
     ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~d2_checks ~success
 
@@ -7114,7 +7114,7 @@ let[@warning "-16"] validity_starts_after ~scope ~context_var ~deadline ~site ~r
     variable. The variable must hold a decoded integer, which is what
     {!with_datum_field} produces for [Datum_int]. *)
 let[@warning "-16"] validity_starts_at_or_after_bound ~scope ~context_var ~deadline_var ~site
-    ~reject ~success ?(d2_checks = false) =
+    ~reject ?(d2_checks = false) ~success =
   let* () = validate_context deadline_var in
   validity_starts_gen ~strict:false ~scope ~context_var
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~d2_checks
@@ -7123,7 +7123,7 @@ let[@warning "-16"] validity_starts_at_or_after_bound ~scope ~context_var ~deadl
 (** Strict counterpart of [validity_starts_at_or_after_bound].  The effective
     interval lower endpoint must be greater than the live deadline. *)
 let[@warning "-16"] validity_starts_after_bound ~scope ~context_var ~deadline_var ~site ~reject
-    ~success ?(d2_checks = false) =
+    ?(d2_checks = false) ~success =
   let* () = validate_context deadline_var in
   validity_starts_gen ~strict:true ~scope ~context_var
     ~deadline_term:(fun sp -> v sp deadline_var) ~site ~reject ~d2_checks
@@ -8049,9 +8049,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context ~context
   Ok (finish ~owner:(Some context.owner) b body)
 
 let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
-    ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
-    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success ?(d2_checks = false) =
+    ~beneficiary_credential ~minimum ?max_outputs ?(d2_checks = false)
+    ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -8106,9 +8106,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
            map_generated_names = false })
 
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
-    ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
-    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success ?(d2_checks = false) =
+    ~beneficiary_var ~minimum_var ?max_outputs ?(d2_checks = false)
+    ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in

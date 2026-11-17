@@ -33,8 +33,8 @@ val signer_present :
   pkh:bytes ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val signer_present_bound :
@@ -46,8 +46,8 @@ val signer_present_bound :
   pkh_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val signer_present_in_context :
@@ -89,8 +89,8 @@ val bounded_authorized_signer_count_at_least :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val bounded_authorized_signer_count_at_least_in_context :
@@ -105,8 +105,8 @@ val bounded_authorized_signer_count_at_least_in_context :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least :
@@ -123,8 +123,8 @@ val bounded_value_paid_to_at_least :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least_bound :
@@ -141,8 +141,8 @@ val bounded_value_paid_to_at_least_bound :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val bounded_value_paid_to_at_least_in_context :
@@ -185,8 +185,8 @@ val minting_authority_input_spent :
   index:int ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
 
 val minting_exactly_one_token :
@@ -195,6 +195,6 @@ val minting_exactly_one_token :
   context_var:string ->
   site:site ->
   reject:string ->
-  success:fragment ->
   ?d2_checks:bool ->
+  success:fragment ->
   (fragment, error) result
