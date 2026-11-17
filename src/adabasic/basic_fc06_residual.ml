@@ -243,7 +243,7 @@ let lower ?(d2_checks = false) plan =
       in
       let* signed =
         fragment_result plan.signer_span
-          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~d2_checks
+          (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~d2_checks
              ~context_var:"ctx"
              ~overflow_site:(fragment_site "signer-overflow" plan.signer_span)
              ~overflow_reject:
@@ -281,7 +281,7 @@ let lower ?(d2_checks = false) plan =
       in
       let* signed =
         fragment_result plan.signer_span
-          (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~d2_checks
+          (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~d2_checks
              ~context_var:"ctx"
              ~overflow_site:(fragment_site "signer-overflow" plan.signer_span)
              ~overflow_reject:
@@ -293,7 +293,7 @@ let lower ?(d2_checks = false) plan =
       in
       let* fragment =
         fragment_result validity_span
-          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~d2_checks
+          (Fragment.validity_starts_at_or_after_d2 ~scope ~context_var:"ctx" ~d2_checks
              ~deadline
              ~site:(fragment_site "validity" validity_span)
              ~reject:"AdaBasic FC06 refund deadline not reached" ~success:signed)

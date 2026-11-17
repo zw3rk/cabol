@@ -71,7 +71,7 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
     match ben_var with
     | None -> Ok valid
     | Some var ->
-        F.signer_present_bound_in_context ~d2_checks:false ~context ~pkh_var:var
+        F.signer_present_bound_in_context ~context ~pkh_var:var
           ~site:(site "signer-bound" 4)
           ~reject:"pascard: datum beneficiary did not sign" ~success:valid ()
   in
@@ -111,7 +111,7 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
     match rest with
     | [] -> leaf ~ben_var ~ddl_var
     | (name, index, element) :: remaining ->
-        F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index ~element
+        F.with_datum_field_in_decoded ~datum ~index ~element
           ~site:(site ("datum-" ^ name) (10 + index))
           ~reject:("pascard: datum field " ^ name ^ " unreadable")
           ~body:(fun binder ->
@@ -124,13 +124,13 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
   in
   let fragment =
     get
-      (F.with_spending_datum_checked ~d2_checks:false ~scope ~context_var:"ctx"
+      (F.with_spending_datum_checked ~scope ~context_var:"ctx"
          ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
          ~reject:envelope_reject
          ~body:(fun datum ->
            project_fields datum specs ~ben_var:None ~ddl_var:None
              ~leaf:(fun ~ben_var ~ddl_var ->
-               F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
+               F.with_decoded_context ~purpose:F.Guard_spending ~scope
                  ~context_var:"ctx" ~decoder_use_site:envelope_site
                  ~stable_projection_site:None
                  ~reject:"pascard: script context unreadable"

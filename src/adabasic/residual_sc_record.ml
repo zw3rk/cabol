@@ -819,7 +819,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
         | None -> inner
         | Some (Record_deadline_literal deadline, line) ->
             get
-              (Fragment.validity_starts_at_or_after ~scope
+              (Fragment.validity_starts_at_or_after_d2 ~scope
                  ~context_var:"ctx" ~deadline
                  ~d2_checks:
                    (Cabol_common.Check_policy.d2_checks_wanted
@@ -832,7 +832,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
             match find_field_binder field field_binders with
             | Some (_, deadline_var) ->
                 get
-                  (Fragment.validity_starts_at_or_after_bound ~scope
+                  (Fragment.validity_starts_at_or_after_bound_d2 ~scope
                      ~context_var:"ctx" ~deadline_var
                      ~d2_checks:
                        (Cabol_common.Check_policy.d2_checks_wanted
@@ -848,7 +848,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
             match redeemer_binder with
             | Some deadline_var ->
                 get
-                  (Fragment.validity_starts_at_or_after_bound ~scope
+                  (Fragment.validity_starts_at_or_after_bound_d2 ~scope
                      ~context_var:"ctx" ~deadline_var
                      ~d2_checks:
                        (Cabol_common.Check_policy.d2_checks_wanted
@@ -869,7 +869,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
             match leg with
             | Record_signer pkh ->
                 ( get
-                    (Fragment.signer_present ~scope ~context_var:"ctx"
+                    (Fragment.signer_present_d2 ~scope ~context_var:"ctx"
                        ~pkh:(Bytes.of_string pkh) ~site:signer_site
                        ~reject:"adabasic: required signer is absent"
                        ~d2_checks:
@@ -881,7 +881,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                 match find_field_binder field field_binders with
                 | Some (_, pkh_var) ->
                     ( get
-                        (Fragment.signer_present_bound ~scope
+                        (Fragment.signer_present_bound_d2 ~scope
                            ~context_var:"ctx" ~pkh_var ~site:signer_site
                            ~reject:
                              "adabasic: the datum beneficiary is not a signer"
@@ -897,7 +897,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
                 match redeemer_binder with
                 | Some pkh_var ->
                     ( get
-                        (Fragment.signer_present_bound ~scope
+                        (Fragment.signer_present_bound_d2 ~scope
                            ~context_var:"ctx" ~pkh_var ~site:signer_site
                            ~reject:
                              "adabasic: the key named by the redeemer did not \
@@ -951,7 +951,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
             | field :: rest ->
                 let rest_frag = bind_fields datum inner rest in
                 get
-                  (Fragment.with_datum_field_in_decoded ~datum
+                  (Fragment.with_datum_field_in_decoded_d2 ~datum
                      ~index:field.rfield_index
                      ~element:(element_of field.rfield_kind)
                      ~site:(field_site field) ~reject:(field_reject field)
@@ -992,7 +992,7 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
          still gates the program. The in-context leg variants share the one
          decoded context instead of each re-decoding it. *)
       get
-        (Fragment.with_decoded_context ~purpose:guard ~scope
+        (Fragment.with_decoded_context_d2 ~purpose:guard ~scope
            ~context_var:"ctx"
            ~decoder_use_site:(site "record-decode" rp.record_context_line)
            ~stable_projection_site:None

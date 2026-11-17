@@ -1133,7 +1133,7 @@ let residual_accept_all () : Cps_ast.program =
   let success = unwrap (Fragment.unit_success ~scope ~site:accept_site) in
   let decoded =
     unwrap
-      (Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
          ~context_var:"ctx" ~decoder_use_site:decoder_site
          ~stable_projection_site:None
          ~reject:"FC00: malformed Spending ScriptContext"
@@ -1297,7 +1297,7 @@ let compile_minting_legs_with ?requested_optimization ?(residual_mode = Backend_
       let* with_mint =
         if not mint_one then Ok success
         else
-          Fragment.minting_exactly_one_token ~d2_checks:false ~scope ~context_var:"ctx"
+          Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
             ?max_policies ~site:(site mint_site 2)
             ~reject:"residual minting legs: policy must mint exactly one token"
             ~success
@@ -1305,7 +1305,7 @@ let compile_minting_legs_with ?requested_optimization ?(residual_mode = Backend_
       match authority with
       | None -> Ok with_mint
       | Some (tx_id, index) ->
-          Fragment.minting_authority_input_spent ~d2_checks:false ~scope ~context_var:"ctx"
+          Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:max_policies
             ~site:(site authority_site 3)
             ~reject:
@@ -1390,7 +1390,7 @@ let compile_redeemer_legs_with ?requested_optimization ?(residual_mode = Backend
             (List.fold_left
                (fun (acc, index) pkh ->
                  ( (let* base = acc in
-                    Fragment.signer_present ~d2_checks:false ~scope ~context_var:"ctx"
+                    Fragment.signer_present ~scope ~context_var:"ctx"
                       ~pkh:(Bytes.of_string pkh)
                       ~site:(site (Printf.sprintf "%s-%d" signer_site index) 2)
                       ~reject:"residual redeemer legs: required signer is absent"

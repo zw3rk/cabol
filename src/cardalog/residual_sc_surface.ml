@@ -1887,7 +1887,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
       | Some var ->
           let binder, field = lookup var in
           get
-            (Fragment.validity_starts_at_or_after_bound ~d2_checks:false ~scope
+            (Fragment.validity_starts_at_or_after_bound ~scope
                ~context_var:"ctx" ~deadline_var:binder
                ~site:(site ("datum-validity-" ^ field.field_var) line)
                ~reject:
@@ -1898,7 +1898,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
           match List.find_map (function Valid d -> Some d | _ -> None) legs with
           | Some deadline ->
               get
-                (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx"
+                (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
                    ~deadline ~site:(site "datum-validity" line)
                    ~reject:
                      "cardalog: validity lower bound is before the deadline"
@@ -1910,14 +1910,14 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
         match leg with
         | Signer pkh ->
             get
-              (Fragment.signer_present ~d2_checks:false ~scope ~context_var:"ctx"
+              (Fragment.signer_present ~scope ~context_var:"ctx"
                  ~pkh:(Bytes.of_string pkh)
                  ~site:(site "datum-signer" line)
                  ~reject:"cardalog: required signer is absent" ~success:acc)
         | Signer_bound var ->
             let binder, field = lookup var in
             get
-              (Fragment.signer_present_bound ~d2_checks:false ~scope ~context_var:"ctx"
+              (Fragment.signer_present_bound ~scope ~context_var:"ctx"
                  ~pkh_var:binder
                  ~site:(site ("datum-signer-" ^ field.field_var) line)
                  ~reject:
@@ -2029,7 +2029,7 @@ let compile_signer_count_with ?requested_optimization ?(residual_mode = Arts.Res
     let* success =
       Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
     in
-    Fragment.bounded_authorized_signer_count_at_least ~d2_checks:false ~scope
+    Fragment.bounded_authorized_signer_count_at_least ~scope
       ~context_var:"ctx"
       ~authorized:(List.map Bytes.of_string authorized)
       ~threshold ?max_signatories:None ~loop_site:(site "fc03-count-loop" 2)
@@ -2137,7 +2137,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
       with
       | Some var ->
           get
-            (Fragment.validity_starts_at_or_after_bound ~d2_checks:false ~scope
+            (Fragment.validity_starts_at_or_after_bound ~scope
                ~context_var:"ctx" ~deadline_var:(lookup var)
                ~site:(site ("record-validity-" ^ var) 1)
                ~reject:
@@ -2149,7 +2149,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
           with
           | Some deadline ->
               get
-                (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx"
+                (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
                    ~deadline ~site:(site "record-validity" 1)
                    ~reject:
                      "cardalog: validity lower bound is before the deadline"
@@ -2163,7 +2163,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
           | Signer pkh ->
               ( i + 1,
                 get
-                  (Fragment.signer_present ~d2_checks:false ~scope ~context_var:"ctx"
+                  (Fragment.signer_present ~scope ~context_var:"ctx"
                      ~pkh:(Bytes.of_string pkh)
                      ~site:(site ("record-signer-" ^ string_of_int i) 1)
                      ~reject:"cardalog: required signer is absent" ~success:acc)
@@ -2171,7 +2171,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
           | Signer_bound var ->
               ( i + 1,
                 get
-                  (Fragment.signer_present_bound ~d2_checks:false ~scope ~context_var:"ctx"
+                  (Fragment.signer_present_bound ~scope ~context_var:"ctx"
                      ~pkh_var:(lookup var)
                      ~site:(site ("record-signer-" ^ string_of_int i) 1)
                      ~reject:"cardalog: the named key did not sign"
@@ -2188,7 +2188,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
     if not rp.rp_mint_one then inner
     else
       get
-        (Fragment.minting_exactly_one_token ~d2_checks:false ~scope ~context_var:"ctx"
+        (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
            ?max_policies:None ~site:(site "record-mint-one" 1)
            ~reject:"cardalog: policy must mint exactly one token" ~success:inner)
   in
@@ -2197,7 +2197,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
     | None -> inner
     | Some (tx_id, index) ->
         get
-          (Fragment.minting_authority_input_spent ~d2_checks:false ~scope ~context_var:"ctx"
+          (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
              ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
              ~site:(site "record-authority" 1)
              ~reject:"cardalog: authority reference must be spent exactly once"
@@ -2271,7 +2271,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
            facts"
       else
         get
-          (Fragment.with_decoded_context ~d2_checks:false ~purpose:guard ~scope
+          (Fragment.with_decoded_context ~purpose:guard ~scope
              ~context_var:"ctx"
              ~decoder_use_site:(site "record-always-accept" 1)
              ~stable_projection_site:None

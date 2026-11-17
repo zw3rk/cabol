@@ -173,7 +173,7 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
                 "TRANSACTION_SIGNED_BY does not name an exact live field binding"
           | Some pkh_var ->
               fragment_result span
-                (Enrolled.signer_present_bound ~bounds:Enrolled.bounds
+                (Enrolled.signer_present_bound_d2 ~bounds:Enrolled.bounds
                    ~overflow_site:
                      (fragment_site (leg_prefix ^ "-signer-overflow") span)
                    ~overflow_reject:
@@ -194,7 +194,7 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
                 "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER does not name an exact live field binding"
           | Some deadline_var ->
               fragment_result span
-                (Fragment.validity_starts_at_or_after_bound ~scope
+                (Fragment.validity_starts_at_or_after_bound_d2 ~scope
                    ~context_var:"ctx" ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity") span)
                    ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~d2_checks
@@ -211,7 +211,7 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
                 "TRANSACTION_VALIDITY_STARTS_AFTER does not name an exact live field binding"
           | Some deadline_var ->
               fragment_result span
-                (Fragment.validity_starts_after_bound ~scope ~context_var:"ctx"
+                (Fragment.validity_starts_after_bound_d2 ~scope ~context_var:"ctx"
                    ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
                    ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
@@ -225,7 +225,7 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
           with
           | Some beneficiary_var, Some minimum_var ->
               fragment_result span
-                (Enrolled.bounded_value_paid_to_at_least_bound ~bounds:Enrolled.bounds ~scope
+                (Enrolled.bounded_value_paid_to_at_least_bound_d2 ~bounds:Enrolled.bounds ~scope
                    ~context_var:"ctx" ~d2_checks
                    ~beneficiary_var:(use "beneficiary" beneficiary_var beneficiary)
                    ~minimum_var:(use "minimum" minimum_var minimum)
@@ -256,7 +256,7 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
           | Some credential, Some need
             when Bytes.length credential = 28 ->
               fragment_result span
-                (Enrolled.bounded_value_paid_to_at_least
+                (Enrolled.bounded_value_paid_to_at_least_d2
                    ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
                    ~beneficiary_credential:credential ~minimum:need
                    ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
@@ -401,7 +401,7 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
           | Some pkh_var ->
               let pkh_use = use "signer" pkh_var signer in
               Ok (fun context success ->
-                Enrolled.signer_present_bound_in_context
+                Enrolled.signer_present_bound_in_context_d2
                   ~bounds:Enrolled.bounds ~context ~pkh_var:pkh_use ~d2_checks
                   ~overflow_site:
                     (fragment_site (leg_prefix ^ "-signer-overflow") span)
@@ -772,7 +772,7 @@ let[@warning "-16"] lower_match operands ~scope ~purpose ?(d2_checks = false)
     | _ -> "AdaBasic CONTEXT unknown or malformed redeemer action"
   in
   fragment_result match_path.span
-    (Fragment.dispatch_redeemer_constr ~purpose ~scope ~context_var:"ctx" ~d2_checks
+    (Fragment.dispatch_redeemer_constr_d2 ~purpose ~scope ~context_var:"ctx" ~d2_checks
        ~projection_site:(fragment_site "redeemer-project" match_path.span)
        ~branches:(List.rev branches)
        ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
@@ -885,7 +885,7 @@ let nest_datum_fields ~scope ?(d2_checks = false)
     | [] -> Ok inner
     | (field, index, element, site) :: rest ->
         let* rest_frag = bind_fields datum inner rest in
-        Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
+        Fragment.with_datum_field_in_decoded_d2 ~datum ~index ~element ~site
           ~reject:(field_reject field) ~d2_checks
           ~body:(fun _ -> Ok rest_frag)
   in
@@ -902,12 +902,12 @@ let nest_datum_fields ~scope ?(d2_checks = false)
          as the old walk left it — the retained [Nothing] predicate in the
          shared wrapper below belongs to projecting paths only. *)
       fragment_result record.span
-        (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+        (Fragment.guard_spending_datum_constr_d2 ~scope ~context_var:"ctx"
            ~constr_tag:0 ~constr_arity:arity ~site:constr_site ~d2_checks
            ~reject:constr_reject ~success:inner)
   | _ :: _ ->
       fragment_result record.span
-        (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
+        (Fragment.with_spending_datum_checked_d2 ~scope ~context_var:"ctx"
            ~constr_tag:0 ~constr_arity:arity ~site:constr_site ~d2_checks
            ~reject:constr_reject
            ~body:(fun datum -> bind_fields datum inner specs))
@@ -962,7 +962,7 @@ let nest_datum_fields_in_context ~scope ?(d2_checks = false)
     | [] -> Ok inner
     | (field, index, element, site) :: rest ->
         let* rest_fragment = bind_fields datum inner rest in
-        Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
+        Fragment.with_datum_field_in_decoded_d2 ~datum ~index ~element ~site
           ~reject:(field_reject field) ~d2_checks
           ~body:(fun _ -> Ok rest_fragment)
   in
@@ -977,7 +977,7 @@ let nest_datum_fields_in_context ~scope ?(d2_checks = false)
         (let* decoded =
            (match ledger_checks with
             | `All ->
-                Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                Fragment.with_decoded_context_d2 ~purpose:Fragment.Guard_spending
                   ~scope ~context_var:"ctx" ~decoder_use_site
                   ~stable_projection_site ~reject:context_reject ~d2_checks
                   ~body:(fun context -> legs_of_context context)
@@ -988,7 +988,7 @@ let nest_datum_fields_in_context ~scope ?(d2_checks = false)
                   ~reject:context_reject
                   ~body:(fun context -> legs_of_context context))
          in
-         Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+         Fragment.guard_spending_datum_constr_d2 ~scope ~context_var:"ctx"
            ~constr_tag:0 ~constr_arity:arity ~site:envelope_site ~d2_checks
            ~reject:envelope_reject ~success:decoded)
   | _ :: _ ->
@@ -997,14 +997,14 @@ let nest_datum_fields_in_context ~scope ?(d2_checks = false)
          check. The decode returns an ownerless fragment, which the
          envelope-owned projections accept as their continuation. *)
       fragment_result record.span
-        (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
+        (Fragment.with_spending_datum_checked_d2 ~scope ~context_var:"ctx"
            ~constr_tag:0 ~constr_arity:arity ~site:envelope_site ~d2_checks
            ~reject:envelope_reject
            ~body:(fun envelope ->
              let* decoded =
                (match ledger_checks with
                 | `All ->
-                    Fragment.with_decoded_context
+                    Fragment.with_decoded_context_d2
                       ~purpose:Fragment.Guard_spending ~scope
                       ~context_var:"ctx" ~decoder_use_site
                       ~stable_projection_site ~reject:context_reject

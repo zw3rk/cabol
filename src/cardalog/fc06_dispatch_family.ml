@@ -553,7 +553,7 @@ let build_dispatch ?output_file
      their own arm so the other arm's fields cannot reject a well-formed arm. *)
   let* fragment =
     match
-      Fragment.with_spending_datum_checked_in_context ~d2_checks:false ~scope
+      Fragment.with_spending_datum_checked_in_context ~scope
         ~context_var:"ctx" ~constr_tag:0 ~constr_arity:4
         ~envelope_site:(site "fc06_datum_constr" claim.datum_goal.span)
         ~envelope_reject:"FC06 dispatch: datum constructor shape mismatch"
@@ -562,12 +562,12 @@ let build_dispatch ?output_file
         ~context_reject:"FC06 dispatch: redeemer action is unknown or malformed"
         ~body:(fun datum context ->
               let* claim_branch =
-                Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:1
+                Fragment.with_datum_field_in_decoded ~datum ~index:1
                   ~element:Fragment.Datum_bytes
                   ~site:(site "fc06_datum_buyer" claim.datum_goal.span)
                   ~reject:"FC06 claim: buyer unreadable"
                   ~body:(fun buyer ->
-                    Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:2
+                    Fragment.with_datum_field_in_decoded ~datum ~index:2
                       ~element:Fragment.Datum_bytes
                       ~site:(site "fc06_datum_hashlock" claim.hash_goal.span)
                       ~reject:"FC06 claim: hashlock unreadable"
@@ -598,12 +598,12 @@ let build_dispatch ?output_file
                               ~success:hash_ok ())))
               in
               let* refund_branch =
-                Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:0
+                Fragment.with_datum_field_in_decoded ~datum ~index:0
                   ~element:Fragment.Datum_bytes
                   ~site:(site "fc06_datum_seller" refund.datum_goal.span)
                   ~reject:"FC06 refund: seller unreadable"
                   ~body:(fun seller ->
-                    Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:3
+                    Fragment.with_datum_field_in_decoded ~datum ~index:3
                       ~element:Fragment.Datum_int
                       ~site:(site "fc06_datum_deadline" refund.after_goal.span)
                       ~reject:"FC06 refund: deadline unreadable"
@@ -617,7 +617,7 @@ let build_dispatch ?output_file
                                deadline"
                             ~success:refund_done
                         in
-                        Enrolled.signer_present_bound_in_context ~d2_checks:false
+                        Enrolled.signer_present_bound_in_context
                           ~bounds:Enrolled.bounds ~context
                           ~pkh_var:seller
                           ~overflow_site:

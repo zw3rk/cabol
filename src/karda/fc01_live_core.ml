@@ -361,7 +361,7 @@ let build_fragment plan extracted =
              fields project from that envelope; paid/validity reuse the
              owned context. Specialization values never enter the residual. *)
           let fragment_result =
-            F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
+            F.with_decoded_context ~purpose:F.Guard_spending ~scope
               ~context_var:"ctx" ~decoder_use_site:context_decode_site
               ~stable_projection_site:(Some context_decode_site)
               ~reject:"vesting claim failed"
@@ -370,15 +370,15 @@ let build_fragment plan extracted =
                   ~constr_arity:3 ~site:datum_scope_site
                   ~reject:"vesting claim failed"
                   ~body:(fun datum ->
-                    F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:0
+                    F.with_datum_field_in_decoded ~datum ~index:0
                       ~element:F.Datum_bytes ~site:datum_beneficiary_site
                       ~reject:"vesting claim failed"
                       ~body:(fun beneficiary_var ->
-                        F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:1
+                        F.with_datum_field_in_decoded ~datum ~index:1
                           ~element:F.Datum_int ~site:datum_amount_site
                           ~reject:"vesting claim failed"
                           ~body:(fun minimum_var ->
-                            F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:2
+                            F.with_datum_field_in_decoded ~datum ~index:2
                               ~element:F.Datum_int ~site:datum_deadline_site
                               ~reject:"vesting claim failed"
                               ~body:(fun deadline_var ->

@@ -196,7 +196,7 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
     let* valid =
       match deadline_var with
       | Some var ->
-          F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var:"ctx"
+          F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
             ~deadline_var:var
             ~site:
               (site
@@ -225,7 +225,7 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
         let signer_kind =
           if signer_is_datum then "signer-bound" else "signer-redeemer"
         in
-        Enrolled_sc_fragment.signer_present_bound ~d2_checks:false
+        Enrolled_sc_fragment.signer_present_bound
           ~bounds:Enrolled_sc_fragment.bounds
           ~overflow_site:
             (site (site_name ~category:"fxd" "signer-overflow") ~line:4)
@@ -365,7 +365,7 @@ let build_fragment ~(purpose : Cabol_kernel.Script_context.purpose)
   let* fragment =
     match declared_shape with
     | Some shape ->
-        F.guard_spending_datum_constr ~d2_checks:false ~scope ~context_var:"ctx"
+        F.guard_spending_datum_constr ~scope ~context_var:"ctx"
           ~constr_tag:shape.constr_tag ~constr_arity:shape.field_count
           ~site:
             (site

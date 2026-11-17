@@ -169,12 +169,12 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
     | Some var -> (
         match bounds with
         | None ->
-            F.signer_present_bound_in_context ~d2_checks:false ~context ~pkh_var:var
+            F.signer_present_bound_in_context ~context ~pkh_var:var
               ~site:resolved.signer
               ~reject:"pascard: datum beneficiary did not sign" ~success:valid
               ()
         | Some bounds ->
-            Enrolled_sc_fragment.signer_present_bound_in_context ~d2_checks:false ~bounds
+            Enrolled_sc_fragment.signer_present_bound_in_context ~bounds
               ~context ~pkh_var:var ~overflow_site:resolved.signer
               ~overflow_reject:"pascard: too many signatories"
               ~site:resolved.signer
@@ -227,7 +227,7 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
     match rest with
     | [] -> leaf ~ben_var ~ddl_var
     | (name, index, element) :: remaining ->
-        F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index ~element
+        F.with_datum_field_in_decoded ~datum ~index ~element
           ~site:(field_site name)
           ~reject:("pascard: datum field " ^ name ^ " unreadable")
           ~body:(fun binder ->
@@ -247,13 +247,13 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
          instead of deciding by its projections -- while a program
          reading a subset of the datum still accepts the full ledger
          datum. *)
-      (F.with_spending_datum_checked ~d2_checks:false ~scope ~context_var:"ctx"
+      (F.with_spending_datum_checked ~scope ~context_var:"ctx"
          ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
          ~reject:envelope_reject
          ~body:(fun datum ->
            project_fields datum specs ~ben_var:None ~ddl_var:None
              ~leaf:(fun ~ben_var ~ddl_var ->
-               F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
+               F.with_decoded_context ~purpose:F.Guard_spending ~scope
                  ~context_var:"ctx" ~decoder_use_site:envelope_site
                  ~stable_projection_site:None
                  ~reject:"pascard: script context unreadable"

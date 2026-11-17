@@ -96,7 +96,7 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
      noninterference). The backend builds the envelope and the inner context
      together and hands the arms the envelope's own datum handle already
      adopted for that context; no second envelope walk runs on any path. *)
-  F.with_spending_datum_checked_in_context ~d2_checks:false ~scope
+  F.with_spending_datum_checked_in_context ~scope
     ~context_var:plan.context_name ~constr_tag:0
     ~constr_arity:plan.datum_arity
     ~envelope_site:(s "fc05.datum.constr" spans.projection)
@@ -107,22 +107,22 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
     ~context_reject:"pascard-family-fc05: unknown vault action"
     ~body:(fun datum context ->
       let* claim_branch =
-        F.with_datum_field_in_decoded ~d2_checks:false ~datum
+        F.with_datum_field_in_decoded ~datum
           ~index:plan.claim_signer_index ~element:F.Datum_bytes
           ~site:(s "fc05.claim.signer.datum" spans.claim_signer)
           ~reject:"pascard-family-fc05: claim signer unreadable"
           ~body:(fun claim_signer ->
-            F.with_datum_field_in_decoded ~d2_checks:false ~datum
+            F.with_datum_field_in_decoded ~datum
               ~index:plan.claim_deadline_index ~element:F.Datum_int
               ~site:(s "fc05.claim.deadline.datum" spans.claim_second)
               ~reject:"pascard-family-fc05: deadline unreadable"
               ~body:(fun deadline ->
-                F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                F.with_datum_field_in_decoded ~datum
                   ~index:plan.claim_paid_index ~element:F.Datum_bytes
                   ~site:(s "fc05.claim.paid.datum" paid_span)
                   ~reject:"pascard-family-fc05: paid beneficiary unreadable"
                   ~body:(fun paid_beneficiary ->
-                    F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                    F.with_datum_field_in_decoded ~datum
                       ~index:plan.claim_minimum_index ~element:F.Datum_int
                       ~site:(s "fc05.claim.minimum.datum" paid_span)
                       ~reject:"pascard-family-fc05: minimum unreadable"
@@ -157,7 +157,7 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
                                early"
                             ~success:claim_paid
                         in
-                        E.signer_present_bound_in_context ~d2_checks:false ~bounds:E.bounds
+                        E.signer_present_bound_in_context ~bounds:E.bounds
                           ~context ~pkh_var:claim_signer
                           ~overflow_site:
                             (s "fc05.claim.signer.overflow" spans.claim_signer)
@@ -168,12 +168,12 @@ let build_fc05_fragment ~scope (plan : fc05_family_plan) :
                           ~success:claim_valid ()))))
       in
       let* cancel_branch =
-        F.with_datum_field_in_decoded ~d2_checks:false ~datum
+        F.with_datum_field_in_decoded ~datum
           ~index:plan.cancel_signer_index ~element:F.Datum_bytes
           ~site:(s "fc05.cancel.signer.datum" spans.other_signer)
           ~reject:"pascard-family-fc05: cancel signer unreadable"
           ~body:(fun cancel_signer ->
-            E.signer_present_bound_in_context ~d2_checks:false ~bounds:E.bounds ~context
+            E.signer_present_bound_in_context ~bounds:E.bounds ~context
               ~pkh_var:cancel_signer
               ~overflow_site:
                 (s "fc05.cancel.signer.overflow" spans.other_signer)
@@ -238,7 +238,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
      noninterference). The backend builds the envelope and the inner context
      together and hands the arms the envelope's own datum handle already
      adopted for that context; no second envelope walk runs on any path. *)
-  F.with_spending_datum_checked_in_context ~d2_checks:false ~scope
+  F.with_spending_datum_checked_in_context ~scope
     ~context_var:plan.context_name ~constr_tag:0
     ~constr_arity:plan.datum_arity
     ~envelope_site:(s "fc06.datum.constr" spans.projection)
@@ -249,12 +249,12 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
     ~context_reject:"pascard-family-fc06: unknown htlc action"
     ~body:(fun datum context ->
       let* claim_fields =
-            F.with_datum_field_in_decoded ~d2_checks:false ~datum
+            F.with_datum_field_in_decoded ~datum
               ~index:plan.claim_buyer_index ~element:F.Datum_bytes
               ~site:(s "fc06.claim.signer.datum" spans.claim_signer)
               ~reject:"pascard-family-fc06: claim signer unreadable"
               ~body:(fun claim_signer ->
-                F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                F.with_datum_field_in_decoded ~datum
                   ~index:plan.claim_hashlock_index ~element:F.Datum_bytes
                   ~site:(s "fc06.claim.hashlock.datum" spans.claim_second)
                   ~reject:"pascard-family-fc06: hashlock unreadable"
@@ -272,7 +272,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                             ~reject:"pascard-family-fc06: hashlock mismatch"
                             ~success:claim_done
                         in
-                        E.signer_present_bound_in_context ~d2_checks:false ~bounds:E.bounds
+                        E.signer_present_bound_in_context ~bounds:E.bounds
                           ~context ~pkh_var:claim_signer
                           ~overflow_site:
                             (s "fc06.claim.signer.overflow" spans.claim_signer)
@@ -291,12 +291,12 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
             }
           in
           let* refund_branch =
-            F.with_datum_field_in_decoded ~d2_checks:false ~datum
+            F.with_datum_field_in_decoded ~datum
               ~index:plan.refund_seller_index ~element:F.Datum_bytes
               ~site:(s "fc06.refund.signer.datum" spans.other_signer)
               ~reject:"pascard-family-fc06: refund signer unreadable"
               ~body:(fun refund_signer ->
-                F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                F.with_datum_field_in_decoded ~datum
                   ~index:plan.refund_deadline_index ~element:F.Datum_int
                   ~site:(s "fc06.refund.deadline.datum" refund_validity_span)
                   ~reject:"pascard-family-fc06: deadline unreadable"
@@ -309,7 +309,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                           "pascard-family-fc06: refund validity not strictly                            after deadline"
                         ~success:refund_done
                     in
-                    E.signer_present_bound_in_context ~d2_checks:false ~bounds:E.bounds ~context
+                    E.signer_present_bound_in_context ~bounds:E.bounds ~context
                       ~pkh_var:refund_signer
                       ~overflow_site:
                         (s "fc06.refund.signer.overflow" spans.other_signer)

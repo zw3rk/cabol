@@ -235,7 +235,7 @@ let compile_cardano_program_public_with ?requested_optimization ~filename ~sourc
           in
           let* fragment =
             tag line
-              (Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending
+              (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
                  ~scope ~context_var:"ctx"
                  ~decoder_use_site:(site "fc00-script-context" line)
                  ~stable_projection_site:None
@@ -276,7 +276,7 @@ let compile_cardano_program_public_with ?requested_optimization ~filename ~sourc
           in
           let* signed =
             tag signer_line
-              (Enrolled.signer_present ~d2_checks:false
+              (Enrolled.signer_present
                  ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                  ~pkh:(Bytes.of_string signer_bytes)
                  ~overflow_site:(site "fc02-signer" signer_line)
@@ -314,14 +314,14 @@ let compile_cardano_program_public_with ?requested_optimization ~filename ~sourc
           in
           let* minted =
             tag mint_line
-              (Enrolled.minting_exactly_one_token ~d2_checks:false
+              (Enrolled.minting_exactly_one_token
                  ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                  ~site:(site "fc04-mint-one" mint_line)
                  ~reject:"FC04 must mint exactly one token" ~success)
           in
           let* fragment =
             tag authority_line
-              (Enrolled.minting_authority_input_spent ~d2_checks:false
+              (Enrolled.minting_authority_input_spent
                  ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                  ~tx_id:(Bytes.of_string tx_id) ~index
                  ~site:(site "fc04-authority" authority_line)

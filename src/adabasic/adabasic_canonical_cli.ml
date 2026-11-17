@@ -768,7 +768,7 @@ let compile_parameterized_structural ?requested_optimization
       Fragment.with_projected_context ~purpose ~scope ~context_var
         ~decoder_use_site ~stable_projection_site ~reject ~body
     else
-      Fragment.with_decoded_context ~purpose ~scope ~context_var
+      Fragment.with_decoded_context_d2 ~purpose ~scope ~context_var
         ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   let result =
@@ -791,7 +791,7 @@ let compile_parameterized_structural ?requested_optimization
                ~stable_projection_site:None
                ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
                ~body:(fun context ->
-                 Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                 Enrolled.signer_present_bound_in_context_d2 ~bounds:Enrolled.bounds
                    ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
@@ -839,7 +839,7 @@ let compile_parameterized_structural ?requested_optimization
                ~reject:"AdaBasic parameterized Refund: script purpose mismatch"
                ~body:(fun context ->
                  let* signed =
-                   Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                   Enrolled.signer_present_bound_in_context_d2 ~bounds:Enrolled.bounds
                      ~d2_checks
                      ~overflow_site:
                        (fragment_site "signer-overflow" signer_span)
@@ -925,7 +925,7 @@ let compile_parameterized_structural ?requested_optimization
                        "AdaBasic parameterized Claim validity REQUIRE failed"
                      ~success:paid
                  in
-                 Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                 Enrolled.signer_present_bound_in_context_d2 ~bounds:Enrolled.bounds
                    ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
@@ -1236,7 +1236,7 @@ let compile_structural_validator ?requested_optimization
       Fragment.with_projected_context ~purpose ~scope ~context_var
         ~decoder_use_site ~stable_projection_site ~reject ~body
     else
-      Fragment.with_decoded_context ~purpose ~scope ~context_var
+      Fragment.with_decoded_context_d2 ~purpose ~scope ~context_var
         ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   match validator.purpose with
@@ -1329,7 +1329,7 @@ let compile_structural_validator ?requested_optimization
                            ~stable_projection_site:None
                            ~reject:"AdaBasic shared signer: script purpose mismatch"
                            ~body:(fun context ->
-                             Fragment.signer_present_in_context ~d2_checks
+                             Fragment.signer_present_in_context_d2 ~d2_checks
                                ~max_signatories
                                ~overflow_site:
                                  (fragment_site "signer-overflow" require.span)
@@ -1394,7 +1394,7 @@ let compile_structural_validator ?requested_optimization
                                "AdaBasic shared signer: script purpose \
                                 mismatch"
                              ~body:(fun context ->
-                               Fragment.signer_present_in_context ~context
+                               Fragment.signer_present_in_context_d2 ~context
                                  ~d2_checks ~pkh
                                  ~site:
                                    (fragment_site "signer" require.span)
@@ -1404,7 +1404,7 @@ let compile_structural_validator ?requested_optimization
                       else
                         let* legs =
                           fragment_result_string require.span
-                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks ~pkh
+                            (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks ~pkh
                                ~overflow_site:(fragment_site "signer-overflow" require.span)
                                ~overflow_reject:"AdaBasic signatory overflow"
                                ~site:(fragment_site "signer" require.span)
@@ -1474,7 +1474,7 @@ let compile_structural_validator ?requested_optimization
                                  ~success))
                       else
                         fragment_result_string require.span
-                          (Fragment.validity_starts_at_or_after ~scope
+                          (Fragment.validity_starts_at_or_after_d2 ~scope
                              ~context_var:"ctx" ~d2_checks ~deadline:(Z.to_int bound)
                              ~site:(fragment_site "validity" require.span)
                              ~reject:"AdaBasic shared valid-from REQUIRE failed"

@@ -1103,7 +1103,7 @@ let compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residu
     | None -> inner
     | Some (line, _) ->
         get
-          (Enrolled.minting_exactly_one_token ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+          (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
               ~site:(site "fc04-mint-one" line)
              ~reject:"karda: policy must mint exactly one token"
              ~success:inner)
@@ -1114,7 +1114,7 @@ let compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residu
     | Some (line, _, tx_id, index) ->
         let tx_id = decode_vector_txid ~line tx_id in
         get
-          (Enrolled.minting_authority_input_spent ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+          (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
              ~tx_id:(Bytes.of_string tx_id) ~index
              ~site:(site "fc04-authority" line)
              ~reject:"karda: authority reference must be spent exactly once"
@@ -1159,7 +1159,7 @@ let compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~resid
     | None -> inner
     | Some deadline ->
         get
-          (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx"
+          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
              ~deadline ~site:(site "fc02-validity" 1)
              ~reject:"karda: validity lower bound is before the deadline"
              ~success:inner)
@@ -1168,7 +1168,7 @@ let compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~resid
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Enrolled.signer_present ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                ~overflow_site:(site (Printf.sprintf "fc02-signer-overflow-%d" index) (index + 1))
                ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
@@ -1265,7 +1265,7 @@ let compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~outpu
     List.fold_left
       (fun (acc, signer_index) pkh ->
         ( get
-            (Enrolled.signer_present ~d2_checks:false ~bounds:Enrolled.bounds ~scope
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
                ~context_var:"ctx"
                ~overflow_site:
                  (site
@@ -1292,7 +1292,7 @@ let compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~outpu
          ~body:(fun deadline_var ->
            let after_validity =
              get
-               (Fragment.validity_starts_at_or_after_bound ~d2_checks:false ~scope
+               (Fragment.validity_starts_at_or_after_bound ~scope
                   ~context_var:"ctx" ~deadline_var
                   ~site:(site ("datum-validity-" ^ validity_name) 1)
                   ~reject:
@@ -1342,7 +1342,7 @@ let compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file 
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Enrolled.signer_present ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                ~overflow_site:(site (Printf.sprintf "fc01-signer-overflow-%d" index) (index + 1))
                ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
@@ -1451,7 +1451,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Enrolled.signer_present_in_context ~d2_checks:false ~bounds:Enrolled.bounds ~context
+            (Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context
                ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
                ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
@@ -1474,7 +1474,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
            56-hex payment credentials decode like SIGNER; teaching labels stay. *)
         let addr = decode_paid_address addr in
         get
-          (Enrolled.bounded_value_paid_to_at_least ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+          (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
              ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
 
              ~loop_site:(site "family-sc-paid-loop" 1)
@@ -1493,7 +1493,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
     | None -> inner
     | Some deadline ->
         get
-          (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx"
+          (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
              ~deadline ~site:(site "family-sc-validity" 1)
              ~reject:"karda: validity lower bound is before the deadline"
              ~success:inner)
@@ -1502,7 +1502,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
     List.fold_left
       (fun (acc, index) pkh ->
         ( get
-            (Enrolled.signer_present ~d2_checks:false ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
                ~overflow_site:(site (Printf.sprintf "family-sc-signer-overflow-%d" index) (index + 1))
                ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
                ~pkh:(Bytes.of_string pkh)
@@ -1517,7 +1517,7 @@ let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~resi
       with_signers_direct (with_valid_direct (with_paid_direct success))
     else
       get
-        (Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
+        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
            ~context_var:"ctx" ~decoder_use_site:projection_site
            ~stable_projection_site:(Some projection_site) ~reject:shared_reject
            ~body:(fun context ->
@@ -1560,14 +1560,14 @@ let compile_threshold_with_validity_impl ?requested_optimization ~path ~output_f
   in
   let with_valid =
     get
-      (Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx" ~deadline
+      (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
          ~site:(site "family-threshold-validity" 1)
          ~reject:"karda: validity lower bound is before the deadline"
          ~success)
   in
   let fragment =
     get
-      (Enrolled.bounded_authorized_signer_count_at_least ~d2_checks:false ~bounds:Enrolled.bounds
+      (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
          ~scope ~context_var:"ctx"
          ~authorized:(List.map Bytes.of_string signers) ~threshold
          ~loop_site:(site "family-threshold-loop" 1)
@@ -1632,7 +1632,7 @@ let compile_family_always_accept_impl ?requested_optimization
     match purpose with
     | Cabol_kernel.Script_context.Spending ->
         get
-          (Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
+          (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
              ~context_var:"ctx"
              ~decoder_use_site:(site "fc00-purpose" purpose_span)
              ~stable_projection_site:None
@@ -1803,7 +1803,7 @@ let compile_family_datum_bound_impl ?requested_optimization
     match remaining with
     | [] -> cont (List.rev binders_rev)
     | (index, element, name) :: rest ->
-        Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index ~element
+        Fragment.with_datum_field_in_decoded ~datum ~index ~element
           ~site:(site ("datum-" ^ name) 1)
           ~reject:(Printf.sprintf "karda: datum %s unreadable" name)
           ~body:(fun var ->
@@ -1852,7 +1852,7 @@ let compile_family_datum_bound_impl ?requested_optimization
          ~body:(fun datum ->
            project_fields datum needed [] (fun binders ->
              let lookup name = List.assoc name binders in
-             Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending
+             Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
                ~scope ~context_var:"ctx" ~decoder_use_site:context_site
                ~stable_projection_site:None ~reject:context_reject
                ~body:(fun context -> legs_in_context context lookup))))
@@ -1870,17 +1870,17 @@ let compile_family_datum_bound_impl ?requested_optimization
              ~arity:1 ~site:(site "datum-field-envelope" 1)
              ~reject:"karda: datum field unreadable"
              ~body:(fun datum ->
-               Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:0
+               Fragment.with_datum_field_in_decoded ~datum ~index:0
                  ~element:Fragment.Datum_bytes ~site:(site "datum-field" 1)
                  ~reject:"karda: datum field unreadable"
                  ~body:(fun pkh ->
-                   Fragment.with_decoded_context ~d2_checks:false
+                   Fragment.with_decoded_context
                      ~purpose:Fragment.Guard_spending ~scope
                      ~context_var:"ctx" ~decoder_use_site:context_site
                      ~stable_projection_site:None
                      ~reject:"karda: the datum field did not sign"
                      ~body:(fun context ->
-                       Enrolled.signer_present_bound_in_context ~d2_checks:false
+                       Enrolled.signer_present_bound_in_context
                          ~bounds:Enrolled.bounds
                          ~overflow_site:
                            (site "datum-vesting-signers-overflow" 1)
@@ -2057,7 +2057,7 @@ let compile_family_fc05_dispatch ?requested_optimization ?(residual_mode = Backe
   in
   let fragment =
     get
-      (Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
+      (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
          ~context_var:"ctx" ~decoder_use_site:redeemer_projection_site
          ~stable_projection_site:(Some redeemer_projection_site) ~reject:message
          ~body:(fun context ->

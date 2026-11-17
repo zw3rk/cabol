@@ -338,22 +338,22 @@ let wrap_leg ?bounds ~scope ~context_var (item : located_leg) (success : F.fragm
   match item.leg with
   | Signer pkh ->
       (match bounds with
-      | None -> F.signer_present ~d2_checks:false
+      | None -> F.signer_present
       | Some bounds ->
-          E.signer_present ~d2_checks:false ~bounds
+          E.signer_present ~bounds
             ~overflow_site:(site_of ~name:"teaching.signer.overflow" span)
             ~overflow_reject:"pascard-teaching: too many signatories")
         ~scope ~context_var ~pkh:(Bytes.of_string pkh)
         ~site:(site_of ~name:"teaching.signer" span)
         ~reject:"pascard-teaching: required signer missing" ~success
   | Validity deadline ->
-      F.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var ~deadline
+      F.validity_starts_at_or_after ~scope ~context_var ~deadline
         ~site:(site_of ~name:"teaching.validity" span)
         ~reject:"pascard-teaching: validity lower bound not met" ~success
   | Paid (addr, need) ->
       (match bounds with
-      | None -> F.bounded_value_paid_to_at_least ~d2_checks:false ?max_outputs:None
-      | Some bounds -> E.bounded_value_paid_to_at_least ~d2_checks:false ~bounds)
+      | None -> F.bounded_value_paid_to_at_least ?max_outputs:None
+      | Some bounds -> E.bounded_value_paid_to_at_least ~bounds)
         ~scope ~context_var
         ~beneficiary_credential:(Bytes.of_string addr) ~minimum:need
         ~loop_site:(site_of ~name:"teaching.paid.loop" span)
@@ -378,16 +378,16 @@ let wrap_leg ?bounds ~scope ~context_var (item : located_leg) (success : F.fragm
             ~reject:"pascard-teaching: redeemer sha256 mismatch" ~success)
   | Authority (tx_id, index) ->
       (match bounds with
-      | None -> F.minting_authority_input_spent ~d2_checks:false ?max_inputs:None
-      | Some bounds -> E.minting_authority_input_spent ~d2_checks:false ~bounds)
+      | None -> F.minting_authority_input_spent ?max_inputs:None
+      | Some bounds -> E.minting_authority_input_spent ~bounds)
         ~scope ~context_var
         ~tx_id:(Bytes.of_string tx_id) ~index
         ~site:(site_of ~name:"teaching.authority" span)
         ~reject:"pascard-teaching: authority reference not spent" ~success
   | Mint_one ->
       (match bounds with
-      | None -> F.minting_exactly_one_token ~d2_checks:false ?max_policies:None
-      | Some bounds -> E.minting_exactly_one_token ~d2_checks:false ~bounds)
+      | None -> F.minting_exactly_one_token ?max_policies:None
+      | Some bounds -> E.minting_exactly_one_token ~bounds)
         ~scope ~context_var
         ~site:(site_of ~name:"teaching.mint_one" span)
         ~reject:"pascard-teaching: must mint exactly one token" ~success
@@ -495,7 +495,7 @@ let build_fragment_legs ?bounds ~(purpose : Cabol_kernel.Script_context.purpose)
                validates the outer Context and TxInfo shapes, then records
                the ScriptInfo Spending gate which [F.term] emits once. *)
             match
-              F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
+              F.with_decoded_context ~purpose:F.Guard_spending ~scope
                 ~context_var:"ctx"
                 ~decoder_use_site:
                   { F.stable_name = "teaching.context";

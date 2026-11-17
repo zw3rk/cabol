@@ -338,7 +338,7 @@ let lower ?(d2_checks = false) plan =
       let* parameter = parameter in
       let* _, _ = cancel_shape plan.selected parameter in
       let* fragment = fragment_result signer_span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
            ~overflow_site:(fragment_site "signer-overflow" signer_span)
            ~overflow_reject:
              "AdaBasic Cancel signatory list exceeds approved MAX 8"
@@ -350,7 +350,7 @@ let lower ?(d2_checks = false) plan =
       let* deadline = checked_int sites.validity "Deadline" policy.deadline in
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
       let* fragment = fragment_result sites.signer
-        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
+        (Fragment.with_decoded_context_d2 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
            ~decoder_use_site:(fragment_site "signer" sites.signer)
            ~stable_projection_site:None
            ~reject:"AdaBasic Claim signer REQUIRE failed"
@@ -372,7 +372,7 @@ let lower ?(d2_checks = false) plan =
                Fragment.validity_starts_at_or_after_in_context ~context
                  ~deadline ~site:(fragment_site "validity" sites.validity)
                  ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid in
-             Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~d2_checks
+             Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~d2_checks
                ~overflow_site:(fragment_site "signer-overflow" sites.signer)
                ~overflow_reject:
                  "AdaBasic Claim signatory list exceeds approved MAX 8"

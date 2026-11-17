@@ -23,58 +23,105 @@ let purpose_shapes =
     Cabol_common.Ledger_v3.script_info
 
 (* Pass each optional maximum as [None]. [None] is the unbounded
-   walk: the list is read until it is null. [?d2_checks] sits before the
-   mandatory [~success], so omitting it erases to the default [false] and
-   the enrolled type stays a finished [result]. *)
-let[@warning "-16"] signer_present ~bounds:_ ~overflow_site:_ ~overflow_reject:_ ~scope ~context_var ~pkh ~site ~reject ?(d2_checks = false) ~success =
-  F.signer_present ~scope ~context_var ~pkh ~site ~reject ~d2_checks ~success
+   walk: the list is read until it is null. The [_d2] entry points take an
+   explicit mandatory [~d2_checks] (pass
+   [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]);
+   the base entry points fix [d2_checks] to [false]. *)
+let signer_present_d2 ~bounds:_ ~overflow_site:_ ~overflow_reject:_ ~scope ~context_var ~pkh ~site ~reject ~d2_checks ~success =
+  F.signer_present_d2 ~scope ~context_var ~pkh ~site ~reject ~d2_checks ~success
 
-let[@warning "-16"] signer_present_bound ~bounds:_ ~overflow_site:_ ~overflow_reject:_
-    ~scope ~context_var ~pkh_var ~site ~reject ?(d2_checks = false) ~success =
-  F.signer_present_bound ~scope ~context_var ~pkh_var ~site ~reject ~d2_checks
+let signer_present ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
+  F.signer_present
+
+let signer_present_bound_d2 ~bounds:_ ~overflow_site:_ ~overflow_reject:_
+    ~scope ~context_var ~pkh_var ~site ~reject ~d2_checks ~success =
+  F.signer_present_bound_d2 ~scope ~context_var ~pkh_var ~site ~reject ~d2_checks
     ~success
 
-let signer_present_in_context ~bounds:_ ?overflow_site ?overflow_reject ~context
-    ~pkh ~site ~reject ?(d2_checks = false) ~success () =
-  F.signer_present_in_context ?overflow_site ?overflow_reject ~context ~pkh
+let signer_present_bound ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
+  F.signer_present_bound
+
+let signer_present_in_context_d2 ~bounds:_ ?overflow_site ?overflow_reject ~context
+    ~pkh ~site ~reject ~d2_checks ~success () =
+  F.signer_present_in_context_d2 ?overflow_site ?overflow_reject ~context ~pkh
     ~site ~reject ~d2_checks ~success ()
 
-let signer_present_bound_in_context ~bounds:_ ?overflow_site ?overflow_reject
-    ~context ~pkh_var ~site ~reject ?(d2_checks = false) ~success () =
-  F.signer_present_bound_in_context ?overflow_site ?overflow_reject ~context
+let signer_present_in_context ~bounds:_ ?overflow_site ?overflow_reject ~context
+    ~pkh ~site ~reject ~success () =
+  F.signer_present_in_context ?overflow_site ?overflow_reject ~context ~pkh
+    ~site ~reject ~success ()
+
+let signer_present_bound_in_context_d2 ~bounds:_ ?overflow_site ?overflow_reject
+    ~context ~pkh_var ~site ~reject ~d2_checks ~success () =
+  F.signer_present_bound_in_context_d2 ?overflow_site ?overflow_reject ~context
     ~pkh_var ~site ~reject ~d2_checks ~success ()
 
-let[@warning "-16"] bounded_authorized_signer_count_at_least ~bounds:_ ~scope ~context_var
+let signer_present_bound_in_context ~bounds:_ ?overflow_site ?overflow_reject
+    ~context ~pkh_var ~site ~reject ~success () =
+  F.signer_present_bound_in_context ?overflow_site ?overflow_reject ~context
+    ~pkh_var ~site ~reject ~success ()
+
+let bounded_authorized_signer_count_at_least_d2 ~bounds:_ ~scope ~context_var
     ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
-    ~overflow_site ~reject ~overflow_reject ?(d2_checks = false) ~success =
+    ~overflow_site ~reject ~overflow_reject ~d2_checks ~success =
+  F.bounded_authorized_signer_count_at_least_d2 ~scope ~context_var ~authorized
+    ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~d2_checks ~success
+
+let bounded_authorized_signer_count_at_least ~bounds:_ ~scope ~context_var
+    ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
   F.bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
     ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
-    ~threshold_site ~overflow_site ~reject ~overflow_reject ~d2_checks ~success
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~bounds:_ ~context
+let bounded_authorized_signer_count_at_least_in_context_d2 ~bounds:_ ~context
     ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
-    ~overflow_site ~reject ~overflow_reject ?(d2_checks = false) ~success =
-  F.bounded_authorized_signer_count_at_least_in_context ~context ~authorized
+    ~overflow_site ~reject ~overflow_reject ~d2_checks ~success =
+  F.bounded_authorized_signer_count_at_least_in_context_d2 ~context ~authorized
     ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
     ~threshold_site ~overflow_site ~reject ~overflow_reject ~d2_checks ~success
 
-let[@warning "-16"] bounded_value_paid_to_at_least ~bounds:_ ~scope ~context_var
+let bounded_authorized_signer_count_at_least_in_context ~bounds:_ ~context
+    ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_authorized_signer_count_at_least_in_context ~context ~authorized
+    ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
+
+let bounded_value_paid_to_at_least_d2 ~bounds:_ ~scope ~context_var
     ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
-    ?(d2_checks = false) ~success =
-  F.bounded_value_paid_to_at_least ~scope ~context_var ~beneficiary_credential
+    ~d2_checks ~success =
+  F.bounded_value_paid_to_at_least_d2 ~scope ~context_var ~beneficiary_credential
     ~minimum ?max_outputs:None ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
     ~d2_checks ~success
 
-let[@warning "-16"] bounded_value_paid_to_at_least_bound ~bounds:_ ~scope ~context_var
+let bounded_value_paid_to_at_least ~bounds:_ ~scope ~context_var
+    ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least ~scope ~context_var ~beneficiary_credential
+    ~minimum ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~success
+
+let bounded_value_paid_to_at_least_bound_d2 ~bounds:_ ~scope ~context_var
     ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
-    ?(d2_checks = false) ~success =
-  F.bounded_value_paid_to_at_least_bound ~scope ~context_var ~beneficiary_var
+    ~d2_checks ~success =
+  F.bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var ~beneficiary_var
     ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
     ~d2_checks ~success
+
+let bounded_value_paid_to_at_least_bound ~bounds:_ ~scope ~context_var
+    ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least_bound ~scope ~context_var ~beneficiary_var
+    ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~success
 
 let bounded_value_paid_to_at_least_in_context ~bounds:_ ~context
     ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
@@ -90,12 +137,22 @@ let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ ~context
     ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let[@warning "-16"] minting_authority_input_spent ~bounds:_ ~scope ~context_var ~tx_id ~index
-    ~site ~reject ?(d2_checks = false) ~success =
-  F.minting_authority_input_spent ~scope ~context_var ~tx_id ~index
+let minting_authority_input_spent_d2 ~bounds:_ ~scope ~context_var ~tx_id ~index
+    ~site ~reject ~d2_checks ~success =
+  F.minting_authority_input_spent_d2 ~scope ~context_var ~tx_id ~index
     ?max_inputs:None ~site ~reject ~d2_checks ~success
 
-let[@warning "-16"] minting_exactly_one_token ~bounds:_ ~scope ~context_var ~site ~reject
-    ?(d2_checks = false) ~success =
-  F.minting_exactly_one_token ~scope ~context_var ?max_policies:None ~site
+let minting_authority_input_spent ~bounds:_ ~scope ~context_var ~tx_id ~index
+    ~site ~reject ~success =
+  F.minting_authority_input_spent ~scope ~context_var ~tx_id ~index
+    ?max_inputs:None ~site ~reject ~success
+
+let minting_exactly_one_token_d2 ~bounds:_ ~scope ~context_var ~site ~reject
+    ~d2_checks ~success =
+  F.minting_exactly_one_token_d2 ~scope ~context_var ?max_policies:None ~site
     ~reject ~d2_checks ~success
+
+let minting_exactly_one_token ~bounds:_ ~scope ~context_var ~site ~reject
+    ~success =
+  F.minting_exactly_one_token ~scope ~context_var ?max_policies:None ~site
+    ~reject ~success

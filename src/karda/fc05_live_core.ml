@@ -459,10 +459,10 @@ let present_signer value ~context ~signer_maximum_host ~pkh_var
     ~membership_site ~overflow_site ~success =
   match signer_maximum_host with
   | None ->
-      F.signer_present_bound_in_context ~d2_checks:false ~context ~pkh_var
+      F.signer_present_bound_in_context ~context ~pkh_var
         ~site:membership_site ~reject:(require_message value) ~success ()
   | Some max_signatories ->
-      F.signer_present_bound_in_context ~d2_checks:false ~max_signatories
+      F.signer_present_bound_in_context ~max_signatories
         ~overflow_site ~overflow_reject:signer_overflow_reject ~context
         ~pkh_var ~site:membership_site ~reject:(require_message value)
         ~success ()
@@ -524,7 +524,7 @@ let build_fragment value =
                    dispatch. Claim projects 0/2/3; Cancel projects 1.
                    Specialization values never enter the residual. *)
                 let fragment_result =
-                  F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
+                  F.with_decoded_context ~purpose:F.Guard_spending ~scope
                     ~context_var:"ctx"
                     ~decoder_use_site:redeemer_projection
                     ~stable_projection_site:(Some redeemer_projection)
@@ -539,17 +539,17 @@ let build_fragment value =
                  | Error fragment_error -> Error fragment_error
                  | Ok claim_finish ->
                      (match
-                        F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:0
+                        F.with_datum_field_in_decoded ~datum ~index:0
                           ~element:F.Datum_bytes
                           ~site:datum_beneficiary_site
                           ~reject:(require_message value)
                           ~body:(fun beneficiary_var ->
-                            F.with_datum_field_in_decoded ~d2_checks:false ~datum ~index:2
+                            F.with_datum_field_in_decoded ~datum ~index:2
                               ~element:F.Datum_int
                               ~site:datum_amount_site
                               ~reject:(require_message value)
                               ~body:(fun minimum_var ->
-                                F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                                F.with_datum_field_in_decoded ~datum
                                   ~index:3 ~element:F.Datum_int
                                   ~site:datum_deadline_site
                                   ~reject:(require_message value)
@@ -626,7 +626,7 @@ let build_fragment value =
                            | Error fragment_error -> Error fragment_error
                            | Ok cancel_finish ->
                                (match
-                                  F.with_datum_field_in_decoded ~d2_checks:false ~datum
+                                  F.with_datum_field_in_decoded ~datum
                                     ~index:1 ~element:F.Datum_bytes
                                     ~site:datum_custodian_site
                                     ~reject:(require_message value)

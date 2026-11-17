@@ -307,7 +307,7 @@ let lower ?(d2_checks = false) plan =
   let* success = fragment_result plan.sites.accept
     (Fragment.unit_success ~scope ~site:(fragment_site "fc03-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.require
-    (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~d2_checks
+    (Enrolled.bounded_authorized_signer_count_at_least_d2 ~bounds:Enrolled.bounds ~d2_checks
        ~scope ~context_var:"ctx"
        ~authorized:[plan.policy.signer_a; plan.policy.signer_b; plan.policy.signer_c]
        ~threshold:2

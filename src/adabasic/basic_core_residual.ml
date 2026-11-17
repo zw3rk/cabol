@@ -359,7 +359,7 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
   match requirement with
   | Signer pkh ->
       fragment_result statement.span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
            ~overflow_site:require_site ~overflow_reject:"AdaBasic signatory overflow"
            ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
            ~success)
@@ -370,12 +370,12 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
            ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
   | Authority (tx_id, index) ->
       fragment_result statement.span
-        (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+        (Enrolled.minting_authority_input_spent_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~tx_id ~index ~site:require_site
            ~reject:"AdaBasic authority REQUIRE failed" ~d2_checks ~success)
   | Mints_exactly_one ->
       fragment_result statement.span
-        (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+        (Enrolled.minting_exactly_one_token_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~site:require_site
            ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~d2_checks ~success)
   | Sha2_256 digest ->
@@ -400,7 +400,7 @@ let lower_requirement_in_context ~context ?(d2_checks = false)
   in
   match requirement with
   | Signer pkh ->
-      Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context ~pkh
+      Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~context ~pkh
         ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
         ~success ()
   | Redeemer_message message ->
@@ -489,7 +489,7 @@ let lower_requirement_body_with ?requested_optimization
             requirement success)
         requirements (Ok success)
     in
-    Enrolled.bounded_authorized_signer_count_at_least_in_context
+    Enrolled.bounded_authorized_signer_count_at_least_in_context_d2
       ~bounds:Enrolled.bounds ~context ~authorized:[ pkh ] ~threshold:0
       ~loop_site:(site "signatory-bound-loop" validator.span)
       ~membership_site:(site "signatory-bound-membership" validator.span)
@@ -520,7 +520,7 @@ let lower_requirement_body_with ?requested_optimization
                ~reject:"AdaBasic signatory-bound guard failed"
                ~body:legs_of_context
            else
-             Fragment.with_decoded_context
+             Fragment.with_decoded_context_d2
                ~purpose:(guard_purpose validator.purpose)
                ~scope ~context_var:"ctx"
                ~decoder_use_site:(site "shared-context-decoder"
@@ -530,7 +530,7 @@ let lower_requirement_body_with ?requested_optimization
                ~body:legs_of_context)
     | Some pkh, Some Core.Spending ->
         fragment_result validator.span
-          (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
+          (Enrolled.bounded_authorized_signer_count_at_least_d2 ~bounds:Enrolled.bounds ~scope
              ~context_var:"ctx" ~authorized:[ pkh ] ~threshold:0
              ~loop_site:(site "signatory-bound-loop" validator.span)
              ~membership_site:(site "signatory-bound-membership" validator.span)
@@ -1201,7 +1201,7 @@ let lower_enrolled_leg ~scope ~prefix ~reject ?(d2_checks = false)
   match leg with
   | Signer pkh ->
       fragment_result statement.span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope
            ~context_var:"ctx" ~pkh
            ~overflow_site:
              (site (Printf.sprintf "%s-signer-overflow" prefix) statement.span)
@@ -1209,11 +1209,11 @@ let lower_enrolled_leg ~scope ~prefix ~reject ?(d2_checks = false)
            ~reject ~d2_checks ~success)
   | Validity deadline ->
       fragment_result statement.span
-        (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+        (Fragment.validity_starts_at_or_after_d2 ~scope ~context_var:"ctx" ~deadline
            ~site:require_site ~reject ~d2_checks ~success)
   | Paid (beneficiary_credential, minimum) ->
       fragment_result statement.span
-        (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope
+        (Enrolled.bounded_value_paid_to_at_least_d2 ~bounds:Enrolled.bounds ~scope
            ~context_var:"ctx" ~beneficiary_credential ~minimum
            ~loop_site:
              (site (Printf.sprintf "%s-paid-loop" prefix) statement.span)

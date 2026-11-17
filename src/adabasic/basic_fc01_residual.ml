@@ -345,7 +345,7 @@ let lower ?(d2_checks = false) plan =
     (Fragment.unit_success ~scope
        ~site:(fragment_site "fc01-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.decoder
-    (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
+    (Fragment.with_decoded_context_d2 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
        ~decoder_use_site:(fragment_site "fc01-decoder" plan.sites.decoder)
        ~stable_projection_site:None
        ~reject:"AdaBasic FC01 malformed ScriptContext"
@@ -354,7 +354,7 @@ let lower ?(d2_checks = false) plan =
            ~deadline:(Z.to_int plan.policy.deadline)
            ~site:(fragment_site "fc01-validity" plan.sites.validity)
            ~reject:"AdaBasic FC01 validity REQUIRE failed" ~success in
-         Fragment.signer_present_in_context ~d2_checks
+         Fragment.signer_present_in_context_d2 ~d2_checks
            ~max_signatories:plan.max_signatories ~context
            ~pkh:plan.policy.beneficiary
            ~site:(fragment_site "fc01-signer" plan.sites.signer)

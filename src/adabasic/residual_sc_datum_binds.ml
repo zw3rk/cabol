@@ -43,7 +43,7 @@ let rec bind_all ?(d2_checks = false) datum inner = function
   | [] -> Ok inner
   | bind :: rest ->
       let* rest_frag = bind_all ~d2_checks datum inner rest in
-      Fragment.with_datum_field_in_decoded ~datum ~index:bind.db_index
+      Fragment.with_datum_field_in_decoded_d2 ~datum ~index:bind.db_index
         ~element:bind.db_element ~site:bind.db_site ~reject:bind.db_reject
         ~d2_checks
         ~body:(fun _ -> Ok rest_frag)

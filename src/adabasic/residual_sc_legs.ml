@@ -1171,7 +1171,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
       | None -> inner
       | Some (`Literal deadline) ->
           get
-            (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+            (Fragment.validity_starts_at_or_after_d2 ~scope ~context_var:"ctx"
                ~deadline
                ~site:(site "datum-validity-literal" 1)
                ~reject:"adabasic: validity lower bound is before the deadline"
@@ -1181,7 +1181,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
           match time_binder with
           | Some deadline_var ->
               get
-                (Fragment.validity_starts_at_or_after_bound ~scope
+                (Fragment.validity_starts_at_or_after_bound_d2 ~scope
                    ~context_var:"ctx" ~deadline_var
                    ~site:(site "datum-validity" line)
                    ~reject:
@@ -1198,7 +1198,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
           match leg with
           | Signer pkh ->
               ( get
-                  (Fragment.signer_present ~scope ~context_var:"ctx"
+                  (Fragment.signer_present_d2 ~scope ~context_var:"ctx"
                      ~pkh:(Bytes.of_string pkh)
                      ~site:
                        (site (Printf.sprintf "datum-signer-%d" index) 1)
@@ -1210,7 +1210,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
               match keyhash_binder with
               | Some pkh_var ->
                   ( get
-                      (Fragment.signer_present_bound ~scope
+                      (Fragment.signer_present_bound_d2 ~scope
                          ~context_var:"ctx" ~pkh_var
                          ~site:
                            (site
@@ -1323,7 +1323,7 @@ let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
     let* success =
       Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
     in
-    Fragment.bounded_authorized_signer_count_at_least ~scope
+    Fragment.bounded_authorized_signer_count_at_least_d2 ~scope
       ~context_var:"ctx"
       ~authorized:(List.map Bytes.of_string authorized)
       ~threshold ?max_signatories:None ~loop_site:(site "fc03-count-loop" 2)
