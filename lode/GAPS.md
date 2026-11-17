@@ -1,3 +1,36 @@
+## 2026-11-17 CardaLog FAM-1 r9b: R2-B2 fixed, :- param convention shipped (lane 91, r9b)
+
+- **R2-B2 FIXED (commits 071d573a0..4a5ac211d + test, r9 + r9b).**
+  User decisions (ADDENDUM 6(4), 2026-11-17): CLOG-E3013 stays and names
+  `:- param(p/n)`; `:- param` compiles on the locked route (deployment
+  values bound at apply time, leading-binder seam, hash-after-apply);
+  the 10 corpus files + 9 sweep units with deployment values migrated
+  from dummy `1 = 0` clauses (CU-125 arity-2 unported logic stays
+  explicit-empty); verdicts preserved (0 diffs). Two evaluator-defects
+  fixed: (a) text printer spelled Data constructors lowercase, which
+  pinned pluc rejects — every applied (`--params`) artifact text was
+  unloadable (uppercase now; maps stable, same length); (b) -O0/-O1 ran
+  no depth compression, so CU-214 (CPS depth 611) and the FC05 locked
+  dispatch (810756 B text) exceeded pluc's 1024-AST-level limit — the
+  backend now guards nesting depth after UPLC optimize (beta+deadbind,
+  then +constfold, then full O3 shaping, only when over the calibrated
+  limit; at-or-under returns physically unchanged). CU-214 audit
+  3612/6867 B and applied 3680/6937 B flat (default/-O1) load; FC05
+  fixture 2518/5084 B loads; O3 bytes identical pre/post fix.
+  `test/cardalog/test_pluc_roundtrip.ml` pins it: depth arithmetic, the
+  two repros (load + verdict agreement across levels), and the
+  family-wide sweep (269 tracked `.clog` at default and -O1, 240
+  artifacts, 0 load failures).
+- **CU-144/CU-203 -O1 rises explained (not removed).** Applied -O1:
+  CU-144 1758 B (BASE 1442), CU-203 1340 B (BASE 849). BASE's clauseless
+  relations lowered to `false` with the continuation dropped, pruning the
+  guarded legs; `:- param` performs the real deployment check (decode +
+  unify + surviving leg). Verdicts preserved.
+- **FC05 -O1 note for the r8 line above:** the locked rewrite lives as
+  `test/cardalog/fixtures/fc05_locked_dispatch.clog` (R2-B1); its -O1
+  now encodes via the depth guard. The equal-payout verdict gap still
+  needs lane 94's every-output fold.
+
 ## 2026-11-17 CardaLog FAM-1 r8: size state, N3 rows, E2001 main defect, R2 dispositions (lane 91, r8)
 
 - **Size state (merged main 50d59c95e; witness bytes; r8 fee_rerun + r2

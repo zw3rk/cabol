@@ -106,11 +106,20 @@ Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
 heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
 (`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
 declarations), `:- traversal_bound/2` bounded traversals, and fail-closed
-rejection. Plan and compile share one checked canonical plan (LD-D2):
-`cardalog plan FILE` shares compile ownership, so on a locked module it
-refuses with CLOG-LOCKED-ROUTE (the locked route is `check`, `compile`,
-`cost`, `map`); the rendered plan carries only artifact metadata (route,
-stamp, byte sizes, fingerprint) and never atoms.
+rejection. A called relation with no clauses is the located `CLOG-E3013`
+error, which names the sanctioned deployment-parameter form `:- param(p/n)`
+(CLG-28): declare each deployment value (deadline, threshold, price)
+as `:- param(name/1).` with its `:- argument/4` mode, and supply the value
+only from the deployment sidecar (`cardalog compile FILE --params
+deployment.json`, SUB-PARAM-1 — values never appear in source). Without a
+sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
+warning (not deployable); with one, the applied instance is the deployable
+artifact (hash-after-apply). Every artifact at default and `-O1` loads in
+the pinned evaluator. Plan and compile share one checked canonical plan
+(LD-D2): `cardalog plan FILE` shares compile ownership, so on a locked
+module it refuses with CLOG-LOCKED-ROUTE (the locked route is `check`,
+`compile`, `cost`, `map`); the rendered plan carries only artifact metadata
+(route, stamp, byte sizes, fingerprint) and never atoms.
 O3 compiles are slower than O1 (about 8x total compiler time on the example
 corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is

@@ -33,6 +33,15 @@ canonical plan (LD-D2): `cardalog plan FILE` shares compile ownership, so on
 a locked module it refuses with CLOG-LOCKED-ROUTE (the locked route is
 `check`, `compile`, `cost`, `map`); the rendered plan carries only artifact
 metadata and never atoms.
+
+Deployment parameters (`:- param(p/n)`, CLG-28): a called relation with no
+clauses is the located `CLOG-E3013` error, which names this sanctioned form.
+Declare each deployment value as `:- param(name/1).` with its `:- argument/4`
+mode and supply the value only from the deployment sidecar
+(`cardalog compile FILE --params deployment.json`, SUB-PARAM-1). Without a
+sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
+warning (not deployable); with one, the applied instance is the deployable
+artifact. Every artifact at default and `-O1` loads in the pinned evaluator.
 Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - `sha256_eq(Preimage, Hashlock)` — both sides bound `string` (bytes),

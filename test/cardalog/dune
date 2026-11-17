@@ -794,6 +794,15 @@
  (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 91 r9b (R2-B2): every tracked CardaLog source's artifact at
+; default and -O1 loads in the pinned evaluator — depth-guard unit
+; pins, the two repro programs, and the family-wide sweep.
+(test
+ (name test_pluc_roundtrip)
+ (modules test_pluc_roundtrip)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; EP-F1 M1: the standard library — embedded texts, schema parsing,
 ; resolution, and the shipped declarations.
 (test
