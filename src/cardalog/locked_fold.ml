@@ -1116,7 +1116,7 @@ and split_seen scope span l k =
 
 (* Merge two blob-ordered Data lists, denoting the merged list.
    [key_of] extracts the compared blob of one element. *)
-and merge_seen scope span key_of l1 l2 k =
+and merge_seen scope span key_of lt l1 l2 k =
   let merge = fresh scope "merge" in
   let (self, x, y) =
     (fresh scope "merge_self", fresh scope "merge_l", fresh scope "merge_r")
@@ -1136,7 +1136,7 @@ and merge_seen scope span key_of l1 l2 k =
                               [ Builder.var span y ] (fun t2 ->
                                 let* k1 = key_of h1 in
                                 let* k2 = key_of h2 in
-                                let* less = lt_blob scope span k1 k2 in
+                                let* less = lt k1 k2 in
                                 let sel =
                                   Builder.if_ span less h1 h2
                                 in
@@ -1172,7 +1172,7 @@ and merge_seen scope span key_of l1 l2 k =
    test reads a half the split denotes, never a tail of the
    parameter, so no head or tail binding can fail on any input that
    reaches the body. *)
-and sort_seen scope span key_of seen k =
+and sort_seen scope span key_of lt seen k =
   let sort = fresh scope "sort" in
   let (self, rest) = (fresh scope "sort_self", fresh scope "sort_rest") in
   (* The sorted result is consumed three times downstream (null test,
@@ -1186,7 +1186,7 @@ and sort_seen scope span key_of seen k =
           split_seen scope span (Builder.var span rest) (fun a b ->
               with_prim scope span C.PNullList [ b ] (fun b_null ->
                   let* merged_sorted =
-                    merge_seen scope span key_of
+                    merge_seen scope span key_of lt
                       (Builder.app span (C.TVar self) [ a ])
                       (Builder.app span (C.TVar self) [ b ])
                       (fun merged -> Ok merged)
@@ -1207,7 +1207,7 @@ and sort_seen scope span key_of seen k =
 (* Whether blobs are strictly increasing (an O(n) pre-scan with
    early exit). Sorted distinct walks skip sort and dedup entirely
    and count by length; anything else falls back to sort+dedup. *)
-and is_sorted_strict scope span blobs =
+and is_sorted_strict scope span lt blobs =
   let loop = fresh scope "is_sorted" in
   let (self, prev, rest) =
     (fresh scope "is_sorted_self", fresh scope "is_sorted_prev", fresh scope "is_sorted_rest")
@@ -1218,11 +1218,44 @@ and is_sorted_strict scope span blobs =
           with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
               with_prim scope span C.PTailList [ Builder.var span rest ]
                 (fun t ->
-                  let* less =
-                    lt_blob scope span (Builder.var span prev) h
-                  in
+                  let* less = lt (Builder.var span prev) h in
                   Ok
                     (Builder.if_ span less
+                       (Builder.app span (C.TVar self) [ h; t ])
+                       (Builder.bool span false))))
+        in
+        Ok (Builder.if_ span is_null (Builder.bool span true) nonempty))
+  in
+  let* first =
+    with_prim scope span C.PNullList [ blobs ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ blobs ] (fun h ->
+              with_prim scope span C.PTailList [ blobs ] (fun t ->
+                  Ok (Builder.app span (C.TVar loop) [ h; t ])))
+        in
+        Ok (Builder.if_ span is_null (Builder.bool span true) nonempty))
+  in
+  Ok
+    (Builder.let_ span loop
+       (fix_app span (lambda self (lambda prev (lambda rest body))))
+       first)
+
+and is_sorted_down scope span lt blobs =
+  let loop = fresh scope "is_sorted_down" in
+  let (self, prev, rest) =
+    ( fresh scope "is_sorted_down_self",
+      fresh scope "is_sorted_down_prev",
+      fresh scope "is_sorted_down_rest" )
+  in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun t ->
+                  let* greater = lt h (Builder.var span prev) in
+                  Ok
+                    (Builder.if_ span greater
                        (Builder.app span (C.TVar self) [ h; t ])
                        (Builder.bool span false))))
         in
@@ -1247,7 +1280,7 @@ and is_sorted_strict scope span blobs =
    only looks at the head: equal neighbours keep the count, a new
    blob bumps it. Head and tail bind for the nonempty branch only
    (the walk-loop shape). *)
-and dedup_count scope span sorted k =
+and dedup_count scope span eq sorted k =
   let loop = fresh scope "dedup_count" in
   let (self, prev, rest, acc) =
     ( fresh scope "dedup_count_self",
@@ -1261,7 +1294,7 @@ and dedup_count scope span sorted k =
           with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
               with_prim scope span C.PTailList [ Builder.var span rest ]
                 (fun t ->
-                  let* same = eq_blob scope span (Builder.var span prev) h in
+                  let* same = eq (Builder.var span prev) h in
                   let* bumped =
                     with_prim scope span C.PAdd
                       [ Builder.integer span Z.one; Builder.var span acc ]
@@ -2056,9 +2089,13 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
             | Key_derived ->
                 sort_seen scope span
                   (fun elem -> Ok elem)
+                  (fun k1 k2 -> lt_blob scope span k1 k2)
                   seen_final
                   (fun sorted ->
-                    dedup_count scope span sorted (fun total -> Ok total))
+                    dedup_count scope span
+                      (fun x y -> eq_blob scope span x y)
+                      sorted
+                      (fun total -> Ok total))
           in
           out_unify scope ~mode span loc bound (T.A_var result) RInt
             total (fun bound' -> k bound')
@@ -2125,6 +2162,7 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
                 sort_seen scope span
                   (fun elem ->
                     sum_elem_parts scope span elem (fun blob _ -> Ok blob))
+                  (fun k1 k2 -> lt_blob scope span k1 k2)
                   seen_final
                   (fun sorted ->
                     dedup_sum scope span sorted (fun total -> Ok total))
