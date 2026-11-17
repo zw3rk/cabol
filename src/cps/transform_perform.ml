@@ -4910,13 +4910,20 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     if lane86_reexport ctx r then
-                       until_exit_ref := mk_var flag))
-       else if lane86_reexport ctx r then
-         (* No capturing outer loop: historical precise re-export;
-            the outer default exit keeps the historical shape. *)
-         until_exit_ref := mk_var flag
-       else ()
+                     (* Lane 86 r9 (review r8 B1): no capturing outer
+                        loop, so no consumer exists for the bare arm
+                        flag: emitting it as the exit drops the arm
+                        values and the enclosing loop recurs with
+                        stale accumulators (spin / lost writes). Keep
+                        the default exit — the enclosing splice
+                        threads the outer continuation through it
+                        exactly like the take-last shape — and only
+                        re-export the record for a higher loop. *)
+                     ignore (lane86_reexport ctx r)))
+       else (
+         (* Lane 86 r9 (review r8 B1): see above — the bare flag has
+            no consumer without a capturing outer loop. *)
+         ignore (lane86_reexport ctx r))
    | _ -> ());
   (* A takeless nested TEST AFTER exit with a capturing outer loop
      exports its precise body-end state + shadows (no flag, no
@@ -5419,13 +5426,20 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
                  | Some (r', tup) ->
                      if lane86_reexport ctx r' then until_exit_ref := tup
                  | None ->
-                     if lane86_reexport ctx r then
-                       until_exit_ref := mk_var flag))
-       else if lane86_reexport ctx r then
-         (* No capturing outer loop: historical precise re-export;
-            the outer default exit keeps the historical shape. *)
-         until_exit_ref := mk_var flag
-       else ()
+                     (* Lane 86 r9 (review r8 B1): no capturing outer
+                        loop, so no consumer exists for the bare arm
+                        flag: emitting it as the exit drops the arm
+                        values and the enclosing loop recurs with
+                        stale accumulators (spin / lost writes). Keep
+                        the default exit — the enclosing splice
+                        threads the outer continuation through it
+                        exactly like the take-last shape — and only
+                        re-export the record for a higher loop. *)
+                     ignore (lane86_reexport ctx r)))
+       else (
+         (* Lane 86 r9 (review r8 B1): see above — the bare flag has
+            no consumer without a capturing outer loop. *)
+         ignore (lane86_reexport ctx r))
    | _ -> ());
   (* A takeless nested TEST AFTER exit with a capturing outer loop
      exports its precise body-end state + shadows (no flag, no
