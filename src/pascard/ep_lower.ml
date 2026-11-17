@@ -586,7 +586,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         | Error e ->
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
-      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+      Frag.term ~skip_guard:outer_gate_covers
+        ?guard_reject_term:(if top then None else Some fail)
+        frag
     (* Lane 88 r10 (twin 4): bind a currency-symbol/token-name operand
        to a bytes variable. Quoted literals hex-decode here (the
        checker validates the shape, mirroring the older asset-bytes
@@ -1134,7 +1136,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         | Error e ->
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
-      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+      Frag.term ~skip_guard:outer_gate_covers
+        ?guard_reject_term:(if top then None else Some fail)
+        frag
     (* Lane 88 r10 (twin 3): the bounded threshold-count leg reuses
        the shared backend's bounded authorized-signer walk (the older
        route's FC03 walk): per authorized key at most [bound]
@@ -1190,7 +1194,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         | Error e ->
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
-      Frag.term ?guard_reject_term:(if top then None else Some fail) frag
+      Frag.term ~skip_guard:outer_gate_covers
+        ?guard_reject_term:(if top then None else Some fail)
+        frag
     (* Capability 5: the sha256 leg reuses the shared backend's
        hash-compare walk through its leaf seam
        ([Residual_sc_fragment]: frontend-lowered terms compose as a
@@ -1418,6 +1424,26 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        used under a connective, so every verdict site of the leg jumps to
        one shared node instead of duplicating the other branch at each
        site. At the top the leg keeps its located failure. *)
+    (* ADDENDUM 6(2) lowering: the envelope purpose gate (6(3) cast)
+       dominates every leg it wraps: on a wrong-purpose context the gate
+       rejects before any leg runs, so a recorded fragment guard can only
+       fire on a right-purpose context, where it agrees with the gate.
+       The inner guard walk is then dead code (the documented
+       [skip_guard] contract: the caller proves the purpose through an
+       outer policy gate). Skipping it saves a full extra
+       ScriptContext/ScriptInfo descent per finalized program (twin-3
+       measured ~300k CPU of purpose-stack overhead with identical
+       scaling). The skip applies only when the envelope really checks
+       the purpose ([Purpose] class on: with the class off the envelope
+       degrades and the fragment guard is the only tag check). Programs
+       without a cast keep their guards: they are the only protection.
+       No locked leg records a spent-reference intent, so the
+       [skip_guard]+[spent_ref] build error cannot fire. Verdict
+       equivalence rests on the twin batteries' malformed-context rows,
+       which assert Reject on all artifacts. *)
+    and outer_gate_covers : bool =
+      c.purpose_gate <> None
+      && D.class_on b Cabol_common.Check_policy.Purpose
     and share_fail ~fail ~top (k : C.term -> C.term) : C.term =
       if top then k fail
       else
