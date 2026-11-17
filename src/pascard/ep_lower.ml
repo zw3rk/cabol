@@ -159,10 +159,18 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              rewarding route, and the minimum is a compile-time
              literal). *)
           (ti, scan_operand datum cred)
-      | Chk.E_ends_before _ | Chk.E_ends_at_or_before _ ->
+      | Chk.E_ends_before { bound; _ } | Chk.E_ends_at_or_before { bound; _ }
+        ->
           (* The upper-bound fence walks project the validity range
-             itself from the context (the bound is a compile-time
-             literal, so no operand joins the holder scan). *)
+             itself from the context; a literal bound joins no holder
+             scan, while a datum-backed bound joins the datum scan
+             (the datum field decodes through the holder like any
+             other datum operand). *)
+          let datum =
+            match bound with
+            | Chk.Fence_lit _ -> datum
+            | Chk.Fence_datum operand -> scan_operand datum operand
+          in
           (ti, datum)
       | Chk.E_output_pays_lovelace { party; _ } ->
           (* The lovelace existence walk projects the outputs list
@@ -779,19 +787,50 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        continuation); malformed shapes — non-finite upper bounds,
        bad closures, excess fields — stay located rejects. *)
     and with_ends_fence ~strict ~bound ~at ~ok ~fail ~top : C.term =
-      Validity_upper.ends_upper_core b ~strict ~context_var:c.ctx_var
-        ~bound_term:(Value_predicates.int_term_of b (Value_predicates.I_lit bound))
-        ~reject:
-          (rej at
-             "pascard locked: the validity range upper bound is malformed \
-              (or the fence does not hold)")
-        ~leg_false:
-          (if top then
-             rej at
-               "pascard locked: the validity range ends after the fence \
-                bound"
-           else fail)
-        ~success:ok
+      (* Lane 88 r10 (twin 14): a datum-backed bound decodes through
+         the int-operand walk (holder-held datum field, subrange law
+         included); a literal bound keeps the twin-11 direct path
+         byte for byte. *)
+      let with_var_bound bound_var =
+        Validity_upper.ends_upper_core b ~strict ~context_var:c.ctx_var
+          ~bound_term:
+            (Value_predicates.int_term_of b
+               (Value_predicates.I_var bound_var))
+          ~reject:
+            (rej at
+               "pascard locked: the validity range upper bound is malformed \
+                (or the fence does not hold)")
+          ~leg_false:
+            (if top then
+               rej at
+                 "pascard locked: the validity range ends after the fence \
+                  bound"
+             else fail)
+          ~success:ok
+      in
+      match bound with
+      | Chk.Fence_lit n ->
+          Validity_upper.ends_upper_core b ~strict ~context_var:c.ctx_var
+            ~bound_term:
+              (Value_predicates.int_term_of b (Value_predicates.I_lit n))
+            ~reject:
+              (rej at
+                 "pascard locked: the validity range upper bound is malformed \
+                  (or the fence does not hold)")
+            ~leg_false:
+              (if top then
+                 rej at
+                   "pascard locked: the validity range ends after the fence \
+                    bound"
+               else fail)
+            ~success:ok
+      | Chk.Fence_datum operand ->
+          with_int_operand ~operand ~at
+            ~reject_malformed:
+              (rej at
+                 "pascard locked: malformed fence bound (want an integer \
+                  datum field)")
+            with_var_bound
     (* Lane 88 r10 (twin 12): the lovelace existence leg runs the
        older route's own per-output existence walk with the lovelace
        pair (some output paid to the party carries at least the

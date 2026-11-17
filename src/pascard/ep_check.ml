@@ -65,6 +65,14 @@ type operand =
 
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
 
+(* Lane 88 r10 (twin 14): an upper-bound fence reads a finite
+   integer-literal bound or an integer datum field (the older fence
+   route admits literals and datum fields; consts, params, arithmetic
+   and output-datum reads stay a twin gap). *)
+type fence_bound =
+  | Fence_lit of Z.t
+  | Fence_datum of operand
+
 type bool_expr =
   | E_signed_by of {
       signer : operand;
@@ -162,13 +170,13 @@ type bool_expr =
       at : span;
     }
   | E_ends_before of {
-      bound : Z.t;
+      bound : fence_bound;
       validity_field : int;
       validity_field_name : string;
       at : span;
     }
   | E_ends_at_or_before of {
-      bound : Z.t;
+      bound : fence_bound;
       validity_field : int;
       validity_field_name : string;
       at : span;
@@ -966,10 +974,11 @@ let check_gov_deposit scope name a =
                 minimum%s"
                name (operand_why operand)))
 
-(* Lane 88 r10 (twin 11): the fence bound is a finite integer literal
-   (the older fence route admits literals and datum fields; datum and
-   arithmetic bounds stay a twin gap, like the mint-twin bound gaps —
-   so the twin mirrors the literal form exactly). *)
+(* Lane 88 r10 (twin 11): the fence bound is a finite integer literal.
+   Lane 88 r10 (twin 14): integer datum fields join (the older fence
+   route admits literals and datum fields); consts, params, arithmetic
+   and output-datum reads stay a twin gap, like the mint-twin bound
+   gaps. *)
 let check_fence_bound scope name a =
   match check_value_operand scope a with
   | Error _ as e -> e
@@ -980,11 +989,15 @@ let check_fence_bound scope name a =
             err "PASC-EP-E008" (expr_at a)
               (Printf.sprintf "'%s' needs a finite integer fence bound%s" name
                  (operand_why operand))
-          else Ok n
+          else Ok (Fence_lit n)
+      | O_datum ({ spec = F_int; _ } | { spec = F_sub _; _ }) as datum ->
+          Ok (Fence_datum datum)
       | _ ->
           err "PASC-EP-E008" (expr_at a)
-            (Printf.sprintf "'%s' needs a finite integer fence bound%s" name
-               (operand_why operand)))
+            (Printf.sprintf
+               "'%s' needs a finite integer-literal or integer datum-field \
+                fence bound%s"
+               name (operand_why operand)))
 
 (* Lane 88 r10 (twin 5): the mint quantity is a finite integer
    literal or const of ANY sign (a negative quantity is a burn, like
