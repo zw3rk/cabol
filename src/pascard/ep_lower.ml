@@ -154,8 +154,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.E_withdraws_from { cred; _ } | Chk.E_withdraws_at_least { cred; _ }
         ->
           (* The withdrawals walks project the withdrawals map itself
-             from the context; only a datum-backed stake credential
-             joins the holder scan (the minimum is a compile-time
+             from the context; the credential joins the holder scan
+             defensively (the checker refuses datum credentials on the
+             rewarding route, and the minimum is a compile-time
              literal). *)
           (ti, scan_operand datum cred)
       | Chk.E_threshold_count _ ->

@@ -796,15 +796,25 @@ let check_asset_call scope name a1 a2 a3 =
       | Ok token -> check_asset_bound scope name a3 symbol token)
 
 (* Lane 88 r10 (twin 10): the stake credential is key bytes — a
-   PaymentKeyHash const, a declared key constant, a PaymentKeyHash
-   parameter, or a typed bytes read; a quoted string is refused like
-   any other quoted key (B2). *)
+   PaymentKeyHash const, a declared key constant, or a PaymentKeyHash
+   parameter; a quoted string is refused like any other quoted key
+   (B2). A datum field is refused: the rewarding route carries no
+   datum, and the older route refuses datum credentials at check time,
+   so the twin mirrors the refusal instead of admitting a read the
+   old route never evaluates. *)
 let check_withdraw_cred scope name ~at a =
   match check_value_operand scope a with
   | Error _ as e -> e
   | Ok operand -> (
       match operand with
       | O_bytes_lit _ -> refuse_bare_string_key name at
+      | O_datum _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a PaymentKeyHash const, parameter, or whole \
+                stake credential (a datum field is not available on the \
+                rewarding route)%s"
+               name (operand_why operand))
       | _ ->
           if not (operand_is_bytes operand) then
             err "PASC-EP-E008" (expr_at a)
