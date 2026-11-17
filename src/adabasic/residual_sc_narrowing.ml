@@ -1174,6 +1174,9 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
                     (Fragment.signer_present ~scope ~context_var:"ctx"
                        ~pkh:(Bytes.of_string key) ~site:leg_site
                        ~reject:"adabasic: the required signer is absent"
+                       ~d2_checks:
+                         (Cabol_common.Check_policy.d2_checks_wanted
+                            requested_optimization)
                        ~success:acc),
                   index + 1 )
             | op ->
@@ -1181,6 +1184,9 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
                     (Fragment.signer_present_bound ~scope ~context_var:"ctx"
                        ~pkh_var:(binder_var b op) ~site:leg_site
                        ~reject:"adabasic: the required signer is absent"
+                       ~d2_checks:
+                         (Cabol_common.Check_policy.d2_checks_wanted
+                            requested_optimization)
                        ~success:acc),
                   index + 1 ))
         | Leg_validity (op, _) -> (
@@ -1192,6 +1198,9 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
                 ( get
                     (Fragment.validity_starts_at_or_after ~scope
                        ~context_var:"ctx" ~deadline ~site:leg_site
+                       ~d2_checks:
+                         (Cabol_common.Check_policy.d2_checks_wanted
+                            requested_optimization)
                        ~reject:
                          "adabasic: the validity range starts before the \
                           deadline"
@@ -1201,6 +1210,9 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
                 ( get
                     (Fragment.validity_starts_at_or_after_bound ~scope
                        ~context_var:"ctx" ~deadline_var:(binder_var b op)
+                       ~d2_checks:
+                         (Cabol_common.Check_policy.d2_checks_wanted
+                            requested_optimization)
                        ~site:leg_site
                        ~reject:
                          "adabasic: the validity range starts before the \

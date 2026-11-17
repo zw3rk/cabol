@@ -238,7 +238,7 @@ let compile_redeemer_route_with ?requested_optimization (fe : fe) ~(residual_mod
         List.fold_left
           (fun (acc, i) pkh ->
              ( get
-                 (Fragment.signer_present ~scope ~context_var:"ctx"
+                 (Fragment.signer_present ~d2_checks:false ~scope ~context_var:"ctx"
                     ~pkh:(Bytes.of_string pkh)
                     ~site:(site (Printf.sprintf "fc02-signer-%d" i) (i + 1))
                     ~reject:(fe.fe_id ^ ": required signer is absent")
@@ -293,7 +293,7 @@ let compile_datum_deadline_route_with ?requested_optimization (fe : fe) ~(filena
         List.fold_left
           (fun (acc, i) pkh ->
              ( get
-                 (Fragment.signer_present ~scope ~context_var:"ctx"
+                 (Fragment.signer_present ~d2_checks:false ~scope ~context_var:"ctx"
                     ~pkh:(Bytes.of_string pkh)
                     ~site:(site (Printf.sprintf "fc01-signer-%d" i) (i + 1))
                     ~reject:(fe.fe_id ^ ": required signer is absent")
@@ -332,7 +332,7 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
         if not mint_one then inner
         else
           get
-            (Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
+            (Fragment.minting_exactly_one_token ~d2_checks:false ~scope ~context_var:"ctx"
                ?max_policies:None ~site:(site "fc04-mint-one" 2)
                ~reject:(fe.fe_id ^ ": policy must mint exactly one token")
                ~success:inner)
@@ -342,7 +342,7 @@ let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : 
         | None -> inner
         | Some (tx_id, index) ->
             get
-              (Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
+              (Fragment.minting_authority_input_spent ~d2_checks:false ~scope ~context_var:"ctx"
                  ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:None
                  ~site:(site "fc04-authority" 3)
                  ~reject:

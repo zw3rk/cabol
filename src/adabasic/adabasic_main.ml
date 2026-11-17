@@ -724,10 +724,17 @@ let cmd_check path ~family_diagnostic =
             | Error error ->
                 Error (Adabasic_canonical_cli.check_error_outcome error)
             | Ok program -> (
-                match Basic_check.check program with
+                (* Lane 99 r2 item 3 (q2 multi): report check-detected
+                   refusals exactly as `compile` reports them (the
+                   chain-equivalent and contract-route wraps), so the two
+                   subcommands agree triple-for-triple. The check itself
+                   runs filename-free, exactly as before. *)
+                match Basic_check.check_with_filename_detailed program with
                 | Ok contract -> Ok contract
-                | Error error ->
-                    Error (Adabasic_canonical_cli.typing_error_outcome error))
+                | Error detailed ->
+                    Error
+                      (Adabasic_canonical_cli.check_subcommand_outcome
+                         ~filename:path program detailed))
           in
           match checked with
           | Ok _ ->

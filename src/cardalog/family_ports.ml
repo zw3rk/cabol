@@ -676,7 +676,7 @@ let compile_fc05_cancel_fragment_exact ?requested_optimization ?output_file ?opt
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"fc05_cancel"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -689,7 +689,7 @@ let compile_fc05_cancel_fragment_exact ?requested_optimization ?output_file ?opt
             with
             | Error e -> Error e
             | Ok finish ->
-                Enrolled.signer_present_in_context
+                Enrolled.signer_present_in_context ~d2_checks:false
                   ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string cust)
                   ~site:(site "tx_signatory" sig_pred_span)
@@ -728,7 +728,7 @@ let compile_signer_count_fragment_exact ?requested_optimization ?output_file ?op
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"present"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:(Some (site "tx_signatory" sig_pred_span))
@@ -741,7 +741,7 @@ let compile_signer_count_fragment_exact ?requested_optimization ?output_file ?op
             | Error e -> Error e
             | Ok finish ->
                 (* RB-01 owns the enrolled signatory limit. *)
-                Enrolled.bounded_authorized_signer_count_at_least_in_context
+                Enrolled.bounded_authorized_signer_count_at_least_in_context ~d2_checks:false
                   ~bounds:Enrolled.bounds
                   ~context
                   ~authorized:(List.map Bytes.of_string authorized)
@@ -797,7 +797,7 @@ let compile_custodian_cancel_fragment_exact ?requested_optimization ?output_file
               (Fragment.error_code e) (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -810,7 +810,7 @@ let compile_custodian_cancel_fragment_exact ?requested_optimization ?output_file
             with
             | Error e -> Error e
             | Ok finish ->
-                Enrolled.signer_present_in_context
+                Enrolled.signer_present_in_context ~d2_checks:false
                   ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string cust)
                   ~site:(site "tx_signatory" sig_pred_span)
@@ -853,7 +853,7 @@ let compile_signer_only_fragment_exact ?requested_optimization ?output_file ?opt
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -866,7 +866,7 @@ let compile_signer_only_fragment_exact ?requested_optimization ?output_file ?opt
             with
             | Error e -> Error e
             | Ok finish ->
-                Enrolled.signer_present_in_context
+                Enrolled.signer_present_in_context ~d2_checks:false
                   ~bounds:Enrolled.bounds ~context
                   ~pkh:(Bytes.of_string signer)
                   ~site:(site "tx_signatory" sig_pred_span)
@@ -915,7 +915,7 @@ let compile_mints_exactly_one_fragment_exact ?requested_optimization ?output_fil
          with
          | Error e -> Error e
          | Ok finish ->
-             Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope
+             Enrolled.minting_exactly_one_token ~d2_checks:false ~bounds:Enrolled.bounds ~scope
                ~context_var:"mints_exactly_one"
                ~site:(site "mints_exactly_one" mint_pred_span)
                ~reject:(head_param ^ ": policy must mint exactly one token")
@@ -1031,7 +1031,7 @@ let compile_validity_only_fragment_exact ?requested_optimization ?output_file ?o
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_validity_lower"
           ~decoder_use_site:(site "tx_validity_lower_context" lower_pred_span)
           ~stable_projection_site:
@@ -1136,7 +1136,7 @@ let compile_signer_and_validity_fragment_exact ?requested_optimization ?output_f
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -1157,7 +1157,7 @@ let compile_signer_and_validity_fragment_exact ?requested_optimization ?output_f
                 with
                 | Error e -> Error e
                 | Ok after_valid ->
-                    Enrolled.signer_present_in_context
+                    Enrolled.signer_present_in_context ~d2_checks:false
                       ~bounds:Enrolled.bounds ~context
                       ~pkh:(Bytes.of_string signer)
                       ~site:(site "tx_signatory" sig_pred_span)
@@ -1227,7 +1227,7 @@ let compile_paid_sum_fragment_exact ?requested_optimization ?output_file ?optimi
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_output"
           ~decoder_use_site:(site "tx_output_context" output_pred_span)
           ~stable_projection_site:
@@ -1299,7 +1299,7 @@ let compile_fc05_claim_fragment_exact ?requested_optimization ?output_file ?opti
               (Fragment.error_code e) (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -1344,7 +1344,7 @@ let compile_fc05_claim_fragment_exact ?requested_optimization ?output_file ?opti
                     with
                     | Error e -> Error e
                     | Ok after_paid ->
-                        Enrolled.signer_present_in_context
+                        Enrolled.signer_present_in_context ~d2_checks:false
                           ~bounds:Enrolled.bounds ~context
                           ~pkh:(Bytes.of_string beneficiary)
                           ~site:(site "tx_signatory" sig_pred_span)
@@ -1394,7 +1394,7 @@ let compile_signer_paid_fragment_exact ?requested_optimization ?output_file ?opt
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -1425,7 +1425,7 @@ let compile_signer_paid_fragment_exact ?requested_optimization ?output_file ?opt
                 with
                 | Error e -> Error e
                 | Ok after_paid ->
-                    Enrolled.signer_present_in_context
+                    Enrolled.signer_present_in_context ~d2_checks:false
                       ~bounds:Enrolled.bounds ~context
                       ~pkh:(Bytes.of_string payee)
                       ~site:(site "tx_signatory" sig_pred_span)
@@ -1542,14 +1542,14 @@ let compile_sha256_signer_fragment_exact ?requested_optimization ?output_file ?o
       let wrap_extra extra inner =
         match extra with
         | Extra_validity v ->
-            Fragment.validity_starts_at_or_after ~scope
+            Fragment.validity_starts_at_or_after ~d2_checks:false ~scope
               ~context_var:"tx_signatory" ~deadline:v.deadline
               ~site:(site "validity_comparison" v.cmp_operator_span)
               ~reject:(head_param ^ ": validity lower before bound")
               ~success:inner
         | Extra_paid p ->
             let output_pred_span = p.sum_goal.atom.source.predicate.span in
-            Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds
+            Enrolled.bounded_value_paid_to_at_least ~d2_checks:false ~bounds:Enrolled.bounds
               ~scope ~context_var:"tx_signatory"
               ~beneficiary_credential:(Bytes.of_string p.payee)
               ~minimum:p.minimum ~loop_site:(site "sum" p.sum_span)
@@ -1587,7 +1587,7 @@ let compile_sha256_signer_fragment_exact ?requested_optimization ?output_file ?o
                       (Fragment.error_code e) (Fragment.error_message e)))
           | Ok after_extras -> (
               match
-                Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+                Enrolled.signer_present ~d2_checks:false ~bounds:Enrolled.bounds ~scope
                   ~context_var:"tx_signatory" ~pkh:(Bytes.of_string signer)
                   ~overflow_site:(site "tx_signatory" sig_pred_span)
                   ~overflow_reject:"CardaLog signatories exceed enrolled bound"
@@ -2903,7 +2903,7 @@ let compile_signer_message_fragment_exact ?requested_optimization ?output_file ?
               (Fragment.error_message e)))
   | Ok scope -> (
       match
-        Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope
+        Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
           ~context_var:"tx_signatory"
           ~decoder_use_site:(site "tx_signatory_context" sig_pred_span)
           ~stable_projection_site:
@@ -2925,7 +2925,7 @@ let compile_signer_message_fragment_exact ?requested_optimization ?output_file ?
                 with
                 | Error e -> Error e
                 | Ok after_msg ->
-                    Enrolled.signer_present_in_context
+                    Enrolled.signer_present_in_context ~d2_checks:false
                       ~bounds:Enrolled.bounds ~context
                       ~pkh:(Bytes.of_string signer)
                       ~site:(site "tx_signatory" sig_pred_span)

@@ -788,7 +788,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
     site "fc05.redeemer.projection" plan.entry.projection_span
   in
   fragment_result
-    (F.with_decoded_context ~purpose:F.Guard_spending ~scope
+    (F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
        ~context_var:plan.context.P.spelling
        ~decoder_use_site:redeemer_projection_site
        ~stable_projection_site:(Some redeemer_projection_site)
@@ -820,7 +820,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~success:claim_paid
          in
          let* claim_fragment =
-           E.signer_present_in_context ~bounds:E.bounds ~context
+           E.signer_present_in_context ~d2_checks:false ~bounds:E.bounds ~context
              ~pkh:(Bytes.of_string plan.beneficiary)
              ~site:(site "fc05.claim.signer" plan.claim_signer_span)
              ~reject:"pascard-v2: claim beneficiary signer missing"
@@ -831,7 +831,7 @@ let build_fc05_fragment ~scope (plan : fc05_plan) =
              ~site:(site "fc05.cancel.terminal" plan.cancel_terminal_span)
          in
          let* cancel_fragment =
-           E.signer_present_in_context ~bounds:E.bounds ~context
+           E.signer_present_in_context ~d2_checks:false ~bounds:E.bounds ~context
              ~pkh:(Bytes.of_string plan.custodian)
              ~site:(site "fc05.cancel.signer" plan.cancel_signer_span)
              ~reject:"pascard-v2: cancel custodian signer missing"
@@ -1322,7 +1322,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
   match pred with
   | P.V2_signed_by { signer = P.Bytes_lit (pkh, use_span); _ } ->
       of_frag
-        (E.signer_present ~bounds:E.bounds
+        (E.signer_present ~d2_checks:false ~bounds:E.bounds
            ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
            ~overflow_reject:"pascard: too many signatories" ~scope ~context_var
            ~pkh:(Bytes.of_string pkh)
@@ -1335,7 +1335,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"signer.datum" use_span)
            ~reject:"pascard: datum signer unreadable"
            ~body:(fun pkh_var ->
-             E.signer_present_bound ~bounds:E.bounds
+             E.signer_present_bound ~d2_checks:false ~bounds:E.bounds
                ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
                ~overflow_reject:"pascard: too many signatories" ~scope
                ~context_var ~pkh_var
@@ -1347,7 +1347,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
           (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
       in
       of_frag
-        (F.validity_starts_at_or_after ~scope ~context_var ~deadline
+        (F.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var ~deadline
            ~site:(case_site ~tag ~role:"validity" span)
            ~reject:"pascard: validity lower bound not met" ~success)
   | P.V2_validity_starts_after { deadline = P.Int_lit deadline; _ } ->
@@ -1358,7 +1358,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
           (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
       in
       of_frag
-        (F.validity_starts_after ~scope ~context_var ~deadline
+        (F.validity_starts_after ~d2_checks:false ~scope ~context_var ~deadline
            ~site:(case_site ~tag ~role:"validity" span)
            ~reject:"pascard: validity lower bound not met" ~success)
   | P.V2_validity_starts_at_or_after
@@ -1369,7 +1369,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"validity.datum" use_span)
            ~reject:"pascard: datum deadline unreadable"
            ~body:(fun deadline_var ->
-             F.validity_starts_at_or_after_bound ~scope ~context_var
+             F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var
                ~deadline_var
                ~site:(case_site ~tag ~role:"validity" span)
                ~reject:"pascard: validity lower bound not met" ~success))
@@ -1381,7 +1381,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"validity.datum" use_span)
            ~reject:"pascard: datum deadline unreadable"
            ~body:(fun deadline_var ->
-             F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+             F.validity_starts_after_bound ~d2_checks:false ~scope ~context_var ~deadline_var
                ~site:(case_site ~tag ~role:"validity" span)
                ~reject:"pascard: validity lower bound not met" ~success))
   | P.V2_validity_datum_deadline { span = use_span; _ } ->
@@ -1391,7 +1391,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"datum-deadline" use_span)
            ~reject:"pascard: datum deadline unreadable"
            ~body:(fun deadline_var ->
-             F.validity_starts_at_or_after_bound ~scope ~context_var
+             F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var
                ~deadline_var
                ~site:(case_site ~tag ~role:"validity" span)
                ~reject:"pascard: validity lower bound is before the datum deadline"
@@ -1404,7 +1404,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
           (finite_int ~code:"PASC-P5-E009" ~label:"minimum amount" span amount)
       in
       of_frag
-        (E.bounded_value_paid_to_at_least ~bounds:E.bounds ~scope ~context_var
+        (E.bounded_value_paid_to_at_least ~d2_checks:false ~bounds:E.bounds ~scope ~context_var
            ~beneficiary_credential:(Bytes.of_string beneficiary) ~minimum
            ~loop_site:(case_site ~tag ~role:"paid.loop" span)
            ~projection_site:(case_site ~tag ~role:"paid.projection" span)
@@ -1431,7 +1431,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
                ~site:(case_site ~tag ~role:"paid.minimum.datum" paid_span)
                ~reject:"pascard: minimum unreadable"
                ~body:(fun min_var ->
-                 E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
+                 E.bounded_value_paid_to_at_least_bound ~d2_checks:false ~bounds:E.bounds ~scope
                    ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
                    ~loop_site:(case_site ~tag ~role:"paid.loop" span)
                    ~projection_site:(case_site ~tag ~role:"paid.projection" span)
@@ -1473,7 +1473,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"signer.redeemer" index_span)
            ~reject:"pascard: redeemer signer unreadable"
            ~body:(fun pkh_var ->
-             E.signer_present_bound ~bounds:E.bounds
+             E.signer_present_bound ~d2_checks:false ~bounds:E.bounds
                ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
                ~overflow_reject:"pascard: too many signatories" ~scope
                ~context_var ~pkh_var
@@ -1488,7 +1488,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
            ~body:(fun deadline_var ->
-             F.validity_starts_at_or_after_bound ~scope ~context_var
+             F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var
                ~deadline_var
                ~site:(case_site ~tag ~role:"validity" use_span)
                ~reject:"pascard: validity lower bound not met" ~success))
@@ -1501,7 +1501,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
            ~body:(fun deadline_var ->
-             F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+             F.validity_starts_after_bound ~d2_checks:false ~scope ~context_var ~deadline_var
                ~site:(case_site ~tag ~role:"validity" use_span)
                ~reject:"pascard: validity lower bound not met" ~success))
   | P.V2_validity_starts_at_or_after
@@ -1511,7 +1511,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"tag" tag_span)
            ~reject:"pascard: redeemer tag unreadable"
            ~body:(fun tag_var ->
-             F.validity_starts_at_or_after_bound ~scope ~context_var
+             F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var
                ~deadline_var:tag_var
                ~site:(case_site ~tag ~role:"validity" use_span)
                ~reject:"pascard: validity lower bound not met" ~success))
@@ -1522,7 +1522,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~site:(case_site ~tag ~role:"tag" tag_span)
            ~reject:"pascard: redeemer tag unreadable"
            ~body:(fun tag_var ->
-             F.validity_starts_after_bound ~scope ~context_var
+             F.validity_starts_after_bound ~d2_checks:false ~scope ~context_var
                ~deadline_var:tag_var
                ~site:(case_site ~tag ~role:"validity" use_span)
                ~reject:"pascard: validity lower bound not met" ~success))
@@ -1546,7 +1546,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
                  (case_site ~tag ~role:"paid.minimum.redeemer" minimum_span)
                ~reject:"pascard: paid minimum unreadable"
                ~body:(fun min_var ->
-                 E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
+                 E.bounded_value_paid_to_at_least_bound ~d2_checks:false ~bounds:E.bounds ~scope
                    ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
                    ~loop_site:(case_site ~tag ~role:"paid.loop" span)
                    ~projection_site:(case_site ~tag ~role:"paid.projection" span)
@@ -1561,7 +1561,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
       (* F2: FC04 one-shot authority leg. The tx_id resolved to 32 bytes;
          placeholders never reach this constructor (PAS-11). *)
       of_frag
-        (F.minting_authority_input_spent ?max_inputs:None ~scope ~context_var
+        (F.minting_authority_input_spent ~d2_checks:false ?max_inputs:None ~scope ~context_var
            ~tx_id:(Bytes.of_string tx_id) ~index
            ~site:(case_site ~tag ~role:"authority" use_span)
            ~reject:"pascard: authority input not spent" ~success)
@@ -1569,7 +1569,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
     when purpose = F.Guard_minting ->
       (* F2: FC04 exactly-one-mint leg (alone or above the authority leg). *)
       of_frag
-        (F.minting_exactly_one_token ?max_policies:None ~scope ~context_var
+        (F.minting_exactly_one_token ~d2_checks:false ?max_policies:None ~scope ~context_var
            ~site:(case_site ~tag ~role:"mint" use_span)
            ~reject:"pascard: mint is not exactly one token" ~success)
   | _ -> Error (`Shape general_unsupported_error)
@@ -1835,7 +1835,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
     match pred with
     | P.V2_signed_by { signer = P.Bytes_lit (pkh, _); _ } ->
         of_frag
-          (E.signer_present ~bounds:E.bounds
+          (E.signer_present ~d2_checks:false ~bounds:E.bounds
              ~overflow_site:(flat_site "signer.overflow")
              ~overflow_reject:"pascard: too many signatories" ~scope
              ~context_var ~pkh:(Bytes.of_string pkh)
@@ -1848,7 +1848,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
              ~site:(flat_site "signer.datum")
              ~reject:"pascard: signer datum unreadable"
              ~body:(fun pkh_var ->
-               E.signer_present_bound ~bounds:E.bounds
+               E.signer_present_bound ~d2_checks:false ~bounds:E.bounds
                  ~overflow_site:(flat_site "signer.overflow")
                  ~overflow_reject:"pascard: too many signatories" ~scope
                  ~context_var ~pkh_var ~site:(flat_site "signer")
@@ -1860,7 +1860,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
              ~site:(flat_site "signer.redeemer")
              ~reject:"pascard: redeemer signer unreadable"
              ~body:(fun pkh_var ->
-               E.signer_present_bound ~bounds:E.bounds
+               E.signer_present_bound ~d2_checks:false ~bounds:E.bounds
                  ~overflow_site:(flat_site "signer.overflow")
                  ~overflow_reject:"pascard: too many signatories" ~scope
                  ~context_var ~pkh_var
@@ -1872,7 +1872,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
             (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
         in
         of_frag
-          (F.validity_starts_at_or_after ~scope ~context_var ~deadline
+          (F.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var ~deadline
              ~site:(flat_site "validity")
              ~reject:"pascard: validity lower bound not met" ~success)
     | P.V2_validity_starts_after { deadline = P.Int_lit deadline; _ } ->
@@ -1881,7 +1881,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
             (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
         in
         of_frag
-          (F.validity_starts_after ~scope ~context_var ~deadline
+          (F.validity_starts_after ~d2_checks:false ~scope ~context_var ~deadline
              ~site:(flat_site "validity")
              ~reject:"pascard: validity lower bound not met" ~success)
     | P.V2_validity_starts_at_or_after
@@ -1892,7 +1892,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
              ~site:(flat_site "validity.datum")
              ~reject:"pascard: datum deadline unreadable"
              ~body:(fun deadline_var ->
-               F.validity_starts_at_or_after_bound ~scope ~context_var
+               F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var
                  ~deadline_var
                  ~site:(flat_site "validity")
                  ~reject:"pascard: validity lower bound not met" ~success))
@@ -1904,7 +1904,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
              ~site:(flat_site "validity.datum")
              ~reject:"pascard: datum deadline unreadable"
              ~body:(fun deadline_var ->
-               F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+               F.validity_starts_after_bound ~d2_checks:false ~scope ~context_var ~deadline_var
                  ~site:(flat_site "validity")
                  ~reject:"pascard: validity lower bound not met" ~success))
     | _ -> Error (`Shape general_unsupported_error)
@@ -1933,7 +1933,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
           with
           | Ok legs -> (
               match
-                F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
                   ~context_var
                   ~decoder_use_site:
                     (site "pascard.v2.flat.projection" accept_span)
@@ -1949,7 +1949,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
                          constructor/arity check the case path applies, so
                          malformed datums reject before any field read. *)
                       of_frag
-                        (F.guard_spending_datum_constr ~scope ~context_var
+                        (F.guard_spending_datum_constr ~d2_checks:false ~scope ~context_var
                            ~constr_tag:0
                            ~constr_arity:(List.length record.P.fields)
                            ~site:
@@ -2039,7 +2039,7 @@ let try_general_case_fragment ~scope ~purpose (program : P.v2_program) :
           in
           let projection = site "case.projection" projection_span in
           let dispatch =
-            F.with_decoded_context ~purpose ~scope
+            F.with_decoded_context ~d2_checks:false ~purpose ~scope
               ~context_var:context.P.spelling ~decoder_use_site:projection
               ~stable_projection_site:(Some projection)
               ~reject:"pascard: unknown action"
@@ -2053,7 +2053,7 @@ let try_general_case_fragment ~scope ~purpose (program : P.v2_program) :
             match program.P.records with
             | [ record ] when record.P.fields <> [] ->
                 let* inner = dispatch in
-                F.guard_spending_datum_constr ~scope
+                F.guard_spending_datum_constr ~d2_checks:false ~scope
                   ~context_var:context.P.spelling ~constr_tag:0
                   ~constr_arity:(List.length record.P.fields)
                   ~site:(site "case.datum.constr" projection_span)
@@ -2168,7 +2168,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                      finite_int ~code:"PASC-P5-E009" ~label:"threshold"
                        p.threshold_span p.threshold
                    in
-                   F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                   F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
                      ~context_var:p.context.P.spelling
                      ~decoder_use_site:
                        (site "pascard.v2.fc03.context" clause_span)
@@ -2179,7 +2179,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                        let overflow_span =
                          Option.value p.runtime_bound_span ~default:clause_span
                        in
-                       F.bounded_authorized_signer_count_at_least_in_context
+                       F.bounded_authorized_signer_count_at_least_in_context ~d2_checks:false
                          ~context
                          ~authorized:
                            (List.map
@@ -2227,7 +2227,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                     finite_int ~code:"PASC-P5-E009" ~label:"deadline" v_span
                       v_deadline
                   in
-                  F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                  F.with_decoded_context ~d2_checks:false ~purpose:F.Guard_spending ~scope
                     ~context_var:p_context.P.spelling
                     ~decoder_use_site:
                       (site "pascard.v2.fc01.context" p_pred_span)
@@ -2262,7 +2262,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                           ~reject:"pascard-v2: validity lower bound not met"
                           ~success:paid_fragment
                       in
-                      E.signer_present_in_context ~bounds:E.bounds ~context
+                      E.signer_present_in_context ~d2_checks:false ~bounds:E.bounds ~context
                         ~pkh:(Bytes.of_string p_signer)
                         ~site:(site "pascard.v2.fc01.signer" p_use_span)
                         ~reject:"pascard-v2: required signer missing"

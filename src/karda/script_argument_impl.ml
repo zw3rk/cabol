@@ -1270,13 +1270,13 @@ and compile_after_checks_with ?requested_optimization ~path ~get:_ ~field_public
     with
     | [ Literal_validity (deadline, span) ] ->
         get_at span
-          (F.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
+          (F.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx" ~deadline
              ~site:(span_site "script-arg-validity" span)
              ~reject:"karda: the validity lower bound is before the deadline"
              ~success)
     | [ Datum_validity (field, span) ] ->
         get_at span
-          (F.validity_starts_at_or_after_bound ~scope ~context_var:"ctx"
+          (F.validity_starts_at_or_after_bound ~d2_checks:false ~scope ~context_var:"ctx"
              ~deadline_var:(datum_binder field)
              ~site:(span_site "script-arg-validity" span)
              ~reject:"karda: the validity lower bound is before the datum deadline"
@@ -1287,7 +1287,7 @@ and compile_after_checks_with ?requested_optimization ~path ~get:_ ~field_public
     List.fold_left
       (fun acc (key, span) ->
         get_at span
-          (F.signer_present ~scope ~context_var:"ctx" ~pkh:(Bytes.of_string key)
+          (F.signer_present ~d2_checks:false ~scope ~context_var:"ctx" ~pkh:(Bytes.of_string key)
              ~site:(span_site "script-arg-signer-literal" span)
              ~reject:"karda: the required signer is absent" ~success:acc))
       validity
@@ -1304,7 +1304,7 @@ and compile_after_checks_with ?requested_optimization ~path ~get:_ ~field_public
           | `Redeemer field -> redeemer_binder field
         in
         get_at span
-          (F.signer_present_bound ~scope ~context_var:"ctx" ~pkh_var
+          (F.signer_present_bound ~d2_checks:false ~scope ~context_var:"ctx" ~pkh_var
              ~site:(span_site "script-arg-signer-bound" span)
              ~reject:"karda: the named key did not sign" ~success:acc))
       after_literals

@@ -755,11 +755,11 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
       (* Explicit teaching bounds retain their source-owned contract. The
          enrolled unannotated route always selects the sealed profile. *)
       let mint_fragment = match max_walk with
-        | None -> E.minting_exactly_one_token ~bounds:E.bounds
-        | Some n -> F.minting_exactly_one_token ~max_policies:n in
+        | None -> E.minting_exactly_one_token ~d2_checks:false ~bounds:E.bounds
+        | Some n -> F.minting_exactly_one_token ~d2_checks:false ~max_policies:n in
       let authority_fragment = match max_walk with
-        | None -> E.minting_authority_input_spent ~bounds:E.bounds
-        | Some n -> F.minting_authority_input_spent ~max_inputs:n in
+        | None -> E.minting_authority_input_spent ~d2_checks:false ~bounds:E.bounds
+        | Some n -> F.minting_authority_input_spent ~d2_checks:false ~max_inputs:n in
       match F.scope "karda-array-live" with
       | Error e -> of_fragment (Error e)
       | Ok scope -> (

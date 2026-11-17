@@ -139,7 +139,7 @@ let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate
   in
   let* cancel =
     match
-      Fragment.signer_present ~scope ~context_var ~pkh:credential
+      Fragment.signer_present ~d2_checks:false ~scope ~context_var ~pkh:credential
         ~site:(site "c4j_cancel_signer" plan.spans.signer_goal)
         ~reject:"FC05 cancel signer missing" ~success:finish
     with

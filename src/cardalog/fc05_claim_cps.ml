@@ -138,7 +138,7 @@ let build_fragment ~(scope : Fragment.scope) ~context_var (plan : Plan.candidate
   let* minimum = int_of_z plan.spans.payout_threshold "C5 minimum" plan.minimum in
   let* deadline = int_of_z plan.spans.validity "C5 deadline" plan.deadline in
   match
-    Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var
+    Fragment.with_decoded_context ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope ~context_var
       ~decoder_use_site:(site "c5_claim_signer" plan.spans.signer)
       ~stable_projection_site:None ~reject:"C5 signer missing"
       ~body:(fun context ->

@@ -1119,7 +1119,7 @@ let rec with_datum_reads_in_decoded ~datum reads k =
   match reads with
   | [] -> k []
   | (index, element, site_name, span, reject) :: rest ->
-      Fragment.with_datum_field_in_decoded ~datum ~index ~element
+      Fragment.with_datum_field_in_decoded ~d2_checks:false ~datum ~index ~element
         ~site:(site site_name span) ~reject
         ~body:(fun binder ->
           with_datum_reads_in_decoded ~datum rest (fun acc ->
@@ -1210,7 +1210,7 @@ let build_dispatch ?output_file
      the other arm's fields cannot reject a well-formed arm. *)
   let* fragment =
     match
-      Fragment.with_spending_datum_checked_in_context ~scope
+      Fragment.with_spending_datum_checked_in_context ~d2_checks:false ~scope
         ~context_var:"ctx" ~constr_tag:0 ~constr_arity:claim.layout.arity
         ~envelope_site:(site "fc05_datum_constr" claim.datum_goal.span)
         ~envelope_reject:"FC05 dispatch: datum constructor shape mismatch"
@@ -1279,7 +1279,7 @@ let build_dispatch ?output_file
                                partially stated";
                           }
                   in
-                  Enrolled.signer_present_bound_in_context
+                  Enrolled.signer_present_bound_in_context ~d2_checks:false
                     ~bounds:Enrolled.bounds ~context ~pkh_var:signer_var
                     ~overflow_site:
                       (site "fc05_claim_signer" claim.signer_goal.span)
@@ -1292,7 +1292,7 @@ let build_dispatch ?output_file
           let* cancel_branch =
             with_datum_reads_in_decoded ~datum cancel_reads (fun binders ->
                 let signer_var = List.assoc cancel.signer_index binders in
-                Enrolled.signer_present_bound_in_context
+                Enrolled.signer_present_bound_in_context ~d2_checks:false
                   ~bounds:Enrolled.bounds ~context ~pkh_var:signer_var
                   ~overflow_site:
                     (site "fc05_cancel_signer" cancel.signer_goal.span)

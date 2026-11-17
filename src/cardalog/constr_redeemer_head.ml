@@ -737,7 +737,7 @@ let fragment_of_clause ~scope (clause : clause) :
         let* acc = acc in
         match leg with
         | Signer { goal_span; key } ->
-            Fragment.signer_present_bound ~scope ~context_var:"ctx"
+            Fragment.signer_present_bound ~d2_checks:false ~scope ~context_var:"ctx"
               ~pkh_var:(field_binder_of key)
               ~site:
                 (site (Printf.sprintf "rl_c%d_signer" clause_index) goal_span)
@@ -747,7 +747,7 @@ let fragment_of_clause ~scope (clause : clause) :
                    tag_note)
               ~success:acc
         | Validity_at_least_field { comparison_span; field } ->
-            Fragment.validity_starts_at_or_after_bound ~scope
+            Fragment.validity_starts_at_or_after_bound ~d2_checks:false ~scope
               ~context_var:"ctx" ~deadline_var:(field_binder_of field)
               ~site:
                 (site
@@ -759,7 +759,7 @@ let fragment_of_clause ~scope (clause : clause) :
                     deadline %s" entry tag_note)
               ~success:acc
         | Validity_at_least_literal { comparison_span; deadline } ->
-            Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+            Fragment.validity_starts_at_or_after ~d2_checks:false ~scope ~context_var:"ctx"
               ~deadline
               ~site:
                 (site
@@ -839,7 +839,7 @@ let build_dispatch ?output_file ~(plan : plan) () =
   let* branches = collect [] plan.clauses in
   let* fragment =
     match
-      Fragment.dispatch_redeemer_constr ~purpose:Fragment.Guard_spending ~scope
+      Fragment.dispatch_redeemer_constr ~d2_checks:false ~purpose:Fragment.Guard_spending ~scope
         ~context_var:"ctx" ~projection_site ~branches ~dispatch_site
         ~reject:
           (Printf.sprintf

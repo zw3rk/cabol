@@ -150,7 +150,8 @@ let resolve_var binders binding =
       if same_binding candidate binding then Some variable else None)
     binders
 
-let lower_require operands scope binders ~leg_prefix span success (expression : Core.expr) =
+let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
+    success (expression : Core.expr) =
   let use role binding (value : Core.expr) =
     let role = Printf.sprintf "%s_%d_%d_%d_%d_%s" leg_prefix
         value.span.start.line value.span.start.column
@@ -179,7 +180,8 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
                      "AdaBasic CONTEXT signatory list exceeds approved MAX 8"
                    ~scope ~context_var:"ctx" ~pkh_var:(use "signer" pkh_var signer)
                    ~site:(fragment_site (leg_prefix ^ "-signer") span)
-                   ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~success)))
+                   ~reject:"AdaBasic CONTEXT signer REQUIRE failed" ~d2_checks
+                   ~success)))
   | Core.Transaction_validity_starts_at_or_after { deadline } -> (
       match name_binding deadline with
       | None ->
@@ -195,7 +197,8 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
                 (Fragment.validity_starts_at_or_after_bound ~scope
                    ~context_var:"ctx" ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity") span)
-                   ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)))
+                   ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~d2_checks
+                   ~success)))
   | Core.Transaction_validity_starts_after { deadline } -> (
       match name_binding deadline with
       | None ->
@@ -212,7 +215,7 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
                    ~deadline_var:(use "deadline" deadline_var deadline)
                    ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
                    ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
-                   ~success)))
+                   ~d2_checks ~success)))
   | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
       match name_binding beneficiary, name_binding minimum with
       | Some beneficiary_binding, Some minimum_binding -> (
@@ -223,7 +226,7 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
           | Some beneficiary_var, Some minimum_var ->
               fragment_result span
                 (Enrolled.bounded_value_paid_to_at_least_bound ~bounds:Enrolled.bounds ~scope
-                   ~context_var:"ctx"
+                   ~context_var:"ctx" ~d2_checks
                    ~beneficiary_var:(use "beneficiary" beneficiary_var beneficiary)
                    ~minimum_var:(use "minimum" minimum_var minimum)
                    ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
@@ -254,7 +257,7 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
             when Bytes.length credential = 28 ->
               fragment_result span
                 (Enrolled.bounded_value_paid_to_at_least
-                   ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+                   ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
                    ~beneficiary_credential:credential ~minimum:need
                    ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
                    ~projection_site:
@@ -297,7 +300,8 @@ let lower_require operands scope binders ~leg_prefix span success (expression : 
 
 (* Nest later REQUIREs inside earlier ones so evaluation/diagnostics hit the
    first written REQUIRE first (source order), not the reverse wrap order. *)
-let lower_requires operands scope binders ~leg_prefix success statements =
+let lower_requires operands scope binders ~leg_prefix ?(d2_checks = false)
+    success statements =
   (* A repeated source REQUIRE needs a fresh fragment site. Keep the first
      site's historical name, and allocate later sites in source order before
      lowering. This is only generated-name ownership; operand origins remain
@@ -319,7 +323,8 @@ let lower_requires operands scope binders ~leg_prefix success statements =
         let prefix = if previous = 0 then leg_prefix
           else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
         let* inner = walk (role :: seen) rest in
-        lower_require operands scope binders ~leg_prefix:prefix expr.Core.span inner expr
+        lower_require operands scope binders ~leg_prefix:prefix ~d2_checks
+          expr.Core.span inner expr
     | offender :: _ ->
         (* LD-A2 (lane 89): the offending statement carries the position. *)
         error_at offender.Core.span malformed_core
@@ -372,8 +377,8 @@ let hashlock_before_context_leg (statements : Core.statement list) : bool =
    parameterized by the decoded context and the inner success fragment.
    Operand uses are recorded now, in the same deepest-first order as
    [lower_require], so the operand inventory is unchanged. *)
-let lower_require_step operands scope binders ~leg_prefix span
-    (expression : Core.expr) =
+let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
+    span (expression : Core.expr) =
   let use role binding (value : Core.expr) =
     let role = Printf.sprintf "%s_%d_%d_%d_%d_%s" leg_prefix
         value.span.start.line value.span.start.column
@@ -397,7 +402,7 @@ let lower_require_step operands scope binders ~leg_prefix span
               let pkh_use = use "signer" pkh_var signer in
               Ok (fun context success ->
                 Enrolled.signer_present_bound_in_context
-                  ~bounds:Enrolled.bounds ~context ~pkh_var:pkh_use
+                  ~bounds:Enrolled.bounds ~context ~pkh_var:pkh_use ~d2_checks
                   ~overflow_site:
                     (fragment_site (leg_prefix ^ "-signer-overflow") span)
                   ~overflow_reject:
@@ -508,7 +513,8 @@ let lower_require_step operands scope binders ~leg_prefix span
    whose hashlocks trail every context leg reach this composition, where
    the partition preserves written order. Relative order within each class
    is source order. *)
-let lower_requires_in_context operands scope binders ~leg_prefix success
+let lower_requires_in_context operands scope binders ~leg_prefix
+    ?(d2_checks = false) success
     statements =
   let role (expression : Core.expr) =
     match expression.node with
@@ -528,7 +534,7 @@ let lower_requires_in_context operands scope binders ~leg_prefix success
           else Printf.sprintf "%s-repeat-%s-%d" leg_prefix role previous in
         let* tail = walk (role :: seen) rest in
         let* here =
-          lower_require_step operands scope binders ~leg_prefix:prefix
+          lower_require_step operands scope binders ~leg_prefix:prefix ~d2_checks
             expr.Core.span expr
         in
         (* Only the hashlock leg builds standalone; every other leg reads
@@ -580,7 +586,8 @@ let direct_context_plan (statements : Core.statement list) : string option =
       | _ -> None)
   | _ -> None
 
-let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
+let lower_arm operands ~scope ?(d2_checks = false) ~datum_binders
+    (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
   let leg_prefix = arm.constr.constr_name in
   let* success =
@@ -589,7 +596,8 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
          ~site:(fragment_site (leg_prefix ^ "-accept") arm.span))
   in
   let finish binders =
-    lower_requires operands scope binders ~leg_prefix success prefix
+    lower_requires operands scope binders ~leg_prefix ~d2_checks success
+      prefix
   in
   (* R-A: [Some binds] (SELECT CASE payload binds) decodes exactly the bound
      fields, positionally; [None] (MATCH … WHEN AS) opens every declared
@@ -649,14 +657,17 @@ let lower_arm operands ~scope ~datum_binders (arm : Core.match_arm) =
    [lower_arm] does. The dispatch establishing tag and exact arity dominates
    these projections, so projecting from the shared redeemer changes cost,
    not checks. *)
-let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
+let lower_arm_in_context operands ~scope ?(d2_checks = false) ~datum_binders
+    (arm : Core.match_arm) =
   let* prefix = arm_prefix arm.body arm.span in
   if hashlock_before_context_leg prefix then
     (* The written order (hashlock before a context leg) cannot nest a
        standalone check outside an owned one, so this arm keeps the legacy
        per-leg walks and source order. The ownerless arm stays a valid
        branch of the shared dispatch; datum projections stay shared. *)
-    let* legacy = lower_arm operands ~scope ~datum_binders arm in
+    let* legacy =
+      lower_arm operands ~scope ~d2_checks ~datum_binders arm
+    in
     Ok (fun _context -> Ok legacy)
   else
   let leg_prefix = arm.constr.constr_name in
@@ -677,8 +688,8 @@ let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
     | Some binds -> binds
   in
   if ordered = [] then
-    lower_requires_in_context operands scope datum_binders ~leg_prefix success
-      prefix
+    lower_requires_in_context operands scope datum_binders ~leg_prefix
+      ~d2_checks success prefix
   else
     let site_name =
       match arm.binds with
@@ -700,8 +711,8 @@ let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
     in
     let* all_binders, field_specs = collect datum_binders [] ordered in
     let* legs =
-      lower_requires_in_context operands scope all_binders ~leg_prefix success
-        prefix
+      lower_requires_in_context operands scope all_binders ~leg_prefix
+        ~d2_checks success prefix
     in
     Ok (fun context ->
       let* legs_fragment = legs context in
@@ -718,13 +729,17 @@ let lower_arm_in_context operands ~scope ~datum_binders (arm : Core.match_arm) =
 let tag_int tag =
   if Z.sign tag < 0 || not (Z.fits_int tag) then None else Some (Z.to_int tag)
 
-let lower_match operands ~scope ~purpose ~datum_binders ~(match_path : Core.expr)
+let[@warning "-16"] lower_match operands ~scope ~purpose ?(d2_checks = false)
+    ~datum_binders
+    ~(match_path : Core.expr)
     ~(arms : Core.match_arm list) ~(default_body : Core.statement list) =
   let* branches =
     List.fold_left
       (fun acc (arm : Core.match_arm) ->
         let* reversed = acc in
-        let* branch_fragment = lower_arm operands ~scope ~datum_binders arm in
+        let* branch_fragment =
+          lower_arm operands ~scope ~d2_checks ~datum_binders arm
+        in
         match tag_int arm.constr.tag with
         | None ->
             error_at arm.constr.span malformed_core
@@ -757,7 +772,7 @@ let lower_match operands ~scope ~purpose ~datum_binders ~(match_path : Core.expr
     | _ -> "AdaBasic CONTEXT unknown or malformed redeemer action"
   in
   fragment_result match_path.span
-    (Fragment.dispatch_redeemer_constr ~purpose ~scope ~context_var:"ctx"
+    (Fragment.dispatch_redeemer_constr ~purpose ~scope ~context_var:"ctx" ~d2_checks
        ~projection_site:(fragment_site "redeemer-project" match_path.span)
        ~branches:(List.rev branches)
        ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
@@ -772,7 +787,8 @@ let match_reject_message (default_body : Core.statement list) =
    the decoded context. Branch tags, arity checks and the WHEN OTHER
    validation match [lower_match]; the dispatch projects the constructor
    from the shared redeemer instead of decoding ScriptContext again. *)
-let lower_match_in_context operands ~scope ~datum_binders
+let[@warning "-16"] lower_match_in_context operands ~scope
+    ?(d2_checks = false) ~datum_binders
     ~(match_path : Core.expr) ~(arms : Core.match_arm list)
     ~(default_body : Core.statement list) =
   let* branch_closures =
@@ -780,7 +796,7 @@ let lower_match_in_context operands ~scope ~datum_binders
       (fun acc (arm : Core.match_arm) ->
         let* reversed = acc in
         let* branch_closure =
-          lower_arm_in_context operands ~scope ~datum_binders arm
+          lower_arm_in_context operands ~scope ~d2_checks ~datum_binders arm
         in
         match tag_int arm.constr.tag with
         | None ->
@@ -831,7 +847,8 @@ let lower_match_in_context operands ~scope ~datum_binders
    shared decoded pair with tails and element unwrap only. The per-field
    projections nest outermost-first in declaration order, so the observable
    failure order matches the old per-field walks. *)
-let nest_datum_fields ~scope (record : Core.record_declaration) body =
+let nest_datum_fields ~scope ?(d2_checks = false)
+    (record : Core.record_declaration) body =
   let field_site (field : Core.record_field) =
     fragment_site ("datum-" ^ field.field_name) field.span
   in
@@ -869,7 +886,8 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
     | (field, index, element, site) :: rest ->
         let* rest_frag = bind_fields datum inner rest in
         Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
-          ~reject:(field_reject field) ~body:(fun _ -> Ok rest_frag)
+          ~reject:(field_reject field) ~d2_checks
+          ~body:(fun _ -> Ok rest_frag)
   in
   let* specs, binders = collect 0 [] [] record.fields in
   (* Evaluate the body after the element checks, as the old walk did, so a
@@ -885,12 +903,12 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
          shared wrapper below belongs to projecting paths only. *)
       fragment_result record.span
         (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
-           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site ~d2_checks
            ~reject:constr_reject ~success:inner)
   | _ :: _ ->
       fragment_result record.span
         (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-           ~constr_tag:0 ~constr_arity:arity ~site:constr_site
+           ~constr_tag:0 ~constr_arity:arity ~site:constr_site ~d2_checks
            ~reject:constr_reject
            ~body:(fun datum -> bind_fields datum inner specs))
 
@@ -908,17 +926,13 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
    OTHER message for a MATCH, the first leg's reject for a direct body).
    The context decode returns an ownerless fragment, so the envelope-owned
    projections may wrap it; the legs keep their context-owned dispatch. *)
-let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
+let nest_datum_fields_in_context ~scope ?(d2_checks = false)
+    (record : Core.record_declaration)
     ~envelope_site ~envelope_reject ~decoder_use_site ~stable_projection_site
     ~context_reject ~(ledger_checks : Fragment.ledger_checks) build =
   (* Lane 96 r4 (ruling 18 opt-out): with [`Purpose_tag_only] the shared
      context decode projects raw (the datum envelope checks stay — the
      datum is user data); the legs and their rejects are unchanged. *)
-  let decode_context =
-    match ledger_checks with
-    | `All -> Fragment.with_decoded_context
-    | `Purpose_tag_only -> Fragment.with_projected_context
-  in
   let field_site (field : Core.record_field) =
     fragment_site ("datum-" ^ field.field_name) field.span
   in
@@ -949,7 +963,8 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
     | (field, index, element, site) :: rest ->
         let* rest_fragment = bind_fields datum inner rest in
         Fragment.with_datum_field_in_decoded ~datum ~index ~element ~site
-          ~reject:(field_reject field) ~body:(fun _ -> Ok rest_fragment)
+          ~reject:(field_reject field) ~d2_checks
+          ~body:(fun _ -> Ok rest_fragment)
   in
   let* specs, binders = collect 0 [] [] record.fields in
   let* legs_of_context = build binders in
@@ -960,13 +975,21 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
          context decode runs once inside it for the legs. *)
       fragment_result record.span
         (let* decoded =
-           decode_context ~purpose:Fragment.Guard_spending ~scope
-             ~context_var:"ctx" ~decoder_use_site ~stable_projection_site
-             ~reject:context_reject
-             ~body:(fun context -> legs_of_context context)
+           (match ledger_checks with
+            | `All ->
+                Fragment.with_decoded_context ~purpose:Fragment.Guard_spending
+                  ~scope ~context_var:"ctx" ~decoder_use_site
+                  ~stable_projection_site ~reject:context_reject ~d2_checks
+                  ~body:(fun context -> legs_of_context context)
+            | `Purpose_tag_only ->
+                Fragment.with_projected_context
+                  ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+                  ~decoder_use_site ~stable_projection_site
+                  ~reject:context_reject
+                  ~body:(fun context -> legs_of_context context))
          in
          Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
-           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site ~d2_checks
            ~reject:envelope_reject ~success:decoded)
   | _ :: _ ->
       (* Baseline order: the datum field projections wrap the context
@@ -975,14 +998,24 @@ let nest_datum_fields_in_context ~scope (record : Core.record_declaration)
          envelope-owned projections accept as their continuation. *)
       fragment_result record.span
         (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+           ~constr_tag:0 ~constr_arity:arity ~site:envelope_site ~d2_checks
            ~reject:envelope_reject
            ~body:(fun envelope ->
              let* decoded =
-               decode_context ~purpose:Fragment.Guard_spending ~scope
-                 ~context_var:"ctx" ~decoder_use_site ~stable_projection_site
-                 ~reject:context_reject
-                 ~body:(fun context -> legs_of_context context)
+               (match ledger_checks with
+                | `All ->
+                    Fragment.with_decoded_context
+                      ~purpose:Fragment.Guard_spending ~scope
+                      ~context_var:"ctx" ~decoder_use_site
+                      ~stable_projection_site ~reject:context_reject
+                      ~d2_checks
+                      ~body:(fun context -> legs_of_context context)
+                | `Purpose_tag_only ->
+                    Fragment.with_projected_context
+                      ~purpose:Fragment.Guard_spending ~scope
+                      ~context_var:"ctx" ~decoder_use_site
+                      ~stable_projection_site ~reject:context_reject
+                      ~body:(fun context -> legs_of_context context))
              in
              bind_fields envelope decoded specs))
 
@@ -1172,8 +1205,8 @@ let lower_flat_requires_in_context _operands _scope ~leg_prefix success
     apply success steps)
 
 let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
-    operands (_contract : Core.contract) (validator : Core.validator) legs
-    accept_span =
+    ?(d2_checks = false) operands (_contract : Core.contract)
+    (validator : Core.validator) legs accept_span =
   let* scope =
     fragment_result validator.span
       (Fragment.make_scope
@@ -1209,7 +1242,8 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
        ctx:arity2 and si:kind_int, where the outer guard faulted), and
        the duplicate ScriptContext/ScriptInfo decode is gone. *)
     let* inner =
-      lower_requires operands scope [] ~leg_prefix:"flat" success legs
+      lower_requires operands scope [] ~leg_prefix:"flat" ~d2_checks success
+        legs
     in
     let* spent =
       fragment_result validator.span
@@ -1226,8 +1260,81 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     in
     Ok (fragment, [], true)
 
+(** Lane 99 r2 item 3 (q2 d1): the nest paid-leg admission for
+    check==compile. In an admitted datum nest the paid legs must name
+    visible beneficiary and minimum bindings — exactly the [lower_require]
+    rule: both operands elaborate to [Core.Name] whose binding resolves
+    against the parameters and the datum record fields ([same_binding], as
+    the lowering compares). [Ok ()] when every paid leg resolves (or there
+    is none); [Error error] with the exact leg triple otherwise. Non-paid
+    legs keep today's check behavior. *)
+let nest_paid_legs_admitted (validator : Core.validator) (nest : nest) :
+    (unit, error) result =
+  let record =
+    match nest with
+    | Direct_datum { record; _ } | Matched_redeemer { record; _ } -> record
+  in
+  (* The leg binders, exactly as [lower_nested_validator] resolves them:
+     the declared parameters, then one binding per datum record field. *)
+  let visible =
+    validator.Core.parameters
+    @ List.map
+        (fun (field : Core.record_field) ->
+          {
+            Core.declared_name = field.Core.field_name;
+            typ = field.Core.typ;
+            kind = Core.Parameter;
+            span = field.Core.span;
+          })
+        record.Core.fields
+  in
+  let resolves binding =
+    List.exists (fun candidate -> same_binding candidate binding) visible
+  in
+  let check_expression (expression : Core.expr) =
+    match expression.Core.node with
+    | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
+        match name_binding beneficiary, name_binding minimum with
+        | Some beneficiary_binding, Some minimum_binding ->
+            if resolves beneficiary_binding && resolves minimum_binding then
+              Ok ()
+            else
+              error_at expression.Core.span malformed_core
+                "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings"
+        | _ ->
+            error_at expression.Core.span malformed_core
+              "VALUE_PAID_TO_AT_LEAST must name visible beneficiary and \
+               minimum bindings")
+    | _ -> Ok ()
+  in
+  let check_statements statements =
+    List.fold_left
+      (fun acc (statement : Core.statement) ->
+        match acc with
+        | Error _ -> acc
+        | Ok () -> (
+            match statement.Core.node with
+            | Core.Require expression -> check_expression expression
+            | _ -> Ok ()))
+      (Ok ()) statements
+  in
+  let* () =
+    match nest with
+    | Direct_datum { body; _ } -> check_statements body
+    | Matched_redeemer { arms; default_body; _ } ->
+        let* () = check_statements default_body in
+        List.fold_left
+          (fun acc (arm : Core.match_arm) ->
+            match acc with
+            | Error _ -> acc
+            | Ok () -> check_statements arm.Core.body)
+          (Ok ()) arms
+  in
+  Ok ()
+
 let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
-    operands (_contract : Core.contract) (validator : Core.validator) nest =
+    ?(d2_checks = false) operands (_contract : Core.contract)
+    (validator : Core.validator) nest =
   let ledger_checks = ledger_checks_of check_policy in
     let purpose = guard_purpose validator.purpose in
     let* scope =
@@ -1261,7 +1368,7 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
           { record; match_path; arms; default_body } ->
           ( record,
             fun datum_binders ->
-              lower_match operands ~scope ~purpose
+              lower_match operands ~scope ~purpose ~d2_checks
                 ~datum_binders:(parameter_binders @ datum_binders)
                 ~match_path ~arms ~default_body )
       | Direct_datum { record; body } ->
@@ -1276,7 +1383,7 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
                   in
                   lower_requires operands scope
                     (parameter_binders @ datum_binders) ~leg_prefix:"datum"
-                    success (List.rev reversed)
+                    ~d2_checks success (List.rev reversed)
               | _ ->
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT" )
@@ -1307,7 +1414,7 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
     in
     let* fragment =
       match context_once_reject with
-      | None -> nest_datum_fields ~scope record lower_body
+      | None -> nest_datum_fields ~scope ~d2_checks record lower_body
       | Some context_reject ->
           let envelope_site = fragment_site "datum-constr" record.span in
           let envelope_reject =
@@ -1318,12 +1425,12 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
               let decoder_site =
                 fragment_site "redeemer-project" match_path.span
               in
-              nest_datum_fields_in_context ~scope record ~envelope_site
-                ~envelope_reject ~decoder_use_site:decoder_site
+              nest_datum_fields_in_context ~scope ~d2_checks record
+                ~envelope_site ~envelope_reject ~decoder_use_site:decoder_site
                 ~stable_projection_site:(Some decoder_site) ~context_reject
                 ~ledger_checks
                 (fun datum_binders ->
-                  lower_match_in_context operands ~scope
+                  lower_match_in_context operands ~scope ~d2_checks
                     ~datum_binders:(parameter_binders @ datum_binders)
                     ~match_path ~arms ~default_body)
           | Direct_datum { body; _ } -> (
@@ -1336,8 +1443,8 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
                       (Fragment.unit_success ~scope
                          ~site:(fragment_site "datum-accept" accept_span))
                   in
-                  nest_datum_fields_in_context ~scope record ~envelope_site
-                    ~envelope_reject
+                  nest_datum_fields_in_context ~scope ~d2_checks record
+                    ~envelope_site ~envelope_reject
                     ~decoder_use_site:
                       (fragment_site "context-decode" record.span)
                     ~stable_projection_site:None ~context_reject
@@ -1345,34 +1452,42 @@ let lower_nested_validator ?(check_policy = Cabol_common.Check_policy.all_on)
                     (fun datum_binders ->
                       lower_requires_in_context operands scope
                         (parameter_binders @ datum_binders) ~leg_prefix:"datum"
-                        success prefix)
+                        ~d2_checks success prefix)
               | _ ->
                   error_at validator.span malformed_core
                     "direct datum body must end with ACCEPT"))
     in
     Ok (fragment, parameter_decodes, false)
 
+(* Lane 99 item 3 (LD-A2 rows 1-2): the purpose-gate triple, shared with
+   the check post-pass ([Basic_purpose_read]) so check refuses exactly
+   what compile refuses. *)
+let purpose_gate_message =
+  "Basic_context_residual currently supports SPENDING CONTEXT validators"
+
 let lower_validator ?(check_policy = Cabol_common.Check_policy.all_on)
-    operands (contract : Core.contract) (validator : Core.validator) =
+    ?(d2_checks = false) operands (contract : Core.contract)
+    (validator : Core.validator) =
   if validator.context = None then
     error_at validator.span malformed_core
       "Basic_context_residual requires a CONTEXT validator"
   else if validator.purpose <> Some Core.Spending then
-    error_at validator.span malformed_core
-      "Basic_context_residual currently supports SPENDING CONTEXT validators"
+    error_at validator.span malformed_core purpose_gate_message
   else if validator.parameters <> [] then
     let* nest =
       parse_nest ~allow_direct_datum:true contract validator.body
     in
-    lower_nested_validator ~check_policy operands contract validator nest
+    lower_nested_validator ~check_policy ~d2_checks operands contract validator
+      nest
   else
     match flat_legs_body validator.body with
     | Some (legs, accept_span) ->
-        lower_flat_validator ~check_policy operands contract validator legs
-          accept_span
+        lower_flat_validator ~check_policy ~d2_checks operands contract validator
+          legs accept_span
     | None ->
         let* nest = parse_nest ~allow_direct_datum:false contract validator.body in
-        lower_nested_validator ~check_policy operands contract validator nest
+        lower_nested_validator ~check_policy ~d2_checks operands contract validator
+      nest
 
 
 let backend_input ~filename ~source ~(parameterized : bool) program locs =
@@ -1410,9 +1525,9 @@ let backend_config ~(script_params : Config.script_param list) () =
 
 (* Spending boundary: a SPENDING validator checks the spent output
    reference explicitly (Basic_spent_ref); the context binder is [ctx]. *)
-let spent_ref_guard (validator : Core.validator) body =
+let spent_ref_guard ?(d2_checks = false) (validator : Core.validator) body =
   if validator.purpose = Some Core.Spending then
-    Basic_spent_ref.guard ~context_var:"ctx" body
+    Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" body
   else body
 
 let compile_contract ?requested_optimization
@@ -1437,8 +1552,13 @@ let compile_contract ?requested_optimization
           parameters
       in
       let operands = ref [] in
+      (* D2 (user decision 2026-11-05): the decided kind checks ride the
+         level, like the policy's D2 bit. *)
+      let d2_checks =
+        Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+      in
       let* fragment, parameter_decodes, spent_nested =
-        lower_validator ~check_policy operands contract validator
+        lower_validator ~check_policy ~d2_checks operands contract validator
       in
       let term =
         if projected then Fragment.term ~ledger_checks fragment
@@ -1449,7 +1569,7 @@ let compile_contract ?requested_optimization
          keeps the outer guard; the projected route drops it (item 1). *)
       let guarded =
         if projected || spent_nested then term
-        else spent_ref_guard validator term
+        else spent_ref_guard ~d2_checks validator term
       in
       let program =
         Builder.program ~name:(contract.name ^ "-context")

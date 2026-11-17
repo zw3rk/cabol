@@ -454,6 +454,12 @@ let require_intrinsic = Basic_purpose_read.require_intrinsic
 
 let checked_signer_list_max = Basic_purpose_read.checked_signer_list_max
 
+(* Lane 99 r2 B1 (review r1): the lowering envelope keeps the inner
+   route code in the human text — `[ABAS-LOWER] [<route-code>] <text>` —
+   exactly as USAGE.md:330-363 and examples/adabasic/README.md document
+   and as the contract route renders. The structured fields keep code and
+   span separately (code ABAS-LOWER, primary span); the human
+   [Diagnostic.to_string] still shows both codes. *)
 let lowering_error_outcome ~span ~inner ~message =
   {
     Compile.artifacts = None;
@@ -600,6 +606,36 @@ let chain_equivalent_outcome ~filename ~contract_name validator_name
   else lowering_error_outcome ~span:error.Syntax.span ~inner:error.Syntax.code
     ~message:error.Syntax.message
 
+(** Lane 99 r2 item 3 (q2 multi): the `check` subcommand reports the same
+    outcome `compile` reports for check-detected refusals: the
+    chain-equivalent wrap for the single-hint class, the contract-route
+    wrap for the multi-hint class (E2401 + command notes), the exact echo
+    otherwise. This is the shared home of the [compile_source_for_output_with]
+    check-echo arms, so the two subcommands agree triple-for-triple. *)
+let check_subcommand_outcome ~filename (program : Syntax_ast.program)
+    (detailed : Basic_check.detailed_error) : Compile.compile_outcome =
+  match
+    ( item3_lowering_validator program,
+      detailed.error.Syntax.code,
+      detailed.multi_notes )
+  with
+  | Some validator_name, "ABAS-E2401", _ ->
+      let contract_name =
+        Syntax_ast.identifier_name program.Syntax_ast.envelope.Syntax_ast.name
+      in
+      chain_equivalent_outcome ~filename ~contract_name validator_name
+        detailed.error
+  | None, "ABAS-E2401", Some notes ->
+      (* The check-side multi-hint refusal carries its command notes;
+         reproduce the lowering outcome byte-identically (ABAS-LOWER wrap +
+         message + notes) so check == compile holds for multi files exactly
+         as for the single-hint class. *)
+      contract_route_outcome ~span:detailed.error.Syntax.span
+        ~message:detailed.error.Syntax.message ~notes
+  | _ ->
+      exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing
+        detailed.error
+
 let ledger_projected (policy : Cabol_common.Check_policy.t) =
   not (Cabol_common.Check_policy.class_on policy
          Cabol_common.Check_policy.Ledger_context)
@@ -707,6 +743,11 @@ let parameterized_structural_plan =
 let compile_parameterized_structural ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
     ~source (contract : Core.contract) (validator : Core.validator) plan =
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let operands = ref [] in
   let use role binding span =
     let operand = Runtime.Cps_spans.operand ~role ~binding ~span in
@@ -719,9 +760,16 @@ let compile_parameterized_structural ?requested_optimization
      always stay. *)
   let projected = ledger_projected check_policy in
   let ledger_checks = ledger_checks_of check_policy in
-  let decode_context =
-    if projected then Fragment.with_projected_context
-    else Fragment.with_decoded_context
+  (* D2: the decoded branch carries the decided kind checks; the
+     projected (opt-out) branch keeps raw walks. *)
+  let decode_context ~purpose ~scope ~context_var ~decoder_use_site
+      ~stable_projection_site ~reject ~body =
+    if projected then
+      Fragment.with_projected_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~body
+    else
+      Fragment.with_decoded_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   let result =
     match plan with
@@ -744,7 +792,7 @@ let compile_parameterized_structural ?requested_optimization
                ~reject:"AdaBasic parameterized Cancel: script purpose mismatch"
                ~body:(fun context ->
                  Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
-                   ~overflow_site:
+                   ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
                      "AdaBasic parameterized Cancel signatory list exceeds approved MAX 8"
@@ -792,6 +840,7 @@ let compile_parameterized_structural ?requested_optimization
                ~body:(fun context ->
                  let* signed =
                    Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
+                     ~d2_checks
                      ~overflow_site:
                        (fragment_site "signer-overflow" signer_span)
                      ~overflow_reject:
@@ -877,7 +926,7 @@ let compile_parameterized_structural ?requested_optimization
                      ~success:paid
                  in
                  Enrolled.signer_present_bound_in_context ~bounds:Enrolled.bounds
-                   ~overflow_site:
+                   ~d2_checks ~overflow_site:
                      (fragment_site "signer-overflow" signer_span)
                    ~overflow_reject:
                      "AdaBasic parameterized Claim signatory list exceeds approved MAX 8"
@@ -1169,14 +1218,26 @@ let compile_structural_validator ?requested_optimization
     | stmt :: _ -> e2401_outcome ~span:stmt.span
     | [] -> e2401_outcome ~span:validator.span
   in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the shared
      envelope decode projects raw and the gate discharges tag-only; the
      program's own signer/validity checks always stay. *)
   let projected = ledger_projected check_policy in
   let ledger_checks = ledger_checks_of check_policy in
-  let decode_context =
-    if projected then Fragment.with_projected_context
-    else Fragment.with_decoded_context
+  (* D2: the decoded branch carries the decided kind checks; the
+     projected (opt-out) branch keeps raw walks. *)
+  let decode_context ~purpose ~scope ~context_var ~decoder_use_site
+      ~stable_projection_site ~reject ~body =
+    if projected then
+      Fragment.with_projected_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~body
+    else
+      Fragment.with_decoded_context ~purpose ~scope ~context_var
+        ~decoder_use_site ~stable_projection_site ~reject ~d2_checks ~body
   in
   match validator.purpose with
   | Some
@@ -1268,7 +1329,7 @@ let compile_structural_validator ?requested_optimization
                            ~stable_projection_site:None
                            ~reject:"AdaBasic shared signer: script purpose mismatch"
                            ~body:(fun context ->
-                             Fragment.signer_present_in_context
+                             Fragment.signer_present_in_context ~d2_checks
                                ~max_signatories
                                ~overflow_site:
                                  (fragment_site "signer-overflow" require.span)
@@ -1334,7 +1395,7 @@ let compile_structural_validator ?requested_optimization
                                 mismatch"
                              ~body:(fun context ->
                                Fragment.signer_present_in_context ~context
-                                 ~pkh
+                                 ~d2_checks ~pkh
                                  ~site:
                                    (fragment_site "signer" require.span)
                                  ~reject:
@@ -1343,7 +1404,7 @@ let compile_structural_validator ?requested_optimization
                       else
                         let* legs =
                           fragment_result_string require.span
-                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+                            (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks ~pkh
                                ~overflow_site:(fragment_site "signer-overflow" require.span)
                                ~overflow_reject:"AdaBasic signatory overflow"
                                ~site:(fragment_site "signer" require.span)
@@ -1414,7 +1475,7 @@ let compile_structural_validator ?requested_optimization
                       else
                         fragment_result_string require.span
                           (Fragment.validity_starts_at_or_after ~scope
-                             ~context_var:"ctx" ~deadline:(Z.to_int bound)
+                             ~context_var:"ctx" ~d2_checks ~deadline:(Z.to_int bound)
                              ~site:(fragment_site "validity" require.span)
                              ~reject:"AdaBasic shared valid-from REQUIRE failed"
                              ~success)
@@ -1622,7 +1683,12 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
         match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
                 validator with
         | Basic_pure_cps.Compiled outcome ->
-            keep ~route:"pure" ~span:validator.span outcome
+            (* Lane 99 item 2: the pure route takes no context and proves
+               no checks, so ledger-context off changes nothing — it
+               compiles unchanged rather than refusing. *)
+            keep ~route:"pure" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_pure_cps.Lowering_error error ->
             context_lowering_outcome error
         | Basic_pure_cps.Not_applicable -> (
@@ -1703,11 +1769,13 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
            without the purpose line keep their exact previous routes (GEN-7
            purpose-gated empty ACCEPT; ABAS-E2402). *)
         match
-          Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-            contract validator
+          Basic_rewarding_residual.try_compile_with ?requested_optimization ~check_policy:policy
+            ~output_file ~filename ~source contract validator
         with
         | Basic_rewarding_residual.Compiled outcome ->
-            keep ~route:"rewarding" ~span:validator.span outcome
+            keep ~route:"rewarding" ~span:validator.span
+              ~honoured:[ Cabol_common.Check_policy.Ledger_context ]
+              outcome
         | Basic_rewarding_residual.Lowering_error error ->
             general_fallback ?requested_optimization ~check_policy:policy
               ~route:"rewarding" ~output_file ~filename ~source contract validator
@@ -1966,31 +2034,10 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
           match
             Basic_check.check_with_filename_detailed ~filename program
           with
-          | Error detailed -> (
-              match
-                ( item3_lowering_validator program,
-                  detailed.error.Syntax.code,
-                  detailed.multi_notes )
-              with
-              | Some validator_name, "ABAS-E2401", _ ->
-                  let contract_name =
-                    Syntax_ast.identifier_name
-                      program.Syntax_ast.envelope.Syntax_ast.name
-                  in
-                  chain_equivalent_outcome ~filename ~contract_name
-                    validator_name detailed.error
-              | None, "ABAS-E2401", Some notes ->
-                  (* Lane 96 (R3-N3 option (a)): the check-side multi-hint
-                     refusal carries its command notes; reproduce the
-                     lowering outcome byte-identically (ABAS-LOWER wrap +
-                     message + notes) so check == compile holds for multi
-                     files exactly as for the single-hint class. *)
-                  contract_route_outcome
-                    ~span:detailed.error.Syntax.span
-                    ~message:detailed.error.Syntax.message ~notes
-              | _ ->
-                  exact_error_outcome
-                    ~origin:Cabol_backend.Diagnostic.Typing detailed.error)
+          | Error detailed ->
+              (* Lane 99 r2 item 3: the shared check-echo home, so `check`
+                 and `compile` report check-detected refusals identically. *)
+              check_subcommand_outcome ~filename program detailed
           | Ok contract ->
               compile_checked_contract ?requested_optimization ~check_policy:policy
                 ~output_file ~filename ~script_params_path source contract))

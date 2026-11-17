@@ -232,7 +232,7 @@ let build_fragment plan extracted =
                 (match
                    (* [None] reads the whole signatory list. [Some n] is
                       the author's cap, including a cap of 8. *)
-                   F.bounded_authorized_signer_count_at_least ~scope
+                   F.bounded_authorized_signer_count_at_least ~d2_checks:false ~scope
                      ~context_var:"ctx"
                      ?max_signatories:(Option.map Z.to_int plan.maximum)
                      ~authorized:(List.map Bytes.of_string (R.authorized extracted))
