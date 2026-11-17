@@ -109,15 +109,13 @@
 % carrier position on this surface; it consumes the tx info as its
 % context operand (LD-D3). semidet is consistent with a relation that
 % yields no solutions.
-:- predicate(guess_verified/1).
+:- param(guess_verified/1).
 :- argument(guess_verified/1, 1, tx_info, in).
-:- determinism(guess_verified/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): guess verification lives in the off-chain
-% remainder (see the header) and is not ported, so the clause is
-% explicitly empty: the guarded leg rejects loudly instead of a silent
-% false leg.
-guess_verified(_) :- 1 = 0.
+% r9 (lane 91, :- param): guess verification lives in the off-chain
+% remainder (see the header) and is not ported; the relation carries the
+% guarded leg reject-closed as a deployment pin whose sidecar value no
+% transaction blob satisfies — the check itself remains unported (CLG-15).
 
 % The head exposes the complete outer V3 path used by this validator
 % (CLG-04): spending purpose, with _Redeemer and _Datum as named ignores

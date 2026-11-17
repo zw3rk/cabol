@@ -80,24 +80,15 @@
 % 46-54, 71-74); see header note. multisig_signer/1 is a signer test over
 % the deployed signatory set, so it consumes a key: in and semidet
 % (LD-D3). min_num_signatures/1 yields the deployed threshold.
-:- predicate(multisig_signer/1).
+:- param(multisig_signer/1).
 :- argument(multisig_signer/1, 1, payment_key_hash, in).
-:- determinism(multisig_signer/1, semidet).
-:- predicate(min_num_signatures/1).
+:- param(min_num_signatures/1).
 :- argument(min_num_signatures/1, 1, integer, out).
-:- determinism(min_num_signatures/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): signatories and threshold are fixed at
-% deployment and no values are provisioned in this artifact, so the
-% clauses are explicitly empty: the guarded legs reject loudly instead
-% of silent false legs. (:- param documents the deployment story, but
-% the locked lowering does not bind deployment parameters yet.) The
-% out-mode call site needs a producer, so the empty threshold clause
-% carries a literal head (0); the body always fails, so it never
-% materializes and the leg still rejects exactly as before.
-multisig_signer(_) :- 1 = 0.
-
-min_num_signatures(0) :- 1 = 0.
+% r9 (lane 91, :- param): signatories and threshold are fixed at deployment;
+% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
+% literals are fabricated in source (CLG-19.3). The guarded legs enforce
+% the applied key and threshold.
 :- predicate(multisig_present/2).
 :- argument(multisig_present/2, 1, tx_info, in).
 :- argument(multisig_present/2, 2, payment_key_hash, out).

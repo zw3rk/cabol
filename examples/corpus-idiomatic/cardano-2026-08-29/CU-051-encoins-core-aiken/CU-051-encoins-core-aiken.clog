@@ -130,14 +130,13 @@
 % the required_signer shape) and defined by NO clauses, so the goal fails
 % for every TxInfo and the entry rejects every context: the CLG-17(b)
 % fail-closed posture with the missing condition carried by name.
-:- predicate(ledger_mint_redeemer_present/1).
+:- param(ledger_mint_redeemer_present/1).
 :- argument(ledger_mint_redeemer_present/1, 1, tx_info, in).
-:- determinism(ledger_mint_redeemer_present/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): the minting policy has no clause here (see
-% the header), so the companion check is explicitly empty: the spend leg
-% that needs it rejects loudly instead of a silent false leg.
-ledger_mint_redeemer_present(_) :- 1 = 0.
+% r9 (lane 91, :- param): the minting-policy companion check is not ported
+% (see the header); the relation carries the spend leg reject-closed as a
+% deployment pin whose sidecar value no transaction blob satisfies — the
+% check itself remains unported (CLG-15).
 
 % The head exposes the complete outer V3 path of the source's Ledger
 % spending validator: the spent output reference, the ignored Void

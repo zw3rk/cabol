@@ -110,25 +110,15 @@
 % (LD-D3). deployed_require_after/1 produces the deployed timestamp for
 % the comparison, so it is out; the parameter is a single value, so
 % semidet (LD-D3).
-:- predicate(deployed_require_signature/1).
+:- param(deployed_require_signature/1).
 :- argument(deployed_require_signature/1, 1, payment_key_hash, in).
-:- determinism(deployed_require_signature/1, semidet).
-:- predicate(deployed_require_after/1).
+:- param(deployed_require_after/1).
 :- argument(deployed_require_after/1, 1, integer, out).
-:- determinism(deployed_require_after/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): both deployment relations are bound at build
-% time and no values are provisioned in this artifact, so their clauses
-% are explicitly empty: the guarded legs reject loudly instead of silent
-% false legs. (:- param would document the deployment story, but the
-% locked lowering does not bind deployment parameters yet, so param
-% declarations refuse at compile with CLOG-LOCKED-ROUTE.) The out-mode
-% call site needs a producer for the bound variable, so the empty clause
-% carries a literal head (0 here); the body always fails, so the literal
-% never materializes and the leg still rejects exactly as before.
-deployed_require_signature(_) :- 1 = 0.
-
-deployed_require_after(0) :- 1 = 0.
+% r9 (lane 91, :- param): both deployment relations are bound at deployment;
+% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
+% literals are fabricated in source (CLG-19.3). The guarded legs enforce
+% the applied key and timestamp.
 
 % RequireSignature(h) (source lines 60-61): the deployed key must sign.
 % tx_signer/2 binds Required first so the in-mode deployment test is

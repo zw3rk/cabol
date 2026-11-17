@@ -119,15 +119,13 @@
 % lines 93-99, 152-155); values are fixed at deployment and no key
 % literal is fabricated here (CLG-19.3). It consumes a key, so in and
 % semidet (LD-D3).
-:- predicate(vesting_owner/1).
+:- param(vesting_owner/1).
 :- argument(vesting_owner/1, 1, payment_key_hash, in).
-:- determinism(vesting_owner/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): the vesting owner key is fixed off-chain
-% (mustBeSignedBy, see the header) and no value is provisioned in this
-% artifact, so the clause is explicitly empty: the guarded leg rejects
-% loudly instead of a silent false leg.
-vesting_owner(_) :- 1 = 0.
+% r9 (lane 91, :- param): the vesting owner key is fixed off-chain
+% (mustBeSignedBy, see the header); its value arrives from the deployment
+% sidecar (SUB-PARAM-1) — no literal is fabricated in source (CLG-19.3).
+% The guarded leg enforces the applied key.
 
 % The expressible conjunct: the deployed owner's key signs the spending
 % transaction (source line 145). The signer enumeration is the imported,
@@ -140,14 +138,13 @@ vesting_owner(_) :- 1 = 0.
 % (source lines 134-140): declared, with no defining clauses — see the
 % header posture note (CLG-17 b). semidet is consistent with a relation
 % that yields no solutions.
-:- predicate(unvested_value_preserved/1).
+:- param(unvested_value_preserved/1).
 :- argument(unvested_value_preserved/1, 1, tx_info, in).
-:- determinism(unvested_value_preserved/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): the value-preservation check is not ported
-% (see the header), so the clause is explicitly empty: the guarded leg
-% rejects loudly instead of a silent false leg.
-unvested_value_preserved(_) :- 1 = 0.
+% r9 (lane 91, :- param): the value-preservation check is not ported (see
+% the header); the relation carries the guarded leg reject-closed as a
+% deployment pin whose sidecar value no transaction blob satisfies — the
+% check itself remains unported (CLG-15).
 
 owner_signed(TxInfo) :-
     tx_signer(TxInfo, Owner),

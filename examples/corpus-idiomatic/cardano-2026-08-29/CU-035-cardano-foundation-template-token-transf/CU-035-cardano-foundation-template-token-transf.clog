@@ -101,14 +101,12 @@
 % keys, so it consumes a key: in and semidet (LD-D3). It carries no clause
 % here - the applied receiver key hash is fixed at deployment and none is
 % fabricated (CLG-19.3, the CU-019 factory_owner form).
-:- predicate(token_receiver/1).
+:- param(token_receiver/1).
 :- argument(token_receiver/1, 1, payment_key_hash, in).
-:- determinism(token_receiver/1, semidet).
 
-% r7 (lane 91, B4/CLOG-E3013): the receiver key is fixed at deployment and
-% no value is provisioned in this artifact, so the clause is explicitly
-% empty: receiver-gated legs reject loudly instead of a silent false leg.
-token_receiver(_) :- 1 = 0.
+% r9 (lane 91, :- param): the receiver key is fixed at deployment; its value
+% arrives from the deployment sidecar (SUB-PARAM-1) — no literal is
+% fabricated in source (CLG-19.3). Receiver-gated legs enforce the applied key.
 
 % The head exposes the spending purpose; the spent datum option stays a
 % named underscore exactly as the source ignores it (_datum_opt:
