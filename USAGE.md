@@ -440,10 +440,14 @@ entries stay located rejects. Key slots (`SignedBy` signer,
 redeemer field, the whole redeemer); a quoted string is refused with
 located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
 Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
-value level (fail-closed), never a forgery vector. A purpose-specific
-leg under the wrong purpose (no matching cast) is leg-false under
-connectives today (top-level: the gate rejects); ADDENDUM 6(3) will
-make it a located compile error naming the needed cast instead.
+value level (fail-closed), never a forgery vector. A program that uses
+a purpose-specific leg (`MintsExactlyOne`, `AuthoritySpent`,
+`RewardCredIs`, and any other purpose-bound leg) without the matching
+cast is a located compile error (`PASC-EP-E008`) naming the needed cast
+(ADDENDUM 6(3), user decision 2026-11-17); the runtime
+leg-false-under-wrong-purpose path is removed. Explicit-key mint legs
+(`MintsAssetAtLeast`, `MintsAssetExactly`) stay purpose-free: their
+walks read explicit mint entries on any `ScriptInfo`.
 `RewardCredIs` compares credential payload bytes only (the
 `PubKey`/`Script` variant is ignored). A locked program without a
 cast is R2 (any purpose); the flat older-route form defaults to

@@ -650,6 +650,20 @@ diagnostics.
   refusal, 6(2) -O1 prepass removal + map re-pin revert, 6(1) re-baseline
   vs MAIN artifacts, remaining retire-pin conversions, final batteries
   and family gates.
+  PasCard status 2026-11-18 (lane l88 r10): twins 7-15 landed with
+  verdict agreement default AND -O1 and cost caps (default all held;
+  -O1 OPEN for twins 3, 9, 13, 14-upper and 15b-dyn, pending the 6(1)
+  re-baseline). ADDENDUM 6(3) LANDED: purpose-bound legs without the
+  matching cast are located `PASC-EP-E008` (runtime leg-false path
+  removed; explicit-key mint legs stay purpose-free). ADDENDUM 6(2)
+  LANDED: PasCard-only -O1 prepass removed, nine map re-pins reverted
+  to full-map pins; caps met by lowering (unused-TxInfo skip, redundant
+  fragment-guard skip). MintLock fixed: the sha256 fragment declares
+  the envelope purpose (Minting under a Minting cast) instead of
+  hardcoded Spending. OPEN: 6(1) MAIN-baseline campaign for the -O1
+  caps, remaining retire-pin conversions (~50 cells), twin-9 datum -O1
+  mem (+21 words), final 102-pair/B1/B2/STOP/full test-pascard +
+  test-family gates, DONE report.
 
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
