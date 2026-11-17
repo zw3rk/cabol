@@ -922,13 +922,20 @@ let validity_unchecked_shared ~upper : C.var =
 
 let validity_unchecked ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
+  (* Lane 90 r9 F3: each continuation copy builds isolated (as
+     validity_checked does). The two copies are sibling lambdas, so an
+     opening or view entry recorded while building one copy must not
+     leak into the other: the sibling would reference a binder bound
+     only inside the first lambda ([BE-CPS-WF] Free variable in CPS on
+     an upper fence followed by a raw datum read). *)
   let shared = validity_unchecked_shared ~upper in
   let ep = H.fresh_var "lk_uval_ep" in
   let u = H.fresh_var "lk_uval_u" in
   C.TApp
     ( C.TVar shared,
-      [ C.TVar txinfo; lam_nest [ ep ] (finite ep); lam_nest [ u ] (infinite ()) ]
-    )
+      [ C.TVar txinfo;
+        lam_nest [ ep ] (emit_isolated (fun () -> finite ep));
+        lam_nest [ u ] (emit_isolated (fun () -> infinite ())) ] )
 
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =

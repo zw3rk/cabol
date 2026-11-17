@@ -2494,6 +2494,91 @@ let compile_ledger_off ~label src =
   in
   artifacts_of ~label:(label ^ "-ledger-off") outcome
 
+let compile_ledger_off_o1 ~label src =
+  let cli =
+    match
+      Cabol_common.Check_policy.(add_unchecked empty_cli "ledger-context")
+    with
+    | Ok cli -> cli
+    | Error message ->
+        assert_failure (label ^ ": unchecked class: " ^ message)
+  in
+  let policy = Cabol_common.Check_policy.(merge ~cli ~source:[]) in
+  artifacts_of ~label:(label ^ "-ledger-off-O1")
+    (try
+       Ok
+         (Karda.Surface.with_check_policy policy (fun () ->
+              Surface.compile_auto_with
+                ~requested_optimization:Cabol_common.Optimization_level.O1
+                ~path:(label ^ "-ledger-off-O1.karda") src))
+     with Invalid_argument message -> Error message)
+
+(* Extension F unchecked-scope (lane 90 r9 F3): an upper validity fence
+   under ledger-context OFF takes the unchecked walk, whose finite and
+   infinite continuation copies are sibling lambdas. Each copy builds
+   isolated (as validity_checked does): openings and view-memo entries
+   recorded while building one copy stay in that copy, so a raw datum
+   read after the fence compiles instead of failing with [BE-CPS-WF]
+   Free variable in CPS. Cells pin the --unchecked=ledger-context flag
+   form and the in-source unchecked header form, at default and -O1,
+   with accept/reject verdicts on the compiled artifacts. *)
+let upper_fence_datum_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  rawDatum: s`datum;";
+      "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+      "  maybeFields: constrFields[rawDatum];";
+      "  require[\"datum must be present\"; 1 = count[maybeFields]];";
+      "  datum: first[maybeFields];";
+      "  require[\"before\"; ctx`tx[`validity;`to] <= 5000];";
+      "  beneficiary: field[datum; 0];";
+      "  signed: beneficiary in ctx`tx`signatories;";
+      "  require[\"field vesting\"; signed];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let upper_fence_datum_ctx ~signatories upper =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true upper)
+      ~signatories ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ b "in_tx"; i 0 ];
+        just (vesting_datum ~beneficiary:pkh_a ~deadline:2000) ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+let test_eval_upper_fence_datum_off _ =
+  let label = "eval-upper-fence-datum" in
+  let src_off = "unchecked:`ledgerContext;\n" ^ upper_fence_datum_source in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 upper_fence_datum_source));
+      ("-O1", compile_o1 ~label upper_fence_datum_source);
+      ("-off", compile_ledger_off ~label upper_fence_datum_source);
+      ("-off-O1", compile_ledger_off_o1 ~label upper_fence_datum_source);
+      ("-src-off", artifacts_of ~label:(label ^ "-src-off")
+                      (compile_auto ~path:(label ^ "-src-off.karda") src_off));
+      ("-src-off-O1", compile_o1 ~label:(label ^ "-src-off") src_off) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-finite-signed") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_a ] (Finite 4000));
+      assert_reject ~label:(label ^ tag ^ "-posinf") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_a ] Pos_inf);
+      assert_reject ~label:(label ^ tag ^ "-unsigned") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_b ] (Finite 4000)))
+    sets
+
 let test_eval_spending_narrow_payload_verdicts _ =
   let label = "eval-spending-payload" in
   let arts =
@@ -2888,6 +2973,7 @@ let () =
              "vault-claim-verdicts" >:: test_eval_vault_claim_verdicts;
              "field-verdicts" >:: test_eval_field_verdicts;
              "field-list-verdicts" >:: test_eval_field_list_verdicts;
+             "upper-fence-datum-off" >:: test_eval_upper_fence_datum_off;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
