@@ -263,6 +263,16 @@ val cbl84_map_binder_intro_seq :
     the historical handling. *)
 val cbl84_recorded_read_span : string -> Cabol_common.Ast.loc option
 
+(** Lane 69 r21 (review r20 B3): whether [l] is a recorded operand
+    span of a source-level read, SEARCH VARYING reference or write of
+    [name] (same tables and exclusions as
+    [cbl84_recorded_read_span]). The validator uses it to tell a
+    free leaf's own span (the lowering wrapped this very read in it)
+    from an ancestor's span (a statement start, a caller's PERFORM,
+    a paragraph header, or a consumer the optimizer moved the leaf
+    into). *)
+val cbl84_has_record_span : string -> Cabol_common.Ast.loc -> bool
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

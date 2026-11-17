@@ -993,6 +993,17 @@ let cbl84_map_binder_intro_seq name =
     read. Empty-filename spans (dummies) are dropped. [None] when no
     such record exists — the validator and the backend keep the
     historical behavior for that name. *)
+let cbl84_has_record_span name (l : Cabol_common.Ast.loc) =
+  let non_plumbing q = not (cbl84_is_plumbing_seq q) in
+  let in_uses tbl =
+    List.exists (fun (n, l', _, q) -> n = name && non_plumbing q && l' = l) tbl
+  in
+  in_uses !cbl84_unbound_uses
+  || List.exists
+       (fun (n, l', _, q, _) -> n = name && non_plumbing q && l' = l)
+       !cbl84_search_refs
+  || in_uses !cbl84_unbound_writes
+
 let cbl84_recorded_read_span name =
   let non_plumbing q = not (cbl84_is_plumbing_seq q) in
   let span_of (l : Cabol_common.Ast.loc) =
