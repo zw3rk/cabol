@@ -1,20 +1,20 @@
 (* R3 mint wave (residual-closure 2026-10-05, lane MP) — pascard era-clause
-   mint-view dotted requires, retired under FAM-1 (lane 88 r9).
+   mint-view dotted requires, retirement disarmed (lane 88 r10).
 
    The parsing sources in this file are older-route (era-clause)
-   programs, so they fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] naming the locked form, and produce no
-   artifact. The value behavior these cells pinned pre-retirement
+   programs, so they admit at the product route on the live older
+   route. The value behavior these cells pinned pre-retirement
    (own-policy singleton accept; quantity-2 / two-token / absent-policy
    / authority-absent / wrong-index rejects; foreign-policy ignore;
    spending-purpose fail-closed; the FC04 authority+mints idiom) lives
    on the locked route: test_ep_mint_views.ml (same batch) keeps the
-   whole battery against its expected table; cross-route agreement was
-   proven pre-retirement. The route-specific refusal pins below
-   (PASC-E2330 purpose/surface gate, PASC-E2308 unknown dotted path,
-   PASC-P5-E010 TxId decode, the PC-LOWER Spending-gate posture) are
-   precise at the product route (r10 item 4): the route's own parse
-   entry refuses those sources, so the retirement gate never fires. *)
+   whole battery against its expected table; the era-clause admission
+   cells below re-prove the route serves them. The route-specific
+   refusal pins below (PASC-E2330 purpose/surface gate, PASC-E2308
+   unknown dotted path, PASC-P5-E010 TxId decode, the PC-LOWER
+   Spending-gate posture) are precise at the product route (r10 item
+   4): the route's own parse entry refuses those sources, so the
+   retirement gate never fires. *)
 
 open OUnit2
 
@@ -22,31 +22,47 @@ module Diag = Cabol_backend.Diagnostic
 
 let authority_txid_hex = String.make 64 '1'
 
-(** FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-    must fail at the product route with located 1:1
-    [PASC-SURFACE-RETIRED] naming the locked form, and produce no
-    artifact. *)
-let assert_retired ~msg src =
+(** Retirement disarmed (lane 88 r10): [assert_retired] is retired with
+    it — the compiling era-clause spellings below keep admission cells
+    (verdicts live on the locked battery in test_ep_mint_views.ml);
+    the posture refusals keep message-pinned cells. *)
+
+(** [src] is refused at the product route with no artifact; some
+    diagnostic must carry [text] (for codeless lower refusals). *)
+let assert_refuses_msg ~msg ~text src =
   let outcome = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(msg ^ ": no artifacts") None
     outcome.Cabol_backend.Compile.artifacts;
   let diags = outcome.Cabol_backend.Compile.diagnostics in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      diags
+  assert_bool
+    (msg ^ ": must refuse")
+    (List.exists
+       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+       diags);
+  let contains s sub =
+    let n = String.length sub in
+    let m = String.length s in
+    let rec go i = i + n <= m && (String.sub s i n = sub || go (i + 1)) in
+    n = 0 || go 0
   in
-  match matching with
-  | [] ->
+  assert_bool
+    (msg ^ ": must mention " ^ text ^ " among "
+    ^ String.concat "; " (List.map Diag.to_string diags))
+    (List.exists
+       (fun (d : Diag.t) -> contains (Diag.to_string d) text)
+       diags)
+
+(** [src] is admitted at the product route (artifacts present). *)
+let assert_admits ~msg src =
+  let outcome = Cabol_pascard.Pascard.compile_source src in
+  (match outcome.Cabol_backend.Compile.artifacts with
+  | None ->
       assert_failure
-        (msg ^ ": missing PASC-SURFACE-RETIRED among "
-        ^ String.concat "; " (List.map Diag.to_string diags))
-  | d :: _ -> (
-      match d.Diag.primary with
-      | None -> assert_failure (msg ^ ": diagnostic missing primary span")
-      | Some loc ->
-          assert_equal ~msg:(msg ^ ": primary line") 1 loc.Diag.line_start;
-          assert_equal ~msg:(msg ^ ": primary column") 1 loc.Diag.col_start)
+        (msg ^ ": expected artifacts; diagnostics: "
+        ^ String.concat "; "
+            (List.map Diag.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+  | Some _ -> ())
 
 (** r10 item 4: [src] parses on no route (the route's own parse entry
     refuses it), so the product route reports the precise located
@@ -103,7 +119,10 @@ let test_mints_one_dotted_value_level _ =
      ScriptInfo policy; spending-purpose fail-closed) lives on the
      locked route: test_ep_mint_views.ml (same batch) keeps the whole
      battery against its expected table. *)
-  assert_retired ~msg:"era mints-one retired"
+  (* Retirement disarmed: the era-clause mints-one admits on the live
+     older route (purpose minting). Verdicts live on the locked battery
+     in test_ep_mint_views.ml. *)
+  assert_admits ~msg:"era mints-one admits"
     (shell4 ~purpose_line:None ~legs:[ mints_one_leg ])
 
 (* ------------------------------------------------------------------ *)
@@ -117,7 +136,10 @@ let test_authority_txid_dotted_value_level _ =
      authority / spending purpose reject) lives on the locked route:
      test_ep_mint_views.ml (same batch) keeps the battery against its
      expected table. *)
-  assert_retired ~msg:"era authority+mints idiom retired"
+  (* Retirement disarmed: the era-clause authority+mints idiom admits
+     on the live older route. Verdicts live on the locked battery in
+     test_ep_mint_views.ml. *)
+  assert_admits ~msg:"era authority+mints idiom admits"
     (shell4 ~purpose_line:None ~legs:[ authority_leg; mints_one_leg ])
 
 (* ------------------------------------------------------------------ *)
@@ -210,7 +232,11 @@ let test_record_surface_mint_view_refuses_located _ =
     refused). The whole posture is retired with the route: the source
     now fails at the retirement gate instead. *)
 let test_signedby_under_minting_stays_sanctioned _ =
-  assert_retired ~msg:"minting + SignedBy retired"
+  (* Retirement disarmed: the SignedBy-under-minting posture keeps its
+     lowering refusal (canonical residual predicates need effective
+     Spending purpose). *)
+  assert_refuses_msg ~msg:"minting + SignedBy refused"
+    ~text:"require effective purpose Some Spending"
     (shell4 ~purpose_line:None ~legs:[ "require Context.Tx.SignedBy(ben);" ])
 
 (** The undeclared-purpose legacy minting posture (a minting plan under
@@ -228,7 +254,9 @@ let test_undeclared_legacy_mint_posture_unchanged _ =
         "end.";
         "" ]
   in
-  assert_retired ~msg:"undeclared legacy mints-one retired" src
+  (* Retirement disarmed: the undeclared legacy minting posture admits
+     on the live older route. *)
+  assert_admits ~msg:"undeclared legacy mints-one admits" src
 
 (** Evidenced defect-fix flip (recorded in MP-REPORT): a DECLARED
     [purpose minting] program with the legacy minting legs used to be
@@ -249,7 +277,9 @@ let test_declared_minting_legacy_spelling_compiles _ =
         "end.";
         "" ]
   in
-  assert_retired ~msg:"declared minting legacy mints-one retired" src
+  (* Retirement disarmed: the declared-minting legacy spelling admits
+     on the live older route. *)
+  assert_admits ~msg:"declared minting legacy mints-one admits" src
 
 (** Second evidenced flip (disclosed per the round-1 review,
     lode/critical-review/residual-closure-r3/mp/REVIEW.md finding 1): a
@@ -271,12 +301,15 @@ let test_declared_spending_legacy_mints_refused _ =
         "end.";
         "" ]
   in
-  assert_retired ~msg:"declared spending + mints-one retired" src
+  (* Retirement disarmed: the declared-spending hole stays closed —
+     the minting-law refusal names the minting-only rule. *)
+  assert_refuses_msg ~msg:"declared spending + mints-one refused"
+    ~text:"mint views are minting-only" src
 
 let suite =
   "r3-mint-views" >:::
-  [ "era mints-one retired (FAM-1)" >:: test_mints_one_dotted_value_level;
-    "era authority+mints idiom retired (FAM-1)"
+  [ "era mints-one admits (FAM-1 disarmed)" >:: test_mints_one_dotted_value_level;
+    "era authority+mints idiom admits (FAM-1 disarmed)"
     >:: test_authority_txid_dotted_value_level;
     "wrong purpose precise (E2330)" >:: test_wrong_purpose_located;
     "missing purpose precise (E2330)" >:: test_missing_purpose_located;
@@ -287,13 +320,13 @@ let suite =
     "txid decode law precise (E010)" >:: test_txid_decode_law_located;
     "record-surface mint view precise (E2330)"
     >:: test_record_surface_mint_view_refuses_located;
-    "SignedBy under minting retired (was PC-LOWER gate)"
+    "SignedBy under minting refused (PC-LOWER gate kept)"
     >:: test_signedby_under_minting_stays_sanctioned;
-    "undeclared legacy mint posture retired"
+    "undeclared legacy mint posture admits"
     >:: test_undeclared_legacy_mint_posture_unchanged;
-    "declared minting legacy spelling retired (evidenced flip)"
+    "declared minting legacy spelling admits (evidenced flip)"
     >:: test_declared_minting_legacy_spelling_compiles;
-    "declared spending legacy mints retired"
+    "declared spending legacy mints refused (hole stays closed)"
     >:: test_declared_spending_legacy_mints_refused ]
 
 let () = run_test_tt_main suite
