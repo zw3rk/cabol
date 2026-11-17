@@ -703,6 +703,13 @@
  (modules test_locked_m4)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith str)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; Lane 94 r10 (ADDENDUM 6(5)): the CardaLog range-restriction checker
+; diagnostic — CLOG-E3103 naming the unbound head variable and clause.
+(test
+ (name test_locked_range)
+ (modules test_locked_range)
+ (libraries cabol.cardalog ounit2)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 follow-up: the purpose matrix of the locked surface.
 (test
  (name test_locked_purpose)

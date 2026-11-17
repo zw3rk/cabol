@@ -1187,6 +1187,106 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
           span = term.span;
         }
 
+(* ADDENDUM 6(5) (user decision 2026-11-17): CardaLog range restriction
+   for helper clauses on the locked route. Every head variable must be
+   bound by a positive body literal in the same clause, or the clause is
+   a located `CLOG-E3103` diagnostic naming the variable and the clause
+   at the variable. What binds: an Out position of a positive call
+   (imported and declared calls per their signatures; calls to
+   defined-but-undeclared helpers bind every position, matching the call
+   walk that defaults undeclared columns to Out) and an aggregate's
+   result. Negated goals, comparisons, and the aggregate/callee-inner
+   scopes bind nothing outward (the clause walk checks those in a child
+   environment), so they do not count. A variable occurring in an
+   In-declared top-level head argument is caller-supplied instead: every
+   call site must pass a bound value there (`CLOG-E3009` refuses `_` and
+   unbound actuals), so the body need not produce it — this keeps the
+   TxInfo-threading idiom (`has_signer(TxInfo) :- tx_signer(TxInfo, _)`)
+   and the library's bodyless destructuring rules
+   (`context_tx_info(script_context(Tx, _, _), Tx)`) compiling. Entry
+   clauses are exempt (checked separately: their head is bound by the
+   script context). Facts stay on `CLOG-E3011` (they are ground-checked
+   before this runs). *)
+let check_head_range declared name arity head_args body =
+  let open Syntax in
+  let needs_producer position =
+    match declared with
+    | Some declaration -> (
+        match
+          (try Some declaration.d_args.(position) with Invalid_argument _ -> None)
+        with
+        | Some (Some (_, LIn, _)) -> false
+        | _ -> true)
+    | None -> true
+  in
+  let rec produced acc = function
+    | [] -> acc
+    | Locked_typed.G_call { args; kind; _ } :: rest -> (
+        let modes =
+          match kind with
+          | Locked_typed.K_imported signature | Locked_typed.K_declared signature ->
+              List.map (fun (_, mode) -> mode) signature.sargs
+          | Locked_typed.K_defined -> List.map (fun _ -> LOut) args
+        in
+        let rec zip acc args modes =
+          match (args, modes) with
+          (* Anonymous `_` never denotes the same variable twice: the
+             clause walk binds it nowhere (an Out `_` is accepted
+             without binding), so it produces nothing. *)
+          | Locked_typed.A_var var :: args, LOut :: modes when var <> "_" ->
+              zip (StringSet.add var acc) args modes
+          | _ :: args, _ :: modes -> zip acc args modes
+          | [], _ | _, [] -> acc
+        in
+        produced (zip acc args modes) rest)
+    | Locked_typed.G_aggregate { result; _ } :: rest ->
+        produced (StringSet.add result acc) rest
+    | Locked_typed.G_compare _ :: rest | Locked_typed.G_not _ :: rest ->
+        produced acc rest
+  in
+  let produced = produced StringSet.empty body in
+  let rec vars_of_term acc term =
+    match term.node with
+    | Variable var -> (var, term.span) :: acc
+    | Compound { arguments; _ } -> List.fold_left vars_of_term acc arguments
+    | Integer_literal _ | String_literal _ | Atom _ -> acc
+  in
+  (* A variable occurring in any In-declared head argument is
+     caller-supplied under every occurrence, so it excuses the variable
+     everywhere (e.g. `Tx` in
+     `context_tx_info(script_context(Tx, _, _), Tx)`). *)
+  let exempt =
+    List.concat
+      (List.mapi
+         (fun position argument ->
+           if needs_producer position then []
+           else List.fold_left vars_of_term [] [ argument ])
+         head_args)
+    |> List.map fst |> StringSet.of_list
+  in
+  let offenders =
+    List.concat
+      (List.mapi
+         (fun position argument ->
+           if needs_producer position then
+             List.rev
+               (List.filter
+                  (fun (var, _) ->
+                    (not (StringSet.mem var produced))
+                    && not (StringSet.mem var exempt))
+                  (List.fold_left vars_of_term [] [ argument ]))
+           else [])
+         head_args)
+  in
+  match offenders with
+  | [] -> Ok ()
+  | (var, span) :: _ ->
+      Error
+        (err "CLOG-E3103" span
+           (Printf.sprintf
+              "head variable `%s` of clause `%s/%d` is not bound by a positive body literal (CardaLog range restriction, ADDENDUM 6(5): bind every Out head variable in the clause body; In-declared head positions are caller-supplied)"
+              var name arity))
+
 (* EP-F1 M3: a head argument that is a ground CLG-10 fact literal. A
    body-less clause over anything else is a rule with an empty body, not
    a fact: its head patterns walk like a rule head. *)
@@ -1332,6 +1432,7 @@ let check_non_entry_clause (st : check_state) (clause : clause)
       |> Result.map (fun () -> [])
     else check_clause_body st env head_out_vars clause None calls aggregates
   in
+  let* () = check_head_range declared name arity clause.head.node.arguments body in
   let head =
     match head with
     | Some patterns -> patterns
