@@ -81,6 +81,27 @@ let restore_shared_views (snap : ((C.var * view_kind) * C.var) list) : unit =
 let lookup_shared_view (txinfo : C.var) (kind : view_kind) : C.var option =
   Hashtbl.find_opt shared_views (txinfo, kind)
 
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): per-policy (count, sum) memo
+    table and lifecycle. One fused walk binds BOTH results for its
+    policy; a later sum over the same policy reuses the bound pair
+    instead of walking again. Keyed by (txinfo, policy literal bytes) —
+    never colliding with the pure-walk memo — and following the
+    [emit_isolated] discipline: a pair bound inside one continuation
+    copy is invisible to siblings (a sibling hit would reference binders
+    bound only in the first copy). *)
+let fused_counts : ((string * string), C.var * C.var) Hashtbl.t =
+  Hashtbl.create 8
+
+let reset_fused_counts () = Hashtbl.clear fused_counts
+
+let snapshot_fused_counts () : ((string * string) * (C.var * C.var)) list =
+  Hashtbl.fold (fun key value acc -> (key, value) :: acc) fused_counts []
+
+let restore_fused_counts
+    (snap : ((string * string) * (C.var * C.var)) list) : unit =
+  Hashtbl.clear fused_counts;
+  List.iter (fun (key, value) -> Hashtbl.add fused_counts key value) snap
+
 let store_shared_view (txinfo : C.var) (kind : view_kind) (v : C.var) : unit =
   Hashtbl.replace shared_views (txinfo, kind) v
 
@@ -92,9 +113,11 @@ let store_shared_view (txinfo : C.var) (kind : view_kind) (v : C.var) : unit =
 let emit_isolated (build : unit -> C.term) : C.term =
   let saved = snapshot_openings () in
   let saved_views = snapshot_shared_views () in
+  let saved_fused = snapshot_fused_counts () in
   let term = build () in
   restore_openings saved;
   restore_shared_views saved_views;
+  restore_fused_counts saved_fused;
   term
 
 (* ------------------------------------------------------------------ *)
@@ -141,7 +164,8 @@ let shared_txflds : ((C.var * int), C.var) Hashtbl.t = Hashtbl.create 8
 let reset_shared () =
   Hashtbl.clear shared_frags;
   Hashtbl.clear shared_txflds;
-  Hashtbl.clear shared_views
+  Hashtbl.clear shared_views;
+  reset_fused_counts ()
 
 (** [deps] names the other shared fragments this one references (a nested
     shared use inside the skeleton, e.g. the vector fold's inner scalar
@@ -1489,6 +1513,181 @@ let walk_mint_rows ~txinfo ~proj ~k_out =
                  proj;
                  ret_lambda k_result ]))))
 
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): the row-wise mint-asset
+    counter. One traversal of the mint map computes BOTH the
+    matching-policy row count and the matching quantity sum for one
+    policy scalar. Same row opens as [walk_mint_rows] (head, pairs,
+    policy/inner reads) and same leaf validates (policy unBData,
+    quantity unIData — both fault bare, fail-closed); the policy
+    comparison and both accumulations are total, so every row still
+    faults exactly on its own malformed cells. *)
+let fused_mint_counts_shared () : C.var =
+  shared_fix "fused:mint-counts" (fun () ->
+      let o_self = H.fresh_var "lk_fmc_self" in
+      let o_pairs = H.fresh_var "lk_fmc_pairs" in
+      let o_acc_c = H.fresh_var "lk_fmc_acc_c" in
+      let o_acc_s = H.fresh_var "lk_fmc_acc_s" in
+      let o_pols = H.fresh_var "lk_fmc_pols" in
+      let o_ret = H.fresh_var "lk_fmc_ret" in
+      let o_empty = H.fresh_var "lk_fmc_empty" in
+      let k_o_empty = H.fresh_cont "lk_fmc_k_empty" in
+      let o_head = H.fresh_var "lk_fmc_head" in
+      let o_tail = H.fresh_var "lk_fmc_tail" in
+      let policy_d = H.fresh_var "lk_fmc_policy" in
+      let inner_d = H.fresh_var "lk_fmc_inner" in
+      let inner_pairs = H.fresh_var "lk_fmc_inner_pairs" in
+      let raw_pol = H.fresh_var "lk_fmc_raw_pol" in
+      let i_self = H.fresh_var "lk_fmc_i_self" in
+      let i_lst = H.fresh_var "lk_fmc_i_lst" in
+      let i_acc_c = H.fresh_var "lk_fmc_i_acc_c" in
+      let i_acc_s = H.fresh_var "lk_fmc_i_acc_s" in
+      let i_empty = H.fresh_var "lk_fmc_i_empty" in
+      let k_i_empty = H.fresh_cont "lk_fmc_k_empty" in
+      let i_head = H.fresh_var "lk_fmc_i_head" in
+      let i_tail = H.fresh_var "lk_fmc_i_tail" in
+      let qty_d = H.fresh_var "lk_fmc_qty" in
+      let raw_qty = H.fresh_var "lk_fmc_raw_qty" in
+      let m = H.fresh_var "lk_fmc_m" in
+      let k_m = H.fresh_cont "lk_fmc_k_m" in
+      let c1 = H.fresh_var "lk_fmc_c1" in
+      let k_c = H.fresh_cont "lk_fmc_k_c" in
+      let s1 = H.fresh_var "lk_fmc_s1" in
+      let k_s = H.fresh_cont "lk_fmc_k_s" in
+      (* One inner (token, quantity) row: validate the quantity, compare
+         the outer policy, count and sum on a match. *)
+      let inner_next ~acc_c ~acc_s =
+        H.bind_primop C.PTailList [ C.TVar i_lst ] i_tail
+          (C.TApp
+             ( C.TVar i_self,
+               [ C.TVar i_tail; C.TVar acc_c; C.TVar acc_s ] ))
+      in
+      let inner_step =
+        H.bind_primop C.PHeadList [ C.TVar i_lst ] i_head
+          (H.bind_primop C.PSndPair [ C.TVar i_head ] qty_d
+             (H.bind_primop C.PUnIData [ C.TVar qty_d ] raw_qty
+                (C.TLetCont (k_m, [ m ],
+                   C.TIf
+                     ( C.TVar m,
+                       C.TLetCont (k_c, [ c1 ],
+                         C.TLetCont (k_s, [ s1 ],
+                           inner_next ~acc_c:c1 ~acc_s:s1,
+                           C.TPrimApp
+                             ( C.PAdd,
+                               [ C.TVar i_acc_s; C.TVar raw_qty ],
+                               k_s )),
+                         C.TPrimApp
+                           ( C.PAdd,
+                             [ C.TVar i_acc_c; C.TValue (C.VInt 1) ],
+                             k_c )),
+                       inner_next ~acc_c:i_acc_c ~acc_s:i_acc_s),
+                   C.TPrimApp
+                     ( C.PEqualsData,
+                       [ C.TVar policy_d; C.TVar o_pols ],
+                       k_m )))))
+      in
+      let inner_walker_body =
+        C.TLetCont (k_i_empty, [ i_empty ],
+          C.TIf
+            ( C.TVar i_empty,
+              C.TApp
+                ( C.TVar o_self,
+                  [ C.TVar o_tail;
+                    C.TVar i_acc_c;
+                    C.TVar i_acc_s;
+                    C.TVar o_pols;
+                    C.TVar o_ret ] ),
+              inner_step),
+          C.TPrimApp (C.PNullList, [ C.TVar i_lst ], k_i_empty))
+      in
+      let inner_fix =
+        C.TApp
+          ( C.TValue (C.VBuiltin "fix"),
+            [ lam_nest [ i_self; i_lst; i_acc_c; i_acc_s ] inner_walker_body ] )
+      in
+      (* One outer (policy, token-map) row: validate the policy, then
+         run the inner walk over its tokens. *)
+      let outer_step =
+        H.bind_primop C.PHeadList [ C.TVar o_pairs ] o_head
+          (H.bind_primop C.PTailList [ C.TVar o_pairs ] o_tail
+             (H.bind_primop C.PFstPair [ C.TVar o_head ] policy_d
+                (H.bind_primop C.PSndPair [ C.TVar o_head ] inner_d
+                   (H.bind_primop C.PUnMapData [ C.TVar inner_d ] inner_pairs
+                      (H.bind_primop C.PUnBData [ C.TVar policy_d ] raw_pol
+                         (C.TApp
+                            ( inner_fix,
+                              [ C.TVar inner_pairs;
+                                C.TVar o_acc_c;
+                                C.TVar o_acc_s ] )))))))
+      in
+      let outer_walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc_c; C.TVar o_acc_s ]),
+              outer_step),
+          C.TPrimApp (C.PNullList, [ C.TVar o_pairs ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_pairs; o_acc_c; o_acc_s; o_pols; o_ret ]
+              outer_walker_body ] ))
+
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): per-policy (count, sum)
+    lookup/store. Non-literal policies skip the memo and walk per use
+    (always sound: the skeleton takes the policy as an argument). *)
+let lookup_fused_counts (txinfo : C.var) (policy : string) :
+    (C.var * C.var) option =
+  Hashtbl.find_opt fused_counts (txinfo, policy)
+
+let store_fused_counts (txinfo : C.var) (policy : string)
+    (pair : C.var * C.var) : unit =
+  Hashtbl.replace fused_counts (txinfo, policy) pair
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): apply the fused mint counter.
+    The policy scalar lowers exactly as the [LEqVec] arm lowers it
+    (bytes via [emit_as_data]); the continuation receives the bound
+    (count, sum) pair. *)
+let fused_mint_counts_apply ~(txinfo : C.var) ~(pols : C.term)
+    ~(k : C.var -> C.var -> C.term) : C.term =
+  let shared = fused_mint_counts_shared () in
+  let c = H.fresh_var "lk_fmc_count" in
+  let s = H.fresh_var "lk_fmc_sum" in
+  with_tx_field ~txinfo ~idx:Schema.TxInfo.mint (fun fld_d ->
+      let o_pairs = H.fresh_var "lk_fmc_pairs" in
+      H.bind_primop C.PUnMapData [ C.TVar fld_d ] o_pairs
+        (C.TApp
+           ( C.TVar shared,
+             [ C.TVar o_pairs;
+               C.TValue (C.VInt 0);
+               C.TValue (C.VInt 0);
+               pols;
+               lam_nest [ c; s ] (k c s) ])))
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): recognize the two fused shapes.
+    P2a is [+/] over a single mint-policy [=] leg (the count of matching
+    rows); P2b is [+/] over a mint-quantity [where] masked by a
+    mint-policy [=] leg (the matching quantity sum). Both take is_eq
+    legs only; anything else keeps the materializing path. *)
+let fused_mint_policy_of = function
+  | LEqVec (LMintPolicy, pols, true, WBytes)
+  | LEqVec (pols, LMintPolicy, true, WBytes) ->
+      Some pols
+  | _ -> None
+
+let fused_mint_counts_args (operand : lexpr) :
+    [ `Count of lexpr | `Sum of lexpr ] option =
+  match operand with
+  | LEqVec (LMintPolicy, pols, true, WBytes)
+  | LEqVec (pols, LMintPolicy, true, WBytes) ->
+      Some (`Count pols)
+  | LWhere (LMintQuantity, mask) -> (
+      match fused_mint_policy_of mask with
+      | Some pols -> Some (`Sum pols)
+      | None -> None)
+  | _ -> None
+
+
 (** Extension F: the element-wise comparison fold. Over the materialized
     row list — reverse-walk-ordered, reversed to walk order first, so the
     output list also runs in reverse walk order like every materialized
@@ -1698,6 +1897,149 @@ let masked_rows ~q ~mask ~k_out =
                   C.TVar rm;
                   C.TVar (shared_nil ());
                   ret_lambda k_result ] ))))
+
+(** Fusing (lane 90 r8 ITEM 3): row-wise multi-accumulator walks. Each
+    fused skeleton replaces a materializing walk PLUS its combinator folds
+    with a single traversal carrying per-leg accumulators: no intermediate
+    lists, no rev passes, no eq/and/mask/reduce folds. Per-row opens and
+    cell validations are the same primops on the same cells as the
+    walks they replace (fail-closed row opens stay); PEqualsData/TIf/PAdd
+    are total, so the step adds no new faults. The skeletons are closed
+    (lambda calculus over builtins) and float once per program via
+    [shared_fix] like every other fragment. Scalar leaves ride as lambda
+    arguments, exactly like [o_proj]/[o_ret]. *)
+let fused_inputs_match_shared () : C.var =
+  shared_fix "fused:in_match" (fun () ->
+      let o_self = H.fresh_var "lk_fim_self" in
+      let o_lst = H.fresh_var "lk_fim_lst" in
+      let o_acc = H.fresh_var "lk_fim_acc" in
+      let o_txs = H.fresh_var "lk_fim_txs" in
+      let o_ixs = H.fresh_var "lk_fim_ixs" in
+      let o_ret = H.fresh_var "lk_fim_ret" in
+      let o_empty = H.fresh_var "lk_fim_empty" in
+      let k_o_empty = H.fresh_cont "lk_fim_k_empty" in
+      let o_head = H.fresh_var "lk_fim_head" in
+      let o_tail = H.fresh_var "lk_fim_tail" in
+      let in_flds = H.fresh_var "lk_fim_in_flds" in
+      let in_ref = H.fresh_var "lk_fim_in_ref" in
+      let ref_flds = H.fresh_var "lk_fim_ref_flds" in
+      let txid_d = H.fresh_var "lk_fim_txid" in
+      let index_d = H.fresh_var "lk_fim_index" in
+      let raw_tx = H.fresh_var "lk_fim_raw_tx" in
+      let raw_ix = H.fresh_var "lk_fim_raw_ix" in
+      let m1 = H.fresh_var "lk_fim_m1" in
+      let k_m1 = H.fresh_cont "lk_fim_k_m1" in
+      let m2 = H.fresh_var "lk_fim_m2" in
+      let k_m2 = H.fresh_cont "lk_fim_k_m2" in
+      let acc1 = H.fresh_var "lk_fim_acc1" in
+      let k_add = H.fresh_cont "lk_fim_k_add" in
+      (* Same row opens as [walk_inputs]: head, unpack TxIn, read the
+         outref, unpack it, read txid + index. Same validates as the tx
+         and ix leaves (unBData/unIData fault bare, fail-closed). The
+         tail is bound once per row: every comparison below is total
+         (PEqualsData, TIf, PAdd), so evaluation order against the tail
+         is unobservable and every row still faults exactly on its own
+         malformed cells. *)
+      let next ~acc =
+        C.TApp
+          ( C.TVar o_self,
+            [ C.TVar o_tail;
+              C.TVar acc;
+              C.TVar o_txs;
+              C.TVar o_ixs;
+              C.TVar o_ret ] )
+      in
+      (* Txid matched: check the index; count the row or skip it. *)
+      let count_row =
+        let count =
+          C.TLetCont (k_add, [ acc1 ],
+            next ~acc:acc1,
+            C.TPrimApp
+              (C.PAdd, [ C.TVar o_acc; C.TValue (C.VInt 1) ], k_add ))
+        in
+        C.TLetCont (k_m2, [ m2 ],
+          C.TIf (C.TVar m2, count, next ~acc:o_acc),
+          C.TPrimApp
+            (C.PEqualsData, [ C.TVar index_d; C.TVar o_ixs ], k_m2 ))
+      in
+      let step =
+        H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+          (H.unpack_constr_fields o_head in_flds
+             (H.access_field_at in_flds 0 in_ref
+                (H.unpack_constr_fields in_ref ref_flds
+                   (H.access_field_at ref_flds 0 txid_d
+                      (H.access_field_at ref_flds 1 index_d
+                         (H.bind_primop C.PUnBData [ C.TVar txid_d ] raw_tx
+                            (H.bind_primop C.PUnIData [ C.TVar index_d ]
+                               raw_ix
+                               (H.bind_primop C.PTailList [ C.TVar o_lst ]
+                                  o_tail
+                                  (C.TLetCont (k_m1, [ m1 ],
+                                     C.TIf
+                                       ( C.TVar m1,
+                                         count_row,
+                                         next ~acc:o_acc ),
+                                     C.TPrimApp
+                                       ( C.PEqualsData,
+                                         [ C.TVar txid_d; C.TVar o_txs ],
+                                         k_m1 )))))))))))
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              step ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_txs; o_ixs; o_ret ]
+              walker_body ] ))
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P1): recognize [+/] over an
+    element-wise [&] of an inputs-txid [=] leg and an inputs-index [=]
+    leg (either order), both [=] ([is_eq] true). Anything else —
+    [<>] legs, other widths, names around the walks, a third leg —
+    keeps the materializing path byte-identical. *)
+let fused_inputs_match_args (a : lexpr) (b : lexpr) : (lexpr * lexpr) option
+    =
+  let leg = function
+    | LEqVec (LInputsTxid, s, true, WBytes)
+    | LEqVec (s, LInputsTxid, true, WBytes) ->
+        Some (`Txid, s)
+    | LEqVec (LInputsIndex, s, true, WInt)
+    | LEqVec (s, LInputsIndex, true, WInt) ->
+        Some (`Index, s)
+    | _ -> None
+  in
+  match (leg a, leg b) with
+  | Some (`Txid, txs), Some (`Index, ixs)
+  | Some (`Index, ixs), Some (`Txid, txs) ->
+      Some (txs, ixs)
+  | _ -> None
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P1): apply the fused inputs-match
+    walk to TxInfo.inputs. The scalar leaves lower exactly as the
+    [LEqVec] arms lower them (bytes via [emit_as_data], integers via
+    [emit_as_int] wrapped to Data); the result is the integer match
+    count for the reduce continuation. *)
+let fused_inputs_match_apply ~(txinfo : C.var) ~(txs : C.term)
+    ~(ixs : C.term) ~(k : C.var -> C.term) : C.term =
+  let shared = fused_inputs_match_shared () in
+  let k_result = H.fresh_cont "lk_fim_k_out" in
+  let result = H.fresh_var "lk_fim_result" in
+  C.TLetCont (k_result, [ result ], k result,
+    with_tx_field ~txinfo ~idx:Schema.TxInfo.inputs (fun fld_d ->
+        let o_lst = H.fresh_var "lk_fim_lst" in
+        H.bind_primop C.PUnListData [ C.TVar fld_d ] o_lst
+          (C.TApp
+             ( C.TVar shared,
+               [ C.TVar o_lst;
+                 C.TValue (C.VInt 0);
+                 txs;
+                 ixs;
+                 ret_lambda k_result ] ))))
 
 (** Extension F: the four per-row view materializers. A view read twice
     in one straight-line nest (FC04's mint-policy list: the asset count
@@ -2915,24 +3257,83 @@ and emit_membership_vector ~(path : string) ~(env : lenv)
 and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
+  let materialized operand =
+    emit_as_list ~path ~env ~txinfo ~own_policy operand
+      ~k:(fun lst ->
+        let shared = reduce_worker_shared ~sum () in
+        let k_r = H.fresh_cont "lk_red_out" in
+        let result = H.fresh_var "lk_red_result" in
+        let start =
+          if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true)
+        in
+        C.TLetCont (k_r, [ result ], k result,
+          C.TApp
+            ( C.TVar shared,
+              [ C.TVar lst; start; ret_lambda k_r ])))
+  in
+  (* Fusing (lane 90 r9 ITEM 3, FC04 P2): [+/] over a single
+     mint-policy [=] leg counts matching rows; [+/] over a
+     mint-quantity [where] masked by a mint-policy [=] leg sums the
+     matching quantities. One fused walk binds both; a repeated literal
+     policy reuses the bound pair, anything else walks per use (always
+     sound: the skeleton takes the policy as an argument). Anything
+     unfused materializes. *)
+  let fused_walk_once pols k =
+    emit_as_data ~path ~env ~txinfo ~own_policy pols ~k:(fun pols_d ->
+        fused_mint_counts_apply ~txinfo ~pols:(C.TVar pols_d) ~k)
+  in
+  let fused_count pols k =
+    match pols with
+    | LBytes b -> (
+        let key = Bytes.to_string b in
+        match lookup_fused_counts txinfo key with
+        | Some (c, _) -> k c
+        | None ->
+            fused_walk_once pols (fun c s ->
+                store_fused_counts txinfo key (c, s);
+                k c))
+    | _ -> fused_walk_once pols (fun c _ -> k c)
+  in
+  let fused_sum pols k =
+    match pols with
+    | LBytes b -> (
+        let key = Bytes.to_string b in
+        match lookup_fused_counts txinfo key with
+        | Some (_, s) -> k s
+        | None ->
+            fused_walk_once pols (fun c s ->
+                store_fused_counts txinfo key (c, s);
+                k s))
+    | _ -> fused_walk_once pols (fun _ s -> k s)
+  in
   match operand with
   | LInVec (needles, list_side, elem) ->
       emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum ~elem
         needles list_side ~k
+  | LAndVec (a, b) when sum -> (
+      (* Fusing peephole (lane 90 r9 ITEM 3, FC04 P1): [+/] over an
+         inputs-txid [=] leg and an inputs-index [=] leg counts matching
+         rows in one traversal. Anything else keeps the materializing
+         path. *)
+      match fused_inputs_match_args a b with
+      | Some (txs_e, ixs_e) ->
+          emit_as_data ~path ~env ~txinfo ~own_policy txs_e
+            ~k:(fun txs_d ->
+              emit_as_int ~path ~env ~txinfo ~own_policy ixs_e
+                ~k:(fun ixs_i ->
+                  let ixs_d = H.fresh_var "lk_fim_ixs_data" in
+                  H.bind_primop C.PIData [ C.TVar ixs_i ] ixs_d
+                    (fused_inputs_match_apply ~txinfo ~txs:(C.TVar txs_d)
+                       ~ixs:(C.TVar ixs_d) ~k)))
+      | None -> materialized operand)
+  | (LEqVec _ | LWhere _) when sum -> (
+      match fused_mint_counts_args operand with
+      | None -> materialized operand
+      | Some (`Count pols) -> fused_count pols k
+      | Some (`Sum pols) -> fused_sum pols k)
   | (LName _ | LNominalField _ | LField _ | LWhere _ | LMintQuantity
     | LInputsIndex | LEqVec _ | LAndVec _) ->
-      emit_as_list ~path ~env ~txinfo ~own_policy operand
-        ~k:(fun lst ->
-          let shared = reduce_worker_shared ~sum () in
-          let k_r = H.fresh_cont "lk_red_out" in
-          let result = H.fresh_var "lk_red_result" in
-          let start =
-            if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true)
-          in
-          C.TLetCont (k_r, [ result ], k result,
-            C.TApp
-              ( C.TVar shared,
-                [ C.TVar lst; start; ret_lambda k_r ])))
+      materialized operand
   | _ -> invalid_arg "locked_surface: reduce over a non-vector operand"
 
 (** The reduce worker, shared per [sum] shape: [+/] sums the decoded
@@ -3451,10 +3852,21 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                           continue (Some si))
                   | _ -> continue None))))
   | CBind (name, value, vty) :: rest ->
-      if vty = TBoolVec || vty = TStatic then
+      if vty = TBoolVec || vty = TStatic
+         || (vty = TIntList
+             &&
+             match value with
+             | LWhere _ -> true
+             | _ -> false)
+      then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
-           LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
+           LInVec (KRD-08). A filtered-list (where) binding likewise
+           materializes nothing: every consumer fuses through the
+           checker to the whole where nest (the reduction resolves the
+           name via vector_of; any other position refuses located), so
+           the name must never reach lowering. A static binding (M2)
+           likewise never lowers. *)
         emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
           ~is_r2 rest final ~k_result
       else begin

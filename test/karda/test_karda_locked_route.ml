@@ -1974,6 +1974,56 @@ let test_diag_nested_where _ =
   assert_refusal_at ~label:"diag-nested-where" ~code:"KARD-E2823"
     ~line:5 nested_where_source
 
+(* Extension F lockstep (lane 90 r9 F1): a filtered where result is
+   shorter than the walk, so pairing it against another vector with
+   element-wise & has no defined row alignment either (front-pairing
+   accepts where back-pairing rejects). The leg over the named
+   filtered list refuses located; conjoin the legs over the full
+   walk and filter once. *)
+let filtered_and_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  mask: ctx`tx[`mint;`quantity] = 5;";
+      "  n: +/ ((sel = 5) & mask);";
+      "  require[\"w\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_filtered_and _ =
+  assert_refusal_at ~label:"diag-filtered-and" ~code:"KARD-E2823"
+    ~line:6 filtered_and_source
+
+(* Fusing boundary (lane 90 r9 ITEM 3, FC04 P2b): a filtered where
+   result does not cross a combinator boundary — it is shorter than
+   the walk, so a callee parameter cannot pair its rows (and the
+   emitter materializes no binding for a where value, so the inlined
+   parameter would read an unbound name). Reduce it where it is built
+   and pass the scalar (KRD-08). *)
+let where_lambda_arg_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "total:{[xs]";
+      "  +/ xs;";
+      "};";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  q: total[sel];";
+      "  require[\"w\"; q = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_where_lambda_arg _ =
+  assert_refusal_at ~label:"diag-where-lambda-arg" ~code:"KARD-E2905"
+    ~line:8 where_lambda_arg_source
+
 let test_diag_bad_txid_literal _ =
   assert_refusal_at ~label:"diag-bad-txid-literal" ~code:"KARD-E2823"
     ~line:3
@@ -2099,6 +2149,45 @@ let test_eval_mint_once_verdicts _ =
        ());
   assert_reject ~label:(label ^ "-wrong-purpose") arts
     (ctx ~tag_override:(Some 1) ())
+
+let test_eval_where_alias_fuses _ =
+  (* Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b): a bare-name
+     binding denoting a where nest stores the nest itself — the emitter
+     materializes no binding for a where value, so the alias must not
+     leave a name that was never bound. The reduction fuses through
+     the alias to the nest and evaluates as the sum (pre-fix the use
+     read a never-emitted name and crashed unlocated at emission). *)
+  let label = "eval-where-alias" in
+  let src =
+    String.concat "\n"
+      [ "/ provenance header, one slash per line.";
+        "imports:`PlutusV3;";
+        "p:{[ctx]";
+        "  m: Minting $ ctx`scriptInfo;";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+        "  b: sel;";
+        "  q: +/ b;";
+        "  require[\"aliased sum\"; q = 1];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  let arts_o1 = compile_o1 ~label src in
+  let policy = String.make 56 '7' in
+  let ctx ?(mint = mint_map [ (policy, [ ("nft", 1) ]) ]) () =
+    minting_ctx ~tag_override:None ~policy ~inputs:[] ~mint ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  (* one matching token of quantity 1: the aliased reduction sums to 1 *)
+  assert_accept ~label:(label ^ "-accept") arts (ctx ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ());
+  (* quantity 2: the sum is 2, not 1 *)
+  assert_reject ~label:(label ^ "-sum-two") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", 2) ]) ]) ());
+  (* no matching rows: the sum is 0, not 1 *)
+  assert_reject ~label:(label ^ "-sum-zero") arts (ctx ~mint:(mint_map []) ())
 
 (* Extension H (lane 90 r3): governance purpose narrowing. [Certifying $],
    [Voting $] and [Proposing $] mirror the spending/minting narrows: the
@@ -3017,6 +3106,8 @@ let () =
              "cross-domain-and" >:: test_diag_cross_domain_and;
              "cross-domain-where" >:: test_diag_cross_domain_where;
              "nested-where" >:: test_diag_nested_where;
+             "filtered-and" >:: test_diag_filtered_and;
+             "where-lambda-arg" >:: test_diag_where_lambda_arg;
              "bad-txid-literal" >:: test_diag_bad_txid_literal;
              "near-txid-literal" >:: test_diag_near_txid_literal;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
@@ -3051,6 +3142,7 @@ let () =
              "upper-fence-datum-off" >:: test_eval_upper_fence_datum_off;
              "float-arms-malformed-off" >:: test_eval_float_arms_malformed_off;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
+            "where-alias-fuses" >:: test_eval_where_alias_fuses;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
              "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;

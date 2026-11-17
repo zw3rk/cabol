@@ -104,6 +104,11 @@ let rec list_is_filtered (env : (string * ty * lexpr) list)
     (seen : string list) (e : lexpr) : bool =
   match e with
   | LWhere _ -> true
+  | LEqVec (a, b, _, _) | LAndVec (a, b) ->
+      (* An element-wise leg filters rows exactly when the row list it
+         walks is filtered: the scalar side of a leg never is, so either
+         side resolving filtered marks the leg. *)
+      list_is_filtered env seen a || list_is_filtered env seen b
   | LName n ->
       if List.mem n seen then false
       else (
@@ -111,6 +116,24 @@ let rec list_is_filtered (env : (string * ty * lexpr) list)
         | None -> false
         | Some (_, _, bound) -> list_is_filtered env (n :: seen) bound)
   | _ -> false
+
+(** Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b): follow a bare
+    name through the check env to whatever it denotes. Callers substitute
+    the result only when it lands on a [where] nest — the emitter
+    materializes no binding for a where value, so a name denoting one
+    must never reach lowering (every consumer fuses through to the
+    nest, or refuses located). Every other binding keeps its name, so
+    memoized sharing is unchanged. *)
+let rec resolve_where_alias (env : (string * ty * lexpr) list)
+    (seen : string list) (e : lexpr) : lexpr =
+  match e with
+  | LName n ->
+      if List.mem n seen then e
+      else (
+        match List.find_opt (fun (m, _, _) -> m = n) env with
+        | None -> e
+        | Some (_, _, stored) -> resolve_where_alias env (n :: seen) stored)
+  | _ -> e
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -832,10 +855,17 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              | _ -> e
            in
            let mask = resolve_name env mlx in
+           (* Fusing (lane 90 r9 ITEM 3, FC04 P2b): the list side is
+              resolved like the mask, so the emitter sees a whole
+              [where] nest (a named quantity list resolves to its mint
+              walk). Walk lists carry RList (preferred_repr), and the
+              walk materializes once through the view memo either way,
+              so the resolved form lowers byte-identical. *)
+           let llist = resolve_name env llx in
            (* Extension F lockstep (lane 90 r9 F1): LIST where MASK keeps
               the masked rows of ONE ledger list — the list and the mask
               walk the same list. Cross-list masking refuses located. *)
-           (if list_is_filtered env [] llx then
+           (if list_is_filtered env [] llist then
               (* A filtered where result is shorter than the walk, so
                  masking it again pairs a short list against a
                  full-length mask with no defined alignment (W1/W2:
@@ -849,10 +879,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  qty where ((qty <> 7) & (qty = 5)) (KRD-08)"
             else
               match
-                (walk_domain_of_lexpr env [] llx, walk_domain_of_lexpr env [] mask)
+                (walk_domain_of_lexpr env [] llist, walk_domain_of_lexpr env [] mask)
               with
               | (Some DInputs, Some DInputs) | (Some DMint, Some DMint) ->
-                  (LWhere (llx, mask), TIntList)
+                  (LWhere (llist, mask), TIntList)
               | _ ->
                   refuse code_cmp_types span
                     "where keeps the masked rows of one ledger list: an \
@@ -905,7 +935,19 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             (* Extension F lockstep (lane 90 r9 F1): element-wise & pairs
                rows of ONE ledger list in walk order — two per-row `=`
                legs over the same walk. Cross-list pairing refuses
-               located. *)
+               located. A filtered where result is shorter than the
+               walk, so pairing it against another vector (a second
+               filter, or a full-length leg) has no defined alignment
+               either (front-pairing accepts where back-pairing
+               rejects): conjoin the legs over the full walk and
+               filter once. *)
+            (if list_is_filtered env [] le || list_is_filtered env [] re then
+               refuse code_cmp_types span
+                 "element-wise & pairs full per-row walks in walk order: \
+                  a filtered where result is shorter than the walk, so \
+                  pairing it against another vector has no defined \
+                  row alignment. Conjoin the legs over the full walk \
+                  and filter once, as in ((qty = 5) & m1 & m2) (KRD-08)");
             match
               (walk_domain_of_lexpr env [] le, walk_domain_of_lexpr env [] re)
             with
@@ -1004,7 +1046,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             match List.find_opt (fun (m, _, _) -> m = n) env with
             | Some (_, _, stored) -> vector_of stored
             | None -> None)
-        | LInVec _ | LEqVec _ | LAndVec _ -> Some e
+        (* Fusing (lane 90 r9 ITEM 3, FC04 P2b): a named filtered list
+           fuses through to its where nest at the reduction (the CBind
+           for a where value materializes nothing — see the emitter —
+           so every consumer sees the nest, never a dangling name). *)
+        | LInVec _ | LEqVec _ | LAndVec _ | LWhere _ -> Some e
         | _ -> None
       in
       let oe = match vector_of oe with Some v -> v | None -> oe in
@@ -1978,7 +2024,21 @@ and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
         (Printf.sprintf
            "%s is a checked value, not data: it cannot be passed as a call \
             argument — read its views first (KRD-06)" what)
-  | _ -> AVal (lx, ty)
+  | _ -> (
+      (* A filtered where result does not cross a combinator boundary: it
+         is shorter than the walk, so a callee parameter cannot pair its
+         rows — and the emitter materializes no binding for a where
+         value, so the inlined parameter would read an unbound name.
+         Reduce it where it is built (as in +/ selected), then pass
+         the scalar (KRD-08). *)
+      match resolve_where_alias env [] lx with
+      | LWhere _ ->
+          refuse code_call_misuse (span_of_expr e)
+            "a filtered where result does not cross a combinator \
+             boundary: it is shorter than the walk, so a callee \
+             parameter cannot pair its rows. Reduce it where it is \
+             built (as in +/ selected), then pass the scalar (KRD-08)"
+      | _ -> AVal (lx, ty))
 
 (** M2: inline one full application. Returns the result shape, type and
     static value ([SNone] for data). *)
@@ -2145,6 +2205,16 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
           let (ve, vty) =
             check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
               ~scope ~stack ~prefix ~statetbl value
+          in
+          (* A bare-name binding denoting a where nest stores the nest
+             itself (resolve_where_alias): the emitter materializes no
+             binding for a where value, so the alias must not leave a
+             name that was never bound — every consumer fuses through
+             to the nest. Non-where values keep their names. *)
+          let ve =
+            match resolve_where_alias env [] ve with
+            | LWhere _ as w -> w
+            | _ -> ve
           in
           (* The SBind structural law: checked values never lower, so
              binding one refuses located instead of reaching an unbound
