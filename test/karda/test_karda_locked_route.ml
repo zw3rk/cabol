@@ -3102,6 +3102,353 @@ let test_eval_scalar_left_ne _ =
       assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2)
     sets
 
+(** Lane 90 r11 B1: the fused single-needle count computes MEMBERSHIP
+    (0/1), exactly like the unfused one-flag vector sum — 1 iff the
+    needle is present, however many times the haystack repeats it.
+    (The r10 fuse counted haystack occurrences: n = 2 on [k;k].)
+    Cells over the ledger signatories: needle absent / present once /
+    present many times (including interleaved); n = 0/1/2 compared
+    with =, <=, >=, <>; default and -O1, checks ON and
+    ledger-context off. Expectations compute membership (0/1)
+    independently of the compiler. *)
+let sn_ledger_source ~op ~const =
+  String.concat "\n"
+    [ "/ single-needle membership count (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  needles: [k];";
+      "  hits: needles in ctx`tx`signatories;";
+      "  n: +/ int[hits];";
+      "  require[\"sn\"; n " ^ op ^ " " ^ string_of_int const ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** The same fused shape with the needle inlined at the use site. *)
+let sn_inline_source =
+  String.concat "\n"
+    [ "/ single-needle membership count, inline needle (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  n: +/ int[[k] in ctx`tx`signatories];";
+      "  require[\"sn inline\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** The fused shape over plain bytes (a quoted needle tests bytewise). *)
+let sn_plain_source =
+  String.concat "\n"
+    [ "/ single-needle membership count, plain-bytes needle (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  needles: [\"cust\"];";
+      "  hits: needles in ctx`tx`signatories;";
+      "  n: +/ int[hits];";
+      "  require[\"sn plain\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_single_needle_count_ledger _ =
+  let label = "eval-sn-ledger" in
+  let key = fb pkh_a in
+  let other = fb pkh_b in
+  let rows =
+    [ ("empty", []); ("other", [ other ]); ("once", [ key ]);
+      ("once-other", [ other; key ]); ("twice", [ key; key ]);
+      ("interleaved", [ other; key; other; key ]) ]
+  in
+  let present = function
+    | "empty" | "other" -> 0
+    | _ -> 1
+  in
+  let ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let run_source ~tag src accept =
+    let sets =
+      [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src));
+        ("-O1", compile_o1 ~label src);
+        ("-off", compile_ledger_off ~label src);
+        ("-off-O1", compile_ledger_off_o1 ~label src) ]
+    in
+    List.iter
+      (fun (cfgtag, arts) ->
+        List.iter
+          (fun (name, signers) ->
+            let l = Printf.sprintf "%s%s-%s-%s" label tag cfgtag name in
+            if accept (present name) then assert_accept ~label:l arts (ctx signers)
+            else assert_reject ~label:l arts (ctx signers))
+          rows)
+      sets
+  in
+  List.iter
+    (fun (tag, op, const, accept) ->
+      run_source ~tag:(tag ^ op ^ string_of_int const)
+        (sn_ledger_source ~op ~const)
+        accept)
+    [ ("eq", "=", 0, fun v -> v = 0); ("eq", "=", 1, fun v -> v = 1);
+      ("eq", "=", 2, fun v -> v = 2); ("le", "<=", 1, fun v -> v <= 1);
+      ("ge", ">=", 1, fun v -> v >= 1); ("ge", ">=", 2, fun v -> v >= 2);
+      ("ne", "<>", 1, fun v -> v <> 1) ];
+  run_source ~tag:"inline-eq1" sn_inline_source (fun v -> v = 1);
+  let plain_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-plain.karda")
+                                  sn_plain_source));
+      ("-O1", compile_o1 ~label:(label ^ "-plain") sn_plain_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-plain") sn_plain_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-plain") sn_plain_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-once") arts
+        (ctx [ b "cust" ]);
+      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-twice") arts
+        (ctx [ b "cust"; b "cust" ]);
+      assert_reject ~label:(label ^ "-plain" ^ cfgtag ^ "-empty") arts (ctx []))
+    plain_sets
+
+(** Lane 90 r11 B1: the fused single-needle membership over a
+    datum-read haystack (ledger-reachable duplicates: the same key
+    listed twice must still count 1). Cells at default and -O1,
+    checks ON and ledger-context off. *)
+let sn_datum_source ~op ~const =
+  String.concat "\n"
+    [ "/ single-needle membership count over a datum list (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  raw: s`datum;";
+      "  require[\"datum present\"; 0 = constrTag[raw]];";
+      "  d: first[constrFields[raw]];";
+      "  hay: field[d; 0];";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  needles: [k];";
+      "  hits: needles in hay;";
+      "  n: +/ int[hits];";
+      "  require[\"sn datum\"; n " ^ op ^ " " ^ string_of_int const ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_single_needle_count_datum _ =
+  let label = "eval-sn-datum" in
+  let key = fb pkh_a in
+  let other = fb pkh_b in
+  let rows =
+    [ ("once", [ key ]); ("twice", [ key; key ]);
+      ("dup-other", [ other; key; key ]); ("empty", []); ("other", [ other ]) ]
+  in
+  let present = function
+    | "once" | "twice" | "dup-other" -> 1
+    | _ -> 0
+  in
+  let ctx keys =
+    spending_ctx
+      ~datum:(Some (constr 0 [ dlist keys ]))
+      ~tag_override:None ~signatories:[] ~lower_closed:true (Finite 2000)
+      ()
+  in
+  List.iter
+    (fun (tag, op, const, accept) ->
+      let src = sn_datum_source ~op ~const in
+      let sets =
+        [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+          ("-O1", compile_o1 ~label:(label ^ tag) src);
+          ("-off", compile_ledger_off ~label:(label ^ tag) src);
+          ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+      in
+      List.iter
+        (fun (cfgtag, arts) ->
+          List.iter
+            (fun (name, keys) ->
+              let l =
+                Printf.sprintf "%s-%s%s-%s" label tag cfgtag name
+              in
+              if accept (present name) then
+                assert_accept ~label:l arts (ctx keys)
+              else assert_reject ~label:l arts (ctx keys))
+            rows)
+        sets)
+    [ ("eq1", "=", 1, fun v -> v = 1); ("eq2", "=", 2, fun v -> v = 2) ]
+
+(** Lane 90 r11: cells for the exact small-count fuse (lane 90 r10
+    ITEM 2, c43085ffb: [n = count l] for 2 <= n <= 8 lowers as a
+    null-guarded spine probe inside a user require; anything else
+    keeps the length walk) alongside the unfused out-of-range
+    controls. Signatory counts, a disjunction, a bound (non-require)
+    count, a datum-arity count and a redeemer-arity count; default
+    and -O1, checks ON and ledger-context off. *)
+let ec_sig_source cond =
+  String.concat "\n"
+    [ "/ exact small count over signatories (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"ec\"; " ^ cond ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let ec_datum_source =
+  String.concat "\n"
+    [ "/ exact small count over datum arity (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  raw: s`datum;";
+      "  require[\"datum present\"; 0 = constrTag[raw]];";
+      "  d: first[constrFields[raw]];";
+      "  require[\"shape\"; 4 = count[constrFields[d]]];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let ec_redeemer_source =
+  String.concat "\n"
+    [ "/ exact small count over redeemer arity (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"redeemer two fields\"; count[constrFields[ctx`redeemer]] = 2];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_exact_small_count _ =
+  let label = "eval-exact-count" in
+  let sig_key j = fb (Printf.sprintf "%056x" j) in
+  let sig_rows =
+    List.init 11 (fun n ->
+        (Printf.sprintf "n%d" n, List.init n sig_key))
+  in
+  let sig_ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let run_sig ~tag src accept =
+    let sets =
+      [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+        ("-O1", compile_o1 ~label:(label ^ tag) src);
+        ("-off", compile_ledger_off ~label:(label ^ tag) src);
+        ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+    in
+    List.iter
+      (fun (cfgtag, arts) ->
+        List.iter
+          (fun (name, signers) ->
+            let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+            if accept (List.length signers) then
+              assert_accept ~label:l arts (sig_ctx signers)
+            else assert_reject ~label:l arts (sig_ctx signers))
+          sig_rows)
+      sets
+  in
+  run_sig ~tag:"eq3-left" (ec_sig_source "3 = count[ctx`tx`signatories]")
+    (fun c -> c = 3);
+  run_sig ~tag:"eq2-right" (ec_sig_source "count[ctx`tx`signatories] = 2")
+    (fun c -> c = 2);
+  run_sig ~tag:"eq8-right" (ec_sig_source "count[ctx`tx`signatories] = 8")
+    (fun c -> c = 8);
+  run_sig ~tag:"eq9-left" (ec_sig_source "9 = count[ctx`tx`signatories]")
+    (fun c -> c = 9);
+  run_sig ~tag:"eq1-right" (ec_sig_source "count[ctx`tx`signatories] = 1")
+    (fun c -> c = 1);
+  run_sig ~tag:"eq0-right" (ec_sig_source "count[ctx`tx`signatories] = 0")
+    (fun c -> c = 0);
+  run_sig ~tag:"or23"
+    (ec_sig_source "(count[ctx`tx`signatories] = 2) | (3 = count[ctx`tx`signatories])")
+    (fun c -> c = 2 || c = 3);
+  run_sig ~tag:"bound3"
+    (String.concat "\n"
+       [ "/ exact small count, bound form (lane 90 r11).";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ ctx`scriptInfo;";
+         "  c: count[ctx`tx`signatories] = 3;";
+         "  require[\"bound\"; c];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+    (fun c -> c = 3);
+  (* Datum arity: s`datum yields the Maybe cell (Constr 0 [datum]), so
+     one first/constrFields step peels one level: d is the Constr 0 of
+     arity n below, exactly the FC05/FC06-port datum-arity shape. *)
+  let datum_rows =
+    List.init 7 (fun n ->
+        (Printf.sprintf "arity%d" n, constr 0 (List.init n (fun j -> i j))))
+    @ [ ("first-int", constr 0 [ constr 0 [ i 5 ] ]); ("raw-int", i 4);
+        ("raw-list", dlist [ i 1; i 2 ]) ]
+  in
+  let datum_ctx datum =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories:[]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  let datum_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-datum.karda")
+                                  ec_datum_source));
+      ("-O1", compile_o1 ~label:(label ^ "-datum") ec_datum_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-datum") ec_datum_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-datum") ec_datum_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, datum) ->
+          let l = label ^ "-datum" ^ cfgtag ^ "-" ^ name in
+          if name = "arity4" then assert_accept ~label:l arts (datum_ctx datum)
+          else assert_reject ~label:l arts (datum_ctx datum))
+        datum_rows)
+    datum_sets;
+  (* Redeemer arity. *)
+  let redeemer_rows =
+    List.init 5 (fun n ->
+        (Printf.sprintf "arity%d" n, constr 0 (List.init n (fun j -> i j))))
+    @ [ ("int", i 2) ]
+  in
+  let redeemer_ctx redeemer =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[] ~lower_closed:true (Finite 2000)
+      ~redeemer ()
+  in
+  let redeemer_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-redeemer.karda")
+                                  ec_redeemer_source));
+      ("-O1", compile_o1 ~label:(label ^ "-redeemer") ec_redeemer_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-redeemer") ec_redeemer_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-redeemer") ec_redeemer_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, redeemer) ->
+          let l = label ^ "-redeemer" ^ cfgtag ^ "-" ^ name in
+          if name = "arity2" then
+            assert_accept ~label:l arts (redeemer_ctx redeemer)
+          else assert_reject ~label:l arts (redeemer_ctx redeemer))
+        redeemer_rows)
+    redeemer_sets
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -3469,6 +3816,11 @@ let () =
              "where-alias-inline" >:: test_eval_where_alias_inline_reduce;
              "scalar-left-eq" >:: test_eval_scalar_left_eq;
              "scalar-left-ne" >:: test_eval_scalar_left_ne;
+             "single-needle-count-ledger" >::
+             test_eval_single_needle_count_ledger;
+             "single-needle-count-datum" >::
+             test_eval_single_needle_count_datum;
+             "exact-small-count" >:: test_eval_exact_small_count;
              "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
