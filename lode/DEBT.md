@@ -1843,6 +1843,12 @@ gap, no tracked source affected. The r8
 `(10^d - 1) * 10^tp` capacity note above is superseded.
 Regression: new f6-b3-* cells; the reviewer's 100-cell p_* family
 gives the COBOL EXPECT.tsv values on all four routes.
+Boundary (pre-existing r3, not a regression): a take with a
+trailing statement nested two loops deep (triple nest) keeps the
+located `[CBL-86] cannot lower a SIZE ERROR take nested inside two
+loops` refusal (three-deep propagation is not implemented); BASE
+spins there, HEAD refuses located. Take-last triple nests lower
+fine.
 
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
