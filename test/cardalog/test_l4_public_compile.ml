@@ -213,7 +213,10 @@ let invalid_route_expectations =
        lines, so the appended "@@@" mutant lexes at 19:1 (same code,
        moved span; CLI probe 2026-11-14: CLOG-LC2-E-PARSE 19:1-19:1). *)
     ("FC04/nft-mint-one-shot", ("CLOG-LC2-E-PARSE", (19, 1, 19, 1)));
-    ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
+    (* R2-B1 (lane 91, r9): the shipped FC05 dispatch is restored to
+       its main text (23 lines), so the appended "@@@" mutant now lexes
+       at 25:1 (same code, moved span). *)
+    ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
     (* B1 arity gates (lane 91, r7): the FC06 locked module is 70
        lines (exact-arity gates on both legs), so the appended "@@@"
        mutant lexes at 72:1 (same code, moved span; CLI probe
