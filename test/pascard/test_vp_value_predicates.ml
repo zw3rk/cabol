@@ -1606,6 +1606,138 @@ let test_r4mv_mints_asset_exactly_diagnostics _ =
      -> ()
    | _ -> assert_failure "mints-exactly bad literal: expected refusal")
 
+(* ------------------------------------------------------------------ *)
+(* 12t. Twin 12 (lane 88 r10): locked OutputPaysLovelaceAtLeast       *)
+(* forward spelling (lovelace existence over the outputs list)         *)
+(* ------------------------------------------------------------------ *)
+
+let twin12_old_source party bound =
+  shell1
+    (Printf.sprintf "  require Context.Tx.OutputPaysLovelaceAtLeast(%s, %d);\n"
+       party bound)
+
+let twin12_new_source party_hex bound =
+  Printf.sprintf
+    {|program LovelaceTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %d));
+  accept
+end.|}
+    party_hex bound
+
+let test_output_pays_lovelace_twin _ =
+  let run_twin ~label ~opt ~bound =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin12_old_source "out_addr0" bound)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin12_new_source out_addr0_hex bound)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin12_new_source out_addr0_hex bound)
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    (* Verdict rows: the lovelace existence walk is shared with the
+       older route, so every row agrees by construction. *)
+    let keyed10 = keyed_outputs [ (out_addr0, 10) ] in
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ("lovelace-10-accept", `Accept, keyed10);
+        ("other-party-reject", `Reject, keyed_outputs [ ("out_addr1", 10) ]);
+        ("empty-reject", `Reject, keyed_outputs []);
+      ];
+    (* Bound discrimination on a second pinned pair (bound 11 over
+       the same 10-lovelace outputs rejects on both routes). *)
+    let old_arts11 =
+      twin4_arts ~label:"old-11" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin12_old_source "out_addr0" 11)
+    in
+    let off_arts11 =
+      twin4_arts ~label:"off-11" ~opt ~ledger:false twin4_compile_new
+        (twin12_new_source out_addr0_hex 11)
+    in
+    let on_arts11 =
+      twin4_arts ~label:"on-11" ~opt ~ledger:true twin4_compile_new
+        (twin12_new_source out_addr0_hex 11)
+    in
+    let check11 ~what wants ctx =
+      let want_ev = eval old_arts11 ctx in
+      let off_ev = eval off_arts11 ctx in
+      let on_ev = eval on_arts11 ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    check11 ~what:"lovelace-10-below-11" `Reject keyed10;
+    (* Cost cap on the accept path. *)
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data keyed10))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    Printf.printf "twin12-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+      (String.length old_arts.Arts.uplc_text)
+      (String.length off_arts.Arts.uplc_text)
+      (String.length on_arts.Arts.uplc_text);
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin12-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin12 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin12 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_twin ~label:"default" ~opt:None ~bound:10;
+  run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
+
 let suite =
   "VP value and token predicates"
   >::: [
@@ -1634,6 +1766,8 @@ let suite =
          >:: test_output_pays_asset_twin;
          "twin 8 AssetPaidToAtLeast locked twin"
          >:: test_asset_paid_to_at_least_twin;
+         "twin 12 OutputPaysLovelaceAtLeast locked twin"
+         >:: test_output_pays_lovelace_twin;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
          "declared purpose source-wins (PASC-P5-E013)"
