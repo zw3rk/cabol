@@ -151,6 +151,13 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              against the inputs list itself from the context; only a
              datum-backed expected credential joins the holder scan. *)
           (ti, scan_operand datum expected)
+      | Chk.E_withdraws_from { cred; _ } | Chk.E_withdraws_at_least { cred; _ }
+        ->
+          (* The withdrawals walks project the withdrawals map itself
+             from the context; only a datum-backed stake credential
+             joins the holder scan (the minimum is a compile-time
+             literal). *)
+          (ti, scan_operand datum cred)
       | Chk.E_threshold_count _ ->
           (* The threshold-count walk projects the signatories itself
              from the context like the mint walks; bound, threshold
@@ -678,6 +685,64 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     not the expected credential"
                else fail)
             ~success:ok)
+    (* Lane 88 r10 (twin 10): the withdrawals legs run the older
+       route's own withdrawals walks. The rewarded variant comes from
+       the once-decoded Rewarding prologue (per leg — the locked legs
+       carry no program-level prologue, so each leg decodes the tag
+       and payload itself); the operand supplies the expected bytes.
+       A missing entry (or a below-minimum quantity) runs [fail] (the
+       B1 continuation); malformed shapes — non-Rewarding context,
+       bad variant, duplicate entries — stay located rejects. *)
+    and with_withdrawals_prologue ~at k =
+      Reward_cred.reward_cred_tag_payload b ~context_var:c.ctx_var
+        ~reject:
+          (rej at
+             "pascard locked: the rewarding context did not resolve to a \
+              stake credential")
+        (fun tag _payload -> k tag)
+    and with_withdraws_from ~cred ~at ~ok ~fail ~top : C.term =
+      with_bytes_operand ~operand:cred ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed stake credential (want bytes)")
+        (fun cvar ->
+          with_withdrawals_prologue ~at (fun tag ->
+              Reward_cred.withdraws_from_core b ~context_var:c.ctx_var
+                ~cred_tag:tag ~cred_val:(D.v b cvar)
+                ~reject:
+                  (rej at
+                     "pascard locked: the transaction does not withdraw \
+                      from the required stake credential (or the \
+                      withdrawals map is malformed)")
+                ~leg_false:
+                  (if top then
+                     rej at
+                       "pascard locked: the transaction does not withdraw \
+                        from the required stake credential"
+                   else fail)
+                ~success:ok))
+    and with_withdraws_at_least ~cred ~bound ~at ~ok ~fail ~top : C.term =
+      with_bytes_operand ~operand:cred ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed stake credential (want bytes)")
+        (fun cvar ->
+          with_withdrawals_prologue ~at (fun tag ->
+              Reward_cred.withdraws_at_least_core b ~context_var:c.ctx_var
+                ~cred_tag:tag ~cred_val:(D.v b cvar)
+                ~bound:(Value_predicates.I_lit bound)
+                ~reject:
+                  (rej at
+                     "pascard locked: the withdrawal from the required \
+                      stake credential is below the minimum (or the \
+                      withdrawals map is malformed, or the credential \
+                      does not appear)")
+                ~leg_false:
+                  (if top then
+                     rej at
+                       "pascard locked: the withdrawal from the required \
+                        stake credential is below the minimum (or the \
+                        credential does not appear)"
+                   else fail)
+                ~success:ok))
     and with_authority_spent ~txid ~index ~at ~ok ~fail ~top : C.term =
       let fail_fragment code message =
         failwith
@@ -1154,6 +1219,21 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              by construction. *)
           share_fail ~fail ~top (fun fail' ->
               with_own_hash_is ~expected ~at ~ok ~fail:fail' ~top)
+      | Chk.E_withdraws_from { cred; at; _ } ->
+          (* Lane 88 r10 (twin 10, B1): the withdrawals presence leg
+             honors the connective continuations: a missing entry runs
+             [fail]; malformed shapes stay located rejects. The walk is
+             the older route's own withdrawals walk (same CPS
+             builders), so verdicts match by construction. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_withdraws_from ~cred ~at ~ok ~fail:fail' ~top)
+      | Chk.E_withdraws_at_least { cred; bound; at; _ } ->
+          (* Lane 88 r10 (twin 10, B1): the withdrawals quantity leg
+             honors the connective continuations: a missing entry or a
+             below-minimum quantity runs [fail]; malformed shapes stay
+             located rejects. Same shared walk as the presence leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              with_withdraws_at_least ~cred ~bound ~at ~ok ~fail:fail' ~top)
       | Chk.E_authority { txid; index; at; _ } ->
           (* Lane 88 (B1): the authority leg honors the connective
              continuations: an absent reference (or a wrong-purpose

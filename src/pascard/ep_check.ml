@@ -148,6 +148,19 @@ type bool_expr =
       inputs_field_name : string;
       at : span;
     }
+  | E_withdraws_from of {
+      cred : operand;
+      wdrl_field : int;
+      wdrl_field_name : string;
+      at : span;
+    }
+  | E_withdraws_at_least of {
+      cred : operand;
+      bound : Z.t;
+      wdrl_field : int;
+      wdrl_field_name : string;
+      at : span;
+    }
   | E_authority of {
       txid : string;
       index : int;
@@ -782,6 +795,46 @@ let check_asset_call scope name a1 a2 a3 =
       | Error _ as e -> e
       | Ok token -> check_asset_bound scope name a3 symbol token)
 
+(* Lane 88 r10 (twin 10): the stake credential is key bytes — a
+   PaymentKeyHash const, a declared key constant, a PaymentKeyHash
+   parameter, or a typed bytes read; a quoted string is refused like
+   any other quoted key (B2). *)
+let check_withdraw_cred scope name ~at a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_bytes_lit _ -> refuse_bare_string_key name at
+      | _ ->
+          if not (operand_is_bytes operand) then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf "'%s' needs a payment-key-hash operand%s" name
+                 (operand_why operand))
+          else Ok operand)
+
+(* Lane 88 r10 (twin 10): the withdrawal minimum is an integer literal
+   (the older rewarding route admits literals only — no datum, no
+   arithmetic, no const — so the twin mirrors it exactly). *)
+let check_withdraw_bound scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_lit n ->
+          if (not (Z.fits_int n)) || Z.compare n Z.zero < 0 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a finite non-negative integer withdrawal \
+                  minimum%s"
+                 name (operand_why operand))
+          else Ok n
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a finite non-negative integer withdrawal \
+                minimum%s"
+               name (operand_why operand)))
+
 (* Lane 88 r10 (twin 5): the mint quantity is a finite integer
    literal or const of ANY sign (a negative quantity is a burn, like
    the older R4MV exact read — no non-negative law). *)
@@ -860,6 +913,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "paid asset leg takes 5 operands"
                       | Ep_schema.Own_hash_is _ ->
                           failwith "own hash leg takes 2 operands"
+                      | Ep_schema.Withdraws_from _ ->
+                          failwith "withdraws leg takes 2 operands"
+                      | Ep_schema.Withdraws_at_least _ ->
+                          failwith "withdraws leg takes 3 operands"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
                       | Ep_schema.Sha256_preimage ->
@@ -932,6 +989,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 failwith "paid asset leg takes 5 operands"
                             | Ep_schema.Own_hash_is _ ->
                                 failwith "own hash leg takes 2 operands"
+                            | Ep_schema.Withdraws_from _ ->
+                                failwith "withdraws leg takes 2 operands"
+                            | Ep_schema.Withdraws_at_least _ ->
+                                failwith "withdraws leg takes 3 operands"
                             | Ep_schema.Authority_spent _ ->
                                 failwith "authority leg takes 3 operands"
                             | Ep_schema.Sha256_preimage ->
@@ -1282,6 +1343,65 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                          inputs_field_name;
                                          at;
                                        }))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Withdraws_from { wdrl_field; wdrl_field_name } -> (
+            (* Lane 88 r10 (twin 10): the withdrawals presence leg reads
+               the transaction and the stake credential as key bytes. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_withdraw_cred scope name.text ~at a1 with
+                        | Error _ as e -> e
+                        | Ok cred ->
+                            Ok
+                              (E_withdraws_from
+                                 { cred; wdrl_field; wdrl_field_name; at })))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Withdraws_at_least { wdrl_field; wdrl_field_name } -> (
+            (* Lane 88 r10 (twin 10): the withdrawals quantity leg reads
+               the transaction, the stake credential as key bytes, and
+               an integer-literal minimum (the older rewarding route
+               admits literals only). *)
+            match args with
+            | [ a0; a1; a2 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_withdraw_cred scope name.text ~at a1 with
+                        | Error _ as e -> e
+                        | Ok cred -> (
+                            match check_withdraw_bound scope name.text a2 with
+                            | Error _ as e -> e
+                            | Ok bound ->
+                                Ok
+                                  (E_withdraws_at_least
+                                     {
+                                       cred;
+                                       bound;
+                                       wdrl_field;
+                                       wdrl_field_name;
+                                       at;
+                                     }))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

@@ -72,6 +72,14 @@ type leg =
       inputs_field : int;
       inputs_field_name : string;
     }
+  | Withdraws_from of {
+      wdrl_field : int;
+      wdrl_field_name : string;
+    }
+  | Withdraws_at_least of {
+      wdrl_field : int;
+      wdrl_field_name : string;
+    }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
   | Sha256_preimage
   | Reward_cred_is
@@ -599,6 +607,49 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                 slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Withdraws_from, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.wdrl ->
+          (* Lane 88 r10 (twin 10): the withdrawals walks scan the
+             withdrawals map (the shared withdrawals walks project that
+             slot). *)
+          Ok
+            (Withdraws_from { wdrl_field = index; wdrl_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data withdrawals \
+                field at TxInfo index %d (the shared withdrawals walks \
+                project that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.wdrl))
+  | Ep_prim.Withdraws_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.wdrl ->
+          (* Lane 88 r10 (twin 10): the withdrawals walks scan the
+             withdrawals map (the shared withdrawals walks project that
+             slot). *)
+          Ok
+            (Withdraws_at_least
+               { wdrl_field = index; wdrl_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data withdrawals \
+                field at TxInfo index %d (the shared withdrawals walks \
+                project that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.wdrl))
   | Ep_prim.Authority_spent, [ (field, _) ] -> (
       match tx_field_index field with
       | None ->

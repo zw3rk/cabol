@@ -73,5 +73,7 @@ function SpendsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: 
 function OutputPaysAssetAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive output_pays_asset_at_least(outputs);
 function AssetPaidToAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive asset_paid_to_at_least(outputs);
 function OwnHashIs(tx: TxInfo; expected: PaymentKeyHash): Boolean; primitive own_hash_is(inputs);
+function WithdrawsFrom(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive withdraws_from(withdrawals);
+function WithdrawsAtLeast(tx: TxInfo; cred: PaymentKeyHash; minimum: Integer): Boolean; primitive withdraws_at_least(withdrawals);
 implementation
 end.

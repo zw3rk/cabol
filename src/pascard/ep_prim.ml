@@ -25,6 +25,8 @@ type prim =
   | Output_pays_asset_at_least
   | Asset_paid_to_at_least
   | Own_hash_is
+  | Withdraws_from
+  | Withdraws_at_least
 
 let of_name name =
   match String.lowercase_ascii name with
@@ -44,6 +46,8 @@ let of_name name =
   | "output_pays_asset_at_least" -> Some Output_pays_asset_at_least
   | "asset_paid_to_at_least" -> Some Asset_paid_to_at_least
   | "own_hash_is" -> Some Own_hash_is
+  | "withdraws_from" -> Some Withdraws_from
+  | "withdraws_at_least" -> Some Withdraws_at_least
   | _ -> None
 
 let name = function
@@ -63,6 +67,8 @@ let name = function
   | Output_pays_asset_at_least -> "output_pays_asset_at_least"
   | Asset_paid_to_at_least -> "asset_paid_to_at_least"
   | Own_hash_is -> "own_hash_is"
+  | Withdraws_from -> "withdraws_from"
+  | Withdraws_at_least -> "withdraws_at_least"
 
 let known_names =
   [
@@ -82,6 +88,8 @@ let known_names =
     "output_pays_asset_at_least";
     "asset_paid_to_at_least";
     "own_hash_is";
+    "withdraws_from";
+    "withdraws_at_least";
   ]
 
 (* Linkage arguments: [signatories_member(field)] names the TxInfo
@@ -111,7 +119,10 @@ let known_names =
    that slot); [asset_paid_to_at_least(field)] names the same slot
    (the every-output sum walk scans it); [own_hash_is(field)] names
    the TxInfo field holding the inputs list (the own-credential walk
-   resolves the ScriptInfo reference against that slot). *)
+   resolves the ScriptInfo reference against that slot);
+   [withdraws_from(field)] and [withdraws_at_least(field)] name the
+   TxInfo field holding the withdrawals map (the withdrawals walks
+   scan that slot). *)
 let linkage_arity = function
   | Signatories_member -> 1
   | Interval_lower -> 2
@@ -129,6 +140,8 @@ let linkage_arity = function
   | Output_pays_asset_at_least -> 1
   | Asset_paid_to_at_least -> 1
   | Own_hash_is -> 1
+  | Withdraws_from -> 1
+  | Withdraws_at_least -> 1
 
 (* Call operands: the context-side value first, the key or bound
    second; the strict interval leg takes the same operands as the
@@ -147,7 +160,10 @@ let linkage_arity = function
    bound; the output-side pays leg takes the transaction, the paid
    party, the currency symbol, the token name, and the bound; the
    every-output sum leg takes the same operands; the own-hash leg
-   takes the transaction and the expected credential. *)
+   takes the transaction and the expected credential; the
+   withdrawals-from leg takes the transaction and the stake
+   credential; the withdrawals-at-least leg takes the transaction,
+   the stake credential, and the minimum. *)
 let call_arity = function
   | Signatories_member -> 2
   | Interval_lower -> 2
@@ -161,6 +177,8 @@ let call_arity = function
   | Output_pays_asset_at_least -> 5
   | Asset_paid_to_at_least -> 5
   | Own_hash_is -> 2
+  | Withdraws_from -> 2
+  | Withdraws_at_least -> 3
   | Sha256_preimage -> 2
   | Reward_cred_is -> 2
   | Sha256_of -> 3
