@@ -744,17 +744,23 @@ let test_opt_out_core_enrolled_signer_redeemer _ =
         (ctx_arity4 accept))
     [ `Default; `O1 ]
 
-(** Lane 99 r2 item 2: the core enrolled route honours
-    [--unchecked=ledger-context] for exact-one-mint bodies (the FC04
-    one-shot shape). Only the authority spent-input proof drops (unchecked
-    UPLC differs, the missing-authority mutant accepts); the mint walk
-    stays (own-policy one-token accept, empty and wrong-policy mints and
-    the wrong purpose reject by name); flag and PRAGMA agree; the checked
-    artifact stays strict (missing authority rejects) — all at default and
-    -O1. *)
+(** Lane 99 r2 item 2, lane 99 r3 B1 (REVIEW r2 SECURITY): the core
+    enrolled route honours [--unchecked=ledger-context] for exact-one-mint
+    bodies (the FC04 one-shot shape). Only the TxInfo/ScriptInfo envelope
+    and payload shape gates drop (unchecked UPLC differs); EVERY user
+    REQUIRE leg stays — the authority-spent membership test is the
+    program's own check, not the "spent reference" SHAPE entry — so all
+    four authority mutants (no inputs, an unrelated input, the authority
+    TxId at the wrong index, a wrong TxId) reject by name, exactly as
+    with the class on. The mint walk stays (own-policy one-token accept,
+    empty and wrong-policy mints and the wrong purpose reject by name);
+    flag and PRAGMA agree; the checked artifact stays strict — all at
+    default and -O1. *)
 let mint_policy = String.make 28 '\221'
 
 let mint_authority_txid = String.make 32 '\017'
+
+let mint_other_txid = String.make 32 '\042'
 
 let minting_one_shot_src =
   Printf.sprintf
@@ -804,6 +810,26 @@ let test_opt_out_core_minting_one_shot _ =
   let one_token = [ (mint_policy, [ ("tok", 1) ]) ] in
   let accept = minting_one_shot_ctx ~entries:one_token ~input_refs:authority in
   let no_authority = minting_one_shot_ctx ~entries:one_token ~input_refs:[] in
+  let unrelated_input =
+    minting_one_shot_ctx ~entries:one_token
+      ~input_refs:[ (mint_other_txid, 0) ]
+  in
+  let wrong_index =
+    minting_one_shot_ctx ~entries:one_token
+      ~input_refs:[ (mint_authority_txid, 1) ]
+  in
+  let wrong_txid =
+    minting_one_shot_ctx ~entries:one_token
+      ~input_refs:[ (mint_other_txid, 1) ]
+  in
+  let authority_mutants =
+    [
+      ("no inputs", no_authority);
+      ("unrelated input", unrelated_input);
+      ("authority TxId at the wrong index", wrong_index);
+      ("wrong TxId", wrong_txid);
+    ]
+  in
   let empty_mint = minting_one_shot_ctx ~entries:[] ~input_refs:authority in
   let wrong_mint =
     minting_one_shot_ctx
@@ -814,8 +840,10 @@ let test_opt_out_core_minting_one_shot _ =
     (fun opt ->
       let arts = compile_arts ~check_policy:ledger_off ~opt ~filename src in
       check_accept "minting one-shot accept" arts accept;
-      check_accept "minting one-shot missing authority accepts" arts
-        no_authority;
+      List.iter
+        (fun (name, ctx) ->
+          check_named_reject ("minting one-shot unchecked " ^ name) arts ctx)
+        authority_mutants;
       check_named_reject "minting one-shot empty mint" arts empty_mint;
       check_named_reject "minting one-shot wrong mint" arts wrong_mint;
       check_named_reject "minting one-shot wrong purpose" arts
@@ -824,12 +852,25 @@ let test_opt_out_core_minting_one_shot _ =
         (ctx_arity4 accept);
       let strict = compile_arts ~check_policy:CP.all_on ~opt ~filename src in
       check_accept "minting one-shot checked accept" strict accept;
-      check_named_reject "minting one-shot checked missing authority" strict
-        no_authority;
+      List.iter
+        (fun (name, ctx) ->
+          check_named_reject ("minting one-shot checked " ^ name) strict ctx)
+        authority_mutants;
       check_named_reject "minting one-shot checked empty mint" strict
         empty_mint;
       check_named_reject "minting one-shot checked arity4" strict
-        (ctx_arity4 accept))
+        (ctx_arity4 accept);
+      let pragma_arts =
+        compile_arts ~check_policy:CP.all_on ~opt
+          ~filename:"opt-minting-one-shot-pragma.abas" pragma_src
+      in
+      check_accept "minting one-shot pragma accept" pragma_arts accept;
+      List.iter
+        (fun (name, ctx) ->
+          check_named_reject
+            ("minting one-shot pragma " ^ name)
+            pragma_arts ctx)
+        authority_mutants)
     [ `Default; `O1 ]
 
 (** In-source suppression compiles to the same artifact as the flag. *)

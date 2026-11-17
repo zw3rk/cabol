@@ -426,25 +426,19 @@ let lower_requirement_body_with ?requested_optimization
   let d2_checks =
     Cabol_common.Check_policy.d2_checks_wanted requested_optimization
   in
-  (* Lane 99 r2 item 2 (ruling 18 opt-out, ADDENDUM 4 UPDATE): with
-     ledger-context off only that class drops. The Authority legs prove
-     the spent authority input — that walk is the class — so they are
-     dropped here; signer, redeemer-message and mint legs stay, as do
-     datum, parameters and the program's own checks. The caller routes
-     only the [projected_enrolled_requirements] shapes here, so the kept
-     list is never empty (an empty kept list is a caller-contract
-     violation, failed here rather than compiled to a bare gate). *)
+  (* Lane 99 r2 item 2 (ruling 18 opt-out, ADDENDUM 4 UPDATE), lane 99
+     r3 B1 (REVIEW r2 SECURITY): with ledger-context off only that
+     class drops — the TxInfo/ScriptInfo envelope, the payload shape
+     gates and the Spending spent-reference shape check. Every user
+     REQUIRE leg stays and lowers exactly as with the class on,
+     including the Authority legs (the authority-spent membership test
+     is the program's own check, not the "spent reference" shape entry,
+     which is the Spending ScriptInfo TxOutRef SHAPE check only): the
+     caller routes only the [projected_enrolled_requirements] shapes
+     here, so the kept list is never empty (an empty kept list is a
+     caller-contract violation, failed here rather than compiled to a
+     bare gate). *)
   let projected = ledger_projected check_policy in
-  let requirements =
-    if projected then
-      List.filter
-        (fun (_, requirement) ->
-          match requirement with
-          | Authority _ -> false
-          | _ -> true)
-        requirements
-    else requirements
-  in
   (if projected && requirements = [] then
      invalid_arg
        "basic_core_residual: projected enrolled lowering needs a kept leg");
@@ -557,9 +551,11 @@ let lower_requirement_body_with ?requested_optimization
      and discharge it fused into the gate walk ([~spent_fused] below),
      exactly like the core IF arm. Non-Spending bodies keep their route
      contract, and CONTEXT bodies keep the outer guard. With
-     ledger-context off the two projected shapes skip the spent proof —
-     the spent walk is the dropped class — and discharge tag-only
-     below, so the opt-out artifact carries no spent reference. *)
+     ledger-context off the Spending projected shape skips the spent
+     proof — that SHAPE walk is the dropped class — and discharges
+     tag-only below; the Minting projected shape keeps its
+     authority-spent membership leg (lane 99 r3 B1: a user REQUIRE, not
+     the shape check). *)
   let* gated =
     if validator.purpose = Some Core.Spending
        && validator.context = None && not projected
@@ -1808,13 +1804,14 @@ let normalize_contract (contract : Core.contract) =
   { contract with validators = List.map normalize_validator contract.validators }
 
 (** Lane 99 r2 item 2 (ADDENDUM 4 UPDATE: forward routes honour the
-    ledger-context class): the enrolled shapes with a projected lowering.
-    Spending bodies of only signer/redeemer-message legs (the FC02
-    hello-owner shape) project raw with a tag-only purpose gate; Minting
-    bodies with an exact-one-mint leg (the FC04 one-shot shape) drop the
-    authority spent-input proof — the ledger-context class — and keep the
-    mint walk. Returns the kept legs (authority legs dropped); [None]
-    keeps the located refusal below. *)
+    ledger-context class), lane 99 r3 B1 (REVIEW r2 SECURITY): the
+    enrolled shapes with a projected lowering. Spending bodies of only
+    signer/redeemer-message legs (the FC02 hello-owner shape) project raw
+    with a tag-only purpose gate; Minting bodies of authority and
+    exact-one-mint legs (the FC04 one-shot shape) keep EVERY leg — the
+    authority-spent membership test is the program's own REQUIRE check
+    and always stays — and drop only the envelope/payload shape gates.
+    Returns the admitted legs; [None] keeps the located refusal below. *)
 let projected_enrolled_requirements
     (validator : Core.validator)
     (requirements : (Core.statement * requirement) list) =
@@ -1826,9 +1823,14 @@ let projected_enrolled_requirements
     | Signer _ | Redeemer_message _ -> true
     | Authority _ | Mints_exactly_one | Sha2_256 _ -> false
   in
-  let is_mint_only ((_, req) : Core.statement * requirement) =
+  (* Lane 99 r3 B1: a Minting body is admitted when every leg is a
+     program check this route lowers (authority-spent membership and the
+     exact-one-mint walk) and at least one mint leg is present. A body of
+     only Authority legs still refuses: it states no mint and the minting
+     route never owned it. *)
+  let is_authority_or_mint ((_, req) : Core.statement * requirement) =
     match req with
-    | Mints_exactly_one -> true
+    | Authority _ | Mints_exactly_one -> true
     | _ -> false
   in
   match validator.purpose with
@@ -1836,18 +1838,11 @@ let projected_enrolled_requirements
     when validator.context = None && requirements <> []
          && List.for_all is_signer_or_redeemer requirements ->
       Some requirements
-  | Some Core.Minting ->
-      let kept =
-        List.filter
-          (fun ((_, req) : Core.statement * requirement) ->
-            match req with
-            | Authority _ -> false
-            | _ -> true)
-          requirements
-      in
-      if has_mints_exactly_one kept && List.for_all is_mint_only kept then
-        Some kept
-      else None
+  | Some Core.Minting
+    when requirements <> []
+         && List.for_all is_authority_or_mint requirements
+         && has_mints_exactly_one requirements ->
+      Some requirements
   | _ -> None
 
 let try_compile_with ?requested_optimization
@@ -1917,13 +1912,14 @@ let try_compile_with ?requested_optimization
          and GEN-10 WITH) still refuses here, as BASE did (then with the
          misleading E2401/E2402/CTX-CORE). *)
       | Some ([], _, _) when validator.context <> None -> Not_applicable
-      (* Lane 99 r2 item 2 (ADDENDUM 4 UPDATE): the two projected enrolled
-         shapes (FC02 hello-owner: Spending signer/redeemer-message legs;
-         FC04 mint-one-shot: Minting exact-one-mint legs) compile with
-         only the ledger-context class dropped — raw projection, tag-only
-         purpose gate, authority legs dropped; signer, redeemer-message
-         and mint legs stay. Every other enrolled shape keeps the located
-         refusal here, as BASE did (then E2401/E2402). *)
+      (* Lane 99 r2 item 2 (ADDENDUM 4 UPDATE), lane 99 r3 B1: the two
+         projected enrolled shapes (FC02 hello-owner: Spending
+         signer/redeemer-message legs; FC04 mint-one-shot: Minting
+         authority + exact-one-mint legs) compile with only the
+         ledger-context class dropped — raw projection, tag-only purpose
+         gate; every user REQUIRE leg stays, including the authority
+         spent-input membership test. Every other enrolled shape keeps
+         the located refusal here, as BASE did (then E2401/E2402). *)
       | Some (requirements, signer, accept_span) -> (
           match projected_enrolled_requirements validator requirements with
           | Some kept -> (
