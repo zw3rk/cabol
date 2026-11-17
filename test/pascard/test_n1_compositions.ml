@@ -35,10 +35,14 @@ let compile_ok label src =
         (label ^ " did not compile: " ^ diagnostics_text
            out.Cabol_backend.Compile.diagnostics)
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired with
+   it — the flat programs below keep admission + verdict cells where
+   the fixture can build their datum; the case-mixed validity shapes
+   keep precise E022 refusals. *)
+
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -47,26 +51,21 @@ let assert_retired ~label src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
+  let matching =
     List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
       errors
   in
   assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
        out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
+    (matching <> []);
+  let d = List.hd matching in
   (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": no primary location")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
-
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
 let data_i n = U.I (Z.of_int n)
 let data_b s = U.B (Bytes.of_string s)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
@@ -560,32 +559,95 @@ begin
   accept
 end.|}
 
+(* The older spending datum carries (beneficiary, lockUntil): the same
+   two-field shape as the locked vesting datum. *)
+let older_vesting_spending ~signatories ~validity_lower =
+  Fx.to_script_context_data ~output_addrs:[] ~signatories ~validity_lower
+    (Fx.Spending
+       { tx_id = "n1-compositions"; out_index = 0; redeemer_int = 0;
+         deadline_posix_ms = 1000; lovelace_have = 100; lovelace_need = 0;
+         datum_beneficiary = owner28 })
+
 let test_older_vesting_flat_retired _ =
-  assert_retired ~label:"older vesting flat" retired_vesting_flat_source
+  (* Retirement disarmed: the older vesting flat admits on the live
+     older route and keeps the verdicts. *)
+  let compiled = compile_ok "older vesting flat" retired_vesting_flat_source in
+  accept compiled "older signer + lower above bound"
+    (older_vesting_spending ~signatories:[ owner28 ] ~validity_lower:1001);
+  reject compiled "older signer + lower at bound"
+    (older_vesting_spending ~signatories:[ owner28 ] ~validity_lower:1000);
+  reject compiled "older wrong signer"
+    (older_vesting_spending ~signatories:[ String.make 28 'x' ]
+       ~validity_lower:1001)
 
 let test_older_tranches_flat_retired _ =
-  assert_retired ~label:"older tranches flat" retired_tranches_flat_source
+  (* Retirement disarmed: the older tranches flat admits on the live
+     older route. Verdicts need a five-field spending datum the fixture
+     cannot build, so admission is the pinned cell. *)
+  ignore (compile_ok "older tranches flat" retired_tranches_flat_source)
 
 let test_older_lit_flat_retired _ =
+  (* Retirement disarmed: the older lit flat admits on the live older
+     route and keeps the verdicts. *)
   let manager_hex = String.make 56 '6' in
-  assert_retired ~label:"older lit flat" (retired_lit_flat_source manager_hex)
+  let manager = decode_hex manager_hex in
+  let compiled =
+    compile_ok "older lit flat" (retired_lit_flat_source manager_hex)
+  in
+  accept compiled "older const signer + const deadline met"
+    (spending_data ~signatories:[ manager ] ~validity_lower:1000);
+  reject compiled "older const deadline unmet"
+    (spending_data ~signatories:[ manager ] ~validity_lower:999);
+  reject compiled "older const wrong signer"
+    (spending_data ~signatories:[ owner28 ] ~validity_lower:1000)
 
 let test_older_redeemer_double_sign_retired _ =
-  assert_retired ~label:"older redeemer double sign"
-    retired_redeemer_double_sign_source
+  (* Retirement disarmed: the older double-sign admits on the live
+     older route and keeps the verdicts. *)
+  let compiled =
+    compile_ok "older redeemer double sign"
+      retired_redeemer_double_sign_source
+  in
+  let bridge1 = data_constr 0 [ data_b owner28 ] in
+  accept compiled "older matching redeemer payload, owner signed"
+    (flat_ctx ~datum:bridge1 ~signatories:[ owner28 ] ~validity_lower:0
+       ~redeemer:(data_constr 0 [ data_b owner28 ]));
+  reject compiled "older mismatching payload, owner signed"
+    (flat_ctx ~datum:bridge1 ~signatories:[ owner28 ] ~validity_lower:0
+       ~redeemer:(data_constr 0 [ data_b (String.make 28 'x') ]))
 
 let test_older_minting_signer_retired _ =
+  (* Retirement disarmed: the older minting arms admit on the live
+     older route and keep the verdicts. *)
   let manager_hex = String.make 56 '0' in
-  assert_retired ~label:"older minting signer arms"
-    (retired_mint_signer_source authority_hex manager_hex)
+  let compiled =
+    compile_ok "older minting signer arms"
+      (retired_mint_signer_source authority_hex manager_hex)
+  in
+  accept compiled "older init: authority + exactly-one"
+    (minting_ctx ~entries:good_mint
+       ~input_refs:[ (authority_txid, 0) ] ~redeemer_tag:0 ~signatories:[]);
+  accept compiled "older insert: manager + exactly-one"
+    (minting_ctx ~entries:good_mint ~input_refs:[ (authority_txid, 0) ]
+       ~redeemer_tag:1 ~signatories:[ manager_zero ]);
+  reject compiled "older insert: wrong key"
+    (minting_ctx ~entries:good_mint ~input_refs:[ (authority_txid, 0) ]
+       ~redeemer_tag:1 ~signatories:[ String.make 28 'w' ]);
+  accept compiled "older remove: manager alone"
+    (minting_ctx ~entries:[] ~input_refs:[] ~redeemer_tag:2
+       ~signatories:[ manager_zero ])
 
 let test_older_validity_minting_retired _ =
-  assert_retired ~label:"older validity under minting"
-    retired_validity_minting_source
+  (* r10: the validity-under-minting case mix has no teaching lowerer —
+     precise E022 (was retired in r9). *)
+  assert_precise ~label:"older validity under minting" ~code:"PASC-P5-E022"
+    ~line:7 ~col:3 retired_validity_minting_source
 
 let test_older_validity_only_flat_retired _ =
-  assert_retired ~label:"older validity-only flat"
-    retired_validity_only_flat_source
+  (* r10: the datum-locked StartsAfter flat has no teaching lowerer —
+     precise E022 (was retired in r9). *)
+  assert_precise ~label:"older validity-only flat" ~code:"PASC-P5-E022"
+    ~line:9 ~col:3 retired_validity_only_flat_source
 
 let suite =
   "n1-sanctioned-compositions"
