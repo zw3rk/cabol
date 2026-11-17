@@ -2637,29 +2637,94 @@ let check_cbl84_flow_scope ctx body =
                      the binder from the walked scope); the
                      scope-miss below must not blame a
                      case-differing binder when the name is provided
-                     exactly elsewhere. An exact binder anywhere — a
-                     same-spelled static declaration, a same-spelled
-                     flow install other than this occurrence's own
-                     establishment (same operand span), or a
-                     same-spelled MAP-OF binder introduction —
-                     settles the occurrence exactly like an in-scope
-                     exact binder (rule 2). Only with no exact
-                     binder anywhere does the program-wide
-                     case-only search below run (rule 1). *)
-                  (match Utils.cbl84_map_binder_intro_seq name with
-                  | Some (b, q, _) when b = name
-                    && not (Utils.cbl84_is_plumbing_seq q) -> true
-                  | _ ->
-                  (match cbl77_data_named ctx.cbl77_decls name with
-                  | ds when List.exists
-                      (fun (d : cbl77_decl) -> d.c77_spelling = name)
-                      ds -> true
-                  | _ ->
-                  List.exists
-                    (fun (n, def, _, q) ->
-                      n = name && def <> op
-                      && not (Utils.cbl84_is_plumbing_seq q))
-                    installs))) -> (
+                     exactly elsewhere.
+                     Lane 69 r21 (c47-two-map-loops-mixed):
+                     existence is not enough — a scope-missed exact
+                     read settles only when the flow-latest
+                     same-ident binder is exact (mirroring the r13
+                     innermost-wins rule for scope: a nearer
+                     case-differing binder shadows an outer exact
+                     one). A post-loop `MOVE KK` with a later `kk`
+                     loop falls through to the case-only search
+                     (rule 1); the MATCHING `k` read with the arm
+                     bind later than the MAP `K` intro settles
+                     (rule 2).
+                     Lane 69 r21 (MATCH-HALT-WRITE): an occurrence
+                     the lowering recorded an installation for (a
+                     binder establishment: the write-emission
+                     sequence links to its install through
+                     [install_of_write_seq]) stands when no
+                     earlier-established same-ident binder differs
+                     from it — first-established wins, so a later
+                     implicit local never retro-blames the
+                     establishment it follows (the MATCHING arm
+                     over a later `MOVE ... TO qq` stays silent;
+                     the later write is the case-only reference).
+                     Reads establish nothing and consult every
+                     program-wide install (latest decides).
+                     A same-spelled MAP-OF binder introduction
+                     backstops only when no flow install speaks
+                     (MAP binders also record flow installs); a
+                     same-spelled static declaration settles last. *)
+                  (match Utils.cbl84_install_of_write_seq occ_seq with
+                  | Some own_q
+                    when not (Utils.cbl84_is_plumbing_seq own_q) -> (
+                      match
+                        List.find_opt
+                          (fun (_, _, _, q) -> q = own_q)
+                          installs
+                      with
+                      | Some (n, def, _, _)
+                        when n = name && def <> op ->
+                          (* Binder-style establishment (a MATCHING
+                             arm, MAP/SELECT binder: its install
+                             carries the binder span, not the
+                             operand span): the introduction stands
+                             — a later implicit local never
+                             retro-blames it, and an earlier
+                             case-variant binder is shadowed, not
+                             referenced (r20 parity: unvisited
+                             introductions were silent). *)
+                          true
+                      | _ ->
+                          (* No binder-style own install (a plain
+                             write carries its own operand span and
+                             is already excluded below): fall
+                             through to the recency rule. *)
+                          false)
+                  | _ -> (
+                      match
+                        List.filter
+                          (fun (n, def, _, q) ->
+                            same_ident n name && def <> op
+                            && not (Utils.cbl84_is_plumbing_seq q)
+                            && ((not first_wins) || q < occ_seq))
+                          installs
+                      with
+                      | _ :: _ as same -> (
+                          match List.rev same with
+                          | (n, _, _, _) :: _ when n = name -> true
+                          | _ -> false)
+                      | [] -> (
+                          match
+                            Utils.cbl84_map_binder_intro_seq name
+                          with
+                          | Some (b, q, _)
+                            when b = name
+                                 && not (Utils.cbl84_is_plumbing_seq q)
+                                 && ((not first_wins) || q < occ_seq) ->
+                              true
+                          | _ -> (
+                              match
+                                cbl77_data_named ctx.cbl77_decls name
+                              with
+                              | ds
+                                when List.exists
+                                       (fun (d : cbl77_decl) ->
+                                         d.c77_spelling = name)
+                                       ds ->
+                                  true
+                              | _ -> false))))) -> (
                   (* Lane 69 r20 (controller decision, rules 1-2):
                      exact spellings never become candidates — the
                      r18 out-of-flow exact-counter arm is gone. The
