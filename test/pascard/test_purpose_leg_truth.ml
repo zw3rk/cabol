@@ -10,9 +10,11 @@
    reads, declared consts spelling frozen keys). Behaviors with no locked
    spelling are pinned retired and FLAGged explicitly:
 
-   - two-sha256 conjunction: the locked compiler crashes with an uncaught
-     [A4G-E-UNGATED-CONTEXT] on two sha256 legs (single sha256 compiles);
-     no locked spelling, FLAGged.
+   - two-sha256 conjunction (lane 88 r10 twin): two sha256 legs stay
+     conjunctive on locked (the S-02 crash is fixed by composing each
+     sha leg under an explicit Spending purpose declaration);
+     verdict agreement default/-O1 plus the cost cap live in
+     [test_two_sha256_conjunction]; the older spellings still retire.
    - teaching-lowering [PASC-P5-E022] refusals (duplicate validity,
      deadline+paid, signer+signer_datum, unknown signer shortcut,
      StartsAfter literal): the locked lowerer accepts these combinations
@@ -505,8 +507,9 @@ let digest_a =
   "7ea8727d5f5a31d138a09da8f037ec2233bf224c66a27f79aa350aaa1eec1ebf"
 let digest_b =
   "769dd0c7de94c9d1d3f1f9ee05c94761c8be536afec78e2bc85213574cf006e9"
-(* preimage_a/preimage_b retired with the two-sha256 conjunction: the
-   locked route has no two-sha256 spelling (compiler crash, see FLAG). *)
+(* Two-sha256 conjunction twins below (lane 88 r10): the locked crash is
+   fixed; the older spellings still retire. [digest_secret] is the
+   sha256 of [preimage_secret] (the D-P prior-sha256 pair). *)
 
 let two_sha256_source ~h1 ~h2 =
   Printf.sprintf
@@ -519,15 +522,228 @@ begin
 end.|}
     h1 h2
 
-(* FLAG (FAM-1, no locked spelling): two-sha256 conjunction. The locked
-   route has single-sha256 legs ([Sha256Of(ctx.TxInfo, ctx.Redeemer,
-   '<hex>')] compiles), but any program with two sha256 legs — separate
-   requires, one require joined by [and], gated or ungated — crashes the
-   locked compiler with an uncaught [Invalid_argument
-   "A4G-E-UNGATED-CONTEXT"] (backend fail-closed backstop documented as
-   unreachable through the public API; reached here — see the r9 batch
-   report). The older-route spellings are pinned retired. *)
-let test_two_sha256_no_locked_spelling_flagged _ =
+(* Locked twin (lane 88 r10, item 2): two sha256 legs stay conjunctive.
+   The guardless sha fragment used to crash the locked compiler with an
+   uncaught [Invalid_argument "A4G-E-UNGATED-CONTEXT"] whenever a sha
+   leg was followed by a context-reading continuation (the S-02
+   ungated-context backstop); each sha leg now composes under an
+   explicit Spending purpose declaration (the locked envelope already
+   narrows SpendingScript, so the inner gate always passes). The
+   battery below proves verdict-for-verdict agreement with the older
+   route (default and -O1) plus the cost cap (ledger-context off <=
+   old; ON rises only the ruling-18 gate). The older spellings still
+   retire (retirement armed). *)
+module Sha_old = Cabol_pascard.Canonical_v2
+module Sha_pol = Cabol_common.Check_policy
+module Sha_opt = Cabol_common.Optimization_level
+module Sha_costs = Cabol_pascard.Flagship_envelope
+module Sha_u = Cabol_uplc.Uplc_ast
+
+let preimage_secret = "secret"
+let digest_secret =
+  "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b"
+
+let locked_two_sha256_source ~h1 ~h2 =
+  Printf.sprintf
+    {|program TwoSha256;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(Sha256(ctx.TxInfo, '%s'));
+  require(Sha256(ctx.TxInfo, '%s'));
+  accept
+end.|}
+    h1 h2
+
+let locked_one_sha256_source ~h =
+  Printf.sprintf
+    {|program OneSha256;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(Sha256(ctx.TxInfo, '%s'));
+  accept
+end.|}
+    h
+
+let sha_artifact_of ~label outcome =
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      assert_failure
+        (label ^ ": did not compile: "
+        ^ String.concat "\n"
+            (List.map Diag.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let sha_ledger_off_policy () =
+  match Sha_pol.add_unchecked Sha_pol.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Sha_pol.merge ~cli ~source:[]
+
+let compile_old_sha ~opt src =
+  sha_artifact_of ~label:"older sha twin"
+    (match opt with
+    | None -> Sha_old.compile_source ~filename:"sha-twin-old.pascard" src
+    | Some level ->
+        Sha_old.compile_source_with ~requested_optimization:level
+          ~filename:"sha-twin-old.pascard" src)
+
+let compile_new_sha ~opt ~ledger src =
+  let check_policy =
+    if ledger then Sha_pol.all_on else sha_ledger_off_policy ()
+  in
+  sha_artifact_of ~label:("locked sha twin" ^ if ledger then " on" else " off")
+    (match opt with
+    | None -> Cabol_pascard.Pascard.compile_source ~check_policy src
+    | Some level ->
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+          ~check_policy src)
+
+(* Render Data the way pluc parses an applied constant (old syntax —
+   same recipe as test_ep_output_datum.ml [render_data]). *)
+let rec sha_render_data = function
+  | Sha_u.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map sha_render_data fields))
+  | Sha_u.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | Sha_u.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | Sha_u.DataList ds ->
+      Printf.sprintf "List [%s]"
+        (String.concat ", " (List.map sha_render_data ds))
+  | Sha_u.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (sha_render_data k)
+                  (sha_render_data v))
+              pairs))
+
+let sha_arg_of_data d = Printf.sprintf "(con data (%s))" (sha_render_data d)
+
+let sha_cost_of ~label arts ctx =
+  match
+    Sha_costs.cost_with_data ~data:(sha_arg_of_data ctx) arts.Arts.uplc_text
+  with
+  | Sha_costs.Measured_cost { cpu; memory } -> (cpu, memory)
+  | Sha_costs.Uncosted reason ->
+      assert_failure (label ^ ": uncosted: " ^ reason)
+
+let sha_assert_cost_le ~label (old_cpu, old_mem) (new_cpu, new_mem) =
+  assert_bool
+    (Printf.sprintf "%s: twin CPU %d <= old CPU %d" label new_cpu old_cpu)
+    (new_cpu <= old_cpu);
+  assert_bool
+    (Printf.sprintf "%s: twin mem %d <= old mem %d" label new_mem old_mem)
+    (new_mem <= old_mem)
+
+let with_redeemer_data redeemer ctx =
+  match ctx with
+  | Sha_u.Constr (tag, [ txinfo; _; script_info ]) ->
+      Sha_u.Constr (tag, [ txinfo; redeemer; script_info ])
+  | data -> data
+
+let run_two_sha256_agrees ~label ~opt =
+  (* Identical digests: the conjunction accepts exactly the preimage —
+     non-vacuous agreement. Distinct digests (the surveyed shape): no
+     redeemer hashes to both, so both routes always reject. *)
+  let old_same =
+    compile_old_sha ~opt
+      (two_sha256_source ~h1:digest_secret ~h2:digest_secret)
+  in
+  let off_same =
+    compile_new_sha ~opt ~ledger:false
+      (locked_two_sha256_source ~h1:digest_secret ~h2:digest_secret)
+  in
+  let on_same =
+    compile_new_sha ~opt ~ledger:true
+      (locked_two_sha256_source ~h1:digest_secret ~h2:digest_secret)
+  in
+  let old_distinct =
+    compile_old_sha ~opt (two_sha256_source ~h1:digest_secret ~h2:digest_a)
+  in
+  let off_distinct =
+    compile_new_sha ~opt ~ledger:false
+      (locked_two_sha256_source ~h1:digest_secret ~h2:digest_a)
+  in
+  let on_distinct =
+    compile_new_sha ~opt ~ledger:true
+      (locked_two_sha256_source ~h1:digest_secret ~h2:digest_a)
+  in
+  let check ~what wants arts ctx =
+    let ev = Eval.evaluate_validator_with_data arts ctx in
+    (match wants with
+    | `Accept ->
+        assert_bool
+          (what ^ ": expected unit success; got " ^ Eval.string_of_outcome ev)
+          (Eval.is_unit_success ev)
+    | `Reject ->
+        assert_bool
+          (what ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
+          (Eval.is_failure ev))
+  in
+  let accept_ctx = spending_ctx ~redeemer_bytes:preimage_secret () in
+  let wrong_ctx = spending_ctx ~redeemer_bytes:"nope" () in
+  let nonbytes_ctx =
+    with_redeemer_data
+      (Sha_u.Constr (Z.zero, []))
+      (spending_ctx ~redeemer_bytes:preimage_secret ())
+  in
+  let empty_ctx = spending_ctx () in
+  List.iter
+    (fun (name, wants, ctx, old_arts, off_arts, on_arts) ->
+      check ~what:("older/" ^ name) wants old_arts ctx;
+      check ~what:("twin-off/" ^ name) wants off_arts ctx;
+      check ~what:("twin-on/" ^ name) wants on_arts ctx)
+    [
+      ("same-accept", `Accept, accept_ctx, old_same, off_same, on_same);
+      ("same-wrong-reject", `Reject, wrong_ctx, old_same, off_same, on_same);
+      ( "same-nonbytes-reject", `Reject, nonbytes_ctx, old_same, off_same,
+        on_same );
+      ("same-empty-reject", `Reject, empty_ctx, old_same, off_same, on_same);
+      ( "distinct-secret-reject", `Reject, accept_ctx, old_distinct,
+        off_distinct, on_distinct );
+      ( "distinct-wrong-reject", `Reject, wrong_ctx, old_distinct,
+        off_distinct, on_distinct );
+    ];
+  (* The conjunction is real: identical legs do not collapse to one,
+     and mutating either digest changes the program (message-leg
+     precedent). *)
+  let single =
+    compile_new_sha ~opt ~ledger:false
+      (locked_one_sha256_source ~h:digest_secret)
+  in
+  assert_bool "two identical sha legs must not collapse to one"
+    (off_same.Arts.uplc_text <> single.Arts.uplc_text);
+  let mutant =
+    compile_new_sha ~opt ~ledger:false
+      (locked_two_sha256_source ~h1:digest_a ~h2:digest_secret)
+  in
+  assert_bool "mutating the first digest changes UPLC"
+    (off_same.Arts.uplc_text <> mutant.Arts.uplc_text);
+  (* Cost cap on the accept path: ledger-context off <= old; the ON
+     column is reported for the ruling-18 gate. (pluc emits no cost
+     line for error-term failures, so reject paths are
+     verdict-agreement only.) *)
+  let old_cost = sha_cost_of ~label:"old/accept" old_same accept_ctx in
+  let off_cost = sha_cost_of ~label:"twin-off/accept" off_same accept_ctx in
+  let on_cost = sha_cost_of ~label:"twin-on/accept" on_same accept_ctx in
+  let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+  Printf.printf "sha-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+    (show old_cost) (show off_cost) (show on_cost);
+  sha_assert_cost_le ~label:("sha-twin/" ^ label ^ "/accept") old_cost off_cost
+
+let test_two_sha256_conjunction _ =
   assert_cli_retired ~label:"two sha256 older route"
     (two_sha256_source ~h1:digest_a ~h2:digest_b);
   assert_cli_retired ~label:"single sha256 older route"
@@ -538,7 +754,11 @@ begin
   require Context.Redeemer.Sha256("%s");
   accept
 end.|}
-       digest_a)
+       digest_a);
+  run_two_sha256_agrees ~label:"default" ~opt:None
+
+let test_two_sha256_conjunction_o1 _ =
+  run_two_sha256_agrees ~label:"-O1" ~opt:(Some Sha_opt.O1)
 
 (* —— 6. Two authority legs —— *)
 
@@ -2172,8 +2392,9 @@ let suite =
          >:: test_public_compile_legs_two_validity_no_find_map;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;
-         "two sha256 legs have no locked spelling (FLAG)"
-         >:: test_two_sha256_no_locked_spelling_flagged;
+         "two sha256 legs conjunction (twin)" >:: test_two_sha256_conjunction;
+         "two sha256 legs conjunction at -O1 (twin)"
+         >:: test_two_sha256_conjunction_o1;
          "two authority legs conjunction" >:: test_two_authority_conjunction;
          "mixed signer/validity/paid preserve all"
          >:: test_mixed_legs_preserve_all;

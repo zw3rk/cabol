@@ -558,8 +558,26 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
       (* The sha256 comparison carries no purpose guard (a pure bound
-         comparison), so plain finalization keeps the leg's semantics. *)
-      Frag.term frag
+         comparison), so a non-final leg whose continuation reads the
+         context trips the S-02 ungated-context backstop at
+         finalization (two sha legs crash with
+         A4G-E-UNGATED-CONTEXT). Compose the fragment under an
+         explicit Spending purpose declaration: the locked envelope
+         already narrows SpendingScript before any leg runs, so the
+         inner gate always passes — it only discharges the fragment
+         obligation, at one ScriptInfo walk per sha leg (measured
+         against the old program in the twin battery). *)
+      let gated =
+        match
+          Frag.declare_purpose ~purpose:Frag.Guard_spending ~scope
+            ~context_var:c.ctx_var ~site:(site "sha256-purpose")
+            ~reject:"pascard locked: script purpose is not spending"
+            ~success:frag
+        with
+        | Ok gated -> gated
+        | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
+      in
+      Frag.term ?guard_reject_term:(if top then None else Some fail) gated
 
     and with_sha256 ~digest ~at ~ok ~fail ~top : C.term =
       with_bytes_operand ~operand:Chk.O_redeemer ~at
