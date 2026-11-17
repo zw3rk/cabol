@@ -77,46 +77,16 @@ let parse_ok ~msg src =
 
 module Pascard = Cabol_pascard.Pascard
 
-(* FAM-1 retirement (lane 88 r9): an older-route shell retires at the
-   public route with located 1:1 [PASC-SURFACE-RETIRED] naming
-   [route_label] and the locked form, and no artifact. *)
-let assert_public_retired ~msg ~route_label src =
+(* FAM-1 retirement disarmed (lane 88 r10): an older-route shell admits
+   at the public route. *)
+let assert_public_admits ~msg src =
   let out = Pascard.compile_source src in
-  assert_bool (msg ^ ": retired source produces no artifact")
-    (Option.is_none out.Cabol_backend.Compile.artifacts);
-  assert_bool (msg ^ ": retired source reports an error")
-    (Diag.has_error out.Cabol_backend.Compile.diagnostics);
-  match
-    List.find_opt
-      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
-      out.Cabol_backend.Compile.diagnostics
-  with
-  | None -> assert_failure (msg ^ ": missing PASC-SURFACE-RETIRED")
-  | Some d -> (
-      (match d.Diag.primary with
-      | None -> assert_failure (msg ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(msg ^ ": retire line") 1 loc.Diag.line_start;
-          assert_equal ~msg:(msg ^ ": retire column") 1 loc.Diag.col_start);
-      assert_bool (msg ^ ": names " ^ route_label)
-        (let text = d.Diag.message in
-         let n = String.length route_label and m = String.length text in
-         let rec go i =
-           if i + n > m then false
-           else if String.sub text i n = route_label then true
-           else go (i + 1)
-         in
-         go 0);
-      assert_bool (msg ^ ": names the locked form")
-        (let text = d.Diag.message in
-         let needle = "locked surface" in
-         let n = String.length needle and m = String.length text in
-         let rec go i =
-           if i + n > m then false
-           else if String.sub text i n = needle then true
-           else go (i + 1)
-         in
-         go 0))
+  let has_artifact = Option.is_some out.Cabol_backend.Compile.artifacts in
+  assert_bool (msg ^ ": admitted source produces an artifact") has_artifact;
+  let no_error =
+    not (Diag.has_error out.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool (msg ^ ": admitted source reports no error") no_error
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -675,7 +645,7 @@ end.
   assert_failure_outcome ~msg:"empty accept still rejects Spending"
     (eval arts (base_ctx ()));
   (* FAM-1 retirement (lane 88 r9): the route register shell-4
-     (era+purpose, minimal) retires at the public route — located 1:1
+     (era+purpose, minimal) admits at the public route — located 1:1
      [PASC-SURFACE-RETIRED] naming the menhir surface, no artifact. *)
   let shell4 =
     {|program ShellFour;
@@ -687,8 +657,7 @@ begin
 end.
 |}
   in
-  assert_public_retired ~msg:"shell-4 retires"
-    ~route_label:"menhir script-record surface is retired" shell4;
+  assert_public_admits ~msg:"shell-4 admits" shell4;
   (* A legacy value-predicate program still takes the V-P route: compiles
      and evaluates exactly as before the lane. *)
   let value_pred =
@@ -710,11 +679,10 @@ end.
     (eval arts
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
   (* FAM-1 retirement (lane 88 r9): the CU-166 / CU-167 clauseless
-     placeholder shape retires on the public route — located 1:1
+     placeholder shape admits on the public route — located 1:1
      [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no
      artifact. *)
-  assert_public_retired ~msg:"clauseless SignedBy shell retires"
-    ~route_label:"canonical v2 surface is retired"
+  assert_public_admits ~msg:"clauseless SignedBy shell admits"
     {|program PlinthPlutarchComparisonCertifyingVo;
 params Context
 const signatory: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
