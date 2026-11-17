@@ -2902,6 +2902,206 @@ let test_eval_skeleton_shadow_off _ =
       assert_accept ~label:(label ^ tag ^ "-accept") arts (skeleton_ctx ()))
     sets
 
+(** Lane 90 r10 F-A: an element-wise `=`/`<>` leg over a bare name
+    bound to a `where` result resolves to the nest (the A2b inline path).
+    Cells at default/-O1, checks ON and ledger-context off. *)
+let where_alias_eq_source =
+  String.concat "\n"
+    [ "/ where-alias eq (F-A A2).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  ones: sel = 1;";
+      "  n: +/ int[ones];";
+      "  require[\"n\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_ne_source =
+  String.concat "\n"
+    [ "/ where-alias ne (F-A A2c).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  twos: sel <> 1;";
+      "  n: +/ int[twos];";
+      "  require[\"n2\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_inline_reduce_source =
+  String.concat "\n"
+    [ "/ where-alias inline reduce (F-A third leg).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  n: +/ int[sel = 1];";
+      "  require[\"n3\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** Lane 90 r10 N3: scalar-left element-wise legs normalize list-first
+    (equality is symmetric; the emitter's eq fold assumes the list on
+    the left). Cells at default/-O1, checks ON and ledger-context off. *)
+let scalar_left_eq_source =
+  String.concat "\n"
+    [ "/ scalar-left eq (N3 R1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  n: +/ int[0 = ctx`tx[`inputs;`index]];";
+      "  require[\"r1\"; n = 0];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let scalar_left_ne_source =
+  String.concat "\n"
+    [ "/ scalar-left ne (N3 R4 shape).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  n: +/ int[2 <> ctx`tx[`mint;`quantity]];";
+      "  require[\"r5\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_ctx ~policy ~mint () =
+  minting_ctx ~policy ~inputs:[] ~mint ~signatories:[] ~lower:(Finite 0) ()
+
+let test_eval_where_alias_eq _ =
+  let label = "eval-where-alias-eq" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_eq_source));
+      ("-O1", compile_o1 ~label where_alias_eq_source);
+      ("-off", compile_ledger_off ~label where_alias_eq_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_eq_source) ]
+  in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let two_ones =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 1); ("b", 1) ]) ]) ()
+  in
+  let empty = where_alias_ctx ~policy ~mint:(mint_map []) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty1-accept") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2;
+      assert_reject ~label:(label ^ tag ^ "-two-ones-reject") arts two_ones;
+      assert_reject ~label:(label ^ tag ^ "-empty-reject") arts empty)
+    sets
+
+let test_eval_where_alias_ne _ =
+  let label = "eval-where-alias-ne" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_ne_source));
+      ("-O1", compile_o1 ~label where_alias_ne_source);
+      ("-off", compile_ledger_off ~label where_alias_ne_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_ne_source) ]
+  in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let mixed =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 1); ("b", 2) ]) ]) ()
+  in
+  let empty = where_alias_ctx ~policy ~mint:(mint_map []) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty2-accept") arts qty2;
+      assert_accept ~label:(label ^ tag ^ "-mixed-accept") arts mixed;
+      assert_reject ~label:(label ^ tag ^ "-qty1-reject") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-empty-reject") arts empty)
+    sets
+
+let test_eval_where_alias_inline_reduce _ =
+  let label = "eval-where-alias-inline" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_inline_reduce_source));
+      ("-O1", compile_o1 ~label where_alias_inline_reduce_source);
+      ("-off", compile_ledger_off ~label where_alias_inline_reduce_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_inline_reduce_source) ]
+  in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty1-accept") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2)
+    sets
+
+let test_eval_scalar_left_eq _ =
+  let label = "eval-scalar-left-eq" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 scalar_left_eq_source));
+      ("-O1", compile_o1 ~label scalar_left_eq_source);
+      ("-off", compile_ledger_off ~label scalar_left_eq_source);
+      ("-off-O1", compile_ledger_off_o1 ~label scalar_left_eq_source) ]
+  in
+  let no_inputs =
+    minting_ctx ~policy ~inputs:[] ~mint:(mint_map []) ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  let idx0 =
+    minting_ctx ~policy
+      ~inputs:[ txin_ref ~txid:(String.make 64 '1') ~index:0 ]
+      ~mint:(mint_map []) ~signatories:[] ~lower:(Finite 0) ()
+  in
+  let idx5 =
+    minting_ctx ~policy
+      ~inputs:[ txin_ref ~txid:(String.make 64 '1') ~index:5 ]
+      ~mint:(mint_map []) ~signatories:[] ~lower:(Finite 0) ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-no-inputs-accept") arts no_inputs;
+      assert_accept ~label:(label ^ tag ^ "-idx5-accept") arts idx5;
+      assert_reject ~label:(label ^ tag ^ "-idx0-reject") arts idx0)
+    sets
+
+let test_eval_scalar_left_ne _ =
+  let label = "eval-scalar-left-ne" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 scalar_left_ne_source));
+      ("-O1", compile_o1 ~label scalar_left_ne_source);
+      ("-off", compile_ledger_off ~label scalar_left_ne_source);
+      ("-off-O1", compile_ledger_off_o1 ~label scalar_left_ne_source) ]
+  in
+  let qty3 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 3) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let mixed23 =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 2); ("b", 3) ]) ]) ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty3-accept") arts qty3;
+      assert_accept ~label:(label ^ tag ^ "-mixed-accept") arts mixed23;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2)
+    sets
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -3264,6 +3464,11 @@ let () =
              "spending-unused-cast-off" >::
              test_eval_spending_narrow_unused_cast_off;
              "skeleton-shadow-off" >:: test_eval_skeleton_shadow_off;
+             "where-alias-eq" >:: test_eval_where_alias_eq;
+             "where-alias-ne" >:: test_eval_where_alias_ne;
+             "where-alias-inline" >:: test_eval_where_alias_inline_reduce;
+             "scalar-left-eq" >:: test_eval_scalar_left_eq;
+             "scalar-left-ne" >:: test_eval_scalar_left_ne;
              "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

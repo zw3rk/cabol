@@ -660,60 +660,90 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          policies) and integers (input indexes, mint quantities); any
          other row pairing refuses here, before the like-units rule, so
          row lists never meet ordering comparisons or foreign widths. *)
+      (* The older route hex-decodes a 64-hex quoted authority txid
+         (decode_txid: exactly-64 decodes; hex-alphabet near-widths
+         refuse; anything else stays raw bytes). Mirror it for a
+         quoted-string scalar against the txid view (resolved through
+         names); every other scalar shape compares raw. Hoisted out of
+         the arms: both orders share one decode. *)
+      let rec list_is_txid_view env = function
+        | LInputsTxid -> true
+        | LName n -> (
+            match List.find_opt (fun (m, _, _) -> m = n) env with
+            | Some (_, _, stored) -> list_is_txid_view env stored
+            | None -> false)
+        | _ -> false
+      in
+      let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
+        match scalar_e, scalar_ty with
+        | LBytes raw, TString when list_is_txid_view env list_e ->
+            let s = Bytes.to_string raw in
+            let len = String.length s in
+            let is_hex =
+              len > 0
+              && String.for_all
+                   (function
+                     | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+                     | _ -> false)
+                   s
+            in
+            if len = 64 then
+              (match Cabol_common.Hex.decode s with
+              | Some b when Bytes.length b = 32 -> LBytes b
+              | _ ->
+                  refuse code_cmp_types span
+                    (Printf.sprintf
+                       "quoted authority TxId must be exactly 64 \
+                        hexadecimal characters (32 bytes), got a \
+                        64-character string that does not decode"))
+            else if is_hex && len >= 62 && len <= 66 then
+              refuse code_cmp_types span
+                (Printf.sprintf
+                   "quoted authority TxId must be exactly 64 \
+                    hexadecimal characters (32 bytes), got %d characters"
+                   len)
+            else scalar_e
+        | _ -> scalar_e
+      in
       let elem_eq =
         match op, lty, rty with
-        | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash)
-        | (Eq | Ne), (TBytes | TString | TUnknown | TPubKeyHash), TBytesList BERow ->
+        | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash) ->
             (* The older route hex-decodes a 64-hex quoted authority txid
                (decode_txid: exactly-64 decodes; hex-alphabet near-widths
                refuse; anything else stays raw bytes). Mirror it for a
                quoted-string scalar against the txid view (resolved through
-               names); every other scalar shape compares raw. *)
-            let rec list_is_txid_view env = function
-              | LInputsTxid -> true
-              | LName n -> (
-                  match List.find_opt (fun (m, _, _) -> m = n) env with
-                  | Some (_, _, stored) -> list_is_txid_view env stored
-                  | None -> false)
-              | _ -> false
+               names); every other scalar shape compares raw.
+               Lane 90 r10 F-A: a bare name denoting a where nest resolves
+               to the nest (the emitter materializes no where binding, so
+               the A2b inline path is the only sound lowering). *)
+            let list_e = resolve_where_alias env [] le in
+            let scalar_e = resolve_where_alias env [] re in
+            let scalar_e' =
+              decode_txid_scalar ~list_e ~scalar_e ~scalar_ty:rty
             in
-            let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
-              match scalar_e, scalar_ty with
-              | LBytes raw, TString when list_is_txid_view env list_e ->
-                  let s = Bytes.to_string raw in
-                  let len = String.length s in
-                  let is_hex =
-                    len > 0
-                    && String.for_all
-                         (function
-                           | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
-                           | _ -> false)
-                         s
-                  in
-                  if len = 64 then
-                    (match Cabol_common.Hex.decode s with
-                     | Some b when Bytes.length b = 32 -> LBytes b
-                     | _ ->
-                         refuse code_cmp_types span
-                           (Printf.sprintf
-                              "quoted authority TxId must be exactly 64 \
-                               hexadecimal characters (32 bytes), got a \
-                               64-character string that does not decode"))
-                  else if is_hex && len >= 62 && len <= 66 then
-                    refuse code_cmp_types span
-                      (Printf.sprintf
-                         "quoted authority TxId must be exactly 64 \
-                          hexadecimal characters (32 bytes), got %d characters"
-                         len)
-                  else scalar_e
-              | _ -> scalar_e
+            Some (LEqVec (list_e, scalar_e', op = Eq, WBytes), TBoolVec)
+        | (Eq | Ne), (TBytes | TString | TUnknown | TPubKeyHash), TBytesList BERow ->
+            (* Lane 90 r10 N3: scalar-left legs normalize list-first — the
+               emitter's eq fold lowers the first side as the row list, so
+               a scalar left is an unlocated crash. Equality is symmetric,
+               so both orders take the same path with the same verdicts. *)
+            let list_e = resolve_where_alias env [] re in
+            let scalar_e = resolve_where_alias env [] le in
+            let scalar_e' =
+              decode_txid_scalar ~list_e ~scalar_e ~scalar_ty:lty
             in
-            let le' = decode_txid_scalar ~list_e:re ~scalar_e:le ~scalar_ty:lty in
-            let re' = decode_txid_scalar ~list_e:le ~scalar_e:re ~scalar_ty:rty in
-            Some (LEqVec (le', re', op = Eq, WBytes), TBoolVec)
-        | (Eq | Ne), TIntList, (TInt | TUnknown)
+            Some (LEqVec (list_e, scalar_e', op = Eq, WBytes), TBoolVec)
+        | (Eq | Ne), TIntList, (TInt | TUnknown) ->
+            (* Lane 90 r10 F-A: resolve the where-bound name to the nest. *)
+            let list_e = resolve_where_alias env [] le in
+            let scalar_e = resolve_where_alias env [] re in
+            Some (LEqVec (list_e, scalar_e, op = Eq, WInt), TBoolVec)
         | (Eq | Ne), (TInt | TUnknown), TIntList ->
-            Some (LEqVec (le, re, op = Eq, WInt), TBoolVec)
+            (* Lane 90 r10 N3: scalar-left normalizes list-first (as above);
+               F-A resolve applies to both sides. *)
+            let list_e = resolve_where_alias env [] re in
+            let scalar_e = resolve_where_alias env [] le in
+            Some (LEqVec (list_e, scalar_e, op = Eq, WInt), TBoolVec)
         | (Eq | Ne), (TBytesList BERow | TIntList), _
         | (Eq | Ne), _, (TBytesList BERow | TIntList) ->
             refuse code_cmp_types span
