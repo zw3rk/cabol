@@ -1402,7 +1402,7 @@ let boundary_purposes = [ "REWARDING"; "CERTIFYING"; "VOTING"; "PROPOSING" ]
 let boundary_source purpose body_lines =
   lines
     ([ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V"; "  " ^ purpose ^ " CONTEXT Ctx" ]
-    @ body_lines)
+    @ body_lines @ [ "END VALIDATOR"; "END CONTRACT" ])
 
 let boundary_accept_bodies =
   [
@@ -1473,6 +1473,8 @@ let boundary_payload_source purpose =
       "  REQUIRE Ctx.ValidityStart >= 1790000000";
       "  ACCEPT";
       "  END WITH";
+      "END VALIDATOR";
+      "END CONTRACT";
     ]
 
 let test_boundary_nonfamily_refusals _ =
