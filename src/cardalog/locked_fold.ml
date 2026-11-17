@@ -700,6 +700,17 @@ let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
       with_prim scope span C.PEqualsData [ head; key_data ] k)
     ~skip ~count
 
+(* Cheap membership (lane 94 r9 F10): [equalsByteString] on unwrapped
+   key bytes. [key_bytes] is a bound variable holding the current
+   derivation's key bytes; each seen head is a BData blob unwrapped
+   per step. Far cheaper than [equalsData] on wrapped tuples. *)
+let skip_seen_blob scope (span : Builder.span) key_bytes seen_in ~skip ~count =
+  skip_seen_by scope span seen_in
+    ~test:(fun head k ->
+      with_prim scope span C.PUnBData [ head ] (fun hb ->
+        with_prim scope span C.PEqualsByteString [ hb; key_bytes ] k))
+    ~skip ~count
+
 (* The `list_member` builtin in a fold row. *)
 let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
     mode name args (signature : Locked_core.signature) rest seen rowkey clause_leaf =
@@ -1126,23 +1137,24 @@ and merge_seen scope span key_of l1 l2 k =
                                 let* k1 = key_of h1 in
                                 let* k2 = key_of h2 in
                                 let* less = lt_blob scope span k1 k2 in
-                                let* take1 =
-                                  with_prim scope span C.PMkCons
-                                    [
-                                      h1;
-                                      Builder.app span (C.TVar self)
-                                        [ t1; Builder.var span y ];
-                                    ] (fun c -> Ok c)
+                                let sel =
+                                  Builder.if_ span less h1 h2
                                 in
-                                let* take2 =
-                                  with_prim scope span C.PMkCons
-                                    [
-                                      h2;
-                                      Builder.app span (C.TVar self)
-                                        [ Builder.var span x; t2 ];
-                                    ] (fun c -> Ok c)
+                                let next_x =
+                                  Builder.if_ span less t1
+                                    (Builder.var span x)
                                 in
-                                Ok (Builder.if_ span less take1 take2)))))
+                                let next_y =
+                                  Builder.if_ span less
+                                    (Builder.var span y) t2
+                                in
+                                with_prim scope span C.PMkCons
+                                  [
+                                    sel;
+                                    Builder.app span (C.TVar self)
+                                      [ next_x; next_y ];
+                                  ]
+                                  (fun c -> Ok c)))))
               in
               Ok (Builder.if_ span null2 (Builder.var span x) merged))
         in
@@ -1192,6 +1204,44 @@ and sort_seen scope span key_of seen k =
           inner))
 
 (* Count distinct adjacent runs of a blob-ordered list. *)
+(* Whether blobs are strictly increasing (an O(n) pre-scan with
+   early exit). Sorted distinct walks skip sort and dedup entirely
+   and count by length; anything else falls back to sort+dedup. *)
+and is_sorted_strict scope span blobs =
+  let loop = fresh scope "is_sorted" in
+  let (self, prev, rest) =
+    (fresh scope "is_sorted_self", fresh scope "is_sorted_prev", fresh scope "is_sorted_rest")
+  in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun h ->
+              with_prim scope span C.PTailList [ Builder.var span rest ]
+                (fun t ->
+                  let* less =
+                    lt_blob scope span (Builder.var span prev) h
+                  in
+                  Ok
+                    (Builder.if_ span less
+                       (Builder.app span (C.TVar self) [ h; t ])
+                       (Builder.bool span false))))
+        in
+        Ok (Builder.if_ span is_null (Builder.bool span true) nonempty))
+  in
+  let* first =
+    with_prim scope span C.PNullList [ blobs ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ blobs ] (fun h ->
+              with_prim scope span C.PTailList [ blobs ] (fun t ->
+                  Ok (Builder.app span (C.TVar loop) [ h; t ])))
+        in
+        Ok (Builder.if_ span is_null (Builder.bool span true) nonempty))
+  in
+  Ok
+    (Builder.let_ span loop
+       (fix_app span (lambda self (lambda prev (lambda rest body))))
+       first)
+
 (* Count distinct adjacent runs of a blob-ordered list. The loop
    carries the previous blob, so the body holds one null test and
    only looks at the head: equal neighbours keep the count, a new
