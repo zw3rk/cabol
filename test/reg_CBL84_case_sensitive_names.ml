@@ -4894,15 +4894,17 @@ let r18a_cells =
 (** Lane 69 r18 (b): the THRU-before-loop judgement call, pinned.
     [PERFORM P THRU S] where P reads QQ before S's VARYING QQ loop
     introduces it, with [01 qq] declared: BASE compiles with value 0
-    (the read runs before the counter exists and reads the implicit
-    local); HEAD refuses [CBL-84] against [qq]. HEAD is correct per
+    while HEAD refuses [CBL-84] against [qq]. HEAD is correct per
     the 2026-11-11 decision (a case-only declaration reference
     refuses) supported by 2026-11-12 (the counter's scope begins at
-    its introduction, so the earlier read cannot be the counter) —
-    BASE's 0 is the retired invisible-variable value the 2026-11-11
-    decision removes, not a tolerance. The -nows twin (no
-    declaration) compiles with 0 on both (legacy implicit-zero
-    undeclared read, unchanged). *)
+    its introduction, so the earlier read cannot be the counter).
+    The -nows twin (no declaration) compiles with value 0 on both
+    compilers (pinned in [r19_nows_cells] below): the THRU splice
+    confines P's write under a dead sequence binding, main's O1
+    substitution drops it along with the free read, and the reader
+    observes the pre-existing [L] binding (0). The write
+    confinement itself is the lane-86 lost-write area, not this
+    lane. *)
 let r18b_cells =
   let budgets = [ ("", None); ("-b0", Some 0) ] in
   List.map
@@ -4936,6 +4938,44 @@ let r18b_cells =
           in
           assert_equal expected text
             ~msg:(Printf.sprintf "%s: thru-use-before-loop pin" label)))
+    budgets
+
+(** Lane 69 r19 (review r18 B1): the -nows twin of the R18B shape
+    compiles on both compilers with value 0 (r18 HEAD falsely
+    refused it as an out-of-flow exact-counter read). The read is
+    the direct right-hand side of a dead write — the THRU splice
+    confines P's write — so main's O1 substitution drops it along
+    with the free leaf; HEAD skips the candidate in exactly that
+    position and only there. The with-declaration twin above still
+    refuses. *)
+let r19_nows_cells =
+  let budgets = [ ("", None); ("-b0", Some 0) ] in
+  List.map
+    (fun (suffix, budget) ->
+      let tag = "R19-NOWS" in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source =
+        r18a_header ""
+        ^ "       MAIN-LOGIC.\n"
+        ^ "           PERFORM P THRU S.\n"
+        ^ "           GOBACK RETURNING L.\n"
+        ^ "       P.\n"
+        ^ "           COMPUTE L = QQ.\n"
+        ^ "       S.\n"
+        ^ r18a_loop ^ "       END CONTRACT " ^ id ^ ".\n"
+      in
+      let label = id in
+      (tag ^ suffix)
+      >:: (fun _ ->
+            require_pluc ();
+            let uplc = compile_isolated ~label ~source ~budget in
+            let status, out = eval_uplc uplc "(con unit ())" in
+            assert_bool
+              (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+              (status = 0);
+            assert_equal "(program 1.1.0 (con integer 0))"
+              (first_line out)
+              ~msg:(id ^ ": -nows thru-before-loop value")))
     budgets
 
 let suite =
@@ -4978,6 +5018,7 @@ let suite =
            r17_b3_cells;
            r18a_cells;
            r18b_cells;
+           r19_nows_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
