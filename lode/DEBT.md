@@ -1814,6 +1814,36 @@ PERFORM CYCLE, nested; dead and live IF arms; 1 and many
 iterations; default/b0/-O1/-O0). Regression:
 test/reg_CBL86b_pasted_loop_writes.ml (45 cells).
 
+Note 2026-11-17 (lane 86 r9, review r8 B1/B2/B3, closed): B1 — a
+statement after a checked take inside an inner TEST AFTER body,
+under an outer UNTIL/TIMES/VARYING/counter-TEST-AFTER loop, spun
+(the inner until-exit fell back to the bare arm flag when both
+export packs declined, dropping the arm values while the outer
+recursed with stale accumulators). Fixed in
+`src/cps/transform_perform.ml` (VARYING + UNTIL lowerings): with no
+capturing outer loop the bare flag has no consumer, so the exit
+keeps the default and the enclosing splice threads the outer
+continuation through it exactly like the take-last shape; the
+record still re-exports upward. All 20 review-r8 spinning cells
+now give the COBOL values (e.g. t_u1is_take_s 2001000); nothing
+else changed value. Regression: 44-cell B1 extension matrix
+(T/l86-sizeerr/r9/b1ext/, all COBOL, all routes) plus new
+f6-b1-* cells in test/reg_CBL86_on_size_error.ml. B2 (IF in a
+handler body yielding `unit ()`) was already fixed by the NEW-ITEM
+commit (same splice family); pinned by new f6-b2-* cells
+(300070). B3 — P-scaling: capacity is now 10^digits - 1
+(high-order loss only; the old (10^d - 1) * 10^tp band wrongly ran
+ON for 901..999 into PIC 9PP), and arithmetic stores
+(ADD/SUBTRACT/COMPUTE, checked and bare) scale via
+`lane86_fit_store` (7 into 9PP stores 0; 1234 bare into 9PP stores
+2000; leading-P truncates to 0). `MOVE` and array-element stores
+keep the historical raw store (e.g. bare `MOVE 1234` into `PIC 9PP`
+stores 12340 = BASE; COBOL decimal alignment stores 200) — open
+gap, no tracked source affected. The r8
+`(10^d - 1) * 10^tp` capacity note above is superseded.
+Regression: new f6-b3-* cells; the reviewer's 100-cell p_* family
+gives the COBOL EXPECT.tsv values on all four routes.
+
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
 Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked

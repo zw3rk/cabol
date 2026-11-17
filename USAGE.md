@@ -1502,12 +1502,19 @@ where a `Data`-holding scalar was readable before (so arithmetic on
 a preserved `Data` receiver faults; e.g. a multi-receiver `COMPUTE`
 whose first receiver overflows keeps its `Data` value and a later
 use of that receiver in arithmetic faults — the overflow itself is
-still detected and the `ON` body runs). `PIC` pictures with trailing
-`P` scaling store scaled values (only the digit positions receive
-digits and the stored value is a multiple of 10^P, so `0 - 7` into
-`PIC 9PP` stores `0`; capacity is `(10^digits - 1) * 10^P`), and
-`COMP-5` fields are bounded by their `PIC` digits (no binary
-storage). A with-clause division nested inside inline loops lowers
+still detected and the `ON` body runs). Arithmetic stores
+(`ADD`, `SUBTRACT`, `COMPUTE`, with or without a `SIZE ERROR`
+clause) into `P`-scaled pictures store scaled values: only the
+leading digit positions receive digits and the stored value is a
+multiple of 10^tp, so `COMPUTE N = 7` into `PIC 9PP` stores `0`
+with or without a handler; `949` into `PIC 9PP` fits (stores `900`,
+runs `NOT ON SIZE ERROR`) while `1000` overflows (a size error is
+high-order loss only: `|v| >= 10^digits`, where the digit count
+already includes the `P` positions); leading-`P` (below-1) pictures
+truncate every non-zero integer to `0`. `MOVE` and array-element
+stores keep the historical raw store (a `MOVE` gap, not a lane
+regression). `COMP-5` fields are bounded by their `PIC` digits (no
+binary storage). A with-clause division nested inside inline loops lowers
 in every swept shape, including `Data`-holding receivers and live
 zero divisors (the `ON` body runs and receivers keep their values,
 as at depth 0/1); a take whose live arms genuinely disagree on one
