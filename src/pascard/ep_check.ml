@@ -3183,6 +3183,71 @@ and purpose_noun = function
   | Ep_units.Voting -> "Voting"
   | Ep_units.Proposing -> "Proposing"
 
+(* ADDENDUM 6(2) lowering: the TxInfo staging ([needs_tx]) exists only
+   to serve legs that read the staged fields. SignedBy/StartsAfter
+   project them directly, and the whole-mint, authority and paid
+   fragments reuse the staged variable (envelope sharing); every other
+   leg projects what it needs from the raw context itself and validates
+   its own reads (fragment [wrap_context] descents, per-walk shape
+   checks). Staging a possibly-failing unwrap nobody reads costs on the
+   order of a full context unwrap at every level (twin-3 measured +288k
+   CPU over the old artifact with identical scaling), and deadbind
+   cannot remove it because the unwrap can fail. So a policy with at
+   least one leg, none of which reads the staged fields, skips the
+   stage; the ScriptContext unwrap still runs, and legless policies
+   keep the stage so their validation behavior is unchanged. A new leg
+   that reads the staged fields must join the [true] arm below: the
+   match is exhaustive, so the compiler reminds us. *)
+and expr_reads_staged_tx : bool_expr -> bool = function
+  | E_signed_by _ | E_starts_after _ | E_mints_one _ | E_authority _
+  | E_paid _ ->
+      true
+  | E_and { left; right; _ } | E_or { left; right; _ } ->
+      expr_reads_staged_tx left || expr_reads_staged_tx right
+  | E_not { inner; _ } -> expr_reads_staged_tx inner
+  | E_cmp _ | E_mints_asset_at_least _ | E_mints_asset_exactly _
+  | E_spends_asset_at_least _ | E_output_pays_asset _ | E_asset_paid _
+  | E_own_hash _ | E_withdraws_from _ | E_withdraws_at_least _
+  | E_ends_before _ | E_ends_at_or_before _ | E_output_pays_lovelace _
+  | E_cert_kind_is _ | E_voter_kind_is _ | E_proposal_action_is _
+  | E_cert_cred_is _ | E_voter_cred_is _ | E_proposal_deposit_at_least _
+  | E_threshold_count _ | E_sha _ | E_sha256_of _ | E_reward_cred_is _ ->
+      false
+
+and stmt_reads_staged_tx : policy_stmt -> bool = function
+  | P_require { cond; _ } -> expr_reads_staged_tx cond
+  | P_if { cond; then_p; else_p; _ } ->
+      expr_reads_staged_tx cond || stmt_reads_staged_tx then_p
+      || (match else_p with None -> false | Some s -> stmt_reads_staged_tx s)
+  | P_case { arms; _ } ->
+      List.exists
+        (fun arm ->
+          List.exists stmt_reads_staged_tx arm.arm_body)
+        arms
+  | P_accept _ | P_reject _ -> false
+
+and expr_has_leg : bool_expr -> bool = function
+  | E_and { left; right; _ } | E_or { left; right; _ } ->
+      expr_has_leg left || expr_has_leg right
+  | E_not { inner; _ } -> expr_has_leg inner
+  | E_cmp _ -> false
+  | _ -> true
+
+and stmt_has_leg : policy_stmt -> bool = function
+  | P_require { cond; _ } -> expr_has_leg cond
+  | P_if { cond; then_p; else_p; _ } ->
+      expr_has_leg cond || stmt_has_leg then_p
+      || (match else_p with None -> false | Some s -> stmt_has_leg s)
+  | P_case { arms; _ } ->
+      List.exists
+        (fun arm -> List.exists stmt_has_leg arm.arm_body)
+        arms
+  | P_accept _ | P_reject _ -> false
+
+and policy_needs_staged_tx (policy : policy_stmt list) : bool =
+  (not (List.exists stmt_has_leg policy))
+  || List.exists stmt_reads_staged_tx policy
+
 and check_purpose_casts scope (policy : policy_stmt list) :
     (unit, error) result =
   let rec expr = function
@@ -3306,7 +3371,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                         opt_just_name = opening.Ep_schema.opt_just_name;
                         checks = opening.Ep_schema.checks;
                       };
-                  needs_tx = true;
+                  needs_tx = policy_needs_staged_tx policy;
                   policy;
                 }
         | _ ->
@@ -3335,7 +3400,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                     purpose_gate =
                       Some (purpose, pspan, Ep_schema.gate_of_case case);
                     datum = None;
-                    needs_tx = true;
+                    needs_tx = policy_needs_staged_tx policy;
                     policy;
                   }
             | _ -> failwith "purpose cast without a purpose"))
@@ -3357,7 +3422,7 @@ and assemble_r2 prog scope (pname : ident) (policy : policy_stmt list) :
           schema = Some scope.schema;
           purpose_gate = None;
           datum = None;
-          needs_tx = true;
+          needs_tx = policy_needs_staged_tx policy;
           policy;
         }
   | Some _ ->
