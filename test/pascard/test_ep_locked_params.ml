@@ -442,6 +442,17 @@ let refusals =
      header ^ ctx ^ "fee: Integer;\nvar\n  fee: PlutusV3.SpendingScript;" ^ tail);
     ("compiler-generated name shape", "PASC-EP-E013", 4, 37,
      header ^ ctx ^ "cmp_3: Integer;" ^ tail);
+    (* BL-1 item 4 twin: the locked surface refuses duplicate in-file
+       type names (one namespace across records/variants/subranges/
+       arrays), mirroring the older route's PASC-E2502 refusal. *)
+    ("duplicate record type name", "PASC-EP-E013", 9, 3,
+     header ^ "params ctx: PlutusV3.ScriptContext;\ntype\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\nbegin\n  accept\nend.\n");
+    ("duplicate type name across record and variant", "PASC-EP-E013", 9, 3,
+     header ^ "params ctx: PlutusV3.ScriptContext;\ntype\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\n  D = variant\n    case Yes: \
+      constr 0 ();\n  end;\nbegin\n  accept\nend.\n");
     ("context parameter missing", "PASC-EP-E005", 4, 13,
      header ^ "params fee: PaymentKeyHash;" ^ tail);
     ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
