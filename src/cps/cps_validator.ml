@@ -19,45 +19,16 @@ open Cps_ast
 (* String sets for tracking bindings without quadratic List.exists. *)
 module S = Set.Make (String)
 
-(** What the validator can report. *)
+(** What the validator can report. A free variable carries the
+    nearest enclosing source location of its first occurrence when
+    the lowered term still has one (user reads keep their
+    [TLocated] span through optimization); generated names with no
+    source span carry [None]. *)
 type issue =
-  | FreeVar of var
+  | FreeVar of var * Cabol_common.Ast.loc option
   | FreeCont of cont
 
 type result = { errors : issue list }
-
-(** Free variables, lambda-builtin aware.
-
-    The CPS encoding represents UPLC lambdas as
-    [TApp (TValue (VBuiltin "lambda"), [TVar param; body])]. The
-    naïve walk would treat [TVar param] as a USE and report it as
-    free; the special case treats it as a BINDER instead. *)
-let rec free_vars bound = function
-  | TLocated (_, term) -> free_vars bound term
-  | TValue _ -> S.empty
-  | TVar x ->
-      if S.mem x bound then S.empty else S.singleton x
-  | TLet (x, e1, e2) ->
-      S.union (free_vars bound e1) (free_vars (S.add x bound) e2)
-  | TLetCont (_, params, body, rest) ->
-      let inner = List.fold_left (fun s p -> S.add p s) bound params in
-      S.union (free_vars inner body) (free_vars bound rest)
-  | TApp (TValue (VBuiltin "lambda"), [TVar param; body]) ->
-      free_vars (S.add param bound) body
-  | TApp (f, args) ->
-      List.fold_left
-        (fun acc t -> S.union acc (free_vars bound t))
-        (free_vars bound f) args
-  | TContApp (_, args) ->
-      List.fold_left (fun acc t -> S.union acc (free_vars bound t)) S.empty args
-  | TPrimApp (_, args, _) ->
-      List.fold_left (fun acc t -> S.union acc (free_vars bound t)) S.empty args
-  | TIf (c, t, e) ->
-      S.union (free_vars bound c)
-        (S.union (free_vars bound t) (free_vars bound e))
-  | TSelect (e, _) -> free_vars bound e
-  | THalt t -> free_vars bound t
-  | TError _ -> S.empty
 
 (** Free continuations: names of [TContApp k _] / [TPrimApp _ _ k]
     references that aren't bound by a [TLetCont]. Invoked by
@@ -89,21 +60,77 @@ let rec free_conts bound = function
   | TSelect (e, _) -> free_conts bound e
   | THalt t -> free_conts bound t
 
+(** Free variables with the nearest enclosing source location of
+    their first occurrence (walk order). The location argument is
+    the nearest [TLocated] span above the current node — a [TLocated]
+    child overrides it for its own subtree only, so sibling terms
+    never inherit each other's spans. First occurrence wins, so the
+    report is deterministic. Empty-filename spans (generated terms
+    wrapped in dummy locations) are dropped to [None].
+    Lambda-builtin aware: the CPS encoding represents UPLC lambdas as
+    [TApp (TValue (VBuiltin "lambda"), [TVar param; body])], and the
+    parameter is treated as a BINDER, never a use. *)
+module M = Map.Make (String)
+
+let rec free_var_locs bound acc enclosing = function
+  | TLocated (loc, term) -> free_var_locs bound acc (Some loc) term
+  | TValue _ -> acc
+  | TVar x -> (
+      if S.mem x bound then acc
+      else
+        match M.find_opt x acc with
+        | Some _ -> acc
+        | None ->
+            let here =
+              match enclosing with
+              | Some (l : Cabol_common.Ast.loc) ->
+                  if String.equal l.filename "" then None else Some l
+              | None -> None
+            in
+            M.add x here acc)
+  | TLet (x, e1, e2) ->
+      let acc = free_var_locs bound acc enclosing e1 in
+      free_var_locs (S.add x bound) acc enclosing e2
+  | TLetCont (_, params, body, rest) ->
+      let inner = List.fold_left (fun s p -> S.add p s) bound params in
+      let acc = free_var_locs inner acc enclosing body in
+      free_var_locs bound acc enclosing rest
+  | TApp (TValue (VBuiltin "lambda"), [TVar param; body]) ->
+      free_var_locs (S.add param bound) acc enclosing body
+  | TApp (f, args) ->
+      let acc = free_var_locs bound acc enclosing f in
+      List.fold_left
+        (fun acc t -> free_var_locs bound acc enclosing t)
+        acc args
+  | TContApp (_, args) ->
+      List.fold_left
+        (fun acc t -> free_var_locs bound acc enclosing t)
+        acc args
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t -> free_var_locs bound acc enclosing t)
+        acc args
+  | TIf (c, t, e) ->
+      let acc = free_var_locs bound acc enclosing c in
+      let acc = free_var_locs bound acc enclosing t in
+      free_var_locs bound acc enclosing e
+  | TSelect (e, _) -> free_var_locs bound acc enclosing e
+  | THalt t -> free_var_locs bound acc enclosing t
+  | TError _ -> acc
+
 (** Top-level entry point. Treats [prog.params] as bound at the
     program boundary; everything else must be introduced by a
-    binder inside the body.
+    binder inside the body. Both free VARIABLES and free
+    CONTINUATIONS are reported; each free variable carries the
+    nearest source span of its first occurrence ([None] when the
+    lowered term kept none). *)
 
-    Both free VARIABLES and free CONTINUATIONS are reported. The
-    cont check was historically gated behind [CABOL_CPS_FREECONT_AUDIT]
-    because the CondCompare / CondContains / PERFORM-VARYING / etc.
-    transforms used to emit unbound [cmp_k_*] / [null_check_k_*] / etc.
-    relying on a defensive codegen fallback. The transforms now wrap
-    those primops in identity continuations, so the check can run
-    unconditionally and any future free-cont report is a real bug. *)
 let validate_program (prog : program) =
   let bound = List.fold_left (fun s p -> S.add p s) S.empty prog.params in
-  let fvs = free_vars bound prog.body in
-  let var_errors = List.map (fun v -> FreeVar v) (S.elements fvs) in
+  let locs = free_var_locs bound M.empty None prog.body in
+  let var_errors =
+    List.map (fun (v, l) -> FreeVar (v, l)) (M.bindings locs)
+  in
   let fcs = free_conts S.empty prog.body in
   let cont_errors = List.map (fun k -> FreeCont k) (S.elements fcs) in
   { errors = var_errors @ cont_errors }
@@ -128,9 +155,16 @@ let validate_program (prog : program) =
     is gone (tightened to [failwith]); any future free-cont report
     is a real compiler bug. *)
 
-(** Render an [issue] for diagnostic output. *)
+(** Render an [issue] for diagnostic output. A located free variable
+    is a user program error under the lane-69 exact-spelling rule
+    (controller decision 2026-11-17, rule 3): the read names no
+    declaration, loop counter or binder that reaches it. An
+    unlocated one keeps the historical compiler-bug text. *)
 let string_of_issue = function
-  | FreeVar v ->
+  | FreeVar (v, None) ->
       Printf.sprintf "Free variable in CPS (compiler bug): %s" v
+  | FreeVar (v, Some _) ->
+      Printf.sprintf "%s is read where no declaration or loop counter reaches it"
+        v
   | FreeCont k ->
       Printf.sprintf "Free continuation in CPS (compiler bug): %s" k

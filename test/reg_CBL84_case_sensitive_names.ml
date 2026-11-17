@@ -595,13 +595,14 @@ let prog_using_lower ~id ~main_body ~extra_paras =
     renderings on the pasted and shared routes (binder sites move
     into M on the shared route; DATA and ENVIRONMENT sites stay).
     [expect_pasted]/[expect_shared] override the default CBL-84
-    refusal pin per route: [LegacyFail var] pins the unlocated
-    BE-CPS-WF the base compiler also dies with (the ruling took the
-    binder out of scope), [Compiled value] pins silent compilation
-    (plus the unit-arg value when given). *)
+    refusal pin per route: [Compiled value] pins silent compilation
+    (plus the unit-arg value when given). Lane 69 r20: the r7
+    [LegacyFail] category (unlocated BE-CPS-WF the base compiler
+    also dies with) is gone — every such program now either compiles
+    with main's value or refuses located (CBL-84 for case-only, the
+    located free-variable error for exact). *)
 type custom_expect =
   | Refuse
-  | LegacyFail of string
   | Compiled of string option
 
 (** Forked compile returning the UPLC text (r7: hoisted above
@@ -698,20 +699,6 @@ let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
               in
               assert_equal expected text
                 ~msg:(Printf.sprintf "%s: refusal text and location" label)
-          | LegacyFail var ->
-              (* Lane 69 r7: the isolated child runs the in-process
-                 compile, whose BE-CPS-WF surfaces wrapped
-                 (OUnit_failure + [BE-CPS-WF] rendering + note), so
-                 match the diagnostic core as a substring. *)
-              let core =
-                Printf.sprintf
-                  "[BE-CPS-WF] Free variable in CPS (compiler bug): %s"
-                  var
-              in
-              assert_bool
-                (Printf.sprintf "%s: expected legacy BE-CPS-WF %s, got %s"
-                   label var text)
-                (contains_sub core text)
           | Compiled value ->
               assert_equal "COMPILED" text
                 ~msg:(Printf.sprintf "%s: silent compile" label);
@@ -803,6 +790,13 @@ let r2_classes =
         ^ "           END-PERFORM.\n")
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
       ~decl_at:"22:28" ~decl_at_shared:"26:28" ();
+    (* Lane 69 r20 (controller decision, rule 1): a case-variant
+       MAP-OF binder use after its loop refuses on both routes —
+       live or dead. The MAP loop drops its binders at END-PERFORM,
+       so the post-loop read never denotes them in scope; the r20
+       binder-introduction table names the binder token. Previously
+       the pasted route compiled silently (dead write dropped) and
+       the shared route died unlocated. *)
     custom_cells ~tag:"MAP-AFTER" ~build:prog_map
       ~key:
         ("           PERFORM VARYING k, v IN M\n"
@@ -810,8 +804,7 @@ let r2_classes =
         ^ "           END-PERFORM.\n"
         ^ "           MOVE K TO WS-B.\n")
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
-      ~decl_at:"22:28" ~decl_at_shared:"26:28"
-      ~expect_pasted:(Compiled None) ~expect_shared:(LegacyFail "K") ();
+      ~decl_at:"22:28" ~decl_at_shared:"26:28" ();
     custom_cells ~tag:"MAP-AFTER-V" ~build:prog_map
       ~key:
         ("           PERFORM VARYING k, v IN M\n"
@@ -819,8 +812,7 @@ let r2_classes =
         ^ "           END-PERFORM.\n"
         ^ "           MOVE V TO WS-B.\n")
       ~ref_needle:"MOVE V TO" ~ref_offset:5 ~ref_name:"V" ~decl_name:"v"
-      ~decl_at:"22:31" ~decl_at_shared:"26:31"
-      ~expect_pasted:(Compiled None) ~expect_shared:(LegacyFail "V") ();
+      ~decl_at:"22:31" ~decl_at_shared:"26:31" ();
     custom_cells ~tag:"PV-AFTER-UNDECL"
       ~build:(fun ~id ~main_body ~extra_paras ->
         prog ~id ~main_body ~extra_paras ())
@@ -3052,9 +3044,10 @@ let r11_refusal_cells =
 (** Exact twins compile and evaluate: the SET loop reads back 99, the
     two-COMPUTE body reads back 2. Pasted/shared x default/budget-0.
     [legacy_var] documents a BASE-identical backend limitation: the
-    twice-pasted two-COMPUTE exact twin dies with the same unlocated
-    BE-CPS-WF on BASE and HEAD (no CBL-84 on either), so the cell pins
-    the absence of a case verdict rather than a value. *)
+    twice-pasted two-COMPUTE exact twin dies with the same verdict
+    class on BASE and HEAD (no CBL-84 on either): unlocated BE-CPS-WF
+    on BASE, the located free-variable error on HEAD (lane 69 r20,
+    rule 3). The cell pins the located refusal rather than a value. *)
 let r11_exact_specs =
   [
     ("R11-SET-READ-EXACT", r11_key_set_read_exact, "(con integer 99)", None);
@@ -3096,17 +3089,27 @@ let r11_exact_cells =
               else
                 match legacy_var with
                 | Some v when which = `Shared && budget = Some 0 ->
-                    let core =
+                    (* Lane 69 r20 (controller decision, rules 2-3):
+                       exact spelling — the name checker stays silent
+                       and the lowering dies where BASE dies, now
+                       located. The surviving free leaf on the shared
+                       route is attributed to the caller's first
+                       `PERFORM M` statement span, so the pin names
+                       that statement's position. *)
+                    let ref_idx = index_of ~label:id source "PERFORM M." in
+                    let rline, rcol0 = line_col_of_index source ref_idx in
+                    let expected =
                       Printf.sprintf
-                        "[BE-CPS-WF] Free variable in CPS (compiler \
-                         bug): %s"
-                        v
+                        "%s.cabol:%d:%d: error: [BE-CPS-WF] %s is read \
+                         where no declaration or loop counter reaches it"
+                        id rline (rcol0 + 1) v
                     in
                     assert_bool
                       (Printf.sprintf
-                         "%s: expected BASE-identical legacy %s, got %s"
-                         id v text)
-                      (contains_sub core text)
+                         "%s: expected located free-variable refusal, \
+                          got %s"
+                         id text)
+                      (contains_sub expected text)
                 | _ ->
                     assert_equal "COMPILED" text
                       ~msg:(id ^ ": exact twin must compile")))
@@ -4064,6 +4067,13 @@ let r15_b2_nomain_default =
     assert_equal "(program 1.1.0 (con integer 1))" (first_line out)
       ~msg:(label ^ ": value"))
 
+(** Lane 69 r20 (controller decision, rules 2-3): without MAIN's
+    write the exact counter read compiles at default with BASE's
+    value (cell above) and dies at budget-0 where BASE dies — now
+    with the located free-variable error. The surviving free leaf on
+    the shared route is attributed to the caller's first `PERFORM P`
+    statement span (the splice re-wraps the pasted body there), so
+    the pin names that statement's position. *)
 let r15_b2_nomain_bad =
   ("R15-B2-PLAIN-NOMAIN-b0" >:: fun _ ->
     let label = "REG-C84-R15-B2-PLAIN-NOMAIN-b0" in
@@ -4073,21 +4083,18 @@ let r15_b2_nomain_bad =
         ~sbody:"           COMPUTE L = QQ.\n"
     in
     let text = refusal_text_isolated ~label ~source ~budget:(Some 0) in
-    (* The winning candidate is the loop statement's own condition
-       occurrence (as in the oracle's search-all row), not S's read. *)
-    let ref_idx = index_of ~label source "UNTIL QQ > 1" + 6 in
+    let ref_idx = index_of ~label source "PERFORM P." in
     let rline, rcol0 = line_col_of_index source ref_idx in
-    let didx = index_of ~label source "VARYING QQ FROM" + 8 in
-    let dline, dcol0 = line_col_of_index source didx in
     let expected =
       Printf.sprintf
-        "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared in this scope; \
-         QQ (declared at %d:%d) does not reach this use. Names are \
-         case-sensitive."
-        label rline (rcol0 + 1) dline (dcol0 + 1)
+        "%s.cabol:%d:%d: error: [BE-CPS-WF] QQ is read where no \
+         declaration or loop counter reaches it"
+        label rline (rcol0 + 1)
     in
-    assert_equal expected text
-      ~msg:(label ^ ": exact spelling never a misspelling"))
+    assert_bool
+      (Printf.sprintf "%s: located free-variable refusal, got %s" label
+         text)
+      (contains_sub expected text))
 
 (** Lane 69 r17 (review r15 B1): a loop body writing the name only in
     a literal-dead arm changes nothing — the reaching pre-loop
@@ -4770,19 +4777,18 @@ let r17_b3_cells =
         r17_b3_budgets;
     ]
 
-(** Lane 69 r18 (a): out-of-flow exact-counter reads refuse located.
-    A VARYING counter's exact spelling resolves to the counter only
-    where the flow carries it (user decision 2026-11-12). A
-    straight-line read after the paragraph or range returns — where
-    BASE and HEAD alike died unlocated ([BE-CPS-WF] free variable)
-    because the lowering binds the WS item (or nothing) while the
-    declaration-side check stayed silent for the counter — now
-    refuses on both pins with "does not reach this use" against the
-    counter introduction (the WS item binder is not in the caller's
-    post-call scope, so nothing denotes; the exact-spelled counter
-    is the salient candidate, as the reviewer asked). Compiling
-    shapes (flow-carried exact uses, exact writes) are untouched:
-    the check settles them silently as today. *)
+(** Lane 69 r18 (a), re-pinned in r20 (controller decision): reads
+    after the paragraph or range returns — a straight-line read, a
+    THRU use, a second loop, an unperformed paragraph.
+    With `[01 qq]` declared the read is case-only against a reachable
+    declaration and refuses located `CBL-84` naming it (rule 1; the
+    r18 counter candidate is gone under rule 2). Without a
+    declaration the read is exact: the name checker stays silent and
+    the lowering dies where BASE dies — with the located free-
+    variable error (rule 3), since the read is live (`COMPUTE L =
+    QQ`, `L` returned). Compiling shapes (flow-carried exact uses,
+    exact writes) are untouched: the check settles them silently as
+    today. *)
 let r18a_header ws_extra =
   "       IDENTIFICATION DIVISION.\n"
   ^ "       CONTRACT-ID. PROBE.\n"
@@ -4868,25 +4874,43 @@ let r18a_cells =
                     index_of ~label source "COMPUTE L = QQ" + 12
                   in
                   let rline, rcol0 = line_col_of_index source ref_idx in
-                  let intro_needle =
-                    if shape = "twoloop" then "VARYING QQ FROM 3"
-                    else "VARYING QQ"
-                  in
-                  let didx =
-                    index_of ~label source intro_needle + 8
-                  in
-                  let dline, dcol0 = line_col_of_index source didx in
-                  let expected =
-                    Printf.sprintf
-                      "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared \
-                       in this scope; QQ (declared at %d:%d) does not \
-                       reach this use. Names are case-sensitive."
-                      label rline (rcol0 + 1) dline (dcol0 + 1)
-                  in
-                  assert_equal expected text
-                    ~msg:
-                      (Printf.sprintf "%s: out-of-flow exact-counter read"
-                         label)))
+                  match ws_tag with
+                  | "ws" ->
+                      (* Lane 69 r20 (controller decision, rule 1):
+                         case-only against the reachable `01 qq`
+                         declaration — the counter candidate is gone
+                         (rule 2), so the declaration is named. *)
+                      let didx =
+                        index_of ~label source "01 qq PIC 9 VALUE 5." + 3
+                      in
+                      let dline, dcol0 = line_col_of_index source didx in
+                      let expected =
+                        Printf.sprintf
+                          "%s.cabol:%d:%d: error: [CBL-84] QQ is not \
+                           declared; did you mean qq (declared at \
+                           %d:%d)? Names are case-sensitive."
+                          label rline (rcol0 + 1) dline (dcol0 + 1)
+                      in
+                      assert_equal expected text
+                        ~msg:
+                          (Printf.sprintf "%s: case-only names declaration"
+                             label)
+                  | _ ->
+                      (* Lane 69 r20 (controller decision, rules 2-3):
+                         exact spelling, no declaration — the name
+                         checker stays silent and the lowering dies
+                         where main dies, now located. *)
+                      let expected =
+                        Printf.sprintf
+                          "%s.cabol:%d:%d: error: [BE-CPS-WF] QQ is read \
+                           where no declaration or loop counter reaches \
+                           it"
+                          label rline (rcol0 + 1)
+                      in
+                      assert_bool
+                        (Printf.sprintf "%s: located free-variable refusal"
+                           label)
+                        (contains_sub expected text)))
             budgets)
         [ ("ws", "       01 qq PIC 9 VALUE 5.\n"); ("nows", "") ])
     r18a_bodies
@@ -4940,14 +4964,12 @@ let r18b_cells =
             ~msg:(Printf.sprintf "%s: thru-use-before-loop pin" label)))
     budgets
 
-(** Lane 69 r19 (review r18 B1): the -nows twin of the R18B shape
-    compiles on both compilers with value 0 (r18 HEAD falsely
-    refused it as an out-of-flow exact-counter read). The read is
-    the direct right-hand side of a dead write — the THRU splice
-    confines P's write — so main's O1 substitution drops it along
-    with the free leaf; HEAD skips the candidate in exactly that
-    position and only there. The with-declaration twin above still
-    refuses. *)
+(** Lane 69 r19 (review r18 B1), mechanism replaced in r20: the
+    -nows twin of the R18B shape compiles on both compilers with
+    value 0. The read is exact, so it never becomes a candidate
+    (controller decision, rule 2) — no dead-write position test is
+    needed; the lowering proceeds exactly as on main. The
+    with-declaration twin above still refuses (rule 1). *)
 let r19_nows_cells =
   let budgets = [ ("", None); ("-b0", Some 0) ] in
   List.map

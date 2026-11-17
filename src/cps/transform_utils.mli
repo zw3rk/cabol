@@ -239,7 +239,16 @@ val cbl84_prepass_clear_names : unit -> unit
 
 val cbl84_any_counter_intro_mem : string -> bool
 
-val cbl84_any_counter_intro_seq : string -> int option
+(** Lane 69 r20 (controller decision, rule 1): MAP-OF key/value
+    binder introductions. Records the exact binder spelling with its
+    installation sequence and binder definition span; lookup is
+    case-insensitive (most recent wins) and the caller fires only on
+    a case difference. *)
+val cbl84_record_map_binder_intro :
+  string -> int -> Cabol_common.Ast.loc -> unit
+
+val cbl84_map_binder_intro_seq :
+  string -> (string * int * Cabol_common.Ast.loc) option
 
 val cbl84_shared_call_installs : string -> (string * int) list option
 

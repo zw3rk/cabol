@@ -857,17 +857,12 @@ let cbl84_census_may_carry name =
 let cbl84_any_counter_intro_mem name =
   List.exists (fun ((_, n), _) -> n = name) !cbl84_loop_counter_intro
 
-(** Lane 69 r18 (a): any VARYING counter introduction installation
-    sequence for an exact-spelled counter, regardless of paragraph —
-    for the located "does not reach this use" refusal of an
-    out-of-flow exact read (the post-splice check names the
-    introduction site via [find_install]). First recorded wins
-    (deterministic: lowering visits paragraphs in order); [None] when
-    no loop introduces it. Diagnostic-only. *)
-let cbl84_any_counter_intro_seq name =
-  match List.find_opt (fun ((_, n), _) -> n = name) !cbl84_loop_counter_intro with
-  | None -> None
-  | Some (_, q) -> Some q
+(** Lane 69 r20 (controller decision, rule 2): the r18 out-of-flow
+    exact-counter lookup is gone with the refusal it fed — exact
+    spellings never become candidates. Removed with its call site;
+    the paragraph-keyed [cbl84_loop_counter_intro_of] (deferred
+    call-site redirect) and [cbl84_any_counter_intro_mem] (the r18
+    (a) case-only-WS exemption) stay. *)
 
 (** Lane 69 r17 (review r15 B1): accumulator names per loop, for
     every loop kind. The UNTIL/VARYING builders record the body's exit
@@ -957,6 +952,31 @@ let cbl84_carry_occ ~from ~to_ =
 
 (** Case-insensitive name equality (lane 69 exact-spelling rule). *)
 let cbl84_same_ident a b = String.uppercase_ascii a = String.uppercase_ascii b
+
+(** Lane 69 r20 (controller decision, rule 1): MAP-OF key/value
+    binder introductions, by exact binder spelling — the most
+    recently recorded wins (deterministic: lowering visits loops in
+    order). The MAP loop builder drops its binders at END-PERFORM,
+    so a post-loop read never denotes them in the walk scope; the
+    flow check consults this table for the case-only refusal naming
+    the binder token. Carries the binder definition span for the
+    "did you mean" rendering. Diagnostic-only side table: never
+    codegen. *)
+let cbl84_map_binder_intros : (string * (int * Cabol_common.Ast.loc)) list
+    ref =
+  ref []
+
+let cbl84_record_map_binder_intro name q def =
+  cbl84_map_binder_intros := (name, (q, def)) :: !cbl84_map_binder_intros
+
+let cbl84_map_binder_intro_seq name =
+  match
+    List.find_opt
+      (fun (n, _) -> cbl84_same_ident n name)
+      !cbl84_map_binder_intros
+  with
+  | None -> None
+  | Some (b, (q, def)) -> Some (b, q, def)
 
 (** Lane 69 r13 (review r12 B1): definite-path provenance.
     A lowered IF test that decides from literals names the taken arm
@@ -1436,6 +1456,7 @@ let cbl84_tables_clear () =
   cbl84_times_loops := [];
   cbl84_loop_accumulators := [];
   cbl84_loop_counter_intro := [];
+  cbl84_map_binder_intros := [];
   (* Lane 69 r17 (review r15 B3): the VARYING counter census set
      survives this clear — the pre-pass (which always runs before
      lowering in the same compilation, repopulating the set from its

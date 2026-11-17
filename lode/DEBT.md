@@ -3666,23 +3666,30 @@ are case-sensitive) the exact spelling should read the binder. Probe:
 regression. The fix touches `src/validation` (linked by the Midnight
 gate); follow-up work.
 
-### DEBT-NAMECASE-R18-OUT-OF-FLOW-EXACT: exact VARYING-counter reads the flow does not carry refuse located (open)
+### DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact reads the flow does not carry lower as on main; main crashes become located (open)
 
 An exact-spelled read of an undeclared `VARYING` counter that the
 flow does not carry to the use — a straight-line caller after its
 `PERFORM`, a `THRU` middle/end use, two loops, an unperformed
-paragraph, a paragraph performed before an inline loop — now refuses
-located `[CBL-84] ... does not reach this use` naming the counter
-introduction on both routes, where BASE (`main` 50d59c95e) died
-unlocated `[BE-CPS-WF] Free variable in CPS (compiler bug)` on both
-compilers at all four cells (default/b0 x none/-O1). The located
-refusal is the r18 second-arm outcome the order allows (no BASE
-value exists: BASE crashes too), not a false refusal. Exception
-(r19): `q3-thru-use-before-loop-nows.cbl` — a read before the
-counter's loop inside the same `THRU` range — compiles with value 0
-on both compilers (the THRU splice confines the paragraph's write
-under a dead sequence binding; main's O1 substitution drops it;
-pinned in `test/reg_CBL84_case_sensitive_names.ml` as `R19-NOWS`).
+paragraph, a paragraph performed before an inline loop — lowers
+exactly as on main (controller decision 2026-11-17, replacing the
+r15/r18 out-of-flow `... does not reach this use` refusal and the
+r19 dead-write skip, which tried to predict what main's optimizer
+deletes). Rule: (1) a case-only reference — a spelling differing
+from a reachable declaration or binder only by letter case —
+always refuses located `CBL-84`, dead or not; (2) an exact spelling
+is never refused by the name checker, so every exact-spelled
+program main compiles keeps main's value (this fixes the r19
+`R19-NOWS`-twin gap: no liveness test is needed); (3) where BASE
+(`main` 50d59c95e) dies on such a program with unlocated
+`[BE-CPS-WF] Free variable in CPS (compiler bug): NAME`, the same
+failure is reported located, carrying the read's source location —
+`NAME is read where no declaration or loop counter reaches it`
+(`file:line:col`), same refusal class, better diagnostic. The r19
+`R19-NOWS` pin stands (`q3-thru-use-before-loop-nows.cbl` compiles
+with value 0 on both: the THRU splice confines the paragraph's
+write under a dead sequence binding; main's O1 substitution drops
+it; pinned in `test/reg_CBL84_case_sensitive_names.ml`).
 The write confinement itself (P's writes lost when S holds a
 `VARYING` loop) is lane-86 area, not this lane. Probes:
 `T/namecase/review-r17/probes-r17/q3-main-after-perform-nows.cbl`,
@@ -3703,21 +3710,25 @@ compiles on the pasted route. The apparent pasted-vs-shared difference
 is dead-code-elimination timing, not a scope difference, and an exact
 spelling is unaffected by the CBL-84 after-loop rule (lane 69 r3),
 which only refuses case-variant references. A case-variant reference
-after the loop is now a located CBL-84 naming the binder on both
-routes. Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
-and `pv3_undecl_after_exact.*`. For `VARYING`-counter reads the flow
-does not carry (straight-line callers, THRU middle/end uses), see
-DEBT-NAMECASE-R18-OUT-OF-FLOW-EXACT: those now refuse located
-instead of crashing. Do not change here.
+after the loop is a located CBL-84 naming the binder on both routes —
+including `MAP-OF` key/value binders (lane 69 r20 records the binder
+introductions, so the post-loop case-only read refuses instead of
+compiling silently or crashing; previously the MAP-OF claim was
+false). Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
+and `pv3_undecl_after_exact.*`. For reads the flow does not carry
+(straight-line callers, THRU middle/end uses), see
+DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
+main, and main crashes are reported located. Do not change here.
 
 ### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
 
 An exact-spelled undeclared `VARYING` counter read in a performed
 paragraph refuses located at budget-0 when no `MAIN` write provides
-the name (`QQ is not declared in this scope; QQ (declared at ...)
-does not reach this use`), while the default route compiles it with
-value 1. The refusal is fail-located rather than a backend
-`BE-CPS-WF` crash, and an exact spelling is never framed as a
+the name (lane 69 r20: `QQ is read where no declaration or loop
+counter reaches it`, the located form of the `BE-CPS-WF` free
+variable main dies with — same verdict class, better diagnostic),
+while the default route compiles it with value 1. An exact spelling
+is never refused by the name checker and never framed as a
 misspelling of itself — but the program should compile on both
 routes. Binding it needs codegen threading of the implicit counter
 into the shared function (parameters/results), which this round

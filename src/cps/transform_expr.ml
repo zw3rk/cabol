@@ -1012,20 +1012,12 @@ let refuse_case_mismatch loc ref_spelling decl_spelling decl_at =
                           Names are case-sensitive."
            ref_spelling decl_spelling decl_at ))
 
-(** Lane 69 r15 (review r14 B2): an exact-spelled reference whose only
-    same-spelled declaration does not reach the use (a loop counter
-    introduction on the shared route). The reference is genuinely
-    unbound in the lowered term — hence still a located refusal, not
-    a backend crash — but it is never framed as a misspelling of
-    itself. *)
-let refuse_case_unreached loc ref_spelling decl_spelling decl_at =
-  Error.raise
-    (Error.StringRule
-       ( loc,
-         "CBL-84",
-         Printf.sprintf "%s is not declared in this scope; %s (declared at %s) \
-                         does not reach this use. Names are case-sensitive."
-           ref_spelling decl_spelling decl_at ))
+(** Lane 69 r20 (controller decision, rule 2): the r15/r18
+    out-of-flow "does not reach this use" refusal is gone. An
+    exact-spelled read the flow does not carry lowers exactly as on
+    main — main's value where main compiles, and where main dies
+    with an unlocated [BE-CPS-WF] free variable the backend now
+    reports the same failure located (rule 3). *)
 
 let refuse_case_mismatch_at loc ref_spelling (d : cbl77_decl) =
   refuse_case_mismatch loc ref_spelling d.c77_spelling
@@ -2528,80 +2520,13 @@ let check_cbl84_flow_scope ctx body =
           true)
         else false
       in
-      (* Lane 69 r19 (review r18 B1): per-visit liveness of tagged
-         leaves. A use leaf that is the direct right-hand side of a
-         [TLet] whose binder never occurs in the rest is dead code:
-         the O1 single-use substitution drops that [TLet] (the
-         right-hand side is a bare variable, so the substitution is
-         always capture-safe) along with the free leaf, and the
-         program compiles on main with the legacy value (a THRU
-         range confines the paragraph's write under a dead
-         sequence-marker binding, so the reader observes the
-         pre-existing binding — 0 for an undeclared name). A live
-         leaf (the binder is read) keeps the free variable and dies
-         unlocated on main. The walk threads the dead flag for the
-         direct-leaf visit only; the visit counts below let the
-         deferred call-site check apply the same rule per
-         occurrence (refuse when any visit is live). *)
-      let visit_total : (int, int) Hashtbl.t = Hashtbl.create 64 in
-      let visit_dead : (int, int) Hashtbl.t = Hashtbl.create 64 in
-      let note_visit seq dead =
-        let bump tbl =
-          Hashtbl.replace tbl seq
-            (1
-            +
-            match Hashtbl.find_opt tbl seq with
-            | Some n -> n
-            | None -> 0)
-        in
-        bump visit_total;
-        if dead then bump visit_dead
-      in
-      let seq_all_dead seq =
-        match Hashtbl.find_opt visit_total seq with
-        | None | Some 0 -> false
-        | Some total ->
-            total
-            = (match Hashtbl.find_opt visit_dead seq with
-              | Some n -> n
-              | None -> 0)
-      in
-      (* Textual [TVar x] occurrence (binders ignored — a shadowing
-         binder still counts as occurring, keeping today's refusal:
-         the rule only ever skips where the name is textually
-         absent, so the O1 substitution it mirrors is a no-op on the
-         rest and always capture-safe). *)
-      let rec tvar_occurs x term =
-        match term with
-        | TLocated (_, t) -> tvar_occurs x t
-        | TVar y -> y = x
-        | TValue _ | TError _ -> false
-        | TLet (_, e, r) -> tvar_occurs x e || tvar_occurs x r
-        | TLetCont (_, _, c, r) -> tvar_occurs x c || tvar_occurs x r
-        | TApp (f, args) ->
-            tvar_occurs x f || List.exists (tvar_occurs x) args
-        | TContApp (_, args) -> List.exists (tvar_occurs x) args
-        | TPrimApp (_, args, _) -> List.exists (tvar_occurs x) args
-        | TIf (c, t, e) ->
-            tvar_occurs x c || tvar_occurs x t || tvar_occurs x e
-        | TSelect (e, _) -> tvar_occurs x e
-        | THalt t -> tvar_occurs x t
-      in
-      let strip_loc term =
-        let rec go t =
-          match t with TLocated (_, t') -> go t' | _ -> t
-        in
-        go term
-      in
-      (* A pure undeclared read: no declaration spells the name in
-         any letter case. Reads through the r18 (a) case-only-WS
-         exemption still refuse (user decision 2026-11-11), even in
-         a dead write. *)
-      let is_pure_unknown name =
-        match resolve_bare_decl ctx name with
-        | R_unknown -> true
-        | _ -> false
-      in
+      (* Lane 69 r20 (controller decision, rule 1): no liveness
+         tracking. A case-only reference refuses wherever the flow
+         check sees it, independent of whether the value is later
+         used, dead, or optimized away — the r19 per-visit dead
+         flags are gone. Exact spellings never become candidates
+         (rule 2), so no liveness test is needed for them either:
+         the lowering proceeds exactly as on main. *)
       let consider ~is_write occ_seq name op scope =
         (* Lane 69 r13: the innermost case-insensitive match wins
            (COBOL binding is case-insensitive — a nearer
@@ -2624,7 +2549,10 @@ let check_cbl84_flow_scope ctx body =
                  lowering binds the WS item, never the counter, so
                  only the scope deciding below can settle it. Writes
                  keep today's silent path (a write installs its own
-                 binding). *)
+                 binding). Lane 69 r20: the exemption carries its
+                 chain along ([`ExemptWS]) so the no-binder arm below
+                 can name the declaration (rule 1); a read nothing
+                 declares stays [`Unknown]. *)
               (match resolve_bare_decl ctx name with
               | R_ws chain
                 when
@@ -2633,34 +2561,59 @@ let check_cbl84_flow_scope ctx body =
                       | last :: _ -> last.Cabol_common.Ast.name <> name
                       | [] -> false)
                   && exact_counter_visible ctx name ->
-                  R_unknown
-              | rd -> rd)
+                  `ExemptWS
+              | R_unknown -> `Unknown
+              | _ -> `Settled)
             with
-          | R_unknown -> (
+          | `Settled -> true
+          | ((`ExemptWS | `Unknown) as kind) -> (
               match innermost_denoting scope name with
               | None -> (
-                  match
-                    ( if is_write then None
-                      else Utils.cbl84_any_counter_intro_seq name )
-                  with
-                  | None -> false
-                  | Some q -> (
-                      match find_install q with
-                      | None ->
-                          gap "install" op
-                            (Printf.sprintf "%s counter-install %d" name q);
-                          true
-                      | Some (_, def, _, _) ->
-                          (* Lane 69 r18 (a): an exact-spelled
-                             counter read no binder denotes and the
-                             flow does not carry — the lowering
-                             emitted a free variable (BE-CPS-WF) on
-                             both compilers. Join the candidate
-                             order; the first-error rule renders the
-                             same-spelling "does not reach this use"
-                             refusal against the introduction. *)
-                          add_cand (occ_seq, q, name, op, name, def);
-                          true))
+                  (* Lane 69 r20 (controller decision, rules 1-2):
+                     exact spellings never become candidates — the
+                     r18 out-of-flow exact-counter arm is gone. The
+                     lowering proceeds exactly as on main: main's
+                     value where main compiles, main's free variable
+                     where main crashes (the backend reports the
+                     latter located, rule 3).
+                     Case-only references still refuse: on the
+                     exempted path the WS declaration the exemption
+                     deferred (the lowering binds the WS item, lane
+                     34 F1), otherwise a case-only MAP-OF binder
+                     introduction (the MAP loop drops its binders at
+                     END-PERFORM, so a post-loop read never denotes
+                     them in scope). The unknown path never names a
+                     declaration — nothing declares the name in any
+                     letter case there. *)
+                  let map_fallback () =
+                    match Utils.cbl84_map_binder_intro_seq name with
+                    | Some (b, q, def) when b <> name ->
+                        add_cand (occ_seq, q, name, op, b, def);
+                        true
+                    | _ -> false
+                  in
+                  if is_write then false
+                  else (
+                    match kind with
+                    | `ExemptWS -> (
+                        match
+                          cbl77_data_named ctx.cbl77_decls name
+                        with
+                        | [ d ] when d.c77_spelling <> name ->
+                            (* Declarations carry no installation:
+                               lose ordering ties against real
+                               installs. *)
+                            add_cand
+                              ( occ_seq,
+                                0,
+                                name,
+                                op,
+                                d.c77_spelling,
+                                d.c77_loc );
+                            true
+                        | _ ->
+                            map_fallback ())
+                    | `Unknown -> map_fallback ()))
               | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
@@ -2676,8 +2629,16 @@ let check_cbl84_flow_scope ctx body =
                               (Printf.sprintf "%s install %d" name iseq);
                             true
                         | Some (_, def, _, _) ->
-                            add_cand (occ_seq, iseq, name, op, b, def);
-                            true)))
+                            (* Lane 69 r20 (controller decision, rule
+                               2): an exact-spelled binder denoting
+                               the use settles it — never a
+                               candidate. Only a case-differing
+                               binder refuses (rule 1). *)
+                            if b = name then true
+                            else (
+                              add_cand
+                                (occ_seq, iseq, name, op, b, def);
+                              true))))
           | _ -> true)
       in
       (* Lane 69 r11 (review r10 ruling 4) FIX-1/FIX-4: scopes at
@@ -2745,7 +2706,7 @@ let check_cbl84_flow_scope ctx body =
          evaluates every scope identically. Diagnostic-only. *)
       let push_loop_exits = Utils.cbl84_push_installs in
       let tail_loop_exits = Utils.cbl84_tail_loop_exits in
-      let rec walk ?(dead = false) scope cur term =
+      let rec walk scope cur term =
         (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
            records tagged on this node, with the incoming scope —
            selection by lowered occurrence identity, never by
@@ -2754,12 +2715,7 @@ let check_cbl84_flow_scope ctx body =
         (match term with
         | TLocated (loc, t) ->
             visited_spans := loc :: !visited_spans;
-            (* Lane 69 r19: forward the dead-write flag through
-               location wrappers (a use leaf is usually
-               [TLocated] of the tagged [TVar]); every other arm
-               resets it by passing no flag, so only the direct
-               right-hand-side leaf itself ever observes it. *)
-            walk ~dead scope (Some loc) t
+            walk scope (Some loc) t
         | TValue _ | TError _ -> ()
         | (TVar x as node) -> (
             match Utils.cbl84_occ_tagged node with
@@ -2793,7 +2749,6 @@ let check_cbl84_flow_scope ctx body =
                   (fun q ->
                     if is_search_seq q then ()
                     else (
-                      note_visit q dead;
                       (match Hashtbl.find_opt occ_scopes q with
                       | None -> Hashtbl.replace occ_scopes q [ scope ]
                       | Some scopes ->
@@ -2801,17 +2756,13 @@ let check_cbl84_flow_scope ctx body =
                             (scopes @ [ scope ]));
                       match find_use q with
                       | Some (name, op, _, _) ->
-                          (* Lane 69 r19 (review r18 B1): a
-                             dead-write pure-undeclared read compiles
-                             on main (the O1 substitution drops the
-                             dead [TLet] along with the free leaf),
-                             so it never becomes a candidate. Reads
-                             through the r18 (a) case-only-WS
-                             exemption keep refusing. *)
-                          if dead && is_pure_unknown name then ()
-                          else
-                            ignore
-                              (consider ~is_write:false q name op scope)
+                          (* Lane 69 r20 (controller decision, rule
+                             1): every tagged read joins the
+                             candidate order, independent of later
+                             use — [consider] itself never refuses an
+                             exact spelling (rule 2). *)
+                          ignore
+                            (consider ~is_write:false q name op scope)
                       | None -> (
                           match find_callarg q with
                           | Some
@@ -2895,29 +2846,7 @@ let check_cbl84_flow_scope ctx body =
                   | _ -> scope)
               | _ -> scope
             in
-            (* Lane 69 r19 (review r18 B1): when the value is a bare
-               tagged use leaf and the binder never occurs in the
-               rest, the write is dead — the O1 single-use
-               substitution drops it along with the free leaf, so
-               main compiles. The direct leaf visit below then skips
-               the out-of-flow candidate (pure-undeclared names
-               only). *)
-            let dead_here =
-              match strip_loc e with
-              | TVar _ as leaf -> (
-                  match Utils.cbl84_occ_tagged leaf with
-                  | [] -> false
-                  | qs ->
-                      List.exists
-                        (fun q ->
-                          match find_use q with
-                          | Some _ -> true
-                          | None -> false)
-                        qs
-                      && not (tvar_occurs x rest))
-              | _ -> false
-            in
-            walk ~dead:dead_here value_scope cur e;
+            walk value_scope cur e;
             let inst =
               match
                 List.find_opt
@@ -3311,10 +3240,15 @@ let check_cbl84_flow_scope ctx body =
                         | None -> None)
                     | _ -> None
                   in
+                  (* Lane 69 r20 (controller decision, rule 2): the
+                     planter's counter introduction is an exact
+                     spelling, so it never becomes a candidate — the
+                     read lowers exactly as on main. Only a
+                     case-differing introduction refuses (rule 1). *)
                   match redirect with
-                  | Some (q, iname, def) ->
+                  | Some (q, iname, def) when iname <> name ->
                       add_cand (body_seq, q, name, body_op, iname, def)
-                  | None ->
+                  | _ ->
                       let () =
                         match bscope_opt with
                         | None ->
@@ -3353,16 +3287,12 @@ let check_cbl84_flow_scope ctx body =
                       in
                       (* The captured caller scope: a body-free occurrence
                          reads the caller's value at the call.
-                         Lane 69 r19 (review r18 B1): a
-                         pure-undeclared occurrence dead in every
-                         visit compiles on main, so it never becomes
-                         a candidate (refuse when any visit is
-                         live). *)
-                      if seq_all_dead body_seq && is_pure_unknown name
-                      then ()
-                      else
-                        ignore
-                          (consider ~is_write:false body_seq name body_op
+                         Lane 69 r20 (controller decision, rule 1):
+                         every occurrence joins the candidate order —
+                         [consider] itself never refuses an exact
+                         spelling (rule 2). *)
+                      ignore
+                        (consider ~is_write:false body_seq name body_op
                              caller_scope))
               | None -> (
                   match find_write body_seq with
@@ -3435,13 +3365,13 @@ let check_cbl84_flow_scope ctx body =
       with
       | [] -> ()
       | (_, _, x, at, b, def_at) :: _ ->
-          (* Lane 69 r15 (review r14 B2): an exact spelling is never
-             refused as a misspelling of itself — a same-spelled
-             declaration that does not reach the use refuses without
-             a "did you mean" suggestion. *)
-          if x = b then
-            refuse_case_unreached at x b (cbl84_decl_at at.filename def_at)
-          else refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
+          (* Lane 69 r20 (controller decision, rules 1-2): every
+             candidate is a case-only reference — exact spellings
+             never become candidates, so the out-of-flow "does not
+             reach this use" refusal is gone. The binder whose
+             spelling differs only by case is named with "did you
+             mean" (user decision 2026-11-11). *)
+          refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
     end
 
 (** CBL-84 for a case-only mismatch against an INDEXED BY index

@@ -134,18 +134,43 @@ let language_id_of (input : Backend_input.t) : string option =
 
 let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
     Diagnostic.t list =
-  List.map
-    (fun issue ->
-      Diagnostic.error ~code:"BE-CPS-WF"
-        ~message:(Cps_validator.string_of_issue issue)
-        ~origin:Diagnostic.Backend ?language_id
-        ~notes:
-          [
-            "CPS well-formedness failed after optimize; this is a \
-             frontend/compiler bug, not a user program error.";
-          ]
-        ())
-    check.errors
+  (* Lane 69 r20 (controller decision, rule 3): a free variable that
+     still carries its source read becomes a LOCATED refusal naming
+     the read site — same verdict class as main's unlocated
+     [BE-CPS-WF]. [Cabol_common.Ast] columns are 0-based; the
+     diagnostic renders them 1-based like every located lane error.
+     An unlocated free variable keeps the historical text. *)
+  let one issue =
+    let message = Cps_validator.string_of_issue issue in
+    match issue with
+    | Cps_validator.FreeVar (_, Some loc) ->
+        Diagnostic.error ~code:"BE-CPS-WF" ~message
+          ~primary:
+            {
+              Diagnostic.filename = loc.Cabol_common.Ast.filename;
+              line_start = loc.Cabol_common.Ast.line_start;
+              line_end = loc.Cabol_common.Ast.line_end;
+              col_start = loc.Cabol_common.Ast.col_start + 1;
+              col_end = loc.Cabol_common.Ast.col_end + 1;
+            }
+          ~origin:Diagnostic.Backend ?language_id
+          ~notes:
+            [
+              "The read names no declaration, loop counter or binder \
+               that reaches it; names are case-sensitive.";
+            ]
+          ()
+    | _ ->
+        Diagnostic.error ~code:"BE-CPS-WF" ~message
+          ~origin:Diagnostic.Backend ?language_id
+          ~notes:
+            [
+              "CPS well-formedness failed after optimize; this is a \
+               frontend/compiler bug, not a user program error.";
+            ]
+          ()
+  in
+  List.map one check.errors
 
 let structural_issue_to_diag ~language_id ~phase ~severity issue =
   let code =

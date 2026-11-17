@@ -833,7 +833,9 @@ same-spelled declaration even over a table without `INDEXED BY`
 (the loop steps its own flow-local). A
 case-variant use of a binder after its loop is refused the same way,
 naming the binding (the `VARYING` counter operand, the `MAP-OF`
-binder token). The `PROCEDURE DIVISION USING` clause is checked in
+binder token) — whether or not the value is later used, dead, or
+optimized away. A case-only reference refuses wherever the flow
+check sees it; the verdict never depends on liveness. The `PROCEDURE DIVISION USING` clause is checked in
 validation instead (PURP004 owns the clause): a case-only mismatch
 with the `LINKAGE` 01 record is the same located CBL-84 at the
 clause name. A name nothing declares keeps today's diagnostic
@@ -873,10 +875,15 @@ literal condition folds (a dead arm never binds); `EVALUATE`
 literal arms do not. Programs that mix spellings and compiled
 before (including a mixed-case `SEARCH VARYING` program) now
 refuse — that flip is the intended 2026-11-11 behaviour. An
-exact-spelled reference is never refused as a misspelling of
-itself: when its same-spelled declaration does not reach the use,
-the diagnostic says so without a "did you mean" suggestion (on
-both the default pasted route and the shared route).
+exact-spelled reference is never refused by the name checker: the
+program lowers exactly as it does on the base compiler, so every
+exact-spelled program the base compiler accepts keeps the base
+value. Where the base compiler instead dies with an unlocated
+`[BE-CPS-WF] Free variable in CPS` on such a program, the same
+failure is reported as a located error naming the read site, for
+example `QQ is read where no declaration or loop counter reaches
+it` (same refusal class, better diagnostic; no other behaviour
+change).
 
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
 

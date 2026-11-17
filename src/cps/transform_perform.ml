@@ -4501,6 +4501,23 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
                stmt_loc) )
     | None -> (None, None)
   in
+  (* Lane 69 r20 (controller decision, rule 1): record the key/value
+     binder introductions for the post-loop case-only refusal — the
+     binder token span is the "declared at" the diagnostic names.
+     No CPS effect. *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc -> (
+      (match key_seq_opt with
+      | Some q ->
+          Utils.cbl84_record_map_binder_intro key_var q
+            (Transform_expr.cbl84_map_binder_span ctx stmt_loc key_var)
+      | None -> ());
+      (match value_seq_opt with
+      | Some q ->
+          Utils.cbl84_record_map_binder_intro value_var q
+            (Transform_expr.cbl84_map_binder_span ctx stmt_loc value_var)
+      | None -> ()))
+  | None -> ());
   let tag_key t =
     match key_seq_opt with
     | Some q -> Utils.cbl84_tag_binder t [ (key_var, q) ]
@@ -5741,9 +5758,8 @@ let cyclic_paragraphs paragraph_names para_stmts =
   in
   List.filter reaches_self (List.map fst para_stmts)
 
-(** Lambda-aware free variables of a body. Binder handling mirrors
-    [Cps_validator.free_vars]: [TApp (VBuiltin "lambda", [TVar p; b])]
-    binds [p], as do [TLet] and [TLetCont]. *)
+(** Lambda-aware free variables of a body ([TApp (VBuiltin "lambda",
+    [TVar p; b])] binds [p], as do [TLet] and [TLetCont]). *)
 let body_free_vars term =
   let module S = Set.Make (String) in
   let rec fv bound = function
