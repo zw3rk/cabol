@@ -59,37 +59,9 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-let assert_retired ~label src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [PASC-SURFACE-RETIRED]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Diag.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* FAM-1 retirement DISARMED (Fable r9 BL-1): the older route compiles
+   again. [assert_refuses] pins precise refusals; value assertions run
+   the older artifacts on fixtures. *)
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -565,35 +537,87 @@ let test_minting_plus_hashlock_composes _ =
   reject compiled "spending context is not a minting residual"
     (spending_ctx ~redeemer_bytes:secret_preimage ())
 
-(* FAM-1 retirement pins: the older-route spellings fail with located
-   1:1 PASC-SURFACE-RETIRED and no artifact. *)
+(* FAM-1 retirement DISARMED (Fable r9 BL-1): the older-route spellings
+   compile again. Value-level assertions restored on the older route:
+   admission + accept/reject verdicts on fixtures, precise refusals
+   (PASC-E2330 purpose mismatch, PASC-P5-E022 unsupported teaching
+   lowering) where the older route refuses. *)
+let assert_refuses ~label ~code src =
+  let errors = error_diagnostics (compile src) in
+  assert_bool
+    (label ^ " must error: " ^ diagnostics_text
+       (compile src).Cabol_backend.Compile.diagnostics)
+    (errors <> []);
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]")
+    (List.exists (fun (d : Diag.t) -> String.equal d.Diag.code code) errors)
+
 let test_older_certifying_retired _ =
-  assert_retired ~label:"older purpose certifying"
-    (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
+  let compiled =
+    compile_ok "older purpose certifying"
+      (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
+  in
+  accept compiled "older certifying accepts its purpose"
+    (context_of_purpose Purpose.Certifying);
+  reject compiled "older certifying rejects spending"
+    (context_of_purpose Purpose.Spending)
 
 let test_older_proposing_retired _ =
-  assert_retired ~label:"older purpose proposing"
-    (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
+  let compiled =
+    compile_ok "older purpose proposing"
+      (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
+  in
+  accept compiled "older proposing accepts its purpose"
+    (context_of_purpose Purpose.Proposing);
+  reject compiled "older proposing rejects spending"
+    (context_of_purpose Purpose.Spending)
 
 let test_older_minting_retired _ =
-  assert_retired ~label:"older minting" retired_minting_source
+  let compiled = compile_ok "older minting" retired_minting_source in
+  accept compiled "older minting accepts a single mint"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
+  reject compiled "older minting rejects an empty mint"
+    (minting_data ~entries:[] ());
+  reject compiled "older minting rejects a spending context"
+    (spending_data ())
 
 let test_older_sha256_retired _ =
-  assert_retired ~label:"older sha256" retired_sha256_source
+  let compiled = compile_ok "older sha256" retired_sha256_source in
+  accept compiled "older sha256 accepts the secret preimage"
+    (spending_ctx ~redeemer_bytes:secret_preimage ());
+  reject compiled "older sha256 rejects another preimage"
+    (spending_ctx ~redeemer_bytes:"other" ());
+  reject compiled "older sha256 rejects an empty preimage"
+    (spending_ctx ~redeemer_bytes:"" ())
 
 let test_older_spending_mint_retired _ =
-  assert_retired ~label:"older spending mint" retired_spending_mint_source
+  assert_refuses ~label:"older spending mint" ~code:"PASC-E2330"
+    retired_spending_mint_source
 
 let test_older_purpose_spending_mint_retired _ =
-  assert_retired ~label:"older mint under spending"
+  assert_refuses ~label:"older mint under spending" ~code:"PASC-E2330"
     retired_purpose_spending_mint_source
 
 let test_older_extra_ghost_retired _ =
-  assert_retired ~label:"older extra ghost" retired_extra_ghost_source
+  assert_refuses ~label:"older extra ghost" ~code:"PASC-P5-E022"
+    retired_extra_ghost_source
 
 let test_older_minting_plus_hashlock_retired _ =
-  assert_retired ~label:"older minting + hashlock"
-    retired_minting_plus_hashlock_source
+  let compiled =
+    compile_ok "older minting + hashlock" retired_minting_plus_hashlock_source
+  in
+  accept compiled "older minting + hashlock accepts"
+    (minting_data
+       ~entries:[ (policy, [ ("tok", 1) ]) ]
+       ~redeemer_bytes:(Some secret_preimage) ());
+  reject compiled "older minting + hashlock rejects a wrong preimage"
+    (minting_data
+       ~entries:[ (policy, [ ("tok", 1) ]) ]
+       ~redeemer_bytes:(Some "other") ());
+  reject compiled "older minting + hashlock rejects an empty mint"
+    (minting_data ~entries:[] ~redeemer_bytes:(Some secret_preimage) ());
+  reject compiled "older minting + hashlock rejects a spending context"
+    (spending_ctx ~redeemer_bytes:secret_preimage ())
 
 let suite =
   "gen10-context-purpose"
