@@ -46,57 +46,6 @@ let compile_ok label src =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-(* FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
-   item 4): a canonical-shaped inline source that parses retires at the
-   product route with located 1:1 [PASC-SURFACE-RETIRED] naming the
-   canonical v2 surface and the locked form, and no artifact. A source
-   that parses nowhere keeps its precise located refusal instead. *)
-let assert_retired_refusal ~label src =
-  let out = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  assert_bool (label ^ ": reports an error")
-    (let has_error =
-       List.exists
-         (fun (d : Cabol_backend.Diagnostic.t) ->
-           d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
-         out.Cabol_backend.Compile.diagnostics
-     in
-     has_error);
-  match
-    List.find_opt
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        String.equal d.Cabol_backend.Diagnostic.code "PASC-SURFACE-RETIRED")
-      out.Cabol_backend.Compile.diagnostics
-  with
-  | None ->
-      assert_failure
-        (label ^ ": missing PASC-SURFACE-RETIRED among "
-        ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string
-               out.Cabol_backend.Compile.diagnostics))
-  | Some diag -> (
-      (match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": retire line") 1
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": retire column") 1
-            loc.Cabol_backend.Diagnostic.col_start);
-      let msg = diag.Cabol_backend.Diagnostic.message in
-      let has sub =
-        let n = String.length sub and m = String.length msg in
-        let rec go i =
-          if i + n > m then false
-          else if String.sub msg i n = sub then true
-          else go (i + 1)
-        in
-        go 0
-      in
-      assert_bool (label ^ ": names the canonical v2 surface")
-        (has "canonical v2 surface is retired");
-      assert_bool (label ^ ": names the locked form") (has "locked surface"))
-
 (* r10 item 4: [src] parses on no route, so the product route reports
    the precise located diagnostic (code + line + col) — never retired. *)
 let assert_precise_refusal ~label ~code ~line ~col src =
@@ -201,10 +150,9 @@ let cancel ?(datum = vault_datum ()) outputs signers lower =
   vault_ctx ~redeemer:cancel_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
 
-(* FAM-1 retirement (lane 88 r9): tests 0-1 feed the inline older-route
-   source, which now retires at the product route before any Constr index
-   is read — the frozen 0/1/2/3 ABI stays pinned by the locked vault eval
-   in test 2. *)
+(* Retirement disarmed (lane 88 r10): tests 0-1 feed the inline
+   older-route source, which admits and executes the frozen 0/1/2/3 ABI
+   (also pinned by the locked vault eval in test 2). *)
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -247,12 +195,22 @@ end.
 |}
     claim_signer paid_beneficiary
 
-(* FAM-1 retirement (lane 88 r9): the inline dispatch source retires at
-   1:1 before any Constr index is read — the index-1 Claim-signer fix now
-   executes on the locked vault (see the vault ABI test below). *)
+(* Retirement disarmed: the inline dispatch source admits and the
+   index-1 Claim-signer fix executes — Claim SignedBy(Datum.custodian)
+   reads index 1, not the beneficiary index 0. *)
 let test_claim_signed_by_custodian_reads_index_1 _ =
   let src = fc05_dispatch ~claim_signer:"custodian" ~paid_beneficiary:"beneficiary" in
-  assert_retired_refusal ~label:"claim SignedBy(Datum.custodian) retired" src
+  let compiled = compile_ok "inline custodian-claim dispatch" src in
+  assert_equal ~msg:"inline dispatch residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older claim custodian signer (index 1)"
+    (claim [ (ben28, 40) ] [ cust28 ] 1000);
+  reject compiled "older claim beneficiary is not the Claim signer"
+    (claim [ (ben28, 40) ] [ ben28 ] 1000);
+  accept compiled "older cancel custodian signer"
+    (cancel [ (other28, 0) ] [ cust28 ] 0);
+  reject compiled "older cancel beneficiary is not the Cancel signer"
+    (cancel [ (other28, 0) ] [ ben28 ] 0)
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
@@ -284,9 +242,9 @@ let test_fc06_port_still_compiles _ =
 
 let suite =
   "family-datum-field-names" >:::
-  [ "claim SignedBy(Datum.custodian) inline source retires"
+  [ "claim SignedBy(Datum.custodian) inline source reads index 1"
     >:: test_claim_signed_by_custodian_reads_index_1;
-    "unknown FC05 Datum field inline source retires"
+    "unknown FC05 Datum field inline source stays precise"
     >:: test_unknown_fc05_datum_field_located;
     "vault.pascard still binds frozen 0/1/2/3 ABI"
     >:: test_vault_pascard_still_binds_frozen_abi;
