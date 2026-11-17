@@ -842,7 +842,28 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                    "pascard locked: the running script's own credential is \
                     not the expected credential"
                else fail)
-            ~success:ok)
+            ~success:ok
+            ~skip_si_tag:si_tag_validated)
+    (* Lane 88 r10 (twin-9 -O1 cap): the SI Spending tag the own-hash
+       walk re-checks was already validated upstream on the same value.
+       Legs run inside the datum/named stage ([with_datum_stage] or
+       [with_named_stage]), which checks [gate_tag] on the ScriptInfo
+       projected from the same context variable at the same field index;
+       the checker (ADDENDUM 6(3)) admits OwnHashIs only under a
+       Spending cast, so the validated tag is the Spending tag the walk
+       wants. The re-check is dead code — same value, check already
+       passed — so skipping it preserves every verdict (the 15-row
+       malformed-shape battery pins the map) and only removes work.
+       The skip applies only when the envelope really checks the purpose
+       ([Purpose] class on, mirroring [outer_gate_covers]) and the gate
+       tag is the Spending tag; every other route keeps the full
+       walk. *)
+    and si_tag_validated : bool =
+      match c.purpose_gate with
+      | Some (_, _, gate) ->
+          gate.gate_tag = D.P3.ScriptInfo.spending_tag
+          && D.class_on b Cabol_common.Check_policy.Purpose
+      | None -> false
     (* Lane 88 r10 (twin 10): the withdrawals legs run the older
        route's own withdrawals walks. The rewarded variant comes from
        the once-decoded Rewarding prologue (per leg — the locked legs

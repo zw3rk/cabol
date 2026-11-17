@@ -764,7 +764,8 @@ let datum_prologue b ~context_var ~records ~bytes_fields ~int_fields ~reject
     - an unresolved own reference (no input carries it) — ordinary reject;
     - non-Constr / non-bytes / non-integer shapes error the UPLC builtin
       (fail closed), the value lane's law. *)
-let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
+let own_hash_term b ~context_var ~reject ?(skip_si_tag = false)
+    (k : string -> C.term) : C.term =
   let own_k = fresh b "owk" in
   let own = fresh b "own" in
   (* The inputs walk: state (xs, found, acc). [found] is the value lane's
@@ -898,12 +899,20 @@ let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
       (fun c_fields ->
         proj_field b ~fields:c_fields
           ~index:P3.ScriptContext.script_info_idx (fun si_d ->
-          expect_constr
-            b
-            ~scrut:si_d
-            ~tag:P3.ScriptInfo.spending_tag
-            (* Spending = Constr 1 [TxOutRef; Maybe Datum] *)
-            ~reject
+          (if skip_si_tag then
+             (* Lane 88 r10: the caller already validated this exact SI
+                value against the Spending tag upstream (same context
+                variable, same field index — the check passed to reach
+                here), so re-checking is dead code. Unwrap only: the tag
+                equality and its reject arm are unreachable. *)
+             (fun k -> un_constr b ~scrut:si_d (fun _tag si_fields -> k si_fields))
+           else
+             expect_constr
+               b
+               ~scrut:si_d
+               ~tag:P3.ScriptInfo.spending_tag
+               (* Spending = Constr 1 [TxOutRef; Maybe Datum] *)
+               ~reject)
             (fun si_fields ->
               proj_field b ~fields:si_fields
                 ~index:P3.ScriptInfo.Spending.tx_out_ref_idx (fun ref_d ->
@@ -933,9 +942,9 @@ let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
     mismatch runs [leg_false] (the B1 verdict site); every malformed
     shape fails closed in the walk. *)
 let own_hash_is_leg_term b ~context_var ~expected_term ~reject_message
-    ~leg_false ~success : C.term =
+    ~leg_false ~success ~skip_si_tag : C.term =
   let reject = reject_t b reject_message in
-  own_hash_term b ~context_var ~reject (fun own ->
+  own_hash_term b ~context_var ~reject ~skip_si_tag (fun own ->
     equals_bytes_term b ~left:own
       ~right_term:(bytes_term_of b expected_term)
       (fun eq -> C.TIf (v b eq, success, leg_false)))
@@ -1682,6 +1691,9 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
                 not the declared credential (or the spending context's \
                 own reference did not resolve to a script credential)")
           ~success
+          (* Value route: the prologue runs this same walk first with no
+             upstream SI validation, so the leg keeps the full walk. *)
+          ~skip_si_tag:false
       in
       term_of term)
   | other ->
