@@ -4524,6 +4524,250 @@ let r17_b2_extra_cells =
       ];
     ]
 
+(** Lane 69 r17 (review r15 B3): the 2026-11-12 "new counter" is
+    refused by its own exact spelling outside the loop statement when
+    a WORKING-STORAGE item differs only by case — while BASE compiles
+    (values 2/1). The counter's exact spelling resolves to the
+    counter wherever the flow carries it: after the loop in the same
+    paragraph or a straight-line caller, and in a performed paragraph
+    wherever it sits in source order (before, between, after) or
+    transitively under the loop. Uses the flow cannot carry the
+    counter to (before any PERFORM, under a conditional PERFORM, via
+    a transitive caller) refuse located CBL-84 naming the WS item —
+    where BASE crashes unlocated. The b0 route matches BASE values
+    everywhere BASE compiles, improving three BASE b0 crashes to the
+    default route's value. *)
+let r17_b3_source ~id ~ws ~paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ ws
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r17_b3_ws_qq = "       01 qq PIC 9 VALUE 5.\n"
+let r17_b3_ws_QQ = "       01 QQ PIC 9 VALUE 5.\n"
+let r17_b3_ws_none = ""
+
+let r17_b3_main_inline =
+  "       MAIN-LOGIC.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+  ^ "           CONTINUE\n"
+  ^ "           END-PERFORM.\n"
+  ^ "           COMPUTE L = QQ.\n"
+  ^ "           GOBACK RETURNING L.\n"
+
+let r17_b3_p_continue = "       P.\n" ^ "           CONTINUE.\n"
+
+let r17_b3_value_cell ~tag ~ws ~paras ~value (suffix, budget) =
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = r17_b3_source ~id ~ws ~paras in
+  (tag ^ suffix) >:: (fun _ ->
+      require_pluc ();
+      let text = refusal_text_isolated ~label:id ~source ~budget in
+      assert_equal "COMPILED" text ~msg:(id ^ ": counter read compiles");
+      let uplc = compile_isolated ~label:id ~source ~budget in
+      let status, out = eval_uplc uplc "(con unit ())" in
+      assert_bool
+        (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
+        (status = 0);
+      assert_equal value (first_line out) ~msg:(id ^ ": value"))
+
+let r17_b3_bad_cell ~tag ~ws ~paras (suffix, budget) =
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = r17_b3_source ~id ~ws ~paras in
+  let label = id in
+  (tag ^ suffix) >:: (fun _ ->
+      let text = refusal_text_isolated ~label ~source ~budget in
+      let ref_idx = index_of ~label source "COMPUTE L = QQ" + 12 in
+      let rline, rcol0 = line_col_of_index source ref_idx in
+      let didx = index_of ~label source "01 qq" + 3 in
+      let dline, dcol0 = line_col_of_index source didx in
+      let expected =
+        Printf.sprintf
+          "%s.cabol:%d:%d: error: [CBL-84] QQ is not declared; did you mean \
+           qq (declared at %d:%d)? Names are case-sensitive."
+          label rline (rcol0 + 1) dline (dcol0 + 1)
+      in
+      assert_equal expected text
+        ~msg:(label ^ ": unreached counter refuses located"))
+
+let r17_b3_budgets = [ ("", None); ("-b0", Some 0) ]
+
+let r17_b3_cells =
+  List.concat
+    [
+      (* Loop inline in MAIN, read after: value 2 (BASE both pins). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-MAIN-AFTER" ~ws:r17_b3_ws_qq
+           ~paras:(r17_b3_main_inline ^ r17_b3_p_continue)
+           ~value:"(program 1.1.0 (con integer 2))")
+        r17_b3_budgets;
+      (* Loop in P, read after in P: value 2 (BASE default; BASE b0
+         crashes — HEAD improves to the default value). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-P-AFTER" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           CONTINUE\n"
+             ^ "           END-PERFORM.\n"
+             ^ "           COMPUTE L = QQ.\n")
+           ~value:"(program 1.1.0 (con integer 2))")
+        r17_b3_budgets;
+      (* Read in S performed from the loop, single call site: value 1
+         (BASE both pins). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-S-SINGLE" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           PERFORM S\n"
+             ^ "           END-PERFORM.\n"
+             ^ "       S.\n"
+             ^ "           COMPUTE L = QQ.\n")
+           ~value:"(program 1.1.0 (con integer 1))")
+        r17_b3_budgets;
+      (* Read in S performed twice from the loop: value 1 at default
+         (BASE default; both b0 routes crash identically — no b0
+         cell, like the pre-existing shared-route crash). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-S-DOUBLE" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           PERFORM S\n"
+             ^ "           END-PERFORM.\n"
+             ^ "       S.\n"
+             ^ "           COMPUTE L = QQ.\n")
+           ~value:"(program 1.1.0 (con integer 1))")
+        [ ("", None) ];
+      (* Mirror spellings (01 QQ, VARYING qq, read qq in S): value 1
+         (BASE both pins). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-MIRROR" ~ws:r17_b3_ws_QQ
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 1\n"
+             ^ "           PERFORM S\n"
+             ^ "           END-PERFORM.\n"
+             ^ "       S.\n"
+             ^ "           COMPUTE L = qq.\n")
+           ~value:"(program 1.1.0 (con integer 1))")
+        r17_b3_budgets;
+      (* Performed paragraph textually before the loop: value 1
+         (BASE both pins). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-S-BEFORE" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       S.\n"
+             ^ "           COMPUTE L = QQ.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           PERFORM S\n"
+             ^ "           END-PERFORM.\n")
+           ~value:"(program 1.1.0 (con integer 1))")
+        r17_b3_budgets;
+      (* Performed paragraph reached transitively under the loop
+         (loop performs Q, Q performs S): value 1 (BASE both
+         pins). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-S-UNDER" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           PERFORM Q\n"
+             ^ "           END-PERFORM.\n"
+             ^ "       Q.\n"
+             ^ "           PERFORM S.\n"
+             ^ "       S.\n"
+             ^ "           COMPUTE L = QQ.\n")
+           ~value:"(program 1.1.0 (con integer 1))")
+        r17_b3_budgets;
+      (* No WS item at all, read after the loop in P: value 2 (BASE
+         default; BASE b0 crashes — HEAD improves). *)
+      List.map
+        (r17_b3_value_cell ~tag:"R17-B3-UNDECL-AFTER" ~ws:r17_b3_ws_none
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           CONTINUE\n"
+             ^ "           END-PERFORM.\n"
+             ^ "           COMPUTE L = QQ.\n")
+           ~value:"(program 1.1.0 (con integer 2))")
+        r17_b3_budgets;
+      (* The flow cannot carry the counter here: a read before any
+         PERFORM, under a conditional PERFORM, or via a transitive
+         caller refuses located (BASE crashes unlocated on all
+         three). *)
+      List.map
+        (r17_b3_bad_cell ~tag:"R17-B3-BEFORE-LOOP" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           COMPUTE L = QQ.\n"
+             ^ "           PERFORM P.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           CONTINUE\n"
+             ^ "           END-PERFORM.\n"))
+        r17_b3_budgets;
+      List.map
+        (r17_b3_bad_cell ~tag:"R17-B3-COND-PERFORM" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           IF L = 0 PERFORM P END-IF.\n"
+             ^ "           COMPUTE L = QQ.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           CONTINUE\n"
+             ^ "           END-PERFORM.\n"))
+        r17_b3_budgets;
+      List.map
+        (r17_b3_bad_cell ~tag:"R17-B3-TRANSITIVE-CALLER" ~ws:r17_b3_ws_qq
+           ~paras:
+             ("       MAIN-LOGIC.\n"
+             ^ "           PERFORM R.\n"
+             ^ "           COMPUTE L = QQ.\n"
+             ^ "           GOBACK RETURNING L.\n"
+             ^ "       R.\n"
+             ^ "           PERFORM P.\n"
+             ^ "       P.\n"
+             ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n"
+             ^ "           CONTINUE\n"
+             ^ "           END-PERFORM.\n"))
+        r17_b3_budgets;
+    ]
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -4561,6 +4805,7 @@ let suite =
            r17_b1_cells;
            r17_b2_cells;
            r17_b2_extra_cells;
+           r17_b3_cells;
            call_nothing_cells;
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];

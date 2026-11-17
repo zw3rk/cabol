@@ -660,6 +660,203 @@ let cbl84_loop_counter_intro_of para name =
 let cbl84_is_loop_counter_intro q =
   List.exists (fun (_, qq) -> qq = q) !cbl84_loop_counter_intro
 
+(** Lane 69 r17 (review r15 B3): procedure-wide VARYING counter
+    census. [cbl84_census_loops] holds every (counter, introducing
+    paragraph); [cbl84_census_performs] every direct (paragraph,
+    target) PERFORM edge; [cbl84_census_body_targets] every (counter,
+    loop paragraph, direct target) performed inside that loop's body;
+    [cbl84_census_para_order] the walk (source) paragraph order for
+    THRU-range expansion. Populated by the census pass only; read by
+    the checking pass. Cleared at the start of every pre-pass. *)
+let cbl84_census_loops : (string * string) list ref = ref []
+
+let cbl84_census_performs : (string * string) list ref = ref []
+
+let cbl84_census_body_targets : (string * string * string) list ref = ref []
+
+let cbl84_census_para_order : string list ref = ref []
+
+(** Lane 69 r17 (review r15 B3): walk position. The paragraph (or
+    entry point) whose sentences the pre-pass currently walks, the
+    conditional depth inside it (IF/EVALUATE arms and loop bodies
+    count; straight-line statements do not), the VARYING loop frames
+    enclosing the current statement, and the PERFORM targets walked
+    so far in this paragraph with their site conditionality. The
+    checking pass reads these; both passes maintain them. Defined
+    ahead of [cbl84_prepass_begin], which resets them. *)
+let cbl84_walk_para : string option ref = ref None
+
+let cbl84_walk_cond : int ref = ref 0
+
+let cbl84_walk_loops : (string * string) list ref = ref []
+
+let cbl84_walk_performed : (string * bool) list ref = ref []
+
+(** Lane 69 r17 (review r15 B3): VARYING counter spellings seen so
+    far by the CBL-77 reference pre-pass, in walk order within the
+    checking pass (the census pass clears it before checking starts,
+    so the checking walk rebuilds it in walk order; the lowering
+    phase consults the rebuilt full set plus its own introduction
+    table). Cleared at the start of every pre-pass. *)
+let cbl84_prepass_varying : string list ref = ref []
+
+let cbl84_record_prepass_varying name =
+  cbl84_prepass_varying := name :: !cbl84_prepass_varying
+
+let cbl84_prepass_varying_mem name = List.mem name !cbl84_prepass_varying
+
+let cbl84_in_prepass : bool ref = ref false
+
+let cbl84_prepass_begin () =
+  cbl84_prepass_varying := [];
+  cbl84_census_loops := [];
+  cbl84_census_performs := [];
+  cbl84_census_body_targets := [];
+  cbl84_census_para_order := [];
+  cbl84_walk_para := None;
+  cbl84_walk_cond := 0;
+  cbl84_walk_loops := [];
+  cbl84_walk_performed := [];
+  cbl84_in_prepass := true
+
+let cbl84_prepass_end () = cbl84_in_prepass := false
+
+let cbl84_in_prepass_phase () = !cbl84_in_prepass
+
+(** Lane 69 r17 (review r15 B3): census gate for the CBL-77 reference
+    pre-pass. The walk runs twice: a census pass that only records
+    VARYING counter introductions (every reference check below is a
+    no-op), then the checking pass. A use in a paragraph performed
+    from a loop textually below it (or anywhere the flow carries the
+    counter) must not refuse before the lowering's own post-splice
+    scope check decides reachability against the term the lowering
+    actually produced. Set only around the census walk inside
+    [check_cbl77_program]; never during lowering. *)
+let cbl84_census_only : bool ref = ref false
+
+let cbl84_census_begin () = cbl84_census_only := true
+
+let cbl84_census_end () = cbl84_census_only := false
+
+let cbl84_in_census () = !cbl84_census_only
+
+let cbl84_census_note_para_order names =
+  if !cbl84_census_only then cbl84_census_para_order := names else ()
+
+let cbl84_census_para_order_of from_para to_para =
+  let order = !cbl84_census_para_order in
+  let rec drop_until = function
+    | [] -> []
+    | p :: rest -> if p = from_para then p :: rest else drop_until rest
+  in
+  let rec take_until acc = function
+    | [] -> List.rev acc
+    | p :: rest ->
+        if p = to_para then List.rev (p :: acc) else take_until (p :: acc) rest
+  in
+  match take_until [] (drop_until order) with
+  | [] -> [ from_para; to_para ]
+  | art -> art
+
+let cbl84_prepass_clear_names () = cbl84_prepass_varying := []
+
+let cbl84_walk_set_para name =
+  cbl84_walk_para := Some name;
+  cbl84_walk_performed := []
+
+let cbl84_walk_cond_enter () = incr cbl84_walk_cond
+
+let cbl84_walk_cond_exit () = decr cbl84_walk_cond
+
+let cbl84_walk_push_loop counter =
+  match !cbl84_walk_para with
+  | None -> ()
+  | Some para -> cbl84_walk_loops := (counter, para) :: !cbl84_walk_loops
+
+let cbl84_walk_pop_loop () =
+  match !cbl84_walk_loops with _ :: rest -> cbl84_walk_loops := rest | [] -> ()
+
+let cbl84_census_note_loop counter =
+  if !cbl84_census_only then (
+    match !cbl84_walk_para with
+    | None -> ()
+    | Some para ->
+        if not (List.mem (counter, para) !cbl84_census_loops) then
+          cbl84_census_loops := (counter, para) :: !cbl84_census_loops)
+  else ()
+
+let cbl84_census_note_perform target =
+  if !cbl84_census_only then (
+    match !cbl84_walk_para with
+    | None -> ()
+    | Some para ->
+        if not (List.mem (para, target) !cbl84_census_performs) then
+          cbl84_census_performs := (para, target) :: !cbl84_census_performs;
+        List.iter
+          (fun (lc, lp) ->
+            if not (List.mem (lc, lp, target) !cbl84_census_body_targets) then
+              cbl84_census_body_targets :=
+                (lc, lp, target) :: !cbl84_census_body_targets)
+          !cbl84_walk_loops)
+  else ()
+
+let cbl84_walk_note_performed target =
+  let cond = !cbl84_walk_cond > 0 in
+  cbl84_walk_performed := (target, cond) :: !cbl84_walk_performed
+
+(** Lane 69 r17 (review r15 B3): may the flow carry an exact-spelled
+    VARYING counter [name] to the current use? True when the use sits
+    after a straight-line PERFORM of the counter's paragraph in the
+    same paragraph (the callee ran; the counter persists past its
+    loop), or when the use's paragraph is performed from inside the
+    counter's loop body (transitively — the use executes under the
+    loop). Same-paragraph order stays with the walk-order set; this
+    covers only the cross-paragraph flow. Anything else refuses in the
+    pre-pass with today's diagnostic; the lowering and its post-splice
+    check keep deciding the exempted uses. *)
+let cbl84_census_may_carry name =
+  match !cbl84_walk_para with
+  | None -> false
+  | Some q -> (
+      let loop_paras =
+        List.filter_map
+          (fun (c, p) -> if c = name then Some p else None)
+          !cbl84_census_loops
+      in
+      match loop_paras with
+      | [] -> false
+      | _ ->
+          let straight =
+            List.filter_map
+              (fun (t, cond) -> if not cond then Some t else None)
+              !cbl84_walk_performed
+          in
+          if List.exists (fun p -> List.mem p straight) loop_paras then true
+          else
+            let rec reach seen = function
+              | [] -> seen
+              | t :: rest ->
+                  if List.mem t seen then reach seen rest
+                  else
+                    let next =
+                      List.filter_map
+                        (fun (p, u) -> if p = t then Some u else None)
+                        !cbl84_census_performs
+                    in
+                    reach (t :: seen) (rest @ next)
+            in
+            let body_roots =
+              List.filter_map
+                (fun (c, lp, t) ->
+                  if c = name && List.mem lp loop_paras then Some t else None)
+                !cbl84_census_body_targets
+            in
+            let under = reach [] body_roots in
+            List.mem q under && not (List.mem q loop_paras))
+
+let cbl84_any_counter_intro_mem name =
+  List.exists (fun ((_, n), _) -> n = name) !cbl84_loop_counter_intro
+
 (** Lane 69 r17 (review r15 B1): accumulator names per loop, for
     every loop kind. The UNTIL/VARYING builders record the body's exit
     installs at build time but cannot know the reaching pre-loop
@@ -1156,6 +1353,13 @@ let cbl84_tables_clear () =
   cbl84_times_loops := [];
   cbl84_loop_accumulators := [];
   cbl84_loop_counter_intro := [];
+  (* Lane 69 r17 (review r15 B3): the VARYING counter census set
+     survives this clear — the pre-pass (which always runs before
+     lowering in the same compilation, repopulating the set from its
+     own begin) owns it, and the lowering-time visibility check
+     consults it. Only the per-compile reset above wipes it. *)
+  cbl84_in_prepass := false;
+  cbl84_census_only := false;
   cbl84_dead_binder_installs := [];
   cbl84_dead_arm_nodes := [];
   cbl84_coverage_gaps := []

@@ -190,6 +190,55 @@ val cbl84_refresh_loop_reach : (string -> int option) -> string -> unit
 val cbl84_eager_refresh_loop :
   (string -> int option) -> Cps_ast.term -> unit
 
+val cbl84_record_prepass_varying : string -> unit
+
+val cbl84_prepass_varying_mem : string -> bool
+
+val cbl84_prepass_begin : unit -> unit
+
+val cbl84_prepass_end : unit -> unit
+
+val cbl84_in_prepass_phase : unit -> bool
+
+val cbl84_census_begin : unit -> unit
+
+val cbl84_census_end : unit -> unit
+
+val cbl84_in_census : unit -> bool
+
+val cbl84_census_note_loop : string -> unit
+
+val cbl84_census_note_perform : string -> unit
+
+val cbl84_census_note_para_order : string list -> unit
+
+val cbl84_census_para_order_of : string -> string -> string list
+(** [cbl84_census_para_order_of from_para to_para] expands a PERFORM
+    THRU range to the walked paragraphs between the endpoints
+    (inclusive) in walk order, from the census pass's paragraph order;
+    unknown endpoints expand to just the endpoints. *)
+
+val cbl84_walk_set_para : string -> unit
+
+val cbl84_walk_cond_enter : unit -> unit
+
+val cbl84_walk_cond_exit : unit -> unit
+
+val cbl84_walk_push_loop : string -> unit
+
+val cbl84_walk_pop_loop : unit -> unit
+
+val cbl84_walk_note_performed : string -> unit
+
+val cbl84_census_may_carry : string -> bool
+
+val cbl84_prepass_clear_names : unit -> unit
+(** Clear only the walk-order VARYING name set between the census and
+    checking passes (the census tables persist for the checking
+    pass). *)
+
+val cbl84_any_counter_intro_mem : string -> bool
+
 val cbl84_shared_call_installs : string -> (string * int) list option
 
 val cbl84_refresh_times_loop :

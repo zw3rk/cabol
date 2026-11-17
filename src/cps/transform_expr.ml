@@ -1066,7 +1066,10 @@ let cbl77_scoped_replace_cands decls source field =
     record holds the name more than once. E4: suggestions judged among
     ALL declarations of the name. *)
 let check_cbl77_replace_field ctx ?loc source field =
-  if ctx.cbl57_active then
+  (* Lane 69 r17 (review r15 B3): the census pass records VARYING
+     counter introductions without checking anything. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = ctx.cbl77_decls in
     let at =
       match loc with
@@ -2200,7 +2203,9 @@ let cbl77_loc_of_operand ctx ?loc op =
     the name. Falls back to the statement span for desugared or
     synthesized targets. *)
 let check_cbl84_paragraph ctx paragraphs st name =
-  if List.exists (fun (n, _) -> n = name) paragraphs then ()
+  (* Lane 69 r17 (review r15 B3): no checks on the census pass. *)
+  if Utils.cbl84_in_census () then ()
+  else if List.exists (fun (n, _) -> n = name) paragraphs then ()
   else
     match List.find_opt (fun (n, _) -> same_ident n name) paragraphs with
     | None -> ()
@@ -3362,8 +3367,48 @@ let introduction_shadows_decl ctx name =
     with a case-differing spelling is a located CBL-84 (lane 69 r2,
     user decision 2026-11-11); exact spellings keep the old paths,
     and undeclared names keep the legacy diagnostics. *)
+
+(** Lane 69 r17 (review r15 B3): whether [name] exactly spells a
+    VARYING counter introduction visible at the check. A VARYING
+    counter for an undeclared name is a NEW counter (user decision
+    2026-11-12): an exact-spelled reference resolves to the counter
+    wherever the flow carries it, never to a case-differing
+    WORKING-STORAGE declaration. The pre-pass census records every
+    counter in the procedure before any check runs, so a use sees
+    every counter regardless of paragraph order (a performed paragraph
+    textually above its loop still resolves); the source is
+    phase-appropriate (the pre-pass set while [check_cbl77_program]
+    walks, the lowering-time introduction table during lowering).
+    Reachability is never decided here: a use the flow does not carry
+    the counter to still refuses downstream (the lowering's own
+    checks, then the post-splice scope check). A use spelled exactly
+    like a visible counter is the counter's own spelling, never a
+    misspelling of a declaration. Names with no visible exact
+    introduction keep today's paths. *)
+let exact_counter_visible _ctx name =
+  if Utils.cbl84_in_prepass_phase () then
+    (* Lane 69 r17 (review r15 B3): walk-order visibility plus the
+       cross-paragraph flow (a straight-line caller after its PERFORM,
+       a paragraph performed from inside the loop). Anything else
+       refuses here with today's diagnostic. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_census_may_carry name
+  else
+    (* Lane 69 r17 (review r15 B3): the lowering-time check sees the
+       procedure-wide pre-pass census as well as the introductions
+       lowered so far — a use in a paragraph lowered before its loop
+       (a performed paragraph textually above the loop) still
+       resolves; the post-splice scope check keeps deciding
+       reachability against the lowered term. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_any_counter_intro_mem name
+
 let check_cbl77_bare ctx ?loc ?(introduction = false) name =
-  if ctx.cbl57_active then
+  (* Lane 69 r17 (review r15 B3): the census pass records VARYING
+     counter introductions without checking anything — the checking
+     pass (and, for reached uses, no refusal at all) follows. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at =
       match loc with
@@ -3376,8 +3421,21 @@ let check_cbl77_bare ctx ?loc ?(introduction = false) name =
               | Some l -> l
               | None -> dummy_loc))
     in
+    (* Lane 69 r17 (review r15 B3): a single case-differing
+       candidate with an exact visible counter introduction is the
+       counter's own spelling, never a misspelling of the
+       declaration — the flow binds the counter (user decision
+       2026-11-12), so stay silent and let the post-splice check
+       settle it. Visible means walk-order (same paragraph) or
+       carried by the flow (a straight-line caller after its PERFORM,
+       a paragraph performed from inside the loop). Genuine
+       multi-declaration ambiguity (CBL-77) and names with no
+       carried counter keep refusing here. *)
     let refuse () =
-      refuse_ambiguous_at at name (cbl77_data_named decls name)
+      match cbl77_data_named decls name with
+      | [ d ] when d.c77_spelling <> name && exact_counter_visible ctx name ->
+          ()
+      | _ -> refuse_ambiguous_at at name (cbl77_data_named decls name)
     in
     (* Lane 69 r9, rule FIX-3: introductions are never references.
        A binding site (pattern/MATCHING binder, VARYING
@@ -3782,7 +3840,9 @@ let rec check_cbl77_operand ctx ?loc op =
     counts the 88s under that exact parent spelling. The OMITTED
     presence probe names no 88 and is never refused. *)
 let check_cbl77_cond ctx ?loc cond var_name =
-  if ctx.cbl57_active then
+  (* Lane 69 r17 (review r15 B3): no checks on the census pass. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at =
       match loc with
@@ -5565,19 +5625,28 @@ let check_cbl77_program ctx prog =
        environment the lowering resolves against
        ([local_overrides]/[iteration_binders]/[pattern_binders] as the
        lowering installs them) and the seam checks the lowering
-       calls. No [cbl84_binder_locs] are installed anywhere. *)
+       calls. No [cbl84_binder_locs] are installed anywhere.
+       Lane 69 r17 (review r15 B3): the same walk doubles as the
+       VARYING counter census — counters record as their loops are
+       walked (in both passes; the census pass gates every check
+       above, so only recording fires). *)
     let rec stmts ctx ss = List.iter (stmt ctx) ss
     and stmt ctx st =
       let sloc = st.loc in
       match st.node with
       | IfStmt { condition; then_stmts; else_stmts } ->
           cond ctx condition.loc condition.node;
+          (* Lane 69 r17 (review r15 B3): conditional arms never
+             count as straight-line callers. *)
+          Utils.cbl84_walk_cond_enter ();
           stmts ctx then_stmts;
           (match else_stmts with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | EvaluateStmt { expr; when_clauses; when_other } ->
           check_cbl77_bare ctx ~loc:(id_loc sloc expr) expr;
+          Utils.cbl84_walk_cond_enter ();
           List.iter
             (fun (voc, body) ->
               voc_walk ctx voc.loc voc.node;
@@ -5585,9 +5654,11 @@ let check_cbl77_program ctx prog =
             when_clauses;
           (match when_other with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
           check_cbl77_bare ctx ~loc:(id_loc sloc scrutinee) scrutinee;
+          Utils.cbl84_walk_cond_enter ();
           List.iter
             (fun arm ->
               let ctx' =
@@ -5601,7 +5672,8 @@ let check_cbl77_program ctx prog =
             arms;
           (match when_other with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | PerformStmt p -> perform ctx st p
       | MoveStmt (src, dest) ->
           check_cbl77_operand ctx ~loc:(op_loc sloc src.node) src.node;
@@ -5755,11 +5827,29 @@ let check_cbl77_program ctx prog =
       | None -> ()
     and perform ctx st = function
       | PerformParagraph name ->
-          check_cbl84_paragraph ctx paragraphs st name
+          check_cbl84_paragraph ctx paragraphs st name;
+          (* Lane 69 r17 (review r15 B3): census edge plus the
+             walk-order performed set for the cross-paragraph
+             counter query. *)
+          Utils.cbl84_census_note_perform name;
+          Utils.cbl84_walk_note_performed name
       | PerformThru { from_para; to_para } ->
           check_cbl84_paragraph ctx paragraphs st from_para;
-          check_cbl84_paragraph ctx paragraphs st to_para
+          check_cbl84_paragraph ctx paragraphs st to_para;
+          List.iter
+            (fun t ->
+              Utils.cbl84_census_note_perform t;
+              Utils.cbl84_walk_note_performed t)
+            (Utils.cbl84_census_para_order_of from_para to_para)
       | PerformVarying { varying; from; by; until; body } ->
+          (* Lane 69 r17 (review r15 B3): the counter is visible to
+             the loop's scope and beyond (wherever the flow carries
+             it) from its introduction on — record it before the
+             loop's own checks. The census notes the introduction
+             site; the frame attributes body PERFORMs to this loop. *)
+          Utils.cbl84_record_prepass_varying varying;
+          Utils.cbl84_census_note_loop varying;
+          Utils.cbl84_walk_push_loop varying;
           (* CBL-84 (lane 69 r9, rule FIX-3, user decision
              2026-11-12): the counter introduction is not a
              reference — an undeclared counter introduces a NEW
@@ -5789,10 +5879,18 @@ let check_cbl77_program ctx prog =
             else ctx
           in
           cond ctx' until.loc until.node;
-          stmts ctx' body
+          (* Lane 69 r17 (review r15 B3): the body executes
+             conditionally at runtime — PERFORMs inside never count
+             as straight-line callers. *)
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx' body;
+          Utils.cbl84_walk_cond_exit ();
+          Utils.cbl84_walk_pop_loop ()
       | PerformUntil { until; body } ->
           cond ctx until.loc until.node;
-          stmts ctx body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformVaryingMap { key_var; value_var; map_name; body } ->
           check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
           let ctx' =
@@ -5806,19 +5904,28 @@ let check_cbl77_program ctx prog =
                 key_var :: value_var :: ctx.iteration_binders;
             }
           in
-          stmts ctx' body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx' body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformTimes { count; body } ->
           (* Lane 44 r7 (G1): the count is a read (literal or WS
              numeric item); the internal counter binds no source
              name. *)
           check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
             count.node;
-          stmts ctx body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformTestAfter inner -> (
           (* Lane 44 r7 (G1): the wrapper is transparent — the
              wrapped loop's own CBL-77 rule applies. *)
           match inner with
           | PerformVarying { varying; from; by; until; body } ->
+              (* Lane 69 r17 (review r15 B3): record the counter as
+                 above. *)
+              Utils.cbl84_record_prepass_varying varying;
+              Utils.cbl84_census_note_loop varying;
+              Utils.cbl84_walk_push_loop varying;
               (* Lane 69 r9, rule FIX-3: WITH TEST AFTER
                  introduction, as above (with the same loop-scope
                  shadow for a case-only-denoting counter). *)
@@ -5840,10 +5947,15 @@ let check_cbl77_program ctx prog =
                 else ctx
               in
               cond ctx' until.loc until.node;
-              stmts ctx' body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx' body;
+              Utils.cbl84_walk_cond_exit ();
+              Utils.cbl84_walk_pop_loop ()
           | PerformUntil { until; body } ->
               cond ctx until.loc until.node;
-              stmts ctx body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformVaryingMap { key_var; value_var; map_name; body } ->
               check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
               let ctx' =
@@ -5857,11 +5969,15 @@ let check_cbl77_program ctx prog =
                     key_var :: value_var :: ctx.iteration_binders;
                 }
               in
-              stmts ctx' body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx' body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformTimes { count; body } ->
               check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
                 count.node;
-              stmts ctx body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
     and check_ops ctx loc = function
       | [] -> ()
@@ -5978,14 +6094,40 @@ let check_cbl77_program ctx prog =
        order, with the static checks. Flow-local binder scope is not
        predicted here; the lowering's post-splice check
        ([check_cbl84_flow_scope]) decides it against the term the
-       lowering actually produced. *)
-    List.iter
-      (fun (para : paragraph node) ->
-        List.iter (stmts ctx) para.node.sentences)
-      proc.paragraphs;
-    List.iter
-      (fun ep -> List.iter (stmts ctx) ep.node.entry_sentences)
-      proc.entry_points)
+       lowering actually produced.
+       Lane 69 r17 (review r15 B3): the walk doubles as the VARYING
+       counter census — counters record as their loops are walked.
+       The census pass runs first with every reference check gated
+       off, so the checking pass sees every counter in the procedure
+       regardless of paragraph order (a use in a paragraph performed
+       from a textually later loop still resolves; reachability stays
+       with the lowering's post-splice check). *)
+    Utils.cbl84_prepass_begin ();
+    let walk_all () =
+      Utils.cbl84_census_note_para_order
+        (List.map (fun (para : paragraph node) -> para.node.name)
+           proc.paragraphs);
+      List.iter
+        (fun (para : paragraph node) ->
+          Utils.cbl84_walk_set_para para.node.name;
+          List.iter (stmts ctx) para.node.sentences)
+        proc.paragraphs;
+      List.iter
+        (fun ep ->
+          Utils.cbl84_walk_set_para ep.node.entry_name;
+          List.iter (stmts ctx) ep.node.entry_sentences)
+        proc.entry_points
+    in
+    Utils.cbl84_census_begin ();
+    walk_all ();
+    Utils.cbl84_census_end ();
+    (* Lane 69 r17 (review r15 B3): the checking walk rebuilds the
+       name set in walk order (same-paragraph visibility); the census
+       tables above persist for the cross-paragraph query. *)
+    Utils.cbl84_prepass_clear_names ();
+    walk_all ();
+    Utils.cbl84_prepass_end ()
+    )
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
     WORKING-STORAGE and LINKAGE is a located compile error on the
