@@ -597,37 +597,56 @@ diagnostics.
 - **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda):**
   the locked module form — not canonical-array — is the one forward
   surface (FAM-1; narrowing, constr-case, script-argument, vector and
-  canonical refuse with located `KARD-SURFACE-RETIRED`); payment key
-  hashes are typed `0x` + 56 hex literals, strings/symbols refused in
-  key slots (FAM-2); the supported q/K subset is published with bounds
-  and prefix `|` refused by name (LD-K1); purpose comes from the
-  purpose combinator, `purpose:` headers are refused (LD-K3).
+  canonical refuse with located `KARD-SURFACE-RETIRED` once the parity
+  gate flips — until then they keep compiling as on main);
+  payment key hashes are typed `0x` + 56 hex literals, strings/symbols
+  refused in key slots (FAM-2); the supported q/K subset is published
+  with bounds and prefix `|` refused by name (LD-K1); purpose comes from
+  the purpose combinator, `purpose:` headers are refused (LD-K3).
   Supersedes the LD-K2 canonical-array endpoint above for Karda.
-  **Lane l90 r8 twin-cost allowance rows (2026-11-17, post-merge `88c0b8de1`,
-  evidence `T/l90-karda/r8/ruling_evidence.md` + `mutant_vectors.json` +
-  `probe_isolation.json`):** per-pair overage (off − old) with the per-check
-  breakdown for the controller's r8 rulings (1)/(2). Ruling (1) o1 keep_kind
-  probe set, off-basis bytes/fee with probe-caused mutant counts (lock names
-  where old lacks AND probeless reverts): FC01-refund +101B/+5226.0, probe
-  111B/5627.1, 0 caused — NO allowance; FC02 +223B/+11591.2, probe
-  111B/5627.1, 0 caused — NO; FC04 +153B/+17583.0, probe 38B/1932.3, 0 caused
-  (no discriminators) — NO; FC05-claim +371B/+17297.6, probe 111B/5627.1, 0
-  caused — NO; FC05-port +385B/+40114.0, probe 264B/26540.6, 4 datum-node rows
-  caused — PARTIAL (264 < 385, residue uncaused); FC06-port +180B/+22584.3,
-  probe 264B/26540.6, 4 datum-node rows caused — PASS at set level (controller
-  to confirm set-level vs strict-subset reading); FC06-refund +210B/+10726.0,
-  probe 149B/7559.4, 0 caused — NO; shared_paid_to +203B/+8310.3, probe
-  111B/5627.1, 0 caused — NO; vector_paid_to +326B/+15253.1, probe
-  111B/5627.1, 0 caused — NO. Ruling (2) default purpose-narrow: old route
-  named-rejects all 90 wrong-purpose vectors (9 pairs × 5 purposes × 2 levels),
-  so purpose bytes are DUPLICATED everywhere — NO allowance for any pair
-  (FC06-port +46B, FC05-port +65B, FC01-refund +20B default stand); dispatch
-  structure never allowance. Unconditional shape-check namings (lock names,
-  old accepts/faults, probeless still names — outside (1)/(2) as written,
-  ADDENDUM 5 "datum/redeemer shape gates" question for the controller):
-  FC01-refund 27 (21 old-accept), FC02 28 (22), FC05-claim 27 (21), FC05-port
-  27 (15), FC06-port 27 (15), FC06-refund 28 (17), shared_paid_to 27 (21),
-  vector_paid_to 31 (26), FC04 0 — identical default/o1.
+  **Lane l90 r9 twin-cost allowance rows, reconciled with the r8 review
+  measurement (2026-11-17, post F1-F3, evidence
+  `T/l90-karda/r9/probe_isolation_n2.json` + `pairs_measure_f1.json`,
+  reproduced against the r8 numbers byte-for-byte, fee-for-fee, plus
+  review `T/l90-karda/review-r8/probes/ruling1_rows.json`):** per-pair
+  overage (off − old, off-basis, accepting context; cap = main's shipped
+  artifact) with the ruling (1) -O1 probe split the review measured: the
+  keep_kind probe bytes divide into a duplicated ScriptInfo-kind group
+  (~38 B — the whole FC04 probe; the old route also names those rows,
+  never allowance) and decided outref/Maybe rows (twin names where the
+  old route accepts or faults: D2 datum/outref-shape strictness,
+  allowance candidates). Only the decided group counts as allowance.
+  Per pair at -O1 (cap B/fee; off B/fee; over; probe B/fee; verdict):
+  FC01-refund 476/25009.7; 577/30235.7; +101/+5226.0; 111/5627.1 — FAIL
+  (allowance ≈73 B < +101 B; the noprobe twin passes the cap at 466 B
+  but the duplicated 38 B keeps it at 504 B > 476 B);
+  FC02 528/27651.5; 751/39242.8; +223 — FAIL;
+  FC03 797/44586.4; 784/44804.2; −13/+217.8 — PASS (bytes pass outright
+  at 784 < 797; the +217.8 fee sits inside the decided probe fee
+  ≈3650; default +826.8 fee overage is pure pass-count residue, not
+  allowance, so the default level stays OVER);
+  FC04 1127/59949.5; 1280/77532.5; +153 — FAIL (probe = 38 B duplicated
+  only, 0 decided rows, allowance 0);
+  FC05-claim 1172/62016.5; 1543/79314.1; +371 — FAIL;
+  FC05-port 1556/81651.0; 1941/100872.4; +385 — FAIL (allowance ≈226 B
+  < +385 B; residue +121 B and fee uncaused — fusing must remove it);
+  FC06-port 1137/57086.4; 1317/68418.0; +180 — PASS on bytes (1091 <
+  1137 with the duplicated group); fee MARGINAL (noprobe 55277.8 +
+  duplicated flat 1672 ≈ 56950 < 57086.4 passes by ~136, but adding the
+  duplicated group's cpu/mem ≈260 flips it to ≈57210 > 57086.4 by ~124
+  — set-level vs strict-subset reading is the controller's call);
+  FC06-refund 840/44629.9; 1050/55355.9; +210 — FAIL;
+  shared_paid_to 842/44769.1; 1045/53079.4; +203 — FAIL;
+  vector_paid_to 719/37826.3; 1045/53079.4; +326 — FAIL.
+  Ruling (2) default purpose-narrow, reviewer-confirmed: the old route
+  named-rejects all 90 wrong-purpose vectors (9 pairs × 5 purposes × 2
+  levels), so purpose bytes are DUPLICATED everywhere — NO allowance
+  for any pair (FC06-port +46 B, FC05-port +65 B, FC01-refund +20 B
+  default stand); dispatch structure never allowance. N3 locked rewrites
+  of main originals, parity rows in `T/l90-karda/r9/parity_n3.md`:
+  `shared_valid_from.karda` and `vault_s3_cancel.karda` each reject the
+  same 21 malformed spent-TxOutRef / Maybe rows the main artifact
+  accepts (ruling-18 Spending-narrow strictness, decided).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

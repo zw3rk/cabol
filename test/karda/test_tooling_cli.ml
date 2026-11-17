@@ -985,16 +985,15 @@ let test_fc00_always_accept_cli _ctx =
         let status, _stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
         assert_exit "fc00 compile exit 0" 0 (status, "", stderr);
         assert_bool "fc00 wrote the .uplc artifact" (Sys.file_exists output);
-        (* FAM-1 r4 (0aaab56cc) narrowed the enrolled FC00 by design
-           (flat 221 -> 1076 bytes: verdict parity requires the checks), so
-           the lane's older route emits 33,888 bytes of pretty UPLC here,
-           not main's < 24k. The bound stays tight on the lane value. *)
-        assert_bool "fc00 artifact is the narrowed accept-all (< 36k)"
+        (* FAM-1: the enrolled FC00 is the locked twin (flat 460 bytes),
+           whose pretty UPLC is back under main's < 24k sanity bound
+           (13,110 bytes at r9: the r4 33,888-byte narrowing is gone). *)
+        assert_bool "fc00 artifact is the locked accept-all (< 24k)"
           (Sys.file_exists output
            && (let channel = open_in_bin output in
                Fun.protect
                  ~finally:(fun () -> close_in_noerr channel)
-                 (fun () -> in_channel_length channel) < 36_000)));
+                 (fun () -> in_channel_length channel) < 24_000)));
     let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
     let stray_path = write_source stray "-fc00-stray" in
     let stray_output = stray_path ^ ".uplc" in

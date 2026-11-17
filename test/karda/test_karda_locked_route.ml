@@ -2579,6 +2579,81 @@ let test_eval_upper_fence_datum_off _ =
         (upper_fence_datum_ctx ~signatories:[ fb pkh_b ] (Finite 4000)))
     sets
 
+(* Program-scope TxInfo field floats (lane 90 r9 N1): a repeatedly read
+   field is projected once at program scope, right after the TxInfo
+   arity check that validated the shape. With ledger-context OFF the
+   arity check is skipped but the float still binds, so a
+   malformed-arity TxInfo faults at the float — even on a dispatch arm
+   the taken path never reads — where the inline walk would have
+   accepted (the taken arm reads nothing). Both configurations reject
+   fail-closed (ON names the arity gate, OFF faults at the float);
+   the stricter-OFF direction on malformed inputs in the opt-out class
+   is pinned here. *)
+let float_arms_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  A: Constr 0 [];";
+      "  B: Constr 1 [];";
+      "  Cc: Constr 2 [];";
+      ("  s: Spending $ ctx`scriptInfo;");
+      "  on[ctx`redeemer;";
+      ("     A: [require[\"a\"; 0x" ^ pkh_a ^ " in ctx`tx`signatories];];");
+      ("     B: [require[\"b\"; 0x" ^ pkh_b ^ " in ctx`tx`signatories];];");
+      "     Cc: [require[\"c\"; 1b];];";
+      "     other: reject \"unknown\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** An 8-field (malformed-arity) TxInfo: fields 0-7 of the teaching
+    shape, so the signatories projection (field 8) has nothing to
+    open. *)
+let txinfo_8field ~valid_range () =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ dlist [ txin pkh_b (value_map 10) ];
+      empty_list;
+      dlist [ txout pkh_b (value_map 5) ];
+      i 0;
+      empty_map;
+      empty_list;
+      empty_map;
+      valid_range ]
+
+let float_arms_ctx () =
+  let txinfo_data =
+    txinfo_8field
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ b "in_tx"; i 0 ]; nothing ]
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; constr 2 []; script_info ]
+
+let test_eval_float_arms_malformed_off _ =
+  let label = "eval-float-arms" in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 float_arms_source));
+      ("-O1", compile_o1 ~label float_arms_source);
+      ("-off", compile_ledger_off ~label float_arms_source);
+      ("-off-O1", compile_ledger_off_o1 ~label float_arms_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_reject ~label:(label ^ tag ^ "-malformed-arity") arts
+        (float_arms_ctx ()))
+    sets
+
 let test_eval_spending_narrow_payload_verdicts _ =
   let label = "eval-spending-payload" in
   let arts =
@@ -2974,6 +3049,7 @@ let () =
              "field-verdicts" >:: test_eval_field_verdicts;
              "field-list-verdicts" >:: test_eval_field_list_verdicts;
              "upper-fence-datum-off" >:: test_eval_upper_fence_datum_off;
+             "float-arms-malformed-off" >:: test_eval_float_arms_malformed_off;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
