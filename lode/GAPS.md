@@ -714,6 +714,14 @@ diagnostics.
   -19 B), FC06-port o1 refund +889.1 (+1.51%, -19 B), FC06-refund o1
   +362.4 (+0.81%, +11 B). Remaining size work: FC02-default, FC05-claim
   both, FC05-port all 4, FC06-port/refund default, vector o1.
+  **Lane l90 r10b ITEM 2 close-out (2026-11-17, same evidence dir):**
+  d2-gated exact small-count fuse (`n = count l`, 2<=n<=8, user
+  requires only — adapter checks and dispatch arities keep the walk so
+  the FC00 Aiken parity pin holds). 15/15 contracts PASS; every default
+  row passes STRICT (FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%).
+  Tolerance-only rows now just the 4 o1 rows (allowance-assisted):
+  FC05-port o1 +0.45%/+2.72%, FC06-port o1 +1.70%/+1.51%. No remaining
+  size work; the FAM-1 final optimisation run DEBT row closes.
   N1 (controller ruling, ledger-unreachable shape, PRE == HEAD): the
   FC04 twin ACCEPTS a mint Value whose own policy appears twice with an
   EMPTY second token map (`{POL: {nft: 1}, POL: {}}`), which main's
