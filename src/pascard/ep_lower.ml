@@ -100,6 +100,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        holders. *)
     let rec scan_operand datum = function
       | Chk.O_datum { index; _ } -> index :: datum
+      | Chk.O_arith { lhs; rhs; _ } ->
+          (* Twin 15 (lane 88 r10): arithmetic leaves join the holder
+             scan exactly like any other datum operand. *)
+          scan_operand (scan_operand datum lhs) rhs
       | Chk.O_param _ | Chk.O_const_bytes _ | Chk.O_const_int _ | Chk.O_lit _
       | Chk.O_redeemer | Chk.O_redeemer_field _ | Chk.O_redeemer_tag
       | Chk.O_bytes_lit _
@@ -108,6 +112,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context per use (like the value walk projects outputs
              itself); no holder operands. *)
           datum
+    and scan_quantity_bound datum = function
+      | Chk.Quantity_lit _ -> datum
+      | Chk.Quantity_arith operand -> scan_operand datum operand
     and scan_bool (ti, datum) = function
       | Chk.E_signed_by { signer; sigs_field; _ } ->
           (sigs_field :: ti, scan_operand datum signer)
@@ -122,31 +129,51 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context like the value walk projects outputs: no holder
              operands. *)
           (ti, datum)
-      | Chk.E_mints_asset_at_least { symbol; token; _ } ->
+      | Chk.E_mints_asset_at_least { symbol; token; bound; _ } ->
           (* The asset-mint walk projects the mint Value itself from
              the context; only datum-backed symbol/token operands join
-             the holder scan (the bound is a compile-time const). *)
-          (ti, scan_operand (scan_operand datum symbol) token)
-      | Chk.E_mints_asset_exactly { symbol; token; _ } ->
-          (* The exact read shares the at-least walk and scans; the
-             quantity is a compile-time const of any sign. *)
-          (ti, scan_operand (scan_operand datum symbol) token)
-      | Chk.E_spends_asset_at_least { symbol; token; _ } ->
+             the holder scan (a literal bound joins nothing; a dynamic
+             arithmetic bound scans its leaves). *)
+          ( ti,
+            scan_quantity_bound
+              (scan_operand (scan_operand datum symbol) token)
+              bound )
+      | Chk.E_mints_asset_exactly { symbol; token; quantity; _ } ->
+          (* The exact read shares the at-least walk and scans; a
+             literal quantity joins nothing, a dynamic one scans. *)
+          ( ti,
+            scan_quantity_bound
+              (scan_operand (scan_operand datum symbol) token)
+              quantity )
+      | Chk.E_spends_asset_at_least { symbol; token; bound; _ } ->
           (* The input-side walk projects the inputs list itself from
              the context; only datum-backed symbol/token operands join
-             the holder scan (the bound is a compile-time const). *)
-          (ti, scan_operand (scan_operand datum symbol) token)
-      | Chk.E_output_pays_asset { party; symbol; token; _ } ->
+             the holder scan (a literal bound joins nothing). *)
+          ( ti,
+            scan_quantity_bound
+              (scan_operand (scan_operand datum symbol) token)
+              bound )
+      | Chk.E_output_pays_asset { party; symbol; token; bound; _ } ->
           (* The per-output existence walk projects the outputs list
              itself from the context; datum-backed party/symbol/token
-             operands join the holder scan (the bound is a
-             compile-time const). *)
-          (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
-      | Chk.E_asset_paid { party; symbol; token; _ } ->
+             operands join the holder scan (a literal bound joins
+             nothing). *)
+          ( ti,
+            scan_quantity_bound
+              (scan_operand
+                 (scan_operand (scan_operand datum party) symbol)
+                 token)
+              bound )
+      | Chk.E_asset_paid { party; symbol; token; bound; _ } ->
           (* The every-output sum walk projects the outputs list itself
              from the context; datum-backed party/symbol/token operands
-             join the holder scan (the bound is a compile-time const). *)
-          (ti, scan_operand (scan_operand (scan_operand datum party) symbol) token)
+             join the holder scan (a literal bound joins nothing). *)
+          ( ti,
+            scan_quantity_bound
+              (scan_operand
+                 (scan_operand (scan_operand datum party) symbol)
+                 token)
+              bound )
       | Chk.E_own_hash { expected; _ } ->
           (* The own-credential walk resolves the ScriptInfo reference
              against the inputs list itself from the context; only a
@@ -173,12 +200,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             | Chk.Fence_datum operand -> scan_operand datum operand
           in
           (ti, datum)
-      | Chk.E_output_pays_lovelace { party; _ } ->
+      | Chk.E_output_pays_lovelace { party; bound; _ } ->
           (* The lovelace existence walk projects the outputs list
              itself from the context; only a datum-backed paid party
-             joins the holder scan (the minimum is a compile-time
-             literal or const). *)
-          (ti, scan_operand datum party)
+             joins the holder scan (a literal minimum joins nothing; a
+             dynamic arithmetic minimum scans its leaves). *)
+          (ti, scan_quantity_bound (scan_operand datum party) bound)
       | Chk.E_cert_kind_is _ | Chk.E_voter_kind_is _
       | Chk.E_proposal_action_is _ ->
           (* The kind-match walks project only the ScriptInfo subject
@@ -412,6 +439,52 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.O_const_bytes _ | Chk.O_param _ | Chk.O_redeemer
       | Chk.O_bytes_lit _ ->
           failwith "ep_lower: bytes operand where an integer is required"
+      | Chk.O_arith { op; lhs; rhs } ->
+          (* Twin 15 (lane 88 r10): call-form integer arithmetic
+             (Mul/Div/Mod, the locked idiom for the older infix
+             operators): multiplyInteger is total; quotientInteger /
+             remainderInteger fault on a zero divisor, so Div/Mod guard
+             it with a located reject (the older runtime div-by-zero
+             law — the message mirrors the older text, with the locked
+             span carried structurally by [rej]). *)
+          with_int_operand ~operand:lhs ~at ~reject_malformed (fun lv ->
+              with_int_operand ~operand:rhs ~at ~reject_malformed (fun rv ->
+                  let prim, zero_guard =
+                    match op with
+                    | Chk.AMul -> (C.PMul, false)
+                    | Chk.ADiv -> (C.PDiv, true)
+                    | Chk.AMod -> (C.PRemainder, true)
+                  in
+                  let w = D.fresh b "arith" in
+                  let kw = D.fresh b "arithk" in
+                  let compute =
+                    C.TLetCont
+                      ( kw,
+                        [ w ],
+                        k w,
+                        C.TPrimApp
+                          (prim, [ D.v b lv; D.v b rv ], kw) )
+                  in
+                  if not zero_guard then compute
+                  else
+                    let what =
+                      match op with
+                      | Chk.ADiv -> "division"
+                      | _ -> "modulo"
+                    in
+                    let is_zero = D.fresh b "mzv" in
+                    let zero_k = D.fresh b "mzk" in
+                    C.TLetCont
+                      ( zero_k,
+                        [ is_zero ],
+                        C.TIf
+                          ( D.v b is_zero,
+                            rej at
+                              (Printf.sprintf "pascard-arith: %s by zero"
+                                 what),
+                            compute ),
+                        C.TPrimApp
+                          (C.PEq, [ D.v b rv; D.z b Z.zero ], zero_k) )))
     and with_bytes_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
       let _ = at in
@@ -538,7 +611,25 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        walk reads the mint Value itself, so no purpose declaration is
        needed beyond the envelope's (a Minting program narrows
        MintingScript before any leg runs). *)
+    (* Twin 15 (lane 88 r10): resolve a value-leg quantity bound to
+       an int term: literals keep the twin-4..8/12 direct path byte for
+       byte; dynamic Mul/Div/Mod trees decode through the int-operand
+       walk (with its Div/Mod zero guard). The at-least bodies'
+       guard_non_negative calls then activate on dynamic bounds
+       exactly as designed (no-ops on literals); the exactly leg
+       carries no guard (a burn is legitimate). *)
+    and with_quantity_bound ~bound ~at
+        (k : Value_predicates.int_term -> C.term) : C.term =
+      match bound with
+      | Chk.Quantity_lit n -> k (Value_predicates.I_lit n)
+      | Chk.Quantity_arith operand ->
+          with_int_operand ~operand ~at
+            ~reject_malformed:
+              (rej at
+                 "pascard locked: malformed quantity operand (want integer)")
+            (fun v -> k (Value_predicates.I_var v))
     and with_mints_asset ~symbol ~token ~bound ~at ~ok ~fail ~top : C.term =
+      with_quantity_bound ~bound ~at (fun bound_term ->
       bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
         ~reject_malformed:
           (rej at
@@ -570,18 +661,20 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                            (Value_predicates.B_var tvar))
                       ~reject:malformed (fun q ->
                       Value_predicates.guard_non_negative b
-                        ~bound:(Value_predicates.I_lit bound)
+                        ~bound:(bound_term)
                         ~reject:malformed (fun () ->
                         Value_predicates.at_least b
-                          ~bound:(Value_predicates.I_lit bound)
+                          ~bound:(bound_term)
                           ~have:q (fun okb ->
                           C.TIf (D.v b okb, ok, leg_false))))))))
     (* Lane 88 r10 (twin 5): the exact-quantity mint read shares the
        at-least symbol/token binding and mint-Value walk; only the
        comparison differs (equality, no non-negative guard — a burn
        is a legitimate negative, like the older R4MV read). *)
+      )
     and with_mints_exact ~symbol ~token ~quantity ~at ~ok ~fail ~top : C.term
         =
+      with_quantity_bound ~bound:quantity ~at (fun quantity_term ->
       bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
         ~reject_malformed:
           (rej at
@@ -613,7 +706,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                            (Value_predicates.B_var tvar))
                       ~reject:malformed (fun q ->
                       Value_predicates.int_equal b
-                        ~quantity:(Value_predicates.I_lit quantity)
+                        ~quantity:(quantity_term)
                         ~have:q (fun okb ->
                         C.TIf (D.v b okb, ok, leg_false)))))))
     (* Lane 88 r10 (twin 6): the input-side asset leg runs the older
@@ -621,7 +714,9 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        the asset quantity, compare against the bound). A below-bound
        spent sum runs [fail] (the B1 continuation); malformed input
        shapes stay located rejects. *)
+      )
     and with_spends_asset ~symbol ~token ~bound ~at ~ok ~fail ~top : C.term =
+      with_quantity_bound ~bound ~at (fun bound_term ->
       bind_asset_bytes ~operand:symbol ~label:"currency symbol" ~at
         ~reject_malformed:
           (rej at
@@ -635,7 +730,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 ~asset:
                   ( Value_predicates.B_var svar,
                     Value_predicates.B_var tvar )
-                ~bound_term:(Value_predicates.I_lit bound)
+                ~bound_term:(bound_term)
                 ~reject_message:
                   "pascard locked: malformed inputs (want an inputs list \
                    with TxOut Values)"
@@ -649,8 +744,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        party carries at least the bound of the asset). A walk with no
        matching output runs [fail] (the B1 continuation); malformed
        output shapes stay located rejects. *)
+      )
     and with_output_pays_asset ~party ~symbol ~token ~bound ~at ~ok ~fail
         ~top : C.term =
+      with_quantity_bound ~bound ~at (fun bound_term ->
       with_bytes_operand ~operand:party ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed output party (want bytes)")
@@ -669,7 +766,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     ~asset:
                       ( Value_predicates.B_var svar,
                         Value_predicates.B_var tvar )
-                    ~quantity_term:(Value_predicates.I_lit bound)
+                    ~quantity_term:(bound_term)
                     ~party_term:(Value_predicates.B_var pvar)
                     ~reject_message:
                       "pascard locked: malformed outputs (want an outputs \
@@ -686,8 +783,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        contributes its asset quantity, compare against the bound). A
        below-bound paid sum runs [fail] (the B1 continuation);
        malformed output shapes stay located rejects. *)
+      )
     and with_asset_paid_to_at_least ~party ~symbol ~token ~bound ~at ~ok
         ~fail ~top : C.term =
+      with_quantity_bound ~bound ~at (fun bound_term ->
       with_bytes_operand ~operand:party ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed output party (want bytes)")
@@ -706,7 +805,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                     ~asset:
                       ( Value_predicates.B_var svar,
                         Value_predicates.B_var tvar )
-                    ~bound_term:(Value_predicates.I_lit bound)
+                    ~bound_term:(bound_term)
                     ~party_term:(Value_predicates.B_var pvar)
                     ~reject_message:
                       "pascard locked: malformed outputs (want an outputs \
@@ -724,6 +823,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        bytewise against the expected credential. A mismatch runs [fail]
        (the B1 continuation); malformed shapes (unresolved reference,
        PubKey credential, duplicate reference) stay located rejects. *)
+      )
     and with_own_hash_is ~expected ~at ~ok ~fail ~top : C.term =
       with_bytes_operand ~operand:expected ~at
         ~reject_malformed:
@@ -856,13 +956,14 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        (the B1 continuation); malformed shapes stay located rejects. *)
     and with_output_pays_lovelace ~party ~bound ~at ~ok ~fail ~top : C.term
         =
+      with_quantity_bound ~bound ~at (fun bound_term ->
       with_bytes_operand ~operand:party ~at
         ~reject_malformed:
           (rej at "pascard locked: malformed output party (want bytes)")
         (fun pvar ->
           Value_predicates.output_existence_leg_term b ~context_var:c.ctx_var
             ~asset:(Value_predicates.B_lit "", Value_predicates.B_lit "")
-            ~quantity_term:(Value_predicates.I_lit bound)
+            ~quantity_term:(bound_term)
             ~party_term:(Value_predicates.B_var pvar)
             ~reject_message:
               "pascard locked: malformed outputs (want an outputs list \
@@ -879,6 +980,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
        non-matching key, below-minimum deposit) runs [fail] (the B1
        continuation); malformed shapes — a foreign-purpose ScriptInfo,
        a bad subject shape — stay located rejects. *)
+      )
     and with_cert_kind_is ~kind ~at ~ok ~fail ~top : C.term =
       Gov_boundary.cert_of b ~context_var:c.ctx_var
         ~reject:

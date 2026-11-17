@@ -62,7 +62,16 @@ type operand =
   | O_redeemer
   | O_redeemer_field of { index : int; spec : fspec }
   | O_redeemer_tag
+  | O_arith of { op : arith_op; lhs : operand; rhs : operand }
   | O_bytes_lit of string
+
+and arith_op = AMul | ADiv | AMod
+
+(* Lane 88 r10 (twin 15): a value-leg quantity bound is a finite
+   non-negative integer literal or a dynamic integer-arithmetic tree
+   (the older value route lowers [P.Int_arith] in exactly these
+   slots). Literal-only trees fold at check time (below), so they
+   take the byte-identical literal path everywhere. *)
 
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
 
@@ -73,6 +82,13 @@ type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
 type fence_bound =
   | Fence_lit of Z.t
   | Fence_datum of operand
+
+(* Lane 88 r10 (twin 15): a value-leg quantity bound is a finite
+   non-negative integer literal (folded or written) or a dynamic
+   arithmetic tree over integer operands. *)
+type quantity_bound =
+  | Quantity_lit of Z.t
+  | Quantity_arith of operand
 
 type bool_expr =
   | E_signed_by of {
@@ -112,7 +128,7 @@ type bool_expr =
   | E_mints_asset_at_least of {
       symbol : operand;
       token : operand;
-      bound : Z.t;
+      bound : quantity_bound;
       mint_field : int;
       mint_field_name : string;
       at : span;
@@ -120,7 +136,7 @@ type bool_expr =
   | E_mints_asset_exactly of {
       symbol : operand;
       token : operand;
-      quantity : Z.t;
+      quantity : quantity_bound;
       mint_field : int;
       mint_field_name : string;
       at : span;
@@ -128,7 +144,7 @@ type bool_expr =
   | E_spends_asset_at_least of {
       symbol : operand;
       token : operand;
-      bound : Z.t;
+      bound : quantity_bound;
       inputs_field : int;
       inputs_field_name : string;
       at : span;
@@ -137,7 +153,7 @@ type bool_expr =
       party : operand;
       symbol : operand;
       token : operand;
-      bound : Z.t;
+      bound : quantity_bound;
       outputs_field : int;
       outputs_field_name : string;
       at : span;
@@ -146,7 +162,7 @@ type bool_expr =
       party : operand;
       symbol : operand;
       token : operand;
-      bound : Z.t;
+      bound : quantity_bound;
       outputs_field : int;
       outputs_field_name : string;
       at : span;
@@ -184,7 +200,7 @@ type bool_expr =
     }
   | E_output_pays_lovelace of {
       party : operand;
-      bound : Z.t;
+      bound : quantity_bound;
       outputs_field : int;
       outputs_field_name : string;
       at : span;
@@ -549,6 +565,7 @@ let operand_is_bytes = function
       true
   | O_datum _ | O_output_datum _ | O_output_datum_tag _ | O_redeemer_field _
   | O_redeemer_tag
+  | O_arith _
   | O_const_int _ | O_lit _ | O_param _ ->
       false
 
@@ -559,6 +576,7 @@ let operand_is_int = function
   | O_output_datum { spec = F_sub _; _ }
   | O_output_datum_tag _
   | O_redeemer_tag
+  | O_arith _
   | O_redeemer_field { spec = F_int; _ }
   | O_const_int _
   | O_lit _
@@ -581,6 +599,7 @@ let check_value_operand scope (e : expr) : (operand, error) result =
   | Str { value; at = _ } -> Ok (O_bytes_lit value)
   | Call _ ->
       err "PASC-EP-E008" (expr_at e) "expected a value operand here"
+
 
 let is_txinfo_root scope (root : ident) selectors ~want at :
     (unit, error) result =
@@ -615,6 +634,7 @@ let operand_why = function
       Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
   | O_redeemer -> " (the redeemer reads as bytes here)"
   | O_redeemer_tag -> " (the redeemer Constr tag reads as an integer here)"
+  | O_arith _ -> " (an integer Mul/Div/Mod tree)"
   | O_redeemer_field { index; _ } ->
       Printf.sprintf " (redeemer field %d reads here)" index
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
@@ -625,6 +645,101 @@ let operand_why = function
       Printf.sprintf " (output %d's inline datum tag reads as an integer here)"
         output
   | _ -> ""
+
+(* Lane 88 r10 (twin 15): call-form integer arithmetic (Mul/Div/Mod —
+   the locked idiom for the older route's infix operators; the twin
+   spelling decision is recorded in the r10 report). Only the
+   value-builder legs' bound checkers route through here (mirroring
+   the older admission set, which refuses arithmetic on every other
+   leg with E022/E027); every other integer slot keeps refusing
+   Calls. Literal-only trees fold with exact Z arithmetic (the older
+   static-fold law); a literal zero divisor refuses at check time
+   (the older E026 law). Dynamic trees carry [O_arith] to the
+   lowering, where Div/Mod guard a computed zero with a located
+   runtime reject (the older runtime div-by-zero law). *)
+let int_literal_value = function
+  | O_lit n | O_const_int n -> Some n
+  | _ -> None
+
+let rec eval_int_expr scope name (e : expr) : (operand, error) result =
+  match e with
+  | Call { name = opname; args; at } -> (
+      match canon opname.text with
+      | ("mul" | "div" | "mod") as op -> (
+          match args with
+          | [ l; r ] -> (
+              match eval_int_expr scope name l with
+              | Error _ as e -> e
+              | Ok lhs -> (
+                  match eval_int_expr scope name r with
+                  | Error _ as e -> e
+                  | Ok rhs ->
+                      let op =
+                        match op with
+                        | "mul" -> AMul
+                        | "div" -> ADiv
+                        | _ -> AMod
+                      in
+                      (match int_literal_value lhs, int_literal_value rhs with
+                      | Some a, Some b -> (
+                          match op with
+                          | AMul -> Ok (O_lit (Z.mul a b))
+                          | ADiv ->
+                              if Z.equal b Z.zero then
+                                err "PASC-EP-E008" at
+                                  (Printf.sprintf
+                                     "'%s' needs a non-zero divisor \
+                                      (division by zero)%s"
+                                     name (operand_why rhs))
+                              else Ok (O_lit (Z.div a b))
+                          | AMod ->
+                              if Z.equal b Z.zero then
+                                err "PASC-EP-E008" at
+                                  (Printf.sprintf
+                                     "'%s' needs a non-zero divisor \
+                                      (modulo by zero)%s"
+                                     name (operand_why rhs))
+                              else Ok (O_lit (Z.rem a b)))
+                      | _ ->
+                          if not (operand_is_int lhs) then
+                            err "PASC-EP-E008" (expr_at l)
+                              (Printf.sprintf
+                                 "'%s' needs integer operands (Mul/Div/Mod \
+                                  over key or datum bytes has no value)%s"
+                                 name (operand_why lhs))
+                          else if not (operand_is_int rhs) then
+                            err "PASC-EP-E008" (expr_at r)
+                              (Printf.sprintf
+                                 "'%s' needs integer operands (Mul/Div/Mod \
+                                  over key or datum bytes has no value)%s"
+                                 name (operand_why rhs))
+                          else
+                            (* Twin 15b (lane 88 r10): a literal zero
+                               divisor refuses even under a dynamic
+                               dividend (the older E026 law: a program
+                               that can only fail is refused here,
+                               located, instead of compiling). *)
+                            (match op with
+                            | ADiv | AMod -> (
+                                match int_literal_value rhs with
+                                | Some b when Z.equal b Z.zero ->
+                                    err "PASC-EP-E008" at
+                                      (Printf.sprintf
+                                         "'%s' needs a non-zero divisor \
+                                          (%s)%s"
+                                         name
+                                         (match op with
+                                         | ADiv -> "division by zero"
+                                         | _ -> "modulo by zero")
+                                         (operand_why rhs))
+                                | _ -> Ok (O_arith { op; lhs; rhs }))
+                            | AMul -> Ok (O_arith { op; lhs; rhs })))))
+
+          | _ ->
+              err "PASC-EP-E008" at
+                (Printf.sprintf "'%s' takes 2 operands" opname.text))
+      | _ -> check_value_operand scope e)
+  | _ -> check_value_operand scope e
 
 (* Capability 5: the older route's sha256 digest rule (the general
    teaching lowerer): 64 hexadecimal characters decode to the 32-byte
@@ -812,7 +927,7 @@ let check_asset_operand scope name ~label a =
    integer literal or const (the older route's finite non-negative
    bound law; datum/arithmetic bounds stay a twin gap). *)
 let check_asset_bound scope name a symbol token =
-  match check_value_operand scope a with
+  match eval_int_expr scope name a with
   | Error _ as e -> e
   | Ok operand -> (
       match operand with
@@ -822,7 +937,8 @@ let check_asset_bound scope name a symbol token =
               (Printf.sprintf
                  "'%s' needs a finite non-negative integer mint bound%s" name
                  (operand_why operand))
-          else Ok (symbol, token, n)
+          else Ok (symbol, token, Quantity_lit n)
+      | O_arith _ as arith -> Ok (symbol, token, Quantity_arith arith)
       | _ ->
           err "PASC-EP-E008" (expr_at a)
             (Printf.sprintf
@@ -893,7 +1009,7 @@ let check_withdraw_bound scope name a =
 (* Lane 88 r10 (twin 12): the lovelace minimum is a finite
    non-negative integer literal or const (the mint-twin bound law). *)
 let check_lovelace_bound scope name a =
-  match check_value_operand scope a with
+  match eval_int_expr scope name a with
   | Error _ as e -> e
   | Ok operand -> (
       match operand with
@@ -904,7 +1020,8 @@ let check_lovelace_bound scope name a =
                  "'%s' needs a finite non-negative integer lovelace \
                   minimum%s"
                  name (operand_why operand))
-          else Ok n
+          else Ok (Quantity_lit n)
+      | O_arith _ as arith -> Ok (Quantity_arith arith)
       | _ ->
           err "PASC-EP-E008" (expr_at a)
             (Printf.sprintf
@@ -1014,8 +1131,11 @@ let check_fence_bound scope name a =
 (* Lane 88 r10 (twin 5): the mint quantity is a finite integer
    literal or const of ANY sign (a negative quantity is a burn, like
    the older R4MV exact read — no non-negative law). *)
+(* Twin 15b (lane 88 r10): the exact-mint quantity admits the same
+   call-form arithmetic as every other value-leg bound (a negative
+   quantity is a burn, like the older R4MV read). *)
 let check_mints_asset_quantity scope name a symbol token =
-  match check_value_operand scope a with
+  match eval_int_expr scope name a with
   | Error _ as e -> e
   | Ok operand -> (
       match operand with
@@ -1025,7 +1145,8 @@ let check_mints_asset_quantity scope name a symbol token =
               (Printf.sprintf
                  "'%s' needs a finite integer mint quantity%s" name
                  (operand_why operand))
-          else Ok (symbol, token, n)
+          else Ok (symbol, token, Quantity_lit n)
+      | O_arith _ as arith -> Ok (symbol, token, Quantity_arith arith)
       | _ ->
           err "PASC-EP-E008" (expr_at a)
             (Printf.sprintf
