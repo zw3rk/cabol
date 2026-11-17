@@ -924,6 +924,326 @@ end.
     (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()))
 
 (* ------------------------------------------------------------------ *)
+(* 10t. Twin 10 (lane 88 r10): locked WithdrawsFrom/WithdrawsAtLeast   *)
+(* forward spellings (presence + quantity walks over TxInfo.wdrl)      *)
+(* ------------------------------------------------------------------ *)
+
+module Twin10_CPt = Cabol_common.Check_policy
+module Twin10_Env = Cabol_pascard.Flagship_envelope
+
+let twin10_old_at_least_const =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.WithdrawsAtLeast(target, 1000);
+  accept
+end.
+|}
+    target_hex
+
+let twin10_new_from =
+  Printf.sprintf
+    {|program WdrlTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  cred: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsFrom(ctx.TxInfo, cred));
+  accept
+end.|}
+    target_hex
+
+let twin10_new_at_least =
+  Printf.sprintf
+    {|program WdrlMinTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  cred: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsAtLeast(ctx.TxInfo, cred, 1000));
+  accept
+end.|}
+    target_hex
+
+let twin10_off_policy () =
+  match Twin10_CPt.add_unchecked Twin10_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin10_CPt.merge ~cli ~source:[]
+
+let twin10_compile_old ~opt src =
+  match opt with
+  | None -> CV2.compile_source ~filename src
+  | Some level -> CV2.compile_source_with ~requested_optimization:level ~filename src
+
+let twin10_compile_new ~opt ~ledger src =
+  let check_policy = if ledger then Twin10_CPt.all_on else twin10_off_policy () in
+  match opt with
+  | None -> Pascard.compile_source ~check_policy src
+  | Some level ->
+      Pascard.compile_source_with ~requested_optimization:level ~check_policy
+        src
+
+let twin10_arts ~label ~opt ~ledger compile src =
+  let outcome = compile ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let rec twin10_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin10_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map twin10_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin10_render_data k)
+                  (twin10_render_data v))
+              pairs))
+
+let test_withdraws_twin _ =
+  let run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+    let old_arts =
+      twin10_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin10_compile_old ~opt src)
+        old_src
+    in
+    let off_arts =
+      twin10_arts ~label:"off" ~opt ~ledger:false twin10_compile_new new_src
+    in
+    let on_arts =
+      twin10_arts ~label:"on" ~opt ~ledger:true twin10_compile_new new_src
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    let cost_of ~what arts =
+      match
+        Twin10_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin10_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin10_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin10_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    Printf.printf "twin10-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+      (String.length old_arts.Arts.uplc_text)
+      (String.length off_arts.Arts.uplc_text)
+      (String.length on_arts.Arts.uplc_text);
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin10-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin10 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin10 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  (* Presence rows mirror the older const form: the whole-credential
+     match is variant-sensitive, duplicates and malformed keys reject. *)
+  run_pair ~label:"from-default" ~opt:None ~old_src:withdraws_from_const
+    ~new_src:twin10_new_from
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "present-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "absent-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 1000 ]
+            () );
+        ("empty-reject", `Reject, rewarding_ctx ~cred:(pubkey_cred target_bytes) ());
+        ( "script-variant-accept",
+          `Accept,
+          rewarding_ctx ~cred:(script_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+            () );
+        ( "other-variant-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+            () );
+        ( "duplicate-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:
+              [
+                wdrl_entry (pubkey_cred target_bytes) 1000;
+                wdrl_entry (pubkey_cred target_bytes) 2000;
+              ]
+            () );
+      ];
+  (* Quantity rows mirror the older minimum form: exact and above
+     accept, below and missing reject (missing is quantity 0). *)
+  run_pair ~label:"at-least-default" ~opt:None ~old_src:twin10_old_at_least_const
+    ~new_src:twin10_new_at_least
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "exact-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "above-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 2000 ]
+            () );
+        ( "below-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
+            () );
+        ( "missing-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 5000 ]
+            () );
+        ( "other-variant-fails-bound",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 5000 ]
+            () );
+      ];
+  (* -O1 verdict agreement + caps on both legs. *)
+  run_pair ~label:"from-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:withdraws_from_const ~new_src:twin10_new_from
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "present-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "absent-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 1000 ]
+            () );
+      ];
+  run_pair ~label:"at-least-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:twin10_old_at_least_const ~new_src:twin10_new_at_least
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "exact-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "below-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
+            () );
+      ]
+
+(* FAM-2 strictness (not a verdict flip) + rewarding-route operand law:
+   the older route admits a quoted 56-hex credential while the locked
+   twin refuses quoted strings in key slots (PASC-P5-E005), and the
+   older route refuses datum credentials at check time, which the twin
+   mirrors with PASC-EP-E008 (no datum on the rewarding route). *)
+let test_withdraws_twin_operand_law _ =
+  let quoted_src =
+    {|program WdrlQuoted;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsFrom(ctx.TxInfo, "11111111111111111111111111111111111111111111111111111111"));
+  accept
+end.|}
+  in
+  let outcome = Pascard.compile_source quoted_src in
+  assert_equal ~msg:"quoted stake credential: no artifacts" None
+    outcome.Cabol_backend.Compile.artifacts;
+  let codes =
+    List.map
+      (fun (d : Diag.t) -> d.Diag.code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool "quoted stake credential refuses PASC-P5-E005"
+    (List.mem "PASC-P5-E005" codes)
+
+(* ------------------------------------------------------------------ *)
 (* Suite                                                               *)
 (* ------------------------------------------------------------------ *)
 
@@ -944,6 +1264,9 @@ let suite =
          >:: test_withdraws_from_reward_cred;
          "WithdrawsAtLeast lovelace bound"
          >:: test_withdraws_at_least;
+         "twin 10 WithdrawsFrom/AtLeast locked twin" >:: test_withdraws_twin;
+         "twin 10 operand law (quoted E005)"
+         >:: test_withdraws_twin_operand_law;
          "composite guard program"
          >:: test_composite;
          "withdrawals-only composite on a script reward"
