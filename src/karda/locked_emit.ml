@@ -1274,6 +1274,109 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
           C.TVar signatories;
           ret_lambda k_result ]))
 
+(** Lane 90 r10 ITEM 2 (single-needle count): one walk over a byte
+    haystack counting the rows equal to a scalar needle — the fused
+    lowering of [+/] over a one-element needle list ([owner] in
+    signatories, then int[]). No needle-list materialization, no outer
+    needle walk; the needle rides inline. The per-element contract is
+    the vector walk's loose compare (strict:false): bytewise on the
+    Data cells, with the plain-bytes strictness unwrap kept. Verdicts
+    equal the nested fold (finite lists; every fault the nested fold
+    raises, this walk raises at the same element). *)
+let count_match_shared ~(elem : byte_elem) () : C.var =
+  let key =
+    "count1:"
+    ^ (match elem with
+       | BEHash28 -> "h28"
+       | BEPlain -> "plain"
+       | BERow -> "row")
+  in
+  shared_fix key (fun () ->
+      let o_self = H.fresh_var "lk_count_self" in
+      let o_lst = H.fresh_var "lk_count_lst" in
+      let o_acc = H.fresh_var "lk_count_acc" in
+      let o_needle = H.fresh_var "lk_count_needle" in
+      let o_ret = H.fresh_var "lk_count_ret" in
+      let o_empty = H.fresh_var "lk_count_empty" in
+      let k_o_empty = H.fresh_cont "lk_count_k_empty" in
+      let o_head = H.fresh_var "lk_count_head" in
+      let o_tail = H.fresh_var "lk_count_tail" in
+      let matched = H.fresh_var "lk_count_match" in
+      let k_match = H.fresh_cont "lk_count_k_match" in
+      let new_acc = H.fresh_var "lk_count_acc1" in
+      let k_add = H.fresh_cont "lk_count_k_add" in
+      let one = H.fresh_var "lk_count_one" in
+      let zero = H.fresh_var "lk_count_zero" in
+      let body =
+        let compare =
+          match elem with
+          | BEHash28 ->
+              C.TPrimApp
+                (C.PEqualsData, [ C.TVar o_needle; C.TVar o_head ], k_match)
+          | BEPlain ->
+              let _validated = H.fresh_var "lk_count_bytes" in
+              H.bind_primop C.PUnBData [ C.TVar o_head ] _validated
+                (C.TPrimApp
+                   (C.PEqualsData, [ C.TVar o_needle; C.TVar o_head ], k_match))
+          | BERow ->
+              invalid_arg
+                "locked_surface: single-needle count over a per-row list"
+        in
+        let inspect =
+          H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head compare
+        in
+        let on_match =
+          C.TIf (C.TVar matched,
+            H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+              (C.TLetCont (k_add, [ new_acc ],
+                 C.TApp
+                   (C.TVar o_self,
+                     [ C.TVar o_tail;
+                       C.TVar new_acc;
+                       C.TVar o_needle;
+                       C.TVar o_ret ]),
+                 C.TLet (one, C.TValue (C.VInt 1),
+                   C.TPrimApp
+                     (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)))),
+            H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+              (C.TLetCont (k_add, [ new_acc ],
+                 C.TApp
+                   (C.TVar o_self,
+                     [ C.TVar o_tail;
+                       C.TVar new_acc;
+                       C.TVar o_needle;
+                       C.TVar o_ret ]),
+                 C.TLet (zero, C.TValue (C.VInt 0),
+                   C.TPrimApp
+                     (C.PAdd, [ C.TVar o_acc; C.TVar zero ], k_add)))))
+        in
+        C.TLetCont (k_match, [ matched ], on_match, inspect)
+      in
+      let walker_body =
+        C.TLetCont (k_o_empty, [ o_empty ],
+          C.TIf
+            ( C.TVar o_empty,
+              C.TApp (C.TVar o_ret, [ C.TVar o_acc ]),
+              body ),
+          C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+      in
+      C.TApp
+        (C.TValue (C.VBuiltin "fix"),
+          [ lam_nest [ o_self; o_lst; o_acc; o_needle; o_ret ] walker_body ]))
+
+let count_matches_apply ~(elem : byte_elem) ~(needle : C.term)
+    ~(lst : C.var) ~(k_out : C.var -> C.term) : C.term =
+  let shared = count_match_shared ~elem () in
+  let k_result = H.fresh_cont "lk_count_k_out" in
+  let result = H.fresh_var "lk_count_result" in
+  C.TLetCont (k_result, [ result ], k_out result,
+    C.TApp
+      ( C.TVar shared,
+        [ C.TVar lst;
+          C.TValue (C.VInt 0);
+          needle;
+          ret_lambda k_result ]))
+
 (** Extension F: order normalization. Per-row walks prepend, so a
     materialized walk list runs in reverse walk order; view walks emit
     that order directly (no closing reversal: it only cancelled the
@@ -2161,7 +2264,6 @@ let paid_to_shared () : C.var =
       let is_empty = H.fresh_var "lk_paid_empty" in
       let cred_b = H.fresh_var "lk_paid_cred" in
       let lov = H.fresh_var "lk_paid_lov" in
-      let matched = H.fresh_var "lk_paid_match" in
       let acc2 = H.fresh_var "lk_paid_acc2" in
       (* The lovelace of one output value: the ("","") entry, native assets
          skipped, absent reading 0. *)
@@ -2174,9 +2276,15 @@ let paid_to_shared () : C.var =
                (C.TVar pairs_v)),
           k_lov_term)
       in
-      (* Per-output projection: head output Data continues with (cred_b, lov)
-         in scope, or fails closed on a wrong tag. *)
-      let project o_var k_proj_term =
+      (* Per-output projection: head output Data validates with (cred_b,
+         val_d) in scope, or fails closed on a wrong tag. The credential
+         match runs BEFORE the lovelace lookup (lane 90 r10 ITEM 2): the
+         older route filters on the credential and sums only matches, so
+         a malformed value under a non-matching credential is skipped,
+         not a fault. k_hit receives the lovelace var; k_miss advances
+         unchanged. *)
+      let project o_var ~(k_hit : C.var -> C.term) ~(k_miss : C.term) =
+        let matched = H.fresh_var "lk_paid_match" in
         let o_pair = H.fresh_var "lk_paid_opair" in
         let o_tag = H.fresh_var "lk_paid_otag" in
         let o_flds = H.fresh_var "lk_paid_oflds" in
@@ -2215,11 +2323,16 @@ let paid_to_shared () : C.var =
                                               (C.TIf (C.TVar is_pub,
                                                  H.bind_primop C.PHeadList [ C.TVar c_flds ] cred_d
                                                    (H.bind_primop C.PUnBData [ C.TVar cred_d ] cred_b
-                                                     (lovelace_of val_d k_proj_term)),
+                                                     (H.bind_primop C.PEqualsByteString
+                                                        [ C.TVar cred_b; C.TVar o_key ]
+                                                        matched
+                                                        (C.TIf (C.TVar matched,
+                                                           lovelace_of val_d
+                                                             (k_hit lov),
+                                                           k_miss)))),
                                                  H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 1) ] is_script
                                                    (C.TIf (C.TVar is_script,
-                                                      C.TLet (cred_b, C.TValue (C.VByteString (Bytes.of_string "")),
-                                                        (lovelace_of val_d k_proj_term)),
+                                                      k_miss,
                                                       C.TError r_cred))))))))),
                                   C.TError r_addr)))))))),
                  C.TError r_out))))
@@ -2229,24 +2342,23 @@ let paid_to_shared () : C.var =
          paths (non-matching credential) advance with acc unchanged. *)
       let step =
         project hd
-          (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar o_key ]
-             matched
-            (C.TIf (C.TVar matched,
-               H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
-                 (C.TApp
-                    ( C.TVar self,
-                      [ C.TVar tl;
-                        C.TVar acc2;
-                        C.TVar o_key;
-                        C.TVar o_ed;
-                        C.TVar o_ret ] )),
-               C.TApp
+          ~k_hit:(fun lov ->
+            H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
+              (C.TApp
                  ( C.TVar self,
                    [ C.TVar tl;
-                     C.TVar acc;
+                     C.TVar acc2;
                      C.TVar o_key;
                      C.TVar o_ed;
-                     C.TVar o_ret ] ))))
+                     C.TVar o_ret ] )))
+          ~k_miss:
+            (C.TApp
+               ( C.TVar self,
+                 [ C.TVar tl;
+                   C.TVar acc;
+                   C.TVar o_key;
+                   C.TVar o_ed;
+                   C.TVar o_ret ] ))
       in
       let walker_body =
         C.TLetCont (k_null, [ is_empty ],
@@ -3322,6 +3434,15 @@ and emit_reduce ~(path : string) ~(env : lenv)
     | _ -> fused_walk_once pols (fun _ s -> k s)
   in
   match operand with
+  | LInVec (LBytesList ([ needle ], _), list_side, elem) when sum ->
+      (* Single-needle count (lane 90 r10 ITEM 2): one walk over the
+         haystack, no needle-list materialization, no outer needle
+         walk. Only the counting reduction fuses this way; [&/] keeps
+         the nested all-fold below. *)
+      emit_as_data ~path ~env ~txinfo ~own_policy needle ~k:(fun nd ->
+          emit_as_list ~path ~env ~txinfo ~own_policy list_side
+            ~k:(fun lst ->
+              count_matches_apply ~elem ~needle:(C.TVar nd) ~lst ~k_out:k))
   | LInVec (needles, list_side, elem) ->
       emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum ~elem
         needles list_side ~k

@@ -629,11 +629,25 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               name bound to one — a quoted string is bytes, never a key \
               (FAM-2)" needle)
       in
+      (* Lane 90 r10 ITEM 2 (single-needle count): a one-element needle
+         list resolves to the literal at build time (the environment is
+         definitionally current here, so shadowing cannot smuggle a
+         different binding in later). The emitter lowers a literal
+         one-needle LInVec as a single counting walk — no needle-list
+         materialization, no outer needle walk. Multi-element lists and
+         non-literals keep the name (and the legacy nested fold);
+         substituting only the tiny one-element literal never duplicates
+         a large nest. *)
+      let le_vec =
+        match resolve_where_alias env [] le with
+        | LBytesList ([ _ ], _) as lit -> lit
+        | _ -> le
+      in
       (match lty with
        | TPubKeyHash | TUnknown | TBytes -> (LIn (le, re, elem), TBool)
        | TString when elem = BEPlain -> (LIn (le, re, elem), TBool)
        | TString -> key_slot_refusal ()
-       | TBytesList _ -> (LInVec (le, re, elem), TBoolVec)
+       | TBytesList _ -> (LInVec (le_vec, re, elem), TBoolVec)
        | _ ->
            refuse code_membership span
              "membership tests a byte key (a signatory hash) against the \
