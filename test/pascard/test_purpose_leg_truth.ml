@@ -117,9 +117,7 @@ let assert_fail ~label arts data =
 (** Distinct from PASC-P5-E020 (extra/default case arm). *)
 let unsupported_code = "PASC-P5-E022"
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the product CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   and produce no artifact. Self-contained CLI resolution (mirrors
+(* Self-contained CLI resolution for the precise-refusal cells (mirrors
    [pascard_cli] below, which is defined later in the file). *)
 let retire_cli () =
   match Sys.getenv_opt "PASCARD_PURPOSE_CLI" with

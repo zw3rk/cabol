@@ -132,36 +132,9 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the locked form, and produce no artifact. *)
-let assert_cli_retired ~label ~opt src =
-  let src_path = Filename.temp_file "ep_outdatum_ret" ".pascard" in
-  write_file src_path src;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
-    (fun () ->
-      let uplc_path = Filename.temp_file "ep_outdatum_ret" ".uplc" in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      let out_path = Filename.temp_file "ep_outdatum_ret" ".out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1" (Filename.quote cli_path)
-             (if opt = "" then "" else "-O " ^ opt)
-             (Filename.quote src_path) (Filename.quote uplc_path)
-             (Filename.quote out_path))
-      in
-      let log = read_file out_path in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      let no_uplc = not (Sys.file_exists uplc_path) in
-      (try Sys.remove uplc_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log) no_uplc;
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains log ":1:1:"))
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it — older twins admit on the live older route and keep the
+   vector batteries next to the locked port. *)
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for output-datum cells"
@@ -419,20 +392,21 @@ let cont_base ~range ~signatories datum_value =
   in
   set_output_datum 0 datum_value (set_valid_range range base)
 
-(* + the continuation gate keeps the expected table on the locked
-   route, default. The older twin is retired. *)
+(* + the continuation gate keeps the expected table on both routes,
+   default. The older twin admits on the live older route and must
+   agree with the locked port row for row. *)
 let run_cont_agrees ~label ~opt =
-  (* FAM-1 retirement (lane 88 r9): the older-route twin no longer
-     compiles — located 1:1 PASC-SURFACE-RETIRED, no artifact.
-     Cross-route agreement was proven pre-retirement. *)
-  assert_cli_retired ~label:("older cont twin retired " ^ label) ~opt
-    (twin_cont_src 0);
+  let twin =
+    compile_cli ~label:("twin cont " ^ label) ~opt (twin_cont_src 0)
+  in
   let locked =
     compile_cli ~label:("locked cont " ^ label) ~opt (locked_cont_src_tag 0 None)
   in
   List.iter
     (fun (name, range, signatories, datum_value, want) ->
       let arg = arg_of_data (cont_base ~range ~signatories datum_value) in
+      assert_verdict ("twin-cont/" ^ name) want
+        (evaluate ("twin-cont/" ^ name) twin arg);
       assert_verdict ("locked-cont/" ^ name) want
         (evaluate ("locked-cont/" ^ name) locked arg))
     [
@@ -472,13 +446,14 @@ let test_cont_agrees _ = run_cont_agrees ~label:"default" ~opt:""
 
 let test_cont_agrees_o1 _ = run_cont_agrees ~label:"-O1" ~opt:"1"
 
-(* + malformed output datums reject on the locked route, default and
-   -O1. Missing and hash-only fail the inline gate; short, long, and
-   mistyped payloads fail the exact tag+arity shape. The older twin is
-   retired. *)
+(* + malformed output datums reject on both routes, default and -O1.
+   Missing and hash-only fail the inline gate; short, long, and
+   mistyped payloads fail the exact tag+arity shape. The older twin
+   admits on the live older route and must agree row for row. *)
 let run_shape_agrees ~label ~opt =
-  assert_cli_retired ~label:("older shape twin retired " ^ label) ~opt
-    (twin_cont_src 0);
+  let twin =
+    compile_cli ~label:("twin shape " ^ label) ~opt (twin_cont_src 0)
+  in
   let locked =
     compile_cli ~label:("locked shape " ^ label) ~opt (locked_cont_src_tag 0 None)
   in
@@ -486,6 +461,8 @@ let run_shape_agrees ~label ~opt =
   List.iter
     (fun (name, datum_value) ->
       let arg = arg_of_data (cont_base ~range ~signatories:[ owner28 ] datum_value) in
+      assert_verdict ("twin-shape/" ^ name) Reject
+        (evaluate ("twin-shape/" ^ name) twin arg);
       assert_verdict ("locked-shape/" ^ name) Reject
         (evaluate ("locked-shape/" ^ name) locked arg))
     [
@@ -517,9 +494,12 @@ let test_shape_agrees_o1 _ = run_shape_agrees ~label:"-O1" ~opt:"1"
    locked, while the older route ignored datum tags and accepted
    (recorded divergence, not a narrowing: every tracked pin and
    program reads tag-0 datums, and the port declares the tag). The
-   older twin is retired. *)
+   older twin admits on the live older route and keeps the divergent
+   accept. *)
 let test_tag_gate _ =
-  assert_cli_retired ~label:"older tag twin retired" ~opt:"" (twin_cont_src 0);
+  let twin =
+    compile_cli ~label:"twin tag gate" ~opt:"" (twin_cont_src 0)
+  in
   let locked =
     compile_cli ~label:"locked tag gate" ~opt:"" (locked_cont_src_tag 0 None)
   in
@@ -536,17 +516,21 @@ let test_tag_gate _ =
   let arg =
     arg_of_data (cont_base ~range ~signatories:[ owner28 ] datum_value)
   in
+  assert_verdict "twin-tag/tag-5-divergent-accept" Accept
+    (evaluate "twin-tag/tag-5-divergent-accept" twin arg);
   assert_verdict "locked-tag/wrong-tag-rejects" Reject
     (evaluate "locked-tag/wrong-tag-rejects" locked arg);
   assert_verdict "locked-tagged/declared-tag-accepts" Accept
     (evaluate "locked-tagged/declared-tag-accepts" locked_tagged arg)
 
-(* + an out-of-range output index rejects on the locked route (the walk
+(* + an out-of-range output index rejects on both routes (the walk
    faults the list builtin; the machine fault is a fail-closed
-   reject). The older twin is retired. *)
+   reject). The older twin admits on the live older route and must
+   agree. *)
 let run_oob_agrees ~label ~opt =
-  assert_cli_retired ~label:("older oob twin retired " ^ label) ~opt
-    (twin_cont_src 1);
+  let twin =
+    compile_cli ~label:("twin oob " ^ label) ~opt (twin_cont_src 1)
+  in
   let locked =
     compile_cli ~label:("locked oob " ^ label) ~opt (locked_cont_src_tag 1 None)
   in
@@ -556,6 +540,8 @@ let run_oob_agrees ~label ~opt =
       (cont_base ~range ~signatories:[ owner28 ]
          (inline (good_datum owner28 1000)))
   in
+  assert_verdict "twin-oob/index-1-rejects" Reject
+    (evaluate "twin-oob/index-1-rejects" twin arg);
   assert_verdict "locked-oob/index-1-rejects" Reject
     (evaluate "locked-oob/index-1-rejects" locked arg)
 
@@ -571,13 +557,11 @@ let test_oob_agrees_o1 _ = run_oob_agrees ~label:"-O1" ~opt:"1"
    with [D] bound to the empty record — the gate pins arity 0 and no
    tag, exactly the older arity-zero Tag gate). The battery below
    proves verdict-for-verdict agreement between the older program
-   (compiled in-process through the canonical internal legs — it
-   retires at the product route) and the locked twin (compiled
-   in-process through the product legs), default and -O1, over a
-   malformed-context battery — plus the cost cap (ledger-context off
+   (compiled in-process through the product legs now that the
+   retirement is disarmed) and the locked twin, default and -O1, over
+   a malformed-context battery — plus the cost cap (ledger-context off
    <= old; ON rises only the ruling-18 gate). *)
 
-module V2 = Cabol_pascard.Canonical_v2
 module Pc = Cabol_pascard.Pascard
 module CP = Cabol_common.Check_policy
 module Opt = Cabol_common.Optimization_level
@@ -639,13 +623,14 @@ let ledger_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> CP.merge ~cli ~source:[]
 
+(* Retirement disarmed: the older tag twin compiles on the live product
+   route, so the agreement battery below proves the verdicts of the
+   artifacts the product route actually ships. *)
 let compile_old_tag ~opt src =
   tag_artifact_of "older tag twin"
     (match opt with
-    | None -> V2.compile_source ~filename:"tag-twin-old.pascard" src
-    | Some level ->
-        V2.compile_source_with ~requested_optimization:level
-          ~filename:"tag-twin-old.pascard" src)
+    | None -> Pc.compile_source src
+    | Some level -> Pc.compile_source_with ~requested_optimization:level src)
 
 let compile_new_tag ~opt ~ledger src =
   let check_policy = if ledger then CP.all_on else ledger_off_policy () in
