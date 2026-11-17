@@ -2159,7 +2159,87 @@ let failure_of_surface_outcome ~input_file ~fallback_span outcome =
             input_file;
       }
 
-let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+(* ITEM 3 (lane 91 r9): cardano-policy (residual line) shapes fail the
+   bounded-auth plan check (CLOG-E2001: their atoms are ground facts,
+   not declared predicates), but they compile on the installed cardano
+   path with real per-line source maps
+   ([Cardalog_public_private.compile_cardano_program_public_with]).
+   Route them there so the CLI compiles exactly what the library
+   compiles. Returns [None] for anything the cardano path does not
+   admit (same admission as [public_line_compile]), so no other shape
+   changes route. *)
+let try_cardano_policy_public
+    ~(requested_optimization : Cabol_common.Optimization_level.t option)
+    ~input_file ~source : compile_artifact option =
+  match Surface.parse source with
+  | Error _ -> None
+  | Ok program -> (
+      let cardano_program =
+        List.fold_right
+          (fun statement rest ->
+            match statement, rest with
+            | Surface.Cardano { predicate; line }, Some predicates -> (
+                let predicate =
+                  match predicate with
+                  | Surface.Clog_always_accept ->
+                      Some Cardalog_public_private.Always_accept
+                  | Surface.Clog_redeemer_message message ->
+                      Some (Cardalog_public_private.Redeemer_message message)
+                  | Surface.Clog_signed_by signer ->
+                      Some (Cardalog_public_private.Signed_by signer)
+                  | Surface.Clog_authority (tx_id, index) ->
+                      Some (Cardalog_public_private.Authority (tx_id, index))
+                  | Surface.Clog_mints_one ->
+                      Some Cardalog_public_private.Mints_one
+                  | _ -> None
+                in
+                Option.map
+                  (fun predicate -> (predicate, line) :: predicates)
+                  predicate)
+            | _ -> None)
+          program (Some [])
+      in
+      match cardano_program with
+      | None -> None
+      | Some cardano_program -> (
+          (* Backend-default parity with the locked path (which passes
+             [~output_file:None]): the map names "<input>.uplc"; the
+             CLI publishes the text and map together. *)
+          match
+            Cardalog_public_private.compile_cardano_program_public_with
+              ?requested_optimization ~filename:input_file ~source
+              ~output_file:(input_file ^ ".uplc") cardano_program
+          with
+          | None -> None
+          | Some outcome -> (
+              match outcome.Cabol_backend.Compile.artifacts with
+              | None -> None
+              | Some arts -> (
+                  match arts.source_map_v3 with
+                  | None | Some "" -> None
+                  | Some source_map -> (
+                      match require_nonempty_source_map ~input_file source_map with
+                      | Error _ -> None
+                      | Ok source_map ->
+                          Some
+                            { uplc_text = arts.uplc_text;
+                              compact_uplc =
+                                Option.value arts.uplc_compact_text
+                                  ~default:arts.uplc_text;
+                              source_map;
+                              build_fingerprint = arts.build_fingerprint;
+                              residual_mode = arts.residual_mode;
+                              fail_closed_stub = None;
+                            })))))
+
+(* ITEM 3 (lane 91 r9): the Surface residual below. Cardano-policy shapes
+   reach it only after the bounded-auth plan check fail-closed (E2001);
+   Surface's own residual path emits no source map (DEF-012), so the
+   nonempty-map gate below would refuse them. The installed cardano path
+   admits the same shapes with real per-line maps — try it first when no
+   sidecar values ride along. *)
+let compile_surface_inner ?requested_optimization
+    ?(script_params : Cabol_backend.Backend_config.script_param list = [])
     ~input_file source =
   (* [Surface.compile] reports located boundary and shape errors by raising
      [Invalid_argument] (the surface's long-standing diagnostic contract).
@@ -2214,6 +2294,16 @@ let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Back
                       residual_mode = arts.residual_mode;
                       fail_closed_stub = None;
                     })))
+
+let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+    ~input_file source =
+  match script_params with
+  | _ :: _ -> compile_surface_inner ?requested_optimization ~script_params ~input_file source
+  | [] -> (
+      match try_cardano_policy_public ~requested_optimization ~input_file ~source with
+      | Some artifact -> Ok artifact
+      | None ->
+          compile_surface_inner ?requested_optimization ~script_params ~input_file source)
 
 let code_check_route = "CLOG-E2840"
 
