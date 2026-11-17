@@ -1051,6 +1051,150 @@ let test_output_pays_asset_twin _ =
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:5
 
 (* ------------------------------------------------------------------ *)
+(* 8t. Twin 8 (lane 88 r10): locked AssetPaidToAtLeast forward         *)
+(*     spelling (every-output sum over the outputs list)               *)
+(* ------------------------------------------------------------------ *)
+
+let twin8_old_source party bound =
+  shell1
+    (Printf.sprintf "  require Context.Tx.AssetPaidToAtLeast(%s, policyA, tokenA, %d);\n"
+       party bound)
+
+let twin8_new_source party_hex bound =
+  Printf.sprintf
+    {|program SumTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(AssetPaidToAtLeast(ctx.TxInfo, party, sym, "%s", %d));
+  accept
+end.|}
+    policyA_hex party_hex tokenA_hex bound
+
+let twin8_txout pkh qty =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        Fix.data_ledger_address ~pkh;
+        mint_value policyA [ (tokenA, qty) ];
+        U.Constr (Z.of_int 0, []);
+        U.Constr (Z.of_int 1, []);
+      ] )
+
+let test_asset_paid_to_at_least_twin _ =
+  let run_twin ~label ~opt ~bound =
+    let old_arts =
+      twin4_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
+        (twin8_old_source "out_addr0" bound)
+    in
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        (twin8_new_source out_addr0_hex bound)
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        (twin8_new_source out_addr0_hex bound)
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    (* Verdict rows: the every-output sum walk is shared with the older
+       route, so every row agrees by construction — including the
+       lane-97 no-dedup row (two byte-identical outputs both count). *)
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ( "sum-6+7-accept",
+          `Accept,
+          set_outputs
+            (U.DataList [ twin8_txout out_addr0 6; twin8_txout out_addr0 7 ])
+            (base_ctx ()) );
+        ( "sum-3+4-reject",
+          `Reject,
+          set_outputs
+            (U.DataList [ twin8_txout out_addr0 3; twin8_txout out_addr0 4 ])
+            (base_ctx ()) );
+        ( "other-party-reject",
+          `Reject,
+          set_outputs
+            (U.DataList [ twin8_txout out_addr0 6; twin8_txout "out_addr1" 6 ])
+            (base_ctx ()) );
+        ( "identical-sum-accept",
+          `Accept,
+          set_outputs
+            (let o = twin8_txout out_addr0 6 in
+             U.DataList [ o; o ])
+            (base_ctx ()) );
+        ( "foreign-policy-reject",
+          `Reject,
+          set_outputs
+            (U.DataList
+               [
+                 U.Constr
+                   ( Z.of_int 0,
+                     [
+                       Fix.data_ledger_address ~pkh:out_addr0;
+                       mint_value "policyB" [ (tokenA, 10) ];
+                       U.Constr (Z.of_int 0, []);
+                       U.Constr (Z.of_int 1, []);
+                     ] );
+               ])
+            (base_ctx ()) );
+      ];
+    (* Cost cap on the accept path. *)
+    let accept_ctx =
+      set_outputs
+        (U.DataList [ twin8_txout out_addr0 6; twin8_txout out_addr0 7 ])
+        (base_ctx ())
+    in
+    let cost_of ~what arts =
+      match
+        Twin4_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin4_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin4_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin4_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin8-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin8 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin8 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  run_twin ~label:"default" ~opt:None ~bound:10;
+  run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
+
+(* ------------------------------------------------------------------ *)
 (* 5b. Round-2 review F-2: duplicate Value entries reject at BOTH map  *)
 (*     levels (the backend mint-walk law), on both routes that share   *)
 (*     the walk.                                                       *)
@@ -1488,6 +1632,8 @@ let suite =
          "twin 6 SpendsAssetAtLeast locked twin" >:: test_spends_asset_twin;
          "twin 7 OutputPaysAssetAtLeast locked twin"
          >:: test_output_pays_asset_twin;
+         "twin 8 AssetPaidToAtLeast locked twin"
+         >:: test_asset_paid_to_at_least_twin;
          "residual structure + source map" >:: test_residual_structure;
          "located diagnostics" >:: test_diagnostics;
          "declared purpose source-wins (PASC-P5-E013)"
