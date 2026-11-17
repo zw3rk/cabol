@@ -1135,8 +1135,11 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
     (REWARDING CONTEXT, no parameters); anything else is [Ok ()] (not
     ours to judge: empty ACCEPT belongs to the core/context purpose
     gate, payload-free all-REWARD bodies and non-REQUIRE shapes like IF
-    belong to the general route). Later lowering failures (unknown
-    record and below) keep today's check behavior. *)
+    belong to the general route). A payload-free REQUIRE+ACCEPT body the
+    route refuses but the CLI general_fallback lowers stays admitted, so
+    the admission refuses exactly what the full chain refuses. Later
+    lowering failures (unknown record and below) keep today's check
+    behavior. *)
 let is_require_accept_body (body : Core.statement list) =
   match List.rev body with
   | { Core.node = Core.Accept; _ } :: rest ->
@@ -1173,10 +1176,19 @@ let admission_for_check (contract : Core.contract)
               (match reward_legs [] validator.Core.body with
               | Some _ -> Ok ()
               | None ->
-                  refuse
-                    "a REWARDING CONTEXT validator decodes its policy payload with \
-                     WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
-                     ACCEPT")
+                  (* Lane 99 r4 B1: the CLI rescues this route's refusal
+                     through general_fallback — admit exactly what the
+                     fallback lowers (payload-free REQUIRE+ACCEPT bodies
+                     the general route owns); anything else keeps the
+                     route's triple, so check refuses what compile
+                     refuses. *)
+                  if Basic_general_cps.admits_for_check contract validator
+                  then Ok ()
+                  else
+                    refuse
+                      "a REWARDING CONTEXT validator decodes its policy payload with \
+                       WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
+                       ACCEPT")
         | Some (_, inner) -> (
             match reward_legs [] inner with
             | None ->
