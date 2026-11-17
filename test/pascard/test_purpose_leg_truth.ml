@@ -3,26 +3,29 @@
    retain every checked require in source order (or refuse with one located
    unsupported-teaching-lowering diagnostic and no artifacts).
 
-   FAM-1 retirement (lane 88 r9): the older-route spellings below retire at
-   the product route with located 1:1 [PASC-SURFACE-RETIRED] and no
-   artifact — one retire-pin per old spelling. Conjunction verdicts keep
-   their assertions on locked twins (same predicates, casts for datum
-   reads, declared consts spelling frozen keys). Behaviors with no locked
-   spelling are pinned retired and FLAGged explicitly:
+   Retirement disarmed (lane 88 r10): the older-route spellings below
+   admit on the live older route — one value cell per old spelling.
+   Conjunction verdicts keep their assertions on locked twins (same
+   predicates, casts for datum reads, declared consts spelling frozen
+   keys) and replay them on the older-route artifacts. Behaviors with no
+   locked spelling keep precise refusals ([PASC-P5-E022]) and stay
+   FLAGged explicitly:
 
    - two-sha256 conjunction (lane 88 r10 twin): two sha256 legs stay
      conjunctive on locked (the S-02 crash is fixed by composing each
      sha leg under an explicit Spending purpose declaration);
      verdict agreement default/-O1 plus the cost cap live in
-     [test_two_sha256_conjunction]; the older spellings still retire.
+     [test_two_sha256_conjunction]; the older spellings admit on the
+     product route.
    - teaching-lowering [PASC-P5-E022] refusals (duplicate validity,
      deadline+paid, signer+signer_datum, unknown signer shortcut,
      StartsAfter literal): the locked lowerer accepts these combinations
      or refuses them with its own codes; the E022 class has no locked
-     spelling, FLAGged.
+     spelling, FLAGged; the older route keeps the precise refusal.
    - teaching source-map site pins (a4g stable names, purpose-guard O3
      counts, PROGRAM mapping) and case-arm nesting: teaching-route
-     concepts with no locked spelling, FLAGged. *)
+     concepts with no locked spelling, FLAGged; the older spellings
+     admit and publish the filename-provenance map law. *)
 
 open OUnit2
 
@@ -138,49 +141,11 @@ let contains_substring hay needle =
   in
   if n = 0 then true else go 0
 
-let assert_cli_retired ~label src =
-  let cli = retire_cli () in
-  if not (Sys.file_exists cli) then
-    assert_failure
-      "pascard_main.exe not built — the test stanza injects this dependency \
-       (L32: a missing injected exe is a real failure, not a skip)";
-  let dir = Filename.temp_dir "purpose_retire_" "" in
-  let src_path = Filename.concat dir "retired.pascard" in
-  let uplc = Filename.concat dir "retired.uplc" in
-  let oc = open_out_bin src_path in
-  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
-      output_string oc src);
-  Fun.protect
-    ~finally:(fun () ->
-      (try Sys.remove src_path with Sys_error _ -> ());
-      (try Sys.remove uplc with Sys_error _ -> ());
-      (try Sys.remove (uplc ^ ".map") with Sys_error _ -> ());
-      (try Unix.rmdir dir with _ -> ()))
-    (fun () ->
-      let out_path = Filename.concat dir "retire.out" in
-      let status =
-        Sys.command
-          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
-             (Filename.quote src_path) (Filename.quote uplc)
-             (Filename.quote out_path))
-      in
-      let log =
-        let ic = open_in_bin out_path in
-        Fun.protect
-          ~finally:(fun () -> close_in_noerr ic)
-          (fun () -> really_input_string ic (in_channel_length ic))
-      in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log)
-        (not (Sys.file_exists uplc));
-      assert_bool
-        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
-        (contains_substring log "[PASC-SURFACE-RETIRED]");
-      assert_bool (label ^ ": located at 1:1, got: " ^ log)
-        (contains_substring log ":1:1:"))
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it — all pins are converted (admission + verdicts for compiling
+   spellings, precise refusals for the E022 class).
 
-(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   r10 item 4: [src] parses on no route, so the product CLI reports the
    precise located diagnostic (code + line + col) — never retired. *)
 let assert_cli_precise ~label ~code ~line ~col src =
   let cli = retire_cli () in
@@ -1088,10 +1053,10 @@ end.|}
    refusal. The teaching shortcut only recognizes [Datum.beneficiary];
    the locked surface has no signer shortcut — any declared
    [PaymentKeyHash] field works in [SignedBy] — so the E022 class has no
-   locked spelling. The older-route spelling is pinned retired. *)
+   locked spelling. The older route keeps the precise refusal. *)
 let test_datum_unknown_signer_field_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"unknown Datum signer field"
-    datum_unknown_signer_source
+  assert_cli_precise ~label:"unknown Datum signer field"
+    ~code:"PASC-P5-E022" ~line:9 ~col:3 datum_unknown_signer_source
 
 (* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
 let datum_duplicate_validity_source =
@@ -1112,11 +1077,10 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
    refusal. The locked lowerer accepts the duplicated leg (verified: the
    locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older-route spelling is pinned
-   retired. *)
+   class has no locked spelling. The older route keeps the precise refusal. *)
 let test_datum_duplicate_validity_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"duplicate Datum.deadline validity"
-    datum_duplicate_validity_source
+  assert_cli_precise ~label:"duplicate Datum.deadline validity"
+    ~code:"PASC-P5-E022" ~line:11 ~col:3 datum_duplicate_validity_source
 
 (* N1 (user decision 2026-11-03): field spelling is not a new leg — this
    flat datum-signer-plus-validity body over the declared unlock_time
@@ -1150,10 +1114,10 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): the StartsAfter-literal [E022]
    refusal. The locked surface supports [StartsAfter] legs (verified: the
    locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older-route spelling is pinned
-   retired. *)
+   class has no locked spelling. The older route keeps the precise refusal. *)
 let test_starts_after_literal_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"StartsAfter literal" starts_after_literal_source
+  assert_cli_precise ~label:"StartsAfter literal" ~code:"PASC-P5-E022"
+    ~line:4 ~col:3 starts_after_literal_source
 
 (* —— 10. Accept must be terminal (located E012, not E022) —— *)
 
@@ -1391,9 +1355,23 @@ let assert_teaching_source_map ~label ~src_path ~filename arts =
    the locked map's program-site naming is its own (the locked map keeps
    a PROGRAM name — see the CLI probe — but the declaration-vs-purpose
    provenance law is teaching-route-specific). The older-route spelling
-   is pinned retired; locked map validity is kept in the test above. *)
+   admits and publishes the same filename-provenance map law; locked map
+   validity is kept in the test above. *)
 let test_teaching_program_mapping_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"PROGRAM map older route" teaching_map_source
+  let dir = Filename.temp_dir "purpose_program_map_" "" in
+  let src_path = Filename.concat dir "TeachMapProg.pascard" in
+  let uplc = Filename.concat dir "TeachMapProg.uplc" in
+  write_bin src_path teaching_map_source;
+  let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("older PROGRAM map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  | Some arts ->
+      assert_teaching_source_map ~label:"older PROGRAM map" ~src_path
+        ~filename:src_path arts)
 
 (* —— Fixed Signer + Validity_datum(deadline) — FC01-shaped composition —— *)
 
@@ -1757,11 +1735,10 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
    refusal. The locked lowerer accepts the duplicated leg (verified: the
    locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older-route spelling is pinned
-   retired. *)
+   class has no locked spelling. The older route keeps the precise refusal. *)
 let test_fixed_signer_duplicate_validity_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"fixed Signer + duplicate Datum.deadline"
-    fixed_signer_duplicate_validity_source
+  assert_cli_precise ~label:"fixed Signer + duplicate Datum.deadline"
+    ~code:"PASC-P5-E022" ~line:12 ~col:3 fixed_signer_duplicate_validity_source
 
 (* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
 
@@ -1785,11 +1762,10 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): the deadline+paid [E022]
    refusal. The locked lowerer accepts this combination (the enrolled
    locked claim shape is exactly signer+validity+paid), so the E022
-   class has no locked spelling. The older-route spelling is pinned
-   retired. *)
+   class has no locked spelling. The older route keeps the precise refusal. *)
 let test_fixed_signer_deadline_paid_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"fixed Signer+deadline then Paid"
-    fixed_signer_deadline_then_paid_source
+  assert_cli_precise ~label:"fixed Signer+deadline then Paid"
+    ~code:"PASC-P5-E022" ~line:12 ~col:3 fixed_signer_deadline_then_paid_source
 
 (* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_then_signer_datum_deadline_source =
@@ -1811,10 +1787,11 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): the signer+signer_datum [E022]
    refusal. The locked lowerer accepts stacked signer legs (verified:
    the locked twin of this shape compiles via the product CLI), so the
-   E022 class has no locked spelling. The older-route spelling is pinned
-   retired. *)
+   E022 class has no locked spelling. The older-route spelling keeps the
+   precise refusal. *)
 let test_fixed_signer_then_signer_datum_no_locked_spelling_flagged _ =
-  assert_cli_retired ~label:"fixed Signer then Signer_datum+deadline"
+  assert_cli_precise ~label:"fixed Signer then Signer_datum+deadline"
+    ~code:"PASC-P5-E022" ~line:11 ~col:3
     fixed_signer_then_signer_datum_deadline_source
 
 (* Unlowerable Redeemer.Sha256 digest must keep a located refusal on the
@@ -1841,8 +1818,10 @@ begin
 end.|}
 
 let test_bad_redeemer_sha256_refused_at_require _ =
-  assert_cli_retired ~label:"Redeemer.Sha256 odd hex older route"
-    bad_redeemer_sha256_source;
+  (* Retirement disarmed: the older route keeps its precise E022 refusal
+     at the REQUIRE (the locked twin refuses with PASC-EP-E008). *)
+  assert_cli_precise ~label:"Redeemer.Sha256 odd hex older route"
+    ~code:"PASC-P5-E022" ~line:5 ~col:3 bad_redeemer_sha256_source;
   let out = compile locked_bad_redeemer_sha256_source in
   assert_equal ~msg:"odd digest: no artifacts" None
     out.Cabol_backend.Compile.artifacts;
@@ -1884,11 +1863,47 @@ begin
 end.|}
 
 let test_teaching_source_map_filename_and_uplc _ =
-  assert_cli_retired ~label:"teaching minting map older route"
-    teaching_map_source;
-  assert_cli_retired ~label:"datum shortcut map older route"
-    datum_shortcut_map_source;
+  (* Retirement disarmed: the older-route spellings publish the same
+     filename-provenance map law as the locked twins (validated below);
+     the locked twin blocks keep their own map assertions. *)
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
+  let old_src_path = Filename.concat dir "TeachMapOld.pascard" in
+  let old_uplc = Filename.concat dir "TeachMapOld.uplc" in
+  write_bin old_src_path teaching_map_source;
+  let old_out =
+    Cabol_pascard.Pascard.compile_file ~output_file:old_uplc old_src_path
+  in
+  (match old_out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("older teaching map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string old_out.Cabol_backend.Compile.diagnostics))
+  | Some old_arts ->
+      assert_teaching_source_map ~label:"older teaching minting map"
+        ~src_path:old_src_path ~filename:old_src_path old_arts);
+  let old_datum_path = Filename.concat dir "DatumShortcutOld.pascard" in
+  let old_datum_uplc = Filename.concat dir "DatumShortcutOld.uplc" in
+  write_bin old_datum_path datum_shortcut_map_source;
+  let old_datum_out =
+    Cabol_pascard.Pascard.compile_file ~output_file:old_datum_uplc
+      old_datum_path
+  in
+  (match old_datum_out.Cabol_backend.Compile.artifacts with
+  | None ->
+      assert_failure
+        ("older datum shortcut map: no artifacts; "
+        ^ String.concat "; "
+            (List.map Diag.to_string
+               old_datum_out.Cabol_backend.Compile.diagnostics))
+  | Some old_datum_arts ->
+      assert_teaching_source_map ~label:"older datum shortcut map"
+        ~src_path:old_datum_path ~filename:old_datum_path old_datum_arts;
+      let old_map_text = Option.get old_datum_arts.Arts.source_map_v3 in
+      assert_bool "older datum map must not cite fake datum-bound filename"
+        (not
+           (String.equal (map_sources_json old_map_text)
+              "pascard-datum-bound.pascard")));
   let src_path = Filename.concat dir "TeachMap.pascard" in
   let uplc = Filename.concat dir "TeachMap.uplc" in
   write_bin src_path locked_teaching_map_source;
@@ -2111,9 +2126,25 @@ let test_cli_source_map_atomic_publish _ =
       "pascard_main.exe not built — the test stanza injects this dependency
        (L32: a missing injected exe is a real failure, not a skip)";
   (* —— Success path: teaching --source-map writes UPLC+map together —— *)
-  (* FAM-1 retirement (lane 88 r9): the older-route TeachMap spelling
-     retires; the locked twin keeps the atomic-publish law. *)
-  assert_cli_retired ~label:"CLI TeachMap older route" teaching_map_source;
+  (* Retirement disarmed: the older-route TeachMap spelling admits on
+     the product CLI (exit 0 with a validating map pair) alongside the
+     locked twin, which keeps the atomic-publish law. *)
+  let old_src = Filename.concat dir "TeachMapOld.pascard" in
+  let old_uplc = Filename.concat dir "old_out.uplc" in
+  let old_map = old_uplc ^ ".map" in
+  write_bin old_src teaching_map_source;
+  write_bin old_uplc sentinel_uplc;
+  write_bin old_map sentinel_map;
+  write_bin stdout_path "STALE-STDOUT\n";
+  write_bin stderr_path "";
+  let old_status =
+    run_pascard_cli ~cli
+      ~args:[ "compile"; old_src; "-o"; old_uplc; "--source-map" ]
+      ~stdout_path ~stderr_path
+  in
+  assert_equal ~msg:"older TeachMap --source-map exit 0" 0 old_status;
+  assert_map_matches_uplc ~label:"older TeachMap pair" ~uplc_text:(read_bin old_uplc)
+    (read_bin old_map);
   write_bin src_path locked_teaching_map_source;
   write_bin uplc sentinel_uplc;
   write_bin map sentinel_map;
@@ -2188,10 +2219,11 @@ let test_cli_source_map_atomic_publish _ =
     (read_bin io_uplc);
   assert_bool "CLI map-dir: map path still a directory" (Sys.is_directory io_map);
   (* —— Law 6: diagnostic failures keep stdout empty for every stub combo —— *)
-  (* FAM-1 retirement (lane 88 r9): the older-route BadStartsAfter spelling
-     retires (pinned just above); Law 6 keeps a genuine diagnostic failure
+  (* Retirement disarmed: the older-route BadStartsAfter spelling keeps
+     its precise E022 refusal; Law 6 keeps a genuine diagnostic failure
      via the locked twin, which refuses with [PASC-EP-E008]. *)
-  assert_cli_retired ~label:"Law 6 BadStartsAfter older route"
+  assert_cli_precise ~label:"Law 6 BadStartsAfter older route"
+    ~code:"PASC-P5-E022" ~line:4 ~col:3
     {|program BadStartsAfter;
 params Context
 begin
