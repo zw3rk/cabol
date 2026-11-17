@@ -2954,11 +2954,20 @@ let row_r8_varying_case =
     stmts =
       "           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
-       `01 K` alias with a flow-local the loop steps; HEAD compiles
-       and evaluates exactly like the base. *)
+    (* Lane 69 r21 (controller correction 2026-11-12, second
+       sentence): `PERFORM VARYING k` over declared `01 K` is a
+       case-only REFERENCE, not an introduction — HEAD refuses CBL-84
+       at the VARYING operand. The r9 FIX-3 introduction reading is
+       wrong for PERFORM VARYING over a declared WS item (same class
+       as the reg_CBL84 PERF-VARYING re-pin and the binder_scope
+       varying-lower conversion). *)
     head =
-      Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+      Cbl
+        ( "CBL-84",
+          16,
+          27,
+          "k is not declared; did you mean K (declared at 10:11)? Names \
+           are case-sensitive." ) }
 
 (* Round-8 D5 r5 reviewer input varying-from.cabol.
    base: BaseFault "Type mismatch: Expected integer constant". *)
