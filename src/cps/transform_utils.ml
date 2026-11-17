@@ -1009,6 +1009,62 @@ let rec cbl84_eval_lit lits node =
     textually-last tie-break) — a loop over a call establishes the
     callee's writes. Callers pass [None] unless they need the
     call-aware reading; [None] is exactly the r13 behaviour. *)
+
+(** Lane 69 r18 (review r17 B1): the exit-continuation arm of a TIMES
+    loop kernel, by shape. A TIMES loop application value is a
+    fix-combinator application over lambdas for the self binder, the
+    counter and the accumulators, wrapping the loop-exit [TIf]
+    (possibly under cycle/exit join [TLetCont]s): [TIf (until_cond,
+    until_exit, body)] with [until_exit] the post-loop continuation.
+    On the pasted route the continuation holds later pastes and later
+    statements; the walk-time kernel re-scan (see
+    [cbl84_refresh_times_loop]) must not mistake a later write for a
+    loop-established install (the recorded post-state would shadow
+    the true reaching install and the later write would settle
+    silently against itself). Build-time node identity cannot name
+    the arm (the splice threads the paste-site continuation in after
+    the build), so derive it here from the term as lowered: descend
+    the fix spine and the join arguments to the first [TIf] and take
+    its true arm. Anything else (builder-scanned pure bodies,
+    degenerate kernels) yields [None] and the scan keeps today's
+    behaviour. Textually-nested loops live in the outer false arm,
+    so an outer scan descends through them normally (their bodies
+    run in the outer body); each loop's own re-scan derives its own
+    arm independently. Diagnostic-only. *)
+let cbl84_times_exit_arm kernel =
+  let rec strip node =
+    match node with TLocated (_, t) -> strip t | _ -> node
+  in
+  let as_fix_app node =
+    match strip node with
+    | TApp (f, [ k ]) -> (
+        match strip f with
+        | TValue (VBuiltin "fix") -> Some k
+        | _ -> None)
+    | _ -> None
+  in
+  let as_lambda_body node =
+    match strip node with
+    | TApp (f, [ p; body ]) -> (
+        match strip f with
+        | TValue (VBuiltin "lambda") -> (
+            match strip p with TVar _ -> Some body | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  let rec spine node =
+    match as_lambda_body node with Some b -> spine b | None -> node
+  in
+  let rec joins node =
+    match strip node with TLetCont (_, _, _, arg) -> joins arg | _ -> node
+  in
+  match as_fix_app kernel with
+  | None -> None
+  | Some k -> (
+      match strip (joins (spine k)) with
+      | TIf (_, exitarm, _) -> Some (strip exitarm)
+      | _ -> None)
+
 let cbl84_body_exit_installs ?resolve_call names body_term =
   let rec strip node =
     match node with TLocated (_, t) -> strip t | _ -> node
@@ -1026,9 +1082,19 @@ let cbl84_body_exit_installs ?resolve_call names body_term =
         else ())
       pairs
   in
+  (* Lane 69 r18 (review r17 B1): the loop's exit-continuation
+     arm contributes nothing — neither its direct writes nor its
+     calls establish the loop. Derived once per scan from the kernel
+     shape (see [cbl84_times_exit_arm]); [None] on any other shape
+     keeps today's behaviour. *)
+  let arm_root = cbl84_times_exit_arm body_term in
   let rec go lits live node =
     let s = strip node in
+    let pruned =
+      match arm_root with Some r -> r == s | None -> false
+    in
     (match s with
+    | _ when pruned -> ()
     | TLet _ ->
         if live then add_pairs (cbl84_binder_tagged s) else ()
     | TApp (TValue (VBuiltin "lambda"), args) -> (
@@ -1044,7 +1110,7 @@ let cbl84_body_exit_installs ?resolve_call names body_term =
     (match resolve_call with
     | None -> ()
     | Some resolve ->
-        if live then (
+        if live && not pruned then (
           match strip s with
           | TApp (f, _) -> (
               match strip f with
@@ -1056,6 +1122,7 @@ let cbl84_body_exit_installs ?resolve_call names body_term =
           | _ -> ())
         else ());
     match s with
+    | _ when pruned -> ()
     | TLet (x, e, rest) ->
         go lits live e;
         let lits' =
@@ -1224,7 +1291,11 @@ let cbl84_eager_refresh_loop reach arg =
     lowering, so re-scan the loop kernel here — a guaranteed (or
     runtime) body contributes its direct writes and its live calls'
     installs; then the reach-only fallback above settles the names
-    the body never establishes live. *)
+    the body never establishes live.
+    Lane 69 r18 (review r17 B1): the scan prunes the kernel's
+    exit-continuation arm by shape (see [cbl84_times_exit_arm]) — the
+    kernel embeds the post-loop continuation, whose writes and calls
+    never establish the loop. *)
 let cbl84_refresh_times_loop reach kernel loop_var =
   (match cbl84_times_loop_of loop_var with
   | None -> ()
