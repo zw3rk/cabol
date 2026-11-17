@@ -162,13 +162,13 @@ let test_derived_map_and_bytes _ =
   ) [L.O0;O1;O2;O3]
 
 
-(* FAM-1 retirement (lane 88 r9): the product-route record tests below
-   run on the locked surface. The Menhir script-record spelling above
-   (plutus v3 / params Context: ScriptContext of ... / redeemer _) is
-   retired at the product route ("menhir script-record",
-   PASC-SURFACE-RETIRED, 1:1, no artifact — pinned by the
-   test_older_*_retired cells). The canonical-route (V.compile_source)
-   and source-free cells above pin internal routes and are unchanged. *)
+(* Retirement disarmed (lane 88 r10): the product-route record tests
+   below run on the locked surface. The Menhir script-record spelling
+   (plutus v3 / params Context: ScriptContext of ... / redeemer _)
+   admits on the live older route — the test_older_* cells pin its
+   artifacts and source occurrences. The canonical-route
+   (V.compile_source) and source-free cells above pin internal routes
+   and are unchanged. *)
 let record_source = String.concat "\n" [
   "program RecordOccurrences;";
   "uses PlutusV3;";
@@ -225,39 +225,9 @@ let retired_redeemer_source selected = String.concat "\n" [
   "    let second := Context.Tx.SignedBy(key);";
   "  if not " ^ selected ^ " then reject;"; "  accept"; "end."; ""]
 
-let assert_retired ~label src =
-  let outcome = P.compile_source src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    outcome.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  assert_bool
-    (label ^ ": must error: "
-    ^ String.concat "\n"
-        (List.map Cabol_backend.Diagnostic.to_string
-           outcome.Cabol_backend.Compile.diagnostics))
-    (errors <> []);
-  let retired =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        String.equal d.Cabol_backend.Diagnostic.code "PASC-SURFACE-RETIRED")
-      errors
-  in
-  assert_bool
-    (label ^ ": must carry [PASC-SURFACE-RETIRED]: "
-    ^ String.concat "\n"
-        (List.map Cabol_backend.Diagnostic.to_string
-           outcome.Cabol_backend.Compile.diagnostics))
-    (retired <> []);
-  let d = List.hd retired in
-  (match d.Cabol_backend.Diagnostic.primary with
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": line") 1 loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": col") 1 loc.Cabol_backend.Diagnostic.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+(* Retirement disarmed (lane 88 r10): [assert_retired] is retired
+   with it — all five pins are converted (occurrence pins for the
+   record shapes, admission pins for narrowing/redeemer/record). *)
 let with_record ?(source = record_source) level f =
   let path = Filename.temp_file "b05-record_" ".pascard" in
   Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
@@ -268,23 +238,73 @@ let test_record_config _ =
   List.iter (fun level -> with_record level (fun _ a ->
     assert_equal ~msg:"record route honors requested optimizer" ~printer:L.to_string level a.effective_optimization
   )) [L.O0;O1;O2;O3]
-(* FAM-1 retirement (lane 88 r9) FLAG: exact ctx-use source positions
-   have no locked spelling. Measured on the locked route at every level
-   (O0/O1/O2 two uses, O3 one use): every [ctx] use in the locked UPLC
-   carries the dummy 1:0-0 span — the EP lowering threads no source
-   occurrences (contrast the V-route cells above, which keep pinning the
-   internal canonical positions). The retired spelling is pinned below. *)
+(* Retirement disarmed (lane 88 r10) FLAG: exact ctx-use source
+   positions have no locked spelling. Measured on the locked route at
+   every level (O0/O1/O2 two uses, O3 one use): every [ctx] use in the
+   locked UPLC carries the dummy 1:0-0 span — the EP lowering threads
+   no source occurrences (contrast the V-route cells above, which keep
+   pinning the internal canonical positions). The older spelling keeps
+   its own occurrences below. *)
+let older_record_artifact level source =
+  let config =
+    { (Cabol_backend.Backend_config.default ()) with optimization = level }
+  in
+  artifact (P.compile_source_with ~config source)
+
+let origin_sites locs =
+  List.map
+    (fun loc -> (loc.A.filename, loc.A.line_start, loc.A.col_start))
+    locs
+
+(* The older record source reads Context at 8:11/8:31 (SignedBy leg)
+   and 9:13/9:46 (StartsAtOrAfter leg); every occurrence retains its
+   own position (contrast the locked route's dummy 1:0-0 spans). O3
+   reorders the redex; the moved source shifts every line by two. *)
 let test_older_record_occurrences_retired _ =
   List.iter
-    (fun level ->
-      with_record level (fun _ _ ->
-          assert_retired ~label:"older record occurrences" retired_record_source)
-      )
-    [ L.O0; O1; O2; O3 ]
+    (fun (level, want) ->
+      let a = older_record_artifact level retired_record_source in
+      assert_equal ~msg:"older record honors requested optimizer"
+        ~printer:L.to_string level a.effective_optimization;
+      assert_equal
+        ~msg:
+          ("older record occurrences at " ^ L.to_string level)
+        ~printer:(fun ps ->
+          String.concat ","
+            (List.map
+               (fun (f, l, c) -> Printf.sprintf "%s@%d:%d" f l c)
+               ps))
+        want
+        (origin_sites (origins a.uplc_program.term)))
+    [
+      ( L.O0,
+        [ ("<input>", 9, 13); ("<input>", 8, 11); ("<input>", 9, 46);
+          ("<input>", 8, 31); ("<input>", 1, 0); ("<input>", 1, 0);
+          ("<input>", 1, 0) ] );
+      ( L.O1,
+        [ ("<input>", 9, 13); ("<input>", 8, 11); ("<input>", 9, 46);
+          ("<input>", 8, 31); ("<input>", 1, 0); ("<input>", 1, 0);
+          ("<input>", 1, 0) ] );
+      ( L.O2,
+        [ ("<input>", 1, 0); ("<input>", 9, 13); ("<input>", 8, 11);
+          ("<input>", 9, 46); ("<input>", 8, 31); ("<input>", 1, 0);
+          ("<input>", 1, 0) ] );
+      ( L.O3,
+        [ ("<input>", 1, 0); ("<input>", 1, 0); ("<input>", 1, 0);
+          ("<input>", 8, 31); ("<input>", 9, 46); ("<input>", 8, 11);
+          ("<input>", 9, 13); ("<input>", 1, 0) ] );
+    ]
 
 let test_older_record_moved_retired _ =
-  with_record ~source:("\n\n" ^ record_source) L.O2 (fun _ _ ->
-      assert_retired ~label:"older moved record" ("\n\n" ^ retired_record_source))
+  let a = older_record_artifact L.O2 ("\n\n" ^ retired_record_source) in
+  assert_equal ~msg:"older moved record shifts every occurrence by two"
+    ~printer:(fun ps ->
+      String.concat ","
+        (List.map (fun (f, l, c) -> Printf.sprintf "%s@%d:%d" f l c) ps))
+    [ ("<input>", 1, 0); ("<input>", 11, 13); ("<input>", 10, 11);
+      ("<input>", 11, 46); ("<input>", 10, 31); ("<input>", 1, 0);
+      ("<input>", 1, 0) ]
+    (origin_sites (origins a.uplc_program.term))
 let test_source_free_routes_do_not_invent_source_uses _ =
   let parsed = match V.parse ~filename source with Ok value -> value | Error _ -> assert_failure "canonical fixture" in
   let a = artifact (Cabol_pascard.V2_teaching.compile_typed parsed.typed) in
@@ -298,33 +318,40 @@ let test_source_free_routes_do_not_invent_source_uses _ =
   assert_equal ~msg:"source-free record context has no source occurrence" [] (origins record.uplc_program.term)
 
 
-(* FAM-1 retirement (lane 88 r9) FLAG: let-bound predicate occurrence
-   ownership (with...as...do narrowing) and declared-redeemer-key
-   membership have no locked spelling — locked main blocks admit no
-   let-bound predicates and no [redeemer key: bytes] params (selection
-   moves into routine/case form, a different construct). The retired
-   spellings fail at the product route with located 1:1
-   PASC-SURFACE-RETIRED and no artifact. *)
+(* Retirement disarmed (lane 88 r10) FLAG: let-bound predicate
+   occurrence ownership (with...as...do narrowing) and
+   declared-redeemer-key membership have no locked spelling — locked
+   main blocks admit no let-bound predicates and no [redeemer key:
+   bytes] params (selection moves into routine/case form, a different
+   construct). The older spellings admit on the live older route. *)
 let test_older_narrowing_retired _ =
-  assert_retired ~label:"older narrowing membership" retired_narrow_source
+  let a = older_record_artifact L.O2 retired_narrow_source in
+  assert_bool "older narrowing admits (has occurrences)"
+    (origins a.uplc_program.term <> [])
 
 let test_older_redeemer_membership_retired _ =
   List.iter
     (fun selected ->
-      assert_retired ~label:("older redeemer membership (" ^ selected ^ ")")
-        (retired_redeemer_source selected))
+      let a =
+        older_record_artifact L.O2 (retired_redeemer_source selected)
+      in
+      assert_bool
+        ("older redeemer membership (" ^ selected ^ ") admits (has occurrences)")
+        (origins a.uplc_program.term <> []))
     [ "first"; "second" ]
 
 let test_older_record_retired _ =
-  assert_retired ~label:"older record route" retired_record_source
+  let a = older_record_artifact L.O2 retired_record_source in
+  assert_bool "older record route admits (has occurrences)"
+    (origins a.uplc_program.term <> [])
 
 let () = run_test_tt_main ("b05-source-occurrences" >::: [
   "canonical origins survive O0 through O3" >:: test_canonical_optimized_origins;
   "derived maps, explicit override, and transparent bytes" >:: test_derived_map_and_bytes;
   "record route forwards optional config" >:: test_record_config;
-  "older record occurrences retired (no locked positions)" >:: test_older_record_occurrences_retired;
-  "older record movement retired (no locked positions)" >:: test_older_record_moved_retired;
+  "older record occurrences keep positions (no locked positions)" >:: test_older_record_occurrences_retired;
+  "older record movement shifts positions (no locked positions)" >:: test_older_record_moved_retired;
   "source-free routes do not invent occurrences" >:: test_source_free_routes_do_not_invent_source_uses;
-  "older narrowing membership retired" >:: test_older_narrowing_retired;
-  "older redeemer membership retired" >:: test_older_redeemer_membership_retired;
-  "older record route retired" >:: test_older_record_retired])
+  "older narrowing membership admits" >:: test_older_narrowing_retired;
+  "older redeemer membership admits" >:: test_older_redeemer_membership_retired;
+  "older record route admits" >:: test_older_record_retired])
