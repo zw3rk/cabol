@@ -1306,17 +1306,28 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
          context trips the S-02 ungated-context backstop at
          finalization (two sha legs crash with
          A4G-E-UNGATED-CONTEXT). Compose the fragment under an
-         explicit Spending purpose declaration: the locked envelope
-         already narrows SpendingScript before any leg runs, so the
-         inner gate always passes — it only discharges the fragment
-         obligation, at one ScriptInfo walk per sha leg (measured
-         against the old program in the twin battery). *)
+         explicit purpose declaration matching the envelope cast: the
+         locked envelope already narrows the ScriptInfo before any leg
+         runs, so the inner gate always passes — it only discharges
+         the fragment obligation, at one ScriptInfo walk per sha leg
+         (measured against the old program in the twin battery). A
+         hardcoded Spending declaration would reject Minting-envelope
+         programs (the walk stages the Spending ScriptInfo shape);
+         gateless programs keep Spending, their only protection. *)
+      let guard_purpose, guard_reject =
+        match c.purpose_gate with
+        | Some (U.Minting, _, _) ->
+            ( Frag.Guard_minting,
+              "pascard locked: script purpose is not minting" )
+        | _ ->
+            ( Frag.Guard_spending,
+              "pascard locked: script purpose is not spending" )
+      in
       let gated =
         match
-          Frag.declare_purpose ~purpose:Frag.Guard_spending ~scope
+          Frag.declare_purpose ~purpose:guard_purpose ~scope
             ~context_var:c.ctx_var ~site:(site "sha256-purpose")
-            ~reject:"pascard locked: script purpose is not spending"
-            ~success:frag
+            ~reject:guard_reject ~success:frag
         with
         | Ok gated -> gated
         | Error e -> fail_fragment (Frag.error_code e) (Frag.error_message e)
