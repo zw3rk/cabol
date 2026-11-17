@@ -2477,9 +2477,13 @@ let bind_size_trunc bound result_var body =
     against [bound]: result > max OR result < min, where min is
     0 - max for a signed picture and 0 for an unsigned one (a negative
     result into an unsigned picture is a size error, as in COBOL).
-    Lane 86 r8 (review r6 N3): a trailing-P picture holds
-    (10^d - 1) * 10^tp at most. Without trailing P the historical
-    terms are built byte-identically. *)
+    Lane 86 r9 (review r8 B3): a trailing-P picture holds
+    10^size_digits - 1 at most. COBOL decimal-point alignment drops
+    the low-order digits into the P positions without a size error —
+    a size error is high-order loss only (|v| >= 10^(d+tp), where
+    size_digits already counts the P positions) — so 949 into
+    PIC 9PP fits (stores 900) while 1000 overflows. Without
+    trailing P the historical terms are built byte-identically. *)
 let bind_overflow_bool bound result_var ovf_var body =
   let max_var = fresh_var "sizemax" in
   let gt_var = fresh_var "sizegt" in
@@ -2497,15 +2501,25 @@ let bind_overflow_bool bound result_var ovf_var body =
        bind_primop PSub [ mk_value (VInt 0); mk_var max_name ] min_var (check max_name (mk_var min_var))
      else check max_name (mk_value (VInt 0)))
   in
-  if bound.size_tp = 0 then bind_size_max bound.size_digits max_var (finish max_var)
-  else
-    (* Scaled maximum ((10^d - 1) * 10^tp) under a fresh name. *)
-    let s_var = fresh_var "sizescale" in
-    let scaled_var = fresh_var "sizemaxscaled" in
-    bind_size_max (bound.size_digits - bound.size_tp) max_var
-      (bind_size_modulus bound.size_tp s_var
-         (bind_primop PMul [ mk_var max_var; mk_var s_var ] scaled_var
-            (finish scaled_var)))
+  bind_size_max bound.size_digits max_var (finish max_var)
+
+(** Lane 86 r9 (review r8 B3): whether stores into [bound]
+    scale: trailing-P pictures always, and leading-P (below-1)
+    pictures (zero integer digits: every non-zero integer is a size
+    error and every store truncates to 0 — [bind_size_trunc] already
+    computes this via the mod-1 path). Plain pictures keep the
+    historical raw store. *)
+let lane86_scales bound = bound.size_tp <> 0 || bound.size_digits = 0
+
+(** Lane 86 r9 (review r8 B3): the COBOL fit store of [TVar v]
+    for [bound]: without P scaling [fit v] is built verbatim (a
+    fitting value needs no truncation, so every plain site keeps
+    its historical term byte-for-byte); with P scaling only the
+    leading [size_digits - size_tp] positions receive digits and the
+    stored value is a multiple of 10^tp, on every path (fit,
+    truncation, NOT-only overflow, bare). *)
+let lane86_fit_store bound fit v =
+  if lane86_scales bound then bind_size_trunc bound v fit else fit v
 
 (** Lane 86 r2 (review r1 B2): bind the loop arm flag when a loop is
     lowering a single-statement body. [is_ovf] selects the literal:
@@ -3906,14 +3920,44 @@ and transform_stmt_body ctx stmt =
                 match size_plan with
                 | None -> (
                     match Transform_expr.redefines_splice_write ctx id (TVar sum) with
-                    | Some splice ->
-                        Transform_expr.lane76_record_splice_write ctx id
-                          Transform_context.Lane76_int;
-                        TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
-                    | None ->
-                        Transform_context.lane76_record_repr ctx id
-                          Transform_context.Lane76_int;
-                        Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
+                    | Some splice -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): a trailing-P
+                               store scales (see [lane86_fit_store]);
+                               the splice is rebuilt for the truncated
+                               variable. *)
+                            Transform_expr.lane76_record_splice_write ctx id
+                              Transform_context.Lane76_int;
+                            TLetCont (k, [sum],
+                              lane86_fit_store b
+                                (fun t ->
+                                  match Transform_expr.redefines_splice_write ctx id (TVar t) with
+                                  | Some s -> s
+                                  | None -> TLet (id, TVar t, mk_value VUnit))
+                                sum,
+                              TPrimApp (PAdd, [current; src_val], k))
+                        | _ ->
+                            Transform_expr.lane76_record_splice_write ctx id
+                              Transform_context.Lane76_int;
+                            TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k)))
+                    | None -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): see above. *)
+                            Transform_context.lane76_record_repr ctx id
+                              Transform_context.Lane76_int;
+                            let k = fresh_cont "add" in
+                            let sum = fresh_var "add_result" in
+                            TLetCont (k, [sum],
+                              lane86_fit_store b
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                                sum,
+                              TPrimApp (PAdd, [current; src_val], k))
+                        | _ ->
+                            Transform_context.lane76_record_repr ctx id
+                              Transform_context.Lane76_int;
+                            Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -3934,8 +3978,11 @@ and transform_stmt_body ctx stmt =
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      Utils.CpsPatterns.sequence
-                        [ store_hist sum; not_body ]
+                      lane86_fit_store bound
+                        (fun v ->
+                          Utils.CpsPatterns.sequence
+                            [ store_hist v; not_body ])
+                        sum
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -3969,9 +4016,21 @@ and transform_stmt_body ctx stmt =
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
                 match size_plan with
-                | None ->
-                    Utils.CpsPatterns.binary_op_assign PAdd current src_val
-                      id "add"
+                | None -> (
+                    match size_bound_of_dest ctx id with
+                    | Some b when lane86_scales b ->
+                        (* Lane 86 r9 (review r8 B3): a trailing-P
+                           store scales (see [lane86_fit_store]). *)
+                        let k = fresh_cont "add" in
+                        let sum = fresh_var "add_result" in
+                        TLetCont (k, [sum],
+                          lane86_fit_store b
+                            (fun t -> TLet (id, TVar t, mk_value VUnit))
+                            sum,
+                          TPrimApp (PAdd, [current; src_val], k))
+                    | _ ->
+                        Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                          id "add")
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
                     let k = fresh_cont "add" in
@@ -3993,7 +4052,11 @@ and transform_stmt_body ctx stmt =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
-                    let fit_prefix = TLet (id, TVar sum, not_body) in
+                    let fit_prefix =
+                      lane86_fit_store bound
+                        (fun v -> TLet (id, TVar v, not_body))
+                        sum
+                    in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
                          operands unwrap inside the combiner closure. *)
@@ -4075,8 +4138,11 @@ and transform_stmt_body ctx stmt =
                              else lane86_notonly_ovf_state ctx s_on dest
                            in
                            let fit_prefix =
-                             Utils.CpsPatterns.sequence
-                               [ store_hist sum; not_body ]
+                             lane86_fit_store bound
+                               (fun v ->
+                                 Utils.CpsPatterns.sequence
+                                   [ store_hist v; not_body ])
+                               sum
                            in
                            let outer tIf =
                              (* Lane 86 r3 (review r2 F7): a scalar
@@ -4196,14 +4262,44 @@ and transform_stmt_body ctx stmt =
                 match size_plan with
                 | None -> (
                     match Transform_expr.redefines_splice_write ctx id (TVar diff) with
-                    | Some splice ->
-                        Transform_expr.lane76_record_splice_write ctx id
-                          Transform_context.Lane76_int;
-                        TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
-                    | None ->
-                        Transform_context.lane76_record_repr ctx id
-                          Transform_context.Lane76_int;
-                        Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
+                    | Some splice -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): a trailing-P
+                               store scales (see [lane86_fit_store]);
+                               the splice is rebuilt for the truncated
+                               variable. *)
+                            Transform_expr.lane76_record_splice_write ctx id
+                              Transform_context.Lane76_int;
+                            TLetCont (k, [diff],
+                              lane86_fit_store b
+                                (fun t ->
+                                  match Transform_expr.redefines_splice_write ctx id (TVar t) with
+                                  | Some s -> s
+                                  | None -> TLet (id, TVar t, mk_value VUnit))
+                                diff,
+                              TPrimApp (PSub, [current; src_val], k))
+                        | _ ->
+                            Transform_expr.lane76_record_splice_write ctx id
+                              Transform_context.Lane76_int;
+                            TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k)))
+                    | None -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): see above. *)
+                            Transform_context.lane76_record_repr ctx id
+                              Transform_context.Lane76_int;
+                            let k = fresh_cont "sub" in
+                            let diff = fresh_var "sub_result" in
+                            TLetCont (k, [diff],
+                              lane86_fit_store b
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                                diff,
+                              TPrimApp (PSub, [current; src_val], k))
+                        | _ ->
+                            Transform_context.lane76_record_repr ctx id
+                              Transform_context.Lane76_int;
+                            Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -4224,8 +4320,11 @@ and transform_stmt_body ctx stmt =
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      Utils.CpsPatterns.sequence
-                        [ store_hist diff; not_body ]
+                      lane86_fit_store bound
+                        (fun v ->
+                          Utils.CpsPatterns.sequence
+                            [ store_hist v; not_body ])
+                        diff
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -4258,9 +4357,21 @@ and transform_stmt_body ctx stmt =
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
                 match size_plan with
-                | None ->
-                    Utils.CpsPatterns.binary_op_assign PSub current src_val
-                      id "sub"
+                | None -> (
+                    match size_bound_of_dest ctx id with
+                    | Some b when lane86_scales b ->
+                        (* Lane 86 r9 (review r8 B3): a trailing-P
+                           store scales (see [lane86_fit_store]). *)
+                        let k = fresh_cont "sub" in
+                        let diff = fresh_var "sub_result" in
+                        TLetCont (k, [diff],
+                          lane86_fit_store b
+                            (fun t -> TLet (id, TVar t, mk_value VUnit))
+                            diff,
+                          TPrimApp (PSub, [current; src_val], k))
+                    | _ ->
+                        Utils.CpsPatterns.binary_op_assign PSub current src_val
+                          id "sub")
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the difference, check it, store only on fit. *)
                     let k = fresh_cont "sub" in
@@ -4282,7 +4393,11 @@ and transform_stmt_body ctx stmt =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
-                    let fit_prefix = TLet (id, TVar diff, not_body) in
+                    let fit_prefix =
+                      lane86_fit_store bound
+                        (fun v -> TLet (id, TVar v, not_body))
+                        diff
+                    in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
                          operands unwrap inside the combiner closure. *)
@@ -4364,8 +4479,11 @@ and transform_stmt_body ctx stmt =
                              else lane86_notonly_ovf_state ctx s_on dest
                            in
                            let fit_prefix =
-                             Utils.CpsPatterns.sequence
-                               [ store_hist diff; not_body ]
+                             lane86_fit_store bound
+                               (fun v ->
+                                 Utils.CpsPatterns.sequence
+                                   [ store_hist v; not_body ])
+                               diff
                            in
                            let outer tIf =
                              (* Lane 86 r3 (review r2 F7): a scalar
@@ -4561,16 +4679,65 @@ and transform_stmt_body ctx stmt =
                shadow chain — the extras read [dest] directly, which the
                splice path does not bind. *)
             (match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
-            | [], Some splice ->
-                Transform_expr.lane76_record_splice_write ctx dest stored;
-                splice
-            | _ ->
-                Transform_context.lane76_record_repr ctx dest stored;
-                List.iter
-                  (fun extra ->
-                    Transform_context.lane76_record_repr ctx extra stored)
-                  extra_dests;
-                TLet (dest, expr_term, chain))
+            | [], Some splice -> (
+                match size_bound_of_dest ctx dest with
+                | Some b when lane86_scales b ->
+                    (* Lane 86 r9 (review r8 B3): a trailing-P store
+                       scales (see [lane86_fit_store]); the splice is
+                       rebuilt for the truncated variable. *)
+                    Transform_expr.lane76_record_splice_write ctx dest stored;
+                    let tmp = fresh_var "compute_bare" in
+                    TLet (tmp, expr_term,
+                      lane86_fit_store b
+                        (fun t ->
+                          match Transform_expr.redefines_splice_write ctx dest (TVar t) with
+                          | Some s -> s
+                          | None -> TLet (dest, TVar t, mk_value VUnit))
+                        tmp)
+                | _ ->
+                    Transform_expr.lane76_record_splice_write ctx dest stored;
+                    splice)
+            | _ -> (
+                let bounds =
+                  List.map (size_bound_of_dest ctx) (dest :: extra_dests)
+                in
+                let has_p =
+                  List.exists
+                    (function
+                      | Some b -> lane86_scales b
+                      | None -> false)
+                    bounds
+                in
+                if not has_p then (
+                  Transform_context.lane76_record_repr ctx dest stored;
+                  List.iter
+                    (fun extra ->
+                      Transform_context.lane76_record_repr ctx extra stored)
+                    extra_dests;
+                  TLet (dest, expr_term, chain))
+                else (
+                  (* Lane 86 r9 (review r8 B3): evaluate once; every
+                     receiver stores per its own picture (see
+                     [lane86_fit_store]). *)
+                  Transform_context.lane76_record_repr ctx dest stored;
+                  List.iter
+                    (fun extra ->
+                      Transform_context.lane76_record_repr ctx extra stored)
+                    extra_dests;
+                  let tmp = fresh_var "compute_bare" in
+                  let rec stores = function
+                    | [] -> mk_value VUnit
+                    | (d, b) :: rest -> (
+                        match b with
+                        | Some b when lane86_scales b ->
+                            lane86_fit_store b
+                              (fun t -> TLet (d, TVar t, stores rest))
+                              tmp
+                        | _ -> TLet (d, TVar tmp, stores rest))
+                  in
+                  TLet
+                    (tmp, expr_term,
+                     stores (List.combine (dest :: extra_dests) bounds)))))
         | Some (bounds, entry, s_on, on_zero) ->
             (* Lane 86: evaluate once into [tmp]; each receiver is stored
                iff it fits its PIC. A zero divisor already ran [on_zero]
@@ -4638,9 +4805,10 @@ and transform_stmt_body ctx stmt =
                          native integer, like the fit store). *)
                       TIf (mk_var ovf,
                         bind_size_trunc bound tmp store_of,
-                        store_of tmp)
-                  | Some (_, ovf) ->
-                      TIf (mk_var ovf, mk_value VUnit, store_of tmp))
+                        lane86_fit_store bound store_of tmp)
+                  | Some (bound, ovf) ->
+                      TIf (mk_var ovf, mk_value VUnit,
+                        lane86_fit_store bound store_of tmp))
                 per
             in
             (* Lane 86 r2 (review r1 B1): the overflow arm runs after
