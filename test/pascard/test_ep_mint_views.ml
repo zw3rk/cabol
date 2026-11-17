@@ -23,14 +23,14 @@
      authority-wrong-index, and ignores a foreign policy minting
      alongside (default, -O1).
    + mint_twin_agrees — the older-route twin (the verbatim FC04 port)
-     is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
-     default and -O1); the locked side keeps the whole battery against
-     the expected table.
+     compiles again (retirement disarmed) and runs the whole battery
+     against the expected table at default and -O1, alongside the
+     locked side.
    + mint_malformed_and_purpose — a malformed mint Value and a
      spending ScriptInfo reject on the locked route (fail closed).
    + mint_spending_gate — mint legs under a locked SpendingScript cast
-     compile but reject at runtime (fail closed); the older route's
-     same shape is retired (PASC-SURFACE-RETIRED, pinned).
+     are a located E008 refusal (ADDENDUM 6(3)); the older route keeps
+     its own purpose-mismatch refusal (E2330).
    + mint_or_terminal — an or-left mint leg runs the right branch on
      mismatch (B1): a mismatching mint with a satisfied right branch
      accepts.
@@ -40,12 +40,12 @@
    + mint_cross_purpose — purpose-bound legs without a cast are a
      located E008 refusal (B1; ADDENDUM 6(3) removed the runtime
      leg-false path, so the connective interplay never evaluates).
-   − mint_refusals — located checker refusals (E008 locked; the old
-     route's E2330 refusal is retired), no artifact.
-   R mint_exemplar — the older-route original is retired
-     (PASC-SURFACE-RETIRED, no artifact); the enrolled FC04 port
-     rewrite (locked) keeps the battery against the expected table
-     (default, -O1). *)
+   − mint_refusals — located checker refusals (E008 locked, E2330 on
+     the old route), no artifact.
+   R mint_exemplar — the older-route original compiles again
+     (retirement disarmed) and runs the same battery as the enrolled
+     FC04 port rewrite (locked): cross-route agreement (default,
+     -O1). *)
 
 open OUnit2
 
@@ -458,7 +458,7 @@ let test_mint_twin_agrees _ =
 
 let test_mint_malformed_and_purpose _ =
   (* A malformed mint Value and a spending ScriptInfo reject on the
-     locked route: fail closed. The older-route twin is retired
+     locked route: fail closed. The older-route twin agrees
      (pinned in test_mint_twin_agrees). *)
   let locked = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
   let malformed =
@@ -777,11 +777,11 @@ let () =
     >::: [
            "mint: battery accepts/rejects (default, -O1)"
            >:: test_mint_accepts_battery;
-           "mint: older-route twin retired, locked battery holds"
+           "mint: older-route twin agrees, locked battery holds"
            >:: test_mint_twin_agrees;
            "mint: malformed and purpose reject on the locked route"
            >:: test_mint_malformed_and_purpose;
-           "mint: spending gate fail-closed (old shape retired)"
+           "mint: spending gate fail-closed (both routes)"
            >:: test_mint_spending_gate;
            "mint: or-left runs the right branch on mismatch"
            >:: test_mint_or_terminal;
@@ -793,6 +793,6 @@ let () =
            >:: test_authority_connectives;
            "mint: txid/index kinds refused" >:: test_mint_txid_kinds;
            "mint: arity refused" >:: test_mint_arity;
-           "mint: FC04 port rewrite holds, original retired"
+           "mint: FC04 port rewrite holds, original agrees"
            >:: test_mint_exemplar;
          ])
