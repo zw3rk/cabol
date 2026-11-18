@@ -1193,6 +1193,18 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    programs on both trees are the two listed under "Still open" above
    (`adabasic_demoA.abas`, `structured_property_gate.abas`); the q2
    matrix claim stays scoped to its 73 rows.
+7. In-source `PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK` is ignored by
+   `check` (lane l99 review r5 N1; pre-existing, verdict-identical on
+   BASE and HEAD): on 31 PRAGMA sources over the 1318-source r5 matrix
+   — and the same programs under `--unchecked=ledger-context` — bare
+   `check` passes while `compile` refuses `[ABAS-CHECK-ROUTE]` (route
+   `rewarding`|`governance` refuses unchecked check classes:
+   `ledger-context`) from a route that does not honour the class.
+   USAGE.md documents the route refusals. Preferred later fix: the
+   check consults the same in-source policy (and flag) the owning
+   route consults, so `adabasic check` never passes a program
+   `compile` refuses; until then these 31 cells stay check-ok /
+   compile-refuse.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
