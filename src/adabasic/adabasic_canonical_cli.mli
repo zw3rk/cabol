@@ -49,6 +49,14 @@ val check_error_outcome : Syntax.error -> Compile.compile_outcome
     origin. *)
 val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 
+(** The `check` subcommand's rendering of a semantic-check failure: the
+    chain-equivalent wrap for the single-hint class, the contract-route
+    wrap (ABAS-LOWER + message + command notes) for the multi-hint class,
+    the exact echo otherwise. Shared with the `compile` check-echo path
+    so the two subcommands agree triple-for-triple. *)
+val check_subcommand_outcome :
+  filename:string -> Syntax_ast.program -> Basic_check.detailed_error -> Compile.compile_outcome
+
 val format_source :
   filename:string -> string -> (string, Syntax.error) result
 

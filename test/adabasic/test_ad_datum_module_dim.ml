@@ -603,9 +603,20 @@ let parse_checked ~label source =
   match Parser.parse ~filename:"ad_dim.abas" source with
   | Error error -> assert_failure (label ^ ": parse refused: " ^ error.code)
   | Ok program -> (
-      match Check.check program with
+      (* Lane 99 r4 B2: the contract route's check entry admits
+         multi-validator contracts (the contract and factory routes decide
+         them downstream); plain [Check.check] refuses them with E2401. *)
+      match Check.check ~skip_single_validator_rule:true program with
       | Error error -> Error error
       | Ok contract -> Ok contract)
+
+let check_error_contract ~label source =
+  match Parser.parse ~filename:"ad_dim.abas" source with
+  | Error error -> assert_failure (label ^ ": parse refused: " ^ error.code)
+  | Ok program -> (
+      match Check.check ~skip_single_validator_rule:true program with
+      | Ok _contract -> assert_failure (label ^ ": check unexpectedly accepted")
+      | Error error -> error)
 
 let test_merge_same_shape_second_dim_accepted _ =
   match parse_checked ~label:"same-shape merge" (two_validator_source ~second_dim_type:"VestingDatum") with
@@ -642,7 +653,7 @@ let test_merge_case_folded_spelling_refuses _ =
      synthesize two case-folded-equal type names — the surface's own
      duplicate-type law, at the second DIM's type position (11:21). *)
   let error =
-    check_error ~label:"E2213 case-folded DIM type"
+    check_error_contract ~label:"E2213 case-folded DIM type"
       (two_validator_source ~second_dim_type:"VESTINGDATUM")
   in
   assert_equal ~msg:"E2213: code" ~printer:(fun s -> s) "ABAS-E2213" error.code;
@@ -654,6 +665,32 @@ let test_merge_case_folded_spelling_refuses _ =
     (contains ~needle:"case-insensitively" error.message
     && contains ~needle:"one case-folded name carries one declaration"
          error.message)
+
+(* Lane 99 r4 B2: the decided check == compile law — plain [Check.check]
+   (like plain [compile]) refuses every multi-validator contract with the
+   CLI's E2401 diagnostic at the first validator's span. The CLI wraps the
+   same triple as [ABAS-LOWER] [ABAS-E2401] (see the contract-route cells
+   in evidence); the library error carries the inner triple. *)
+let test_multi_validator_plain_check_refuses_e2401 _ =
+  match
+    Parser.parse ~filename:"ad_dim.abas"
+      (two_validator_source ~second_dim_type:"VestingDatum")
+  with
+  | Error error -> assert_failure ("multi E2401: parse refused: " ^ error.code)
+  | Ok program -> (
+      match Check.check program with
+      | Ok _contract ->
+          assert_failure "multi E2401: plain check unexpectedly accepted"
+      | Error error ->
+          assert_equal ~msg:"E2401: code" ~printer:(fun s -> s) "ABAS-E2401"
+            error.code;
+          assert_equal ~msg:"E2401: line" 4 error.span.start.line;
+          assert_equal ~msg:"E2401: column" 1 error.span.start.column;
+          assert_equal ~msg:"E2401: exact message" ~printer:(fun s -> s)
+            "plain `compile` compiles one validator; contract `TwoDim` \
+             declares 2 validators (First, Second): there is no contract \
+             route for these validators"
+            error.message)
 
 (* ------------------------------------------------------------------ *)
 
@@ -680,6 +717,8 @@ let suite =
          test_merge_same_shape_second_dim_accepted;
          "merge: case-colliding spelling refuses E2213" >::
          test_merge_case_folded_spelling_refuses;
+         "multi-validator plain check refuses E2401" >::
+         test_multi_validator_plain_check_refuses_e2401;
          "WP2 appended DIM constructors resolve and check" >::
          test_wp2_authored_dims_check;
        ]

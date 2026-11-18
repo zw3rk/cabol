@@ -884,6 +884,36 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
    VALIDATOR … MINTING + CONTEXT prefix programs predate this lane;
    additive-only). A WITH-PAYLOAD minting body that does not state mint
    legs is refused located — never a silent accept. *)
+(** Lane 99 r2 item 3 (q2 b5-1): the boundary admission for
+    check==compile. [Ok ()] when this route would lower the validator;
+    [Error error] with the exact refusal triple otherwise — but only for
+    validators this route would see (MINTING CONTEXT with a WITH PAYLOAD
+    body, no parameters); anything else is [Ok ()] (not ours to judge:
+    payload-free shapes keep their pre-lane routes, later lowering
+    failures keep today's check behavior). *)
+let admission_for_check (contract : Core.contract)
+    (validator : Core.validator) : (unit, Syntax.error) result =
+  if
+    validator.Core.purpose <> Some Core.Minting
+    || validator.Core.context = None || validator.Core.parameters <> []
+  then Ok ()
+  else
+    (* FUNCTION-mediated operands resolve after the shared unfold, exactly
+       as [try_compile_with] sees them. *)
+    let validator =
+      Basic_core_residual.inline_validator contract.functions validator
+    in
+    match payload_body validator with
+    | None -> Ok ()
+    | Some (_, inner) -> (
+        match mint_legs [] inner with
+        | None | Some ([], _) ->
+            Error
+              (mk_error validator.Core.span malformed_core
+                 "a MINTING CONTEXT payload body states only MINTS_OWN_* \
+                  REQUIRE legs before ACCEPT")
+        | Some _ -> Ok ())
+
 let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   if validator.Core.purpose <> Some Core.Minting || validator.Core.context = None

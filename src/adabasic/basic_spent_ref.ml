@@ -60,7 +60,7 @@ let term_names (t : Cps.term) : (string, unit) Hashtbl.t =
    decoder's own purpose check). Run [body] when its first field is a
    well-formed TxOutRef, else reject explicitly. [fresh] yields binder names
    unused in [body]. *)
-let with_reference ?(fault = true) ~(fresh : unit -> string)
+let with_reference ?(fault = true) ?(d2_checks = false) ~(fresh : unit -> string)
     ~(si_fields : Cps.var) (body : Cps.term) : Cps.term =
   let sp = Builder.synthetic_span ~filename:"spent-ref-guard" () in
   let v = Builder.var sp in
@@ -116,13 +116,20 @@ let with_reference ?(fault = true) ~(fresh : unit -> string)
                                                 when_data_kind idx 3
                                                   (fun () -> body))))))))))))
   in
-  if fault then
-    bind Cps.PHeadList [ v si_fields ] (fun r ->
+  (* D2: null-prove the head as well, so an empty ScriptInfo rejects
+     by name at -O0/-O1/-O2 instead of faulting the head builtin. *)
+  let head_checked k =
+    if d2_checks then
+      bind Cps.PNullList [ v si_fields ] (fun n ->
+          Builder.if_ sp (v n) reject
+            (bind Cps.PHeadList [ v si_fields ] k))
+    else bind Cps.PHeadList [ v si_fields ] k
+  in
+  if fault || d2_checks then
+    head_checked (fun r ->
         when_data_kind r 0 (fun () ->
             bind Cps.PUnConstrData [ v r ] from_pair))
-  else
-    bind Cps.PHeadList [ v si_fields ] (fun r ->
-        bind Cps.PUnConstrData [ v r ] from_pair)
+  else head_checked (fun r -> bind Cps.PUnConstrData [ v r ] from_pair)
 
 (* A name supply whose names occur nowhere in [taken]. *)
 let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =
@@ -149,7 +156,7 @@ let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =
     envelope checks instead, and GEN-7 core spending keeps the legacy
     walks — so the flag only matters to a future caller that nests a
     fused gate inside this prefix again. *)
-let guard ?(gated = false) ?(fault_guards = false) ~context_var
+let guard ?(gated = false) ?(fault_guards = false) ?(d2_checks = false) ~context_var
     (body : Cps.term) : Cps.term =
   let taken = term_names body in
   Hashtbl.replace taken context_var ();
@@ -179,27 +186,39 @@ let guard ?(gated = false) ?(fault_guards = false) ~context_var
       (fun ok -> Builder.if_ sp (v ok) (then_ ()) reject)
   in
   let uncons_ctx k =
-    if fault_guards then
+    if fault_guards || d2_checks then
       when_data_kind context_var 0 (fun () ->
           bind Cps.PUnConstrData [ v context_var ] k)
     else bind Cps.PUnConstrData [ v context_var ] k
   in
   let uncons_si si k =
-    if fault_guards then
+    if fault_guards || d2_checks then
       when_data_kind si 0 (fun () -> bind Cps.PUnConstrData [ v si ] k)
     else bind Cps.PUnConstrData [ v si ] k
   in
+  (* D2: null-prove the context-field walk, so a short context rejects
+     by name at -O0/-O1/-O2 instead of faulting a tail/head builtin.
+     At default/O3 the raw steps stand. *)
+  let nonempty xs k =
+    if d2_checks then
+      bind Cps.PNullList [ v xs ] (fun n ->
+          Builder.if_ sp (v n) reject (k ()))
+    else k ()
+  in
   uncons_ctx (fun ctx_pair ->
       bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
-          bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
-              bind Cps.PTailList [ v t1 ] (fun t2 ->
-                  bind Cps.PHeadList [ v t2 ] (fun si ->
-                      uncons_si si (fun si_pair ->
+          nonempty ctx_fields (fun () ->
+              bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
+                  nonempty t1 (fun () ->
+                      bind Cps.PTailList [ v t1 ] (fun t2 ->
+                          nonempty t2 (fun () ->
+                              bind Cps.PHeadList [ v t2 ] (fun si ->
+                                  uncons_si si (fun si_pair ->
                                   if gated then
                                     bind Cps.PSndPair [ v si_pair ]
                                       (fun si_fields ->
-                                        with_reference ~fresh ~si_fields
-                                          body)
+                                        with_reference ~d2_checks ~fresh
+                                          ~si_fields body)
                                   else
                                     bind Cps.PFstPair [ v si_pair ]
                                       (fun si_tag ->
@@ -212,6 +231,6 @@ let guard ?(gated = false) ?(fault_guards = false) ~context_var
                                             Builder.if_ sp (v is_spending)
                                               (bind Cps.PSndPair [ v si_pair ]
                                                  (fun si_fields ->
-                                                   with_reference ~fresh
-                                                     ~si_fields body))
-                                              reject))))))))
+                                                   with_reference ~d2_checks
+                                                     ~fresh ~si_fields body))
+                                              reject)))))))))))
