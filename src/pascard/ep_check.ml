@@ -6,8 +6,12 @@
    - R1: no params; the body is a single accept; the context is ignored.
    - R2: params with no casts; legs over TxInfo paths, consts and
      literals; a purpose-specific read below ctx.ScriptInfo (such as
-     .Datum) is refused — it needs the cast. The script has no purpose
-     check.
+     .Datum) is refused — it needs the cast, as is any purpose-gated
+     leg (ADDENDUM 6(3) + 8(1): MintsAsset*, SpendsAsset*,
+     OutputPays*, AssetPaidToAtLeast, EndsBefore/EndsAtOrBefore,
+     SignedBy, StartsAtOrAfter/StartsAfter). The script has no purpose
+     check; ValuePaidToAtLeast, Sha256 and Sha256Of keep their own
+     S-02 Spending guard.
    - locked/named: entry casts bind every declared var and dominate the
      policy; the ScriptInfo cast states the purpose once.
 
@@ -891,11 +895,14 @@ let check_threshold_call scope name a1 a2 key_args =
           | Error _ as e -> e
           | Ok keys -> Ok (bound, threshold, keys)))
 
-(* Lane 88 r10 (twin 4): a currency-symbol/token-name operand admits
-   a quoted hex literal (even length, at most 64 hex characters), a
-   declared 28-byte PaymentKeyHash const, or a 28-byte datum field —
-   the older route's asset-bytes rule (quoted strings and other
-   shapes refuse E008, mirroring E005). *)
+(* Lane 88 r10 (twin 4), narrowed r13 (ADDENDUM 8(2)): the
+   token-name operand admits a quoted hex literal (even length, at
+   most 64 hex characters), a declared 28-byte PaymentKeyHash const,
+   or a 28-byte datum field — the older route's asset-bytes rule
+   (quoted strings and other shapes refuse E008, mirroring E005).
+   The currency-symbol operand left for the key slot
+   ([check_policy_id_operand]); this helper now serves token names
+   only. *)
 let check_asset_operand scope name ~label a =
   match check_value_operand scope a with
   | Error _ as e -> e
@@ -911,7 +918,7 @@ let check_asset_operand scope name ~label a =
           if String.length s <> 28 then
             err "PASC-EP-E008" (expr_at a)
               (Printf.sprintf
-                 "'%s' needs a 28-byte currency-symbol/token const (a \
+                 "'%s' needs a 28-byte token-name const (a \
                   PaymentKeyHash const holds 28 bytes)"
                  name)
           else Ok operand
@@ -919,7 +926,7 @@ let check_asset_operand scope name ~label a =
       | _ ->
           err "PASC-EP-E008" (expr_at a)
             (Printf.sprintf
-               "'%s' needs a quoted hex literal, a declared PaymentKeyHash \
+               "'%s' needs a quoted hex token name, a declared PaymentKeyHash \
                 const, or a 28-byte datum field%s"
                name (operand_why operand)))
 
@@ -945,11 +952,49 @@ let check_asset_bound scope name a symbol token =
                "'%s' needs a finite non-negative integer mint bound%s" name
                (operand_why operand)))
 
+(* Lane 88 r13 (ADDENDUM 8(2)): the policy-id / currency-symbol slot
+   is a key slot (FAM-2): only a validated 56-hex PaymentKeyHash
+   constructor or a declared 28-byte constant; a quoted string is the
+   located PASC-P5-E005 exactly as in the other key slots
+   (review-r11/probes/quoted_sym.pascard). A PaymentKeyHash script
+   parameter is admitted like the other key slots; a datum field is
+   refused (E008, like the stake/governing key slots). The token-name
+   slot keeps the asset-bytes rule ([check_asset_operand]). There is
+   no empty-policy spelling on this surface: Ada is read through the
+   lovelace legs (OutputPaysLovelaceAtLeast/ValuePaidToAtLeast), and
+   the empty token name ("") keeps working in the token slot. *)
+let check_policy_id_operand scope name a =
+  match check_value_operand scope a with
+  | Error _ as e -> e
+  | Ok operand -> (
+      match operand with
+      | O_bytes_lit _ -> refuse_bare_string_key name (expr_at a)
+      | O_const_bytes s ->
+          if String.length s <> 28 then
+            err "PASC-EP-E008" (expr_at a)
+              (Printf.sprintf
+                 "'%s' needs a 28-byte currency-symbol const (a \
+                  PaymentKeyHash const holds 28 bytes)"
+                 name)
+          else Ok operand
+      | O_param { pty = P_pkh; _ } -> Ok operand
+      | O_datum _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a PaymentKeyHash const or parameter (a datum \
+                field is not a declared policy id)%s"
+               name (operand_why operand))
+      | _ ->
+          err "PASC-EP-E008" (expr_at a)
+            (Printf.sprintf
+               "'%s' needs a PaymentKeyHash const or parameter%s" name
+               (operand_why operand)))
+
 (* Lane 88 r10 (twin 4): the whole asset-mint call in one helper so
    the predicate arm keeps the proven nesting shape: symbol, token,
    then the bound. *)
 let check_asset_call scope name a1 a2 a3 =
-  match check_asset_operand scope name ~label:"currency symbol" a1 with
+  match check_policy_id_operand scope name a1 with
   | Error _ as e -> e
   | Ok symbol -> (
       match check_asset_operand scope name ~label:"token name" a2 with
@@ -1156,7 +1201,7 @@ let check_mints_asset_quantity scope name a symbol token =
 (* Lane 88 r10 (twin 5): the whole exact asset-mint call in one helper
    so the predicate arm keeps the proven nesting shape. *)
 let check_mints_exact_call scope name a1 a2 a3 =
-  match check_asset_operand scope name ~label:"currency symbol" a1 with
+  match check_policy_id_operand scope name a1 with
   | Error _ as e -> e
   | Ok symbol -> (
       match check_asset_operand scope name ~label:"token name" a2 with
@@ -1433,11 +1478,13 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
             | _ -> failwith "arity checked above")
         | Ep_schema.Mints_asset_at_least { mint_field; mint_field_name } -> (
             (* Lane 88 r10 (twin 4): the asset-mint leg reads the
-               transaction, the currency symbol and token name as
-               bytes, and the bound as a finite non-negative integer
+               transaction, the currency symbol as a key-slot policy
+               id (r13 ADDENDUM 8(2): constructor or declared const;
+               quoted symbols refuse PASC-P5-E005) and the token name
+               as bytes, and the bound as a finite non-negative integer
                literal or const (the older route's finite non-negative
                bound law; datum/arithmetic bounds stay a twin gap). A
-               quoted symbol/token is even-length hex of at most 64
+               quoted token is even-length hex of at most 64
                characters (the older asset-bytes rule); declared
                PaymentKeyHash consts and 28-byte datum fields arrive
                decoded. *)
@@ -1504,8 +1551,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
             | _ -> failwith "arity checked above")
         | Ep_schema.Spends_asset_at_least { inputs_field; inputs_field_name } -> (
             (* Lane 88 r10 (twin 6): the input-side asset leg takes the
-               same operands as the mint legs (asset-bytes symbol and
-               token, finite non-negative bound). *)
+               same operands as the mint legs (key-slot symbol and
+               asset-bytes token, finite non-negative bound). *)
             match args with
             | [ a0; a1; a2; a3 ] -> (
                 match a0 with
@@ -1537,9 +1584,10 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
         | Ep_schema.Output_pays_asset_at_least { outputs_field; outputs_field_name } -> (
             (* Lane 88 r10 (twin 7): the per-output existence leg reads
                the paid party as key bytes plus the mint-leg asset
-               operands (asset-bytes symbol and token, finite
+               operands (key-slot symbol and asset-bytes token, finite
                non-negative bound). A quoted party is refused like any
-               other quoted key (B2); a quoted symbol/token follows the
+               other quoted key (B2); a quoted symbol refuses
+               PASC-P5-E005 while a quoted token follows the
                asset-bytes rule. *)
             match args with
             | [ a0; a1; a2; a3; a4 ] -> (
@@ -1591,8 +1639,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
         | Ep_schema.Asset_paid_to_at_least { outputs_field; outputs_field_name } -> (
             (* Lane 88 r10 (twin 8): the every-output sum leg reads the
                same operands as the per-output existence leg (paid party
-               as key bytes, asset-bytes symbol and token, finite
-               non-negative bound). *)
+               as key bytes, key-slot symbol and asset-bytes token,
+               finite non-negative bound). *)
             match args with
             | [ a0; a1; a2; a3; a4 ] -> (
                 match a0 with
@@ -3134,24 +3182,50 @@ and check_with_params prog units schema infile consts
                     | Error _ as e -> e
                     | Ok () -> assemble prog scope pname !policy)))
 
-(* ADDENDUM 6(3) (user decision 2026-11-17): purpose-specific legs
-   require the matching purpose cast. A program that uses one without
-   casting its purpose is a located compile error naming the needed
-   cast — never a silent runtime leg-false. The mapping mirrors the
-   legs' walks: mint/authority legs read the Minting views,
-   withdrawals/reward legs the Rewarding prologue, governance legs
-   their family's ScriptInfo shape, own-hash and threshold the
-   Spending-gated views. Envelope legs (signatories, validity,
-   outputs, input sums, digests) stay purpose-free. *)
+(* ADDENDUM 6(3) (user decision 2026-11-17) + ADDENDUM 8(1) (user
+   decision 2026-11-18): purpose-gated legs require the matching
+   purpose cast. A program that uses one without casting its purpose
+   is a located compile error naming the needed cast — never a silent
+   runtime leg-false. 6(3) bound the purpose-specific legs (mint/
+   authority read the Minting views, withdrawals/reward legs the
+   Rewarding prologue, governance legs their family's ScriptInfo
+   shape, own-hash and threshold the Spending-gated views). 8(1)
+   extends the rule to the value legs (MintsAssetAtLeast,
+   MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast,
+   OutputPaysLovelaceAtLeast and every other OutputPays* leg,
+   AssetPaidToAtLeast, EndsBefore, EndsAtOrBefore) and, by the 8(1)
+   audit, to SignedBy, StartsAtOrAfter and StartsAfter: each of these
+   reads a purpose-gated field on the older route (the older route
+   defaults every purpose-less program to Spending and rejects foreign
+   purposes at runtime), while the gateless locked walk accepts any
+   Constr ScriptInfo. ValuePaidToAtLeast, Sha256 and Sha256Of stay
+   purpose-free: their locked walks keep the S-02 Spending guard and
+   already reject foreign purposes exactly like the older route
+   (r13 audit). *)
 and leg_purpose_at : bool_expr -> (Ep_units.purpose * string * span) option
     = function
   | E_mints_one { at; _ } -> Some (Ep_units.Minting, "MintsExactlyOne", at)
-  (* NOTE (ADDENDUM 6(3) scope): the explicit-key mint legs
-     (MintsAssetAtLeast/MintsAssetExactly) stay purpose-free. Their
-     walks read explicit mint entries on any ScriptInfo, and the older
-     value route hard-gates Spending — so a Minting cast would make
-     old/twin verdict agreement impossible (no fixture accepts on
-     both sides). The decision's named whole-mint legs stay bound. *)
+  | E_mints_asset_at_least { at; _ } ->
+      Some (Ep_units.Spending, "MintsAssetAtLeast", at)
+  | E_mints_asset_exactly { at; _ } ->
+      Some (Ep_units.Spending, "MintsAssetExactly", at)
+  | E_spends_asset_at_least { at; _ } ->
+      Some (Ep_units.Spending, "SpendsAssetAtLeast", at)
+  | E_output_pays_asset { at; _ } ->
+      Some (Ep_units.Spending, "OutputPaysAssetAtLeast", at)
+  | E_asset_paid { at; _ } ->
+      Some (Ep_units.Spending, "AssetPaidToAtLeast", at)
+  | E_output_pays_lovelace { at; _ } ->
+      Some (Ep_units.Spending, "OutputPaysLovelaceAtLeast", at)
+  | E_ends_before { at; _ } -> Some (Ep_units.Spending, "EndsBefore", at)
+  | E_ends_at_or_before { at; _ } ->
+      Some (Ep_units.Spending, "EndsAtOrBefore", at)
+  | E_signed_by { at; _ } -> Some (Ep_units.Spending, "SignedBy", at)
+  | E_starts_after { strict; at; _ } ->
+      Some
+        ( Ep_units.Spending,
+          (if strict then "StartsAfter" else "StartsAtOrAfter"),
+          at )
   | E_authority { at; _ } -> Some (Ep_units.Minting, "AuthoritySpent", at)
   | E_withdraws_from { at; _ } -> Some (Ep_units.Rewarding, "WithdrawsFrom", at)
   | E_withdraws_at_least { at; _ } ->
@@ -3168,11 +3242,8 @@ and leg_purpose_at : bool_expr -> (Ep_units.purpose * string * span) option
   | E_own_hash { at; _ } -> Some (Ep_units.Spending, "OwnHashIs", at)
   | E_threshold_count { at; _ } ->
       Some (Ep_units.Spending, "CountUniqueAtLeast", at)
-  | E_signed_by _ | E_starts_after _ | E_paid _ | E_mints_asset_at_least _
-  | E_mints_asset_exactly _ | E_spends_asset_at_least _
-  | E_output_pays_asset _ | E_asset_paid _ | E_ends_before _
-  | E_ends_at_or_before _ | E_output_pays_lovelace _ | E_sha _ | E_sha256_of _
-  | E_and _ | E_or _ | E_not _ | E_cmp _ ->
+  | E_paid _ | E_sha _ | E_sha256_of _ | E_and _ | E_or _ | E_not _
+  | E_cmp _ ->
       None
 
 and purpose_noun = function
