@@ -489,8 +489,10 @@ let test_mint_spending_gate _ =
     old_spending_mint_src
 
 let test_mint_or_terminal _ =
-  (* An or-left mint leg runs the right branch on mismatch (B1): a
-     mismatching mint with a satisfied right branch accepts. *)
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): the mint-or-SignedBy shape is
+     a located compile refusal — the SignedBy arm needs the Spending
+     purpose while the policy carries a Minting cast (PASC-EP-E008);
+     the r12 B1 verdict rows are removed. *)
   let ben_hex =
     let buf = Buffer.create 56 in
     Bytes.iter
@@ -498,26 +500,8 @@ let test_mint_or_terminal _ =
       (Bytes.of_string ben28);
     Buffer.contents buf
   in
-  let uplc = compile_cli ~label:"or/default" ~opt:"" (locked_or_src ben_hex) in
-  let bad_mint =
-    arg_of_data
-      (Fx.to_script_context_data
-         ~mint:(Fx.data_mint_value [ (policy, [ ("nft", 2) ]) ])
-         ~input_refs:good_refs ~signatories:[ ben28 ] (minting_base ()))
-  in
-  assert_verdict "or/mint-false/signed" Accept
-    (evaluate "or/mint-false/signed" uplc bad_mint);
-  let good_mint =
-    arg_of_data
-      (Fx.to_script_context_data
-         ~mint:(Fx.data_mint_value good_entries)
-         ~input_refs:good_refs ~signatories:[] (minting_base ()))
-  in
-  assert_verdict "or/mint-true/unsigned" Accept
-    (evaluate "or/mint-true/unsigned" uplc good_mint);
-  let uplc_o1 = compile_cli ~label:"or/-O1" ~opt:"1" (locked_or_src ben_hex) in
-  assert_verdict "or/-O1/mint-false/signed" Accept
-    (evaluate "or/-O1/mint-false/signed" uplc_o1 bad_mint)
+  assert_cli_refuses ~label:"or/minting+signer" ~code:"PASC-EP-E008"
+    (locked_or_src ben_hex)
 
 (* + connective matrices (B1): [not]/[if] over the mint leg and
    [or]/[not]/[if] over the authority leg run [fail] on a false
@@ -783,7 +767,7 @@ let () =
            >:: test_mint_malformed_and_purpose;
            "mint: spending gate fail-closed (both routes)"
            >:: test_mint_spending_gate;
-           "mint: or-left runs the right branch on mismatch"
+           "mint: or-left minting+signer refuses (mixed purpose)"
            >:: test_mint_or_terminal;
            "mint: not/if over the mint leg (B1)"
            >:: test_mint_connectives;
