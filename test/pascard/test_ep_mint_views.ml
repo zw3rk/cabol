@@ -489,10 +489,8 @@ let test_mint_spending_gate _ =
     old_spending_mint_src
 
 let test_mint_or_terminal _ =
-  (* Lane 88 r13 (ADDENDUM 8(1), audit): the mint-or-SignedBy shape is
-     a located compile refusal — the SignedBy arm needs the Spending
-     purpose while the policy carries a Minting cast (PASC-EP-E008);
-     the r12 B1 verdict rows are removed. *)
+  (* An or-left mint leg runs the right branch on mismatch (B1): a
+     mismatching mint with a satisfied right branch accepts. *)
   let ben_hex =
     let buf = Buffer.create 56 in
     Bytes.iter
@@ -500,8 +498,78 @@ let test_mint_or_terminal _ =
       (Bytes.of_string ben28);
     Buffer.contents buf
   in
-  assert_cli_refuses ~label:"or/minting+signer" ~code:"PASC-EP-E008"
-    (locked_or_src ben_hex)
+  let uplc = compile_cli ~label:"or/default" ~opt:"" (locked_or_src ben_hex) in
+  let bad_mint =
+    arg_of_data
+      (Fx.to_script_context_data
+         ~mint:(Fx.data_mint_value [ (policy, [ ("nft", 2) ]) ])
+         ~input_refs:good_refs ~signatories:[ ben28 ] (minting_base ()))
+  in
+  assert_verdict "or/mint-false/signed" Accept
+    (evaluate "or/mint-false/signed" uplc bad_mint);
+  let good_mint =
+    arg_of_data
+      (Fx.to_script_context_data
+         ~mint:(Fx.data_mint_value good_entries)
+         ~input_refs:good_refs ~signatories:[] (minting_base ()))
+  in
+  assert_verdict "or/mint-true/unsigned" Accept
+    (evaluate "or/mint-true/unsigned" uplc good_mint);
+  let uplc_o1 = compile_cli ~label:"or/-O1" ~opt:"1" (locked_or_src ben_hex) in
+  assert_verdict "or/-O1/mint-false/signed" Accept
+    (evaluate "or/-O1/mint-false/signed" uplc_o1 bad_mint)
+
+(* Lane 88 r13 (ADDENDUM 8(1) correction): a value leg under a
+   non-Spending cast compiles — the cast pins the purpose exactly
+   like the older route (r11 pairs: seven Minting-cast + SignedBy
+   corpus rewrites verdict-agree). Coherence for MintsAssetAtLeast
+   under Minting: minted asset present accepts; absent/short rejects;
+   a Spending ScriptInfo rejects via the cast gate. *)
+let locked_mint_value_src =
+  Printf.sprintf
+    {|program MintValue;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+const
+  pol: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsAssetAtLeast(ctx.TxInfo, pol, "6e6674", 1));
+  accept
+end.|}
+    "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+
+let test_mint_value_under_minting _ =
+  let uplc = compile_cli ~label:"mint-value/default" ~opt:"" locked_mint_value_src in
+  let uplc_o1 =
+    compile_cli ~label:"mint-value/-O1" ~opt:"1" locked_mint_value_src
+  in
+  let present =
+    arg_of_data
+      (mint_ctx ~entries:[ (policy, [ ("nft", 1) ]) ] ~input_refs:good_refs)
+  in
+  let absent =
+    arg_of_data (mint_ctx ~entries:[] ~input_refs:good_refs)
+  in
+  let short =
+    arg_of_data
+      (mint_ctx ~entries:[ (policy, [ ("nft", 0) ]) ] ~input_refs:good_refs)
+  in
+  let spending =
+    arg_of_data (spending_base_ctx ~mint:good_entries ~input_refs:good_refs)
+  in
+  List.iter
+    (fun (uplc, lv) ->
+      assert_verdict (lv ^ "/present") Accept (evaluate (lv ^ "/present") uplc present);
+      assert_verdict (lv ^ "/absent") Reject (evaluate (lv ^ "/absent") uplc absent);
+      assert_verdict (lv ^ "/short") Reject (evaluate (lv ^ "/short") uplc short);
+      assert_verdict (lv ^ "/spending") Reject
+        (evaluate (lv ^ "/spending") uplc spending))
+    [ (uplc, "default"); (uplc_o1, "-O1") ]
 
 (* + connective matrices (B1): [not]/[if] over the mint leg and
    [or]/[not]/[if] over the authority leg run [fail] on a false
@@ -767,8 +835,10 @@ let () =
            >:: test_mint_malformed_and_purpose;
            "mint: spending gate fail-closed (both routes)"
            >:: test_mint_spending_gate;
-           "mint: or-left minting+signer refuses (mixed purpose)"
+           "mint: or-left runs the right branch on mismatch"
            >:: test_mint_or_terminal;
+           "mint: value leg under a Minting cast coheres"
+           >:: test_mint_value_under_minting;
            "mint: not/if over the mint leg (B1)"
            >:: test_mint_connectives;
            "mint: cross-purpose guard routing (B1)"

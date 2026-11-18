@@ -325,6 +325,14 @@ type scope = {
   mutable datum_record : datum_record_ref option;
 }
 
+(* ADDENDUM 8(1) (user decision 2026-11-18): what a purpose-gated
+   leg demands of the program's purpose cast. [Specific p] (ADDENDUM
+   6(3) legs) needs exactly purpose [p]; [Any_cast] (value/Ends legs
+   and the audited SignedBy/Starts legs, whose walks read
+   purpose-free TxInfo fields) is satisfied by a cast to any purpose —
+   only a program with no cast at all refuses. *)
+and cast_need = Specific of Ep_units.purpose | Any_cast
+
 and var_kind =
   | V_context
   | V_cast of { purpose : Ep_units.purpose; case_shape : Ep_schema.case_shape }
@@ -3184,65 +3192,76 @@ and check_with_params prog units schema infile consts
                     | Ok () -> assemble prog scope pname !policy)))
 
 (* ADDENDUM 6(3) (user decision 2026-11-17) + ADDENDUM 8(1) (user
-   decision 2026-11-18): purpose-gated legs require the matching
-   purpose cast. A program that uses one without casting its purpose
-   is a located compile error naming the needed cast — never a silent
-   runtime leg-false. 6(3) bound the purpose-specific legs (mint/
-   authority read the Minting views, withdrawals/reward legs the
-   Rewarding prologue, governance legs their family's ScriptInfo
-   shape, own-hash and threshold the Spending-gated views). 8(1)
-   extends the rule to the value legs (MintsAssetAtLeast,
-   MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast,
-   OutputPaysLovelaceAtLeast and every other OutputPays* leg,
-   AssetPaidToAtLeast, EndsBefore, EndsAtOrBefore) and, by the 8(1)
-   audit, to SignedBy, StartsAtOrAfter and StartsAfter: each of these
-   reads a purpose-gated field on the older route (the older route
-   defaults every purpose-less program to Spending and rejects foreign
-   purposes at runtime), while the gateless locked walk accepts any
-   Constr ScriptInfo. ValuePaidToAtLeast, Sha256 and Sha256Of stay
-   purpose-free: their locked walks keep the S-02 Spending guard and
-   already reject foreign purposes exactly like the older route
-   (r13 audit). *)
-and leg_purpose_at : bool_expr -> (Ep_units.purpose * string * span) option
+   decision 2026-11-18): purpose-gated legs require a purpose cast. A
+   program that uses one without casting its purpose is a located
+   compile error naming the cast to add — never a silent runtime
+   leg-false. 6(3) binds the purpose-specific legs to their matching
+   cast (mint/authority read the Minting views, withdrawals/reward
+   legs the Rewarding prologue, governance legs their family's
+   ScriptInfo shape, own-hash and threshold the Spending-gated
+   views). 8(1) covers the purpose-free-walk legs (the value legs
+   MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast,
+   OutputPaysAssetAtLeast, OutputPaysLovelaceAtLeast and every other
+   OutputPays* leg, AssetPaidToAtLeast, EndsBefore, EndsAtOrBefore
+   and, by the 8(1) audit, SignedBy, StartsAtOrAfter and
+   StartsAfter): their walks read purpose-free TxInfo fields, so with
+   ANY purpose cast the program pins its purpose exactly like the
+   older route (r11 pairs: seven Minting-cast + SignedBy corpus
+   rewrites verdict-agree, incl. Minting flat_accept). The gap exists
+   only with no cast at all: the older route defaults every
+   purpose-less program to Spending and rejects foreign purposes at
+   runtime, while the gateless locked walk accepts any Constr
+   ScriptInfo — hence the no-cast refusal names the Spending cast.
+   ValuePaidToAtLeast, Sha256 and Sha256Of stay purpose-free: their
+   locked walks keep the S-02 Spending guard and already reject
+   foreign purposes exactly like the older route (r13 audit). *)
+and leg_purpose_at : bool_expr -> (cast_need * string * span) option
     = function
-  | E_mints_one { at; _ } -> Some (Ep_units.Minting, "MintsExactlyOne", at)
+  | E_mints_one { at; _ } ->
+      Some (Specific Ep_units.Minting, "MintsExactlyOne", at)
   | E_mints_asset_at_least { at; _ } ->
-      Some (Ep_units.Spending, "MintsAssetAtLeast", at)
+      Some (Any_cast, "MintsAssetAtLeast", at)
   | E_mints_asset_exactly { at; _ } ->
-      Some (Ep_units.Spending, "MintsAssetExactly", at)
+      Some (Any_cast, "MintsAssetExactly", at)
   | E_spends_asset_at_least { at; _ } ->
-      Some (Ep_units.Spending, "SpendsAssetAtLeast", at)
+      Some (Any_cast, "SpendsAssetAtLeast", at)
   | E_output_pays_asset { at; _ } ->
-      Some (Ep_units.Spending, "OutputPaysAssetAtLeast", at)
-  | E_asset_paid { at; _ } ->
-      Some (Ep_units.Spending, "AssetPaidToAtLeast", at)
+      Some (Any_cast, "OutputPaysAssetAtLeast", at)
+  | E_asset_paid { at; _ } -> Some (Any_cast, "AssetPaidToAtLeast", at)
   | E_output_pays_lovelace { at; _ } ->
-      Some (Ep_units.Spending, "OutputPaysLovelaceAtLeast", at)
-  | E_ends_before { at; _ } -> Some (Ep_units.Spending, "EndsBefore", at)
-  | E_ends_at_or_before { at; _ } ->
-      Some (Ep_units.Spending, "EndsAtOrBefore", at)
-  | E_signed_by { at; _ } -> Some (Ep_units.Spending, "SignedBy", at)
+      Some (Any_cast, "OutputPaysLovelaceAtLeast", at)
+  | E_ends_before { at; _ } -> Some (Any_cast, "EndsBefore", at)
+  | E_ends_at_or_before { at; _ } -> Some (Any_cast, "EndsAtOrBefore", at)
+  | E_signed_by { at; _ } -> Some (Any_cast, "SignedBy", at)
   | E_starts_after { strict; at; _ } ->
       Some
-        ( Ep_units.Spending,
+        ( Any_cast,
           (if strict then "StartsAfter" else "StartsAtOrAfter"),
           at )
-  | E_authority { at; _ } -> Some (Ep_units.Minting, "AuthoritySpent", at)
-  | E_withdraws_from { at; _ } -> Some (Ep_units.Rewarding, "WithdrawsFrom", at)
+  | E_authority { at; _ } ->
+      Some (Specific Ep_units.Minting, "AuthoritySpent", at)
+  | E_withdraws_from { at; _ } ->
+      Some (Specific Ep_units.Rewarding, "WithdrawsFrom", at)
   | E_withdraws_at_least { at; _ } ->
-      Some (Ep_units.Rewarding, "WithdrawsAtLeast", at)
-  | E_reward_cred_is { at; _ } -> Some (Ep_units.Rewarding, "RewardCredIs", at)
-  | E_cert_kind_is { at; _ } -> Some (Ep_units.Certifying, "CertKindIs", at)
-  | E_cert_cred_is { at; _ } -> Some (Ep_units.Certifying, "CertCredIs", at)
-  | E_voter_kind_is { at; _ } -> Some (Ep_units.Voting, "VoterKindIs", at)
-  | E_voter_cred_is { at; _ } -> Some (Ep_units.Voting, "VoterCredIs", at)
+      Some (Specific Ep_units.Rewarding, "WithdrawsAtLeast", at)
+  | E_reward_cred_is { at; _ } ->
+      Some (Specific Ep_units.Rewarding, "RewardCredIs", at)
+  | E_cert_kind_is { at; _ } ->
+      Some (Specific Ep_units.Certifying, "CertKindIs", at)
+  | E_cert_cred_is { at; _ } ->
+      Some (Specific Ep_units.Certifying, "CertCredIs", at)
+  | E_voter_kind_is { at; _ } ->
+      Some (Specific Ep_units.Voting, "VoterKindIs", at)
+  | E_voter_cred_is { at; _ } ->
+      Some (Specific Ep_units.Voting, "VoterCredIs", at)
   | E_proposal_action_is { at; _ } ->
-      Some (Ep_units.Proposing, "ProposalActionIs", at)
+      Some (Specific Ep_units.Proposing, "ProposalActionIs", at)
   | E_proposal_deposit_at_least { at; _ } ->
-      Some (Ep_units.Proposing, "ProposalDepositAtLeast", at)
-  | E_own_hash { at; _ } -> Some (Ep_units.Spending, "OwnHashIs", at)
+      Some (Specific Ep_units.Proposing, "ProposalDepositAtLeast", at)
+  | E_own_hash { at; _ } ->
+      Some (Specific Ep_units.Spending, "OwnHashIs", at)
   | E_threshold_count { at; _ } ->
-      Some (Ep_units.Spending, "CountUniqueAtLeast", at)
+      Some (Specific Ep_units.Spending, "CountUniqueAtLeast", at)
   | E_paid _ | E_sha _ | E_sha256_of _ | E_and _ | E_or _ | E_not _
   | E_cmp _ ->
       None
@@ -3347,16 +3366,23 @@ and check_purpose_casts scope (policy : policy_stmt list) :
     | leg -> (
         match leg_purpose_at leg with
         | None -> Ok ()
-        | Some (purpose, name, at) -> (
-            match scope.purpose with
-            | Some (p, _) when p = purpose -> Ok ()
-            | _ ->
+        | Some (need, name, at) -> (
+            match (need, scope.purpose) with
+            | (Specific purpose, Some (p, _)) when p = purpose -> Ok ()
+            | (Any_cast, Some _) -> Ok ()
+            | (Specific purpose, _) ->
                 err "PASC-EP-E008" at
                   (Printf.sprintf
                      "'%s' needs the %s purpose: cast the context first \
                       (as PlutusV3.%s)"
                      name (purpose_noun purpose)
-                     (Ep_units.purpose_type_name purpose))))
+                     (Ep_units.purpose_type_name purpose))
+            | (Any_cast, None) ->
+                err "PASC-EP-E008" at
+                  (Printf.sprintf
+                     "'%s' needs a purpose cast: cast the context first \
+                      (as PlutusV3.SpendingScript)"
+                     name)))
   in
   let rec stmt = function
     | P_require { cond; _ } -> expr cond

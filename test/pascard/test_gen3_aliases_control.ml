@@ -85,11 +85,10 @@ begin
   end;
 end.|}
 
-(* Locked third arm carrying MintsExactlyOne under a Minting cast:
-   lane 88 r13 (ADDENDUM 8(1), audit) refuses it at compile time —
-   the SignedBy arms need the Spending purpose while MintsExactlyOne
-   needs Minting, so no single cast satisfies the policy
-   (PASC-EP-E008). *)
+(* Locked third arm carrying MintsExactlyOne: compiles under the
+   required Minting cast (ADDENDUM 6(3): a Spending cast with
+   MintsExactlyOne is PASC-EP-E008); rejects at runtime on a spending
+   context via the purpose gate. *)
 let unsupported_third_arm_source =
   {|program GoStopWaitUnsupported;
 uses PlutusV3;
@@ -539,10 +538,11 @@ let test_integer_const_used_as_signer_fail_closes _ =
 (* + third arm carrying MintsExactlyOne: retired refusal becomes a
    locked leg that rejects at runtime on a spending context. *)
 let test_unsupported_third_arm_rejects_at_runtime _ =
-  (* Lane 88 r13: the mixed-purpose policy is a located compile refusal
-     (the Spending legs clash with the Minting cast) — no artifact. *)
-  assert_precise ~label:"mixed-purpose third arm" ~code:"PASC-EP-E008"
-    ~line:16 ~col:7 unsupported_third_arm_source
+  let compiled =
+    compile_ok "Wait arm + MintsExactlyOne" unsupported_third_arm_source
+  in
+  reject compiled "Wait + wait signer, empty mint"
+    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ])
 
 (* Older-route Go/Stop/Wait (retirement disarmed): admission + the
    full dispatch matrix — matching tag and signer accept; other tags,
