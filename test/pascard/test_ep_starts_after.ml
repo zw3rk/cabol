@@ -216,35 +216,50 @@ let assert_verdict label expected actual =
 (* Subjects.                                                          *)
 (* ------------------------------------------------------------------ *)
 
-(* Locked R2 strict hashlock analogue: no casts, quoted deadline. *)
+(* Locked strict control (lane 88 r13, ADDENDUM 8(1) audit): the
+   Spending cast the older Spending-default route agrees with. *)
 let locked_strict_src =
   {|program Cap6Strict;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAfter(ctx.TxInfo.Validity, 1000));
   accept
 end.|}
 
-(* Locked R2 closed control: the same deadline, inclusive. *)
+(* Locked closed control: the same deadline, inclusive, Spending
+   cast (r13 ADDENDUM 8(1)). *)
 let locked_closed_src =
   {|program Cap6Closed;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
   accept
 end.|}
 
-(* Locked case strict: Go checks the strict bound, Nope accepts. *)
+(* Locked case strict: Go checks the strict bound, Nope accepts
+   (Spending cast, r13 ADDENDUM 8(1)). *)
 let locked_case_src =
   {|program Cap6CaseStrict;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
       require(StartsAfter(ctx.TxInfo.Validity, 1000));
@@ -353,6 +368,8 @@ end.
 (* Locked or composition: a mismatching strict left runs the signer
    right (the older routes have no connectives, so this cell is
    locked-only). *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the or-shape carries the
+   Spending cast for both arms. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program StrictOr;
@@ -361,7 +378,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAfter(ctx.TxInfo.Validity, 1000) or SignedBy(ctx.TxInfo, ben));
   accept
 end.|} ben_hex

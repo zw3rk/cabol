@@ -635,6 +635,9 @@ let test_refusals_operand _ =
    run the [fail] continuation on a preimage mismatch — default and
    -O1, pinned pluc. The literal preimage 'open-sesame' hashes to the
    htlc lock; a different literal mismatches. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the or/if shapes carry the
+   Spending cast for their SignedBy arm (the not-shape is Sha256Of
+   only and stays meaningful under the same cast). *)
 let sha256of_conn_src stmt =
   Printf.sprintf
     {|program ShaOfConn;
@@ -643,7 +646,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   %s
   accept
 end.|}
@@ -672,11 +679,14 @@ let test_sha256of_connectives _ =
   in
   let run label uplc' signers want =
     (* The datum is never read by these programs; the digest under test
-       is the compiled literal. *)
+       is the compiled literal. The Spending cast validates the
+       DatumOption shape, so the helper's bare datum is Just-wrapped
+       here (r13 ADDENDUM 8(1); the claim/refund helpers keep their
+       bare-datum shape for the datum-reading ports). *)
     let arg =
       arg_of_data
         (fc06_ctx ~redeemer:refund ~signatories:signers ~lower:0
-           ~datum:(htlc_datum hashlock) ())
+           ~datum:(Ctx.just (htlc_datum hashlock)) ())
     in
     assert_verdict label want (evaluate label uplc' arg)
   in

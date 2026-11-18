@@ -101,14 +101,15 @@ let tp_with_si si = function
 let tp_drop_last fields =
   match List.rev fields with _ :: rest -> List.rev rest | [] -> []
 
-(* Envelope rows for the no-cast R2 tag twin (twin15_new_tag_lower):
-   the StartsAtOrAfter policy stages the TxInfo envelope, so the
-   checked twin rejects tag/arity mutants the older case route accepts
-   on arity (twin-stricter-by-envelope); ScriptInfo is unread on the
-   R2 envelope (every Constr ScriptInfo accepts, any purpose and any
-   arity, pending D-1) while the older Spending case gate rejects.
+(* Envelope rows for the Spending-cast tag twin
+   (twin15_new_tag_lower; r13 ADDENDUM 8(1), audit): the
+   StartsAtOrAfter policy stages the TxInfo envelope, so the checked
+   twin rejects tag/arity mutants the older case route accepts on
+   arity (twin-stricter-by-envelope); the Spending cast rejects every
+   non-Spending ScriptInfo exactly like the older Spending case gate
+   (the r12 no-cast R2 rows accepted any purpose and are removed).
    Each row: (name, older, twin-off, twin-on, context). *)
-let tp_r2_staged_envelope_rows accept_ctx =
+let tp_cast_staged_tag_envelope_rows accept_ctx =
   let tfields = tp_txinfo_fields accept_ctx in
   let sfields = tp_si_fields accept_ctx in
   let tx tag fs =
@@ -136,12 +137,12 @@ let tp_r2_staged_envelope_rows accept_ctx =
       `Reject,
       `Reject,
       tp_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
-    ("si-minting", `Reject, `Accept, `Accept, si 0 [ policy28 ]);
-    ("si-rewarding", `Reject, `Accept, `Accept, si 2 [ cred28 ]);
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
     ( "si-certifying",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 3
         [
           U.I Z.zero;
@@ -149,27 +150,27 @@ let tp_r2_staged_envelope_rows accept_ctx =
         ] );
     ( "si-voting",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
     ( "si-proposing",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
     ( "si-arity-plus1",
       `Reject,
       `Accept,
-      `Accept,
+      `Reject,
       si 1 (sfields @ [ U.I Z.zero ]) );
     ( "si-arity-minus1",
       `Reject,
       `Accept,
-      `Accept,
+      `Reject,
       si 1 (tp_drop_last sfields) );
     ( "si-int",
       `Reject,
-      `Accept,
+      `Reject,
       `Reject,
       tp_with_si (U.I (Z.of_int 7)) accept_ctx );
   ]
@@ -1346,12 +1347,19 @@ begin
   end
 end.|}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the lower-bound tag twin
+   carries the Spending cast; the no-cast spelling is a located
+   refusal. *)
 let twin15_new_tag_lower =
   {|program TagTwinLower;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, ctx.Redeemer.Tag));
   accept
 end.|}
@@ -1435,15 +1443,14 @@ let run_twin15_tag ~label ~opt =
   (* Cost cap on the Mint accept fixture (the twin is a single leg
      against the older case dispatch). *)
   let accept_ctx = mint 5 in
-  (* Lane 88 r12 (B2): envelope rows on the Mint accept fixture (the
-     tag twin stays R2 no-cast — StartsAtOrAfter takes no purpose
-     cast — so wrong-purpose and malformed ScriptInfo accept
-     ledger-off and ledger-on while the older Spending case gate
-     rejects; pending D-1). *)
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): envelope rows on the Mint
+     accept fixture (the tag twin carries the Spending cast, so
+     wrong-purpose ScriptInfo rejects on every artifact exactly like
+     the older Spending case gate; arity mutants accept ledger-off). *)
   List.iter
     (fun (name, old, off, on, ctx) ->
       tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
-    (tp_r2_staged_envelope_rows accept_ctx);
+    (tp_cast_staged_tag_envelope_rows accept_ctx);
   let cost_of ~which arts =
     match
       Twin11_Env.cost_with_data

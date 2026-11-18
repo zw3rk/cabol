@@ -242,26 +242,38 @@ begin
 end.|}
     d1 d2
 
-(* Locked twin: two validity legs stay conjunctive. *)
+(* Locked twin: two validity legs stay conjunctive (Spending cast,
+   r13 ADDENDUM 8(1)). *)
 let locked_two_validity_source ~d1 ~d2 =
   Printf.sprintf
     {|program TwoValidity;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, %d));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, %d));
   accept
 end.|}
     d1 d2
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): no-cast StartsAtOrAfter is a
+   located refusal; the R2 documentary source moves to the refusal
+   battery below and only the Spending-cast twin remains here. *)
 let locked_one_validity_source =
   {|program OneValidity;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
   accept
 end.|}
@@ -968,7 +980,8 @@ begin
 end.|}
     frozen_alice_hex frozen_ben_hex
 
-(* Locked twin: signer, validity and paid legs stay conjunctive. *)
+(* Locked twin: signer, validity and paid legs stay conjunctive
+   (Spending cast, r13 ADDENDUM 8(1)). *)
 let locked_mixed_source =
   Printf.sprintf
     {|program MixedLegs;
@@ -980,7 +993,11 @@ const
     PaymentKeyHash('%s');
   ben: PaymentKeyHash =
     PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, alice));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
   require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));

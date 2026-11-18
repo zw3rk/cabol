@@ -144,6 +144,8 @@ begin
 end.
 |}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the signer gate carries the
+   Spending cast; no-cast SignedBy is a located refusal. *)
 let r2_const_src =
   {|program CustodianGate;
 uses PlutusV3;
@@ -152,19 +154,28 @@ params ctx: PlutusV3.ScriptContext;
 const
   Custodian: PaymentKeyHash =
     PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, Custodian));
   accept
 end.
 |}
 
-(* WO M2's R2 example: TxInfo legs only, no casts, no purpose check. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the timelock carries the
+   Spending cast; no-cast StartsAtOrAfter is a located refusal. *)
 let r2_timelock_src =
   {|program TimeLockAnyPurpose;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000));
   accept
 end.
@@ -214,6 +225,8 @@ begin
 end.
 |}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the branch carries the
+   Spending cast for its SignedBy condition. *)
 let if_accept_src =
   {|program CustodianBranch;
 uses PlutusV3;
@@ -222,7 +235,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   Custodian: PaymentKeyHash =
     PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   if SignedBy(ctx.TxInfo, Custodian) then accept else reject
 end.
 |}
@@ -387,6 +404,10 @@ let test_m2_r2_datum_needs_cast _test_ctxt =
 (* R2 any-purpose matrix (WO M2 check).                               *)
 (* ------------------------------------------------------------------ *)
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the Spending-cast timelock
+   gates ScriptInfo exactly like the older Spending-default route —
+   only the Spending purpose accepts (the r12 R2 matrix accepted every
+   purpose and is removed). *)
 let test_m2_r2_any_purpose_matrix _test_ctxt =
   let artifact =
     compile_artifact_or_fail ~label:"R2 timelock" r2_timelock_src
@@ -402,7 +423,11 @@ let test_m2_r2_any_purpose_matrix _test_ctxt =
             Ctx.with_script_info ~base
               (Ctx.script_info_of_purpose purpose)
       in
-      accept artifact ("purpose " ^ Ctx.purpose_name purpose) data)
+      (match purpose with
+      | Purpose.Spending ->
+          accept artifact ("purpose " ^ Ctx.purpose_name purpose) data
+      | _ ->
+          reject artifact ("purpose " ^ Ctx.purpose_name purpose) data))
     Ctx.known_purposes;
   let early = Ctx.spending_data ~validity_lower:(bound - 1) () in
   reject artifact "spending below bound" early;
@@ -439,8 +464,9 @@ let test_m2_r2_const_verdicts _test_ctxt =
     (Ctx.Fx.to_script_context_data ~signatories:[ Ctx.ben28 ]
        ~validity_lower:Ctx.deadline
        (Ctx.spending_fixture ()));
-  (* No purpose checks without datum legs: a custodian-signed minting
-     context accepts. *)
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): the Spending cast gates
+     ScriptInfo — a custodian-signed minting context rejects exactly
+     like the older Spending-default route (the r12 row accepted). *)
   let signed_minting =
     match Ctx.context_of_purpose Purpose.Minting with
     | U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ]) ->
@@ -455,7 +481,7 @@ let test_m2_r2_const_verdicts _test_ctxt =
         U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
     | _ -> assert_failure "minting context is not a ScriptContext"
   in
-  accept artifact "custodian signed (minting)" signed_minting
+  reject artifact "custodian signed (minting)" signed_minting
 
 (* ------------------------------------------------------------------ *)
 (* Expressions: literal bound, if/else, boolean combinations.         *)

@@ -204,7 +204,10 @@ let assert_verdict label expected actual =
 (* ------------------------------------------------------------------ *)
 
 (* Locked claim-stem shape: SignedBy + StartsAtOrAfter + ValuePaidToAtLeast
-   over a const beneficiary and a literal minimum (R2, no casts). *)
+   over a const beneficiary and a literal minimum (Spending cast, r13
+   ADDENDUM 8(1)). *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the locked claim carries the
+   Spending cast the older Spending-default route agrees with. *)
 let locked_claim_src ben_hex =
   Printf.sprintf
     {|program ClaimPaid;
@@ -215,7 +218,13 @@ params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
 
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   require(SignedBy(ctx.TxInfo, ben));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
   require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
@@ -305,6 +314,8 @@ end.
 
 (* Locked or-left shape (B1): a mismatching value leg runs the [fail]
    continuation, so a satisfied right branch accepts. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the or-shape carries the
+   Spending cast for its SignedBy arm. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program ClaimPaidOr;
@@ -315,7 +326,13 @@ params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
 
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40) or SignedBy(ctx.TxInfo, ben));
   accept
 end.|} ben_hex
@@ -634,6 +651,8 @@ begin
   accept
 end.|} owner_hex
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the if-shape carries the
+   Spending cast for its SignedBy arm. *)
 let if_src owner_hex =
   Printf.sprintf
     {|program PaidIf;
@@ -644,7 +663,13 @@ params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
 
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   if ValuePaidToAtLeast(ctx.TxInfo, ben, 40) then accept
   else require(SignedBy(ctx.TxInfo, ben));
   accept

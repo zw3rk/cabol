@@ -542,7 +542,9 @@ end.
 |}
 
 (* P-1 (closed by r2 capability 6): StartsAfter is on the locked
-   surface (the strict interval linkage compares strictly); calling it
+   surface (the strict interval linkage compares strictly). Lane 88
+   r13 (ADDENDUM 8(1), audit): calling it without a purpose cast is a
+   located PASC-EP-E008 naming the Spending cast; the cast form below
    checks clean. *)
 let test_check_starts_after_admitted _test_ctxt =
   let src =
@@ -558,7 +560,25 @@ end.
   in
   assert_bool "StartsAfter routes to the locked compiler"
     (Ep_compile.is_locked_surface src);
-  assert_equal ~msg:"StartsAfter checks clean" [] (check_errors src)
+  assert_check_error_at ~label:"StartsAfter needs the Spending cast"
+    ~code:"PASC-EP-E008" ~line:6 ~col:3 src;
+  let cast_src =
+    {|program T;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(StartsAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.
+|}
+  in
+  assert_equal ~msg:"StartsAfter with the cast checks clean" []
+    (check_errors cast_src)
 
 (* The retired one-line record spelling stays on the locked compiler,
    which refuses it at the [type] keyword (E002, line 5 col 1). *)

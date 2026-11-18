@@ -196,15 +196,15 @@ let ip_cast_envelope_rows ?(datum = false) accept_ctx =
       ip_with_si (U.I (Z.of_int 7)) accept_ctx );
   ]
 
-(* Envelope rows for the no-cast R2 rekey twin (twin 15d, twin-only):
-   the signer walk reads staged signatories (the TxInfo envelope
-   stages through E_signed_by), so the checked twin rejects tag/arity
-   mutants; the older menhir route rejects a mistagged or resized
-   TxInfo too (audit). ScriptInfo is unread on the R2 envelope (every
-   Constr ScriptInfo accepts, any purpose and any arity) while the
-   older Spending program rejects. Each row:
-   (name, older, twin-off, twin-on, context). *)
-let ip_r2_signer_envelope_rows accept_ctx =
+(* Envelope rows for the Spending-cast rekey twin (twin 15d,
+   twin-only; r13 ADDENDUM 8(1), audit): the signer walk reads staged
+   signatories (the TxInfo envelope stages through E_signed_by), so
+   the checked twin rejects tag/arity mutants; the older menhir route
+   rejects a mistagged or resized TxInfo too (audit). The Spending
+   cast rejects every non-Spending ScriptInfo exactly like the older
+   Spending program (the r12 no-cast R2 rows accepted any purpose and
+   are removed). Each row: (name, older, twin-off, twin-on, context). *)
+let ip_cast_signer_envelope_rows accept_ctx =
   let tfields = ip_txinfo_fields accept_ctx in
   let sfields = ip_si_fields accept_ctx in
   let tx tag fs =
@@ -230,12 +230,12 @@ let ip_r2_signer_envelope_rows accept_ctx =
       `Reject,
       `Reject,
       ip_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
-    ("si-minting", `Reject, `Accept, `Accept, si 0 [ policy28 ]);
-    ("si-rewarding", `Reject, `Accept, `Accept, si 2 [ cred28 ]);
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
     ( "si-certifying",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 3
         [
           U.I Z.zero;
@@ -243,27 +243,27 @@ let ip_r2_signer_envelope_rows accept_ctx =
         ] );
     ( "si-voting",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
     ( "si-proposing",
       `Reject,
-      `Accept,
-      `Accept,
+      `Reject,
+      `Reject,
       si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
     ( "si-arity-plus1",
       `Reject,
       `Accept,
-      `Accept,
+      `Reject,
       si 1 (sfields @ [ U.I Z.zero ]) );
     ( "si-arity-minus1",
       `Reject,
       `Accept,
-      `Accept,
+      `Reject,
       si 1 (ip_drop_last sfields) );
     ( "si-int",
       `Reject,
-      `Accept,
+      `Reject,
       `Reject,
       ip_with_si (U.I (Z.of_int 7)) accept_ctx );
   ]
@@ -1096,12 +1096,19 @@ begin
   accept
 end.|}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the rekey twin carries the
+   Spending cast the older Spending program defaults to; the no-cast
+   spelling is a located refusal. *)
 let twin15d_new_rekey =
   {|program RekeyTwin;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, ctx.Redeemer));
   accept
 end.|}
@@ -1183,13 +1190,14 @@ let test_twin15_rekey _ =
       (verdict (eval on_arts narrow_ctx));
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_with own_ascii [ own_ascii ] in
-    (* Lane 88 r12 (B2): envelope rows on the rekey accept shape
-       (twin-only R2 signer twin; the older Spending program gates
-       ScriptInfo while the twin reads none). *)
+    (* Lane 88 r13 (ADDENDUM 8(1), audit): envelope rows on the
+       rekey accept shape (twin-only Spending-cast signer twin; the
+       cast gates ScriptInfo exactly like the older Spending
+       program). *)
     List.iter
       (fun (name, old, off, on, ctx) ->
         ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
-      (ip_r2_signer_envelope_rows accept_ctx);
+      (ip_cast_signer_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin9_Env.cost_with_data

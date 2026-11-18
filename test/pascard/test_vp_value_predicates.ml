@@ -115,16 +115,17 @@ let vp_drop_last fields =
    the checked artifacts and accepts ledger-off (arity legs are
    ledger-envelope checks); a non-Constr ScriptInfo faults every
    artifact. Each row: (name, older, twin-off, twin-on, context). *)
-(* Envelope rows for the no-cast R2 mint tag-leg twin
-   (twin15b_new_mint_req, twin-only): the mint walk checks the TxInfo
-   tag itself (mistarget rejects; arity mutants accept; a non-Constr
-   TxInfo faults), while ScriptInfo is unread (every Constr
-   ScriptInfo accepts on the R2 envelope, any purpose; arity is
-   unchecked there too; a non-Constr ScriptInfo faults ledger-on but
-   is never unwrapped ledger-off). Pending the D-1 user decision on
-   purpose-free value legs. Each row:
-   (name, twin-off, twin-on, context). *)
-let vp_r2_mint_envelope_rows accept_ctx =
+(* Envelope rows for the Spending-cast mint tag-leg twin
+   (twin15b_new_mint_req, twin-only; r13 ADDENDUM 8(1)): the mint walk
+   checks the TxInfo tag itself (mistarget rejects; arity mutants
+   accept; a non-Constr TxInfo faults), while the Spending cast
+   rejects every non-Spending ScriptInfo (the older Spending-default
+   value route agrees; the r12 no-cast R2 rows accepted any purpose
+   and are removed). Arity mutants of the Spending ScriptInfo accept
+   ledger-off (arity legs are ledger-envelope checks) and reject
+   ledger-on; a non-Constr ScriptInfo faults the cast on every
+   artifact. Each row: (name, twin-off, twin-on, context). *)
+let vp_cast_mint_tag_envelope_rows accept_ctx =
   let tfields = vp_txinfo_fields accept_ctx in
   let tx tag fs =
     vp_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
@@ -141,15 +142,31 @@ let vp_r2_mint_envelope_rows accept_ctx =
       `Reject,
       `Reject,
       vp_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
-    ("si-minting", `Accept, `Accept, si 0 [ policy28 ]);
-    ("si-rewarding", `Accept, `Accept, si 2 [ cred28 ]);
+    ("si-minting", `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
     ("si-spending", `Accept, `Accept, si 1 sfields);
-    ("si-arity-plus1", `Accept, `Accept, si 1 (sfields @ [ U.I Z.zero ]));
-    ("si-arity-minus1", `Accept, `Accept, si 1 (vp_drop_last sfields));
-    (* A non-Constr ScriptInfo faults the R2 Constr check ledger-on
-       but is never unwrapped ledger-off (the mint walk reads no
-       ScriptInfo, unlike the sha fragment guard). *)
-    ("si-int", `Accept, `Reject, vp_with_si (U.I (Z.of_int 7)) accept_ctx);
+    ("si-arity-plus1", `Accept, `Reject, si 1 (sfields @ [ U.I Z.zero ]));
+    ("si-arity-minus1", `Accept, `Reject, si 1 (vp_drop_last sfields));
+    ( "si-int",
+      `Reject,
+      `Reject,
+      vp_with_si (U.I (Z.of_int 7)) accept_ctx );
   ]
 
 (* [~datum] marks the datum-bound twins (twin15b_new_datum(_req)):
@@ -2642,10 +2659,11 @@ let test_twin15b_other_legs _ =
      defaults to (lane 88 r12, BL-2); a Minting cast would make
      old/twin agreement impossible, and the no-cast spelling accepts
      Minting/Rewarding/governance invocations the older program
-     rejects. The tag rows that follow stay no-cast R2 twins (no older
-     mirror exists for tag-indexed value bounds) and pin Div/Mul on
-     the mint walks with figures only; their R2 envelope rows pin the
-     any-purpose acceptance pending the D-1 user decision. *)
+     rejects. The tag rows that follow are twin-only (no older mirror
+     exists for tag-indexed value bounds) and pin Div/Mul on the mint
+     walks; their Spending-cast envelope rows (lane 88 r13,
+     ADDENDUM 8(1)) reject wrong-purpose ScriptInfo exactly like the
+     older Spending-default programs. *)
   let twin15b_new_mint_req req_text =
     Printf.sprintf
       {|program ArithMintTwin;
@@ -2654,7 +2672,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(%s);
   accept
 end.|}
@@ -2695,12 +2717,12 @@ end.|}
         (verdict (eval on_arts ctx))
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
-    (* Lane 88 r12 (B2): envelope rows on the tag-2 accept shape
-       (twin-only mint tag legs, R2 envelope, pending D-1). *)
+    (* Lane 88 r13 (ADDENDUM 8(1)): envelope rows on the tag-2 accept
+       shape (twin-only mint tag legs, Spending-cast envelope). *)
     List.iter
       (fun (name, off, on, ctx) ->
         vp_check2 ~what:name ~off ~on (off_arts, on_arts) ctx)
-      (vp_r2_mint_envelope_rows (spending_tag_ctx [ (tokenA, 4) ] 2));
+      (vp_cast_mint_tag_envelope_rows (spending_tag_ctx [ (tokenA, 4) ] 2));
     (match
        Twin4_Env.cost_with_data
          ~data:

@@ -352,6 +352,8 @@ end.
 (* Locked or-left shape (B1): a mismatching sha256 runs the [fail]
    continuation, so a satisfied right branch accepts; a mismatching
    sha256 with an unsatisfied right branch still rejects. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the or-shape carries the
+   Spending cast for its SignedBy arm; Sha256 alone stays cast-free. *)
 let locked_or_src ben_hex =
   Printf.sprintf
     {|program HashOr;
@@ -360,7 +362,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(Sha256(ctx.TxInfo, '%s') or SignedBy(ctx.TxInfo, ben));
   accept
 end.|} ben_hex secret_hex
@@ -657,6 +663,8 @@ begin
   accept
 end.|} secret_hex
   in
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): both shapes carry the
+     Spending cast for their SignedBy arm. *)
   let if_src =
     Printf.sprintf
       {|program ShaIf;
@@ -665,7 +673,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   if Sha256(ctx.TxInfo, '%s') then accept
   else require(SignedBy(ctx.TxInfo, ben));
   accept
@@ -679,7 +691,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, ben) or Sha256(ctx.TxInfo, '%s'));
   accept
 end.|} ben_hex secret_hex
