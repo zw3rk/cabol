@@ -447,6 +447,70 @@ let run_vectors ~label uplc vectors =
       assert_verdict (label ^ "/" ^ name) want (evaluate (label ^ "/" ^ name) uplc arg))
     vectors
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants off an accept shape, each
+   pinned per artifact ((twin, locked) verdicts). The TxInfo stage the
+   sha legs need rejects a mistagged or resized TxInfo on the checked
+   twin exactly where the older route rejects it; the purpose/datum
+   gates reject wrong-purpose and malformed ScriptInfo on both. A
+   non-Constr shape faults at default and rejects named at -O1
+   (verdict Reject either way). *)
+let envelope_rows base =
+  let txinfo_fields ctx =
+    match ctx with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure "sha256of envelope: TxInfo not Constr"
+  in
+  let with_txinfo tx ctx =
+    match ctx with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure "sha256of envelope: ScriptContext not Constr"
+  in
+  let si_fields ctx =
+    match ctx with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure "sha256of envelope: ScriptInfo not Constr"
+  in
+  let with_si si ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure "sha256of envelope: ScriptContext not Constr"
+  in
+  let drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let tfields = txinfo_fields base in
+  let sfields = si_fields base in
+  let tx tag fs =
+    with_txinfo (U.Constr (Z.of_int tag, fs)) base
+  in
+  let si tag fs = with_si (U.Constr (Z.of_int tag, fs)) base in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  [
+    ("envelope-txinfo-tag1", tx 1 tfields);
+    ("envelope-txinfo-arity15", tx 0 (drop_last tfields));
+    ("envelope-txinfo-arity17", tx 0 (tfields @ [ U.I Z.zero ]));
+    ("envelope-txinfo-int", with_txinfo (U.I (Z.of_int 7)) base);
+    ("envelope-si-minting", si 0 [ policy28 ]);
+    ("envelope-si-rewarding", si 2 [ cred28 ]);
+    ("envelope-si-arity-plus1", si 1 (sfields @ [ U.I Z.zero ]));
+    ("envelope-si-arity-minus1", si 1 (drop_last sfields));
+    ("envelope-si-int", with_si (U.I (Z.of_int 7)) base);
+  ]
+
+let run_envelope ~label arts base =
+  List.iter
+    (fun (name, ctx) ->
+      let arg = arg_of_data ctx in
+      List.iter
+        (fun (art_label, want, uplc) ->
+          assert_verdict
+            (label ^ "/" ^ art_label ^ "/" ^ name)
+            want
+            (evaluate (label ^ "/" ^ art_label ^ "/" ^ name) uplc arg))
+        arts)
+    (envelope_rows base)
+
 let test_claim_agrees_at opt _ =
   (* Retirement disarmed (lane 88 r10): the verbatim older-route FC06
      twin compiles on the live older route and must agree with the
@@ -456,7 +520,15 @@ let test_claim_agrees_at opt _ =
   let locked = compile_cli ~label:"locked/claim" ~opt (port_src ()) in
   let vectors = List.map vector_ctx claim_vectors in
   run_vectors ~label:("twin/claim/" ^ opt) twin vectors;
-  run_vectors ~label:("locked/claim/" ^ opt) locked vectors
+  run_vectors ~label:("locked/claim/" ^ opt) locked vectors;
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the claim accept shape. *)
+  let claim_base =
+    fc06_ctx ~redeemer:(claim secret) ~signatories:[ buyer28 ] ~lower:0
+      ~datum:(datum_of (`Just (htlc_datum hashlock))) ()
+  in
+  run_envelope ~label:("claim/" ^ opt)
+    [ ("twin", Reject, twin); ("locked", Reject, locked) ]
+    claim_base
 
 let test_claim_agrees ctxt = test_claim_agrees_at "" ctxt
 let test_claim_agrees_o1 ctxt = test_claim_agrees_at "1" ctxt
@@ -470,7 +542,16 @@ let test_refund_agrees_at opt _ =
   let locked = compile_cli ~label:"locked/refund" ~opt (port_src ()) in
   let vectors = List.map vector_ctx refund_vectors in
   run_vectors ~label:("twin/refund/" ^ opt) twin vectors;
-  run_vectors ~label:("locked/refund/" ^ opt) locked vectors
+  run_vectors ~label:("locked/refund/" ^ opt) locked vectors;
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the refund accept shape. *)
+  let refund_base =
+    fc06_ctx ~redeemer:refund ~signatories:[ seller28 ]
+      ~lower:(deadline_ms + 1)
+      ~datum:(datum_of (`Just (htlc_datum hashlock))) ()
+  in
+  run_envelope ~label:("refund/" ^ opt)
+    [ ("twin", Reject, twin); ("locked", Reject, locked) ]
+    refund_base
 
 let test_refund_agrees ctxt = test_refund_agrees_at "" ctxt
 let test_refund_agrees_o1 ctxt = test_refund_agrees_at "1" ctxt
@@ -486,7 +567,17 @@ let test_whole_parity _ =
       let locked = compile_cli ~label:"locked/whole" ~opt locked_whole_src in
       let vectors = List.map whole_ctx whole_vectors in
       run_vectors ~label:("twin/whole/" ^ opt) twin vectors;
-      run_vectors ~label:("locked/whole/" ^ opt) locked vectors)
+      run_vectors ~label:("locked/whole/" ^ opt) locked vectors;
+      (* Lane 88 r12 (BL-1/B2): envelope rows on the whole accept shape. *)
+      let whole_base =
+        match Ctx.spending_data ~signatories:[ buyer28 ] ~validity_lower:0 () with
+        | U.Constr (tag, [ txinfo; _; script_info ]) ->
+            U.Constr (tag, [ txinfo; Ctx.bstr "secret"; script_info ])
+        | _ -> assert_failure "whole envelope: fixture is not a ScriptContext"
+      in
+      run_envelope ~label:("whole/" ^ opt)
+        [ ("twin", Reject, twin); ("locked", Reject, locked) ]
+        whole_base)
     [ ""; "1" ]
 
 let test_lit_const _ =

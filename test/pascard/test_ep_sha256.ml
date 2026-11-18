@@ -453,6 +453,70 @@ let run_battery ~label uplc =
         (evaluate (label ^ "/" ^ name) uplc arg))
     battery
 
+(* Lane 88 r12 (BL-1/B2): envelope rows on the secret accept shape.
+   The older Spending route rejects a mistagged or resized TxInfo
+   (audit); the checked twin's TxInfo stage agrees (the sha walks
+   never touch TxInfo, so the stage carries the check). The R2 sha
+   twins keep the Spending fragment guard, so wrong-purpose and
+   malformed ScriptInfo reject exactly like the Spending-default
+   older program; a non-Constr ScriptInfo faults the R2 unwrap at
+   default and rejects named at -O1 (verdict Reject either way).
+   Uniform on every artifact (default and -O1 share the row list).
+   [~base] is the program's accept shape (the literal battery's secret
+   redeemer; the const battery's Nope arm). *)
+let run_envelope_battery ~label ~base uplc =
+  let txinfo_fields ctx =
+    match ctx with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure (label ^ ": TxInfo not Constr")
+  in
+  let with_txinfo tx ctx =
+    match ctx with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure (label ^ ": ScriptContext not Constr")
+  in
+  let si_fields ctx =
+    match ctx with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure (label ^ ": ScriptInfo not Constr")
+  in
+  let with_si si ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure (label ^ ": ScriptContext not Constr")
+  in
+  let drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let tfields = txinfo_fields base in
+  let sfields = si_fields base in
+  let tx tag fs =
+    arg_of_data
+      (with_txinfo (U.Constr (Z.of_int tag, fs)) base)
+  in
+  let si tag fs =
+    arg_of_data (with_si (U.Constr (Z.of_int tag, fs)) base)
+  in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  List.iter
+    (fun (name, arg) ->
+      assert_verdict (label ^ "/" ^ name) Reject
+        (evaluate (label ^ "/" ^ name) uplc arg))
+    [
+      ("envelope-txinfo-tag1", tx 1 tfields);
+      ("envelope-txinfo-arity15", tx 0 (drop_last tfields));
+      ("envelope-txinfo-arity17", tx 0 (tfields @ [ U.I Z.zero ]));
+      ( "envelope-txinfo-int",
+        arg_of_data (with_txinfo (U.I (Z.of_int 7)) base) );
+      ("envelope-si-minting", si 0 [ policy28 ]);
+      ("envelope-si-rewarding", si 2 [ cred28 ]);
+      ("envelope-si-arity-plus1", si 1 (sfields @ [ U.I Z.zero ]));
+      ("envelope-si-arity-minus1", si 1 (drop_last sfields));
+      ( "envelope-si-int",
+        arg_of_data (with_si (U.I (Z.of_int 7)) base) );
+    ]
+
 (* ------------------------------------------------------------------ *)
 (* Cells.                                                             *)
 (* ------------------------------------------------------------------ *)
@@ -473,12 +537,16 @@ let test_sha256_literal_battery_o1 _ =
 let test_sha256_twin_agrees _ =
   let twin = compile_cli ~label:"twin literal" ~opt:"" twin_literal_src in
   run_battery ~label:"twin-default" twin;
+  run_envelope_battery ~label:"twin-default" ~base:(spending_ctx ()) twin;
   let twin1 = compile_cli ~label:"twin literal -O1" ~opt:"1" twin_literal_src in
   run_battery ~label:"twin-O1" twin1;
+  run_envelope_battery ~label:"twin-O1" ~base:(spending_ctx ()) twin1;
   let uplc = compile_cli ~label:"locked literal" ~opt:"" locked_literal_src in
   run_battery ~label:"locked-default" uplc;
+  run_envelope_battery ~label:"locked-default" ~base:(spending_ctx ()) uplc;
   let uplc1 = compile_cli ~label:"locked literal -O1" ~opt:"1" locked_literal_src in
-  run_battery ~label:"locked-O1" uplc1
+  run_battery ~label:"locked-O1" uplc1;
+  run_envelope_battery ~label:"locked-O1" ~base:(spending_ctx ()) uplc1
 
 (* + const-digest fail-closed on both routes: the 56-zero const is
    28 raw bytes, so the Go arm never accepts (the arm gate rejects a
@@ -509,7 +577,13 @@ let test_sha256_const_fail_closed _ =
       ("nope-accepts", U.Constr (Z.of_int 1, []), Accept);
       ("bare-bytes-reject", U.B secret_bytes, Reject);
       ("int-reject", int_redeemer, Reject);
-    ]
+    ];
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the Nope accept shape. *)
+  let nope_base = spending_ctx ~redeemer:(U.Constr (Z.of_int 1, [])) () in
+  run_envelope_battery ~label:"twin-const" ~base:nope_base twin;
+  run_envelope_battery ~label:"twin-const-O1" ~base:nope_base twin1;
+  run_envelope_battery ~label:"locked-const" ~base:nope_base locked;
+  run_envelope_battery ~label:"locked-const-O1" ~base:nope_base locked1
 
 (* + datum-digest loosening: the locked route compiles the Bytes28
    datum digest fail-closed (nothing accepts); the older route refuses

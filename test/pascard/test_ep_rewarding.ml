@@ -415,6 +415,71 @@ let run_cred_agrees ~label ~opt =
         U.Constr (Z.of_int 9, [ U.B target_bytes ]),
         Reject );
       ("non-bytes-payload-rejects", U.Constr (Z.zero, [ U.I Z.zero ]), Reject);
+    ];
+  (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
+     purpose/arity rows on the match shape. Neither route reads TxInfo
+     on the reward-credential path (every TxInfo mutant accepts on
+     both); the Spending-default older route and the Rewarding-cast
+     twin gate ScriptInfo identically (wrong-purpose and malformed
+     arity reject on both; a non-Constr ScriptInfo faults the unwrap
+     on both). Uniform on both artifacts (default and -O1 share the
+     row list). *)
+  let env_base = rewarding_ctx (pubkey_cred target_bytes) rewarding_base in
+  let env_txinfo_fields =
+    match env_base with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure "reward envelope: TxInfo not Constr"
+  in
+  let env_with_txinfo tx =
+    match env_base with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure "reward envelope: ScriptContext not Constr"
+  in
+  let env_si_fields =
+    match env_base with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure "reward envelope: ScriptInfo not Constr"
+  in
+  let env_with_si si =
+    match env_base with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure "reward envelope: ScriptContext not Constr"
+  in
+  let env_drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let env_tx tag fs =
+    env_with_txinfo (U.Constr (Z.of_int tag, fs))
+  in
+  let env_si tag fs = env_with_si (U.Constr (Z.of_int tag, fs)) in
+  let env_policy28 = U.B (Bytes.make 28 'p') in
+  List.iter
+    (fun (name, ctx, want) ->
+      let arg = arg_of_data ctx in
+      assert_verdict ("locked-cred/" ^ name) want
+        (evaluate ("locked-cred/" ^ name) locked arg);
+      assert_verdict ("older-cred/" ^ name) want
+        (evaluate ("older-cred/" ^ name) twin arg))
+    [
+      ("envelope-txinfo-tag1", env_tx 1 env_txinfo_fields, Accept);
+      ( "envelope-txinfo-arity15",
+        env_tx 0 (env_drop_last env_txinfo_fields),
+        Accept );
+      ( "envelope-txinfo-arity17",
+        env_tx 0 (env_txinfo_fields @ [ U.I Z.zero ]),
+        Accept );
+      ( "envelope-txinfo-int",
+        env_with_txinfo (U.I (Z.of_int 7)),
+        Accept );
+      ("envelope-si-minting", env_si 0 [ env_policy28 ], Reject);
+      ("envelope-si-spending", env_si 1 [ env_policy28 ], Reject);
+      ( "envelope-si-arity-plus1",
+        env_si 2 (env_si_fields @ [ U.I Z.zero ]),
+        Reject );
+      ( "envelope-si-arity-minus1",
+        env_si 2 (env_drop_last env_si_fields),
+        Reject );
+      ("envelope-si-int", env_with_si (U.I (Z.of_int 7)), Reject);
     ]
 
 let test_cred_agrees _ = run_cred_agrees ~label:"default" ~opt:""

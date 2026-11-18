@@ -658,6 +658,104 @@ let test_mintlock_twin_battery _ =
       ("spending-ctx", spending_ctx ~redeemer_bytes:secret_preimage (), false);
     ]
   in
+  (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
+     purpose/arity rows on the mint accept shape. The older Minting
+     route rejects a mistagged or resized TxInfo (audit); the checked
+     twin's TxInfo stage agrees, while ledger-off degrades the stage
+     and the mint/sha walks accept the resized shapes (a non-Constr
+     TxInfo faults the degraded unwrap). The Minting cast gates
+     ScriptInfo on every artifact (the tag gate stays under
+     ledger-context off; the Minting payload read rejects an extra
+     field and faults a missing field even there). Each row:
+     (name, older-accepts, twin-off-accepts, twin-on-accepts,
+     context). *)
+  let txinfo_fields ctx =
+    match ctx with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure "mintlock: TxInfo not Constr"
+  in
+  let with_txinfo tx ctx =
+    match ctx with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure "mintlock: ScriptContext not Constr"
+  in
+  let si_fields ctx =
+    match ctx with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure "mintlock: ScriptInfo not Constr"
+  in
+  let with_si si ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure "mintlock: ScriptContext not Constr"
+  in
+  let drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let tfields = txinfo_fields accept_ctx in
+  let sfields = si_fields accept_ctx in
+  let tx tag fs =
+    with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let party28 = U.B (Bytes.make 28 'q') in
+  let cred28 = U.Constr (Z.zero, [ party28 ]) in
+  let tx_rows =
+    [
+      ("txinfo-tag1", false, true, false, tx 1 tfields);
+      ("txinfo-arity15", false, true, false, tx 0 (drop_last tfields));
+      ("txinfo-arity17", false, true, false, tx 0 (tfields @ [ U.I Z.zero ]));
+      ( "txinfo-int",
+        false,
+        false,
+        false,
+        with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+      ("si-spending", false, false, false, si 1 [ party28 ]);
+      ("si-rewarding", false, false, false, si 2 [ cred28 ]);
+      ( "si-certifying",
+        false,
+        false,
+        false,
+        si 3
+          [
+            U.I Z.zero;
+            U.Constr (Z.one, [ U.B (Bytes.make 28 'p'); U.Constr (Z.zero, []) ]);
+          ] );
+      ( "si-voting",
+        false,
+        false,
+        false,
+        si 4
+          [
+            U.Constr
+              (Z.one, [ U.B (Bytes.make 28 'p'); U.Constr (Z.zero, []) ]);
+          ] );
+      ( "si-proposing",
+        false,
+        false,
+        false,
+        si 5
+          [
+            U.Constr
+              (Z.one, [ U.B (Bytes.make 28 'p'); U.Constr (Z.zero, []) ]);
+          ] );
+      ( "si-arity-plus1",
+        false,
+        false,
+        false,
+        si 0 (sfields @ [ U.I Z.zero ]) );
+      ( "si-arity-minus1",
+        false,
+        false,
+        false,
+        si 0 (drop_last sfields) );
+      ( "si-int",
+        false,
+        false,
+        false,
+        with_si (U.I (Z.of_int 7)) accept_ctx );
+    ]
+  in
   let compile_with opt check_policy src =
     let out =
       match opt, check_policy with
@@ -725,6 +823,31 @@ let test_mintlock_twin_battery _ =
         check "twin-off" off_arts;
         check "twin-on" on_arts)
       rows;
+    List.iter
+      (fun (name, ctx, old_wants, off_wants, on_wants) ->
+        let check_side what wants arts =
+          match Eval.evaluate_validator_with_data arts ctx with
+          | Eval.Success (Eval.VConst U.Unit) ->
+              assert_bool
+                (label ^ "/" ^ what ^ "/" ^ name ^ " must accept")
+                wants
+          | Eval.Failure _ ->
+              assert_bool
+                (label ^ "/" ^ what ^ "/" ^ name ^ " must reject")
+                (not wants)
+          | Eval.Unsupported message ->
+              assert_failure
+                (label ^ "/" ^ what ^ "/" ^ name ^ " unsupported: " ^ message)
+          | Eval.Success _ ->
+              assert_failure
+                (label ^ "/" ^ what ^ "/" ^ name ^ " non-unit success")
+        in
+        check_side "old" old_wants old_arts;
+        check_side "twin-off" off_wants off_arts;
+        check_side "twin-on" on_wants on_arts)
+      (List.map
+         (fun (name, old_a, off_a, on_a, ctx) -> (name, ctx, old_a, off_a, on_a))
+         tx_rows);
     let old_cpu, old_mem = cost_of ~what:("old/" ^ label) old_arts in
     let off_cpu, off_mem = cost_of ~what:("twin-off/" ^ label) off_arts in
     let on_cpu, on_mem = cost_of ~what:("twin-on/" ^ label) on_arts in
