@@ -10785,6 +10785,25 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          consult the cell before their binder facts; review r7
          B6). *)
       lane76_value_repr = ref [];
+      (* Lane 86 r12 (review r11 B2 follow-up): fresh take-cooperation
+         cells per compilation, exactly as [lane76_value_repr]
+         above. [empty_context] is a singleton, so without this a
+         program that refuses mid-lowering (any guard raised with a
+         loop sink pushed) leaks its sinks, records, flags, depth
+         and deepest-take mark into the next program compiled in the
+         same process — whose takes then see phantom enclosing loops
+         (inflated gap/nesting) and refuse spuriously. The reg_CBL86
+         suite compiles dozens of programs in one process, so the
+         suite is where this bites. *)
+      lane86_pending_checked = ref None;
+      lane86_loop_flag = ref None;
+      lane86_loop_single = ref false;
+      lane86_arm_sinks = ref [];
+      lane86_para_arms = ref [];
+      lane86_arm_complex = ref false;
+      lane86_outer_esc = ref None;
+      lane86_take_below = ref 0;
+      lane86_loop_depth = ref 0;
     }
   in
 
