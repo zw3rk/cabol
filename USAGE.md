@@ -511,7 +511,9 @@ reported at the first LINKAGE declaration of that name, spelled as
 the first WORKING-STORAGE declaration spells it, naming every
 declaration of that name in both sections (each list in declaration
 order; a name declared twice in one section still raises exactly one
-diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
+diagnostic). Comparison is case-insensitive (declaration grouping; a
+reference must still spell the name exactly — a case-only mismatch is
+CBL-84). Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Unsubscripted table-field references are errors (CBL-62)
@@ -803,6 +805,98 @@ all keep their bindings. `Midnight` targets are unaffected.
 Register entry: CBL-83
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Case-only name mismatches are errors (CBL-84)
+
+On the Cardano target, user-defined names are case-sensitive (user
+decision 2026-11-11): a reference whose spelling differs from a
+declaration only in letter case is a located compile error naming
+the declared spelling and location. Declarations that differ only by
+case keep the existing ambiguity errors (CBL-61, CBL-77); keywords
+stay case-insensitive (`move`, `compute` still work):
+
+```cobol
+       01 WS-X PIC 9(3) VALUE 0.
+           MOVE 5 TO ws-x.
+```
+
+fails with, for example
+
+```
+prog.cabol:22:22: error: [CBL-84] ws-x is not declared; did you mean WS-X (declared at 9:11)? Names are case-sensitive.
+```
+
+instead of writing an invisible variable (the old `MOVE` compiled
+and the later exact-spelled read saw the initial value). The same
+refusal covers every reference position the CBL-77 pre-pass walks —
+reads and writes, `OF`/`IN` qualifiers (field and qualifier sides),
+88 condition names (bare and qualified), `INDEXED BY` index uses
+(`SET`, `SEARCH VARYING`, subscripts), `PERFORM VARYING` counters
+(declared or not), `SEARCH` tables, paragraph targets (refused at
+the target name), `REDEFINES` targets (refused at the alias
+declaration), `SCRIPT-PARAMETERS` items, `SELECT` binder names
+(reads, writes, and `SEARCH VARYING`), flow-local binders
+(`EVALUATE MATCHING` / `WHEN CONSTR` binds, `MAP-OF` key/value,
+`SEARCH` stepped names). A `SEARCH VARYING` introduction shadows a
+same-spelled declaration even over a table without `INDEXED BY`
+(the loop steps its own flow-local). A
+case-variant use of a binder after its loop is refused the same way,
+naming the binding (the `VARYING` counter operand, the `MAP-OF`
+binder token) — whether or not the value is later used, dead, or
+optimized away. A case-only reference refuses wherever the flow
+check sees it; the verdict never depends on liveness. The `PROCEDURE DIVISION USING` clause is checked in
+validation instead (PURP004 owns the clause): a case-only mismatch
+with the `LINKAGE` 01 record is the same located CBL-84 at the
+clause name. A name nothing declares keeps today's diagnostic
+(`CBL-83` for `SEARCH VARYING`, `UndefinedCondition` for 88s, the
+paragraph/lowering errors otherwise). `Midnight` targets are
+unaffected. Register entry: CBL-84
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+What stays tolerant, and why: a name no declaration or binder
+spells in any letter case is outside the decision — it keeps the
+legacy diagnostic (an undeclared `SEARCH VARYING` name still
+refuses `CBL-83` on `INDEXED BY` tables and still takes the legacy
+position-literal binder on other tables; an undeclared
+`PERFORM VARYING` counter still binds; procedure-write-bound
+implicit locals such as `MOVE 1 TO ZZZ` still compile; anything
+under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` is unchanged, including
+`ENTRY-POINT ... USING`). Location notes: a `SELECT` binding has
+no per-clause source span, so its "declared at" is the
+`ENVIRONMENT DIVISION` holding the clause; an `INDEXED BY`
+"declared at" points at the index name in the clause; a `MAP-OF`
+key/value "declared at" points at the binder token; a `MATCHING`
+bind "declared at" is the `EVALUATE` statement (the parser drops
+binder spans today); a paragraph
+refusal sits at the target name in every `PERFORM` form.
+
+Which write is named: the "declared at" is the installation that
+reaches the use on the definite path — a write overwritten on every
+path is never named, so a stale caller or pre-loop write loses to
+the callee or loop-body write that overwrites it. Where two
+installations genuinely may reach (an unknown branch, a test-before
+loop, a runtime `n TIMES` count), the diagnostic names the
+deterministic textually-last one; the choice can differ between the
+default (pasted) and shared routes, and a shared paragraph and its
+pasted twin can report different token pairs for the same program
+(first error in lowering order wins per route). An `IF` with a
+literal condition folds (a dead arm never binds); `EVALUATE`
+literal arms do not. Programs that mix spellings and compiled
+before (including a mixed-case `SEARCH VARYING` program) now
+refuse — that flip is the intended 2026-11-11 behaviour. An
+exact-spelled reference is never refused by the name checker: the
+program lowers exactly as it does on the base compiler, so every
+exact-spelled program the base compiler accepts keeps the base
+value. Where the base compiler instead dies with an unlocated
+`[BE-CPS-WF] Free variable in CPS` on such a program, the same
+failure is reported as a located error naming the read site, for
+example `QQ is read where no declaration or loop counter reaches
+it` (same refusal class, better diagnostic; no other behaviour
+change). The location is the read's own source span when the lowered
+program preserves it, else the lowering's first recorded operand span
+for that name (source reads before `SEARCH VARYING` references before
+writes); a compiler-synthesized read (e.g. an unbound accumulator
+init) is located at the statement that emits it.
+
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
 
 On the Cardano target, a `MOVE` of a `USAGE DATA` value — a scalar or
@@ -1020,7 +1114,9 @@ well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
 `LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
 rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
 binder/`SELECT` names written or re-bound anywhere in the program
-(spelling compared case-insensitively, like `SELECT` resolution; the
+(spelling compared case-insensitively — conservative: a
+different-case write is refused as `CBL-84` before lowering, so
+treating the binder as written is a safe over-approximation; the
 void is flow-insensitive: a write after the read still ends the fact),
 `WS` group items compared as a whole (groups bind no scalar), binder
 names read inside a performed paragraph (the pasted paragraph captures
@@ -1130,7 +1226,9 @@ arguments, `STRING`/`UNSTRING`, `SET`, `SEARCH`, `PERFORM VARYING`,
 `CALL USING`, `GOBACK RETURNING`, `LENGTH OF`, subscripts, 88
 condition names declared under two parents, `REDEFINES` aliases
 sharing a name with another item, group-`REDEFINES` leaves, `WS` vs
-`LINKAGE` duplicates):
+`LINKAGE` duplicates). The diagnostic locates at the ambiguous name
+token itself (lane 69 r17: e.g. the `X` in `LENGTH OF X`, not the
+`LENGTH` keyword or the statement start):
 
 ```cobol
        01 H.
@@ -1151,10 +1249,12 @@ of `G.N`, the operator of `H.N`), which faults every transaction
 with `Type mismatch: Expected bytestring constant`. The candidates
 are listed in declaration order, each as the shortest
 `OF`-qualification that names exactly that candidate; uniqueness is
-judged with the name class's own equality, so data-name candidates
-that differ only by case still render qualified (`N OF G, n OF H`,
-because data names resolve case-insensitively), while 88 candidates
-keep case-sensitive uniqueness like their resolution. A qualified
+judged with the name class's own equality. Data-name candidates
+never differ only by case: declarations that differ only by case are
+still grouped (one CBL-77 for the name), while a reference spelled
+differently from its declaration only in case is refused outright
+(CBL-84) instead of rendering as a candidate. 88 candidates keep
+case-sensitive uniqueness like their resolution. A qualified
 reference still matching more than one declaration (e.g. `N OF G`
 where `G` holds two `N` at different depths) is refused the same
 way. A qualified reference matching exactly one declaration
@@ -1300,8 +1400,8 @@ index setting, "`VARYING` ... incremented by the same amount as,
 and at the same time as" the search index, "`SEARCH ALL` ...
 the initial setting of the index-name ... is ignored"). Index
 spelling is case-sensitive as in the rest of the compiler: `SET gi
-TO 2` with `INDEXED BY GI` binds a different spelling than the
-declared index the scan starts from. `SET` only assigns (`SET id
+TO 2` with `INDEXED BY GI` is a located `CBL-84` naming the declared
+index (see "Case-only name mismatches are errors"). `SET` only assigns (`SET id
 TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
 ## A `*` comment inside an unfinished statement is an error (LD-C1, PARSE-044)

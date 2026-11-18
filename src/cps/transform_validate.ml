@@ -1542,6 +1542,11 @@ let transform_inspect ctx target tallying for_what =
      (write_spans order: [target; tallying]). The inspected target is
      read, not written. *)
   Transform_expr.check_write_target ctx ~target:1 tallying;
+  (* Lane 69 r8, rule 1: the tallying counter is a reference, not an
+     introduction — record its unbound write emission at its own
+     operand span so the post-splice check locates the token, not
+     the statement. *)
+  Transform_expr.record_cbl84_unbound_write ctx ~target:1 tallying;
   (* CBL-62: the tallying counter and the FOR item each hold one value;
      an unsubscripted table field in either is a located compile error
      (the tallying counter at its recorded operand; the FOR item at its
@@ -1987,11 +1992,20 @@ let count_body =
                 [mk_value (VInt 0)]),
               mk_value VUnit)))
       in
-      if id_is_already_data then
-        build_fix (mk_var item_var)
-      else
-        bind_primop PIData [mk_var item_var] needle_data
-          (build_fix (TVar needle_data))
+      let inspect_term =
+        (if id_is_already_data then
+          build_fix (mk_var item_var)
+        else
+          bind_primop PIData [mk_var item_var] needle_data
+            (build_fix (TVar needle_data)))
+      in
+      (* Lane 69 r10 (R9-B3): the TALLYING counter TLet binds the
+         counter occurrence itself when undeclared ([lookup_var] is
+         the identity there); stamp it so the post-splice check sees
+         the write (see [Transform_expr.tag_write_binders_deep]). *)
+      Transform_expr.tag_write_binders_deep ctx ~target:1 tallying
+        inspect_term;
+      inspect_term
 
 (** Transform INSPECT REPLACING statement into CPS code.
 
@@ -2009,6 +2023,11 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
      write (allowed); otherwise a LINKAGE-denoting target is refused at
      the target operand (write_spans order: [target]). *)
   Transform_expr.check_write_target ctx ~target:0 target;
+  (* Lane 69 r8, rule 1: the REPLACING target is a reference, not an
+     introduction — record its unbound write emission at its own
+     operand span so the post-splice check locates the token, not
+     the statement. *)
+  Transform_expr.record_cbl84_unbound_write ctx ~target:0 target;
   (* CBL-62: the target holds one value (write_spans order: [target]).
      Search and replacement resolve through
      [Transform_expr.transform_operand] and refuse there. *)
@@ -2210,6 +2229,14 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
                pattern doesn't hit a type mismatch — CABOL alphanumeric
                literals are now VByteString everywhere. *)
             [mk_value (VInt 0); mk_value (VByteString Bytes.empty)]),
-          mk_value VUnit)),
+          mk_value VUnit)
+          |> (fun t ->
+               (* Lane 69 r10 (R9-B3): the REPLACING target binds
+                  the target occurrence itself when undeclared
+                  ([lookup_var] is the identity there); stamp it so
+                  the post-splice check sees the write. *)
+               Transform_expr.tag_plain_write_binder ctx ~target:0
+                 target t;
+               t)),
       TPrimApp (PLengthOfByteString, [search_term], k_patlen)),
     TPrimApp (PLengthOfByteString, [mk_var target_var], k_srclen))

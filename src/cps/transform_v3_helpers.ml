@@ -1480,11 +1480,13 @@ let preamble_txinfo_fields_var = "v3_txinfo_fields"
 (** Exact CPS variable identity for the sharing pass below. Matching, binder
     counting and substitution must use the exact strings the backend uses as
     binding keys ([codegen_textual.ml]'s [Env.lookup_var] is [List.assoc_opt]):
-    source-level case-insensitivity is already resolved during lowering
-    ([Transform_context.lookup_var] maps every spelling to the declared
-    binder), so two CPS variables that differ here are different bindings —
-    e.g. a WS integer [TXFIELDS_28] and a generated field list [txfields_28].
-    Comparing case-insensitively rewrites one into the other. *)
+    source-level names reach lowering only in their authored spelling (a
+    case-only spelling is refused upstream as CBL-84), and
+    [Transform_context.lookup_var] is the exact identity fallback on the
+    production (empty) [vars] table, so two CPS variables that differ here
+    are different bindings — e.g. a WS integer [TXFIELDS_28] and a generated
+    field list [txfields_28]. Comparing case-insensitively rewrites one into
+    the other. *)
 let same_cps_var = String.equal
 
 (** Strip leading source-location wrappers for shape matching.
