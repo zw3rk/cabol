@@ -148,6 +148,10 @@ let with_d2_for_level level policy =
     | Optimization_level.O0 | Optimization_level.O1 | Optimization_level.O2 ->
         { policy with d2 = false }
 
+let d2_checks_wanted level =
+  let l = Option.value level ~default:Optimization_level.default in
+  not (d2_on (with_d2_for_level l all_on))
+
 let class_on policy = function
   | Ledger_context -> policy.ledger_context
   | Fault_guards -> policy.fault_guards

@@ -505,9 +505,13 @@ let test_measurement_same_artifact _ =
            Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload
            in the shared spending purpose gate): measured CPU 29,327,060 ->
            30,954,390 and memory 113,548 -> 120,747. Ceilings track the new
-           measured values exactly (zero margin, as before). *)
-        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 30954390);
-        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 120747);
+           measured values exactly (zero margin, as before).
+           Lane 99 (D2 decided kind/null checks at -O1): measured CPU
+           30,954,390 -> 34,990,014 and memory 120,747 -> 138,211.
+           Ceilings track the new measured values exactly (zero margin,
+           as before). Verdicts unchanged. *)
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 34990014);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 138211);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in

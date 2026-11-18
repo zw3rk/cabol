@@ -301,13 +301,13 @@ let fragment_result span result =
         message = Fragment.error_code e ^ ": " ^ Fragment.error_message e })
     result
 
-let lower plan =
+let lower ?(d2_checks = false) plan =
   let* scope = fragment_result plan.validator.span
     (Fragment.make_scope "adabasic-a4g-fc03") in
   let* success = fragment_result plan.sites.accept
     (Fragment.unit_success ~scope ~site:(fragment_site "fc03-accept" plan.sites.accept)) in
   let* fragment = fragment_result plan.sites.require
-    (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
+    (Enrolled.bounded_authorized_signer_count_at_least_d2 ~bounds:Enrolled.bounds ~d2_checks
        ~scope ~context_var:"ctx"
        ~authorized:[plan.policy.signer_a; plan.policy.signer_b; plan.policy.signer_c]
        ~threshold:2
@@ -319,7 +319,7 @@ let lower plan =
        ~reject:"AdaBasic FC03 threshold REQUIRE failed"
        ~overflow_reject:"AdaBasic FC03 signatory bound exceeded" ~success) in
   Ok (Builder.program ~name:"MultisigThreshold-fc03" ~params:["ctx"]
-        ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+        ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
 
 let backend_input plan program locs =
   { Input.program; source_files = [{ path = plan.filename; content = Some plan.source }];
@@ -336,7 +336,12 @@ let backend_config () =
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
 let compile_plan ?requested_optimization plan =
-  let* program, fragment = lower plan in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
+  let* program, fragment = lower ~d2_checks plan in
   let* explicit = fragment_result plan.validator.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
   let program, locs =

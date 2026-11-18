@@ -291,10 +291,11 @@ let check_txinfo_shape ?(policy = Policy.all_on) supply span txinfo_var body =
 (* The spending boundary: a Spending ScriptInfo carries a TxOutRef as its
    first field. Validate it explicitly (Basic_spent_ref) before any body
    runs; every other purpose passes straight through. *)
-let with_spent_ref ?(fault = true) supply span purpose si_fields body =
+let with_spent_ref ?(fault = true) ?(d2_checks = false) supply span purpose
+    si_fields body =
   match purpose with
   | Core.Spending ->
-      Basic_spent_ref.with_reference ~fault
+      Basic_spent_ref.with_reference ~fault ~d2_checks
         ~fresh:(fun () -> Pure.fresh supply "spent_ref" span)
         ~si_fields body
   | _ -> body
@@ -707,7 +708,12 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var
                                                        then cont
                                                        else
                                                          with_spent_ref
-                                                           ~fault supply span
+                                                           ~fault
+                                                           ~d2_checks:
+                                                             (not
+                                                                (Policy.d2_on
+                                                                   policy))
+                                                             supply span
                                                            named si_fields
                                                            cont)
                                                in

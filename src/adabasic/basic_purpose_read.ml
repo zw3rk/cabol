@@ -1228,12 +1228,22 @@ let factory_hint_message ~validator_name =
    carries the same words compile wraps in ABAS-LOWER; the LD-A2 matrix
    pins all three. *)
 let unlowered_purpose_code = "ABAS-E2402"
+let unlowered_clash_code = "ABAS-E2405"
 let unlowered_literal_code = "ABAS-E2403"
 let unlowered_body_message =
   "checked validator body has no supported AdaBasic lowering"
 let unlowered_purpose_message =
   "checked validator purpose has no supported AdaBasic lowering"
 let unlowered_literal_message = "integer literal outside the finite backend range"
+
+(* Lane 99 item 3 (DEBT-ABAS-LD-A2-RESIDUAL row 4): the redeemer clash.
+   ABAS-E2405 is the next free E24xx code. *)
+let unlowered_clash_message =
+  "Ctx.Redeemer is read both as a PaymentKeyHash (bytes) and as an \
+   Integer or PosixTime in require positions of one validator (for \
+   example Ctx.Redeemer IN Ctx.Signers together with Ctx.ValidityStart \
+   >= Ctx.Redeemer); the two Data unwraps cannot both succeed, so the \
+   validator always faults at runtime"
 
 (* Lane 89 r2 B3: the structural route's out-of-range literal law. Only
    the single-REQUIRE-before-ACCEPT shape reaches the literal-range site:
@@ -1312,6 +1322,15 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
     let fail_as code span message =
       if Option.is_none !failure then
         failure := Some ({ Syntax.code = code; span; message }, None)
+    in
+    (* Lane 99 item 3 + r2 B1: a check refusal mirroring a lowering-chain
+       refusal carries the chain envelope itself — code ABAS-LOWER with the
+       "[<route-code>] <route-message>" text at the same span — so the
+       compile echo (exact) reproduces byte-identically what the chain
+       wraps. Mirrors Adabasic_canonical_cli.context_lowering_outcome. *)
+    let fail_lowered_as inner_code span inner_message =
+      fail_as "ABAS-LOWER" span
+        (Printf.sprintf "[%s] %s" inner_code inner_message)
     in
     let fail_multi span message notes =
       if Option.is_none !failure then
@@ -1525,6 +1544,175 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
         statements
     in
     let ignore_stmt _ = () in
+    (* Lane 99 item 3 (DEBT-ABAS-LD-A2-RESIDUAL rows 1-3): the context
+       route's admission, mirrored so check refuses exactly what compile
+       refuses (code, text and span). [parse_nest] is the route's own
+       admission function, so refusing its error triple is identical by
+       construction; the guards below reproduce the chain order around
+       it (parameter-aware dispatch first, then the purpose gate, then
+       the flat paid path, then the nest; the value/datum/validity-end
+       routes need a WITH nest and the general route raises Unlowered on
+       every gap leg below). Paid legs are excluded throughout: literal
+       flat paid lowers, and non-literal paid fails with its own
+       triple. *)
+    let ctx_admission =
+      Basic_context_residual.parse_nest ~allow_direct_datum:has_parameters
+        contract body
+    in
+    let single_validator =
+      List.length contract.Core.validators = 1
+      && not skip_single_validator_rule
+    in
+    (* Transaction-read legs no CONTEXT route lowers outside an admitted
+       nest or the flat paid path. The minting set adds the legs the
+       core enrolled arm rejects under MINTING (redeemer, hashlock);
+       under SPENDING those two lower, so they stay out. *)
+    let is_ctx_gap_node ~for_minting node =
+      match node with
+      | Core.Transaction_signed_by _
+      | Core.Transaction_validity_starts_after _
+      | Core.Transaction_validity_starts_at_or_after _
+      | Core.Transaction_authority_spent _
+      | Core.Transaction_mints_exactly_one -> true
+      | Core.Transaction_redeemer_message _ | Core.Sha2_256_equals _ ->
+          for_minting
+      | _ -> false
+    in
+    (* Require positions on the accept path: top-level REQUIRE, Bind
+       and Assign expressions, including IF arms, SELECT cases and FOR
+       EACH bodies. IF conditions, SELECT scrutinees and FOR EACH
+       iterables are excluded (the core IF arm and the general readers
+       own them); WITH and MATCH bodies are excluded (nest territory —
+       the admitted ones pass on [ctx_admission] and the rest fail
+       closed in their own routes). *)
+    let rec gap_in_stmts ~for_minting found statements =
+      let scan_expr expression =
+        walk_e
+          (fun node _ ->
+            if is_ctx_gap_node ~for_minting node then found := true)
+          expression
+      in
+      List.iter
+        (fun (statement : Core.statement) ->
+          match statement.Core.node with
+          | Core.Require expression
+          | Core.Assign (_, expression)
+          | Core.Bind (_, expression) ->
+              scan_expr expression
+          | Core.If (condition, then_branch, else_branch) ->
+              (* Under MINTING the core IF arm declines, so a gap leg in
+                 the condition faults the same way (row 2, f4 cell); under
+                 SPENDING the core IF arm owns the shape, so conditions
+                 stay out. *)
+              (if for_minting then scan_expr condition);
+              gap_in_stmts ~for_minting found then_branch;
+              gap_in_stmts ~for_minting found else_branch
+          | Core.Select (_, cases, otherwise) ->
+              List.iter
+                (fun (arm : Core.case) ->
+                  gap_in_stmts ~for_minting found arm.Core.body)
+                cases;
+              Option.iter (gap_in_stmts ~for_minting found) otherwise
+          | Core.For_each (_, _, loop_body) ->
+              gap_in_stmts ~for_minting found loop_body
+          | Core.Reduce_transaction_outputs { predicate; contribution; _ }
+            ->
+              scan_expr predicate;
+              scan_expr contribution
+          | Core.Match_as (_, arms, _) ->
+              (* Under SPENDING the context route is final, so gaps
+                 inside admitted-shape nests still fall to its triple
+                 (row 3, b5-2 cell); under MINTING the minting route
+                 owns WITH-first bodies, so they stay out. *)
+              if not for_minting then
+                List.iter
+                  (fun (arm : Core.match_arm) ->
+                    gap_in_stmts ~for_minting found arm.Core.body)
+                  arms
+          | Core.With_as (_, _, with_body) ->
+              if not for_minting then
+                gap_in_stmts ~for_minting found with_body
+          | Core.Declare _ | Core.Accept | Core.Reject _ -> ())
+        statements
+    in
+    let has_top_match =
+      List.exists
+        (fun (statement : Core.statement) ->
+          match statement.Core.node with
+          | Core.Match_as _ -> true
+          | _ -> false)
+        body
+    in
+    let has_top_with =
+      List.exists
+        (fun (statement : Core.statement) ->
+          match statement.Core.node with
+          | Core.With_as _ -> true
+          | _ -> false)
+        body
+    in
+    (* Lane 99 item 3 row 4 (the redeemer clash): Ctx.Redeemer read both
+       as bytes (the PaymentKeyHash view) and as an integer (the
+       Integer/PosixTime view) in require positions of one validator
+       can never satisfy both unwraps. The scan stays in the top-level
+       require positions of the DEBT shape; conditional branches keep
+       today's behavior. *)
+    let redeemer_clash_span () =
+      let key = ref None and int = ref None in
+      List.iter
+        (fun (statement : Core.statement) ->
+          match statement.Core.node with
+          | Core.Require expression
+          | Core.Assign (_, expression)
+          | Core.Bind (_, expression) ->
+              walk_e
+                (fun node span ->
+                  match node with
+                  | Core.Redeemer_key ->
+                      if Option.is_none !key then key := Some span
+                  | Core.Redeemer_int | Core.Redeemer_time ->
+                      if Option.is_none !int then int := Some span
+                  | _ -> ())
+                expression
+          | _ -> ())
+        body;
+      match !key, !int with
+      | Some key_span, Some int_span ->
+          let key_start = key_span.Syntax.start
+          and int_start = int_span.Syntax.start in
+          let (key_line, key_column) =
+            (key_start.Syntax.line, key_start.Syntax.column)
+          and (int_line, int_column) =
+            (int_start.Syntax.line, int_start.Syntax.column)
+          in
+          (* The clash completes at the later construct. *)
+          let later =
+            int_line > key_line
+            || (int_line = key_line && int_column >= key_column)
+          in
+          Some (if later then int_span else key_span)
+      | _ -> None
+    in
+    (* Lane 99 r2 item 3 (q2 multi): plain `compile` refuses every
+       multi-validator contract at the contract level — the lowering
+       chain answers with the multi-validator outcome before any route
+       runs — so bare check refuses with that same triple at the same
+       (first-validator) span, with the same command notes. Contract-route
+       and factory callers pass [~skip_single_validator_rule] and decide
+       multi files downstream, exactly as the single-validator rule. *)
+    (if
+       List.length contract.Core.validators > 1
+       && not skip_single_validator_rule
+     then
+       let primary =
+         match contract.Core.validators with
+         | first :: _ -> first.Core.span
+         | [] -> validator.Core.span
+       in
+       fail_multi primary
+         (multi_hint_message ~contract_name contract)
+         (multi_hint_notes
+            ~filename:primary.Syntax.start.filename ~contract_name contract));
     (match purpose with
      | None ->
          walk_s ignore_stmt
@@ -1552,8 +1740,14 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
             compiling program. The walk above keeps construct-span
             precision for the listed reads; [fail] is first-wins. Only
             the factory-hint shape is exempt (the hint refusal owns it). *)
-         if ((not has_context) || has_parameters) && not factory_hint then
-           fail validator.span unlowered_body_message
+         (if ((not has_context) || has_parameters) && not factory_hint then
+            fail validator.span unlowered_body_message);
+         (* Lane 99 item 3 row 4: the redeemer clash faults at runtime
+            under ANY CONTEXT too; refuse it here naming the clash. *)
+         if has_context && single_validator then
+           (match redeemer_clash_span () with
+            | Some span -> fail_as unlowered_clash_code span unlowered_clash_message
+            | None -> ())
      | Some Core.Spending when not has_context -> (
          (* Lane 89 r4 (R3-B1): the out-of-range literal law fires on the
             exact structural shape with or without parameters (the
@@ -1734,7 +1928,198 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                 "the redeemer and script-field value views have no lowering \
                  inside WITH or MATCH blocks; hoist the read to a plain \
                  REQUIRE"
-          | _ -> ())
+          | _ -> ());
+         (* Lane 99 item 3 (DEBT-ABAS-LD-A2-RESIDUAL rows 1-3): check ==
+            compile on every CONTEXT shape no route owns. [ctx_admission]
+            is the context route's own admission verdict; on rejection
+            the guards below reproduce the chain order around it, so the
+            refusal below carries exactly the triple compile gives. *)
+         if single_validator then
+           (match purpose with
+            | Some
+                ( Core.Minting | Core.Certifying | Core.Rewarding
+                | Core.Voting | Core.Proposing )
+              when has_parameters ->
+                (* Row 1 (other purposes): the route checks its purpose
+                   gate before admission — for any body — so the gate
+                   triple wins over an admission Ok. *)
+                fail_lowered_as Basic_context_residual.malformed_core
+                  validator.span
+                  Basic_context_residual.purpose_gate_message
+            | _ -> (
+                (* Lane 99 r2 item 3 (q2 b4-4, b5-1,
+                   b5-CERTIFYING/VOTING/PROPOSING): the purpose-boundary
+                   admission. A boundary route that would refuse the
+                   validator owns the triple (it claims before the context
+                   route in the chain); admitted shapes fall through to
+                   the existing logic below. *)
+                let boundary_error =
+                  match purpose with
+                  | Some Core.Rewarding
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_rewarding_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | Some Core.Minting
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_minting_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | Some (Core.Certifying | Core.Voting | Core.Proposing)
+                    when has_context && not has_parameters -> (
+                      match
+                        Basic_governance_residual.admission_for_check contract
+                          routed_validator
+                      with
+                      | Ok () -> None
+                      | Error error -> Some error)
+                  | _ -> None
+                in
+                match boundary_error with
+                | Some error ->
+                    fail_lowered_as error.Syntax.code error.Syntax.span
+                      error.Syntax.message
+                | None -> (
+                    match ctx_admission with
+                    | Ok nest -> (
+                        (* Lane 99 r2 item 3 (q2 d1): parameterized CONTEXT
+                           validators dispatch to the context route before
+                           the chain, so the route's nest paid-leg rule
+                           decides alone — refuse its triple. Non-parameterized
+                           nests belong to the value/datum routes (their
+                           operand laws differ), so check stays out. *)
+                        match purpose with
+                        | Some Core.Spending
+                          when has_context && has_parameters -> (
+                            match
+                              Basic_context_residual.nest_paid_legs_admitted
+                                routed_validator nest
+                            with
+                            | Ok () -> ()
+                            | Error error ->
+                                fail_lowered_as error.Syntax.code
+                                  error.Syntax.span error.Syntax.message)
+                        | _ -> ())
+                    | Error ctx_error -> (
+                    match purpose with
+                    | Some Core.Spending when has_parameters ->
+                        (* Row 1: parameterized CONTEXT validators dispatch
+                           to the context route before the chain, so the
+                           route decides alone — refuse its triple. *)
+                        fail_lowered_as ctx_error.Syntax.code
+                          ctx_error.Syntax.span ctx_error.Syntax.message
+                    | Some Core.Spending -> (
+                        (* Row 3: the flat paid path decides first (its
+                           legs lower); any other unadmitted body with a
+                           gap leg the core enrolled arm also declines —
+                           or a bare top-level MATCH, which no route
+                           owns — falls to the context route's triple. *)
+                        match
+                          Basic_context_residual.flat_legs_body body
+                        with
+                        | Some _ -> ()
+                        | None ->
+                            let gap = ref false in
+                            gap_in_stmts ~for_minting:false gap body;
+                            (* Lane 99 r2 item 3 (q2 f2): a paid leg outside
+                               the flat paid path and outside any datum
+                               nest no route lowers (the value/datum routes
+                               need a WITH DATUM nest, the general route has
+                               no paid reader): the validator falls to the
+                               context route's nest-shape triple, exactly as
+                               compile reports it. *)
+                            let has_top_paid =
+                              List.exists
+                                (fun (statement : Core.statement) ->
+                                  match statement.Core.node with
+                                  | Core.Require expression -> (
+                                      match expression.Core.node with
+                                      | Core.Value_paid_to_at_least _ -> true
+                                      | _ -> false)
+                                  | _ -> false)
+                                body
+                            in
+                            let has_datum_with =
+                              List.exists
+                                (fun (statement : Core.statement) ->
+                                  match statement.Core.node with
+                                  | Core.With_as (_, Core.Record _, _) -> true
+                                  | _ -> false)
+                                body
+                            in
+                            (* The validity-end route owns WITH-narrowed
+                               bodies carrying a fence leg (its riders may
+                               be gap nodes), so check defers to its own
+                               admission: narrow + legs with a fence + a
+                               known datum record. Anything it declines
+                               stays with this rule. *)
+                            let validity_owns =
+                              match
+                                Basic_validity_end_residual
+                                .datum_narrow_body routed_validator
+                              with
+                              | None -> false
+                              | Some (reference, inner) -> (
+                                  match
+                                    Basic_validity_end_residual.validity_legs
+                                      [] inner
+                                  with
+                                  | Some (legs, _)
+                                    when legs <> []
+                                         && List.exists
+                                              Basic_validity_end_residual
+                                              .is_fence_expression legs -> (
+                                      match
+                                        Basic_validity_end_residual
+                                        .find_record contract reference
+                                      with
+                                      | Some _ -> true
+                                      | None -> false)
+                                  | _ -> false)
+                            in
+                            if
+                              ((!gap && not enrolled_ok && not validity_owns)
+                              || has_top_match
+                              || (has_top_paid && has_context
+                                  && not has_datum_with && not enrolled_ok
+                                  && not validity_owns))
+                            then
+                              fail_lowered_as ctx_error.Syntax.code
+                                ctx_error.Syntax.span ctx_error.Syntax.message
+                        )
+                    | Some Core.Minting when has_top_with ->
+                        (* WITH-first MINTING bodies belong to the minting
+                           route (its MA-CORE refusal or its lowering);
+                           the purpose-match E2402 below must not shadow
+                           it. *)
+                        ()
+                    | Some Core.Minting
+                      when has_top_match
+                           ||
+                           (let gap = ref false in
+                            gap_in_stmts ~for_minting:true gap body;
+                            !gap && not enrolled_ok) ->
+                        (* Row 2: the minting route declines non-WITH
+                           shapes, and the core enrolled arm rejects
+                           signer/redeemer/hashlock legs under MINTING —
+                           the chain falls to the purpose-match E2402. *)
+                        fail_lowered_as unlowered_purpose_code validator.span
+                          unlowered_purpose_message
+                    | _ -> ()))));
+         (* Lane 99 item 3 row 4: the redeemer clash — refuse after the
+            routing refusals above (compile fails at routing first, so
+            the clash names only bodies that would otherwise lower). *)
+         if single_validator then
+           (match redeemer_clash_span () with
+            | Some span ->
+                fail_as unlowered_clash_code span unlowered_clash_message
+            | None -> ())
      | _ -> ());
     (* Inlining preserves source spans, so a construct that reached the
        validator through a FUNCTION call still carries the span it had in
