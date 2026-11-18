@@ -8593,6 +8593,16 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     List.sort String.compare
       (List.filter (fun v -> not (is_bound v) && not (is_declared v)) free)
   in
+  (* Lane 86 r12 (controller ruling, merge with lane 69 — it lands
+     separately): lane 69 owns the CBL-84 text. Every shared-route
+     fallback refusal for a name no declaration or binder reaches
+     goes through this single call site, so the controller can switch
+     the exact wording to lane 69's CBL-84 format at merge time; the
+     [reason] carries the paragraph-performs context. *)
+  let lane86_refuse_cbl84_shared_route loc name reason =
+    Error.raise_located loc
+      (Printf.sprintf "error: [CBL-84] %s %s." name reason)
+  in
   let is_lambda_head f =
     match strip_located_term f with
     | TValue (VBuiltin "lambda") -> true
@@ -8633,26 +8643,26 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                      match call_site with
                      | None -> ()
                      | Some _ as loc ->
-                         Error.raise_located loc
+                         lane86_refuse_cbl84_shared_route loc v
                            (Printf.sprintf
-                              "error: [CBL-84] %s is not declared in \
-                               this scope; no declaration or binder \
-                               reaches this shared-route use \
-                               (paragraph %s performs %s)."
-                              v f.spec.pname gname))
+                              "is not declared in this scope; no \
+                               declaration or binder reaches this \
+                               shared-route use (paragraph %s performs \
+                               %s)"
+                              f.spec.pname gname))
                  | None -> ());
                 (match take_branch_unreached_callee f with
                  | Some (gname, v) -> (
                      match call_site with
                      | None -> ()
                      | Some _ as loc ->
-                         Error.raise_located loc
+                         lane86_refuse_cbl84_shared_route loc v
                            (Printf.sprintf
-                              "error: [CBL-84] %s does not reach this \
-                               shared-route loop take; the shared route \
-                               cannot thread the take's writes \
-                               (paragraph %s performs %s)."
-                              v f.spec.pname gname))
+                              "does not reach this shared-route loop \
+                               take; the shared route cannot thread \
+                               the take's writes (paragraph %s performs \
+                               %s)"
+                              f.spec.pname gname))
                  | None -> ());
                 let s', _ =
                   substitute_paragraph_markers
@@ -8666,13 +8676,12 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                      match call_site with
                      | None -> r
                      | Some _ as loc ->
-                         Error.raise_located loc
+                         lane86_refuse_cbl84_shared_route loc v
                            (Printf.sprintf
-                              "error: [CBL-84] %s is not declared in \
-                               this scope; no declaration or binder \
-                               reaches this shared-route use \
-                               (paragraph %s)."
-                              v f.spec.pname)))
+                              "is not declared in this scope; no \
+                               declaration or binder reaches this \
+                               shared-route use (paragraph %s)"
+                              f.spec.pname)))
             | None -> TLet (x, res_nohole site bound e, body'))
         | None ->
             if uses_var x body' then TLet (x, res_nohole site bound e, body')
@@ -8725,13 +8734,12 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                      match site with
                      | None -> r
                      | Some _ as loc ->
-                         Error.raise_located loc
+                         lane86_refuse_cbl84_shared_route loc v
                            (Printf.sprintf
-                              "error: [CBL-84] %s is not declared in \
-                               this scope; no declaration or binder \
-                               reaches this shared-route use \
-                               (paragraph %s)."
-                              v f.spec.pname)))
+                              "is not declared in this scope; no \
+                               declaration or binder reaches this \
+                               shared-route use (paragraph %s)"
+                              f.spec.pname)))
             | None ->
                 let s', _ =
                   substitute_paragraph_markers

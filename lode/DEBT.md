@@ -1861,8 +1861,29 @@ located `[CBL-86] cannot lower a SIZE ERROR take nested inside two
 loops` refusal (three-deep propagation is not implemented); BASE
 lowers the fit case to the COBOL value (verified lane 86 r11:
 tri_c4f23498/tri_6751c116 give 200010000 on all four routes), HEAD
-refuses located. Take-last triple nests lower
-fine.
+refuses located.
+
+Note 2026-11-18 (lane 86 r12, review r11 B1/B2): two corrections to
+the boundary above. (a) An ordinary double nest — a checked take
+with a trailing statement inside `PERFORM n TIMES` directly inside
+one other inline loop (`TEST AFTER`, `UNTIL`, or `VARYING`) — now
+lowers to the COBOL value on every route (verified r12: the 12
+review-r11 `dn2` programs plus neighbours give 200020000 fit /
+30020700 ovf; the `TIMES` exit drops its own top-level take-split
+records and threads the joined values outward). The old
+double-nest `CBL-86` refusal is gone. (b) The sentence "take-last
+triple nests lower fine" was untrue: `PERFORM 1 TIMES` over two
+`TEST AFTER` loops, take-only and take-plus-trailing alike
+(`t2_t1_ta_ta_fit/ovf_none/adds`, `tri_68d16dc5`, `tri_bfee06f4`),
+compiled to a silent wrong value (30000000, every effect lost) on
+every route, BASE identical — 24 both-wrong cells. Those shapes now
+refuse located `[CBL-86] ... under a single-nested-loop exit with
+an empty uncaptured rest ...` (the nested exit's take-split tuple
+is computed and dropped, so no consumer exists for it). No silent
+wrong value remains in the `tri`/`tri2`/`dn`/`dn2` matrices on any
+route. A take sitting directly in a `TIMES` body keeps lowering at
+any depth (e.g. `TA` over `TIMES(1)` over `TA` take-only gives the
+COBOL value). The r10 THRU item stays open.
 
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 

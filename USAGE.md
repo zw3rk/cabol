@@ -1493,6 +1493,22 @@ receiver, and `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a
 second receiving field. Statements without the clause compile exactly
 as before (byte-identical UPLC at default, `-O1` and `-O0`).
 
+Nesting boundary: a checked take followed by further statements
+inside a `PERFORM n TIMES` loop that is itself inside one other
+inline loop (`TEST AFTER`, `UNTIL`, or `VARYING`) lowers to the
+COBOL value — the take's split is resolved inside the `TIMES` body
+and the joined values thread outward. A take nested three loops
+deep (triple nest) is refused with a located `[CBL-86]` diagnostic
+(three-deep propagation of overflow/fit states is not yet
+implemented) whenever its split would have to cross two loop exits:
+a take with a statement after it under two `TEST AFTER` loops, a
+take under a `PERFORM 1 TIMES` over two `TEST AFTER` loops
+(take-only and take-plus-trailing shapes alike — these compiled to
+a silent wrong value before, losing every effect), and the
+remaining triple-nest shapes the sweeps reach. A take sitting
+directly in a `TIMES` body still lowers (its loop drops the split
+record and threads the joined values).
+
 Boundaries carried over from the base compiler: a checked statement
 that reads or writes a scalar currently holding a `USAGE DATA` value
 faults at run time inside an inline loop exactly as the same read
