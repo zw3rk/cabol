@@ -84,6 +84,190 @@ let parse_ok ~msg src =
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context; ScriptInfo purpose/arity/kind mutants off its Spending
+   ScriptInfo. *)
+let ip_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let ip_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (ip_verdict ~what:("older/" ^ what) (eval o_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (ip_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (ip_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let ip_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "ip: TxInfo not Constr"
+
+let ip_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "ip: ScriptContext not Constr"
+
+let ip_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "ip: ScriptInfo not Constr"
+
+let ip_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "ip: ScriptContext not Constr"
+
+let ip_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for a Spending-cast own-hash twin (twin 9): the
+   own-hash walk reads the inputs list itself and checks the TxInfo
+   tag exactly like the older identity route (tag mistarget rejects
+   on every artifact; arity mutants accept on every artifact; a
+   non-Constr TxInfo faults every artifact); wrong-purpose ScriptInfo
+   rejects on every artifact (the Spending cast; the tag gate stays
+   under ledger-context off); [~datum] marks the datum-bound twin
+   (the datum walk faults a short ScriptInfo even ledger-off). Each
+   row: (name, older, twin-off, twin-on, context). *)
+let ip_cast_envelope_rows ?(datum = false) accept_ctx =
+  let tfields = ip_txinfo_fields accept_ctx in
+  let sfields = ip_si_fields accept_ctx in
+  let tx tag fs =
+    ip_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = ip_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  [
+    ("txinfo-tag1", `Reject, `Reject, `Reject, tx 1 tfields);
+    ( "txinfo-arity15",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (ip_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      ip_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Reject,
+      si 1 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      (if datum then `Reject else `Accept),
+      `Reject,
+      si 1 (ip_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      ip_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
+(* Envelope rows for the no-cast R2 rekey twin (twin 15d, twin-only):
+   the signer walk reads staged signatories (the TxInfo envelope
+   stages through E_signed_by), so the checked twin rejects tag/arity
+   mutants; the older menhir route rejects a mistagged or resized
+   TxInfo too (audit). ScriptInfo is unread on the R2 envelope (every
+   Constr ScriptInfo accepts, any purpose and any arity) while the
+   older Spending program rejects. Each row:
+   (name, older, twin-off, twin-on, context). *)
+let ip_r2_signer_envelope_rows accept_ctx =
+  let tfields = ip_txinfo_fields accept_ctx in
+  let sfields = ip_si_fields accept_ctx in
+  let tx tag fs =
+    ip_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = ip_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  [
+    ("txinfo-tag1", `Reject, `Accept, `Reject, tx 1 tfields);
+    ( "txinfo-arity15",
+      `Reject,
+      `Accept,
+      `Reject,
+      tx 0 (ip_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Reject,
+      `Accept,
+      `Reject,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      ip_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Accept, `Accept, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Accept, `Accept, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 1 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 1 (ip_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Accept,
+      `Reject,
+      ip_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
 (* ------------------------------------------------------------------ *)
 (* Fixture shaping                                                     *)
 (* ------------------------------------------------------------------ *)
@@ -724,7 +908,8 @@ let rec twin9_render_data = function
               pairs))
 
 let test_own_hash_is_twin _ =
-  let run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+  (* Lane 88 r12 (BL-1/B2): [~datum] marks the datum-bound twin. *)
+  let run_pair ~datum ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
     let old_arts =
       twin9_arts ~label:"old" ~opt ~ledger:true
         (fun ~opt ~ledger:_ src -> twin9_compile_old ~opt src)
@@ -754,6 +939,11 @@ let test_own_hash_is_twin _ =
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept context. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (ip_cast_envelope_rows ~datum accept_ctx);
     let cost_of ~what arts =
       match
         Twin9_Env.cost_with_data
@@ -791,7 +981,7 @@ let test_own_hash_is_twin _ =
     |> set_inputs inputs
   in
   let run_datum ~label ~opt =
-    run_pair ~label ~opt ~old_src:twin9_old_datum_source
+    run_pair ~datum:true ~label ~opt ~old_src:twin9_old_datum_source
       ~new_src:twin9_new_datum_source
       ~accept_ctx:(ctx_of own_ascii own_inputs)
       ~rows:
@@ -831,7 +1021,8 @@ let test_own_hash_is_twin _ =
               [ txin ~tx_id:"c01tx" ~index:0
                   ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])
     in
-    run_pair ~label:(label ^ "-const") ~opt ~old_src:twin9_old_const_source
+    run_pair ~datum:false ~label:(label ^ "-const") ~opt
+      ~old_src:twin9_old_const_source
       ~new_src:twin9_new_const_source ~accept_ctx:ctx
       ~rows:[ ("const-equals-accept", `Accept, ctx) ]
   in
@@ -992,6 +1183,13 @@ let test_twin15_rekey _ =
       (verdict (eval on_arts narrow_ctx));
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_with own_ascii [ own_ascii ] in
+    (* Lane 88 r12 (B2): envelope rows on the rekey accept shape
+       (twin-only R2 signer twin; the older Spending program gates
+       ScriptInfo while the twin reads none). *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (ip_r2_signer_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin9_Env.cost_with_data
