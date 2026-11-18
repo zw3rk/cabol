@@ -1665,47 +1665,29 @@ let locked_declared_param_names (source : string) : string list =
         summary.Locked_surface.declared_params
   | Error _ -> []
 
-(* R3-B2 (lane 91 r10, SECURITY): the locked `:- param` route's
-   BE-PARAM-TYPE expectations, from the checker's own resolved
-   `:- argument` types (the family's posture, as in
+(* R3-B2 (lane 91 r10, SECURITY) + N1 (lane 91 r12): the locked
+   `:- param` route's BE-PARAM-TYPE expectations, from the checker's
+   own resolved `:- argument` types (the family's posture, as in
    pascard/adabasic/karda): [payment_key_hash] takes exactly 28 bytes,
    [integer] takes an integer; [tx_info]/data/untyped positions take any
-   Data. A declared param the walk misses (never called: its value is
-   dead) constrains nothing. *)
+   Data. The list is declaration-driven ([typed.param_types]): EVERY
+   declared parameter is checked, called or not — an uncalled
+   parameter's value is dead in the artifact but its sidecar value
+   must still fit the declared type. *)
 let locked_param_expectations (source : string) :
     Cabol_backend.Apply_params.param_expect list =
   let param_types =
     match Locked_surface.check_program_typed ~filename:"<params>" source with
     | Error _ -> []
-    | Ok typed ->
-        let found = Hashtbl.create 4 in
-        let rec walk_goal = function
-          | Locked_typed.G_call { name; kind = Locked_typed.K_param value_type; _ } ->
-              if not (Hashtbl.mem found name) then Hashtbl.add found name value_type
-          | Locked_typed.G_call _ -> ()
-          | Locked_typed.G_not { inner; _ } -> walk_goal inner
-          | Locked_typed.G_aggregate { inner; _ } -> walk_goal inner
-          | Locked_typed.G_compare _ | Locked_typed.G_equal _ -> ()
-        in
-        let walk_clause (clause : Locked_typed.clause) =
-          List.iter walk_goal clause.Locked_typed.body
-        in
-        List.iter walk_clause typed.Locked_typed.entry_clauses;
-        List.iter
-          (fun (_, clauses) -> List.iter walk_clause clauses)
-          typed.Locked_typed.helpers;
-        List.iter
-          (fun (_, clauses) -> List.iter walk_clause clauses)
-          typed.Locked_typed.libraries;
-        Hashtbl.fold (fun name value_type acc -> (name, value_type) :: acc) found []
+    | Ok typed -> typed.Locked_typed.param_types
   in
   List.map
-    (fun name ->
+    (fun (name, value_type) ->
       let shape, label =
-        match List.assoc_opt name param_types with
-        | Some (Some Locked_core.LInteger) ->
+        match value_type with
+        | Some Locked_core.LInteger ->
             (Cabol_backend.Apply_params.Integer_data, "is declared Integer")
-        | Some (Some (Locked_core.LNamed nominated))
+        | Some (Locked_core.LNamed nominated)
           when String.equal nominated "payment_key_hash" ->
             ( Cabol_backend.Apply_params.Bytes_data (Some 28),
               "is declared PaymentKeyHash (28 bytes)" )
@@ -1716,7 +1698,7 @@ let locked_param_expectations (source : string) :
         pe_shape = shape;
         pe_label = label;
       })
-    (locked_declared_param_names source)
+    param_types
 
 let locked_cost_refusal ~input_file ~source : compile_failure option =
   (* R4-P1 (CLG-28, lane 91 r9): without a sidecar a param-bearing

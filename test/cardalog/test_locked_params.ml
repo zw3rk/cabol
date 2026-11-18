@@ -512,21 +512,21 @@ let b2_write_temp prefix contents =
 let b2_delete_temp path = try Sys.remove path with Sys_error _ -> ()
 
 (* Compile a locked source through the real CLI seam
-   ([compile_bounded_auth_structured], the exact entry cardalog_main
-   calls) with a sidecar file. *)
-let b2_cli_compile source sidecar_json =
+   ([compile_bounded_auth_structured_with], the exact entry
+   cardalog_main calls) with a sidecar file, at default ([None]) or -O1. *)
+let b2_cli_compile ?(level = None) source sidecar_json =
   let input_file = b2_write_temp "b2_locked_src_" source in
   let sidecar_file = b2_write_temp "b2_locked_sidecar_" sidecar_json in
   Fun.protect
     ~finally:(fun () -> b2_delete_temp input_file; b2_delete_temp sidecar_file)
     (fun () ->
-      ( T.compile_bounded_auth_structured ~params_sidecar:(Some sidecar_file)
-          ~input_file,
+      ( T.compile_bounded_auth_structured_with ~requested_optimization:level
+          ~params_sidecar:(Some sidecar_file) ~input_file,
         sidecar_file ))
 
-let b2_expect_refused ~label ~param ~declared ~actual source datahex =
+let b2_expect_refused ?(level = None) ~label ~param ~declared ~actual source datahex =
   let sidecar = b2_sidecar param datahex in
-  match b2_cli_compile source sidecar with
+  match b2_cli_compile ~level source sidecar with
   | Ok _, _ -> assert_failure (label ^ ": misfit sidecar compiled")
   | Error failure, sidecar_file ->
       assert_equal ~msg:(label ^ ": code") "BE-PARAM-TYPE" failure.T.code;
@@ -543,9 +543,9 @@ let b2_expect_refused ~label ~param ~declared ~actual source datahex =
         failure.T.span.Cabol_cardalog.Syntax.start_pos.Cabol_cardalog.Syntax
           .filename
 
-let b2_expect_compiles ~label source param datahex =
+let b2_expect_compiles ?(level = None) ~label source param datahex =
   let sidecar = b2_sidecar param datahex in
-  match b2_cli_compile source sidecar with
+  match b2_cli_compile ~level source sidecar with
   | Ok _, _ -> ()
   | Error failure, _ ->
       assert_failure
@@ -606,6 +606,70 @@ run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
   in
   b2_expect_compiles ~label:"tx_info takes Data" txinfo_source "pin" "d8798101"
 
+(* N1 (lane 91 r12): a declared `:- param` no clause calls is still
+   type-gated. Its value is dead in the artifact, but a misfit sidecar
+   value refuses with the same located BE-PARAM-TYPE as a called
+   parameter (the PasCard/AdaBasic/Karda posture). Pinned at default
+   and -O1: the gate runs before lowering, so both levels refuse. *)
+let dead_pkh_source =
+  {|:- module(param_dead_probe, [run/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(run/1).
+:- param(spare_owner/1).
+:- argument(spare_owner/1, 1, payment_key_hash, out).
+run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
+    tx_validity_start(TxInfo, From),
+    From >= 0.
+|}
+
+let dead_int_source =
+  {|:- module(param_dead_int_probe, [run/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(run/1).
+:- param(spare_min/1).
+:- argument(spare_min/1, 1, integer, out).
+run(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
+    tx_validity_start(TxInfo, From),
+    From >= 0.
+|}
+
+let test_dead_param_misfits_refused _ =
+  let key27 = b2_cbor_bytes (String.sub b2_key28 0 27) in
+  let key28 = b2_cbor_bytes b2_key28 in
+  let pkh_decl = "is declared PaymentKeyHash (28 bytes)" in
+  let int_decl = "is declared Integer" in
+  let o1_level = Some o1 in
+  (* Wrong-length key on an uncalled key parameter, both levels. *)
+  b2_expect_refused ~label:"dead 27-byte key default" ~param:"spare_owner"
+    ~declared:pkh_decl ~actual:"a byte string of 27 bytes" dead_pkh_source key27;
+  b2_expect_refused ~level:o1_level ~label:"dead 27-byte key -O1"
+    ~param:"spare_owner" ~declared:pkh_decl ~actual:"a byte string of 27 bytes"
+    dead_pkh_source key27;
+  (* Integer sidecar on an uncalled key parameter, both levels. *)
+  b2_expect_refused ~label:"dead int for key default" ~param:"spare_owner"
+    ~declared:pkh_decl ~actual:"an integer" dead_pkh_source "01";
+  b2_expect_refused ~level:o1_level ~label:"dead int for key -O1"
+    ~param:"spare_owner" ~declared:pkh_decl ~actual:"an integer" dead_pkh_source
+    "01";
+  (* Non-integer sidecar on an uncalled integer parameter, both levels. *)
+  b2_expect_refused ~label:"dead bytes for int default" ~param:"spare_min"
+    ~declared:int_decl ~actual:"a byte string" dead_int_source
+    (b2_cbor_bytes "\x42\x01\xff");
+  b2_expect_refused ~level:o1_level ~label:"dead bytes for int -O1"
+    ~param:"spare_min" ~declared:int_decl ~actual:"a byte string" dead_int_source
+    (b2_cbor_bytes "\x42\x01\xff");
+  (* Fitting dead values still compile, both levels. *)
+  b2_expect_compiles ~label:"dead 28-byte key default" dead_pkh_source
+    "spare_owner" key28;
+  b2_expect_compiles ~level:o1_level ~label:"dead 28-byte key -O1"
+    dead_pkh_source "spare_owner" key28;
+  b2_expect_compiles ~label:"dead integer default" dead_int_source "spare_min"
+    "1903e7";
+  b2_expect_compiles ~level:o1_level ~label:"dead integer -O1" dead_int_source
+    "spare_min" "1903e7"
+
 let test_tooling_cost_refusal _ =
   (match T.locked_cost_refusal ~input_file:"<params>" ~source:int_source with
   | Some failure ->
@@ -650,6 +714,7 @@ let suite =
          "negated param call default" >:: test_negated_param_call_default;
          "param type misfits refused" >:: test_locked_param_type_misfits_refused;
          "param fitting values compile" >:: test_locked_param_fitting_values_compile;
+         "dead param misfits refused" >:: test_dead_param_misfits_refused;
          "tooling cost refusal" >:: test_tooling_cost_refusal;
        ]
 

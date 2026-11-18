@@ -2875,6 +2875,28 @@ let check ~filename (source : string) :
               | _ -> None)
             program.items
         in
+        (* Lane 91 r12 (N1): every declared deployment fact with its
+           resolved position-1 `:- argument` value type, in declaration
+           order ([None] when the source declares no argument type).
+           `:- param` is unary by parse law, so position 1 is the
+           whole value type; the type gate reads this list instead of
+           the call-site walk, which missed parameters no clause
+           calls. *)
+        let typed_param_types =
+          List.map
+            (fun (name, _span) ->
+              let value_type =
+                match Hashtbl.find_opt st.param_args (name, 1) with
+                | None -> None
+                | Some slots when Array.length slots > 0 -> (
+                    match slots.(0) with
+                    | Some (typ, _mode, _span) -> Some typ
+                    | None -> None)
+                | Some _ -> None
+              in
+              (name, value_type))
+            typed_params
+        in
         let typed_program : Locked_typed.program =
           let loaded =
             List.map
@@ -2916,6 +2938,7 @@ let check ~filename (source : string) :
                   | _ -> None)
                 program.items;
             params = typed_params;
+            param_types = typed_param_types;
           }
         in
         Ok

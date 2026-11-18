@@ -128,4 +128,11 @@ type program = {
      spans. The lowerer binds one leading script-parameter binder per
      entry, in this order. *)
   params : (string * Syntax.span) list;
+  (* Lane 91 r12 (N1): the declared deployment facts with their
+     resolved position-1 `:- argument(name/1, 1, TYPE, MODE).` value
+     types, in the same declaration order ([None] when the source
+     declares no argument type). The type gate reads this list, so
+     every declared parameter is checked whether or not a clause
+     calls it. *)
+  param_types : (string * Locked_core.ltyp option) list;
 }
