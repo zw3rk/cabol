@@ -1091,11 +1091,19 @@ let test_source_mutation_changes_public_artifact _ =
          and the pairs).
          Lane 90 r7 txfield floats, 2026-11-17: baseline
          d51dec3aa32680d57ba68c053bab9026 ->
-         8f77654cb80ce9af2caaff367fb18eca (program-scope TxInfo field
-         floats; CLI==API byte-identical per the rebuilt-tree profile
-         run; verdicts per the survey and the pairs). *)
+         8f77654cb80ce9af2caaff367fb18eca (program-scope TxInfo
+         field floats; CLI==API byte-identical per the rebuilt-tree
+         profile run; verdicts per the survey and the pairs).
+         Lane 90 r12b (2026-11-18): baseline
+         8f77654cb80ce9af2caaff367fb18eca ->
+         fa85b7423ca7f3c06f75fdbd6663994a (dead-binder rework:
+         reuse openings, share fused walks, drop dead narrow
+         casts/aliases, no probe swaps; the FC01/claim pretty
+         artifact shrinks 25776 -> 24631 bytes vs 035a330a0;
+         mutant assertions in this same test still hold and every
+         non-pin route-suite assertion holds). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "8f77654cb80ce9af2caaff367fb18eca"
+        ~printer:(fun s -> s) "fa85b7423ca7f3c06f75fdbd6663994a"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1174,9 +1182,14 @@ let test_source_mutation_changes_public_artifact _ =
          Lane 90 r7 txfield floats, 2026-11-17: mutant
          bbde2aecf9c5758a4d7f98f9c6f8ac4f ->
          9855968dba84af82b458d1e9626c3f34 (same float cause as the
-         baseline above; verdicts per the route suites). *)
+         baseline above; verdicts per the route suites).
+         Lane 90 r12b (2026-11-18): mutant
+         9855968dba84af82b458d1e9626c3f34 ->
+         6fd473319e9e3e2123bd1c183934bc8b (same dead-binder rework
+         cause as the baseline above; the mutant still flips the
+         verdict as asserted below). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "9855968dba84af82b458d1e9626c3f34"
+        ~printer:(fun s -> s) "6fd473319e9e3e2123bd1c183934bc8b"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1564,11 +1577,16 @@ let unwrap_double_cbor_compiled_code hex =
     Lane 90 r7 txfield floats (2026-11-17): program-scope TxInfo
     field floats shrink the identity to 460 bytes (pluc-flat ==
     blueprint-unwrap verified; verdicts per the survey at 0 diffs
-    and the pairs at 0 flips). *)
-let fc00_aiken_flat_byte_length = 460
+    and the pairs at 0 flips).
+    Lane 90 r12b (2026-11-18): the dead-binder rework (reuse openings,
+    share fused walks, drop dead narrow casts/aliases, no probe swaps)
+    shrinks the identity to 456 bytes (pluc-flat == blueprint-unwrap
+    verified below; every non-pin assertion in the route suites holds:
+    validity, guard/boundary fault classes, locked-route verdicts). *)
+let fc00_aiken_flat_byte_length = 456
 
 let fc00_aiken_flat_sha256 =
-  "88038616cb009ffd442a8bd6ce725fce6f71b6821404fd38649cf76461725770"
+  "31800fe5b3326f6ed6c43b05bbcf2f6856ddad9e4bd8420edf5c741b5bb57374"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
