@@ -56,6 +56,8 @@ let consts_block =
   ^ dispatch_wait_hex
   ^ "');\n"
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the helper gate carries the
+   Spending cast at the entry. *)
 let signed_by_helper_source =
   Printf.sprintf
     {|program Helper;
@@ -64,11 +66,15 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(SignedBy(ctx.TxInfo, Owner));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Check;
   accept
 end.|}
@@ -83,12 +89,16 @@ params ctx: PlutusV3.ScriptContext;
 const
   Floor: PosixTime = 1000;
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(SignedBy(ctx.TxInfo, Owner));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, Floor));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Check;
   accept
 end.|}

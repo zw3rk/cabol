@@ -35,6 +35,8 @@ let owner_pkh = Bytes.to_string owner_bytes
 (* Locked flattened Outer→Inner: the two-level call DAG is not a locked
    shape (calls sit in the main block only), so the unfolded requires
    stand in the main body with the same verdicts. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the flattened gates carry the
+   Spending cast. *)
 let nested_helpers_source =
   Printf.sprintf
     {|program NestedHelpers;
@@ -43,14 +45,19 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, Owner));
   require(SignedBy(ctx.TxInfo, Owner));
   accept
 end.|}
     owner_hex
 
-(* Locked single procedure (GEN-4 shape stays enrolled). *)
+(* Locked single procedure (GEN-4 shape stays enrolled; r13: entry
+   cast). *)
 let signed_by_helper_source =
   Printf.sprintf
     {|program Helper;
@@ -59,11 +66,15 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(SignedBy(ctx.TxInfo, Owner));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Check;
   accept
 end.|}

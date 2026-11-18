@@ -85,10 +85,11 @@ begin
   end;
 end.|}
 
-(* Locked third arm carrying MintsExactlyOne: compiles under the
-   required Minting cast (ADDENDUM 6(3): a Spending cast with
-   MintsExactlyOne is PASC-EP-E008); rejects at runtime on a spending
-   context via the purpose gate. *)
+(* Locked third arm carrying MintsExactlyOne under a Minting cast:
+   lane 88 r13 (ADDENDUM 8(1), audit) refuses it at compile time —
+   the SignedBy arms need the Spending purpose while MintsExactlyOne
+   needs Minting, so no single cast satisfies the policy
+   (PASC-EP-E008). *)
 let unsupported_third_arm_source =
   {|program GoStopWaitUnsupported;
 uses PlutusV3;
@@ -115,6 +116,8 @@ begin
   end;
 end.|}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the locked Floor twin carries
+   the Spending cast. *)
 let floor_const_source =
   Printf.sprintf
     {|program FloorAlias;
@@ -124,7 +127,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   Floor: PosixTime = 1000;
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, Owner));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, Floor));
   accept
@@ -532,11 +539,10 @@ let test_integer_const_used_as_signer_fail_closes _ =
 (* + third arm carrying MintsExactlyOne: retired refusal becomes a
    locked leg that rejects at runtime on a spending context. *)
 let test_unsupported_third_arm_rejects_at_runtime _ =
-  let compiled =
-    compile_ok "Wait arm + MintsExactlyOne" unsupported_third_arm_source
-  in
-  reject compiled "Wait + wait signer, empty mint"
-    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ])
+  (* Lane 88 r13: the mixed-purpose policy is a located compile refusal
+     (the Spending legs clash with the Minting cast) — no artifact. *)
+  assert_precise ~label:"mixed-purpose third arm" ~code:"PASC-EP-E008"
+    ~line:16 ~col:7 unsupported_third_arm_source
 
 (* Older-route Go/Stop/Wait (retirement disarmed): admission + the
    full dispatch matrix — matching tag and signer accept; other tags,

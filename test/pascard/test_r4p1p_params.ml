@@ -53,7 +53,11 @@ let signer_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, fee));
   accept
 end.
@@ -64,7 +68,11 @@ let validity_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; deadline: Integer;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
   accept
 end.
@@ -75,7 +83,11 @@ let both_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, fee));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
   accept

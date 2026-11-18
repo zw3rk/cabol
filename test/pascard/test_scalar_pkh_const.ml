@@ -110,14 +110,20 @@ begin
 end.|}
     ben_hex
 
-(* Locked twins: [PaymentKeyHash('...')] consts spelling frozen keys. *)
+(* Locked twins: [PaymentKeyHash('...')] consts spelling frozen keys.
+   Lane 88 r13 (ADDENDUM 8(1), audit): the signer gate carries the
+   Spending cast. *)
 let locked_program ~const_lines ~signer =
   Printf.sprintf
     {|program ScalarPkhConst;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-%sbegin
+%svar
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, %s));
   accept
 end.|}
@@ -584,7 +590,7 @@ let test_residual_undeclared_bare_name_refuses _ =
       ~const_lines:""
       ~signer:"bne"
   in
-  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-EP-E008" ~line:6
+  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-EP-E008" ~line:10
     locked;
   let out = Cabol_pascard.Pascard.compile_source locked in
   let matching =
@@ -1153,6 +1159,8 @@ end.|}
   let lower = Bytes.to_string lower_a_bytes in
   (* Scalar route: each exact signer authorizes only its own SignedBy.
      Locked twins keep the opacity verdicts (exact 28-byte keys). *)
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): the scalar gate carries the
+     Spending cast. *)
   let locked_scalar hex =
     Printf.sprintf
       {|program OpaqueScalar;
@@ -1162,7 +1170,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   key: PaymentKeyHash =
     PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, key));
   accept
 end.|}
@@ -1460,6 +1472,8 @@ end.|}
    same resolved scalar operands. The datatype-arm case syntax has no
    locked spelling; the operand-resolution behavior is kept (each twin
    compiles to the residual route with a real source map). *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the case arms carry the
+   Spending cast at the entry. *)
 let locked_fc05_scalar_source ~claim ~cancel =
   Printf.sprintf
     {|program VaultClaimCancelV2;
@@ -1471,7 +1485,11 @@ const
     PaymentKeyHash('%s');
   cust: PaymentKeyHash =
     PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     0:
       require(SignedBy(ctx.TxInfo, %s));

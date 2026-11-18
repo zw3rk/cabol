@@ -270,7 +270,8 @@ let test_hex_shaped_undeclared_retired _ =
   assert_cli_precise ~label:"56-hex ident older route" ~code:"PASC-P5-E005"
     ~line:4 ~col:31 hex_shaped_src
 
-(* Declared consts stay warning-free. *)
+(* Declared consts stay warning-free (r13: with the Spending cast the
+   signer leg needs). *)
 let test_declared_const_no_warning _ =
   let src =
     Printf.sprintf
@@ -281,7 +282,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   ben: PaymentKeyHash =
     PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, ben));
   accept
 end.|}

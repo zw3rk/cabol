@@ -53,7 +53,8 @@ end.
 |}
     secret_digest
 
-(* Locked hashlock + const owner gate. *)
+(* Locked hashlock + const owner gate (r13: Spending cast for the
+   signer leg; Sha256 alone stays cast-free). *)
 let sha256_and_signed_by_source =
   Printf.sprintf
     {|program AnyLockSigned;
@@ -62,7 +63,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(Sha256(ctx.TxInfo, '%s'));
   require(SignedBy(ctx.TxInfo, Owner));
   accept

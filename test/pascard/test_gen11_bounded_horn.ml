@@ -58,7 +58,8 @@ end.
 |}
     secret_digest
 
-(* Locked SignedBy procedure + main-body Sha256. *)
+(* Locked SignedBy procedure + main-body Sha256 (r13: entry Spending
+   cast for the signer leg). *)
 let signed_by_helper_plus_sha256_source =
   Printf.sprintf
     {|program AnyLockSigned;
@@ -67,11 +68,15 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(SignedBy(ctx.TxInfo, Owner));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(Sha256(ctx.TxInfo, '%s'));
   Check;
   accept
@@ -79,7 +84,7 @@ end.
 |}
     owner_hex secret_digest
 
-(* Locked GEN-4 SignedBy procedure. *)
+(* Locked GEN-4 SignedBy procedure (r13: entry Spending cast). *)
 let signed_by_helper_source =
   Printf.sprintf
     {|program Helper;
@@ -88,11 +93,15 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(SignedBy(ctx.TxInfo, Owner));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Check;
   accept
 end.|}
@@ -118,19 +127,24 @@ end.
     secret_digest
 
 (* Locked extra leg in the helper: StartsAfter composes with Sha256
-   (the older-route ghost refusal is retired with the route). *)
+   (the older-route ghost refusal is retired with the route; r13: the
+   entry carries the Spending cast for the StartsAfter leg). *)
 let extra_ghost_source =
   Printf.sprintf
     {|program ExtraGhost;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Check;
 begin
   require(Sha256(ctx.TxInfo, '%s'));
   require(StartsAfter(ctx.TxInfo.Validity, 1000));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Check;
   accept
 end.
