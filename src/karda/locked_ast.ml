@@ -834,19 +834,6 @@ let rec free_expr acc = function
   | LSha256 a -> free_expr acc a
   | LBytesList (elems, _) -> List.fold_left free_expr acc elems
 
-(** r12: pure literal values (no faults on lowering). A reference
-    lowers by environment lookup, so a list of literal-or-name
-    elements is pure too. Skippable in every check mode when dead:
-    the checker resolved vector uses through to the literal, so the
-    materialization binds nothing read. *)
-let rec pure_literal = function
-  | LBool _ | LInt _ | LBytes _ -> true
-  | LBytesList (elems, _) -> List.for_all pure_elem elems
-  | _ -> false
-and pure_elem = function
-  | LBool _ | LInt _ | LBytes _ | LName _ -> true
-  | _ -> false
-
 (** Live bind names over a statement tail and final expression: a single
     backward pass. Roots are the names read by non-bind statements, arm
     bodies (over-approximated, arms included), and the final expression;
@@ -945,7 +932,6 @@ let elidable_names ?(drop_req = fun _ _ -> false)
   let is_cand = function
     | CBind (_, LCast { cnarrow = true; cctx = None; _ }, _) -> true
     | CBind (_, LName _, _) -> true
-    | CBind (_, v, _) when pure_literal v -> true
     | _ -> false
   in
   let rec binds_everywhere acc = function
