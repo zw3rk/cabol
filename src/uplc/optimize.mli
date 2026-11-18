@@ -239,11 +239,13 @@ val max_encodable_program_depth : int
     the same boundary holds for applications). *)
 
 val term_nesting_depth : Uplc_ast.term -> int
-(** Nesting depth of a term: leaves count 1, [TLocated] is transparent
-    (omitted from serialization), every other node adds 1 — except a
-    constant, which contributes its type-tree node count (atoms: 1, the
-    node itself; list/pair constants count type nesting as the pinned
-    evaluator does, lane 91 r10 ruling 1). *)
+(** Nesting depth of a term: [TLocated] is transparent (omitted from
+    serialization), every other node adds 1 — except a variable,
+    builtin or error, which count 0, and a constant, which contributes
+    its type-tree node count (atoms: 1, the node itself; list/pair
+    constants count type nesting as the pinned evaluator does, lane 91
+    r10 ruling 1; lane 91 r12 N2 made the var/builtin/error leaves
+    exact). *)
 
 val program_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a program with the given body: 1 (the program
