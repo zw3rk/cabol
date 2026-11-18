@@ -355,7 +355,10 @@ name the route; all refusals are located `file:line:col` diagnostics):
   `ledger-context` off. The rewarding route honours `ledger-context` off
   like the forward routes above (raw envelope projection, tag-only gate;
   ScriptInfo, payload and leg checks stay). Both refuse every other off
-  class. Legacy is retired
+  class. A program refused by both `check` and its compile route reports
+  the route-shape triple under `--unchecked=ledger-context` too:
+  `compile` runs `check` first, so the check triple wins over the
+  route's opt-out refusal. Legacy is retired
 - AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
   (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
   and bare `PROGRAM` sources refuse on every route with the located
