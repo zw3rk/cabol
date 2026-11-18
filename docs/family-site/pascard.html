@@ -57,7 +57,7 @@
       <li>✅ boolean connectives compose legs (<code>and</code>/<code>or</code>/<code>not</code>/<code>if</code>); key slots refuse quoted strings (<code>PASC-P5-E005</code>); no-cast programs are R2 (any purpose)</li>
       <li>✅ datum records by checked cast</li>
       <li>✅ six purposes parse+compile · blueprint / pluc when present</li>
-      <li>✅ retired routes refuse located (<code>PASC-SURFACE-RETIRED</code>, <code>PASC-CLI-LEGACY-RETIRE</code>)</li>
+      <li>✅ legacy line DSL refuses located (<code>PASC-CLI-LEGACY-RETIRE</code>); the older-route retirement is disarmed for FAM-1 — older routes compile again until every capability has a locked twin</li>
       <li>⬜ FE LSP · some residuals honest <code>source_map_v3=None</code></li>
     </ul>
   </section>
@@ -124,7 +124,7 @@ end.</code></pre>
 
   <section class="section">
     <h2>Honesty</h2>
-    <p class="tagline">Locked reads go through checked casts — a purpose gate plus the declared datum record. Fields the ledger never carries (mint, outputs, redeemer payloads, hashes) have no accessor: programs that need them stay on the retired routes and refuse located. Retired shapes produce no artifact.</p>
+    <p class="tagline">Locked reads go through checked casts — a purpose gate plus the declared datum record. Ledger fields (mint, outputs, redeemer payloads, hashes) are read through the locked legs (<code>MintsAssetAtLeast</code>, <code>OutputPaysAssetAtLeast</code>, <code>Sha256</code>/<code>Sha256Of</code>, redeemer-field reads); the legacy line DSL refuses located (<code>PASC-CLI-LEGACY-RETIRE</code>).</p>
     <p><a class="button" href="matrix.html">Feature matrix →</a></p>
   </section>
 </main>

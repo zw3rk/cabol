@@ -824,8 +824,9 @@ let locked_unknown_field_source =
 
 let test_parse_meta_no_cross_contamination _ =
   (* Restored (Fable r9 BL-1, disarmed): the older route refuses again at
-     the product route. The locked surface still accepts the duplicate
-     declaration, so [PASC-E2502] has no locked spelling (NB-2). *)
+     the product route. The locked surface refuses duplicate type
+     declarations too ([PASC-EP-E013] at 9:3, lane 88 r10), so each
+     route pins its own refusal code here. *)
   assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
     ~line:5 ~col:6 duplicate_deadline_source;
   assert_cli_precise ~label:"unknown field older route" ~code:"PASC-E2503"
@@ -2192,8 +2193,10 @@ let test_b4_duplicate_types_parse_ok_check_e2502 _ =
   | Ok _ -> ());
   (* Restored (Fable r9 BL-1, disarmed): the duplicate-type refusal
      ([PASC-E2502]) fires at the product route again (5:6, second
-     declaration). The locked surface accepts duplicate declarations,
-     so the E2502 pin has no locked spelling (NB-2). *)
+     declaration). The locked surface refuses duplicate type
+     declarations too ([PASC-EP-E013] at 9:3, lane 88 r10), so the
+     E2502 pin has a locked twin code rather than no locked
+     spelling. *)
   assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
     ~line:5 ~col:6 duplicate_deadline_source
 

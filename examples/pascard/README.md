@@ -15,8 +15,8 @@ Minimal **locked-surface** fixtures for the PasCard frontend
 
 | Piece | State |
 |-------|--------|
-| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the only compiling route on `pascard compile\|check\|parse` |
-| Canonical v2, Menhir script-record/narrowing, nongoal | **Retired** — `compile`/`check` refuse with located 1:1 `PASC-SURFACE-RETIRED`, which names the locked form; no artifact |
+| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the product route on `pascard compile\|check\|parse` |
+| Canonical v2, Menhir script-record/narrowing, nongoal | **Disarmed** — the older-route retirement is DISARMED (Fable review r9 BL-1, lane 88 r10): older routes compile again until every older-route capability has a locked twin with preserved verdicts; twin-reference use only, see Family status below |
 | Legacy line DSL | **Retired** — refuses with `PASC-CLI-LEGACY-RETIRE`; archived under `legacy/` (non-build) |
 | Family ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples | **Live** — locked ports below |
 
@@ -76,6 +76,17 @@ a false leg runs the other branch, while malformed shapes, overflow and
 duplicate mint/authority entries stay located rejects. A locked program
 without a cast is R2 (any purpose); the flat older-route form defaults
 to spending.
+
+Decoding-strictness posture (Fable review r11 NB-3, pinned by the twin
+batteries): walks read only the fields they need, so unread fields
+accept on both routes — `TxCert` with 1 or 3 fields where 2 are
+expected accepts on the governance twins, and a `Credential` with an
+extra field accepts on `OwnHashIs` on both routes (a two-field
+`Credential` payload rejects on the `RewardCredIs` leg on both routes).
+The value-leg twins re-spelled with the `Spending` cast (lane 88 r12)
+reject wrong-purpose `ScriptInfo` exactly like the older
+Spending-default programs; the no-cast R2 twins keep the documented
+any-purpose acceptance pending the D-1 decision.
 
 ## Product examples
 
