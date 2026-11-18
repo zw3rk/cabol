@@ -520,15 +520,30 @@ let test_mint_under_spending_names_purpose _ =
   accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
-(* + extra StartsAfter leg on a certifying accept: retired refusal
-   becomes a second locked leg (unmet at the fixture bound). *)
+(* + extra StartsAfter leg on a certifying accept: lane 88 r13
+   (ADDENDUM 8(1), audit) refuses it at compile time — the StartsAfter
+   leg needs the Spending purpose while the policy carries a
+   Certifying cast (PASC-EP-E008). The retired-refusal premise is
+   unchanged: no single cast satisfies the policy. *)
 let test_extra_ghost_fail_closes _ =
   assert_no_catalog_names ~label:"extra ghost" extra_ghost_source;
-  let compiled = compile_ok "locked extra StartsAfter on certifying accept"
-    extra_ghost_source
-  in
-  reject compiled "validity below the ghost bound rejects"
-    (context_of_purpose Purpose.Certifying)
+  (* Located at the leg: PASC-EP-E008, line 10 col 3, no artifact. *)
+  let out = compile extra_ghost_source in
+  assert_bool "extra ghost: no artifact"
+    (out.Cabol_backend.Compile.artifacts = None);
+  let errors = error_diagnostics out in
+  (match
+     List.find_opt
+       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-EP-E008")
+       errors
+   with
+  | None -> assert_failure "extra ghost: missing PASC-EP-E008"
+  | Some d -> (
+      match d.Diag.primary with
+      | None -> assert_failure "extra ghost: diagnostic missing primary span"
+      | Some loc ->
+          assert_equal ~msg:"extra ghost: primary line" 10
+            loc.Diag.line_start))
 
 (* + minting + hashlock in one program: locked Mint cast wraps both
    enrolled legs. Matching mint + preimage accepts; empty mint, wrong

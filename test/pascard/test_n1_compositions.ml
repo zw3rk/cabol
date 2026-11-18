@@ -355,32 +355,16 @@ let minting_ctx ~entries ~input_refs ~redeemer_tag ~signatories =
 
 let good_mint = [ (policy, [ ("t", 1) ]) ]
 
-(* + minting signer arms admit and decide: authority+mint, signer+mint,
-   bare signer accept; wrong key rejects. *)
+(* + minting signer arms are a located compile refusal (r13
+   ADDENDUM 8(1), audit): the SignedBy arms need the Spending purpose
+   while the policy carries a Minting cast (PASC-EP-E008) — no single
+   cast satisfies the policy. The r12 rows admitting and deciding on
+   minting contexts are removed. *)
 let test_minting_signer_arms _ =
   let manager_hex = String.make 56 '0' in
-  let compiled =
-    compile_ok "minting signer arms"
-      (mint_signer_source authority_hex manager_hex)
-  in
-  accept compiled "init: authority + exactly-one"
-    (minting_ctx ~entries:good_mint
-       ~input_refs:[ (authority_txid, 0) ] ~redeemer_tag:0 ~signatories:[]);
-  accept compiled "insert: manager + exactly-one"
-    (minting_ctx ~entries:good_mint ~input_refs:[ (authority_txid, 0) ]
-       ~redeemer_tag:1 ~signatories:[ manager_zero ]);
-  reject compiled "insert: wrong key"
-    (minting_ctx ~entries:good_mint ~input_refs:[ (authority_txid, 0) ]
-       ~redeemer_tag:1 ~signatories:[ String.make 28 'w' ]);
-  reject compiled "insert: manager absent"
-    (minting_ctx ~entries:good_mint ~input_refs:[ (authority_txid, 0) ]
-       ~redeemer_tag:1 ~signatories:[]);
-  accept compiled "remove: manager alone"
-    (minting_ctx ~entries:[] ~input_refs:[] ~redeemer_tag:2
-       ~signatories:[ manager_zero ]);
-  reject compiled "remove: wrong key"
-    (minting_ctx ~entries:[] ~input_refs:[] ~redeemer_tag:2
-       ~signatories:[ String.make 28 'w' ])
+  assert_precise ~label:"minting signer arms" ~code:"PASC-EP-E008"
+    ~line:18 ~col:7
+    (mint_signer_source authority_hex manager_hex)
 
 (* Locked validity leg under a minting purpose: the older-route
    composition refusal is retired — the leg compiles. *)
@@ -405,8 +389,12 @@ begin
   end;
 end.|}
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): a StartsAtOrAfter leg under a
+   Minting cast is a located PASC-EP-E008 (the leg needs Spending) —
+   the r12 compile-ok pin is replaced by this refusal cell. *)
 let test_validity_under_minting_compiles _ =
-  ignore (compile_ok "validity under minting" validity_minting_source)
+  assert_precise ~label:"validity under minting" ~code:"PASC-EP-E008"
+    ~line:14 ~col:7 validity_minting_source
 
 (* Locked validity-only flat body: the older-route signer-mandatory
    refusal is retired — the leg compiles and evaluates on time alone. *)
