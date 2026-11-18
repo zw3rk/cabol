@@ -2545,7 +2545,42 @@ end.|};
   (* Unary minus is not a locked integer literal. *)
   assert_locked_refuses15b ~msg:"negative literal refuses" ~code:"PASC-EP-E008"
     ~line:12
-    (twin15b_new_flat "-5")
+    (twin15b_new_flat "-5");
+  (* Lane 88 r13 (ADDENDUM 8(2)): the policy-id slot is a key slot —
+     a quoted string refuses PASC-P5-E005 at the leg (default level;
+     the scratch cells pin -O1 too). The Spending cast is present so
+     the slot rule is what fires. *)
+  let key_slot_src sym =
+    Printf.sprintf
+      {|program KeySlot;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  tok: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MintsAssetAtLeast(ctx.TxInfo, %s, tok, 4));
+  accept
+end.|}
+      tokenA_hex sym
+  in
+  assert_locked_refuses15b ~msg:"quoted 56-hex symbol refuses"
+    ~code:"PASC-P5-E005" ~line:12
+    (key_slot_src
+       (Printf.sprintf "\"%s\""
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+  assert_locked_refuses15b ~msg:"quoted short symbol refuses"
+    ~code:"PASC-P5-E005" ~line:12
+    (key_slot_src "\"6e6674\"");
+  assert_locked_refuses15b ~msg:"quoted 64-hex symbol refuses"
+    ~code:"PASC-P5-E005" ~line:12
+    (key_slot_src
+       (Printf.sprintf "\"%s\""
+          "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"))
 
 let test_twin15b_other_legs _ =
   (* One dynamic bound per remaining value leg: the quantity_bound path
