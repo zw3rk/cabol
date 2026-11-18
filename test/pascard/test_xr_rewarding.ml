@@ -90,6 +90,118 @@ let assert_public_admits ~msg src =
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context; ScriptInfo purpose/arity/kind mutants off its Rewarding
+   ScriptInfo. *)
+let xr_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let xr_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (xr_verdict ~what:("older/" ^ what) (eval o_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (xr_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (xr_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let xr_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "xr: TxInfo not Constr"
+
+let xr_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "xr: ScriptContext not Constr"
+
+let xr_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "xr: ScriptInfo not Constr"
+
+let xr_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "xr: ScriptContext not Constr"
+
+let xr_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for the Rewarding-cast withdrawals twins (twin 10):
+   the withdrawals walks check the TxInfo tag themselves and accept
+   arity variance exactly like the older rewarding route; wrong-purpose
+   ScriptInfo rejects on every artifact (the Rewarding cast; the tag
+   gate stays under ledger-context off); an extra ScriptInfo field
+   accepts ledger-off (arity legs are ledger-envelope checks) while a
+   missing field rejects even there (the Rewarding credential payload
+   read faults); a non-Constr ScriptInfo faults every artifact. Each
+   row: (name, older, twin-off, twin-on, context). *)
+let xr_cast_envelope_rows accept_ctx =
+  let tfields = xr_txinfo_fields accept_ctx in
+  let sfields = xr_si_fields accept_ctx in
+  let tx tag fs =
+    xr_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = xr_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let party28 = U.B (Bytes.make 28 'q') in
+  [
+    ("txinfo-tag1", `Reject, `Reject, `Reject, tx 1 tfields);
+    ( "txinfo-arity15",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (xr_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      xr_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-spending", `Reject, `Reject, `Reject, si 1 [ party28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Reject,
+      si 2 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 2 (xr_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      xr_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
 (* ------------------------------------------------------------------ *)
 (* Concrete V3 ScriptContext fixtures (the test_gen7 surgery, plus the *)
 (* withdrawals map on TxInfo field 6).                                 *)
@@ -1033,6 +1145,12 @@ let test_withdraws_twin _ =
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept
+       context. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        xr_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (xr_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin10_Env.cost_with_data

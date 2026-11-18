@@ -31,6 +31,103 @@ module Fix = Cabol_kernel.Sc_fixture
 
 let filename = "test-xp.pascard"
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context (neither route reads TxInfo on the governance path — every
+   TxInfo mutant accepts on every artifact); ScriptInfo
+   purpose/arity/kind mutants off the twin's purpose ScriptInfo. *)
+let xp_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let xp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  let run arts = Eval.evaluate_validator_with_data arts ctx in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (xp_verdict ~what:("older/" ^ what) (run o_arts));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (xp_verdict ~what:("twin-off/" ^ what) (run f_arts));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (xp_verdict ~what:("twin-on/" ^ what) (run n_arts))
+
+let xp_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "xp: TxInfo not Constr"
+
+let xp_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "xp: ScriptContext not Constr"
+
+let xp_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "xp: ScriptInfo not Constr"
+
+let xp_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "xp: ScriptContext not Constr"
+
+let xp_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for a purpose-cast governance twin (twin 13): the
+   TxInfo envelope is unread on both routes (every TxInfo mutant
+   accepts on every artifact); wrong-purpose ScriptInfo rejects on
+   every artifact (the purpose cast; the tag gate stays under
+   ledger-context off); an extra ScriptInfo field accepts ledger-off
+   while a missing field faults the subject walk even there; a
+   non-Constr ScriptInfo faults every artifact. [tag] is the twin's
+   own purpose tag. Each row: (name, older, twin-off, twin-on,
+   context). *)
+let xp_cast_envelope_rows ~tag accept_ctx =
+  let tfields = xp_txinfo_fields accept_ctx in
+  let sfields = xp_si_fields accept_ctx in
+  let tx t fs =
+    xp_with_txinfo (U.Constr (Z.of_int t, fs)) accept_ctx
+  in
+  let si t fs = xp_with_si (U.Constr (Z.of_int t, fs)) accept_ctx in
+  let any_constr t = si t [ U.B (Bytes.make 28 'x') ] in
+  let wrong =
+    List.filter_map
+      (fun t ->
+        if t = tag then None
+        else Some (Printf.sprintf "si-tag%d" t, `Reject, `Reject, `Reject))
+      [ 0; 1; 2; 3; 4; 5 ]
+  in
+  let wrong_ctx =
+    List.filter_map
+      (fun t -> if t = tag then None else Some (t, any_constr t))
+      [ 0; 1; 2; 3; 4; 5 ]
+  in
+  ("txinfo-tag1", `Accept, `Accept, `Accept, tx 1 tfields)
+  :: ("txinfo-arity15", `Accept, `Accept, `Accept, tx 0 (xp_drop_last tfields))
+  :: ( "txinfo-arity17",
+       `Accept,
+       `Accept,
+       `Accept,
+       tx 0 (tfields @ [ U.I Z.zero ]) )
+  :: ( "txinfo-int",
+       `Accept,
+       `Accept,
+       `Accept,
+       xp_with_txinfo (U.I (Z.of_int 7)) accept_ctx )
+  :: ("si-arity-plus1", `Reject, `Accept, `Reject, si tag (sfields @ [ U.I Z.zero ]))
+  :: ( "si-arity-minus1",
+       `Reject,
+       `Reject,
+       `Reject,
+       si tag (xp_drop_last sfields) )
+  :: ( "si-int",
+       `Reject,
+       `Reject,
+       `Reject,
+       xp_with_si (U.I (Z.of_int 7)) accept_ctx )
+  :: List.map2
+       (fun (name, old, off, on) (_, ctx) -> (name, old, off, on, ctx))
+       wrong wrong_ctx
+
 (* 56 hex chars = 28 bytes (the quoted key-hash literal law, PAS-08). *)
 let hex56 c = String.make 56 c
 let key_hex = hex56 '1'
@@ -929,6 +1026,11 @@ let run_twin13_cert ~label ~opt =
   (* Malformed certificate rejects on both routes. *)
   check_agrees ~what:"malformed-cert-reject" `Reject arts
     (cert_ctx (U.B (Bytes.of_string "junk")) ());
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the matching context. *)
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      xp_check3 ~what:name ~old ~off ~on arts ctx)
+    (xp_cast_envelope_rows ~tag:3 matching);
   assert_cost_cap ~what:("cert-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
     matching
 
@@ -965,6 +1067,11 @@ let run_twin13_voter ~label ~opt =
     (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ());
   check_agrees ~what:"malformed-voter-reject" `Reject arts
     (voter_ctx (U.B (Bytes.of_string "junk")) ());
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the matching context. *)
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      xp_check3 ~what:name ~old ~off ~on arts ctx)
+    (xp_cast_envelope_rows ~tag:4 matching);
   assert_cost_cap ~what:("voter-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
     matching
 
@@ -997,6 +1104,11 @@ let run_twin13_proposal ~label ~opt =
   check_agrees ~what:"spending-fixture-reject" `Reject arts (base_ctx ());
   check_agrees ~what:"malformed-procedure-reject" `Reject arts
     (propose_ctx (U.B (Bytes.of_string "junk")) ());
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the matching context. *)
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      xp_check3 ~what:name ~old ~off ~on arts ctx)
+    (xp_cast_envelope_rows ~tag:5 matching);
   assert_cost_cap ~what:("proposal-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
     matching
 
