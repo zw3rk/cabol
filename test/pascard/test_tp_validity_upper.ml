@@ -62,6 +62,191 @@ let parse_ok ~msg src =
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context; ScriptInfo purpose/arity/kind mutants off its Spending
+   ScriptInfo. *)
+let tp_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let tp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (tp_verdict ~what:("older/" ^ what) (eval o_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (tp_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (tp_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let tp_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "tp: TxInfo not Constr"
+
+let tp_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "tp: ScriptContext not Constr"
+
+let tp_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "tp: ScriptInfo not Constr"
+
+let tp_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "tp: ScriptContext not Constr"
+
+let tp_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for the no-cast R2 tag twin (twin15_new_tag_lower):
+   the StartsAtOrAfter policy stages the TxInfo envelope, so the
+   checked twin rejects tag/arity mutants the older case route accepts
+   on arity (twin-stricter-by-envelope); ScriptInfo is unread on the
+   R2 envelope (every Constr ScriptInfo accepts, any purpose and any
+   arity, pending D-1) while the older Spending case gate rejects.
+   Each row: (name, older, twin-off, twin-on, context). *)
+let tp_r2_staged_envelope_rows accept_ctx =
+  let tfields = tp_txinfo_fields accept_ctx in
+  let sfields = tp_si_fields accept_ctx in
+  let tx tag fs =
+    tp_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = tp_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  [
+    ("txinfo-tag1", `Reject, `Accept, `Reject, tx 1 tfields);
+    (* The older case route rejects a resized TxInfo (fault on arity
+       15, located reject on arity 17 — verdict Reject either way). *)
+    ( "txinfo-arity15",
+      `Reject,
+      `Accept,
+      `Reject,
+      tx 0 (tp_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Reject,
+      `Accept,
+      `Reject,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      tp_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Accept, `Accept, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Accept, `Accept, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 1 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      `Accept,
+      `Accept,
+      si 1 (tp_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Accept,
+      `Reject,
+      tp_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
+(* Envelope rows for a Spending-cast fence twin. [staged] marks the
+   StartsAtOrAfter lower-bound twins: their policy stages the TxInfo
+   envelope (the signer/starts-after staged-field rule), so the
+   ledger-off twin accepts tag/arity mutants. [old_tag]/[old_ar]
+   record the older route's verdicts (the flat route checks the tag on
+   most walks but ignores arity; the StartsAtOrAfter lower route
+   accepts a mistagged TxInfo; the menhir narrow route rejects both —
+   so the checked twin is stricter-by-envelope there, the twin-1
+   precedent). [datum] marks datum-bound twins: dropping a ScriptInfo
+   field faults the datum walk even ledger-off. Each row:
+   (name, older, twin-off, twin-on, context). *)
+let tp_cast_envelope_rows ~staged ~datum ~old_tag ~old_ar accept_ctx =
+  let tfields = tp_txinfo_fields accept_ctx in
+  let sfields = tp_si_fields accept_ctx in
+  let tx tag fs =
+    tp_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = tp_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  let tx_old = old_tag in
+  let tx_on = `Reject in
+  let tx_off = if staged then `Accept else `Reject in
+  let ar_old = old_ar in
+  let ar_on = if staged then `Reject else `Accept in
+  let ar_off = `Accept in
+  [
+    ("txinfo-tag1", tx_old, tx_off, tx_on, tx 1 tfields);
+    ("txinfo-arity15", ar_old, ar_off, ar_on, tx 0 (tp_drop_last tfields));
+    ("txinfo-arity17", ar_old, ar_off, ar_on, tx 0 (tfields @ [ U.I Z.zero ]));
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      tp_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Reject,
+      si 1 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      (if datum then `Reject else `Accept),
+      `Reject,
+      si 1 (tp_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      tp_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
 (* ------------------------------------------------------------------ *)
 (* Context surgery: TxInfo field 7 (valid range) and datum field 1     *)
 (* ------------------------------------------------------------------ *)
@@ -793,7 +978,14 @@ let rec twin11_render_data = function
                   (twin11_render_data v))
               pairs))
 
-let twin11_run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+(* Lane 88 r12 (BL-1/B2): [~staged] marks the StartsAtOrAfter
+   lower-bound twins (staged TxInfo envelope); [~datum] marks
+   datum-bound twins (the datum walk faults a short ScriptInfo even
+   ledger-off); [~old_tag]/[~old_ar] record the older route's
+   tag/arity verdicts. Defaults cover the self-validating upper-fence
+   twins (older route rejects mistagged TxInfo, accepts arity). *)
+let twin11_run_pair ~staged ~datum ~old_tag ~old_ar ~label ~opt ~old_src
+    ~new_src ~rows ~accept_ctx =
   let old_arts =
     twin11_arts ~label:"old" ~opt ~ledger:true
       (fun ~opt ~ledger:_ src -> twin11_compile_old ~opt src)
@@ -823,6 +1015,11 @@ let twin11_run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
     assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
   in
   List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+  (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept context. *)
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+    (tp_cast_envelope_rows ~staged ~datum ~old_tag ~old_ar accept_ctx);
   let cost_of ~what arts =
     match
       Twin11_Env.cost_with_data
@@ -854,7 +1051,7 @@ let twin11_run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
 
 let test_ends_twin _ =
   (* Strict closed upper 5000 (eff 5000): boundary discriminates. *)
-  twin11_run_pair ~label:"before-closed-default" ~opt:None
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"before-closed-default" ~opt:None
     ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
     ~accept_ctx:(ctx_with (Finite (4999, true)))
     ~rows:
@@ -864,7 +1061,7 @@ let test_ends_twin _ =
         ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
       ];
   (* Non-strict closed upper 5000: exact tick accepts. *)
-  twin11_run_pair ~label:"at-or-before-closed-default" ~opt:None
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"at-or-before-closed-default" ~opt:None
     ~old_src:(twin11_old_at_or_before 5000)
     ~new_src:(twin11_new_at_or_before 5000)
     ~accept_ctx:(ctx_with (Finite (5000, true)))
@@ -875,7 +1072,7 @@ let test_ends_twin _ =
         ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
       ];
   (* Open upper 5000 (eff 4999): the strict fence shifts down a tick. *)
-  twin11_run_pair ~label:"before-open-default" ~opt:None
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"before-open-default" ~opt:None
     ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
     ~accept_ctx:(ctx_with (Finite (5000, false)))
     ~rows:
@@ -885,7 +1082,7 @@ let test_ends_twin _ =
         ("open-above-reject", `Reject, ctx_with (Finite (5001, false)));
       ];
   (* Infinite upper bounds fail closed on both routes. *)
-  twin11_run_pair ~label:"before-posinf-default" ~opt:None
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"before-posinf-default" ~opt:None
     ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
     ~accept_ctx:(ctx_with (Finite (4999, true)))
     ~rows:
@@ -894,7 +1091,7 @@ let test_ends_twin _ =
         ("neginf-reject", `Reject, ctx_with NegInf);
       ];
   (* -O1 verdict agreement + caps on both legs. *)
-  twin11_run_pair ~label:"before-O1"
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"before-O1"
     ~opt:(Some Cabol_common.Optimization_level.O1)
     ~old_src:(twin11_old_before 5000) ~new_src:(twin11_new_before 5000)
     ~accept_ctx:(ctx_with (Finite (4999, true)))
@@ -903,7 +1100,7 @@ let test_ends_twin _ =
         ("eff-below-accept", `Accept, ctx_with (Finite (4999, true)));
         ("eff-at-reject", `Reject, ctx_with (Finite (5000, true)));
       ];
-  twin11_run_pair ~label:"at-or-before-O1"
+  twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"at-or-before-O1"
     ~opt:(Some Cabol_common.Optimization_level.O1)
     ~old_src:(twin11_old_at_or_before 5000)
     ~new_src:(twin11_new_at_or_before 5000)
@@ -985,7 +1182,8 @@ let twin14_old_at_or_before_datum =
 let run_twin14_upper_datum ~label ~opt =
   (* Non-strict datum bound first: its figures print even if the
      strict -O1 cell below records OPEN. *)
-  twin11_run_pair ~label:(label ^ "-non-strict") ~opt
+  twin11_run_pair ~staged:false ~datum:true ~old_tag:`Reject ~old_ar:`Accept
+    ~label:(label ^ "-non-strict") ~opt
     ~old_src:twin14_old_at_or_before_datum
     ~new_src:twin14_new_datum_at_or_before
     ~accept_ctx:(set_datum_int 5000 (ctx_with (Finite (5000, true))))
@@ -1005,7 +1203,8 @@ let run_twin14_upper_datum ~label ~opt =
           set_datum_int 5000 (ctx_with PosInf) );
       ];
   (* Strict datum bound: exact tick rejects, above accepts. *)
-  twin11_run_pair ~label:(label ^ "-strict") ~opt
+  twin11_run_pair ~staged:false ~datum:true ~old_tag:`Reject ~old_ar:`Accept
+    ~label:(label ^ "-strict") ~opt
     ~old_src:twin14_old_before_datum ~new_src:twin11_new_datum_before
     ~accept_ctx:(set_datum_int 5001 (ctx_with (Finite (5000, true))))
     ~rows:
@@ -1033,7 +1232,8 @@ let run_twin14_lower_datum ~label ~opt =
      exactly at 0, rejects above. The strict lower-bound datum form is
      covered by construction (same datum-operand path as the
      non-strict leg; strict/non-strict parity is twin-11's). *)
-  twin11_run_pair ~label ~opt ~old_src:twin14_old_lower_datum
+  twin11_run_pair ~staged:true ~datum:true ~old_tag:`Accept
+    ~old_ar:`Accept ~label ~opt ~old_src:twin14_old_lower_datum
     ~new_src:twin14_new_datum_lower
     ~accept_ctx:(set_datum_int 0 (ctx_with (Finite (5000, true))))
     ~rows:
@@ -1235,6 +1435,15 @@ let run_twin15_tag ~label ~opt =
   (* Cost cap on the Mint accept fixture (the twin is a single leg
      against the older case dispatch). *)
   let accept_ctx = mint 5 in
+  (* Lane 88 r12 (B2): envelope rows on the Mint accept fixture (the
+     tag twin stays R2 no-cast — StartsAtOrAfter takes no purpose
+     cast — so wrong-purpose and malformed ScriptInfo accept
+     ledger-off and ledger-on while the older Spending case gate
+     rejects; pending D-1). *)
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+    (tp_r2_staged_envelope_rows accept_ctx);
   let cost_of ~which arts =
     match
       Twin11_Env.cost_with_data
@@ -1471,6 +1680,17 @@ let test_twin15_narrow _ =
             (set_datum_beneficiary narrow_key
                (ctx_with_lower 0 (Finite (5000, true)))) );
       ];
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the narrow accept
+       context. The narrow twin stages the envelope (signer/starts
+       legs) while the menhir older route rejects a mistagged or
+       resized TxInfo (audit) — the checked twin is
+       stricter-by-envelope on arity; the Spending+datum cast gates
+       ScriptInfo on every artifact. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (tp_cast_envelope_rows ~staged:true ~datum:true ~old_tag:`Reject
+         ~old_ar:`Reject accept_ctx);
     (* Cost cap on the accept path. *)
     let cost_of ~what arts =
       match
