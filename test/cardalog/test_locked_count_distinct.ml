@@ -355,6 +355,49 @@ let run_matrix_raw label source matrix =
         matrix)
     levels
 
+(* ADDENDUM 6(6): exact E3103 refusal pins. The checker refuses before
+   lowering, so both levels refuse identically with the suggestion. *)
+let run_e3103_refusal_raw label source ~var ~clause ~suggest =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None ->
+            Cabol_cardalog.Locked_lower.compile
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (label ^ "/" ^ level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(label ^ "/" ^ level ^ " code") "CLOG-E3103"
+            error.Cabol_cardalog.Locked_lower.code;
+          let message = error.Cabol_cardalog.Locked_lower.message in
+          assert_bool
+            (label ^ "/" ^ level ^ " names variable " ^ var ^ ": " ^ message)
+            (contains ("`" ^ var ^ "`") message);
+          assert_bool
+            (label ^ "/" ^ level ^ " names clause " ^ clause ^ ": " ^ message)
+            (contains clause message);
+          assert_bool
+            (label ^ "/" ^ level ^ " suggests fix: " ^ message)
+            (contains suggest message);
+          let start =
+            error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax
+              .start_pos
+          in
+          assert_bool
+            (label ^ "/" ^ level ^ " located")
+            (start.Cabol_cardalog.Syntax.line > 0
+            && start.Cabol_cardalog.Syntax.column >= 0))
+    levels
+
 let probe_module name body =
   ":- module(" ^ name ^ ", [go/1]).\n\
    :- use_module(cardano_plutus_v3).\n\
@@ -649,8 +692,9 @@ let r3_collision_rt test =
      p(A, B) :- q(A), q(B), s(A), s(B), int_add(A, 0, C), C >= A.\n"
     ^ go_count_p2_tail test)
 
-(* F2: a repeated head formal forces equality: {(1,1),(2,2)}. The
-   int_add twin forces the runtime fold: both paths agree. *)
+(* F2 (ADDENDUM 6(6), strict): a bodyless repeated head formal refuses
+   CLOG-E3103 (no body binds X): write `A = B` at the call site instead.
+   The int_add twin is the same refusal: both levels pin the diagnostic. *)
 let r3_repeat test =
   probe_module "r3_repeat"
     (ints_qsamep ^ "q(1).\nq(2).\nsame(X, X).\n\
@@ -1362,14 +1406,24 @@ let () =
                run_cell_raw "r3-collision-runtime-exact-4" (r3_collision_rt "N >= 4, N <= 4") (context_of_sigs []) Accept);
              ("r3/collision-runtime/reject-5") >:: (fun _ ->
                run_cell_raw "r3-collision-runtime-reject-5" (r3_collision_rt "N >= 5") (context_of_sigs []) Reject);
-             ("r3/repeat/exact-2") >:: (fun _ ->
-               run_cell_raw "r3-repeat-exact-2" (r3_repeat "N >= 2, N <= 2") (context_of_sigs []) Accept);
-             ("r3/repeat/reject-3") >:: (fun _ ->
-               run_cell_raw "r3-repeat-reject-3" (r3_repeat "N >= 3") (context_of_sigs []) Reject);
-             ("r3/repeat-runtime/exact-2") >:: (fun _ ->
-               run_cell_raw "r3-repeat-runtime-exact-2" (r3_repeat_rt "N >= 2, N <= 2") (context_of_sigs []) Accept);
-             ("r3/repeat-runtime/reject-3") >:: (fun _ ->
-               run_cell_raw "r3-repeat-runtime-reject-3" (r3_repeat_rt "N >= 3") (context_of_sigs []) Reject);
+             ("r3/repeat/exact-2-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-repeat-exact-2-e3103"
+                 (r3_repeat "N >= 2, N <= 2")
+                 ~var:"X" ~clause:"same/2"
+                 ~suggest:"write `A = B` where same(A, B) is called");
+             ("r3/repeat/reject-3-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-repeat-reject-3-e3103" (r3_repeat "N >= 3")
+                 ~var:"X" ~clause:"same/2"
+                 ~suggest:"write `A = B` where same(A, B) is called");
+             ("r3/repeat-runtime/exact-2-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-repeat-runtime-exact-2-e3103"
+                 (r3_repeat_rt "N >= 2, N <= 2")
+                 ~var:"X" ~clause:"same/2"
+                 ~suggest:"write `A = B` where same(A, B) is called");
+             ("r3/repeat-runtime/reject-3-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-repeat-runtime-reject-3-e3103"
+                 (r3_repeat_rt "N >= 3") ~var:"X" ~clause:"same/2"
+                 ~suggest:"write `A = B` where same(A, B) is called");
              ("r3/derived-paid/exact-1-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-paid-exact-1" (r3_derived_paid "N >= 1, N <= 1") r3_derived_paid_exact1_matrix);
              ("r3/derived-paid/ge-2-matrix") >:: (fun _ ->
@@ -1380,14 +1434,26 @@ let () =
                run_matrix_raw "r3-derived-sum-10" (r3_derived_sum "N >= 10") r3_derived_sum10_matrix);
              ("r3/derived-sum/sum-5-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-sum-5" (r3_derived_sum "N >= 5, N <= 5") r3_derived_sum5_matrix);
-             ("r3/unbound-multi/exact-3") >:: (fun _ ->
-               run_cell_raw "r3-unbound-multi-exact-3" (r3_unbound_multi "N >= 3, N <= 3") (context_of_sigs []) Accept);
-             ("r3/unbound-multi/reject-4") >:: (fun _ ->
-               run_cell_raw "r3-unbound-multi-reject-4" (r3_unbound_multi "N >= 4") (context_of_sigs []) Reject);
-             ("r3/unbound-single/counts-2") >:: (fun _ ->
-               run_cell_raw "r3-unbound-single-counts-2" (r3_unbound_single "N >= 2") (context_of_sigs []) Accept);
-             ("r3/unbound-single/reject-3") >:: (fun _ ->
-               run_cell_raw "r3-unbound-single-reject-3" (r3_unbound_single "N >= 3") (context_of_sigs []) Reject);
+             ("r3/unbound-multi/exact-3-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-unbound-multi-exact-3-e3103"
+                 (r3_unbound_multi "N >= 3, N <= 3")
+                 ~var:"_T" ~clause:"p/2"
+                 ~suggest:"bind the variable with a positive body literal");
+             ("r3/unbound-multi/reject-4-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-unbound-multi-reject-4-e3103"
+                 (r3_unbound_multi "N >= 4")
+                 ~var:"_T" ~clause:"p/2"
+                 ~suggest:"bind the variable with a positive body literal");
+             ("r3/unbound-single/counts-2-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-unbound-single-counts-2-e3103"
+                 (r3_unbound_single "N >= 2")
+                 ~var:"_T" ~clause:"p/2"
+                 ~suggest:"bind the variable with a positive body literal");
+             ("r3/unbound-single/reject-3-e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r3-unbound-single-reject-3-e3103"
+                 (r3_unbound_single "N >= 3")
+                 ~var:"_T" ~clause:"p/2"
+                 ~suggest:"bind the variable with a positive body literal");
              ("r3/compare-big/exact-1") >:: (fun _ ->
                run_cell_raw "r3-compare-big-exact-1" r3_compare_big (context_of_sigs []) Accept);
              ("r4/big/ge-2-matrix") >:: (fun _ ->

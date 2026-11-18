@@ -201,8 +201,11 @@ The compiler constructs a variable-binding graph. It rejects:
 - reading an unbound variable in a builtin requiring `in`;
 - negating a goal with unbound variables;
 - a helper-clause head variable that no positive body literal binds
-  (range restriction, user decision 2026-11-17 ADDENDUM 6(5); located
-  `CLOG-E3103`; `In`-declared head positions are caller-supplied and exempt);
+  (range restriction, user decisions 2026-11-17/18 ADDENDUM 6(5-6); located
+  `CLOG-E3103` naming the variable and clause with a fix suggestion:
+  bodyless `same(X, X).` refuses too, write `A = B` at the call site;
+  otherwise bind the variable with a positive body literal;
+  `In`-declared head positions are caller-supplied and exempt);
 - ambiguous output modes;
 - a declared `det` predicate that can fail or produce multiple results;
 - a `semidet` predicate with duplicate derivations unless proof identity is intentionally a bag.
