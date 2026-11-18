@@ -1,3 +1,37 @@
+## 2026-11-18 PasCard lane 88 r13 — ADDENDUM 8: purpose casts for value legs (D-1), policy-id key slot (D-3)
+
+Lane 88 r13 implements the two 2026-11-18 user decisions. (1) Value
+legs (MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast,
+OutputPaysAssetAtLeast, OutputPaysLovelaceAtLeast and every other
+OutputPays* leg, AssetPaidToAtLeast, EndsBefore, EndsAtOrBefore) and,
+by the r13 audit, SignedBy, StartsAtOrAfter and StartsAfter need a
+purpose cast; a program with no cast at all is a located PASC-EP-E008
+at the leg naming the Spending cast (the older Spending default).
+Correction in-round: the legs need ANY cast, not specifically
+Spending — their walks read purpose-free TxInfo fields, so a
+Minting/Certifying cast pins the purpose exactly like the older route
+(r11 pairs: all seven Minting-cast + SignedBy corpus rewrites
+CU-051/052/053/092/095/203/227 verdict-agree, incl. Minting
+flat_accept; the first r13 gate over-refused them and was narrowed,
+`src/pascard/ep_check.ml` `cast_need`). 6(3) legs keep their specific
+purpose. No-cast R2 battery rows become refusal cells (twin4 8:3,
+twin11-before 6:3, signedonly 8:3, def + O1); Spending-cast twins stay
+the parity twins (verdict sets match r11; sha/twin2 tag/arity rows now
+agree by r12 BL-1; twin2b non-Constr TxInfo faults at default per the
+sealed envelope). ValuePaidToAtLeast, Sha256, Sha256Of stay
+purpose-free (S-02 Spending guard). (2) The policy-id slot is a FAM-2
+key slot: validated 56-hex constructor or declared constant; quoted
+strings refuse PASC-P5-E005 at the leg (`check_policy_id_operand`;
+token slot keeps the asset-bytes rule; no empty-policy spelling on
+the locked surface — Ada reads through the lovelace legs; the
+PlutusV3.pasunit `PaymentKeyHash` slot spelling is already the
+declared-constant form, no change needed). Checks: build green; 102
+pairs all agree except the 8 known r11 pairs-6 dropped-leg flips;
+337-source sweep only decided survey-probe flips (locked_posixtime and
+locked_3arm refuse E008; vesting_claim DIFF byte-identical to r12);
+full test/pascard + test/family green; fee table stands (24/24
+fee_src artifacts byte-identical true-r12 vs r13 — no artifact moved).
+
 ## 2026-11-18 PasCard lane 88 r12 — Fable r11 blockers B1/B2/B3 fixed; fee rows re-measured (all still PASS)
 
 Lane 88 r12 closes the three r11 blockers. B1: the locked TxInfo
