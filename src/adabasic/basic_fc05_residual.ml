@@ -311,7 +311,7 @@ let fragment_result span result =
         message = Fragment.error_code e ^ ": " ^ Fragment.error_message e })
     result
 
-let lower plan =
+let lower ?(d2_checks = false) plan =
   let scope_name =
     match plan.kind with
     | Claim -> "adabasic-a4g-fc05-claim"
@@ -338,19 +338,19 @@ let lower plan =
       let* parameter = parameter in
       let* _, _ = cancel_shape plan.selected parameter in
       let* fragment = fragment_result signer_span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
            ~overflow_site:(fragment_site "signer-overflow" signer_span)
            ~overflow_reject:
              "AdaBasic Cancel signatory list exceeds approved MAX 8"
            ~pkh:policy.custodian ~site:(fragment_site "signer" signer_span)
            ~reject:"AdaBasic Cancel signer REQUIRE failed" ~success) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-cancel" ~params:["ctx"]
-            ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+            ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
   | Claim, Some policy, None, Some sites, None ->
       let* deadline = checked_int sites.validity "Deadline" policy.deadline in
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
       let* fragment = fragment_result sites.signer
-        (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
+        (Fragment.with_decoded_context_d2 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
            ~decoder_use_site:(fragment_site "signer" sites.signer)
            ~stable_projection_site:None
            ~reject:"AdaBasic Claim signer REQUIRE failed"
@@ -372,7 +372,7 @@ let lower plan =
                Fragment.validity_starts_at_or_after_in_context ~context
                  ~deadline ~site:(fragment_site "validity" sites.validity)
                  ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid in
-             Enrolled.signer_present_in_context ~bounds:Enrolled.bounds
+             Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~d2_checks
                ~overflow_site:(fragment_site "signer-overflow" sites.signer)
                ~overflow_reject:
                  "AdaBasic Claim signatory list exceeds approved MAX 8"
@@ -381,7 +381,7 @@ let lower plan =
                ~site:(fragment_site "signer" sites.signer)
                ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid ())) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-claim" ~params:["ctx"]
-            ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+            ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
   | _ -> error_at plan.selected.span malformed_core "FC05 plan association is incomplete"
 
 let backend_input plan program locs =
@@ -399,7 +399,12 @@ let backend_config () =
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
 let compile_plan ?requested_optimization plan =
-  let* program, fragment = lower plan in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
+  let* program, fragment = lower ~d2_checks plan in
   let* explicit = fragment_result plan.selected.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
   let program, locs =

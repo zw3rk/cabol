@@ -1088,6 +1088,7 @@ let compile_datum_deadline ?residual_mode __p1 =
 
 let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let d2_checks = Cabol_common.Check_policy.d2_checks_wanted requested_optimization in
   let fail message =
     invalid_arg ("adabasic residual SC datum binding: " ^ message)
   in
@@ -1170,21 +1171,23 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
       | None -> inner
       | Some (`Literal deadline) ->
           get
-            (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx"
+            (Fragment.validity_starts_at_or_after_d2 ~scope ~context_var:"ctx"
                ~deadline
                ~site:(site "datum-validity-literal" 1)
                ~reject:"adabasic: validity lower bound is before the deadline"
+               ~d2_checks
                ~success:inner)
       | Some (`Field (field, line)) -> (
           match time_binder with
           | Some deadline_var ->
               get
-                (Fragment.validity_starts_at_or_after_bound ~scope
+                (Fragment.validity_starts_at_or_after_bound_d2 ~scope
                    ~context_var:"ctx" ~deadline_var
                    ~site:(site "datum-validity" line)
                    ~reject:
                      "adabasic: validity lower bound is before the datum \
                       deadline"
+                   ~d2_checks
                    ~success:inner)
           | None ->
               fail ("datum TIME field " ^ field ^ " is used but was not bound"))
@@ -1195,18 +1198,19 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
           match leg with
           | Signer pkh ->
               ( get
-                  (Fragment.signer_present ~scope ~context_var:"ctx"
+                  (Fragment.signer_present_d2 ~scope ~context_var:"ctx"
                      ~pkh:(Bytes.of_string pkh)
                      ~site:
                        (site (Printf.sprintf "datum-signer-%d" index) 1)
                      ~reject:"adabasic: required signer is absent"
+                     ~d2_checks
                      ~success:acc),
                 index + 1 )
           | Signer_from_datum (field, line) -> (
               match keyhash_binder with
               | Some pkh_var ->
                   ( get
-                      (Fragment.signer_present_bound ~scope
+                      (Fragment.signer_present_bound_d2 ~scope
                          ~context_var:"ctx" ~pkh_var
                          ~site:
                            (site
@@ -1214,6 +1218,7 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
                               line)
                          ~reject:
                            "adabasic: the datum beneficiary is not a signer"
+                         ~d2_checks
                          ~success:acc),
                     index + 1 )
               | None ->
@@ -1231,7 +1236,9 @@ let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Resi
   let fragment =
     get
       (Residual_sc_datum_binds.wrap ~scope ~make_site:site ~arity:2
-         ~inner:legs datum_binds)
+         ~inner:legs
+         ~d2_checks
+         datum_binds)
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-datum-vesting"
@@ -1294,6 +1301,7 @@ let compile_legs ?residual_mode __p1 =
 let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : count_clause) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
+  let d2_checks = Cabol_common.Check_policy.d2_checks_wanted requested_optimization in
   let fail msg =
     Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic" msg
   in
@@ -1315,7 +1323,7 @@ let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
     let* success =
       Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
     in
-    Fragment.bounded_authorized_signer_count_at_least ~scope
+    Fragment.bounded_authorized_signer_count_at_least_d2 ~scope
       ~context_var:"ctx"
       ~authorized:(List.map Bytes.of_string authorized)
       ~threshold ?max_signatories:None ~loop_site:(site "fc03-count-loop" 2)
@@ -1324,7 +1332,9 @@ let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
       ~threshold_site:(site "fc03-count-threshold" 5)
       ~overflow_site:(site "fc03-count-overflow" 6)
       ~reject:"adabasic: signer count below threshold"
-      ~overflow_reject:"adabasic: too many signatories" ~success
+      ~overflow_reject:"adabasic: too many signatories"
+      ~d2_checks
+      ~success
   in
   match built with
   | Error e -> fail (Fragment.error_message e)

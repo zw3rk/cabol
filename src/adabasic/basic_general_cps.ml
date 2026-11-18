@@ -333,26 +333,20 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let try_compile_with ?requested_optimization
+(** Lane 99 r4 B1: the lowering core shared by [try_compile_with] and the
+    check-time fallback admission below. [Decline], [Pure.Unlowered] and
+    [Falls_through] propagate exactly as the compile chain observes them;
+    any other exception propagates as it would from [try_compile_with].
+    Side-effect free (no [Compile.compile_from_cps], no file output). *)
+let lower_to_input
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
-    ~source (contract : Core.contract) (validator : Core.validator) : attempt =
-  match validator.Core.purpose, validator.Core.context with
-  | None, _ ->
-      (* R1 owns purpose-free validators. *)
-      Not_applicable
-  | Some _, None ->
-      (* Structural validators keep the structural route (or E2402). *)
-      Not_applicable
-  | Some _, Some _ -> (
-      if validator.Core.parameters <> [] then Not_applicable
-      else
-        (match
-           rewrite_body contract
-             (user_names_block String_set.empty validator.Core.body)
-             validator.Core.body
-         with
-        | exception Decline -> Not_applicable
-        | ( needs,
+    ~source (contract : Core.contract) (validator : Core.validator) : Input.t =
+  match
+    rewrite_body contract
+      (user_names_block String_set.empty validator.Core.body)
+      validator.Core.body
+  with
+  | ( needs,
             signers_binding,
             start_binding,
             tag_binding,
@@ -360,8 +354,7 @@ let try_compile_with ?requested_optimization
             rbytes_binding,
             ref_id_binding,
             policy_binding,
-            body ) -> (
-            try
+            body ) ->
               let supply = Pure.make_supply () in
               let info =
                 { Pure.supply = supply;
@@ -566,16 +559,61 @@ let try_compile_with ?requested_optimization
                     | Some purpose -> kernel_purpose purpose);
                   source_map_locs = Some locs }
               in
-              Compiled (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
-            with
-            | Falls_through span ->
-                Lowering_error
-                  { Syntax.code = "ABAS-E2401"; span;
-                    message =
-                      "checked CONTEXT validator body falls through (the \
-                       checker guarantees termination; this is a lowering \
-                       defect)" }
-            | Pure.Unlowered _ -> Not_applicable)))
+              input
+
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) : attempt =
+  match validator.Core.purpose, validator.Core.context with
+  | None, _ ->
+      (* R1 owns purpose-free validators. *)
+      Not_applicable
+  | Some _, None ->
+      (* Structural validators keep the structural route (or E2402). *)
+      Not_applicable
+  | Some _, Some _ -> (
+      if validator.Core.parameters <> [] then Not_applicable
+      else
+        match
+          lower_to_input ~check_policy ~output_file ~filename ~source contract
+            validator
+        with
+        | input ->
+            Compiled
+              (Compile.compile_from_cps ?requested_optimization
+                 (backend_config ()) input)
+        | exception Decline -> Not_applicable
+        | exception Pure.Unlowered _ -> Not_applicable
+        | exception Falls_through span ->
+            Lowering_error
+              { Syntax.code = "ABAS-E2401"; span;
+                message =
+                  "checked CONTEXT validator body falls through (the \
+                   checker guarantees termination; this is a lowering \
+                   defect)" })
+
+(** Lane 99 r4 B1: check-time mirror of the CLI [general_fallback] rescue
+    (Adabasic_canonical_cli.general_fallback): true exactly when
+    [try_compile_with] under the all-on policy would answer [Compiled].
+    The rewarding/governance boundary admissions consult this after their
+    own route refusal, so check refuses exactly what the full chain
+    (route plus fallback) refuses. Any lowering exception — including an
+    unexpected one, where compile itself would fail — reads as declined:
+    check then keeps the route's located refusal instead of crashing. *)
+let admits_for_check
+    (contract : Core.contract) (validator : Core.validator) : bool =
+  match validator.Core.purpose, validator.Core.context with
+  | None, _ | Some _, None -> false
+  | Some _, Some _ -> (
+      if validator.Core.parameters <> [] then false
+      else
+        match
+          lower_to_input ~output_file:"<check>" ~filename:"<check>"
+            ~source:"" contract validator
+        with
+        | _ -> true
+        | exception _ -> false)
+
 let try_compile ~output_file ~filename ~source __p1 __p2 =
   try_compile_with ~output_file ~filename ~source __p1 __p2
 
