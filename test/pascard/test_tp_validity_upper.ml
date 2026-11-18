@@ -682,13 +682,21 @@ let twin11_old_at_or_before bound =
   shell1
     (Printf.sprintf "  require Context.Validity.EndsAtOrBefore(%d);\n" bound)
 
+(* Lane 88 r12 (BL-2): the twins carry the Spending cast the older
+   flat validity route defaults to; the no-cast R2 spelling accepted
+   Minting/Rewarding/governance invocations and malformed ScriptInfo
+   the older program rejects. *)
 let twin11_new_before bound =
   Printf.sprintf
     {|program EndsTwin;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(EndsBefore(ctx.TxInfo, %d));
   accept
 end.|}
@@ -700,7 +708,11 @@ let twin11_new_at_or_before bound =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(EndsAtOrBefore(ctx.TxInfo, %d));
   accept
 end.|}

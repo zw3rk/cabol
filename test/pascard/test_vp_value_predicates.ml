@@ -59,6 +59,163 @@ let parse_ok ~msg src =
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context; ScriptInfo purpose/arity/kind mutants off its Spending
+   ScriptInfo. *)
+let vp_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let vp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (vp_verdict ~what:("older/" ^ what) (eval o_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (vp_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (vp_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let vp_check2 ~what ~off ~on (f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (vp_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (vp_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let vp_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "vp: TxInfo not Constr"
+
+let vp_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+let vp_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "vp: ScriptInfo not Constr"
+
+let vp_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+let vp_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for a Spending-cast value twin (twins 4-8, 12,
+   15b): the value walks check the TxInfo tag themselves and accept
+   arity variance exactly like the older route (tag mistarget rejects
+   on every artifact; arity mutants accept on every artifact; a
+   non-Constr TxInfo faults every artifact); wrong-purpose ScriptInfo
+   rejects on every artifact (the Spending cast; the tag gate stays
+   under ledger-context off); malformed ScriptInfo arity rejects on
+   the checked artifacts and accepts ledger-off (arity legs are
+   ledger-envelope checks); a non-Constr ScriptInfo faults every
+   artifact. Each row: (name, older, twin-off, twin-on, context). *)
+(* Envelope rows for the no-cast R2 mint tag-leg twin
+   (twin15b_new_mint_req, twin-only): the mint walk checks the TxInfo
+   tag itself (mistarget rejects; arity mutants accept; a non-Constr
+   TxInfo faults), while ScriptInfo is unread (every Constr
+   ScriptInfo accepts on the R2 envelope, any purpose; arity is
+   unchecked there too; a non-Constr ScriptInfo faults ledger-on but
+   is never unwrapped ledger-off). Pending the D-1 user decision on
+   purpose-free value legs. Each row:
+   (name, twin-off, twin-on, context). *)
+let vp_r2_mint_envelope_rows accept_ctx =
+  let tfields = vp_txinfo_fields accept_ctx in
+  let tx tag fs =
+    vp_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = vp_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  let sfields = vp_si_fields accept_ctx in
+  [
+    ("txinfo-tag1", `Reject, `Reject, tx 1 tfields);
+    ("txinfo-arity15", `Accept, `Accept, tx 0 (vp_drop_last tfields));
+    ("txinfo-arity17", `Accept, `Accept, tx 0 (tfields @ [ U.I Z.zero ]));
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      vp_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Accept, `Accept, si 0 [ policy28 ]);
+    ("si-rewarding", `Accept, `Accept, si 2 [ cred28 ]);
+    ("si-spending", `Accept, `Accept, si 1 sfields);
+    ("si-arity-plus1", `Accept, `Accept, si 1 (sfields @ [ U.I Z.zero ]));
+    ("si-arity-minus1", `Accept, `Accept, si 1 (vp_drop_last sfields));
+    (* A non-Constr ScriptInfo faults the R2 Constr check ledger-on
+       but is never unwrapped ledger-off (the mint walk reads no
+       ScriptInfo, unlike the sha fragment guard). *)
+    ("si-int", `Accept, `Reject, vp_with_si (U.I (Z.of_int 7)) accept_ctx);
+  ]
+
+(* [~datum] marks the datum-bound twins (twin15b_new_datum(_req)):
+   their Spending ScriptInfo carries the datum, so dropping a field
+   faults the datum walk even ledger-off (reject on every artifact);
+   appending a field keeps the datum projection (accept ledger-off). *)
+let vp_cast_envelope_rows ?(datum = false) accept_ctx =
+  let tfields = vp_txinfo_fields accept_ctx in
+  let sfields = vp_si_fields accept_ctx in
+  let tx tag fs =
+    vp_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = vp_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  [
+    ("txinfo-tag1", `Reject, `Reject, `Reject, tx 1 tfields);
+    ( "txinfo-arity15",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (vp_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ("txinfo-int", `Reject, `Reject, `Reject, vp_with_txinfo (U.I (Z.of_int 7)) accept_ctx);
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Reject,
+      si 1 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      (if datum then `Reject else `Accept),
+      `Reject,
+      si 1 (vp_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      vp_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
+
 (** Rebuild SC→TxInfo outputs, replacing each TxOut Value (field 1). *)
 let map_output_values (f : unit -> U.data) (ctx : U.data) : U.data =
   let swap_txout (o : U.data) : U.data =
@@ -488,6 +645,10 @@ let twin4_old_source bound =
     (Printf.sprintf "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, %d);\n"
        bound)
 
+(* Lane 88 r12 (BL-2): the twin carries the Spending cast the older
+   flat value route defaults to; the no-cast R2 spelling accepted
+   Minting/Rewarding/governance invocations and malformed ScriptInfo
+   the older program rejects. *)
 let twin4_new_source bound =
   Printf.sprintf
     {|program MintTwin;
@@ -496,7 +657,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(MintsAssetAtLeast(ctx.TxInfo, sym, "%s", %d));
   accept
 end.|}
@@ -618,8 +783,15 @@ let test_mints_asset_twin _ =
             (Fix.data_mint_value
                [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ]) );
       ];
-    (* Cost cap on the accept path. *)
+    (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
+       purpose/arity rows (default and -O1 share the row list; the
+       ledger-off twin drops the envelope checks by definition). *)
     let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, 4) ]) in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
+    (* Cost cap on the accept path. *)
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -657,6 +829,7 @@ let twin5_old_source qty =
     (Printf.sprintf "  require Context.Tx.MintsAssetExactly(policyA, tokenA, %d);\n"
        qty)
 
+(* Lane 88 r12 (BL-2): Spending cast, as twin4. *)
 let twin5_new_source qty =
   Printf.sprintf
     {|program MintExactTwin;
@@ -665,7 +838,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(MintsAssetExactly(ctx.TxInfo, sym, "%s", %d));
   accept
 end.|}
@@ -722,6 +899,10 @@ let test_mints_exact_twin _ =
            ctx_with_mint (mint_value "policyB" [ (tokenA, qty) ]) );
        ]);
     let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, qty) ]) in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -763,6 +944,7 @@ let twin6_old_source bound =
     (Printf.sprintf "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, %d);\n"
        bound)
 
+(* Lane 88 r12 (BL-2): Spending cast, as twin4. *)
 let twin6_new_source bound =
   Printf.sprintf
     {|program SpendsTwin;
@@ -771,7 +953,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SpendsAssetAtLeast(ctx.TxInfo, sym, "%s", %d));
   accept
 end.|}
@@ -883,6 +1069,10 @@ let test_spends_asset_twin _ =
       ];
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_inputs 6 6 in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -930,7 +1120,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
   party: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(OutputPaysAssetAtLeast(ctx.TxInfo, party, sym, "%s", %d));
   accept
 end.|}
@@ -1021,7 +1215,14 @@ let test_output_pays_asset_twin _ =
     check_other ~what:"party-mismatch-reject" `Reject
       (map_output_values (fun _ -> asset_10) (base_ctx ()));
     (* Cost cap on the accept path. *)
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the main pair; the
+       out_addr9 pair shares the walks and the Spending gate, so its
+       envelope verdicts agree by construction. *)
     let accept_ctx = map_output_values (fun _ -> asset_10) (base_ctx ()) in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -1060,6 +1261,7 @@ let twin8_old_source party bound =
     (Printf.sprintf "  require Context.Tx.AssetPaidToAtLeast(%s, policyA, tokenA, %d);\n"
        party bound)
 
+(* Lane 88 r12 (BL-2): Spending cast, as twin4. *)
 let twin8_new_source party_hex bound =
   Printf.sprintf
     {|program SumTwin;
@@ -1069,7 +1271,11 @@ params ctx: PlutusV3.ScriptContext;
 const
   sym: PaymentKeyHash = PaymentKeyHash('%s');
   party: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(AssetPaidToAtLeast(ctx.TxInfo, party, sym, "%s", %d));
   accept
 end.|}
@@ -1166,6 +1372,10 @@ let test_asset_paid_to_at_least_twin _ =
         (U.DataList [ twin8_txout out_addr0 6; twin8_txout out_addr0 7 ])
         (base_ctx ())
     in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -1624,7 +1834,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   party: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %d));
   accept
 end.|}
@@ -1705,6 +1919,11 @@ let test_output_pays_lovelace_twin _ =
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
     check11 ~what:"lovelace-10-below-11" `Reject keyed10;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the bound-10 pair. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows keyed10);
     (* Cost cap on the accept path. *)
     let cost_of ~what arts =
       match
@@ -1791,6 +2010,7 @@ let assert_locked_refuses15b ~msg ~code ~line src =
             (Printf.sprintf "%s: diagnostic has no primary" msg)))
 
 (** Locked lovelace program with a flat (datum-free) bound. *)
+(* Lane 88 r12 (BL-2): Spending cast, as twin4. *)
 let twin15b_new_flat bound_text =
   Printf.sprintf
     {|program ArithTwin;
@@ -1799,7 +2019,11 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
   party: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %s));
   accept
 end.|}
@@ -1925,7 +2149,12 @@ let test_twin15b_fold _ =
           keyed_outputs [ (out_addr0, value - 1) ] );
       ];
     (* Cost cap on the accept path. *)
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the fold pair. *)
     let accept_ctx = keyed_outputs [ (out_addr0, value) ] in
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_fold, on_fold) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -2005,6 +2234,11 @@ let test_twin15b_dynamic_datum _ =
         ("dyn-reject", `Reject, bound - 1);
       ];
     let accept_ctx = ctx_at bound in
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the dynamic pair. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows ~datum:true accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -2130,6 +2364,13 @@ let test_twin15b_tag _ =
     let accept_ctx =
       twin15b_set_redeemer_tag tag0 (keyed_outputs [ (out_addr0, n0) ])
     in
+    (* Lane 88 r12 (BL-1/B2): envelope rows, twin-only (no older
+       mirror exists for tag-indexed bounds); the cast twin agrees
+       with its fold pair by construction. *)
+    List.iter
+      (fun (name, _old, off, on, ctx) ->
+        vp_check2 ~what:name ~off ~on (off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows accept_ctx);
     (match
        Twin4_Env.cost_with_data
          ~data:
@@ -2181,10 +2422,10 @@ let test_twin15b_zero _ =
   (* Literal zero divisors refuse at check time (the older E026 law;
      the locked code is E008), located at the divisor. *)
   assert_locked_refuses15b ~msg:"literal zero divisor refuses"
-    ~code:"PASC-EP-E008" ~line:8
+    ~code:"PASC-EP-E008" ~line:12
     (twin15b_new_flat "Div(7, 0)");
   assert_locked_refuses15b ~msg:"literal zero modulus refuses"
-    ~code:"PASC-EP-E008" ~line:8
+    ~code:"PASC-EP-E008" ~line:12
     (twin15b_new_flat "Mod(7, 0)");
   assert_locked_refuses15b ~msg:"dynamic dividend, literal zero divisor refuses"
     ~code:"PASC-EP-E008" ~line:20
@@ -2230,7 +2471,20 @@ let test_twin15b_zero _ =
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
         (verdict (eval on_arts ctx))
     in
-    List.iter (fun (name, wants, n) -> check ~what:name wants n) rows
+    List.iter (fun (name, wants, n) -> check ~what:name wants n) rows;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the first accept row, if
+       any (the zero-reject calls have no accepting base). *)
+    (match
+       List.find_opt (fun (_, wants, _) -> wants = `Accept) rows
+     with
+    | None -> ()
+    | Some (_, _, n) ->
+        let base = set_datum_int x (keyed_outputs [ (out_addr0, n) ]) in
+        List.iter
+          (fun (name, old, off, on, ctx) ->
+            vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts)
+              ctx)
+          (vp_cast_envelope_rows ~datum:true base))
   in
   run_zero ~opt:None ~new_expr:"Div(42, Dd.x)"
     ~old_expr:"42 div Datum.minimum" ~x:0 [ ("zero-reject", `Reject, 100) ];
@@ -2265,15 +2519,15 @@ begin
 end.|};
   (* A byte-string literal is not an integer bound (the operand law). *)
   assert_locked_refuses15b ~msg:"bytes bound refuses" ~code:"PASC-EP-E008"
-    ~line:8
+    ~line:12
     (twin15b_new_flat "\"abc\"");
   (* The locked surface has no infix operators (E002 at [*]). *)
   assert_locked_refuses15b ~msg:"infix star refuses" ~code:"PASC-EP-E002"
-    ~line:8
+    ~line:12
     (twin15b_new_flat "2 * 3");
   (* Unary minus is not a locked integer literal. *)
   assert_locked_refuses15b ~msg:"negative literal refuses" ~code:"PASC-EP-E008"
-    ~line:8
+    ~line:12
     (twin15b_new_flat "-5")
 
 let test_twin15b_other_legs _ =
@@ -2312,6 +2566,12 @@ let test_twin15b_other_legs _ =
         (verdict (eval on_arts ctx))
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the leg accept context
+       (datum-bound cast twins agree with the flat pair above). *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (vp_cast_envelope_rows ~datum:true accept_ctx);
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -2377,13 +2637,15 @@ let test_twin15b_other_legs _ =
       "AssetPaidToAtLeast(ctx.TxInfo, party, sym, \"%s\", %s)"
       tokenA_hex op
   in
-  (* The explicit-key mint legs stay purpose-free under ADDENDUM 6(3)
-     (their walks read explicit mint entries on any ScriptInfo, and the
-     older value route hard-gates Spending, so a Minting cast would make
-     old/twin agreement impossible). The datum rows below keep old/twin
-     agreement; the tag rows that follow are twin-only (no older mirror
-     exists for tag-indexed value bounds) and pin Div/Mul on the mint
-     walks with figures only. *)
+  (* The agreement mint twins (twin4/twin5 above, the datum-bound
+     mint legs below) carry the Spending cast the older value route
+     defaults to (lane 88 r12, BL-2); a Minting cast would make
+     old/twin agreement impossible, and the no-cast spelling accepts
+     Minting/Rewarding/governance invocations the older program
+     rejects. The tag rows that follow stay no-cast R2 twins (no older
+     mirror exists for tag-indexed value bounds) and pin Div/Mul on
+     the mint walks with figures only; their R2 envelope rows pin the
+     any-purpose acceptance pending the D-1 user decision. *)
   let twin15b_new_mint_req req_text =
     Printf.sprintf
       {|program ArithMintTwin;
@@ -2433,6 +2695,12 @@ end.|}
         (verdict (eval on_arts ctx))
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (* Lane 88 r12 (B2): envelope rows on the tag-2 accept shape
+       (twin-only mint tag legs, R2 envelope, pending D-1). *)
+    List.iter
+      (fun (name, off, on, ctx) ->
+        vp_check2 ~what:name ~off ~on (off_arts, on_arts) ctx)
+      (vp_r2_mint_envelope_rows (spending_tag_ctx [ (tokenA, 4) ] 2));
     (match
        Twin4_Env.cost_with_data
          ~data:

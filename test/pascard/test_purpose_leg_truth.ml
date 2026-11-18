@@ -665,6 +665,25 @@ let with_redeemer_data redeemer ctx =
       Sha_u.Constr (tag, [ txinfo; redeemer; script_info ])
   | data -> data
 
+(* Lane 88 r12 (BL-1/B2): envelope mutants of a ScriptContext. TxInfo
+   tag/arity/kind mutants; ScriptInfo purpose/arity/kind mutants. *)
+let with_txinfo_data txinfo ctx =
+  match ctx with
+  | Sha_u.Constr (tag, [ _; redeemer; script_info ]) ->
+      Sha_u.Constr (tag, [ txinfo; redeemer; script_info ])
+  | data -> data
+
+let with_scriptinfo_data script_info ctx =
+  match ctx with
+  | Sha_u.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      Sha_u.Constr (tag, [ txinfo; redeemer; script_info ])
+  | data -> data
+
+let txinfo_fields ctx =
+  match ctx with
+  | Sha_u.Constr (_, [ Sha_u.Constr (_, fields); _; _ ]) -> fields
+  | _ -> assert_failure "sha battery: TxInfo not Constr[..16..]"
+
 let run_two_sha256_agrees ~label ~opt =
   (* Identical digests: the conjunction accepts exactly the preimage —
      non-vacuous agreement. Distinct digests (the surveyed shape): no
@@ -704,6 +723,15 @@ let run_two_sha256_agrees ~label ~opt =
           (what ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
           (Eval.is_failure ev))
   in
+  (* Lane 88 r12 (BL-1/B2): per-artifact verdicts for envelope rows:
+     the older route and the ledger-on twin agree; the ledger-off
+     twin drops the envelope checks (a non-Constr TxInfo still faults
+     the degraded unwrap). *)
+  let check3 ~what ~old ~off ~on ctx =
+    check ~what:("older/" ^ what) old old_same ctx;
+    check ~what:("twin-off/" ^ what) off off_same ctx;
+    check ~what:("twin-on/" ^ what) on on_same ctx
+  in
   let accept_ctx = spending_ctx ~redeemer_bytes:preimage_secret () in
   let wrong_ctx = spending_ctx ~redeemer_bytes:"nope" () in
   let nonbytes_ctx =
@@ -727,6 +755,70 @@ let run_two_sha256_agrees ~label ~opt =
         off_distinct, on_distinct );
       ( "distinct-wrong-reject", `Reject, wrong_ctx, old_distinct,
         off_distinct, on_distinct );
+    ];
+  (* Lane 88 r12 (BL-1): the staged TxInfo envelope check the older
+     route enforces on the sha path (tag/arity/kind mutants reject
+     there). The ledger-off twin drops the envelope (accepts tag/arity
+     mutants; a non-Constr TxInfo faults the degraded unwrap). *)
+  let fields = txinfo_fields accept_ctx in
+  let drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let tx_tag1 =
+    with_txinfo_data (Sha_u.Constr (Z.one, fields)) accept_ctx
+  in
+  let tx_ar15 =
+    with_txinfo_data
+      (Sha_u.Constr (Z.zero, drop_last fields))
+      accept_ctx
+  in
+  let tx_ar17 =
+    with_txinfo_data
+      (Sha_u.Constr (Z.zero, fields @ [ Sha_u.I Z.zero ]))
+      accept_ctx
+  in
+  let tx_int = with_txinfo_data (Sha_u.I (Z.of_int 7)) accept_ctx in
+  check3 ~what:"txinfo-tag1-reject" ~old:`Reject ~off:`Accept ~on:`Reject
+    tx_tag1;
+  check3 ~what:"txinfo-arity15-reject" ~old:`Reject ~off:`Accept ~on:`Reject
+    tx_ar15;
+  check3 ~what:"txinfo-arity17-reject" ~old:`Reject ~off:`Accept ~on:`Reject
+    tx_ar17;
+  check3 ~what:"txinfo-int-reject" ~old:`Reject ~off:`Reject ~on:`Reject
+    tx_int;
+  (* Lane 88 r12 (B2): wrong-purpose and malformed ScriptInfo rows.
+     The R2 sha twin keeps the Spending fragment guard (its only
+     protection), so it rejects exactly like the Spending-default
+     older program; a non-Constr ScriptInfo faults the R2 unwrap at
+     default and rejects named at -O1 (verdict Reject either way). *)
+  let si_of tag fs = Sha_u.Constr (Z.of_int tag, fs) in
+  let si_spending ctx =
+    match ctx with
+    | Sha_u.Constr (_, [ _; _; si ]) -> si
+    | _ -> assert_failure "sha battery: context shape"
+  in
+  let spending_si = si_spending accept_ctx in
+  let spending_fields =
+    match spending_si with
+    | Sha_u.Constr (_, fs) -> fs
+    | _ -> assert_failure "sha battery: ScriptInfo not Constr"
+  in
+  let policy28 = Sha_u.B (Bytes.make 28 'a') in
+  let cred28 = Sha_u.Constr (Z.zero, [ Sha_u.B (Bytes.make 28 'b') ]) in
+  List.iter
+    (fun (name, si) ->
+      check3 ~what:name ~old:`Reject ~off:`Reject ~on:`Reject
+        (with_scriptinfo_data si accept_ctx))
+    [
+      ("si-minting-reject", si_of 0 [ policy28 ]);
+      ("si-rewarding-reject", si_of 2 [ cred28 ]);
+      ( "si-certifying-reject",
+        si_of 3 [ Sha_u.I Z.zero; spending_si ] );
+      ("si-voting-reject", si_of 4 [ spending_si ]);
+      ("si-proposing-reject", si_of 5 [ spending_si ]);
+      ("si-arity-plus1-reject", si_of 1 (spending_fields @ [ Sha_u.I Z.zero ]));
+      ("si-arity-minus1-reject", si_of 1 (drop_last spending_fields));
+      ("si-int-reject", Sha_u.I (Z.of_int 7));
     ];
   (* The conjunction is real: identical legs do not collapse to one,
      and mutating either digest changes the program (message-leg

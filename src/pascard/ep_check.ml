@@ -3197,10 +3197,26 @@ and purpose_noun = function
    stage; the ScriptContext unwrap still runs, and legless policies
    keep the stage so their validation behavior is unchanged. A new leg
    that reads the staged fields must join the [true] arm below: the
-   match is exhaustive, so the compiler reminds us. *)
+   match is exhaustive, so the compiler reminds us.
+   Lane 88 r12 (BL-1): the sha256 legs keep the stage even though they
+   read no staged field: their walks never touch TxInfo, so skipping
+   the stage drops the default ledger-context TxInfo envelope check the
+   older route enforces (older route rejects tag/arity/kind mutants
+   with a located check; the unstaged twin accepted them). Every other
+   non-staged leg was audited old-route-vs-twin on tag/arity/kind
+   mutants (r12 audit): the value/mint/outputs/validity/own/withdrawal/
+   threshold/output-datum walks reject a mistagged TxInfo exactly like
+   the older route (their own per-walk checks), and the governance and
+   reward-credential legs never touch TxInfo on either route (both
+   accept) — so only the sha legs need the stage. *)
 and expr_reads_staged_tx : bool_expr -> bool = function
   | E_signed_by _ | E_starts_after _ | E_mints_one _ | E_authority _
   | E_paid _ ->
+      true
+  | E_sha _ | E_sha256_of _ ->
+      (* Lane 88 r12 (BL-1): the sha256 walks never touch TxInfo, so
+         they need the staged envelope check the older route enforces
+         (tag/arity/kind mutants reject there). *)
       true
   | E_and { left; right; _ } | E_or { left; right; _ } ->
       expr_reads_staged_tx left || expr_reads_staged_tx right
@@ -3211,8 +3227,7 @@ and expr_reads_staged_tx : bool_expr -> bool = function
   | E_ends_before _ | E_ends_at_or_before _ | E_output_pays_lovelace _
   | E_cert_kind_is _ | E_voter_kind_is _ | E_proposal_action_is _
   | E_cert_cred_is _ | E_voter_cred_is _ | E_proposal_deposit_at_least _
-  | E_threshold_count _ | E_sha _ | E_sha256_of _ | E_reward_cred_is _ ->
-      false
+  | E_threshold_count _ | E_reward_cred_is _ -> false
 
 and stmt_reads_staged_tx : policy_stmt -> bool = function
   | P_require { cond; _ } -> expr_reads_staged_tx cond
