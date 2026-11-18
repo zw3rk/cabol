@@ -5892,9 +5892,14 @@ let constant_depth = function
       type_tree_nodes (TyPair (left_type, right_type))
   | _ -> 1
 
+(* Lane 91 r12 (N2): variables, builtins and error count 0, exactly
+   as the pinned evaluator counts them (calibrated 2026-11-18: a
+   var/builtin/error leaf under 1023 lambdas loads, under 1024 it
+   fails "Term nesting too deep"). Constants keep their full
+   type-tree count above. *)
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
-  | Var _ | Error | Builtin _ -> 1
+  | Var _ | Error | Builtin _ -> 0
   | Constant constant -> constant_depth constant
   | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
   | Apply (f, x) -> 1 + max (term_nesting_depth f) (term_nesting_depth x)

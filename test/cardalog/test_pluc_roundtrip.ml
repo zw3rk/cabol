@@ -246,6 +246,36 @@ let test_guard_type_nesting_pair _ =
     (Opt.program_nesting_depth (nested_const_lams 1021 pair_int))
     ~msg:"1021 lams around a pair constant measure 1025 (refused)"
 
+(* N2 (lane 91 r12): var/builtin/error leaves count 0, exactly as the
+   pinned evaluator counts them (calibrated: leaf under 1023 lambdas
+   loads, under 1024 it fails "Term nesting too deep"). Constants
+   keep their type-tree count (test_depth_arithmetic covers that). *)
+let nested_leaf_lams n leaf =
+  let rec lams i body =
+    if i <= 0 then body
+    else lams (i - 1) (U.Lambda (U.Name (Printf.sprintf "x%d" i, i), body))
+  in
+  lams n leaf
+
+let test_guard_leaf_depth_var_builtin_error _ =
+  let leaves =
+    [ ("var", U.Var (U.Name ("x0", 0))); ("builtin", U.Builtin U.AddInteger); ("error", U.Error) ]
+  in
+  List.iter
+    (fun (label, leaf) ->
+      assert_equal 1024
+        (Opt.program_nesting_depth (nested_leaf_lams 1023 leaf))
+        ~msg:(label ^ " leaf under 1023 lams measures 1024 (loads)");
+      assert_equal 1025
+        (Opt.program_nesting_depth (nested_leaf_lams 1024 leaf))
+        ~msg:(label ^ " leaf under 1024 lams measures 1025 (refused)");
+      let fitting = nested_leaf_lams 10 leaf in
+      assert_bool (label ^ " leaf: a fitting term returns physically unchanged")
+        (match Opt.ensure_encodable_depth fitting with
+        | Some identical -> identical == fitting
+        | None -> false))
+    leaves
+
 let test_repro_loads _ =
   List.iter
     (fun (rel, level) ->
@@ -352,6 +382,8 @@ let suite =
          "guard no-op on shallow terms" >:: test_guard_noop_shallow;
          "guard counts list type nesting" >:: test_guard_type_nesting_list;
          "guard counts pair type nesting" >:: test_guard_type_nesting_pair;
+         "guard counts var builtin error leaves as zero"
+         >:: test_guard_leaf_depth_var_builtin_error;
          "repro artifacts load at default and -O1" >:: test_repro_loads;
          "repro verdicts agree across levels" >:: test_repro_verdicts_agree;
          "every tracked source round-trips" >:: test_family_wide;
