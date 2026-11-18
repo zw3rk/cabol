@@ -2595,6 +2595,209 @@ let f6_r11_b3_triple_splice_middle _ =
     [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
       (Opt.O0, None) ]
 
+(** Lane 86 r12 (review r11 B1): double nest TEST AFTER over
+    PERFORM 2 TIMES with a checked take plus a trailing statement.
+    The TIMES exit drops its own top-level take record, so the outer
+    exit keeps the default joined-state lowering: COBOL value on
+    every route (was a located CBL-86 refusal where BASE gives the
+    fit value). *)
+let f6_r12_b1_double_times_add_fit _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9(3) VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM 2 TIMES\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  check_value ~label:"f6-r12-b1-double-times-add-fit" ~source
+    ~expected:(int_result "200020000");
+  check_value_budgets ~label:"f6-r12-b1-double-times-add-fit" ~source
+    ~expected:(int_result "200020000")
+
+(** Lane 86 r12 (review r11 B1): the overflow twin (Z = 200 runs the
+    ON branch: A keeps 3, F becomes 7). *)
+let f6_r12_b1_double_times_add_ovf _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9(3) VALUE 200.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM 2 TIMES\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  check_value ~label:"f6-r12-b1-double-times-add-ovf" ~source
+    ~expected:(int_result "30020700");
+  check_value_budgets ~label:"f6-r12-b1-double-times-add-ovf" ~source
+    ~expected:(int_result "30020700")
+
+(** Lane 86 r12 (review r11 B1): trailing PERFORM paragraph under
+    the TIMES inner loop, TEST AFTER outer with a live counter. *)
+let f6_r12_b1_double_times_perf_fit _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9(3) VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL I = 1\n\
+       \           ADD 1 TO I\n\
+       \           PERFORM 2 TIMES\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           PERFORM T\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R.\n\
+       \       T.\n\
+       \           ADD 1 TO S."
+  in
+  check_value_budgets ~label:"f6-r12-b1-double-times-perf-fit" ~source
+    ~expected:(int_result "200020000")
+
+(** Lane 86 r12 (review r11 B1): runtime TIMES count neighbour (N =
+    2 in WORKING-STORAGE). *)
+let f6_r12_b1_double_times_runtime_fit _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 N PIC 9 VALUE 2.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9(3) VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM N TIMES\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  check_value_budgets ~label:"f6-r12-b1-double-times-runtime-fit" ~source
+    ~expected:(int_result "200020000")
+
+(** Lane 86 r12 (review r11 B1): single-iteration TIMES neighbour
+    (S runs once, so R carries one trailing write). *)
+let f6_r12_b1_double_times_once_fit _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9(3) VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM 1 TIMES\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  check_value_budgets ~label:"f6-r12-b1-double-times-once-fit" ~source
+    ~expected:(int_result "200010000")
+
+(** Lane 86 r12 (review r11 B2): PERFORM 1 TIMES over two TEST
+    AFTER loops, take-only shape. The custom splice computes the
+    nested exit's take-split tuple and drops it (empty uncaptured
+    rest), so the post-loop rest would read stale accumulators: a
+    silent wrong value (30000000, BASE identical) becomes a located
+    refusal instead. *)
+let f6_r12_b2_times_tata_none _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9 VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM 1 TIMES\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  List.iter
+    (fun (level, budget) ->
+      expect_transform_error_at ~label:"f6-r12-b2-times-tata-none"
+        ~source ~level ~budget ~needle:"empty uncaptured rest")
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
+      (Opt.O0, None) ]
+
+(** Lane 86 r12 (review r11 B2): the take-plus-trailing twin (take
+    then ADD 1 TO S); same empty-rest uncaptured splice, same
+    refusal. *)
+let f6_r12_b2_times_tata_adds _ =
+  let source =
+    prog
+      "       01 I PIC 9 VALUE 0.\n\
+       \       01 J PIC 9 VALUE 0.\n\
+       \       01 S PIC 9(3) VALUE 0.\n\
+       \       01 A PIC 9(3) VALUE 3.\n\
+       \       01 F PIC 9(2) VALUE 0.\n\
+       \       01 Z PIC 9 VALUE 2.\n\
+       \       01 R PIC S9(15) VALUE 0."
+      "       MAIN-LOGIC.\n\
+       \           PERFORM 1 TIMES\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           PERFORM WITH TEST AFTER UNTIL 1 = 1\n\
+       \           COMPUTE A = 10 * Z ON SIZE ERROR MOVE 7 TO F END-COMPUTE\n\
+       \           ADD 1 TO S\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM\n\
+       \           END-PERFORM.\n\
+       \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
+       \           GOBACK RETURNING R."
+  in
+  List.iter
+    (fun (level, budget) ->
+      expect_transform_error_at ~label:"f6-r12-b2-times-tata-adds"
+        ~source ~level ~budget ~needle:"empty uncaptured rest")
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
+      (Opt.O0, None) ]
+
 (** Lane 86 r11 (review r9 N1): checked arithmetic into a P-scaled
     array element scales like the scalar case. *)
 let f6_r11_n1_array_checked_add _ =
@@ -2703,6 +2906,13 @@ let suite =
          "f6-r11-b3-triple-times-middle" >:: f6_r11_b3_triple_times_middle;
          "f6-r11-b3-triple-until-middle" >:: f6_r11_b3_triple_until_middle;
          "f6-r11-b3-triple-splice-middle" >:: f6_r11_b3_triple_splice_middle;
+         "f6-r12-b1-double-times-add-fit" >:: f6_r12_b1_double_times_add_fit;
+         "f6-r12-b1-double-times-add-ovf" >:: f6_r12_b1_double_times_add_ovf;
+         "f6-r12-b1-double-times-perf-fit" >:: f6_r12_b1_double_times_perf_fit;
+         "f6-r12-b1-double-times-runtime-fit" >:: f6_r12_b1_double_times_runtime_fit;
+         "f6-r12-b1-double-times-once-fit" >:: f6_r12_b1_double_times_once_fit;
+         "f6-r12-b2-times-tata-none" >:: f6_r12_b2_times_tata_none;
+         "f6-r12-b2-times-tata-adds" >:: f6_r12_b2_times_tata_adds;
          "f6-r11-n1-array-checked-add" >:: f6_r11_n1_array_checked_add;
          "f6-r11-n1-array-move-raw" >:: f6_r11_n1_array_move_raw;
        ]
