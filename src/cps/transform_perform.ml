@@ -6245,6 +6245,38 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   ctx.lane86_loop_depth := saved_depth + 1;
   let body_term = transform_stmts body_ctx body in
   ctx.lane86_loop_depth := saved_depth;
+  (* Lane 86 r12 (review r11 B1): a take with a non-empty intra-body
+     tail directly in this TIMES body records its arm split on the
+     enclosing loop's sink (this loop pushes none), but the recorded
+     flag's scope covers only that intra-body tail: an enclosing
+     TEST AFTER exit either selects it out of scope (unlocated
+     BE-CPS-WF) or refuses it located (r11 gap guard) on an ordinary
+     double nest [PERFORM ... PERFORM n TIMES [take; trailing]] that
+     BASE lowers to the COBOL value. The take's split is already
+     fully resolved inside this body (each arm lowers the intra-body
+     tail in place, and this fix threads the joined accumulator
+     values outward), exactly like a TEST BEFORE inner loop — whose
+     records never reach the outer exit — so drop this loop's own
+     top-level real-split records from the now-top sink: the outer
+     exit keeps its default (joined-state) lowering and gives the
+     COBOL value on every route. Only a bare real split can poison
+     an outer selection (agreed splits never select and never
+     refuse; see [lane86_select_rest] and the exit guards), and only
+     a top-level record of this body is this loop's own (deeper
+     records were re-exported by nested exits for a higher consumer,
+     and take-last shapes record nothing here — their stash leaks to
+     the outer rest exactly as before). *)
+  (match !(ctx.lane86_arm_sinks) with
+  | LoopSink cell :: _ | ParaSink (_, cell) :: _ ->
+      cell :=
+        List.filter
+          (fun r ->
+            not
+              (r.arm_ovf_end != r.arm_fit_end
+              && r.arm_ovf_end <> r.arm_fit_end
+              && List.exists (fun s -> s == r.arm_stmt) body))
+          !cell
+  | [] -> ());
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.
