@@ -1923,6 +1923,113 @@ let run_fc03_threshold_twin ~label ~opt =
       ("bad-outer-tag", bad_outer_tag);
       ("short-txinfo", short_txinfo);
     ];
+  (* Lane 88 r12 (BL-1/B2): precise TxInfo envelope and ScriptInfo
+     purpose/arity rows (the twin carries the Spending cast the older
+     threshold route defaults to; the score walk checks the TxInfo tag
+     itself and faults a short TxInfo exactly like the older walk, so
+     every TxInfo mutant rejects on every artifact; wrong-purpose
+     ScriptInfo rejects on every artifact; malformed ScriptInfo arity
+     rejects on the checked artifacts and accepts ledger-off; a
+     non-Constr ScriptInfo faults every artifact). *)
+  let check3 ~what ~old ~off ~on ctx =
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
+    let verdict ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    assert_equal ~msg:("older/" ^ what) ~printer:show old
+      (verdict (Eval.evaluate_validator_with_data old_arts ctx));
+    assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+      (verdict (Eval.evaluate_validator_with_data off_arts ctx));
+    assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+      (verdict (Eval.evaluate_validator_with_data on_arts ctx))
+  in
+  let txinfo_fields ctx =
+    match ctx with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure "thr: TxInfo not Constr"
+  in
+  let with_txinfo tx ctx =
+    match ctx with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure "thr: ScriptContext not Constr"
+  in
+  let si_fields ctx =
+    match ctx with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure "thr: ScriptInfo not Constr"
+  in
+  let with_si si ctx =
+    match ctx with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure "thr: ScriptContext not Constr"
+  in
+  let drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let tfields = txinfo_fields good_ctx in
+  let sfields = si_fields good_ctx in
+  let tx tag fs =
+    with_txinfo (U.Constr (Z.of_int tag, fs)) good_ctx
+  in
+  let si tag fs = with_si (U.Constr (Z.of_int tag, fs)) good_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  List.iter
+    (fun (name, old, off, on, ctx) -> check3 ~what:name ~old ~off ~on ctx)
+    [
+      ("txinfo-tag1", `Reject, `Reject, `Reject, tx 1 tfields);
+      ("txinfo-arity15", `Reject, `Reject, `Reject, tx 0 (drop_last tfields));
+      ( "txinfo-arity17",
+        `Reject,
+        `Reject,
+        `Reject,
+        tx 0 (tfields @ [ U.I Z.zero ]) );
+      ( "txinfo-int",
+        `Reject,
+        `Reject,
+        `Reject,
+        with_txinfo (U.I (Z.of_int 7)) good_ctx );
+      ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+      ("si-rewarding", `Reject, `Reject, `Reject, si 2 [ cred28 ]);
+      ( "si-certifying",
+        `Reject,
+        `Reject,
+        `Reject,
+        si 3
+          [
+            U.I Z.zero;
+            U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+          ] );
+      ( "si-voting",
+        `Reject,
+        `Reject,
+        `Reject,
+        si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+      ( "si-proposing",
+        `Reject,
+        `Reject,
+        `Reject,
+        si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+      ( "si-arity-plus1",
+        `Reject,
+        `Accept,
+        `Reject,
+        si 1 (sfields @ [ U.I Z.zero ]) );
+      ( "si-arity-minus1",
+        `Reject,
+        `Accept,
+        `Reject,
+        si 1 (drop_last sfields) );
+      ( "si-int",
+        `Reject,
+        `Reject,
+        `Reject,
+        with_si (U.I (Z.of_int 7)) good_ctx );
+    ];
   (* Cost cap on the accept path (pluc emits no cost line for
      error-term failures, so reject paths are verdict-agreement
      only). *)

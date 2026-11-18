@@ -776,6 +776,148 @@ let run_tag_agrees ~label ~opt =
   let oob_ctx =
     tag_ctx_of (test_interval ~lower:5 ~closed:true, inline (U.Constr (Z.zero, [])))
   in
+  (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
+     purpose/arity rows on the boundary accept context. The Tag leg's
+     StartsAtOrAfter stages the TxInfo envelope, so the ledger-on twin
+     rejects tag/arity mutants the older route accepts (twin-strict-
+     by-envelope, same class as the twin's documented arity
+     strictness); ledger-off agrees with the older route. The
+     Spending+datum cast gates ScriptInfo on the checked artifacts;
+     the datum itself travels in the TxInfo outputs, so a short SI
+     still accepts ledger-off. Rejection kinds pinned at default
+     (the battery convention); the si-int evaluator/checker split is
+     the documented D2 interaction, not a verdict flip. *)
+  let env_base =
+    tag_ctx_of
+      (test_interval ~lower:2 ~closed:true, inline (U.Constr (Z.of_int 2, [])))
+  in
+  let env_txinfo_fields =
+    match env_base with
+    | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+    | _ -> assert_failure "tag envelope: TxInfo not Constr"
+  in
+  let env_with_txinfo tx =
+    match env_base with
+    | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+    | _ -> assert_failure "tag envelope: ScriptContext not Constr"
+  in
+  let env_si_fields =
+    match env_base with
+    | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+    | _ -> assert_failure "tag envelope: ScriptInfo not Constr"
+  in
+  let env_with_si si =
+    match env_base with
+    | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+    | _ -> assert_failure "tag envelope: ScriptContext not Constr"
+  in
+  let env_drop_last fs =
+    match List.rev fs with _ :: rest -> List.rev rest | [] -> []
+  in
+  let env_tx tag fs =
+    env_with_txinfo (U.Constr (Z.of_int tag, fs))
+  in
+  let env_si tag fs = env_with_si (U.Constr (Z.of_int tag, fs)) in
+  let env_policy28 = U.B (Bytes.make 28 'p') in
+  let env_cred28 = U.Constr (Z.zero, [ U.B (Bytes.make 28 'q') ]) in
+  let env_rows =
+    [
+      ("txinfo-tag1", Reject, Accept, Reject, env_tx 1 env_txinfo_fields);
+      ( "txinfo-arity15",
+        Accept,
+        Accept,
+        Reject,
+        env_tx 0 (env_drop_last env_txinfo_fields) );
+      ( "txinfo-arity17",
+        Accept,
+        Accept,
+        Reject,
+        env_tx 0 (env_txinfo_fields @ [ U.I Z.zero ]) );
+      ( "txinfo-int",
+        Reject,
+        Reject,
+        Reject,
+        env_with_txinfo (U.I (Z.of_int 7)) );
+      ("si-minting", Reject, Reject, Reject, env_si 0 [ env_policy28 ]);
+      ("si-rewarding", Reject, Reject, Reject, env_si 2 [ env_cred28 ]);
+      ( "si-arity-plus1",
+        Reject,
+        Accept,
+        Reject,
+        env_si 1 (env_si_fields @ [ U.I Z.zero ]) );
+      ( "si-arity-minus1",
+        Reject,
+        Accept,
+        Reject,
+        env_si 1 (env_drop_last env_si_fields) );
+      ( "si-int",
+        Reject,
+        Reject,
+        Reject,
+        env_with_si (U.I (Z.of_int 7)) );
+    ]
+  in
+  List.iter
+    (fun (name, old, off, on, ctx) ->
+      assert_verdict ("tag-twin-older/" ^ name) old
+        (verdict_of_eval ("tag-twin-older/" ^ name)
+           (Evalr.evaluate_validator_with_data old_arts ctx));
+      assert_verdict ("tag-twin-off/" ^ name) off
+        (verdict_of_eval ("tag-twin-off/" ^ name)
+           (Evalr.evaluate_validator_with_data off_arts ctx));
+      assert_verdict ("tag-twin-on/" ^ name) on
+        (verdict_of_eval ("tag-twin-on/" ^ name)
+           (Evalr.evaluate_validator_with_data on_arts ctx)))
+    env_rows;
+  (match opt with
+  | Some _ -> ()
+  | None ->
+      (* [None] pins an accept; [Some kind] pins a rejection kind. *)
+      let env_kinds =
+        [
+          ("txinfo-tag1", Some Check, None, Some Check);
+          ("txinfo-arity15", None, None, Some Check);
+          ("txinfo-arity17", None, None, Some Check);
+          ("txinfo-int", Some Evaluator, Some Evaluator, Some Evaluator);
+          ("si-minting", Some Check, Some Check, Some Check);
+          ("si-arity-plus1", Some Check, None, Some Check);
+          ("si-arity-minus1", Some Check, None, Some Check);
+          ("si-int", Some Check, Some Evaluator, Some Evaluator);
+        ]
+      in
+      let kind_of arts ctx =
+        kind_of_pluc "tag-envelope" arts.Arts.uplc_text ctx
+      in
+      let ctx_of_name name =
+        match
+          List.find_opt (fun (n, _, _, _, _) -> n = name) env_rows
+        with
+        | Some (_, _, _, _, ctx) -> ctx
+        | None -> assert_failure ("tag envelope: no row " ^ name)
+      in
+      List.iter
+        (fun (name, old_k, off_k, on_k) ->
+          let ctx = ctx_of_name name in
+          let show_k = function
+            | None -> "accept"
+            | Some Check -> "check"
+            | Some Evaluator -> "evaluator"
+          in
+          let verdict_kind arts =
+            match
+              verdict_of_eval "tag-envelope-kind"
+                (Evalr.evaluate_validator_with_data arts ctx)
+            with
+            | Accept -> None
+            | Reject -> Some (kind_of arts ctx)
+          in
+          assert_equal ~msg:("tag-twin-older-kind/" ^ name) ~printer:show_k
+            old_k (verdict_kind old_arts);
+          assert_equal ~msg:("tag-twin-off-kind/" ^ name) ~printer:show_k
+            off_k (verdict_kind off_arts);
+          assert_equal ~msg:("tag-twin-on-kind/" ^ name) ~printer:show_k
+            on_k (verdict_kind on_arts))
+        env_kinds);
   let old_oob = compile_old_tag ~opt (older_tag_src 1) in
   let off_oob = compile_new_tag ~opt ~ledger:false (locked_tag_src 1) in
   assert_verdict "older/tag-oob rejects" Reject
