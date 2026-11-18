@@ -1497,17 +1497,24 @@ Nesting boundary: a checked take followed by further statements
 inside a `PERFORM n TIMES` loop that is itself inside one other
 inline loop (`TEST AFTER`, `UNTIL`, or `VARYING`) lowers to the
 COBOL value — the take's split is resolved inside the `TIMES` body
-and the joined values thread outward. A take nested three loops
-deep (triple nest) is refused with a located `[CBL-86]` diagnostic
+and the joined values thread outward. A take nested three or more
+loops deep is refused with a located `[CBL-86]` diagnostic
 (three-deep propagation of overflow/fit states is not yet
 implemented) whenever its split would have to cross two loop exits:
 a take with a statement after it under two `TEST AFTER` loops, a
 take under a `PERFORM 1 TIMES` over two `TEST AFTER` loops
 (take-only and take-plus-trailing shapes alike — these compiled to
 a silent wrong value before, losing every effect), and the
-remaining triple-nest shapes the sweeps reach. A take sitting
-directly in a `TIMES` body still lowers (its loop drops the split
-record and threads the joined values).
+remaining triple-nest shapes the sweeps reach — a take in a `TEST
+AFTER` loop whose split must leave two loop exits, including `TEST
+BEFORE` and `VARYING` outers. A take sitting directly in a `TIMES`
+body inside one other loop lowers (its loop drops the split record
+and threads the joined values); three deep it lowers except under
+two enclosing `TEST AFTER` loops whose bodies are each a single
+nested loop (`TEST AFTER` over `TEST AFTER` over `TIMES`, and the
+`TEST AFTER` over counted-`TEST AFTER` over `TIMES` twin), which
+refuses located on every route — the base compiler computes a wrong
+value there, losing every effect.
 
 Boundaries carried over from the base compiler: a checked statement
 that reads or writes a scalar currently holding a `USAGE DATA` value

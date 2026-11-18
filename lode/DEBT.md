@@ -1881,9 +1881,28 @@ refuse located `[CBL-86] ... under a single-nested-loop exit with
 an empty uncaptured rest ...` (the nested exit's take-split tuple
 is computed and dropped, so no consumer exists for it). No silent
 wrong value remains in the `tri`/`tri2`/`dn`/`dn2` matrices on any
-route. A take sitting directly in a `TIMES` body keeps lowering at
-any depth (e.g. `TA` over `TIMES(1)` over `TA` take-only gives the
-COBOL value). The r10 THRU item stays open.
+route. A take sitting directly in a `TIMES` body inside one other
+loop keeps lowering (the `TIMES` exit drops its own top-level
+take-split records and threads the joined values outward); three
+deep it lowers except under two enclosing `TEST AFTER` loops whose
+bodies are each a single nested loop (`TEST AFTER` over `TEST
+AFTER` over `TIMES`, and the `TEST AFTER` over counted-`TEST AFTER`
+over `TIMES` twin), which refuses located `[CBL-86] ... under a
+single-nested-loop exit ...` on every route (verified r12: 9
+programs, 36 cells, e.g. `ta_ta_t1_adds_rn_fit.cabol:22:12`; the
+base compiler computes 3000000000 there, losing every effect) —
+while the same take three deep under a counted-`TEST AFTER` outer
+(`tac_ta_t1_adds_rn_fit`) lowers to the COBOL value 20002000000.
+The r10 THRU item stays open.
+
+Note (review r12 N3, not a lane defect): the base compiler has its
+own effect-loss defects on these nests with no size-error
+involvement — under `TEST AFTER` over `TEST AFTER` nests with a
+single-loop body it loses every effect of the inner body
+(3000000000 on all take variants, fit and ovf alike), and an `IF`
+after a checked statement in an inner `TEST AFTER` loop faults or
+loses effects there too. HEAD gives the COBOL value on the double
+nests and refuses located on the triple nests.
 
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
