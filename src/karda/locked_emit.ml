@@ -592,6 +592,24 @@ let unwrap_of_want = function
     continuation reads the value, and the named path keeps its shape.
     Every site below passes its already-allocated unwrap target, so no
     extra binder is introduced on any path. *)
+
+(** A Data-kind probe with no unwrap. For validate-and-ignore sites
+    (r12): the unwrapped value is never read, so a bare unwrap would
+    leave a dead binder on every compile. The probe rejects exactly
+    the cells the unwrap faulted on (the same [chooseData] tag test
+    the named path keeps), binds nothing dead, and the error message
+    is dropped by codegen like every other structural fault. *)
+let expect_data_tag ~(cell : C.var) ~(want : int) ~(reject : string)
+    (body : C.term) : C.term =
+  let got = H.fresh_var "lk_tag_got" in
+  let ok = H.fresh_var "lk_tag_ok" in
+  H.bind_primop C.PChooseData
+    [ C.TVar cell;
+      C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+      C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+    got
+    (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
+       (C.TIf (C.TVar ok, body, C.TError reject)))
 let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
     ~(unwrapped : C.var) (body : C.term) : C.term =
   (* Lane 57: with field-kinds off every kind probe is omitted; the
@@ -1666,7 +1684,6 @@ let fused_mint_counts_shared () : C.var =
       let policy_d = H.fresh_var "lk_fmc_policy" in
       let inner_d = H.fresh_var "lk_fmc_inner" in
       let inner_pairs = H.fresh_var "lk_fmc_inner_pairs" in
-      let raw_pol = H.fresh_var "lk_fmc_raw_pol" in
       let i_self = H.fresh_var "lk_fmc_i_self" in
       let i_lst = H.fresh_var "lk_fmc_i_lst" in
       let i_acc_c = H.fresh_var "lk_fmc_i_acc_c" in
@@ -1742,7 +1759,14 @@ let fused_mint_counts_shared () : C.var =
              (H.bind_primop C.PFstPair [ C.TVar o_head ] policy_d
                 (H.bind_primop C.PSndPair [ C.TVar o_head ] inner_d
                    (H.bind_primop C.PUnMapData [ C.TVar inner_d ] inner_pairs
-                      (H.bind_primop C.PUnBData [ C.TVar policy_d ] raw_pol
+                      (* r12: the policy bytes are never read (the row
+                         compares the Data cells), so the validate is a
+                         tag probe: a bare unwrap left a dead
+                         lk_fmc_raw_pol binder on every compile. *)
+                      (expect_data_tag ~cell:policy_d ~want:4
+                         ~reject:
+                           "karda locked surface: the minted policy id \
+                            is not bytes"
                          (C.TApp
                             ( inner_fix,
                               [ C.TVar inner_pairs;
@@ -1764,8 +1788,18 @@ let fused_mint_counts_shared () : C.var =
 
 
 (** Fusing (lane 90 r9 ITEM 3, FC04 P2): per-policy (count, sum)
-    lookup/store. Non-literal policies skip the memo and walk per use
-    (always sound: the skeleton takes the policy as an argument). *)
+    lookup/store. The key covers every policy spelling, not just
+    literals: two legs over the same policy expression share one walk
+    (r12: the per-use walk left a dead count/sum binder on every
+    compile, since each leg reads only one of the two results).
+    Keyed by (txinfo, policy) — never colliding with the pure-walk
+    memo — and following the [emit_isolated] discipline: a pair bound
+    inside one continuation copy is invisible to siblings (a sibling
+    hit would reference binders bound only in the first copy). *)
+let fused_policy_key : lexpr -> string = function
+  | LBytes b -> "lit:" ^ Bytes.to_string b
+  | e -> "expr:" ^ Marshal.to_string e []
+
 let lookup_fused_counts (txinfo : C.var) (policy : string) :
     (C.var * C.var) option =
   Hashtbl.find_opt fused_counts (txinfo, policy)
@@ -2055,8 +2089,6 @@ let fused_inputs_match_shared () : C.var =
       let ref_flds = H.fresh_var "lk_fim_ref_flds" in
       let txid_d = H.fresh_var "lk_fim_txid" in
       let index_d = H.fresh_var "lk_fim_index" in
-      let raw_tx = H.fresh_var "lk_fim_raw_tx" in
-      let raw_ix = H.fresh_var "lk_fim_raw_ix" in
       let m1 = H.fresh_var "lk_fim_m1" in
       let k_m1 = H.fresh_cont "lk_fim_k_m1" in
       let m2 = H.fresh_var "lk_fim_m2" in
@@ -2099,9 +2131,18 @@ let fused_inputs_match_shared () : C.var =
                 (H.unpack_constr_fields in_ref ref_flds
                    (H.access_field_at ref_flds 0 txid_d
                       (H.access_field_at ref_flds 1 index_d
-                         (H.bind_primop C.PUnBData [ C.TVar txid_d ] raw_tx
-                            (H.bind_primop C.PUnIData [ C.TVar index_d ]
-                               raw_ix
+                         (* r12: the txid/index values are never read, so
+                            the validates are tag probes: bare unwraps
+                            left a dead lk_fim_raw_* binder on every
+                            compile. Same accept set as the unwraps. *)
+                         (expect_data_tag ~cell:txid_d ~want:4
+                            ~reject:
+                              "karda locked surface: the input reference \
+                               txid is not bytes"
+                            (expect_data_tag ~cell:index_d ~want:3
+                               ~reject:
+                                 "karda locked surface: the input \
+                                  reference index is not an integer"
                                (H.bind_primop C.PTailList [ C.TVar o_lst ]
                                   o_tail
                                   (C.TLetCont (k_m1, [ m1 ],
@@ -2507,11 +2548,12 @@ let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
       ( C.TVar shared,
         [ C.TVar lst; C.TValue (C.VInt 0); ret_lambda k_out ] ))
 
-(** Unwrap a cell that has no opening yet. [guard] inserts [chooseData]
-    and rejects through the error term. A raw field read leaves the
-    builtin fault, which is that path's previous behaviour. The tag and
-    the field list are kept either way. *)
-let open_cell ~(cell : C.var) ?(reject : string = "") ~(guard : bool)
+(** Unwrap a cell that has no opening yet. The [chooseData] guard
+    rejects through the error term; the tag and the field list are
+    kept either way. (r12: the old unguarded arm is gone — first-touch
+    field reads extract minimally in [project_field] instead of
+    binding a tag nobody compares.) *)
+let open_cell ~(cell : C.var) ~(reject : string)
     (k : opening -> C.term) : C.term =
   match lookup_opening cell with
   | Some o -> k o
@@ -2529,20 +2571,18 @@ let open_cell ~(cell : C.var) ?(reject : string = "") ~(guard : bool)
             o_shaped = false };
         k (Option.get (lookup_opening cell))
       in
-      (* B1: the bare unwrap is built only on the unguarded arm — hoisting
-         it would allocate three primop continuations (and shift fresh
-         numbering) on the guarded arm that discards it. *)
-      if guard then
-        expect_data_kind ~cell ~want:0 ~reject ~unwrapped:pair
-          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-             (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
-      else
-        H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
-          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-             (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
+      expect_data_kind ~cell ~want:0 ~reject ~unwrapped:pair
+        (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+           (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
 
 (** One field of an opened cell. The first read heads it and keeps the
-    variable; a later read of the same index reuses that variable. *)
+    variable; a later read of the same index reuses that variable.
+    r12: a first touch of a never-opened cell (usually an intermediate
+    projection, not ledger shape) extracts the field list minimally
+    and stores nothing: binding the full opening here would leave a
+    dead lk_open_tag on every compile (the tag is never compared), and
+    a later tag check or second read re-opens / re-extracts through
+    its own binding — same values, same faults. *)
 let project_field ~(cell : C.var) ~(idx : int) (k : C.var -> C.term) : C.term =
   let use (o : opening) =
     match List.assoc_opt idx o.o_slots with
@@ -2554,7 +2594,15 @@ let project_field ~(cell : C.var) ~(idx : int) (k : C.var -> C.term) : C.term =
              { o with o_slots = merge_slots o.o_slots [ (idx, var) ] };
            k var)
   in
-  open_cell ~cell ~guard:false use
+  match lookup_opening cell with
+  | Some o -> use o
+  | None ->
+      let pair = H.fresh_var "lk_proj_pair" in
+      let flds = H.fresh_var "lk_proj_flds" in
+      let var = H.fresh_var "lk_proj" in
+      H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
+        (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+           (H.access_field_at flds idx var (k var)))
 
 let bind_shared_txfields ~(txinfo : C.var) ~(counts : (int * int) list)
     (k : unit -> C.term) : C.term =
@@ -2736,17 +2784,14 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                           fit
                           (C.TIf (C.TVar fit, after, C.TError reject))))
               | Shape_int when not cledger ->
-                  (* Non-ledger integer: the unwrap is the check and its
-                     value is unused. The branch is static per compile:
-                     keep the probe, or emit the bare forced unwrap —
-                     exactly one faulting operation either way, and no
-                     unwrap on the named path. *)
-                  if keep_kind () then
-                    expect_tag_keep ~cell:head ~want:(kind_tag sk) ~reject
-                      after
-                  else
-                    let unwrapped = H.fresh_var "lk_shape_int" in
-                    H.bind_primop C.PUnIData [ C.TVar head ] unwrapped after
+                  (* Non-ledger integer: the value is never read here, so
+                     a bare unwrap would leave a dead lk_shape_int binder
+                     on every compile (r12). The tag probe rejects
+                     exactly the non-integers the unwrap faulted on
+                     (chooseData tag 3), binds nothing dead, and matches
+                     the named (-O1) path on every level. *)
+                  expect_tag_keep ~cell:head ~want:(kind_tag sk) ~reject
+                    after
               | _ ->
                   (* Forced shapes (plain bytes, ledger integers): the
                      probe stays and no unwrap follows. *)
@@ -2755,6 +2800,17 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
         let step =
           match List.assoc_opt index slots with
           | Some head -> continue head slots
+          | None when kind = None ->
+              (* r12: an unchecked field with no cached head is never
+                 read by this walk: tail through without binding a head
+                 nobody uses (was a dead lk_shape_head on every
+                 compile). The arity fault stays: the null test above
+                 fires on short lists where it runs, and the tail faults
+                 where it does not. A later reader re-extracts through
+                 its own projection. *)
+              let tail = H.fresh_var "lk_shape_tail" in
+              H.bind_primop C.PTailList [ C.TVar current ] tail
+                (walk ~tag_var ~fields tail rest (index + 1) slots)
           | None ->
               let head = H.fresh_var "lk_shape_head" in
               H.bind_primop C.PHeadList [ C.TVar current ] head
@@ -3040,7 +3096,7 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LConstrTag subject ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
-          open_cell ~cell:d ~guard:true
+          open_cell ~cell:d
             ~reject:"karda locked surface: constrTag expects a constructor"
             (fun o -> k o.o_tag))
   | LDataKind subject ->
@@ -3061,7 +3117,7 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LConstrFields subject ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
-          open_cell ~cell:d ~guard:true
+          open_cell ~cell:d
             ~reject:"karda locked surface: constrFields expects a constructor"
             (fun o -> k o.o_fields))
   | LCount subject ->
@@ -3472,37 +3528,44 @@ and emit_reduce ~(path : string) ~(env : lenv)
   (* Fusing (lane 90 r9 ITEM 3, FC04 P2): [+/] over a single
      mint-policy [=] leg counts matching rows; [+/] over a
      mint-quantity [where] masked by a mint-policy [=] leg sums the
-     matching quantities. One fused walk binds both; a repeated literal
-     policy reuses the bound pair, anything else walks per use (always
-     sound: the skeleton takes the policy as an argument). Anything
-     unfused materializes. *)
+     matching quantities. One fused walk binds both; a repeated policy
+     (same expression) reuses the bound pair (always sound: the
+     skeleton takes the policy as an argument, and the memo follows
+     the emit_isolated discipline). Anything unfused materializes. *)
   let fused_walk_once pols k =
     emit_as_data ~path ~env ~txinfo ~own_policy pols ~k:(fun pols_d ->
         fused_mint_counts_apply ~txinfo ~pols:(C.TVar pols_d) ~k)
   in
+  (* r12 keep-alive: the shared ret threads both accumulators, but a
+     single-need leg reads only one side. Thread the unread side
+     through an integer identity (c + (s - s) = c; unbounded integers,
+     no faults) so the ret lambda binds only live variables. Zero
+     semantic effect; without it the ret leaves a dead binder on every
+     single-need compile (the pair is still stored for later legs). *)
+  let keep_used (keep : C.var) (drop : C.var) (k : C.var -> C.term) :
+      C.term =
+    let z = H.fresh_var "lk_fmc_keep" in
+    let v = H.fresh_var "lk_fmc_kept" in
+    H.bind_primop C.PSub [ C.TVar drop; C.TVar drop ] z
+      (H.bind_primop C.PAdd [ C.TVar keep; C.TVar z ] v (k v))
+  in
   let fused_count pols k =
-    match pols with
-    | LBytes b -> (
-        let key = Bytes.to_string b in
-        match lookup_fused_counts txinfo key with
-        | Some (c, _) -> k c
-        | None ->
-            fused_walk_once pols (fun c s ->
-                store_fused_counts txinfo key (c, s);
-                k c))
-    | _ -> fused_walk_once pols (fun c _ -> k c)
+    let key = fused_policy_key pols in
+    match lookup_fused_counts txinfo key with
+    | Some (c, _) -> k c
+    | None ->
+        fused_walk_once pols (fun c s ->
+            store_fused_counts txinfo key (c, s);
+            keep_used c s k)
   in
   let fused_sum pols k =
-    match pols with
-    | LBytes b -> (
-        let key = Bytes.to_string b in
-        match lookup_fused_counts txinfo key with
-        | Some (_, s) -> k s
-        | None ->
-            fused_walk_once pols (fun c s ->
-                store_fused_counts txinfo key (c, s);
-                k s))
-    | _ -> fused_walk_once pols (fun _ s -> k s)
+    let key = fused_policy_key pols in
+    match lookup_fused_counts txinfo key with
+    | Some (_, s) -> k s
+    | None ->
+        fused_walk_once pols (fun c s ->
+            store_fused_counts txinfo key (c, s);
+            keep_used s c k)
   in
   match operand with
   | LInVec (LBytesList ([ needle ], _), list_side, elem) when sum ->
@@ -3977,12 +4040,7 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                at the mismatch point, so evaluation counts and order
                are untouched. *)
             let next = dispatch more in
-            let thunk = H.fresh_var "lk_dispatch_thunk" in
-            let u = H.fresh_var "lk_dispatch_u" in
-            let apply_thunk =
-              C.TApp (C.TVar thunk, [ C.TValue C.VUnit ])
-            in
-            C.TLet (thunk, lam_nest [ u ] next,
+            let emit_tests apply_thunk =
               emit_isolated (fun () ->
                   emit_expr ~path ~env ~txinfo ~own_policy (test_tag tag)
                     ~k:(fun t ->
@@ -3996,7 +4054,31 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                                 with_fields fields env (fun env2 ->
                                     arm_term env2),
                                 apply_thunk),
-                             apply_thunk)))))
+                             apply_thunk))))
+            in
+            (match more with
+            | [] ->
+                (* r12: the last arm's remainder is a bare reject: splice
+                   it directly at both mismatch paths. A thunk here would
+                   bind a parameter nothing reads (the reject is not a
+                   value the body could use), and splicing two error
+                   nodes is smaller than the lambda plus applications. *)
+                emit_tests next
+            | _ :: _ ->
+                let thunk = H.fresh_var "lk_dispatch_thunk" in
+                (* r12: the thunk's parameter is the bridge cell itself,
+                   not a dummy: the remainder reads the bridge in every
+                   arm test, so the binder is used (a dummy was a dead
+                   lk_dispatch_u per arm on every compile). Shadowing is
+                   exact: each mismatch site applies the thunk to the same
+                   cell value the remainder would have read, and codegen
+                   freshens the nested binders hygienically. *)
+                let bridge_var = env_var env bridge in
+                let apply_thunk =
+                  C.TApp (C.TVar thunk, [ C.TVar bridge_var ])
+                in
+                C.TLet (thunk, lam_nest [ bridge_var ] next,
+                  emit_tests apply_thunk))
       in
       dispatch con_arms
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
@@ -4037,30 +4119,32 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                   | Some idx when is_r2 && ledger_on () ->
                       project_field ~cell:d ~idx (fun si ->
                           (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA):
-                             only bodies that read an own-policy mint view
-                             need the opening: register this unwrap as the
-                             cell's opening so [derive_own_policy] reuses
-                             its tag and fields instead of unwrapping the
-                             same cell again. Bodies without a mint view
-                             keep the BASE expect_data_kind term, so their
-                             output is byte-identical to MAIN at every
-                             level. The fault set is unchanged on both
-                             arms: one checked unwrap with the same reject,
+                             register this unwrap as the cell's opening so
+                             [derive_own_policy] — and any later open of
+                             the same cell — reuses its tag and fields
+                             instead of unwrapping the same cell again.
+                             (r12: the non-mint arm used to keep a bare
+                             expect_data_kind term for byte-identity with
+                             MAIN; that term bound a dead lk_si_constr and
+                             the continuation re-unwrapped anyway. Both
+                             arms now register.) The fault set is unchanged
+                             on both arms: one checked unwrap with the same
+                             reject,
                              named at -O0/-O1 and a guarded builtin fault
                              at default/O3. *)
-                          if body_mentions_mint rest final then
-                            open_cell ~cell:si ~guard:true
-                              ~reject:
-                                "karda locked surface: the ScriptInfo is not \
-                                 a constructor"
-                              (fun _ -> continue (Some si))
-                          else
-                            let unwrapped = H.fresh_var "lk_si_constr" in
-                            expect_data_kind ~cell:si ~want:0
-                              ~reject:
-                                "karda locked surface: the ScriptInfo is not \
-                                 a constructor"
-                              ~unwrapped (continue (Some si)))
+                          (* r12: both arms register the opening. The old
+                             non-mint arm bound a bare expect_data_kind
+                             unwrap whose result the continuation never
+                             read (a dead lk_si_constr on every compile),
+                             and the continuation then opened the same
+                             cell again. Registering the opening lets that
+                             later open reuse the tag and fields: one
+                             faulting unwrap, no dead binder. *)
+                          open_cell ~cell:si
+                            ~reject:
+                              "karda locked surface: the ScriptInfo is not \
+                               a constructor"
+                            (fun _ -> continue (Some si)))
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
                           continue (Some si))
@@ -4086,6 +4170,20 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
                          (elidable_names ~drop_req:drop_requirement
                             (CBind (name, alias, vty))
                             rest final) ->
+                 true
+             | v
+               when pure_literal v
+                    && List.mem name
+                         (elidable_names ~drop_req:drop_requirement
+                            (CBind (name, v, vty))
+                            rest final) ->
+                 (* r12: a dead pure literal (scalar, or a list of
+                    literal-or-name elements) never lowers, in every
+                    check mode: lowering it is fault-free, and the
+                    checker resolved every use through to the literal,
+                    so the materialization binds nothing read. The
+                    elision set is closed under reference, so an
+                    orphaned literal element skips with it. *)
                  true
              | _ -> false)
       then
