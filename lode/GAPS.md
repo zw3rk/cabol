@@ -1,3 +1,33 @@
+## 2026-11-18 PasCard lane 88 r12 — Fable r11 blockers B1/B2/B3 fixed; fee rows re-measured (all still PASS)
+
+Lane 88 r12 closes the three r11 blockers. B1: the locked TxInfo
+envelope stage is now kept for the sha256 legs (`expr_reads_staged_tx`
+true arm, `src/pascard/ep_check.ml`): the sha walks never touch TxInfo,
+so skipping the stage dropped the default ledger-context envelope check
+the older route enforces (older route rejects tag/arity/kind mutants
+with a located check; the unstaged twin accepted them). Every other
+non-staged leg was audited old-route-vs-twin on tag/arity/kind mutants:
+the value/mint/outputs/validity/own/withdrawal/threshold/output-datum
+walks reject a mistagged TxInfo exactly like the older route, and the
+governance and reward-credential legs never touch TxInfo on either route
+— only the sha legs needed the stage. B2: the eight purpose-free value
+twins (4-8, 11-before/at-or-before, 12, 15b-flat) now carry the
+`Spending` cast the older flat value route defaults to, reaching parity
+on wrong-purpose (tags 0-5) and malformed-ScriptInfo (arity +-1,
+non-Constr) rows at default and -O1; the no-cast R2 twins (sha,
+StartsAtOrAfter tag, SignedBy rekey, mint tag-legs) keep documentary
+rows pinning the any-purpose acceptance pending D-1. No compiler change
+for B2. Every twin battery now carries TxInfo tag/arity/non-Constr rows
+at default and -O1 (TxInfo stage or own-walk checks agree with the older
+route; ledger-off agrees except where the degraded unwrap faults a
+non-Constr shape). Fee re-measure (ADDENDUM 7 driver over rebuilt
+off-artifacts, cpu/mem cross-checked to the digit against the suite
+prints): the 12 affected -O1 off cells move up (cast + stage bytes) and
+all stay PASS; `fee_r11.tsv` corrected in place; STOP table byte-identical.
+102-pair battery: pairs-3/4/5/7 ALL-AGREE, pairs-6 the same 34 documented
+dropped-leg flips as r11, refusals 10/10. 286-source sweep: zero unexpected
+DIFFs (locked-syntax lane evolution only). B3 + NB-3/NB-4/NB-6 docs done.
+
 ## 2026-11-18 PasCard lane 88 r11 — ADDENDUM 7 fee classification: 6 tolerance + 8 fail pairs at -O1 (open, FAM-1 final optimisation run)
 
 **OPEN (recorded lane 88 r11, branch `family/pascard-fam1-20261113`).**
