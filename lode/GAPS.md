@@ -1,3 +1,49 @@
+## 2026-11-18 PasCard lane 88 r11 — ADDENDUM 7 fee classification: 6 tolerance + 8 fail pairs at -O1 (open, FAM-1 final optimisation run)
+
+**OPEN (recorded lane 88 r11, branch `family/pascard-fam1-20261113`).**
+The per-twin ADDENDUM 7 fee probe (temporary in-process driver reusing the
+twin batteries' exact compile calls, sources, contexts, and check policies;
+every (cpu,mem) reproduces the suites' prints to the digit; fees scored with
+`scripts/cost` on pluc-evaluated accept contexts) classifies every forward
+twin at default and -O1 against `twin_off_fee <= (old_fee + allowance) * 1.02`
+(old = lane-built older-route artifact, byte-identical to main's per the r10
+session-8 sweep and the r11 twin13-cert/voter/proposal -O1 exact matches).
+All verdict batteries agree old/twin-off/twin-on at both levels (malformed
+contexts included); all in-suite cpu/mem caps hold strictly. The fee
+dimension leaves one systematic residue class at -O1: the datum-stage decode
+walk (Spending cast + record projection + Tag/interval gates) unrolls
+~+28-32 witness bytes, and the larger corpus programs unroll more. No
+decided-check allowance covers it (both routes decode the same datum), so the
+cap outcome stands as measured. Full table:
+`T/l88-pascard/r11/fee_r11.tsv` (twins) + `T/l88-pascard/r11/stop_r11.tsv`
+(rewrite pairs).
+
+- **TOLERANCE (passes only by the 2% tolerance; tracked here, closable by
+  the final optimisation run):** twin15b-dyn-mul -O1 (+1.56%: fee 65320.78
+  vs 64317.27, +28 bytes); twin15b-dyn-div -O1 (+1.54%: 66103.86 vs
+  65100.34, +28 bytes); twin15b-dyn-mod -O1 (+1.54%, same figures);
+  twin15b-leg-pays -O1 (+1.45%: 70424.81 vs 69421.30, +28 bytes);
+  twin15b-leg-paid -O1 (+1.36%: 74586.38 vs 73582.87, +28 bytes);
+  twin15b-leg-spends -O1 (+1.40%: 75694.92 vs 74647.40, +29 bytes).
+- **FAIL (beyond tolerance; dedicated shrink work in the FAM-1 final
+  optimisation run; retirement stays disarmed):** twin1 -O1 (+13.64%:
+  45764.04 vs 40271.93, +160 bytes OutputDatum walk unroll);
+  twin9-datum -O1 (+2.61%: 47351.68 vs 46146.64, +32 bytes);
+  twin14-upper-strict -O1 (+2.66%: 38673.32 vs 37669.80, +28 bytes);
+  twin14-upper-nonstrict -O1 (+2.66%, same figures);
+  twin15b-leg-exact -O1 (+2.66%: 40448.48 vs 39400.96, +29 bytes);
+  twin15b-leg-mints -O1 (+2.57%: 41799.51 vs 40751.99, +29 bytes);
+  CU-117 -O1 (+29.12%: 108678.73 vs 84172.04, +531 bytes);
+  vault -O1 (+29.56%: 106894.97 vs 82507.11, +528 bytes).
+- **RewardCredIsPubKey variant gap (no locked spelling; not a fee row):**
+  the locked surface has `RewardCredIs` (payload equality, twin battery
+  `test_cred_agrees` green default + -O1) but no PubKey-variant leg, so the
+  older `RewardCredIsPubKey()` nullary check has no same-semantics locked
+  twin; the locked const twin accepts script credentials with equal bytes
+  where the older PubKey leg rejects. Forward path: locked `RewardCredIs`
+  with a pubkey const. Review to adjudicate: add a variant leg vs accept
+  the documented gap.
+
 ## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
 
 - **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic

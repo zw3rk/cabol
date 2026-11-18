@@ -3723,3 +3723,20 @@ granularity from `named-language` (name_count 228) to
 `test_tooling_cli` granularity pin records the downgrade, not an
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
+
+## PasCard lane 88 r11 (2026-11-18, branch family/pascard-fam1-20261113)
+
+### DEBT-L88-FINAL-OPT: FAM-1 final optimisation run (open)
+
+**OPEN (recorded lane 88 r11).** The ADDENDUM 7 fee classification leaves
+6 tolerance pairs and 8 fail pairs, all at -O1, all in one systematic
+residue class: the datum-stage decode walk unrolls ~+28-32 witness bytes
+(+160 for the twin-1 OutputDatum walk; +531/+528 for the CU-117/vault
+corpus programs). Verdicts and cpu/mem caps are unaffected (all agree/hold
+strictly). Closes when the final optimisation run shrinks each item below
+the cap (or the review accepts the residue): twin15b-dyn-{mul,div,mod}-O1,
+twin15b-leg-{pays,paid,spends}-O1 (tolerance); twin1-O1, twin9-datum-O1,
+twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
+CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
+`T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
+lane 88 r11 section). Retirement stays disarmed until this closes.
