@@ -185,7 +185,8 @@ while [ "$#" -gt 0 ]; do
 done
 case "$source" in
   *invalid*)
-    printf '%s\n' '{"schema":"cabol.family.diagnostic/v1","code":"KARD-E2001","span":{"line_start":17,"column_start":1,"line_end":17,"column_end":1}}' >&2
+    line=$(wc -l <"$source")
+    printf '%s\n' "{\"schema\":\"cabol.family.diagnostic/v1\",\"code\":\"KARD-E2800\",\"span\":{\"line_start\":$line,\"column_start\":1,\"line_end\":$line,\"column_end\":1}}" >&2
     exit 2
     ;;
   *)
