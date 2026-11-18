@@ -1,3 +1,47 @@
+## 2026-11-18 CardaLog FAM-1 r12: review-r4 notes N1-N3 (lane 91, r12)
+
+- **N1 (dead `:- param` now type-gated; commits 5583e8131).** The r10
+  R3-B2 row above overstated the gate ("validates every sidecar
+  value"): a declared parameter no clause calls compiled any sidecar
+  value into an inert, byte-identical artifact. The expectations are
+  now declaration-driven (`Locked_typed.program.param_types`: the
+  resolved position-1 `:- argument` type of EVERY declared `:- param`,
+  called or not) instead of the call-site walk — the
+  PasCard/AdaBasic/Karda posture (every `checked_param`/binding/declared
+  name). Pinned in `test/cardalog/test_locked_params.ml` (`dead param
+  misfits refused`: wrong-length key + non-integer sidecars refuse with
+  located BE-PARAM-TYPE at default and -O1; fitting values compile at
+  both).
+- **N2 (depth metric exact for var/builtin/error leaves; commits
+  54f822009, 3a7185126).** `term_nesting_depth` counted those leaves 1
+  while the pinned pluc counts 0 (conservative by one per leaf); now 0,
+  exactly as pluc counts, while constants keep the full type-tree count.
+  Re-calibrated against pluc on the review's 36 depth probes
+  (var/builtin/error, unit/integer/bytestring/Data, list/pair nestings):
+  metric <= 1024 iff pluc loads, 36/36 (`r12/calib_depth.py`). New leaf
+  cell `guard counts var builtin error leaves as zero` next to the
+  `test_guard_type_nesting_*` cells (the constant-leaf arithmetic cell
+  is unchanged). Shared file `src/uplc/optimize.ml` changed: pre-vs-post
+  five-language sweep over all 3122 tracked-source rows at default and
+  -O1 (post-N2 binaries vs the review's kept pre-N2 rows + artifacts,
+  `r12/sweep12b.py`): 2472 ok rows byte-identical (CABOL 1322, PasCard
+  342, Karda 300, AdaBasic 274, CardaLog 234 — zero movement outside
+  CardaLog), 648 refused rows code-identical, 2 diffs both CU-229 CABOL
+  rows where the review recorded a 600 s harness timeout and the longer
+  run completes as the same BE-UPLC-DEPTH refusal. CU-229 still refuses
+  with no artifact at both levels; only the message depth moves 1331 ->
+  1330 (default) and 1164 -> 1163 (-O1), the corrected leaf (`r12/cu229`
+  logs). No other language changes bytes, status, or code.
+- **N3 (shipped FC05 fee rise is the FAM-2 key-width allowance).** The
+  r11 row's +50 flat bytes (582 -> 632 default, 1187 -> 1237 -O1: the
+  3-byte atom `ben` -> the 28-byte frozen key at two constant sites)
+  cost exactly 50 x 44 = 2200 lovelace. Re-measured lane-side (main text
+  on the MAIN-ref compiler vs shipped text on HEAD, accepting ok_45 and
+  split_20_20 vectors, `r12/fee12.py`): default ok_45 30494.40 ->
+  32694.43 (+2200.03, +7.21%), split_20_20 +2200.05 (+6.80%); -O1 ok_45
+  +2200.03 (+3.49%), split +2200.05 (+3.30%); memory +0, cpu +450/+675.
+  The rise is the decided FAM-2 key-width allowance, not codegen drift.
+
 ## 2026-11-18 CardaLog FAM-1 r11: R3-B1 decision (C) + cost-unit pin (lane 91, r11)
 
 - **R3-B1 decision (C) (shipped FC05 claim; r11).** The controller
