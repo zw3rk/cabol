@@ -5423,6 +5423,36 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
        "error: [CBL-86] cannot lower a SIZE ERROR take nested inside \
         two loops under a single-nested-loop exit (three-deep \
         propagation of overflow/fit states is not yet implemented)");
+  (* Lane 86 r12 (review r11 B2): the same custom splice also drops a
+     SELECTED take split: when the nested exit selected the split
+     (every record carries a flag) but this exit has an empty rest
+     and no capturing outer loop, the nested exit's take-split tuple
+     is computed and dropped (bound to the exit-capture variable,
+     then discarded for [VUnit]), so the post-loop rest would read
+     stale accumulators — a silent wrong value (every effect lost)
+     on every route, where BASE agrees. No consumer exists for the
+     tuple (no rest to select, no capturer to unpack it), so refuse
+     located instead of lowering the wrong value. Shapes with a rest
+     (consumed by selection) or a capturer (unpacked downstream) are
+     untouched, as are double nests (take below depth 3). *)
+  (if
+     test_after && cps_rest = None && own_exits = [] && own_cycles = []
+     && custom_shape = Some CustomLoop
+     && rest_stmts = []
+     && lane86_enclosing_esc = None
+     && take_below_here >= 3
+     && all_records <> []
+     && List.for_all
+          (fun r ->
+            r.arm_flag <> ""
+            && not (List.exists (fun s -> s == r.arm_stmt) body))
+          all_records
+   then
+     Error.raise_located !Utils.current_stmt_loc
+       "error: [CBL-86] cannot lower a SIZE ERROR take nested inside \
+        two loops under a single-nested-loop exit with an empty \
+        uncaptured rest (three-deep propagation of overflow/fit \
+        states is not yet implemented)");
   let recs =
     match custom_shape with
     | Some CustomLoop -> all_records
