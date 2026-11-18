@@ -961,8 +961,9 @@ let check_asset_bound scope name a symbol token =
    refused (E008, like the stake/governing key slots). The token-name
    slot keeps the asset-bytes rule ([check_asset_operand]). There is
    no empty-policy spelling on this surface: Ada is read through the
-   lovelace legs (OutputPaysLovelaceAtLeast/ValuePaidToAtLeast), and
-   the empty token name ("") keeps working in the token slot. *)
+   lovelace legs (OutputPaysLovelaceAtLeast/ValuePaidToAtLeast, which
+   take no symbol slot); the token slot likewise has no empty-string
+   spelling (decode_hex rejects ""). *)
 let check_policy_id_operand scope name a =
   match check_value_operand scope a with
   | Error _ as e -> e

@@ -74,8 +74,9 @@ records admit `PaymentKeyHash` and `PosixTime` fields. There is **no**
 Boolean connectives compose legs (`and`/`or`/`not`/`if`-`then`-`else`):
 a false leg runs the other branch, while malformed shapes, overflow and
 duplicate mint/authority entries stay located rejects. A locked program
-without a cast is R2 (any purpose); the flat older-route form defaults
-to spending.
+without a cast is R2 (no purpose check; only `ValuePaidToAtLeast`,
+`Sha256`, `Sha256Of` and comparisons keep it); every other leg needs
+its purpose cast, and the flat older-route form defaults to spending.
 
 Decoding-strictness posture (Fable review r11 NB-3, pinned by the twin
 batteries): walks read only the fields they need, so unread fields
@@ -83,10 +84,12 @@ accept on both routes — `TxCert` with 1 or 3 fields where 2 are
 expected accepts on the governance twins, and a `Credential` with an
 extra field accepts on `OwnHashIs` on both routes (a two-field
 `Credential` payload rejects on the `RewardCredIs` leg on both routes).
-The value-leg twins re-spelled with the `Spending` cast (lane 88 r12)
+The value/Ends twins re-spelled with the `Spending` cast (lane 88 r12)
 reject wrong-purpose `ScriptInfo` exactly like the older
-Spending-default programs; the no-cast R2 twins keep the documented
-any-purpose acceptance pending the D-1 decision.
+Spending-default programs; lane 88 r13 (user decision 2026-11-18)
+extends the cast rule to every value leg, `EndsBefore`/`EndsAtOrBefore`
+and, by audit, `SignedBy`/`StartsAtOrAfter`/`StartsAfter`, and makes the
+policy-id slot a key slot (quoted strings refuse `PASC-P5-E005`).
 
 ## Product examples
 

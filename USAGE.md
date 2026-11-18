@@ -449,17 +449,28 @@ redeemer field, the whole redeemer); a quoted string is refused with
 located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
 Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
 value level (fail-closed), never a forgery vector. A program that uses
-a purpose-specific leg (`MintsExactlyOne`, `AuthoritySpent`,
-`RewardCredIs`, and any other purpose-bound leg) without the matching
-cast is a located compile error (`PASC-EP-E008`) naming the needed cast
-(ADDENDUM 6(3), user decision 2026-11-17); the runtime
-leg-false-under-wrong-purpose path is removed. Explicit-key mint legs
-(`MintsAssetAtLeast`, `MintsAssetExactly`) stay purpose-free: their
-walks read explicit mint entries on any `ScriptInfo`.
+a purpose-gated leg without the matching cast is a located compile
+error (`PASC-EP-E008`) naming the needed cast: the ADDENDUM 6(3) legs
+(`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`, and any other
+purpose-bound leg; user decision 2026-11-17) plus the ADDENDUM 8 value
+legs (`MintsAssetAtLeast`, `MintsAssetExactly`, `SpendsAssetAtLeast`,
+`OutputPaysAssetAtLeast` and every other `OutputPays*` leg,
+`AssetPaidToAtLeast`, `EndsBefore`, `EndsAtOrBefore`) and, by the r13
+audit, `SignedBy`, `StartsAtOrAfter` and `StartsAfter` (user decision
+2026-11-18); the runtime leg-false-under-wrong-purpose path is removed.
+`ValuePaidToAtLeast`, `Sha256` and `Sha256Of` stay purpose-free: their
+walks keep the S-02 `Spending` guard and reject foreign purposes
+exactly like the older route. The policy-id slot is a key slot: only a
+validated 56-hex `PaymentKeyHash('...')` constructor or a declared
+constant; a quoted string is the located `PASC-P5-E005` (the token-name
+slot keeps the asset-bytes rule; Ada is read through the lovelace legs,
+which take no symbol slot).
 `RewardCredIs` compares credential payload bytes only (the
 `PubKey`/`Script` variant is ignored). A locked program without a
-cast is R2 (any purpose); the flat older-route form defaults to
-spending. In-file type names share one namespace across records,
+cast is R2 (no purpose check; only `ValuePaidToAtLeast`, `Sha256`,
+`Sha256Of` and comparisons keep it, each with its own S-02 `Spending`
+guard); every other leg needs its purpose cast. The flat older-route
+form defaults to spending. In-file type names share one namespace across records,
 variants, subranges and arrays: a second declaration of the same
 name is a located `PASC-EP-E013` refusal (BL-1 item 4 twin of the
 older route's `PASC-E2502`).
