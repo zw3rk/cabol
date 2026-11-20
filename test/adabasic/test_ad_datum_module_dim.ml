@@ -666,6 +666,34 @@ let test_merge_case_folded_spelling_refuses _ =
     && contains ~needle:"one case-folded name carries one declaration"
          error.message)
 
+(* Lane 99 r5 N2: plain [Check.check] reports the same E2213 at the same
+   span before the multi-validator E2401 — the merge refusal fires first.
+   The contract-route pin above stays (that entry skips the
+   single-validator rule downstream). *)
+let test_merge_case_folded_plain_check_reports_e2213 _ =
+  match
+    Parser.parse ~filename:"ad_dim.abas"
+      (two_validator_source ~second_dim_type:"VESTINGDATUM")
+  with
+  | Error error ->
+      assert_failure ("plain E2213: parse refused: " ^ error.code)
+  | Ok program -> (
+      match Check.check program with
+      | Ok _contract ->
+          assert_failure "plain E2213: plain check unexpectedly accepted"
+      | Error error ->
+          assert_equal ~msg:"plain E2213: code" ~printer:(fun s -> s)
+            "ABAS-E2213" error.code;
+          assert_equal ~msg:"plain E2213: line" ~printer:string_of_int 11
+            error.span.start.line;
+          assert_equal ~msg:"plain E2213: column" ~printer:string_of_int 21
+            error.span.start.column;
+          assert_bool
+            ("plain E2213: message names the collision law: " ^ error.message)
+            (contains ~needle:"case-insensitively" error.message
+            && contains ~needle:"one case-folded name carries one declaration"
+                 error.message))
+
 (* Lane 99 r4 B2: the decided check == compile law — plain [Check.check]
    (like plain [compile]) refuses every multi-validator contract with the
    CLI's E2401 diagnostic at the first validator's span. The CLI wraps the
@@ -717,6 +745,8 @@ let suite =
          test_merge_same_shape_second_dim_accepted;
          "merge: case-colliding spelling refuses E2213" >::
          test_merge_case_folded_spelling_refuses;
+         "merge: plain check reports E2213 before E2401" >::
+         test_merge_case_folded_plain_check_reports_e2213;
          "multi-validator plain check refuses E2401" >::
          test_multi_validator_plain_check_refuses_e2401;
          "WP2 appended DIM constructors resolve and check" >::
