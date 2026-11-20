@@ -3869,6 +3869,41 @@ is a backend inliner effect; (3) dead `is_sorted_*` code verified
 removed (no references); in-tree cells cover the sort path (N-I S1-S5
 in test_locked_count_distinct); value-correct literal-clause-head
 acceptance is documented in the register (§5.3) and USAGE.
+Lane 94 r12 N-M (review r11): the fallback multi-field blob encoding
+(`blob_of_fields`, locked_fold.ml) is blake2b_256 of the
+length-prefixed per-field concatenation. Stated as a cryptographic
+assumption: distinct field tuples hash distinctly up to the 256-bit
+collision resistance of blake2b_256 — a collision would undercount the
+derived Count/Sum by one per colliding pair. The fast path (sorted
+collect with adjacent dedup under the strict total order) and the
+single-field shapes carry no such assumption.
+
+### DEBT-FAM1-FINAL-OPTIMISATION-RUN: forward-twin fee pairs passing only by the ADDENDUM 7 tolerance (open, shared)
+
+ADDENDUM 7 (2026-11-17): a forward twin passes the cap when, with
+ledger-context off, its fee at default and -O1 is at most 2% above the
+old program's fee (old = main's shipped artifact, ADDENDUM 6(1)) after
+the measured ADDENDUM-5 decided-check allowance. Pairs passing only by
+the tolerance get a GAPS row and are all listed here; a full
+optimisation pass at the end of the campaign removes them.
+
+Lane 94 r12 (review r11 N-K) entries — decided cause: the lane's
+head-tuple dedup on derived Count/Sum (correctness: main walks count
+every derivation / dedup by value instead of by head tuple, e.g.
+CU-032 accepts with zero owner signers). Cause is a decided
+correctness rule, not ledger-context class, so the rise is listed, not
+blocking:
+
+- 60-row derived growth table, count rows: HEAD fee 1.3-2.3x BASE fee
+  on the 43 BASE-in-budget count rows (sums fall); largest
+  count(outval) 64x4 at 2.34x. All 54 BASE-in-budget rows stay inside
+  budget (r10 criterion met, one 60.9% margin miss). Review r11
+  measured, author table reproduced cell-for-cell.
+- CU-032 tracked corpus (2-of-3 multisig): 758 -> 1798 flat bytes at
+  default (+1040 bytes, about +45,800 lovelace at 44/byte), 1741 ->
+  3212 at -O1 (review r11 measured). Single-field head over a 28-byte
+  key still carries the pair_up/merge_pairs/narrow_count sort
+  machinery; the future size pass can reconsider single-field heads.
 
 ## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
 
