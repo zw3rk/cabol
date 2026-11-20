@@ -276,7 +276,9 @@ bound by a positive body literal (user decisions 2026-11-17/18, ADDENDUM
 6(5-6)); otherwise compilation fails with located `CLOG-E3103` naming the
 variable and the clause, with a fix suggestion. Bodyless clauses bind
 nothing, so `same(X, X).` is refused too: write the equality with `=` at
-the call site (e.g. write `A = B` where `same(A, B)` is called); for any
+the call site (e.g. write `A = B` where `same(A, B)` is called — the
+example names the offending clause and its arity, so a 3-ary `eq3/3`
+suggests `eq3(A, B, C)`); for any
 other unbound head variable, bind it with a positive body literal.
 `In`-declared head positions are caller-supplied and exempt. A bodyless
 clause whose head arguments are all ground literals is accepted as a fact.

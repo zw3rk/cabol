@@ -1293,11 +1293,21 @@ let check_head_range declared name arity head_args body =
           0 head_args
       in
       if body = [] && occurrences >= 2 then
+        (* Lane 94 r12 N-N: the example names the clause's own name/arity
+           (e.g. `eq3(A, B, C)` for a 3-ary clause), not a fixed
+           `same(A, B)`. Argument names are A..Z then V1..; the suggestion
+           shape is unchanged for same/2. *)
+        let example_args =
+          List.init arity (fun i ->
+              if i < 26 then String.make 1 (Char.chr (Char.code 'A' + i))
+              else "V" ^ string_of_int (i - 25))
+        in
+        let call_example = name ^ "(" ^ String.concat ", " example_args ^ ")" in
         Error
           (err "CLOG-E3103" span
              (Printf.sprintf
-                "head variable `%s` of clause `%s/%d` is not bound by a positive body literal (CardaLog range restriction, ADDENDUM 6(5-6): a bodyless clause binds nothing; write the equality with `=` at the call site, e.g. write `A = B` where same(A, B) is called)"
-                var name arity))
+                "head variable `%s` of clause `%s/%d` is not bound by a positive body literal (CardaLog range restriction, ADDENDUM 6(5-6): a bodyless clause binds nothing; write the equality with `=` at the call site, e.g. write `A = B` where %s is called)"
+                var name arity call_example))
       else
         Error
           (err "CLOG-E3103" span
