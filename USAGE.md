@@ -358,7 +358,11 @@ name the route; all refusals are located `file:line:col` diagnostics):
   class. A program refused by both `check` and its compile route reports
   the route-shape triple under `--unchecked=ledger-context` too:
   `compile` runs `check` first, so the check triple wins over the
-  route's opt-out refusal. Legacy is retired
+  route's opt-out refusal. Bare `adabasic check` takes no
+  `--unchecked`/`--checked` flag and ignores in-source `PRAGMA
+  SUPPRESS`, so it may pass a program whose compile refuses
+  `[ABAS-CHECK-ROUTE]` under suppression (listed in `lode/DEBT.md`,
+  `DEBT-ABAS-LD-A2-RESIDUAL` row 7). Legacy is retired
 - AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
   (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
   and bare `PROGRAM` sources refuse on every route with the located
