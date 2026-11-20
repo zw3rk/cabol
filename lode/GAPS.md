@@ -1,3 +1,68 @@
+## 2026-11-21 CardaLog FAM-1 r14: depth metric recalibrated to flat-bracket counting (lane 91, r14; controller ruling option A)
+
+- **N2 recalibrated (commits 5fefa39ba, ad102a951).** `term_nesting_depth`
+  (src/uplc/optimize.ml:5911, spine walk :5917; docs :5855-5873 and
+  optimize.mli:235-252) counts a left-nested Apply spine as ONE level:
+  the pinned pluc counts each flat `[...]` application bracket once
+  however wide, and the printer (`uplc_pp collect_args`) spells a
+  spine as one bracket — so the metric measures what pluc parses.
+  Var/builtin/error leaves stay 0, constants keep the full type-tree
+  count, lam/delay/force/case single-chain boundaries unchanged.
+  Calibrated on 127 probes (the review's 36 plus 91 new: an
+  ifThenElse-quad ladder, n-ary ladders of widths 2/3/8/16 nested to
+  the pluc boundary, one 1022-wide bracket; `r14/calib14.py`, exit 0):
+  metric verdict == pluc `--parse-only` verdict on every probe, with
+  zero margin (each ladder's 1024-loads/1025-refuses pair agrees, and
+  so does each ladder's old-metric flip pair). The old binary folding
+  misfires on 21 probes, always by overcount (per-width old program
+  depths: quads 2k+3, w2 k+3, w3 k+4, w8 k+9, w16 k+17). Four new
+  OUnit cells in `test/cardalog/test_pluc_roundtrip.ml` (spine-one,
+  quad boundary k=511, located spine, 400-quad pluc roundtrip).
+- **Sweep main 3bab7f68c vs HEAD: 3122 rows, 168 diffs, zero
+  depth refusals.** 166 are CardaLog (own language): 80 status rows in
+  decided/forward-parity classes (E3102->E3013 x38 called-no-clauses;
+  ok->E3013 x8 RULING-2 unported; narrowing/E3102/E2001->ok x10
+  forward parity; LC2-E-LEGACY->E3102/E3013 x6; E3102->E3103 x4 range
+  restriction; E3103->E3013 x2 (CU-164, both decided refusals);
+  ok->E2013 x2 datum strictness; 10 missing-src rows on lane-added
+  fixtures) and 86 byte rows (42 same-source
+  printer/lowering evolution, 44 lane-added/rewritten sources). The
+  2 non-CardaLog rows are both CABOL -O1 guard rescues on same
+  sources; pascard/abas/karda zero. Ordered rows: CU-017/059/106 -O1
+  (cabol and pascard) and CU-229 default byte-identical to main;
+  CU-229 default metric 987 both sides, loads.
+- **Rescue list, measured truth (supersedes the r10 table's
+  four-rescue premise).** CU-059 (CABOL), CU-017 (PasCard) and CU-106
+  (PasCard) no longer fire the guard at -O1: they parse-load, so the
+  head artifacts are main-identical. CU-006 -O1 still rescues (main
+  metric 1074, pluc parse-refuses -> head metric 588, loads including
+  `echo-flat`). CU-229 -O1 now rescues instead of refusing (main
+  metric 1042, parse-refuses -> head metric 924, parse-loads; the
+  ladder succeeds at parse level, so per Ruling 1's mechanism the
+  compile emits rather than refusing BE-UPLC-DEPTH — the order's
+  "still refuses" premise assumed the ladder would still fail). For
+  every guard-firing row main's artifact is parse-unloadable, as
+  Ruling 1 requires. Whole test/cardalog green (91 suites, 1674
+  tests, 0 failures), test-golden-uplc green (97 passed, 0 failed, 18
+  skipped), test-example-sourcemaps PASS (83 pairs).
+- **Finding (forward question, not implemented): parse-loadable is not
+  flat-encodable in pluc.** pluc flat-encodes with the OLD binary
+  budget (measured on the ladders: old depth 1024 loads, 1025
+  refuses, e.g. w2_1021/w2_1022, w8_1015/w8_1016, w16_1007/w16_1008).
+  Pre-existing on main, independent of this lane: main's own CU-229
+  default (old 1330), pascard CU-017 -O1, cabol CU-059 -O1 and pascard
+  CU-106 -O1 artifacts parse but fail `echo-flat`, while cabol
+  CU-017/CU-106 -O1 and pascard CU-059 -O1 pass both. (Our
+  `Flat_encode` models the codec bit-for-bit but NOT pluc's
+  nesting-depth rejection, per the `exact_flat_bytes` comment in
+  src/backend/compile.ml; the CLI flat payload comes from pluc.)
+  Consequences at HEAD: the CU-229 -O1 rescue (old 1045) and the
+  main-identical CU-229 default (old 1330) parse but do not echo-flat.
+  If "load" should also cover CLI flat-payload production, the guard
+  would need a second (binary) criterion — which would un-ship the
+  byte-identical rows the option-A ruling requires. Left for the
+  controller; the metric change itself is complete per the ruling.
+
 ## 2026-11-18 CardaLog FAM-1 r12: review-r4 notes N1-N3 (lane 91, r12)
 
 - **N1 (dead `:- param` now type-gated; commits 5583e8131).** The r10
