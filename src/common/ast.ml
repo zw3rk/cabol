@@ -853,8 +853,23 @@ type program = {
   function_call_spans : (operand * loc) list;
   read_operand_spans : (operand * loc) list;
   read_qual_chains : (identifier * identifier list) list;
+  occ_identities : (identifier * int * loc) list;
 }
 (** Complete CABOL program
+
+    [occ_identities] carries the parser-assigned occurrence identity of
+    every identifier occurrence the grammar reduced (lane 69 r10,
+    controller design ruling 2026-11-12): one (token object, unique
+    per-parse id, token span) triple per occurrence, in reduction
+    order. Lookup is by physical identity ([==]) of the token string
+    object, which the AST preserves into the lowering — never by
+    spelling or span — so two COPY expansions of one copybook line
+    (same spelling, same span, distinct token objects) never collide.
+    The lowering keys its CBL-84 records by these ids and carries them
+    into CPS tags; a name with no entry (a desugared or synthesized
+    identifier) has no occurrence identity and is a coverage gap
+    (never a refusal). [[]] when the producer recorded none (never for
+    parser output).
 
     [script_parameters] carries the SCRIPT-PARAMETERS SECTION declarations
     (CBL-41, residual-closure R4-P1): the ordered (name, source location)

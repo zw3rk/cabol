@@ -360,7 +360,7 @@ let enrolled_accept_ctx =
 let compile_ok label ~filename source =
   Ctx.compile_ok label ~filename source
 
-let compile_off label ~filename source =
+let compile_off_gen o1 label ~filename source =
   let policy =
     match Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
             "ledger-context" with
@@ -368,8 +368,10 @@ let compile_off label ~filename source =
     | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
   in
   let out =
-    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with ~check_policy:policy
-      ~filename source
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+      ?requested_optimization:
+        (if o1 then Some Cabol_common.Optimization_level.O1 else None)
+      ~check_policy:policy ~filename source
   in
   match out.Cabol_backend.Compile.artifacts with
   | Some artifact
@@ -381,6 +383,10 @@ let compile_off label ~filename source =
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
+
+let compile_off label ~filename source = compile_off_gen false label ~filename source
+
+let compile_off_o1 label ~filename source = compile_off_gen true label ~filename source
 
 (* Fable's six malformed-TxOutRef mutants, as file rows. *)
 let n2_mutants =
@@ -431,43 +437,70 @@ let test_n2_if_arm _ =
   test_n2_arm "core IF arm" ~filename:"n2-if.abas" arm_if_source
     (spending_with_signers [ ab_key ])
 
-let contains_sub hay needle =
-  let n = String.length needle in
-  let rec go i =
-    if i + n > String.length hay then false
-    else if String.sub hay i n = needle then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
+let enrolled_wrong_signer_ctx =
+  match spending_with_signers [ ss_key ] with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; hello_redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let enrolled_wrong_message_ctx =
+  match enrolled_accept_ctx with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr
+        (tag,
+          [ txinfo; U.B (Bytes.of_string "Goodbye, World!"); script_info ])
+  | _ -> assert_failure "expected ScriptContext"
+
+let assert_off_accepts label arts ctx =
+  assert_bool
+    (label ^ ": expected accept, got " ^ outcome_string arts ctx)
+    (Eval.is_unit_success (Eval.evaluate_validator_with_data arts ctx))
+
+let assert_off_named_reject label arts ctx =
+  let outcome = outcome_string arts ctx in
+  assert_bool (label ^ ": expected the named check, got " ^ outcome)
+    (String.equal outcome named_reject)
 
 let test_n2_enrolled_arm _ =
-  (* The core enrolled arm refuses the opt-out outright (same route as the
-     core IF arm, pinned in test_check_policy); only the checked behaviour
-     is pinned here, plus the outright OFF refusal. *)
+  (* Lane 99 r2 item 2 (ADDENDUM 4 UPDATE): the core enrolled arm honours
+     the opt-out — the signer and redeemer-message checks stay, only the
+     spent-reference proof drops. The checked cells stay strict (above);
+     unchecked accepts the well-formed context at default and -O1, rejects
+     the wrong signer and redeemer by name, and accepts the
+     spent-reference mutants the dropped class covered. *)
   test_n2_arm "enrolled arm" ~filename:"n2-enrolled.abas" arm_enrolled_source
     enrolled_accept_ctx;
-  let policy =
-    match
-      Cabol_common.Check_policy.add_unchecked Cabol_common.Check_policy.empty_cli
-        "ledger-context"
-    with
-    | Error msg -> assert_failure msg
-    | Ok cli -> Cabol_common.Check_policy.merge ~cli ~source:[]
+  let arts =
+    compile_off "enrolled arm" ~filename:"n2-enrolled.abas"
+      arm_enrolled_source
   in
-  let out =
-    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
-      ~check_policy:policy ~filename:"n2-enrolled.abas" arm_enrolled_source
+  let arts_o1 =
+    compile_off_o1 "enrolled arm" ~filename:"n2-enrolled.abas"
+      arm_enrolled_source
   in
-  (match out.Cabol_backend.Compile.artifacts with
-  | None -> ()
-  | Some _ -> assert_failure "enrolled arm unchecked compiled");
-  let text =
-    String.concat "\n"
-      (List.map Cabol_backend.Diagnostic.to_string
-         out.Cabol_backend.Compile.diagnostics)
-  in
-  assert_bool "enrolled arm unchecked: no ABAS-CHECK-ROUTE"
-    (contains_sub text "ABAS-CHECK-ROUTE")
+  assert_off_accepts "enrolled arm unchecked accepts well-formed" arts
+    enrolled_accept_ctx;
+  assert_off_accepts "enrolled arm unchecked -O1 accepts well-formed" arts_o1
+    enrolled_accept_ctx;
+  assert_off_named_reject "enrolled arm unchecked rejects wrong signer" arts
+    enrolled_wrong_signer_ctx;
+  assert_off_named_reject "enrolled arm unchecked -O1 rejects wrong signer"
+    arts_o1 enrolled_wrong_signer_ctx;
+  assert_off_named_reject "enrolled arm unchecked rejects wrong message" arts
+    enrolled_wrong_message_ctx;
+  assert_off_named_reject "enrolled arm unchecked -O1 rejects wrong message"
+    arts_o1 enrolled_wrong_message_ctx;
+  List.iter
+    (fun (name, outref) ->
+      assert_off_accepts
+        ("enrolled arm unchecked accepts " ^ name)
+        arts
+        (with_outref outref enrolled_accept_ctx);
+      assert_off_accepts
+        ("enrolled arm unchecked -O1 accepts " ^ name)
+        arts_o1
+        (with_outref outref enrolled_accept_ctx))
+    n2_mutants
 
 let suite =
   "EQ spent output reference"

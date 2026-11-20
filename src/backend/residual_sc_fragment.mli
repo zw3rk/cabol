@@ -141,6 +141,17 @@ val signer_present :
   success:fragment ->
   (fragment, error) result
 
+(** [signer_present_d2] is [signer_present] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_d2 :
+  scope:scope ->
+  context_var:string ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Constant-key membership with a mandatory complete-list bound. The same
     preflight as {!signer_present_bound_with_max} runs before membership. *)
 val signer_present_with_max :
@@ -152,6 +163,20 @@ val signer_present_with_max :
   pkh:bytes ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [signer_present_with_max_d2] is [signer_present_with_max] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_with_max_d2 :
+  max_signatories:int ->
+  overflow_site:site ->
+  overflow_reject:string ->
+  scope:scope ->
+  context_var:string ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -200,6 +225,17 @@ val minting_exactly_one_token :
   success:fragment ->
   (fragment, error) result
 
+(** [minting_exactly_one_token_d2] is [minting_exactly_one_token] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val minting_exactly_one_token_d2 :
+  scope:scope ->
+  context_var:string ->
+  ?max_policies:int ->
+  d2_checks:bool ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** W10-D003 / FC04 authority leg: accept iff the frozen authority reference
     occurs among [TxInfo.inputs] exactly once.
 
@@ -225,6 +261,19 @@ val minting_authority_input_spent :
   tx_id:bytes ->
   index:int ->
   ?max_inputs:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [minting_authority_input_spent_d2] is [minting_authority_input_spent] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val minting_authority_input_spent_d2 :
+  scope:scope ->
+  context_var:string ->
+  tx_id:bytes ->
+  index:int ->
+  ?max_inputs:int ->
+  d2_checks:bool ->
   site:site ->
   reject:string ->
   success:fragment ->
@@ -315,6 +364,18 @@ val guard_spending_datum_constr :
   success:fragment ->
   (fragment, error) result
 
+(** [guard_spending_datum_constr_d2] is [guard_spending_datum_constr] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val guard_spending_datum_constr_d2 :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** The binder [with_datum_field] introduces, computable before the call.
 
     A caller occasionally needs the name in order to build the fragment it is
@@ -361,6 +422,17 @@ val with_datum_field_in_decoded :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
+(** [with_datum_field_in_decoded_d2] is [with_datum_field_in_decoded] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val with_datum_field_in_decoded_d2 :
+  datum:decoded_datum ->
+  index:int ->
+  element:datum_element ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  body:(string -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Build the checked Spending datum envelope together with the decoded
     context nested inside it, and hand [body] the envelope's own datum
     handle already adopted for that context, for
@@ -380,6 +452,21 @@ val with_spending_datum_checked_in_context :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   context_reject:string ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** [with_spending_datum_checked_in_context_d2] is [with_spending_datum_checked_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val with_spending_datum_checked_in_context_d2 :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  envelope_site:site ->
+  envelope_reject:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  context_reject:string ->
+  d2_checks:bool ->
   body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
@@ -409,6 +496,22 @@ val with_context_then_checked_spending_datum :
   body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
+(** [with_context_then_checked_spending_datum_d2] is [with_context_then_checked_spending_datum] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val with_context_then_checked_spending_datum_d2 :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  envelope_site:site ->
+  envelope_reject:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  context_reject:string ->
+  d2_checks:bool ->
+  body:(decoded_datum -> decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
 (** Decode the inline Spending datum once and project every field from the
     shared decoded pair: the {!guard_spending_datum_constr} checks run once
     and [body] receives a {!decoded_datum} for {!with_datum_field_in_decoded}
@@ -434,6 +537,18 @@ val with_spending_datum_checked :
   constr_arity:int ->
   site:site ->
   reject:string ->
+  body:(decoded_datum -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** [with_spending_datum_checked_d2] is [with_spending_datum_checked] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val with_spending_datum_checked_d2 :
+  scope:scope ->
+  context_var:string ->
+  constr_tag:int ->
+  constr_arity:int ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   body:(decoded_datum -> (fragment, error) result) ->
   (fragment, error) result
 
@@ -760,6 +875,17 @@ val signer_present_bound :
   success:fragment ->
   (fragment, error) result
 
+(** [signer_present_bound_d2] is [signer_present_bound] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_bound_d2 :
+  scope:scope ->
+  context_var:string ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!signer_present_bound} with an author-declared maximum for the complete
     transaction signer list.
 
@@ -779,6 +905,20 @@ val signer_present_bound_with_max :
   success:fragment ->
   (fragment, error) result
 
+(** [signer_present_bound_with_max_d2] is [signer_present_bound_with_max] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_bound_with_max_d2 :
+  max_signatories:int ->
+  overflow_site:site ->
+  overflow_reject:string ->
+  scope:scope ->
+  context_var:string ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!validity_starts_at_or_after} with the deadline read from a bound
     variable holding a decoded integer. *)
 val validity_starts_at_or_after_bound :
@@ -790,6 +930,17 @@ val validity_starts_at_or_after_bound :
   success:fragment ->
   (fragment, error) result
 
+(** [validity_starts_at_or_after_bound_d2] is [validity_starts_at_or_after_bound] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_at_or_after_bound_d2 :
+  scope:scope ->
+  context_var:string ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Require the effective validity lower endpoint to be strictly greater than
     a deadline read from a bound decoded integer.  Equality rejects. *)
 val validity_starts_after_bound :
@@ -798,6 +949,17 @@ val validity_starts_after_bound :
   deadline_var:string ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [validity_starts_after_bound_d2] is [validity_starts_after_bound] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_after_bound_d2 :
+  scope:scope ->
+  context_var:string ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -837,6 +999,18 @@ val dispatch_redeemer_constr :
   reject:string ->
   (fragment, error) result
 
+(** [dispatch_redeemer_constr_d2] is [dispatch_redeemer_constr] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val dispatch_redeemer_constr_d2 :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  projection_site:site ->
+  branches:constr_branch list ->
+  dispatch_site:site ->
+  d2_checks:bool ->
+  reject:string ->
+  (fragment, error) result
+
 (** Decode the raw ScriptContext/TxInfo outer prefix once.  The callback may
     return a standalone fragment or one owned by this exact context; the
     returned fragment is closed.  [decoder_use_site] is used only for the
@@ -853,6 +1027,18 @@ val with_decoded_context :
   decoder_use_site:site ->
   stable_projection_site:site option ->
   reject:string ->
+  body:(decoded_context -> (fragment, error) result) ->
+  (fragment, error) result
+
+(** [with_decoded_context_d2] is [with_decoded_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val with_decoded_context_d2 :
+  purpose:guard_purpose ->
+  scope:scope ->
+  context_var:string ->
+  decoder_use_site:site ->
+  stable_projection_site:site option ->
+  reject:string ->
+  d2_checks:bool ->
   body:(decoded_context -> (fragment, error) result) ->
   (fragment, error) result
 
@@ -890,6 +1076,20 @@ val signer_present_in_context :
   unit ->
   (fragment, error) result
 
+(** [signer_present_in_context_d2] is [signer_present_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_in_context_d2 :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
+  context:decoded_context ->
+  pkh:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
 (** {!signer_present_in_context} with the expected key read from a bound
     bytes variable. *)
 val signer_present_bound_in_context :
@@ -900,6 +1100,20 @@ val signer_present_bound_in_context :
   pkh_var:string ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
+(** [signer_present_bound_in_context_d2] is [signer_present_bound_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val signer_present_bound_in_context_d2 :
+  ?max_signatories:int ->
+  ?overflow_site:site ->
+  ?overflow_reject:string ->
+  context:decoded_context ->
+  pkh_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   unit ->
   (fragment, error) result
@@ -982,6 +1196,24 @@ val bounded_authorized_signer_count_at_least :
   success:fragment ->
   (fragment, error) result
 
+(** [bounded_authorized_signer_count_at_least_d2] is [bounded_authorized_signer_count_at_least] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_authorized_signer_count_at_least_d2 :
+  scope:scope ->
+  context_var:string ->
+  authorized:bytes list ->
+  threshold:int ->
+  ?max_signatories:int ->
+  d2_checks:bool ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** [max_signatories], when supplied, is the author cap at full integer
     precision. Omitted, the walk reads the whole list. *)
 val bounded_authorized_signer_count_at_least_in_context :
@@ -989,6 +1221,23 @@ val bounded_authorized_signer_count_at_least_in_context :
   authorized:bytes list ->
   threshold:int ->
   ?max_signatories:Z.t ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [bounded_authorized_signer_count_at_least_in_context_d2] is [bounded_authorized_signer_count_at_least_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_authorized_signer_count_at_least_in_context_d2 :
+  context:decoded_context ->
+  authorized:bytes list ->
+  threshold:int ->
+  ?max_signatories:Z.t ->
+  d2_checks:bool ->
   loop_site:site ->
   membership_site:site ->
   sum_site:site ->
@@ -1027,6 +1276,24 @@ val bounded_authorized_signer_count_at_least_bound :
   success:fragment ->
   (fragment, error) result
 
+(** [bounded_authorized_signer_count_at_least_bound_d2] is [bounded_authorized_signer_count_at_least_bound] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_authorized_signer_count_at_least_bound_d2 :
+  scope:scope ->
+  context_var:string ->
+  authorized:bytes list ->
+  threshold_var:string ->
+  ?max_signatories:int ->
+  d2_checks:bool ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!bounded_authorized_signer_count_at_least_bound} against an already
     decoded context: the threshold comparison runs over the context's own
     validated signer list. The trailing [unit] mirrors
@@ -1048,12 +1315,41 @@ val bounded_authorized_signer_count_at_least_bound_in_context :
   unit ->
   (fragment, error) result
 
+(** [bounded_authorized_signer_count_at_least_bound_in_context_d2] is [bounded_authorized_signer_count_at_least_bound_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_authorized_signer_count_at_least_bound_in_context_d2 :
+  context:decoded_context ->
+  authorized:bytes list ->
+  threshold_var:string ->
+  ?max_signatories:int ->
+  loop_site:site ->
+  membership_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  unit ->
+  (fragment, error) result
+
 val validity_starts_at_or_after :
   scope:scope ->
   context_var:string ->
   deadline:int ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [validity_starts_at_or_after_d2] is [validity_starts_at_or_after] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_at_or_after_d2 :
+  scope:scope ->
+  context_var:string ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -1070,6 +1366,17 @@ val validity_starts_after :
   deadline:int ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [validity_starts_after_d2] is [validity_starts_after] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_after_d2 :
+  scope:scope ->
+  context_var:string ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -1097,6 +1404,25 @@ val bounded_value_paid_to_at_least :
   success:fragment ->
   (fragment, error) result
 
+(** [bounded_value_paid_to_at_least_d2] is [bounded_value_paid_to_at_least] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_value_paid_to_at_least_d2 :
+  scope:scope ->
+  context_var:string ->
+  beneficiary_credential:bytes ->
+  minimum:int ->
+  ?max_outputs:int ->
+  d2_checks:bool ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!bounded_value_paid_to_at_least} with both policy operands read from
     bound variables. A negative live minimum rejects. *)
 val bounded_value_paid_to_at_least_bound :
@@ -1105,6 +1431,25 @@ val bounded_value_paid_to_at_least_bound :
   beneficiary_var:string ->
   minimum_var:string ->
   ?max_outputs:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [bounded_value_paid_to_at_least_bound_d2] is [bounded_value_paid_to_at_least_bound] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_value_paid_to_at_least_bound_d2 :
+  scope:scope ->
+  context_var:string ->
+  beneficiary_var:string ->
+  minimum_var:string ->
+  ?max_outputs:int ->
+  d2_checks:bool ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->

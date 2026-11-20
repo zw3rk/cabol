@@ -215,17 +215,18 @@ sources with `ABAS-SURFACE-RETIRED`; the dead flat-route arm text
 removed; the D2 evaluator-fault rows listed (DEBT-ABAS-D2-FAULTS).
 Ruling-18 ON deltas default/-O1: accept +3389.73/+9448.77, deadline
 +3463.89/+9492.77, sharedsigner +3412.97/+9448.77, sharedvalid
-+3463.89/+9492.77, cancel +3345.73/+9448.77, claim +2880.05/+9492.77,
++3463.89/+9492.77, cancel +3345.73/+9448.77, claim +2880.05/+9492.77
+(vs lane-96 head; +2836.05/+9492.77 vs main `f15e8565b`),
 refund +3450.03/+9492.77, ifbody +3389.74/+9492.77, enrolled
 +3382.81/+9448.76; FC01 `refund.abas`
 rise confirmed as the lane-96 item-3 cost only (+3389.74/+9492.77 over
 BASE 10877.86/25009.72); FC05 Claim plan replaces the stale combo pin
 (ON 32754.93/68057.32, OFF 28154.91/57641.68 at l96 HEAD; lane-98 ON
 35634.98/77550.09; merged tree ON 33041.55/71779.11, OFF
-25545.18/51914.69). Whole `test/adabasic` green except pre-existing
-`test_adabasic_installed_api` (3 cells; l96 r4 shipped a stale
-`basic_context_residual.mli` digest pin — neither file touched by this
-lane); whole `test/family` green; q4 sweep 0 BASE-ok→HEAD-fail with
+25545.18/51914.69). Whole `test/adabasic` green (including
+`test_adabasic_installed_api`, 34/34 — the l96-r4 stale-`mli`-digest
+exception closed with the main merge, gate r93); whole `test/family`
+green; q4 sweep 0 BASE-ok→HEAD-fail with
 14 explained DIFFs (fee rises all listed ruling-18 costs).
 
 ### 2026-11-14 — AdaBasic FAM-1 parity flip (lane l96)

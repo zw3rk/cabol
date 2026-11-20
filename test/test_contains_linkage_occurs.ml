@@ -19,10 +19,12 @@
     declaration check runs. The collision and control programs below
     each declare SIGNATORY in WORKING-STORAGE ([01 SIGNATORY ...
     OCCURS 1 TIMES]) and again in LINKAGE, and read it bare
-    ([LENGTH OF SIGNATORY] at 42:31), so the eight collision/control
+    ([LENGTH OF SIGNATORY], SIGNATORY at 42:41), so the eight
+    collision/control
     tests pin the located CBL-77 refusal at each level: the [CBL-77]
     rule code, the name SIGNATORY, the exact line:col of the bare
-    reference, and the J2 candidate rendering (indistinguishable
+    reference (the name token — lane 69 r17), and the J2 candidate
+    rendering (indistinguishable
     LINKAGE twins print once with their count; "; rename one" only
     when no qualification tells any candidate apart). The CBL-61
     declaration coverage stays alive in the two twin tests below:
@@ -368,7 +370,7 @@ let levels = [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
     reference at 42:31 refuses before the CBL-61 declaration check. *)
 let test_ambig_refusal ~label ~source ~body =
   test_refusal ~label ~source
-    ~expected_loc:":42:31: error: [CBL-77] " ~expected_code:body
+    ~expected_loc:":42:41: error: [CBL-77] " ~expected_code:body
 
 (** J1 CBL-61 twin pin: the same declarations with no SIGNATORY
     reference at all, so the A4 pre-pass is silent and the CBL-61

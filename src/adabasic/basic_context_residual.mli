@@ -17,6 +17,41 @@ type error = Syntax.error
 
 val error_to_string : error -> string
 
+(** The lowering refusal code (shared with the check post-pass so check
+    refuses exactly what compile refuses). *)
+val malformed_core : string
+
+(** The non-SPENDING purpose-gate message (shared with the check
+    post-pass for the same reason). *)
+val purpose_gate_message : string
+
+(** The admitted nest shape (opaque here; the check post-pass only needs
+    the admission verdict, never the nest itself). *)
+type nest
+
+(** The route's own nest admission: [Ok nest] when a route owns the
+    body, [Error error] with the exact triple compile gives otherwise.
+    Shared with the check post-pass ([Basic_purpose_read]) for the
+    LD-A2 check==compile rows. *)
+val parse_nest :
+  allow_direct_datum:bool ->
+  Basic_core.contract ->
+  Basic_core.statement list ->
+  (nest, error) result
+
+(** Flat paid legs (all top-level REQUIREs are VALUE_PAID_TO_AT_LEAST,
+    then ACCEPT): the shapes the flat path decides. Shared with the
+    check post-pass for the same reason. *)
+val flat_legs_body :
+  Basic_core.statement list ->
+  (Basic_core.statement list * Syntax.span) option
+
+(** Lane 99 r2 item 3 (q2 d1): the nest paid-leg admission for
+    check==compile (paid legs must name visible beneficiary/minimum
+    bindings). Shared with the check post-pass. *)
+val nest_paid_legs_admitted :
+  Basic_core.validator -> nest -> (unit, error) result
+
 val compile_source :
   ?check_policy:Cabol_common.Check_policy.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->

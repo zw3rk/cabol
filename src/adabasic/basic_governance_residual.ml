@@ -1184,6 +1184,83 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
+(** Lane 99 r2 item 3 (q2 b5-CERTIFYING/VOTING/PROPOSING): the
+    boundary admission for check==compile. [Ok ()] when this route
+    would lower the validator; [Error error] with the exact refusal
+    triple otherwise — but only for REQUIRE+ACCEPT and WITH-payload
+    bodies this route would see (CERTIFYING/VOTING/PROPOSING CONTEXT, no
+    parameters); anything else is [Ok ()] (not ours to judge: empty
+    ACCEPT belongs to the core/context purpose gate, payload-free
+    own-leg bodies and non-REQUIRE shapes like IF belong to the general
+    route). A payload-free REQUIRE+ACCEPT body the route refuses but the
+    CLI general_fallback lowers stays admitted, so the admission refuses
+    exactly what the full chain refuses. Later lowering failures
+    (unknown record and below) keep today's check behavior. *)
+let is_require_accept_body (body : Core.statement list) =
+  match List.rev body with
+  | { Core.node = Core.Accept; _ } :: rest ->
+      rest <> []
+      && List.for_all
+           (fun (s : Core.statement) ->
+             match s.Core.node with
+             | Core.Require _ -> true
+             | _ -> false)
+           (List.rev rest)
+  | _ -> false
+
+let admission_for_check (contract : Core.contract)
+    (validator : Core.validator) : (unit, Syntax.error) result =
+  match validator.Core.purpose with
+  | Some (Core.Certifying | Core.Voting | Core.Proposing)
+    when validator.Core.context <> None && validator.Core.parameters = [] -> (
+      let family, family_name, leg_names =
+        match validator.Core.purpose with
+        | Some Core.Certifying -> (`Certifying, "CERTIFYING", "CERT_*")
+        | Some Core.Voting -> (`Voting, "VOTING", "VOTER_*")
+        | _ -> (`Proposing, "PROPOSING", "PROPOSAL_*")
+      in
+      let validator =
+        Basic_core_residual.inline_validator contract.functions validator
+      in
+      let refuse message =
+        Error (mk_error validator.Core.span malformed_core message)
+      in
+      let refuse_body () =
+        refuse
+          (Printf.sprintf
+             "a %s CONTEXT validator decodes its policy payload with WITH \
+              PAYLOAD AS <record> and states %s REQUIRE legs before ACCEPT"
+             family_name leg_names)
+      in
+      match validator.Core.body with
+      | [ { Core.node = Core.Accept; _ } ] -> Ok ()
+      | _ -> (
+          match payload_body validator with
+          | None ->
+              if not (is_require_accept_body validator.Core.body) then Ok ()
+              else
+                (match family_legs family [] validator.Core.body with
+                | Some _ -> Ok ()
+                | None ->
+                    (* Lane 99 r4 B1: the CLI rescues this route's refusal
+                       through general_fallback — admit exactly what the
+                       fallback lowers (payload-free REQUIRE+ACCEPT bodies
+                       the general route owns); anything else keeps the
+                       route's triple, so check refuses what compile
+                       refuses. *)
+                    if Basic_general_cps.admits_for_check contract validator
+                    then Ok ()
+                    else refuse_body ())
+          | Some (_, inner) -> (
+              match family_legs family [] inner with
+              | None | Some ([], _) ->
+                  refuse
+                    (Printf.sprintf
+                       "a %s CONTEXT payload body states only %s REQUIRE legs \
+                        before ACCEPT" family_name leg_names)
+              | Some _ -> Ok ())))
+  | _ -> Ok ()
+
 let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   match (validator.Core.purpose, validator.Core.context) with

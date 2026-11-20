@@ -1061,16 +1061,21 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
       Option.map
         (fun t' -> TLocated (loc, t'))
         (splice_kernel count ~force_gate ~exit_conts self after t)
-  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v as leaf; inner ]) -> (
       match splice_kernel count ~force_gate ~exit_conts self after inner with
       | Some inner' ->
-          Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
+          let leaf' = TVar v in
+          Utils.cbl84_carry_binder ~from:leaf ~to_:leaf';
+          Some (TApp (TValue (VBuiltin "lambda"), [ leaf'; inner' ]))
       | None -> None)
-  | TLet (x, e, body) -> (
+  | (TLet (x, e, body) as old) -> (
       match splice_kernel count ~force_gate ~exit_conts self after body with
-      | Some body' -> Some (TLet (x, e, body'))
+      | Some body' ->
+          let t = TLet (x, e, body') in
+          Utils.cbl84_carry_binder ~from:old ~to_:t;
+          Some t
       | None -> None)
-  | TLetCont (k, ps, cont_body, arg) -> (
+  | (TLetCont (k, ps, cont_body, arg) as old) -> (
       (* Lane 44 r7 (G1 fix): a kernel-internal join (the CYCLE
          continue join) carries the next-iteration logic in
          [cont_body] and the kernel body — where the loop's exits
@@ -1080,18 +1085,22 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
          caller rest (writes dropped). Try both sides and keep every
          side that threads; each loop exit still receives [after]
          exactly once (the two sides' exits are exclusive paths). *)
+      let carry t =
+        Utils.cbl84_carry_binder ~from:old ~to_:t;
+        Some t
+      in
       match
         ( splice_kernel count ~force_gate ~exit_conts self after cont_body,
           splice_kernel count ~force_gate ~exit_conts self after arg )
       with
       | None, None -> None
       | Some cont_body', None ->
-          Some (TLetCont (k, ps, cont_body', arg))
-      | None, Some arg' -> Some (TLetCont (k, ps, cont_body, arg'))
+          carry (TLetCont (k, ps, cont_body', arg))
+      | None, Some arg' -> carry (TLetCont (k, ps, cont_body, arg'))
       | Some cont_body', Some arg' ->
-          Some (TLetCont (k, ps, cont_body', arg')))
+          carry (TLetCont (k, ps, cont_body', arg')))
 
-  | TIf (c, th, el) -> (
+  | (TIf (c, th, el) as old) -> (
       let th_self = contains_self_app self th
       and el_self = contains_self_app self el in
       let splice_exit other other_is_then self_branch =
@@ -1109,9 +1118,12 @@ and splice_kernel count ?(force_gate = false) ?(exit_conts = []) self after t =
           | None -> (false, self_branch)
         in
         if other_changed || self_changed then
-          Some
+          let t =
             (if other_is_then then TIf (c, other', self_branch')
              else TIf (c, self_branch', other'))
+          in
+          Utils.cbl84_carry_binder ~from:old ~to_:t;
+          Some t
         else None
       in
       match (th_self, el_self) with
@@ -1155,8 +1167,12 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
          value is the completion value. *)
       Some term
   | TLet (x, e, body) -> (
+      let carry t =
+        Utils.cbl84_carry_binder ~from:term ~to_:t;
+        Some t
+      in
       match append_tracked count ~force_gate ~exit_conts body after with
-      | Some body' -> Some (TLet (x, e, body'))
+      | Some body' -> carry (TLet (x, e, body'))
       | None -> (
           (* The continuation is a tail call: [after] can only belong
              after the whole term when this [TLet] is itself a loop
@@ -1172,13 +1188,16 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
                 with
                 | Some e' ->
                     count.loops <- count.loops + 1;
-                    Some (TLet (x, e', body))
+                    carry (TLet (x, e', body))
                 | None -> None)
               else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
       match append_tracked count ~force_gate ~exit_conts cont_body after with
-      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
+      | Some cont_body' ->
+          let t = TLetCont (k, ps, cont_body', arg) in
+          Utils.cbl84_carry_binder ~from:term ~to_:t;
+          Some t
       | None -> None)
   | TIf (c, th, el) -> (
       (* Y1 (lane 41 r5, review N12): a branch with no completion point
@@ -1209,13 +1228,19 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
           append_tracked count ~force_gate ~exit_conts el after )
       with
       | None, None when branch_halts th && branch_halts el -> None
-      | None, None -> Some (TIf (c, force th, force el))
+      | None, None ->
+          let t = TIf (c, force th, force el) in
+          Utils.cbl84_carry_binder ~from:term ~to_:t;
+          Some t
       | th_opt, el_opt ->
-          Some
-            (TIf
-               ( c,
-                 (match th_opt with Some t -> t | None -> force th),
-                 (match el_opt with Some t -> t | None -> force el) )))
+          let t =
+            TIf
+              ( c,
+                (match th_opt with Some t -> t | None -> force th),
+                (match el_opt with Some t -> t | None -> force el) )
+          in
+          Utils.cbl84_carry_binder ~from:term ~to_:t;
+          Some t)
   | _ -> None
 
 (** Refuse a halt-erasing fallback (lane 41 r9, H1 option (b)): the
@@ -1348,13 +1373,19 @@ let rec wrap_trailing_marker body_term =
   match strip_located_term body_term with
   | TVar v when perform_marker_name v <> None ->
       Some (TLet (fresh_var "ignore", body_term, mk_value VUnit))
-  | TLet (x, e, rest) -> (
+  | (TLet (x, e, rest) as old) -> (
       match wrap_trailing_marker rest with
-      | Some rest' -> Some (TLet (x, e, rest'))
+      | Some rest' ->
+          let t = TLet (x, e, rest') in
+          Utils.cbl84_carry_binder ~from:old ~to_:t;
+          Some t
       | None -> None)
-  | TLetCont (k, ps, cont_body, arg) -> (
+  | (TLetCont (k, ps, cont_body, arg) as old) -> (
       match wrap_trailing_marker cont_body with
-      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
+      | Some cont_body' ->
+          let t = TLetCont (k, ps, cont_body', arg) in
+          Utils.cbl84_carry_binder ~from:old ~to_:t;
+          Some t
       | None -> None)
   | _ -> None
 
@@ -2273,7 +2304,7 @@ let substitute_paragraph_markers bodies term =
   let rec sub t =
     match t with
     | TLocated (loc, term) -> TLocated (loc, sub term)
-    | TLet (x, e, rest) when marker_target e <> None ->
+    | (TLet (x, e, rest) as t_old) when marker_target e <> None ->
         let name = Option.get (marker_target e) in
         (match resolve_marker name with
          | Some body ->
@@ -2316,7 +2347,11 @@ let substitute_paragraph_markers bodies term =
                      paragraph inherits the enclosing statement's
                      location and published source maps drift while the
                      UPLC is identical. *)
-                  TLet (x, rewrap (marker_locs e) body', rest')
+                  (let t =
+                     TLet (x, rewrap (marker_locs e) body', rest')
+                   in
+                   Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+                   t)
               | None -> (
                   (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [body'] may
                      halt (no markers) while [rest'] continues. Join-thread
@@ -2337,8 +2372,11 @@ let substitute_paragraph_markers bodies term =
                   | None ->
                       refuse_halt_erase ~site:"marker" ~para:name
                         (marker_locs e)))
-         | None -> TLet (x, sub e, sub rest))
-    | TLet (x, e, rest)
+         | None ->
+             let t = TLet (x, sub e, sub rest) in
+             Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+             t)
+    | (TLet (x, e, rest) as t_old)
       when (not (is_ignore_binding x)) && is_marker_seq e ->
         (* S1 (lane 40 r3, review B1): splice a THRU marker sequence
            exactly like the general ignore-bound splice below, so a
@@ -2383,8 +2421,10 @@ let substitute_paragraph_markers bodies term =
              if Utils.has_terminal_unit e' then (
                changed := true;
                Utils.replace_terminal_unit e' rest')
-             else if contains_marker e' || not (may_halt e') then
-               TLet (x, e', rest')
+             else if contains_marker e' || not (may_halt e') then (
+               let t = TLet (x, e', rest') in
+               Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+               t)
              else
                match thread_rest_join e' rest' with
                | Some t ->
@@ -2402,7 +2442,11 @@ let substitute_paragraph_markers bodies term =
               | None -> t)
          | None -> t)
     | TValue _ -> t
-    | TLet (x, e, body) ->
+    | (TLet (x, e, body) as t_old) ->
+        let carry t =
+          Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+          t
+        in
         let e' = sub e in
         let body' = sub body in
         (* Lane 41: as above — sequence [body'] after every completion
@@ -2418,7 +2462,7 @@ let substitute_paragraph_markers bodies term =
               changed := true;
               t
           | None when contains_marker e' || not (may_halt e') ->
-              TLet (x, e', body')
+              carry (TLet (x, e', body'))
           | None -> (
               (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [e'] may halt
                  (no markers) while [body'] continues. Join-thread,
@@ -2434,9 +2478,9 @@ let substitute_paragraph_markers bodies term =
               | None -> refuse_halt_erase ~site:"general" [])
         else (
           match loop_self_of e' with
-          | Some _ when tail_applies_var x body' -> TLet (x, e', body')
+          | Some _ when tail_applies_var x body' -> carry (TLet (x, e', body'))
           | _ when contains_marker e' || not (may_halt e') ->
-              TLet (x, e', body')
+              carry (TLet (x, e', body'))
           | _ -> (
               (* Lane 41 r10, K4: a non-ignore, non-loop binding (an
                  [extend_body_with_recurse] wrap whose markers resolved
@@ -2453,8 +2497,10 @@ let substitute_paragraph_markers bodies term =
                   changed := true;
                   e'
               | None -> refuse_halt_erase ~site:"general-nonignore" []))
-    | TLetCont (k, params, cont_body, arg) ->
-        TLetCont (k, params, sub cont_body, sub arg)
+    | (TLetCont (k, params, cont_body, arg) as t_old) ->
+        let t = TLetCont (k, params, sub cont_body, sub arg) in
+        Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+        t
     | TApp (f, args) -> TApp (sub f, List.map sub args)
     | TContApp (k, args) -> TContApp (k, List.map sub args)
     | TPrimApp (op, args, k) -> TPrimApp (op, List.map sub args, k)
@@ -3327,11 +3373,16 @@ let make_accumulator_init ctx acc =
       statement of the iteration runs. No flag accumulator is
       threaded; the per-iteration flag check is gone.
     - Otherwise returns no entry and the identity wrapper. *)
-let prepare_exit_join ~exit_params ~on_exit body =
+let prepare_exit_join ?(cbl84_binder_seqs = []) ~exit_params ~on_exit
+    body =
   if body_has_exit_perform body then
     let k_exit = fresh_cont "exit" in
     let wrap_loop_body inner =
-      TLetCont (k_exit, exit_params, on_exit, inner)
+      let t = TLetCont (k_exit, exit_params, on_exit, inner) in
+      (match cbl84_binder_seqs with
+      | [] -> ()
+      | seqs -> Utils.cbl84_tag_binder t seqs);
+      t
     in
     (Some (k_exit, exit_params), wrap_loop_body)
   else
@@ -3374,12 +3425,17 @@ let shadow_without_join own_exits outer =
     that never mention CYCLE. The thunk runs only on the CYCLE
     path, before [k_cycle] is minted, so CYCLE loops keep their
     exact r7 numbering. *)
-let prepare_cycle_join ~cycle_params ~on_cycle body =
+let prepare_cycle_join ?(cbl84_binder_seqs = []) ~cycle_params ~on_cycle
+    body =
   if body_has_exit_cycle body then
     let on_cycle = on_cycle () in
     let k_cycle = fresh_cont "cycle" in
     let wrap_kernel_body inner =
-      TLetCont (k_cycle, cycle_params, on_cycle, inner)
+      let t = TLetCont (k_cycle, cycle_params, on_cycle, inner) in
+      (match cbl84_binder_seqs with
+      | [] -> ()
+      | seqs -> Utils.cbl84_tag_binder t seqs);
+      t
     in
     (Some (k_cycle, cycle_params), wrap_kernel_body)
   else
@@ -3466,6 +3522,149 @@ let collect_repr_exit_writes ctx body =
     (widened @ function_writes_in_body ctx body
      @ collect_search_stepped_indices ctx body)
 
+(* Lane 69 r13 (review r12 B1): definite-path provenance.
+   A lowered IF test that decides from literals names the taken arm
+   on every path. The literal environment tracks let/continuation-
+   bound integer and boolean literals down the straight-line spine
+   ([TLet] extends, shadowing lambda and continuation parameters
+   kill — call-by-value binds the argument, never the outer
+   literal). Only [PEq]/[PLt]/[PLte] over integer literals (and
+   boolean literals) decide; anything else keeps both arms live
+   (today's union). Never codegen: only side-table recording. *)
+let cbl84_kill_lits = Utils.cbl84_kill_lits
+
+let cbl84_eval_lit = Utils.cbl84_eval_lit
+
+(** Lane 69 r13 (review r12 B1): literal-dead binder
+    installations in a final (post-splice, possibly pasted) body.
+    Deadness is per installation sequence, and an installation is
+    dead only when EVERY occurrence carrying it lies on a
+    literal-untaken path: duplicated copies share their sequence,
+    and a copy nested in dead code must not silence a live copy
+    (the walk falls back to a dead binder only when nothing live
+    denotes, so an all-dead installation still reports rather than
+    going silent). Straight-line literal threading identical to the
+    body collector's. No other recording; cleared per compilation
+    with the other tables. *)
+let cbl84_collect_dead_binders body =
+  let total = Hashtbl.create 32 in
+  let dead = Hashtbl.create 8 in
+  let bump tbl q =
+    Hashtbl.replace tbl q (1 + (Hashtbl.find_opt tbl q |> Option.value ~default:0))
+  in
+  let note inst is_dead =
+    match inst with
+    | None -> ()
+    | Some q ->
+        bump total q;
+        if is_dead then bump dead q else ()
+  in
+  let rec go lits live node =
+    let s = strip_located_term node in
+    let is_dead = not live in
+    (match s with
+    | TLet (x, e, rest) ->
+        go lits live e;
+        let lits' =
+          match cbl84_eval_lit lits e with
+          | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
+          | None -> cbl84_kill_lits [ x ] lits
+        in
+        note
+          (match List.assoc_opt x (Utils.cbl84_binder_tagged s) with
+          | Some q -> Some q
+          | None -> None)
+          is_dead;
+        go lits' live rest
+    | TLetCont (_, params, cont_body, arg) ->
+        let tags = Utils.cbl84_binder_tagged s in
+        List.iter
+          (fun p -> note (List.assoc_opt p tags) is_dead)
+          params;
+        let lits' =
+          match params with
+          | [ p ] -> (
+              match cbl84_eval_lit lits arg with
+              | Some v -> (p, v) :: cbl84_kill_lits [ p ] lits
+              | None -> cbl84_kill_lits [ p ] lits)
+          | _ -> cbl84_kill_lits params lits
+        in
+        go lits' live cont_body;
+        go lits live arg
+    | TApp (TValue (VBuiltin "lambda"), args) -> (
+        (match List.rev args with
+        | b :: rev_params ->
+            List.iter
+              (function
+                | (TVar p as leaf) ->
+                    note
+                      (match
+                         List.find_opt
+                           (fun (n, _) -> Transform_expr.same_ident n p)
+                           (Utils.cbl84_binder_tagged leaf)
+                       with
+                      | Some (_, q) -> Some q
+                      | None -> None)
+                      is_dead
+                | _ -> ())
+              rev_params;
+            let lits' =
+              cbl84_kill_lits
+                (List.filter_map
+                   (function TVar p -> Some p | _ -> None)
+                   rev_params)
+                lits
+            in
+            go lits' live b;
+            List.iter
+              (function TVar _ -> () | a -> go lits live a)
+              rev_params
+        | [] -> ()))
+    | TApp (f, args) ->
+        go lits live f;
+        List.iter (go lits live) args
+    | TContApp (_, args) -> List.iter (go lits live) args
+    | TPrimApp (_, args, _) -> List.iter (go lits live) args
+    | TIf (c, t, e) ->
+        go lits live c;
+        (match cbl84_eval_lit lits c with
+        | Some (Utils.LBool true) ->
+            Utils.cbl84_record_dead_arm s false;
+            go lits live t;
+            go lits false e
+        | Some (Utils.LBool false) ->
+            Utils.cbl84_record_dead_arm s true;
+            go lits false t;
+            go lits live e
+        | _ ->
+            go lits live t;
+            go lits live e)
+    | TSelect (e, _) -> go lits live e
+    | THalt t -> go lits live t
+    | TVar _ | TValue _ | TError _ -> ()
+    | TLocated _ -> ())
+  in
+  go [] true body;
+  Hashtbl.iter
+    (fun q d ->
+      match Hashtbl.find_opt total q with
+      | Some t when t > 0 && d = t -> Utils.cbl84_record_dead_binder q
+      | _ -> ())
+    dead
+
+(** Lane 69 r13 (review r12 B1): the installations a loop body
+    establishes for its mutated accumulators — the reaching write
+    per name on the paths deemed live (literal-decidable IF arms
+    pruned exactly like the return-point collection; nested
+    test-before loops included as an approximation, documented).
+    Reads plain-write [TLet] tags and sharing-rebinder lambda
+    parameter tags for [names]. Diagnostic-only. *)
+(* Lane 69 r15 (review r14 B1b): the canonical loop-body exit
+   scan lives in [Utils] (shared with the post-splice walk); the
+   alias below keeps this module's loop builders stable. *)
+let cbl84_body_exit_installs = Utils.cbl84_body_exit_installs
+
+
 (** Lane 76 r11 (review r10 B1): the invalidation set for EVERY loop
     exit (VARYING, UNTIL, TIMES, MAP; TEST BEFORE and TEST AFTER;
     explicit EXIT and CYCLE joins) — the union of the historical
@@ -3497,7 +3696,49 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      MAP key/value accumulators — which always install flow-local
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
-  Transform_expr.check_write_target ctx ~target:0 varying;
+  (* Lane 69 r21 (controller correction): a case-only VARYING
+     over a declared WS item is a reference and refuses here. *)
+  Transform_expr.check_write_target ctx ~introduction:true ~varying_intro:true
+    ~target:0 varying;
+  (* Lane 69 r7: record the counter installation for the post-splice
+     scope check (no CPS effect). The definition site is the counter
+     operand span, exactly as the reference checks render it. Lane
+     69 r9, rule 1: keep the installation's occurrence identity (the
+     record sequence) to tag every binder node this lowering builds
+     for the counter below (step, kernel parameter, exit/cycle
+     joins); pasted bodies share those nodes and rebuilt spines
+     carry the tag. *)
+  let install_seq_opt =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        Some
+          (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities varying) varying
+             (Transform_expr.write_operand_loc ctx ~target:0)
+             stmt_loc)
+    | None -> None
+  in
+  (* Lane 69 r13 (review r12 B2): the counter introduction for the
+     enclosing paragraph (case-sensitive exact on both): a loop
+     condition's reference binds to the loop's own counter
+     introduction, never outward to the caller. The enclosing
+     paragraph is the one whose statement list holds the PERFORM
+     being lowered ([!current_stmt_loc] is that statement); pasted
+     copies share the span, so they attribute to their origin
+     paragraph. No term effect — diagnostic table only. *)
+  (match (install_seq_opt, !Utils.current_stmt_loc) with
+  | Some q, Some sloc -> (
+      match
+        List.find_opt
+          (fun (_, stmts) ->
+            List.exists
+              (fun (st : statement node) -> st.loc = sloc)
+              stmts)
+          ctx.paragraph_stmts
+      with
+      | None -> ()
+      | Some (para, _) ->
+          Utils.cbl84_record_loop_counter_intro para varying q)
+  | _ -> ());
   (* CBL-62 second: the VARYING counter is an unsubscripted table-element
      write when it names a table field (CBL-57 first if LINKAGE), at the
      counter operand. FROM/BY carry their own operand spans, so an
@@ -3510,6 +3751,11 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   (* Lane 68 r2 B1: origin of this spine's machinery — the step the
      lowering generates below rebinds exactly this counter. *)
   Utils.mark_loop_machinery self_v [ counter_var ];
+  let tag_counter t =
+    match install_seq_opt with
+    | Some q -> Utils.cbl84_tag_binder t [ (counter_var, q) ]
+    | None -> ()
+  in
   let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
@@ -3542,8 +3788,27 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      to fix before the snapshots below). *)
   let lane76_exit_writes = lane76_loop_exit_writes ctx body mutated in
 
+  (* Lane 69 r9 FIX-3: a counter introduction denoting a
+     declaration only by case shadows it with a flow-local for the
+     loop's scope (body, UNTIL, rest) — the loop already steps the
+     exact source spelling ([counter_var] above), so the reads bind
+     the counter instead of refusing against the declaration. Lane
+     69 r21 (controller correction): this arm survives only for
+     undeclared names — a VARYING over a DECLARED WS item refuses
+     above, so the WS case never reaches the shadow. Exact and
+     undeclared counters keep today's resolution. *)
+  let counter_shadow =
+    if Transform_expr.introduction_shadows_decl ctx varying then
+      (* The shadowed counter holds the FROM value exactly like an
+         undeclared counter (never the declared item), so it records
+         [K_unknown] — the undeclared-counter kind — not the
+         shadowed declaration's kind. *)
+      [ (varying, (varying, Transform_context.K_unknown)) ]
+    else []
+  in
   let inner_overrides =
-    List.map
+    counter_shadow
+    @ List.map
       (fun acc ->
         (* The accumulator lambda holds its initializer's value, so it
            records the shadowed binding's kind in the installing
@@ -3559,6 +3824,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
+    (* Lane 69 r9 FIX-3: the shadowing counter is a genuine iteration
+       binder (like MAP key/value): the loop's reads hold the
+       counter's own value, never the declaration's. *)
+    iteration_binders =
+      (if counter_shadow <> [] then [ varying ] else [])
+      @ ctx.iteration_binders;
     (* Lane 34 round 9: the counter binds as the fix-combinator
        parameter, shadowing any outer MAP binder of the same spelling
        (reads observe the counter, never the MAP TLet) — record the
@@ -3655,9 +3926,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
 
   (* Lane 44: the exit join carries the counter plus every
-     accumulator, in kernel-parameter order. *)
+     accumulator, in kernel-parameter order. Lane 69 r9: the join
+     node carries the counter's installation identity. *)
   let (exit_entry_opt, wrap_with_exit_join) =
-    prepare_exit_join ~exit_params:(counter_var :: accumulators)
+    prepare_exit_join
+      ~cbl84_binder_seqs:
+        (match install_seq_opt with
+        | Some q -> [ (counter_var, q) ]
+        | None -> [])
+      ~exit_params:(counter_var :: accumulators)
       ~on_exit:rest_term body
   in
   let own_exits =
@@ -3693,16 +3970,30 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      the stepped counter (one body short, or an infinite loop when
      the initial counter already satisfies the test). This one site
      serves both normal completion and the CYCLE continue join. *)
+  (* Lane 69 r13 (review r12 B1): the test-after exit arm runs
+     after the loop — tag it with the body's reaching
+     installations. The body is lowered after this closure is
+     built (its cycle-join application runs before), so the pairs
+     arrive through [loop_exits_slot]; the cycle's own exit arm
+     stays untagged (built before the body). *)
+  let loop_exits_slot = ref [] in
   let post_body recurse =
     let k_inc = fresh_cont "inc" in
     let inc_result = fresh_var "inc_result" in
     let step recurse =
-      TLet (counter_var,
-        TLetCont (k_inc, [inc_result], TVar inc_result,
-          TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
-        recurse)
+      let t =
+        TLet (counter_var,
+          TLetCont (k_inc, [inc_result], TVar inc_result,
+            TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
+          recurse)
+      in
+      tag_counter t;
+      t
     in
-    if test_after then TIf (until_cond, until_exit, step recurse)
+    if test_after then (
+      let t = TIf (until_cond, until_exit, step recurse) in
+      Utils.cbl84_record_loop_exit t !loop_exits_slot;
+      t)
     else step recurse
   in
   (* Lane 44 r7 (G1): the continue join carries the same
@@ -3710,9 +4001,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      fixpoint self application (in scope: the join wraps the
      kernel body inside the lambdas). It sits inside the exit-join
      wrapper so an EXIT PERFORM in the continue path still reaches
-     the exit join. *)
+     the exit join. Lane 69 r9: the join node carries the counter's
+     installation identity. *)
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
+      ~cbl84_binder_seqs:
+        (match install_seq_opt with
+        | Some q -> [ (counter_var, q) ]
+        | None -> [])
       ~cycle_params:(counter_var :: accumulators)
       ~on_cycle:(fun () ->
         post_body
@@ -3742,6 +4038,17 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 69 r13 (review r12 B1): the body's reaching installs
+     for the post-loop scope (see [cbl84_record_loop_exit_var];
+     the counter keeps today's resolution).
+     Lane 69 r17 (review r15 B1): the accumulator list for the
+     walk-time refresh (see [Utils.cbl84_refresh_times_loop]) — a
+     dead-only body establishes nothing, so the walks carry the
+     reaching pre-loop installation for the missing names. *)
+  let loop_exits = cbl84_body_exit_installs accumulators body_term in
+  loop_exits_slot := loop_exits;
+  Utils.cbl84_record_loop_accumulators loop_var accumulators;
+  Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for
      the code after the loop (review r7 B3) — the join of the entry
      state and the body's end state for every name the body may
@@ -3761,7 +4068,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   let core_body =
     if test_after then body_with_recurse
-    else TIf (until_cond, until_exit, body_with_recurse)
+    else (
+      let t = TIf (until_cond, until_exit, body_with_recurse) in
+      Utils.cbl84_record_loop_exit t loop_exits;
+      t)
   in
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
@@ -3780,18 +4090,28 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      [TLetCont] descent instead of descending the kernel. The
      kernel's own exits transfer to the join with the current
      state. *)
+  (* Lane 69 r13 (review r12 B1): the loop's reaching installs
+     for the post-loop scope, keyed by loop variable name (see
+     [cbl84_record_loop_exit_var]; the counter keeps today's
+     resolution).
+     Lane 69 r17 (review r15 B1): the accumulator list is recorded
+     with the body's installs above; no second record is needed. *)
+  Utils.cbl84_record_loop_exit_var loop_var loop_exits;
+  let loop_app = TApp (mk_var loop_var, from_term :: accumulator_inits) in
   wrap_with_exit_join
     (TLet (loop_var,
       TApp (mk_value (VBuiltin "fix"), [
         TApp (mk_value (VBuiltin "lambda"), [
           mk_var self_v;
           TApp (mk_value (VBuiltin "lambda"), [
-            mk_var counter_var;
+            (let cv = mk_var counter_var in
+             tag_counter cv;
+             cv);
             wrapped_body
           ])
         ])
       ]),
-      TApp (mk_var loop_var, from_term :: accumulator_inits)))
+      loop_app))
 
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
     Like PERFORM VARYING, threads mutated variables through the fix
@@ -3950,8 +4270,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      at once; AFTER (lane 44 r7, G1) tests first, so the body runs
      before the first test. [recurse] is the self application inside
      the kernel, or the whole-loop application in the continue join. *)
+  (* Lane 69 r13 (review r12 B1): the test-after exit arm runs
+     after the loop — tag it with the body's reaching
+     installations (see [cbl84_record_loop_exit]; filled after
+     [body_term]; the cycle's own exit arm stays untagged). *)
+  let loop_exits_slot = ref [] in
   let post_body recurse =
-    if test_after then TIf (until_cond, until_exit, recurse)
+    if test_after then (
+      let t = TIf (until_cond, until_exit, recurse) in
+      Utils.cbl84_record_loop_exit t !loop_exits_slot;
+      t)
     else recurse
   in
   (* Lane 44 r7 (G1): the continue join carries the same
@@ -3990,6 +4318,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) mutated
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 69 r13 (review r12 B1): the body's reaching installs for
+     the post-loop scope (see [cbl84_record_loop_exit_var]).
+     Lane 69 r17 (review r15 B1): the mutated-name list for the
+     walk-time refresh (see [Utils.cbl84_refresh_times_loop]) — a
+     dead-only body establishes nothing, so the walks carry the
+     reaching pre-loop installation for the missing names. *)
+  let loop_exits = cbl84_body_exit_installs mutated body_term in
+  loop_exits_slot := loop_exits;
+  Utils.cbl84_record_loop_accumulators loop_var mutated;
+  Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.
@@ -4037,7 +4375,10 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     in
     let core_body =
       if test_after then body_with_recurse
-      else TIf (until_cond, until_exit, body_with_recurse)
+      else (
+        let t = TIf (until_cond, until_exit, body_with_recurse) in
+        Utils.cbl84_record_loop_exit t loop_exits;
+        t)
     in
 
     let first_var = List.hd mutated in
@@ -4046,6 +4387,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
     ) rest_vars (cycled core_body) in
 
+    let loop_app = TApp (mk_var loop_var, accumulator_inits) in
     wrap_with_exit_join
       (TLet (loop_var,
         TApp (mk_value (VBuiltin "fix"), [
@@ -4057,7 +4399,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
             ])
           ])
         ]),
-        TApp (mk_var loop_var, accumulator_inits)))
+        loop_app))
   end
 
 (** [transform_perform_varying_map] — iterate the entries of a
@@ -4144,6 +4486,52 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     :: (value_var, (value_var, K_element))
     :: accumulator_entries
     @ ctx.local_overrides
+  in
+  (* Lane 69 r7: record the key/value installations for the
+     post-splice scope check (no CPS effect). Lane 69 r9, rule 1:
+     keep the installation identities to tag the per-iteration
+     binder nodes below. *)
+  let key_seq_opt, value_seq_opt =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        ( Some
+            (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities key_var) key_var
+               (Transform_expr.cbl84_map_binder_span ctx stmt_loc
+                  key_var)
+               stmt_loc),
+          Some
+            (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities value_var) value_var
+               (Transform_expr.cbl84_map_binder_span ctx stmt_loc
+                  value_var)
+               stmt_loc) )
+    | None -> (None, None)
+  in
+  (* Lane 69 r20 (controller decision, rule 1): record the key/value
+     binder introductions for the post-loop case-only refusal — the
+     binder token span is the "declared at" the diagnostic names.
+     No CPS effect. *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc -> (
+      (match key_seq_opt with
+      | Some q ->
+          Utils.cbl84_record_map_binder_intro key_var q
+            (Transform_expr.cbl84_map_binder_span ctx stmt_loc key_var)
+      | None -> ());
+      (match value_seq_opt with
+      | Some q ->
+          Utils.cbl84_record_map_binder_intro value_var q
+            (Transform_expr.cbl84_map_binder_span ctx stmt_loc value_var)
+      | None -> ()))
+  | None -> ());
+  let tag_key t =
+    match key_seq_opt with
+    | Some q -> Utils.cbl84_tag_binder t [ (key_var, q) ]
+    | None -> ()
+  in
+  let tag_value t =
+    match value_seq_opt with
+    | Some q -> Utils.cbl84_tag_binder t [ (value_var, q) ]
+    | None -> ()
   in
   (* Mark key_var / value_var as Data-bound when the declaration
      types them as DATA, so a downstream CALL "data-constr-tag"
@@ -4323,14 +4711,22 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     | MapData -> None
   in
   let bind_key raw_k body =
-    match unwrap_op_for map_decl.key_type with
-    | None -> TLet (key_var, TVar raw_k, body)
-    | Some op -> bind_primop op [TVar raw_k] key_var body
+    let t =
+      match unwrap_op_for map_decl.key_type with
+      | None -> TLet (key_var, TVar raw_k, body)
+      | Some op -> bind_primop op [TVar raw_k] key_var body
+    in
+    tag_key t;
+    t
   in
   let bind_val raw_v body =
-    match unwrap_op_for map_decl.value_type with
-    | None -> TLet (value_var, TVar raw_v, body)
-    | Some op -> bind_primop op [TVar raw_v] value_var body
+    let t =
+      match unwrap_op_for map_decl.value_type with
+      | None -> TLet (value_var, TVar raw_v, body)
+      | Some op -> bind_primop op [TVar raw_v] value_var body
+    in
+    tag_value t;
+    t
   in
 
   (* DEF-B-09: freshen the fix-combinator self binder. *)
@@ -4643,6 +5039,30 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 69 r15 (review r14 B1b): the TIMES builder never recorded
+     reaching installations, so neither the post-splice walk nor the
+     shared-body walk saw a post-loop installation — the pre-loop
+     installation survived (a literal n >= 1 is a guaranteed body,
+     like WITH TEST AFTER; a runtime n takes the deterministic
+     textually-last choice like a test-before loop; a literal n < 1
+     never runs, so the pre-loop state survives). Record the body's
+     exit installs (shared with the UNTIL/VARYING builders) and the
+     loop's class; the walks refresh the entries from the term as
+     lowered (see [Utils.cbl84_refresh_times_loop]), which also
+     covers bodies that are calls. *)
+  let loop_exits =
+    match count.node with
+    | Cabol_common.Ast.OpInteger n when n < 1 -> []
+    | _ -> cbl84_body_exit_installs accumulators body_term
+  in
+  let times_class =
+    match count.node with
+    | Cabol_common.Ast.OpInteger n when n >= 1 -> Utils.TimesLitGe1
+    | Cabol_common.Ast.OpInteger _ -> Utils.TimesLitLt1
+    | _ -> Utils.TimesRuntime
+  in
+  Utils.cbl84_record_times_loop loop_var accumulators times_class;
+  Utils.cbl84_record_loop_exit_var loop_var loop_exits;
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
      body's end state for every name the body may write.
@@ -4659,6 +5079,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       (post_body recurse_self)
   in
   let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+  Utils.cbl84_record_loop_exit core_body loop_exits;
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)
@@ -5342,9 +5763,8 @@ let cyclic_paragraphs paragraph_names para_stmts =
   in
   List.filter reaches_self (List.map fst para_stmts)
 
-(** Lambda-aware free variables of a body. Binder handling mirrors
-    [Cps_validator.free_vars]: [TApp (VBuiltin "lambda", [TVar p; b])]
-    binds [p], as do [TLet] and [TLetCont]. *)
+(** Lambda-aware free variables of a body ([TApp (VBuiltin "lambda",
+    [TVar p; b])] binds [p], as do [TLet] and [TLetCont]). *)
 let body_free_vars term =
   let module S = Set.Make (String) in
   let rec fv bound = function
@@ -5774,6 +6194,104 @@ let transitive_array_positions paragraph_names para_stmts =
   done;
   positions
 
+(** Direct VARYING-counter introductions of a statement list (lane 69
+    r10): the [varying] spelling of every PERFORM VARYING, including
+    under a TEST AFTER wrapper. The traversal mirrors
+    [direct_sites_in_stmts] so nesting coverage matches by
+    construction; ordinary writes, SEARCH indices, MAP binders and
+    size-error handlers introduce no counter and are not collected. *)
+let direct_counters_in_stmts stmts =
+  let rec stmts_walk acc ss = List.fold_left stmt_walk acc ss
+  and opt_walk acc = function Some ss -> stmts_walk acc ss | None -> acc
+  and stmt_walk acc (s : statement node) =
+    match s.node with
+    | PerformStmt (PerformVarying { varying; body; _ }) ->
+        stmts_walk (varying :: acc) body
+    | PerformStmt
+        (PerformUntil { body; _ } | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ }) ->
+        stmts_walk acc body
+    | PerformStmt (PerformTestAfter inner) -> (
+        match inner with
+        | PerformVarying { varying; body; _ } ->
+            stmts_walk (varying :: acc) body
+        | PerformUntil { body; _ } | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ } ->
+            stmts_walk acc body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
+    | PerformStmt (PerformParagraph _ | PerformThru _) -> acc
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        opt_walk (stmts_walk acc then_stmts) else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        opt_walk
+          (List.fold_left (fun a (_, ss) -> stmts_walk a ss) acc when_clauses)
+          when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        opt_walk
+          (List.fold_left
+             (fun a arm -> stmts_walk a arm.arm_stmts)
+             acc arms)
+          when_other
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        List.fold_left
+          (fun a (_, ss) -> stmts_walk a ss)
+          (stmts_walk acc at_end) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_walk (stmts_walk acc at_end) ss
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        opt_walk (opt_walk acc on_size_error) not_on_size_error
+    | _ -> acc
+  in
+  stmts_walk [] stmts
+
+(** Transitive VARYING-counter introductions per paragraph: its own
+    direct counters plus everything its callees introduce, through
+    pasted and selected callees alike. A pasted callee's loop splices
+    into the shared body and binds its counter there, so the counter
+    is body-local either way. Iterated to a fixpoint exactly like
+    [transitive_mentions]. *)
+let transitive_counters paragraph_names para_stmts =
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_counters_in_stmts stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let counters = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace counters n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find counters name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt counters c with
+              | Some r -> r
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace counters name merged;
+          changed := true
+        end)
+      names
+  done;
+  counters
+
 (** Parameters of a function paragraph: every name its raw body reads
     free (these resolve to definition-site or outer bindings, so they
     must be shadowed by parameters bound to call-site values), every
@@ -5792,7 +6310,7 @@ let transitive_array_positions paragraph_names para_stmts =
     paragraph — are not free in the raw body, so they never enter;
     names bound at a call site but outside the paragraph (a caller's
     SEARCH index) are free and correctly become parameters. *)
-let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
+let function_params ~ctx ~trans_writes ~trans_reads ~body_counters ~raw_body =
   let module S = Set.Make (String) in
   let free = body_free_vars raw_body in
   let free =
@@ -5816,8 +6334,34 @@ let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
   let from_reads =
     List.filter (fun v -> not (excluded v)) trans_reads
   in
+  (* Lane 69 r9 FIX-3: a shadowed VARYING counter is loop-local
+     (FROM-initialized, never the declared item), so its threaded
+     "write" is not caller state — passing it as a parameter would
+     hand the call a free variable for a name nothing binds at the
+     call site. Reads (transitive callee needs) still flow.
+     Lane 69 r10: the same holds for an UNDECLARED counter
+     introduced in the transitive body — the shared body's loop
+     kernel FROM-initializes it, so the parameter value is never
+     read, while the call-site argument is free whenever the caller
+     binds nothing of that spelling ([BE-CPS-WF] on the shared
+     route). A counter that exactly denotes a declaration keeps
+     today's parameter (its threaded write is caller-visible
+     state); pre-loop reads still flow through [from_free], and the
+     post-loop value still returns through [results]. *)
+  let undeclared_body_counter v =
+    List.mem v body_counters
+    &&
+    (match Transform_expr.resolve_bare_decl ctx v with
+    | Transform_expr.R_unknown -> true
+    | _ -> false)
+  in
   let from_writes =
-    List.filter (fun v -> not (excluded v)) trans_writes
+    List.filter
+      (fun v ->
+        not (excluded v)
+        && not (Transform_expr.introduction_shadows_decl ctx v)
+        && not (undeclared_body_counter v))
+      trans_writes
   in
   List.sort_uniq String.compare
     (S.elements from_free @ from_reads @ from_writes)
@@ -5921,6 +6465,12 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let trans_a = transitive_array_positions paragraph_names para_stmts in
   let trans_array_pos_of name =
     match Hashtbl.find_opt trans_a name with Some m -> m | None -> []
+  in
+  (* Lane 69 r10: transitive VARYING-counter introductions, for the
+     shared-function parameter filter in [try_candidate]. *)
+  let trans_c = transitive_counters paragraph_names para_stmts in
+  let trans_counters_of name =
+    match Hashtbl.find_opt trans_c name with Some r -> r | None -> []
   in
   (* Lane 65 (ITEM A): transitive SEARCH stepped-index updates, for
      the [results] threading below. *)
@@ -6132,11 +6682,36 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let ws_params =
                 function_params ~ctx ~trans_writes:writes
-                  ~trans_reads:(trans_reads_of name) ~raw_body
+                  ~trans_reads:(trans_reads_of name)
+                  ~body_counters:(trans_counters_of name) ~raw_body
               in
               let params =
                 List.sort_uniq String.compare
                   (ws_params @ linkage_params)
+              in
+              (* Lane 69 r10 FIX-A (pv2_nested_case.shared b0): the
+                 mixed-case guard below decides paste-vs-share on r9's
+                 parameter set. The r10 undeclared-counter filter
+                 above keeps the counter out of the shared
+                 application's parameters (its threaded write is
+                 never caller state), but dropping it from the guard
+                 set as well un-trips the guard for bodies whose
+                 caller mentions that spelling — the body then shares
+                 with the counter paragraph-local and the outer exit
+                 threads it unbound ([BE-CPS-WF]). The guard
+                 therefore runs on the unfiltered set
+                 ([~body_counters:[]] disables only the r10
+                 exclusion; FIX-3 still applies), restoring exactly
+                 r9's paste-vs-share decision; [params]/[overrides]
+                 below stay filtered for the application itself. *)
+              let ws_params_guard =
+                function_params ~ctx ~trans_writes:writes
+                  ~trans_reads:(trans_reads_of name)
+                  ~body_counters:[] ~raw_body
+              in
+              let guard_params =
+                List.sort_uniq String.compare
+                  (ws_params_guard @ linkage_params)
               in
               let overrides =
                 List.filter
@@ -6145,7 +6720,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let ws_uppers =
                 List.map String.uppercase_ascii
-                  (List.filter (fun v -> not (is_linkage v)) params)
+                  (List.filter (fun v -> not (is_linkage v)) guard_params)
               in
               let ws_uniq = List.sort_uniq String.compare ws_uppers in
               if List.length ws_uniq <> List.length ws_uppers then begin
@@ -6424,6 +6999,578 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
 
 (* {2 Call construction and resolution} *)
 
+(** Lane 69 r11: collect a built shared-function body's own
+    occurrence sets by traversing the built body term. Every set
+    member is physically present in the body: SEARCH anchor tags on
+    the body's own SEARCH tops, unbound-use/write occurrence tags on
+    its leaves and plain-write binders, and — per result name — the
+    installation sequences dominating the body's return points (the
+    union over all return points when there are several, as a set).
+    Nothing is selected by spelling or source containment; the
+    transitive body (pasted callees spliced in) is included exactly
+    as built, while nested shared calls' linkage is excluded (their
+    copy sequences are call-owned, their argument sequences are
+    callarg records, neither is a body occurrence). The binder scope
+    mirrors the post-splice walk's scope exactly (case-sensitive
+    shadowing, conduits transparent to the walk's deferred check),
+    so the body-bound determination agrees with the walk's own
+    anchor evaluation: a VARYING occurrence the body binds exactly
+    needs no call-site copy, and a result's installation set names
+    the installations the body actually returns. *)
+let cbl84_collect_body_occs ~kname ~results body =
+  let find_use q =
+    List.find_opt (fun (_, _, _, qq) -> qq = q) !Utils.cbl84_unbound_uses
+  in
+  let find_write q =
+    List.find_opt (fun (_, _, _, qq) -> qq = q) !Utils.cbl84_unbound_writes
+  in
+  let find_search q =
+    List.find_opt
+      (fun (_, _, _, qq, _) -> qq = q)
+      !Utils.cbl84_search_refs
+  in
+  let uses = ref [] in
+  let writes = ref [] in
+  let searches = ref [] in
+  let callees = ref [] in
+  (* Lane 69 r13 (review r12 B2): per-use self-binding (unioned
+     into the stored sets like [uses]): an exact real binder, or
+     a conduit carrying the body's own installation (a loop
+     counter's introduction, a nested result rebinder), at the
+     occurrence. A use the body binds reads the body's value —
+     no outer call-site copy is due for it. *)
+  let uses_self_bound = ref [] in
+  (* Lane 69 r12 (review r11 B2): per-record coverage of transitive
+     SEARCH records at nested call anchors. [search_cover_total]
+     counts the call-owned copy anchors carrying each original record
+     sequence; [search_cover_bound] counts those whose incoming scope
+     carries the body's own binding for the record's VARYING name (a
+     real binder, or a conduit carrying a tagged installation). A
+     record settled at every nested anchor carrying it is evaluated
+     where its binder is live and must not propagate to this body's
+     callers. *)
+  let search_cover_total : (int, int) Hashtbl.t = Hashtbl.create 8 in
+  let search_cover_bound : (int, int) Hashtbl.t = Hashtbl.create 8 in
+  let bump_cover tbl q =
+    Hashtbl.replace tbl q
+      (1
+      + (match Hashtbl.find_opt tbl q with
+        | Some n -> n
+        | None -> 0))
+  in
+  let result_sets : (string, int list) Hashtbl.t = Hashtbl.create 8 in
+  List.iter (fun r -> Hashtbl.replace result_sets r []) results;
+  let add_result r q =
+    match Hashtbl.find_opt result_sets r with
+    | None -> ()
+    | Some qs ->
+        if List.mem q qs then () else Hashtbl.replace result_sets r (q :: qs)
+  in
+  (* Lane 69 r13 (review r12 B1): execution-last reaching installs.
+     The walk visits the body in execution order (values before
+     rests, arguments before bodies), so the last visit that
+     establishes a variable names the installation that reaches the
+     body's return points — never a write a later visit overwrote.
+     Keyed case-insensitively: same variable, any spelling. Gated
+     on [live]: dead arms never execute. The return-point resolve
+     consults this first and falls back to the lexical scope (for
+     names the body never writes, e.g. threading parameters). *)
+  let last_write : (string, int) Hashtbl.t = Hashtbl.create 16 in
+  let note_write name inst =
+    let key = String.uppercase_ascii name in
+    match inst with
+    | None ->
+        (* An untagged binder establishes a value with no known
+           installation: any older record no longer reaches, so drop
+           it — the return point then falls back to the lexical
+           scope (the old behaviour). *)
+        Hashtbl.remove last_write key
+    | Some q -> Hashtbl.replace last_write key q
+  in
+  (* Lane 69 r15 (review r14 B1a): what a call establishes — the
+     callee's stored result installations, largest-wins per name
+     (matching the final verdict's textually-last tie-break).
+     Touches only [last_write], so visiting an argument through it
+     cannot disturb use/write/search order. *)
+  let note_call_installs f =
+    match f with
+    | TVar g -> (
+        match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+        | None -> ()
+        | Some occs ->
+            List.iter
+              (fun (n, qs) ->
+                match List.rev (List.sort compare qs) with
+                | [] -> ()
+                | q :: _ -> note_write n (Some q))
+              occs.Utils.result_installs)
+    | _ -> ()
+  in
+  (* Innermost tagged installation resolving [name]: transparent
+     sharing conduits are looked past; a genuine unknown binder
+     shadows (no installation). *)
+  let rec resolve scope name =
+    match scope with
+    | [] -> None
+    | (n, inst, real) :: rest ->
+        if n <> name then resolve rest name
+        else (
+          match inst with
+          | Some q -> Some q
+          | None -> if real then None else resolve rest name)
+  in
+  (* Lane 69 r13 (review r12 B1): [live] is false inside a
+     provably untaken IF arm (see the [TIf] case): return points
+     there establish nothing — the arm never executes. Every other
+     recording (uses, writes, searches, callees) still runs, so
+     dead-arm checks and call-site planting are unchanged. *)
+  let rec go scope lits live node =
+    (* Location wrappers are transparent: the walk descends through
+       them and reads every tag from the wrapped node. Bind the
+       stripped node once so tag reads and matching agree. *)
+    let s = strip_located_term node in
+    (* Lane 69 r13 (review r12 B1): record loop-exit installations
+       as execution-last reaching candidates (see [last_write]).
+       Every loop form tags its exit TIf; dead arms never execute. *)
+    (if live then
+     match Utils.cbl84_loop_exit_of s with
+     | [] -> ()
+     | pairs -> List.iter (fun (n, q) -> note_write n (Some q)) pairs);
+    (* The body's own SEARCH anchors, evaluated with the incoming
+       scope exactly like the walk evaluates them (lane 69 r13 B1:
+       the innermost case-insensitive match decides; a shadowed or
+       overwritten outer exact never binds). *)
+    let rec denoting_ci sc x =
+      match sc with
+      | [] -> None
+      | ((n, i, real) as e) :: rest ->
+          if not (Transform_expr.same_ident n x) then denoting_ci rest x
+          else
+            let dead =
+              match i with
+              | Some q -> Utils.cbl84_binder_is_dead q
+              | None -> false
+            in
+            if dead then
+              (match denoting_ci rest x with
+              | None -> Some e
+              | some -> some)
+            else if real then Some e
+            else
+              (match i with
+              | Some _ -> Some e
+              | None -> (
+                  match denoting_ci rest x with
+                  | None -> Some e
+                  | some -> some))
+    in
+    List.iter
+      (fun q ->
+        if Utils.cbl84_is_call_owned_search q then ()
+        else if List.exists (fun (sq, _) -> sq = q) !searches then ()
+        else
+          match find_search q with
+          | None -> ()
+          | Some (v, _, _, _, _) ->
+              let bound =
+                match denoting_ci scope v with
+                | Some (b, _, _) when b = v -> true
+                | _ -> false
+              in
+              searches := (q, bound) :: !searches)
+      (Utils.cbl84_search_anchor_tagged s);
+    (* Lane 69 r12 (review r11 B2): coverage of transitive SEARCH
+       records at nested call anchors. A call-owned copy anchor
+       evaluates its record in the incoming scope — exactly like the
+       post-splice walk evaluates it. When that scope binds the
+       record's VARYING name through a real binder (a conduit only
+       forwards the caller's value, so conduits never cover), the
+       record is settled at this call and needs no outer call-site
+       copy. Keyed by the record's own body occurrence back to its
+       original sequence, counted per anchor carrying it. *)
+    List.iter
+      (fun q ->
+        if not (Utils.cbl84_is_call_owned_search q) then ()
+        else
+          match find_search q with
+          | None -> ()
+          | Some (v, _, _, _, _) -> (
+              match Utils.cbl84_searchref_orig_seq q with
+              | None -> ()
+              | Some orig ->
+                  bump_cover search_cover_total orig;
+                  (* Lane 69 r12: a scope entry settles the record
+                     here when it carries the body's own binding —
+                     a real binder, or a conduit carrying a tagged
+                     installation (the loop counter's own
+                     introduction, a result rebinder): the inner
+                     evaluation then uses the body's value, never
+                     the caller's. An untagged conduit purely
+                     forwards the caller's value, so the outer
+                     scope's binder stays live for it. *)
+                  if
+                    List.exists
+                      (fun (n, inst, real) ->
+                        Transform_expr.same_ident n v
+                        && (real || inst <> None))
+                      scope
+                  then bump_cover search_cover_bound orig
+                  else ()))
+      (Utils.cbl84_search_anchor_tagged s);
+    (* Body use/write occurrences (callarg sequences are nested-call
+       linkage, never body occurrences). *)
+    List.iter
+      (fun q ->
+        match find_use q with
+        | Some (n, _, _, _) ->
+            if not (List.mem q !uses) then uses := q :: !uses;
+            (* Lane 69 r13 (review r12 B2): a loop counter's
+               introduction does not self-bind the loop statement's
+               own occurrence for the outer copy: the shared route
+               evaluates it outside its introduction (the b0
+               SHARED-CONDITION-OUTWARD asymmetry), so the planter
+               call still plants its diagnostic copy. Any other
+               exact installation (a real binder, a nested result
+               rebinder) keeps today's self-bound resolution. *)
+            let is_counter_intro inst =
+              match inst with
+              | None -> false
+              | Some iq -> Utils.cbl84_is_loop_counter_intro iq
+            in
+            if
+              List.exists
+                (fun (n', inst, real) ->
+                  n' = n
+                  && (real
+                     || (inst <> None && not (is_counter_intro inst))))
+                scope
+            then
+              if not (List.mem q !uses_self_bound) then
+                uses_self_bound := q :: !uses_self_bound
+              else ()
+            else ()
+        | None -> (
+            match find_write q with
+            | Some _ ->
+                if not (List.mem q !writes) then writes := q :: !writes
+            | None -> ()))
+      (Utils.cbl84_occ_tagged s);
+    (* Return points: the return continuation applied to the results.
+       Each result's installation is resolved through the dominating
+       scope; several return points union into a set. *)
+    (match s with
+    | TApp (TVar k, args) when k = kname ->
+        if not live then ()
+        else
+          (let rec pair rs vs =
+            match (rs, vs) with
+            | r :: rt, (TVar v) :: vt ->
+                (* Lane 69 r13 (review r12 B1): the binding reported
+                   is the installation that reaches the use on the
+                   definite path — the execution-last visit that
+                   established the variable (see [last_write]). The
+                   lexical scope is only the fallback for names the
+                   body never writes (e.g. threading parameters).
+                   Where two installations genuinely may reach
+                   (an undecidable branch, a test-before loop), the
+                   recorded one is the textually last reaching write;
+                   never a write overwritten on every path. *)
+                (match Hashtbl.find_opt last_write
+                         (String.uppercase_ascii v) with
+                | Some q -> add_result r q
+                | None ->
+                    (match resolve scope v with
+                    | None -> ()
+                    | Some q -> add_result r q));
+                pair rt vt
+            | _ :: rt, _ :: vt -> pair rt vt
+            | _, _ -> ()
+          in
+          pair results args)
+    | _ -> ());
+    match s with
+    | TLet (x, e, rest) ->
+        (* Lane 69 r13 (review r12 B1): a loop application runs its
+           kernel before the rest continues, but the kernel's exit
+           arm (carrying this body's return points) is visited
+           before the body arm writes — so pre-establish the loop's
+           post-state (see [last_write]) before descending into the
+           value. Shape and table are the same rebuild-proof
+           variable-keyed lookup the walk's [tail_loop_exits] uses
+           (node-keyed exit records do not survive the exit-join
+           wrapping); a plain TLet never matches (its rest does not
+           invoke its own binder). Dead arms never execute. *)
+        (if live then
+         match strip_located_term rest with
+         | TApp (f, _) -> (
+             match strip_located_term f with
+             | TVar lv when lv = x -> (
+                 (* Lane 69 r15 (review r14 B1b): refresh the TIMES
+                    loop's post-state from the term as lowered before
+                    the exit arm is visited — the builder scans the
+                    body before pasted callees are spliced in, so a
+                    body that is (or ends in) a call records nothing
+                    without this. No-ops for other loops. *)
+                 Utils.cbl84_refresh_times_loop
+                   (fun n ->
+                     Hashtbl.find_opt last_write
+                       (String.uppercase_ascii n))
+                   e lv;
+                 match Utils.cbl84_loop_exit_var_of lv with
+                 | [] -> ()
+                 | pairs ->
+                     List.iter
+                       (fun (n, q) -> note_write n (Some q))
+                       pairs)
+             | _ -> ())
+         | _ -> ());
+        (* Lane 69 r15 (review r14 B1a): a [build_call] site is a
+           TLet whose value is the call-continuation lambda (holding
+           this body's return point) and whose rest is the shared
+           call — the call runs before the lambda body, but the
+           walk visits the value first. Note the callee's installs
+           before descending into the value (see [last_write]).
+           Gated on the exact call-site shape (lambda value, direct
+           shared call): an ordinary value runs before its rest, so
+           its writes must keep overwriting the call's — the gate
+           keeps that order. Dead arms never execute. *)
+        (if live then
+         match strip_located_term e with
+         | TApp (TValue (VBuiltin "lambda"), _) -> (
+             match strip_located_term rest with
+             | TApp (f, _) -> note_call_installs f
+             | _ -> ())
+         | _ -> ());
+        go scope lits live e;
+        let lits' =
+          match cbl84_eval_lit lits e with
+          | Some v -> (x, v) :: cbl84_kill_lits [ x ] lits
+          | None -> cbl84_kill_lits [ x ] lits
+        in
+        let inst =
+          match List.assoc_opt x (Utils.cbl84_binder_tagged s) with
+          | Some q -> Some q
+          | None -> None
+        in
+        (* Lane 69 r13 (review r12 B1): this binder now establishes
+           the variable for the rest of the body (see [last_write]);
+           a later visit overwriting it replaces the record. Dead
+           arms never execute. *)
+        (if live then note_write x inst);
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop at the value's tail establishes the post-loop
+           reaching installations for the rest; the value's own
+           binder stays newest on top. *)
+        go
+          (Utils.cbl84_push_installs ~keep:(x, inst, true) scope
+             (Utils.cbl84_tail_loop_exits e))
+          lits' live rest
+    | TLetCont (_, params, cont_body, arg) ->
+        let tags = Utils.cbl84_binder_tagged s in
+        let tails = Utils.cbl84_tail_loop_exits arg in
+        let params_only =
+          List.map
+            (fun p ->
+              ( p,
+                (match List.assoc_opt p tags with
+                | Some q -> Some q
+                | None -> (
+                    match
+                      List.find_opt
+                        (fun (n, _) -> Transform_expr.same_ident n p)
+                        tails
+                    with
+                    | Some (_, q) -> Some q
+                    | None -> None)),
+                true ))
+            params
+        in
+        let lits' =
+          match params with
+          | [ p ] -> (
+              match cbl84_eval_lit lits arg with
+              | Some v -> (p, v) :: cbl84_kill_lits [ p ] lits
+              | None -> cbl84_kill_lits [ p ] lits)
+          | _ -> cbl84_kill_lits params lits
+        in
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop at the argument's tail establishes the post-loop
+           reaching installations for the body (the argument runs
+           first): parameters stay innermost, pushed pairs next.
+           Lane 69 r15 (review r14 B1a): the walk claims execution
+           order but visits the body (which holds the return point)
+           before the argument (often the shared call), so the
+           return-point resolve reads [last_write] before the
+           call's installs are noted. Note what the argument
+           establishes before descending into the body: the
+           callee's installs when the argument is a shared call,
+           and the argument-tail loop exits (the pairs the scope
+           push also establishes — [last_write] is consulted
+           first, so a stale caller write must not win over
+           them). Later visits overwrite these, as in execution.
+           The visit order itself is unchanged, preserving
+           first-error order. Dead arms never execute. *)
+        (if live then (
+           (match strip_located_term arg with
+           | TApp (f, _) -> note_call_installs f
+           | _ -> ());
+           List.iter (fun (n, q) -> note_write n (Some q)) tails));
+        go
+          (params_only @ Utils.cbl84_push_installs scope tails)
+          lits' live cont_body;
+        go scope lits live arg
+    | TApp (TValue (VBuiltin "lambda"), args) -> (
+        match List.rev args with
+        | b :: rev_params ->
+            let scope' =
+              List.fold_left
+                (fun sc arg ->
+                  match arg with
+                  | (TVar p as leaf) ->
+                      let inst =
+                        match
+                          List.find_opt
+                            (fun (n, _) ->
+                              Transform_expr.same_ident n p)
+                            (Utils.cbl84_binder_tagged leaf)
+                        with
+                        | Some (_, q) -> Some q
+                        | None -> None
+                      in
+                      (p, inst, false) :: sc
+                  | _ -> sc)
+                scope rev_params
+            in
+            let lits' =
+              cbl84_kill_lits
+                (List.filter_map
+                   (function TVar p -> Some p | _ -> None)
+                   rev_params)
+                lits
+            in
+            go scope' lits' live b;
+            List.iter
+              (function
+                | TVar _ -> () | a -> go scope lits live a)
+              rev_params
+        | [] -> ())
+    | TApp (f, args) ->
+        (* A call to a nested shared function: its stored
+           body-occurrence sets belong to this body transitively
+           (the callee is built before its callers, so its sets are
+           stored already). The call's own linkage stays excluded
+           (call-owned copies, callarg arguments). *)
+        (match f with
+        | TVar g ->
+            if Hashtbl.mem Utils.cbl84_func_body_occs g then (
+              if not (List.mem g !callees) then callees := g :: !callees)
+        | _ -> ());
+        (* Lane 69 r13 (review r12 B1): a shared call establishes
+           its results' reaching installations at this point in
+           execution order (see [last_write]) — a later TLet or
+           call overwrites them, and they overwrite earlier ones.
+           The callee's stored result set can hold several installs
+           (branchy bodies); take the largest, matching the final
+           verdict's textually-last tie-break. Dead arms never
+           execute. Lane 69 r15: shared with the TLetCont
+           pre-note (see [note_call_installs]). *)
+        (if live then note_call_installs f else ());
+        go scope lits live f;
+        List.iter (go scope lits live) args
+    | TContApp (_, args) -> List.iter (go scope lits live) args
+    | TPrimApp (_, args, _) -> List.iter (go scope lits live) args
+    | TIf (c, t, e) ->
+        go scope lits live c;
+        (* Lane 69 r13 (review r12 B1): exactly like the walk — a
+           loop-exit then-arm establishes the post-loop reaching
+           installations for the exit code. *)
+        let exits =
+          match t with
+          | TLocated (_, t') -> Utils.cbl84_loop_exit_of t'
+          | _ -> Utils.cbl84_loop_exit_of t
+        in
+        let tscope = Utils.cbl84_push_installs scope exits in
+        (match cbl84_eval_lit lits c with
+        | Some (Utils.LBool true) ->
+            go tscope lits live t;
+            go scope lits false e
+        | Some (Utils.LBool false) ->
+            go scope lits false t;
+            go scope lits live e
+        | _ ->
+            go tscope lits live t;
+            go scope lits live e)
+    | TSelect (e, _) -> go scope lits live e
+    | THalt t -> go scope lits live t
+    | TVar _ | TValue _ | TError _ -> ()
+    | TLocated _ -> ()
+    (* [s] is already location-stripped; the arm is for exhaustiveness. *)
+  in
+  go [] [] true body;
+  let result_installs =
+    List.filter_map
+      (fun r ->
+        match Hashtbl.find_opt result_sets r with
+        | None | Some [] -> None
+        | Some qs -> Some (r, List.sort_uniq compare qs))
+      results
+  in
+  (* Lane 69 r12 (review r11 B1): a result's installation set is the
+     union over the body's OWN return points only — the resolved
+     dominating installations. A nested callee's installs already
+     flow through the return-point scope (the call's result rebinder
+     carries them, killed by the body's later writes exactly like the
+     pasted form); unioning the callee's stored set again resurrects
+     installs the body overwrote, and the largest-first tag then names
+     the stale one. *)
+  (* Lane 69 r12 (review r11 B2): a transitive SEARCH record
+     propagates to this body's callers only while its binder is not
+     live here. A record settled at every nested anchor carrying it
+     ([search_covered] above) evaluates where its binder is live, so
+     an outer call-site copy — evaluated in a scope where the binder
+     is not live — must not be planted for it. *)
+  let search_covered q =
+    match Hashtbl.find_opt search_cover_total q with
+    | None -> false
+    | Some total -> (
+        total > 0
+        &&
+        match Hashtbl.find_opt search_cover_bound q with
+        | Some n -> n >= total
+        | None -> false)
+  in
+  let union_lists own get =
+    List.sort_uniq compare
+      (own
+      @ List.concat_map
+          (fun g ->
+            match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+            | Some o -> get o
+            | None -> [])
+          !callees)
+  in
+  let union_searches own =
+    let extra =
+      List.concat_map
+        (fun g ->
+          match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+          | Some (o : Utils.cbl84_body_occs) ->
+              List.map
+                (fun (sq, b) -> (sq, b || search_covered sq))
+                o.searches
+          | None -> [])
+        !callees
+    in
+    List.sort_uniq compare (own @ extra)
+  in
+  { Utils.searches = union_searches (List.rev !searches);
+    uses = union_lists (List.rev !uses) (fun o -> o.uses);
+    writes = union_lists (List.rev !writes) (fun o -> o.writes);
+    result_installs;
+    uses_self_bound =
+      union_lists (List.rev !uses_self_bound) (fun o -> o.uses_self_bound)
+  }
+
 (** Nest single-param value lambdas: [lambda v1 (lambda v2 ... body)],
     the same encoding the fix-combinator loops use. *)
 let nest_lambdas vars body =
@@ -6471,6 +7618,31 @@ let build_call ~ctx ?site spec rest =
         (String.concat ";" spec.params)
   | _ -> ());
   let kc = fresh_var "__cabol_perf_ret" in
+  (* Lane 69 r11 (review r10 B3): the callee's body-occurrence sets,
+     collected by traversing the built body term when the shared
+     function was built ([cbl84_collect_body_occs]) — never selected
+     by spelling or source containment. A call without a stored body
+     (no shared body was built for this generated name) plants
+     nothing; the walk then has no body-occurrence evidence at this
+     site and records gaps instead of refusing. *)
+  let body_occs =
+    match Hashtbl.find_opt Utils.cbl84_func_body_occs spec.fname with
+    | Some o -> o
+    | None ->
+        (match site with
+        | Some loc ->
+            Utils.cbl84_record_gap "func-body-occs-missing" loc spec.pname
+        | None -> ());
+        Utils.cbl84_empty_body_occs
+  in
+  (* Lane 69 r11 (review r10 B3): every result rebinder carries the
+     installation sequences of the body installations it returns
+     (all of them when there are several, as a set), assigned when
+     the shared function was built — never recovered by spelling or
+     containment. Pairs are tagged largest-first so the walk's
+     first-match resolution names the latest installation. A result
+     with no stored installation stays untagged (a coverage gap
+     downstream, never a refusal). *)
   let rhs =
     match spec.results with
     | [] ->
@@ -6479,7 +7651,19 @@ let build_call ~ctx ?site spec rest =
         | Some loc -> Hashtbl.replace Utils.fresh_var_locs unit loc
         | None -> ());
         TApp (mk_value (VBuiltin "lambda"), [ mk_var unit; rest ])
-    | _ -> nest_lambdas spec.results rest
+    | _ ->
+        List.fold_right
+          (fun v inner ->
+            let leaf = mk_var v in
+            (match List.assoc_opt v body_occs.Utils.result_installs with
+            | Some qs ->
+                Utils.cbl84_tag_binder leaf
+                  (List.map
+                     (fun q -> (v, q))
+                     (List.rev (List.sort compare qs)))
+            | None -> ());
+            TApp (mk_value (VBuiltin "lambda"), [ leaf; inner ]))
+          spec.results rest
   in
   (* The call continuation belongs to the PERFORM site (not to
      wherever the resolver happens to run): tag it so source maps
@@ -6527,12 +7711,121 @@ let build_call ~ctx ?site spec rest =
     tag site v;
     TLetCont (kk, [ v ], k (mk_var v), TPrimApp (primop, [ chain ], kk))
   in
+  (* Lane 69 r11 (review r10 B1/B3): anchor this call site for
+     the post-splice check (no CPS effect). One call-site argument
+     per body read (resp. write) occurrence in the stored
+     body-occurrence sets — each carrying its body occurrence's
+     identity; one call-site SEARCH copy per body SEARCH record the
+     body does not bind itself. The sets were collected by
+     traversing the built body term, never by spelling or source
+     containment. Exact/bound names have no body emission and
+     produce no argument. The walk evaluates the copies in the
+     caller scope at this site, while the callee's own anchor keeps
+     its check (skipped under the sharing conduit) for the inline
+     and pasted routes. *)
+  let record_cbl84_call_site () =
+    match site with
+    | None -> ([], [])
+    | Some call_site ->
+        let find_use q =
+          List.find_opt
+            (fun (_, _, _, qq) -> qq = q)
+            !Utils.cbl84_unbound_uses
+        in
+        let find_write q =
+          List.find_opt
+            (fun (_, _, _, qq) -> qq = q)
+            !Utils.cbl84_unbound_writes
+        in
+        let find_search q =
+          List.find_opt
+            (fun (_, _, _, qq, _) -> qq = q)
+            !Utils.cbl84_search_refs
+        in
+        let arg_seqs = ref [] in
+        let search_seqs = ref [] in
+        (* Body reads: one argument per body occurrence. The
+           argument carries the record's own name — the same name
+           the body occurrence records, never matched by
+           spelling. Lane 69 r13 (review r12 B2): no copy for a
+           use the body binds itself at the occurrence (an exact
+           real binder or a conduit carrying the body's own
+           installation, e.g. a loop condition under its own
+           counter): the occurrence reads the body's value, so an
+           outer copy would resolve it outward past the binding.
+           Other uses still copy outward: a transitively forwarded
+           free name is an end-to-end provision check against the
+           outer caller. *)
+        List.iter
+          (fun bq ->
+            match find_use bq with
+            | None -> ()
+            | Some (n, o, st, _) ->
+                if List.mem bq body_occs.Utils.uses_self_bound then ()
+                else if not (is_linkage_param n) then
+                  let aq =
+                    Utils.cbl84_record_callarg n o st call_site
+                      spec.pname bq
+                  in
+                  arg_seqs := (n, aq) :: !arg_seqs)
+          body_occs.Utils.uses;
+        (* Body writes: one result argument per body occurrence. *)
+        List.iter
+          (fun bq ->
+            match find_write bq with
+            | None -> ()
+            | Some (n, o, st, _) ->
+                let aq =
+                  Utils.cbl84_record_callarg n o st call_site spec.pname
+                    bq
+                in
+                arg_seqs := (n, aq) :: !arg_seqs)
+          body_occs.Utils.writes;
+        (* Body SEARCH references: one call-site copy per record the
+           body does not bind itself (scope-resolved at function
+           build). A body-bound VARYING — e.g. an inner counter
+           stepping its own SEARCH — is settled exactly by the
+           callee's own check and no caller verdict is due. The copy
+           carries the body occurrence's identity under a fresh
+           sequence — keyed by (body occurrence, call site), never
+           merged with the body emission or a same-spelled copy.
+           Generated plumbing (no occurrence) keeps the legacy
+           record. *)
+        List.iter
+          (fun (sq, body_bound) ->
+            if not body_bound then
+              match find_search sq with
+              | None -> ()
+              | Some (v, op, _, _, bocc) -> (
+                  let q =
+                    match bocc with
+                    | Some occ ->
+                        Utils.cbl84_record_searchref_copy occ v op
+                          call_site
+                    | None -> Utils.cbl84_record_searchref v op call_site
+                  in
+                  Utils.cbl84_mark_call_owned_search q;
+                  search_seqs := q :: !search_seqs))
+          body_occs.Utils.searches;
+        (!arg_seqs, !search_seqs)
+  in
+  let callarg_seqs, search_copy_seqs = record_cbl84_call_site () in
+  let arg_seqs_for p =
+    List.filter_map
+      (fun (n, q) -> if n = p then Some q else None)
+      callarg_seqs
+  in
   let rec build_args params k =
     match params with
     | [] -> k []
     | p :: ps ->
-        if not (is_linkage_param p) then
-          build_args ps (fun args -> k (mk_var p :: args))
+        if not (is_linkage_param p) then begin
+          let leaf = mk_var p in
+          List.iter
+            (fun q -> Utils.cbl84_tag_occ leaf q)
+            (arg_seqs_for p);
+          build_args ps (fun args -> k (leaf :: args))
+        end
         else
           let chain = linkage_chain p in
           if needs_unwrap p then
@@ -6554,8 +7847,17 @@ let build_call ~ctx ?site spec rest =
           Printf.eprintf "PERFORM-CALL %s args=[%s]\n%!" spec.pname
             (String.concat ";" (List.map show_arg arg_terms))
       | _ -> ());
-      TLet
-        (kc, rhs, TApp (mk_var spec.fname, arg_terms @ [ mk_var kc ])))
+      (* Lane 69 r11 (review r10 B1): the call node carries the
+         planted SEARCH copy sequences as anchor tags, so the
+         post-splice walk evaluates exactly these records in the
+         caller scope — selection by lowered identity, never by
+         anchor-span matching. *)
+      let call =
+        TLet
+          (kc, rhs, TApp (mk_var spec.fname, arg_terms @ [ mk_var kc ]))
+      in
+      List.iter (Utils.cbl84_tag_search_anchor call) search_copy_seqs;
+      call)
 
 (** True iff some loop in [stmts] (at any depth) has a function
     paragraph in its transitive callee set. Such paragraphs must be
@@ -6700,7 +8002,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
   let rec res_tail t hole site =
     match t with
     | TLocated (loc, t) -> TLocated (loc, res_tail t hole (Some loc))
-    | TLet (x, e, body) ->
+    | (TLet (x, e, body) as t_old) ->
+        let carry t =
+          Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+          t
+        in
         let body' = res_tail body hole site in
         (match marker_at e with
         | Some (locs, name) -> (
@@ -6720,11 +8026,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
                     (TLet (x, e, body'))
                 in
                 res_nohole site s'
-            | None -> TLet (x, res_nohole site e, body'))
+            | None -> carry (TLet (x, res_nohole site e, body')))
         | None ->
-            if uses_var x body' then TLet (x, res_nohole site e, body')
+            if uses_var x body' then carry (TLet (x, res_nohole site e, body'))
             else if hole_used e then res_tail e (Some body') site
-            else TLet (x, res_tail e (Some body') site, body'))
+            else carry (TLet (x, res_tail e (Some body') site, body')))
     | TVar v -> (
         match marker_func v with
         | Some f -> (
@@ -6740,8 +8046,10 @@ let resolve_function_markers ~ctx ~funcs ~top_hole term =
         | None -> t)
     | TIf (c, th, el) ->
         TIf (res_nohole site c, res_tail th hole site, res_tail el hole site)
-    | TLetCont (k, ps, c, a) ->
-        TLetCont (k, ps, res_tail c hole site, res_tail a hole site)
+    | (TLetCont (k, ps, c, a) as t_old) ->
+        let t = TLetCont (k, ps, res_tail c hole site, res_tail a hole site) in
+        Utils.cbl84_carry_binder ~from:t_old ~to_:t;
+        t
     | TApp (f, args) -> TApp (res_tail f hole site, List.map (fun a -> res_tail a hole site) args)
     | TContApp (k, args) ->
         TContApp (k, List.map (res_nohole site) args)
