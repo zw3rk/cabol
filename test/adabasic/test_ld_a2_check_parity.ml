@@ -1570,6 +1570,138 @@ let test_boundary_famonly_refusals _ =
 
 (* ------------------------------------------------------------------ *)
 
+(* ------------------------------------------------------------------ *)
+(* Lane 99 r8 (class (iii)): parameterized no-CONTEXT SPENDING bodies  *)
+(* no route owns refuse in public check with compile's E2401 triple.  *)
+
+let e2401_body_message_text =
+  "checked validator body has no supported AdaBasic lowering"
+
+(* Library check refusal (bare ABAS-E2401 at the first statement) plus
+   the compile triple at default and -O1. The CLI wraps the bare check
+   code exactly as compile wraps the chain refusal
+   ([check_subcommand_outcome] item-3 arm), so both triples agree. *)
+let expect_e2401_body_parity_o1 ~label ~line ~column src =
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": check code") "ABAS-E2401" error.Syntax.code;
+  assert_equal ~msg:(label ^ ": check line") line
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:(label ^ ": check column") column
+    error.Syntax.span.Syntax.start.Syntax.column;
+  assert_equal ~msg:(label ^ ": check message") e2401_body_message_text
+    error.Syntax.message;
+  let expected =
+    Printf.sprintf "%s:%d:%d: error: [ABAS-LOWER] [ABAS-E2401] %s"
+      "ld-a2.abas" line column e2401_body_message_text
+  in
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": compile triple") ~printer:(fun s -> s)
+    expected text;
+  let text_o1 = compile_none_o1 ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": -O1 compile triple") ~printer:(fun s -> s)
+    expected text_o1
+
+let twice_heads =
+  [ "FUNCTION Twice(N AS Integer) AS Integer"; "RETURN N * 2";
+    "END FUNCTION"; "VALIDATOR V SPENDING" ]
+
+let test_r8_bool_param_bare _ =
+  expect_e2401_body_parity_o1 ~label:"r8 bool-param-bare" ~line:5 ~column:1
+    (spn_source [ "PARAMETER Ready AS Boolean"; "REQUIRE Ready"; "ACCEPT" ])
+
+let test_r8_bool_param_eq_true _ =
+  expect_e2401_body_parity_o1 ~label:"r8 bool-param-eq-true" ~line:5 ~column:1
+    (spn_source
+       [ "PARAMETER Ready AS Boolean"; "REQUIRE Ready = TRUE"; "ACCEPT" ])
+
+let test_r8_func_call_leg _ =
+  expect_e2401_body_parity_o1 ~label:"r8 func-call-leg" ~line:8 ~column:1
+    (source twice_heads
+       [ "PARAMETER X AS Integer"; "REQUIRE Twice(X) > 1"; "ACCEPT" ])
+
+let test_r8_int_eq_bool_mixed _ =
+  expect_e2401_body_parity_o1 ~label:"r8 int-eq-bool-mixed" ~line:5 ~column:1
+    (spn_source
+       [ "PARAMETER X AS Integer"; "REQUIRE X > 1"; "REQUIRE TRUE"; "ACCEPT" ])
+
+let test_r8_reject_terminal _ =
+  expect_e2401_body_parity_o1 ~label:"r8 reject-terminal" ~line:5 ~column:1
+    (spn_source
+       [ "PARAMETER X AS Integer"; "REQUIRE X > 1"; "REJECT \"no\"" ])
+
+let test_r8_int_param_let _ =
+  expect_e2401_body_parity_o1 ~label:"r8 int-param-let" ~line:5 ~column:1
+    (spn_source
+       [ "PARAMETER X AS Integer"; "LET Y = X"; "REQUIRE Y > 1"; "ACCEPT" ])
+
+let test_r8_paren_call_leg _ =
+  expect_e2401_body_parity_o1 ~label:"r8 paren-call-leg" ~line:8 ~column:1
+    (source twice_heads
+       [ "PARAMETER X AS Integer"; "REQUIRE (Twice(X)) > 1"; "ACCEPT" ])
+
+let test_r8_true_literal _ =
+  expect_e2401_body_parity_o1 ~label:"r8 true-literal" ~line:5 ~column:1
+    (spn_source [ "PARAMETER X AS Integer"; "REQUIRE TRUE"; "ACCEPT" ])
+
+let test_r8_param_deadline_only _ =
+  expect_e2401_body_parity_o1 ~label:"r8 param-deadline-only" ~line:5 ~column:1
+    (spn_source
+       [ "PARAMETER D AS PosixTime";
+         "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(D)"; "ACCEPT" ])
+
+let test_r8_if_over_enum_param _ =
+  expect_e2401_body_parity_o1 ~label:"r8 if-over-enum-param" ~line:6 ~column:1
+    (source
+       [ "TYPE Stage AS ENUM (Locked, Released)"; "VALIDATOR V SPENDING" ]
+       [ "PARAMETER S AS Stage"; "IF S = Locked THEN"; "ACCEPT"; "ELSE";
+         "REJECT \"already released\""; "END IF" ])
+
+let test_r8_for_each_body _ =
+  expect_e2401_body_parity_o1 ~label:"r8 for-each-body" ~line:7 ~column:1
+    (source
+       [ "TYPE Values AS LIST OF Integer MAX 4"; "VALIDATOR V SPENDING" ]
+       [ "PARAMETER Choice AS Integer"; "PARAMETER Items AS Values";
+         "FOR EACH Item IN Items"; "IF Choice > 0 THEN"; "ACCEPT"; "ELSE";
+         "REJECT \"negative item\""; "END IF"; "NEXT Item"; "ACCEPT" ])
+
+let test_r8_in_membership_param_key _ =
+  expect_e2401_body_parity_o1 ~label:"r8 in-membership-param-key" ~line:7
+    ~column:1
+    (source
+       [ "TYPE Signers AS LIST OF PaymentKeyHash MAX 9";
+         "VALIDATOR V SPENDING" ]
+       [ "PARAMETER TxSigners AS Signers";
+         "PARAMETER RequiredSigner AS PaymentKeyHash";
+         "REQUIRE RequiredSigner IN TxSigners"; "ACCEPT" ])
+
+(* The catalog-name twin of the deadline-only shape: the envelope admits
+   Authorize, so check refuses with the factory-hint text at the
+   validator span — exactly the triple compile reports (hint plus the
+   contract command notes). *)
+let test_r8_hint_deadline_authorize _ =
+  let src =
+    String.concat "\n"
+      [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR Authorize SPENDING";
+        "PARAMETER D AS PosixTime";
+        "REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(D)"; "ACCEPT";
+        "END VALIDATOR"; "END CONTRACT"; "" ]
+  in
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:"r8 hint: check code" "ABAS-E2401" error.Syntax.code;
+  assert_equal ~msg:"r8 hint: check line" 3
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_bool "r8 hint: names the contract route"
+    (contains ~needle:"binds no validator policy" error.Syntax.message
+     && contains ~needle:"Authorize" error.Syntax.message);
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  assert_bool "r8 hint: compile names the route"
+    (contains ~needle:"[ABAS-E2401]" text);
+  assert_bool "r8 hint: compile carries the command"
+    (contains ~needle:"contract compile --validator" text);
+  let text_o1 = compile_none_o1 ~filename:"ld-a2.abas" src in
+  assert_bool "r8 hint: -O1 compile carries the command"
+    (contains ~needle:"contract compile --validator" text_o1)
+
 let suite =
   "LD-A2 check-compile parity"
   >::: [
@@ -1665,6 +1797,19 @@ let suite =
          >:: test_boundary_payload_free_accepts;
          "B1 boundary nonfamily refusals" >:: test_boundary_nonfamily_refusals;
          "B1 boundary fam-only refusals" >:: test_boundary_famonly_refusals;
+         "r8 bool-param-bare" >:: test_r8_bool_param_bare;
+         "r8 bool-param-eq-true" >:: test_r8_bool_param_eq_true;
+         "r8 func-call-leg" >:: test_r8_func_call_leg;
+         "r8 int-eq-bool-mixed" >:: test_r8_int_eq_bool_mixed;
+         "r8 reject-terminal" >:: test_r8_reject_terminal;
+         "r8 int-param-let" >:: test_r8_int_param_let;
+         "r8 paren-call-leg" >:: test_r8_paren_call_leg;
+         "r8 true-literal" >:: test_r8_true_literal;
+         "r8 param-deadline-only" >:: test_r8_param_deadline_only;
+         "r8 if-over-enum-param" >:: test_r8_if_over_enum_param;
+         "r8 for-each-body" >:: test_r8_for_each_body;
+         "r8 in-membership-param-key" >:: test_r8_in_membership_param_key;
+         "r8 hint-deadline-authorize" >:: test_r8_hint_deadline_authorize;
        ]
 
 let () = run_test_tt_main suite

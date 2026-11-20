@@ -148,9 +148,16 @@ REQUIRE TRUE
 ACCEPT
 END VALIDATOR
 END CONTRACT|} in
+  (* Lane 99 r8 (class (iii)): the TRUE-leg body over a parameter has
+     no lowering (the FUNCTION/TYPE envelope also keeps it out of every
+     catalog hint), so public check refuses it with compile's E2401
+     triple at the first REQUIRE (12:1). *)
   match A.Basic_check.check_source ~filename:"ordinary-types.abas" ordinary with
-  | Ok _ -> ()
-  | Error error -> assert_failure (A.Syntax.error_to_string error)
+  | Ok _ -> assert_failure "ordinary TRUE-leg body unexpectedly checked"
+  | Error error ->
+      assert_equal ~msg:"ordinary code" "ABAS-E2401" error.code;
+      assert_equal ~msg:"ordinary line" 12 error.span.start.line;
+      assert_equal ~msg:"ordinary column" 1 error.span.start.column
 
 let live_source iterable =
   "PROGRAM P\nFOR EACH Output IN " ^ iterable ^ "\nREQUIRE TRUE\nNEXT Output\n"
