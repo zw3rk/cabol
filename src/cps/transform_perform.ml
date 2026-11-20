@@ -9786,13 +9786,29 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
         scan args
     | _ -> None
   in
-  (* Lane 86 r14b keep: the first nested performed paragraph's name
-     no caller binding or declaration reaches (same scan as the
-     removed call-site refusal), kept only when the resolved paste
-     binds it anyway. A free survivor is lane 69's refusal; a bound
-     one would otherwise compile. Returns the name with its first
-     located read span. *)
-  let keep_unreached_bound bound f r =
+  (* Lane 86 r14b keep: the first paste-occurring name no caller
+     binding or declaration reaches that lane 69's machinery stays
+     silent on (a loop-counter, write or wrapper binder the shared
+     callee cannot see). A read lane 69 records that survives free
+     to the validator is lane 69's located refusal (BE-CPS-WF at the
+     read, or did-you-mean CBL-84 at the operand); the keep defers
+     to it — unless the name is a parameter of the shared function
+     being built, which the post-resolution wrapper binds (silencing
+     the validator downstream). An unrecorded, bound or
+     wrapper-bound survivor would otherwise compile the paste to a
+     value, fault or capture where the decided behavior is a located
+     refusal, so the keep emits lane 69's no-declaration wording at
+     the read span. Compiler-minted names ([Utils.fresh_var_locs])
+     are machinery, never a user read. Returns the name with its
+     first located read span. *)
+  let keep_bound_unreached bound f r =
+    (* Shared-function binders are compiler-generated: never report
+       them (same exclusion as the removed post-resolution check). *)
+    let generated =
+      List.map (fun e -> e.spec.fname) funcs
+      @ List.map (fun e -> e.spec.kname) funcs
+    in
+    let free = body_free_vars_list r in
     let is_supplied v =
       suppliable bound v
       || VarSet.exists (fun u -> Transform_expr.same_ident u v) bound
@@ -9809,28 +9825,63 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
            (fun (r, _) -> Transform_expr.same_ident r v)
            ctx.Transform_context.redefines
     in
-    let rec scan = function
-      | [] -> None
-      | n :: rest -> (
-          match find n with
-          | None -> scan rest
-          | Some g -> (
-              match
-                List.find_opt
-                  (fun p -> not (is_supplied p) && not (is_declared p))
-                  g.spec.params
-              with
-              | Some p -> Some p
-              | None -> scan rest))
+    let is_minted v = Hashtbl.mem Utils.fresh_var_locs v in
+    let lane69_records v =
+      match Utils.cbl84_recorded_read_span v with
+      | Some _ -> true
+      | None -> false
     in
-    match scan (splice_markers [] f.splice_body) with
-    | None -> None
-    | Some p ->
-        if List.mem p (body_free_vars_list r) then None
-        else
-          (match first_located_read p r with
-           | Some loc -> Some (p, loc)
-           | None -> None)
+    (* A case-differing binder anywhere denotes this reference for
+       lane 69's did-you-mean (2026-11-12 decision rule 1): the keep
+       defers to it. Flow installs record loop counters and implicit
+       locals the declaration tables do not cover; plumbing installs
+       never denote (lane 69 r11: coverage gap, not a candidate). *)
+    let has_flow_case_variant v =
+      List.exists
+        (fun (n, _, _, q) ->
+          n <> v
+          && Transform_expr.same_ident n v
+          && not (Utils.cbl84_is_plumbing_seq q))
+        !Utils.cbl84_flow_installs
+    in
+    (* Occurring reads in paste walk order, first occurrence only
+       (markers excluded: paragraph names are not data reads). *)
+    let rec occurs acc t =
+      let seen v = List.mem v acc || List.mem v generated in
+      let add v = if seen v then acc else v :: acc in
+      match t with
+      | TLocated (_, t') -> occurs acc t'
+      | TVar w when perform_marker_name w = None -> add w
+      | TVar _ -> acc
+      | TLet (_, e, body) -> occurs (occurs acc e) body
+      | TLetCont (_, _, c, a) -> occurs (occurs acc c) a
+      | TIf (c, th, el) -> occurs (occurs (occurs acc c) th) el
+      | TApp (f, args) ->
+          List.fold_left occurs (occurs acc f) args
+      | TContApp (_, args) | TPrimApp (_, args, _) ->
+          List.fold_left occurs acc args
+      | _ -> acc
+    in
+    let names = List.rev (occurs [] r) in
+    let params = f.spec.params in
+    let rec pick = function
+      | [] -> None
+      | v :: rest ->
+          if
+            perform_marker_name v <> None
+            || List.mem v generated
+            || is_minted v || is_supplied v || is_declared v
+            || has_flow_case_variant v
+          then pick rest
+          else if
+            lane69_records v && List.mem v free && not (List.mem v params)
+          then pick rest
+          else (
+            match first_located_read v r with
+            | Some loc -> Some (v, loc)
+            | None -> pick rest)
+    in
+    pick names
   in
   (* Lane 86 r11 (review r9 B2): a paragraph marker sitting in a loop
      take branch of the pasted paragraph [f] that names a known shared
@@ -9989,7 +10040,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                     (TLet (x, e, body'))
                 in
                 let r = res_nohole site bound s' in
-                (match keep_unreached_bound bound f r with
+                (match keep_bound_unreached bound f r with
                  | None -> ()
                  | Some (v, loc) ->
                      Error.raise
@@ -10047,7 +10098,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                   if no_hole then res_nohole site bound s2
                   else res_tail bound s2 (Some h) site
                 in
-                (match keep_unreached_bound bound f r with
+                (match keep_bound_unreached bound f r with
                  | None -> ()
                  | Some (v, loc) ->
                      Error.raise
