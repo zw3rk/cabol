@@ -319,11 +319,11 @@ let rec nested_quads k hole =
 
 let test_guard_nested_quad_boundary _ =
   let leaf = U.Constant (U.Integer Z.zero) in
-  (* k=341: the r13 misfire shape — binary folding measured 1025
-     (refuse) while pluc loads; the recalibrated metric says 343. *)
-  assert_equal 343
-    (Opt.program_nesting_depth (nested_quads 341 leaf))
-    ~msg:"341 nested quads measure 343 (loads)";
+  (* k=511: the true misfire shape — binary folding measured 1025
+     (refuse) while pluc loads; the recalibrated metric says 513. *)
+  assert_equal 513
+    (Opt.program_nesting_depth (nested_quads 511 leaf))
+    ~msg:"511 nested quads measure 513 (loads)";
   (* The pluc boundary: 1022 nested quads load, 1023 do not. *)
   assert_equal 1024
     (Opt.program_nesting_depth (nested_quads 1022 leaf))
@@ -353,7 +353,7 @@ let test_guard_spine_sees_through_located _ =
 
 (* End to end: 400 nested quads printed by the real printer load in
    the pinned pluc and pass the guard physically unchanged. Binary
-   folding measured 1202 (a rewrite); pluc sees 402. *)
+   folding measured 803 (a rewrite); pluc sees 402. *)
 let test_guard_wide_spine_artifact_loads _ =
   let term = nested_quads 400 (U.Constant (U.Integer Z.zero)) in
   assert_equal 402 (Opt.program_nesting_depth term)
