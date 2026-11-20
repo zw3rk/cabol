@@ -236,16 +236,20 @@ val max_encodable_program_depth : int
 (** AST nesting limit of the pinned evaluator (program wrapper plus
     every term node including leaves): deeper terms do not load.
     Calibrated against pluc (1022 nested lambdas parse, 1023 do not;
-    the same boundary holds for applications). *)
+    each flat [...] application bracket counts one level however wide,
+    lane 91 r14). *)
 
 val term_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a term: [TLocated] is transparent (omitted from
     serialization), every other node adds 1 — except a variable,
-    builtin or error, which count 0, and a constant, which contributes
+    builtin or error, which count 0, a constant, which contributes
     its type-tree node count (atoms: 1, the node itself; list/pair
     constants count type nesting as the pinned evaluator does, lane 91
     r10 ruling 1; lane 91 r12 N2 made the var/builtin/error leaves
-    exact). *)
+    exact), and a left-nested [Apply] spine, which counts 1 for the
+    whole spine (lane 91 r14: pluc counts each flat [...] application
+    bracket once however wide, and the printer spells a spine as one
+    bracket). *)
 
 val program_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a program with the given body: 1 (the program

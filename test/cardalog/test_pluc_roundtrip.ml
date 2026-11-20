@@ -276,6 +276,99 @@ let test_guard_leaf_depth_var_builtin_error _ =
         | None -> false))
     leaves
 
+(* Lane 91 r14 (controller ruling 2026-11-21, option A): an Apply
+   spine counts ONE level — pluc counts each flat [...] application
+   bracket once however wide, and the printer spells a left-nested
+   spine as one bracket. A 1022-wide flat bracket loads; nested
+   brackets refuse past 1024; the lam/delay/force single-chain
+   boundaries and 0 leaves are unchanged (cells above). *)
+let test_guard_apply_spine_counts_one _ =
+  let head = U.Builtin U.AddInteger in
+  let arg i = U.Constant (U.Integer (Z.of_int i)) in
+  let rec spine term = function
+    | 0 -> term
+    | n -> spine (U.Apply (term, arg n)) (n - 1)
+  in
+  (* [addInteger 3 2 1]: one bracket over leaves costing 1. *)
+  assert_equal 3
+    (Opt.program_nesting_depth (spine head 3))
+    ~msg:"a 3-wide spine measures program depth 3 (one bracket level)";
+  (* A 1022-wide flat bracket loads in pluc: the metric must agree. *)
+  let wide1022 = spine head 1022 in
+  assert_equal 3
+    (Opt.program_nesting_depth wide1022)
+    ~msg:"a 1022-wide spine measures program depth 3 (loads)";
+  assert_bool "a 1022-wide spine returns physically unchanged"
+    (match Opt.ensure_encodable_depth wide1022 with
+    | Some identical -> identical == wide1022
+    | None -> false)
+
+(* Nested ifThenElse quads: [(builtin ifThenElse) c <hole> e] nested k
+   deep in the middle argument — the canonical shape of a wide-bracket
+   ladder. Each rung is one bracket over a con leaf. *)
+let rec nested_quads k hole =
+  if k <= 0 then hole
+  else
+    nested_quads (k - 1)
+      (U.Apply
+         ( U.Apply
+             ( U.Apply
+                 (U.Builtin U.IfThenElse, U.Constant (U.Integer (Z.of_int 1))),
+               hole ),
+           U.Constant (U.Integer (Z.of_int 2)) ))
+
+let test_guard_nested_quad_boundary _ =
+  let leaf = U.Constant (U.Integer Z.zero) in
+  (* k=341: the r13 misfire shape — binary folding measured 1025
+     (refuse) while pluc loads; the recalibrated metric says 343. *)
+  assert_equal 343
+    (Opt.program_nesting_depth (nested_quads 341 leaf))
+    ~msg:"341 nested quads measure 343 (loads)";
+  (* The pluc boundary: 1022 nested quads load, 1023 do not. *)
+  assert_equal 1024
+    (Opt.program_nesting_depth (nested_quads 1022 leaf))
+    ~msg:"1022 nested quads measure 1024 (loads)";
+  assert_equal 1025
+    (Opt.program_nesting_depth (nested_quads 1023 leaf))
+    ~msg:"1023 nested quads measure 1025 (refused)";
+  let fitting = nested_quads 10 leaf in
+  assert_bool "fitting nested quads return physically unchanged"
+    (match Opt.ensure_encodable_depth fitting with
+    | Some identical -> identical == fitting
+    | None -> false)
+
+(* The metric mirrors the printer's spine walk including TLocated
+   transparency: a located inner spine still prints as one bracket. *)
+let test_guard_spine_sees_through_located _ =
+  let loc = Cabol_common.Ast.dummy_loc in
+  let inner =
+    U.Apply (U.Builtin U.AddInteger, U.Constant (U.Integer (Z.of_int 1)))
+  in
+  let term =
+    U.Apply
+      (U.TLocated (loc, inner), U.Constant (U.Integer (Z.of_int 2)))
+  in
+  assert_equal 3 (Opt.program_nesting_depth term)
+    ~msg:"a located inner spine still measures one bracket level"
+
+(* End to end: 400 nested quads printed by the real printer load in
+   the pinned pluc and pass the guard physically unchanged. Binary
+   folding measured 1202 (a rewrite); pluc sees 402. *)
+let test_guard_wide_spine_artifact_loads _ =
+  let term = nested_quads 400 (U.Constant (U.Integer Z.zero)) in
+  assert_equal 402 (Opt.program_nesting_depth term)
+    ~msg:"400 nested quads measure 402";
+  let text =
+    Format.asprintf "%a"
+      Cabol_uplc.Uplc_pp.pp_program
+      { U.version = (1, 1, 0); term }
+  in
+  let _flat : bytes = pluc_load ~label:"400 nested quads" text in
+  assert_bool "400 nested quads return physically unchanged"
+    (match Opt.ensure_encodable_depth term with
+    | Some identical -> identical == term
+    | None -> false)
+
 let test_repro_loads _ =
   List.iter
     (fun (rel, level) ->
@@ -384,6 +477,13 @@ let suite =
          "guard counts pair type nesting" >:: test_guard_type_nesting_pair;
          "guard counts var builtin error leaves as zero"
          >:: test_guard_leaf_depth_var_builtin_error;
+         "guard counts an apply spine as one bracket"
+         >:: test_guard_apply_spine_counts_one;
+         "guard nested quad boundary" >:: test_guard_nested_quad_boundary;
+         "guard spine sees through located"
+         >:: test_guard_spine_sees_through_located;
+         "guard wide spine artifact loads"
+         >:: test_guard_wide_spine_artifact_loads;
          "repro artifacts load at default and -O1" >:: test_repro_loads;
          "repro verdicts agree across levels" >:: test_repro_verdicts_agree;
          "every tracked source round-trips" >:: test_family_wide;

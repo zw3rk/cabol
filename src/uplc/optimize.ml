@@ -5857,7 +5857,9 @@ let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
     program wrapper plus every term node including leaves, and
     [TLocated] is transparent (omitted from serialization) — calibrated
     against pluc (1022 nested lambdas around a constant parse, 1023 do
-    not; the same boundary holds for applications).
+    not; each flat [...] application bracket counts one level however
+    wide, lane 91 r14, since the printer spells a left-nested Apply
+    spine as one bracket).
 
     Sub-O2 levels run no depth compression (O1 is identity plus dead
     bindings only), so a long goal chain — a deployed CardaLog clause
@@ -5896,13 +5898,32 @@ let constant_depth = function
    as the pinned evaluator counts them (calibrated 2026-11-18: a
    var/builtin/error leaf under 1023 lambdas loads, under 1024 it
    fails "Term nesting too deep"). Constants keep their full
-   type-tree count above. *)
+   type-tree count above.
+   Lane 91 r14 (controller ruling 2026-11-21, option A): an Apply
+   spine counts ONE level, exactly as the pinned evaluator counts
+   the printed artifact — pluc counts each flat [...] application
+   bracket once, however wide (a 1022-wide flat bracket loads;
+   nested binary brackets refuse at 1023), and the text printer
+   (uplc_pp [collect_args]) spells a left-nested Apply spine as one
+   bracket. The walk below mirrors the printer's spine walk,
+   including its TLocated transparency, so the metric measures what
+   pluc parses: 1 plus the head and every spine argument. *)
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
   | Var _ | Error | Builtin _ -> 0
   | Constant constant -> constant_depth constant
   | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
-  | Apply (f, x) -> 1 + max (term_nesting_depth f) (term_nesting_depth x)
+  | Apply _ as app ->
+      let rec spine acc = function
+        | TLocated (_, t) -> spine acc t
+        | Apply (f, x) -> spine (x :: acc) f
+        | head -> (head, acc)
+      in
+      let head, args = spine [] app in
+      1
+      + List.fold_left
+          (fun m t -> max m (term_nesting_depth t))
+          (term_nesting_depth head) args
   | Case (scrutinee, branches) ->
       1
       + List.fold_left
