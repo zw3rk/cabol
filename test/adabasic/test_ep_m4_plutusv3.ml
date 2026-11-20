@@ -6,7 +6,9 @@
 
    - every declared intrinsic (37) dispatches to its bespoke checker:
      the () call gives that intrinsic's arity error (or checks, for the
-     five nullary legs);
+     five nullary legs: payload-free for the MINTING leg, on the WITH
+     PAYLOAD twin for the four REWARDING/VOTING legs the decided
+     check == compile law refuses payload-free);
    - every declared intrinsic gates on its declared requirement (R1,
      R2 and wrong-purpose refusals);
    - every declared context field (6) resolves and gates on its
@@ -123,6 +125,61 @@ let own_source = function
 let other_token token =
   if String.equal token "SPENDING" then "MINTING" else "SPENDING"
 
+(* Lane 99 r5 N1: a payload-free body of only the purpose's own family
+   legs is refused by check with the exact route triple compile reports
+   (decided check == compile law). The WITH PAYLOAD twins below carry the
+   same leg under the same purpose; the old payload-free bodies keep
+   exact refusal pins in the dispatch test. *)
+let named_payload_record token =
+  match token with
+  | "REWARDING" ->
+      ( "RewardPayload",
+        [ "PayTo AS Credential"; "StakeKey AS PaymentKeyHash"; "Min AS Integer" ]
+      )
+  | "CERTIFYING" -> ("CertPayload", [ "At AS Integer"; "Who AS Credential" ])
+  | "VOTING" -> ("VotePayload", [ "Who AS Credential" ])
+  | _ -> ("ProposalPayload", [ "Bound AS Integer"; "Who AS Credential" ])
+
+let named_payload_source token legs =
+  let record, fields = named_payload_record token in
+  String.concat "\n"
+    ([ "CONTRACT T"; "TARGET PlutusV3"; "TYPE " ^ record ^ " AS RECORD" ]
+    @ List.map (fun field -> "  " ^ field) fields
+    @ [ "END TYPE"; "VALIDATOR V"; "  " ^ token ^ " CONTEXT Ctx";
+        "  WITH PAYLOAD AS " ^ record ]
+    @ legs @ [ "  END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ])
+
+let named_refuse_message token =
+  let legs, route_code =
+    match token with
+    | "REWARDING" -> ("REWARD_*", "ABAS-XR-CORE")
+    | "CERTIFYING" -> ("CERT_*", "ABAS-XA-CORE")
+    | "VOTING" -> ("VOTER_*", "ABAS-XA-CORE")
+    | _ -> ("PROPOSAL_*", "ABAS-XA-CORE")
+  in
+  Printf.sprintf
+    "[%s] a %s CONTEXT validator decodes its policy payload with \
+     WITH PAYLOAD AS <record> and states %s REQUIRE legs before ACCEPT"
+    route_code token legs
+
+let expect_named_refusal label token source =
+  let message = named_refuse_message token in
+  let error = check_error label source in
+  assert_equal ~msg:(label ^ " code") ~printer:(fun s -> s) "ABAS-LOWER"
+    error.Syntax.code;
+  assert_equal ~msg:(label ^ " line") ~printer:string_of_int 3
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:(label ^ " column") ~printer:string_of_int 1
+    error.Syntax.span.Syntax.start.Syntax.column;
+  assert_equal ~msg:(label ^ " message") ~printer:(fun s -> s) message
+    error.Syntax.message;
+  (* Compile runs check first, so the same triple surfaces there. *)
+  let out = Ctx.Canonical.compile_source ~filename:"m4.abas" source in
+  assert_equal ~msg:(label ^ " artifacts") None out.Ctx.Compile.artifacts;
+  assert_equal ~msg:(label ^ " compile triple") ~printer:(fun s -> s)
+    (Printf.sprintf "m4.abas:3:1: error: [ABAS-LOWER] %s" message)
+    (Ctx.diagnostics_text out.Ctx.Compile.diagnostics)
+
 let test_intrinsic_dispatch _ =
   assert_equal ~msg:"37 declared intrinsics" ~printer:string_of_int 37
     (List.length intrinsics);
@@ -140,7 +197,17 @@ let test_intrinsic_dispatch _ =
             @ [ "END VALIDATOR"; "END CONTRACT"; "" ])
         else own_source class_ [ "  REQUIRE " ^ name ^ "()"; "  ACCEPT" ]
       in
-      if arity = 0 then check_ok label source
+      if arity = 0 then
+        match class_ with
+        | Named token ->
+            (* The leg dispatches under its purpose: it checks on the
+               WITH PAYLOAD twin, and the old payload-free body keeps
+               the exact route refusal triple. *)
+            check_ok (label ^ " payload")
+              (named_payload_source token
+                 [ "  REQUIRE " ^ name ^ "()"; "  ACCEPT" ]);
+            expect_named_refusal label token source
+        | _ -> check_ok label source
       else
         let error = check_error label source in
         assert_bool (label ^ " names the intrinsic: " ^ error.Syntax.message)
