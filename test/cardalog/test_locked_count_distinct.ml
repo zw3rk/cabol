@@ -13,6 +13,10 @@
    - Shape F: the FC03 2-of-3 as a locked module with the count form;
      its verdicts mirror the typed FC03 live matrix case for case,
      including the duplicate-signer reject.
+  - Shape CU-032 (lane 94 r12 N-L): the CU-032 corpus multisig validator
+     shape (signature_threshold(2) over three wallet_owner facts with the
+     owner_signed/2 join): main accepts the spend with zero owner
+     signers, HEAD accepts exactly >= 2 distinct owner signers.
    - Shape S: sum over a bound join key (the shared fold fix; sum keeps
      its value dedup, including miss-chaining to a later clause).
    - Shape r4: F6 (a test after a single-clause helper skips the row)
@@ -131,6 +135,55 @@ let shape_e threshold =
   ^ string_of_int threshold ^ ".\n"
 
 let shape_f = shape_a
+
+(* Lane 94 r12 N-L: the CU-032 corpus multisig shape. The corpus unit
+   (examples/corpus-idiomatic/.../CU-032-.../CU-032-....clog) renders the
+   MultiSigWallet spending policy as signature_threshold(2) over three
+   wallet_owner/1 placeholder facts joined against the imported
+   tx_signer/2 membership relation (CLG-06) through owner_signed/2, with
+   the count form against the threshold (FC03 count idiom, CLG-11).
+   Review r11 measured a verdict flip in HEAD's favour: main (and BASE)
+   accept the spend with zero owner signers (an unauthorized spend),
+   while HEAD counts distinct owner signers and accepts exactly the
+   contexts with >= 2 distinct owner signers (a duplicated signature of
+   one owner does not count twice). These cells pin that flip. *)
+let cu032_o1 =
+  "00000000000000000000000000000000000000000000000000000001"
+
+let cu032_o2 =
+  "00000000000000000000000000000000000000000000000000000002"
+
+let cu032_o3 =
+  "00000000000000000000000000000000000000000000000000000003"
+
+let shape_cu032 =
+  ":- module(l94_shape_cu032, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- traversal_bound(tx_signer/2, signatories_of(1)).\n\
+   :- predicate(signature_threshold/1).\n\
+   :- argument(signature_threshold/1, 1, integer, out).\n\
+   :- determinism(signature_threshold/1, semidet).\n\
+   :- predicate(wallet_owner/1).\n\
+   :- argument(wallet_owner/1, 1, payment_key_hash, out).\n\
+   :- determinism(wallet_owner/1, nondet).\n\
+   :- predicate(owner_signed/2).\n\
+   :- argument(owner_signed/2, 1, tx_info, in).\n\
+   :- argument(owner_signed/2, 2, payment_key_hash, out).\n\
+   :- determinism(owner_signed/2, nondet).\n\
+   signature_threshold(2).\n\
+   wallet_owner(pkh('" ^ cu032_o1 ^ "')).\n\
+   wallet_owner(pkh('" ^ cu032_o2 ^ "')).\n\
+   wallet_owner(pkh('" ^ cu032_o3 ^ "')).\n\
+   owner_signed(TxInfo, Owner) :- wallet_owner(Owner), tx_signer(TxInfo, Owner).\n\
+   go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-\n\
+  \    signature_threshold(Required),\n\
+  \    count(owner_signed(TxInfo, _), SignedCount),\n\
+  \    SignedCount >= Required.\n"
+
+(* The CU-032 verdict matrix lives next to threshold_matrix below (it
+   needs the Accept/Reject verdict constructors). *)
 
 let shape_s tag =
   ":- module(l94_shape_s, [go/1]).\n\
@@ -286,6 +339,21 @@ let threshold_matrix =
     ("duplicate-plus-two", [ k1; k1; k2 ], Accept);
     ("foreign", [ f1; f2 ], Reject);
     ("enrolled-plus-foreign", [ k1; f1 ], Reject) ]
+
+(* Lane 94 r12 N-L: CU-032 multisig verdict-flip matrix. 0/1/2/3 owner
+   signers plus the duplicate-signer rows: main accepts the first two
+   rows (defect: the multisig spend authorizes with zero owner
+   signatures), HEAD rejects them and accepts exactly >= 2 distinct
+   owner signers (a duplicated signature of one owner does not count
+   twice). Runs at default and -O1 with the pinned pluc via
+   run_cell_raw-style check_matrix. *)
+let cu032_matrix =
+  [ ("empty", [], Reject);
+    ("one", [ cu032_o1 ], Reject);
+    ("two", [ cu032_o1; cu032_o2 ], Accept);
+    ("three", [ cu032_o1; cu032_o2; cu032_o3 ], Accept);
+    ("duplicate-one", [ cu032_o1; cu032_o1 ], Reject);
+    ("duplicate-plus-two", [ cu032_o1; cu032_o1; cu032_o2 ], Accept) ]
 
 (* The FC03 live matrix, mirrored with locked keys (k1/k2 enrolled). *)
 let fc03_matrix =
@@ -1313,6 +1381,13 @@ let () =
                  let uplc = compile ?opt ~label:("shape-f-" ^ level) shape_f in
                  check_matrix ("shape-f/" ^ level) uplc fc03_matrix;
                  check_malformed ("shape-f/" ^ level) uplc))
+             levels
+         @ List.map
+             (fun (level, opt) ->
+               (Printf.sprintf "shape-cu032/%s" level) >:: (fun _ ->
+                 let uplc = compile ?opt ~label:("shape-cu032-" ^ level) shape_cu032 in
+                 check_matrix ("shape-cu032/" ^ level) uplc cu032_matrix;
+                 check_malformed ("shape-cu032/" ^ level) uplc))
              levels
          @ List.concat_map
              (fun (level, opt) ->
