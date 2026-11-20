@@ -1497,6 +1497,78 @@ let test_boundary_nonfamily_refusals _ =
     boundary_purposes
 
 (* ------------------------------------------------------------------ *)
+(* Lane 99 r5 N1: payload-free bodies of only the purpose's own family
+   legs (REQUIRE form and IF form) are refused by check with the exact
+   route triple compile reports, at default and -O1. *)
+
+module Opt = Cabol_common.Optimization_level
+
+let compile_none_o1 ~filename src =
+  let out =
+    Canonical.compile_source_with ~requested_optimization:Opt.O1 ~filename
+      src
+  in
+  assert_bool
+    (filename ^ ": expected no -O1 artifacts")
+    (Option.is_none out.Compile.artifacts);
+  String.concat "; " (List.map Diagnostic.to_string out.Compile.diagnostics)
+
+let expect_exact_parity_o1 ~label ~code ~line ~column ~message src =
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": check code") ~printer:(fun s -> s) code
+    error.Syntax.code;
+  assert_equal ~msg:(label ^ ": check line") line
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:(label ^ ": check column") column
+    error.Syntax.span.Syntax.start.Syntax.column;
+  assert_equal ~msg:(label ^ ": check message") ~printer:(fun s -> s) message
+    error.Syntax.message;
+  let expected =
+    Printf.sprintf "%s:%d:%d: error: [%s] %s" "ld-a2.abas" line column code
+      message
+  in
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": compile triple") ~printer:(fun s -> s)
+    expected text;
+  let text_o1 = compile_none_o1 ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": -O1 compile triple") ~printer:(fun s -> s)
+    expected text_o1
+
+let boundary_fam_leg purpose =
+  match purpose with
+  | "REWARDING" -> "REWARD_WITHDRAWN_PRESENT()"
+  | "CERTIFYING" -> "CERT_AT_INDEX(0)"
+  | "VOTING" -> "VOTER_IS_DREP()"
+  | _ -> "PROPOSAL_DEPOSIT_AT_LEAST(1)"
+
+let test_boundary_famonly_refusals _ =
+  List.iter
+    (fun purpose ->
+      let fam_only =
+        boundary_source purpose
+          [ "  REQUIRE " ^ boundary_fam_leg purpose; "  ACCEPT" ]
+      in
+      expect_exact_parity_o1 ~label:(purpose ^ " fam-only")
+        ~code:"ABAS-LOWER" ~line:3 ~column:1
+        ~message:(boundary_refuse_message purpose)
+        fam_only;
+      let if_fam =
+        boundary_source purpose
+          [
+            "  IF " ^ boundary_fam_leg purpose ^ " THEN";
+            "  ACCEPT";
+            "  ELSE";
+            "  REJECT \"no\"";
+            "  END IF";
+          ]
+      in
+      expect_exact_parity_o1 ~label:(purpose ^ " if-fam") ~code:"ABAS-LOWER"
+        ~line:3 ~column:1
+        ~message:(boundary_refuse_message purpose)
+        if_fam)
+    boundary_purposes
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "LD-A2 check-compile parity"
@@ -1592,6 +1664,7 @@ let suite =
          "B1 boundary payload-free accepts"
          >:: test_boundary_payload_free_accepts;
          "B1 boundary nonfamily refusals" >:: test_boundary_nonfamily_refusals;
+         "B1 boundary fam-only refusals" >:: test_boundary_famonly_refusals;
        ]
 
 let () = run_test_tt_main suite

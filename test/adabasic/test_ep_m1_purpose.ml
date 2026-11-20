@@ -366,14 +366,75 @@ let test_named_tx_reads_allowed_everywhere _ =
        (named_source "SPENDING" [ "REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")";
          "ACCEPT" ]))
 
+(* Lane 99 r5 N1: a payload-free body of only the purpose's own family
+   legs is refused by check with the exact route triple compile reports
+   (decided check == compile law). The own-read half of the table is
+   therefore pinned on WITH PAYLOAD bodies carrying the same own reads;
+   the old payload-free bodies keep exact refusal pins below. The
+   neighbouring wrong-read test keeps the E2312 pins. *)
+let own_payload_source purpose record fields leg =
+  String.concat "\n"
+    ([ "CONTRACT T"; "TARGET PlutusV3"; "TYPE " ^ record ^ " AS RECORD" ]
+    @ fields
+    @ [ "END TYPE";
+        "VALIDATOR V " ^ purpose;
+        "CONTEXT Ctx AS SCRIPTCONTEXT";
+        "WITH PAYLOAD AS " ^ record;
+        "REQUIRE " ^ leg;
+        "ACCEPT";
+        "END WITH";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ])
+
+let reward_payload_source =
+  own_payload_source "REWARDING" "RewardPayload"
+    [ "PayTo AS Credential"; "StakeKey AS PaymentKeyHash"; "Min AS Integer" ]
+    "REWARD_WITHDRAWN_PRESENT()"
+
+let vote_payload_source =
+  own_payload_source "VOTING" "VotePayload" [ "Who AS Credential" ]
+    "VOTER_IS_COMMITTEE()"
+
+let own_refuse_message purpose legs route_code =
+  Printf.sprintf
+    "[%s] a %s CONTEXT validator decodes its policy payload with \
+     WITH PAYLOAD AS <record> and states %s REQUIRE legs before ACCEPT"
+    route_code purpose legs
+
+let expect_own_refusal ~label ~purpose ~legs ~route_code source =
+  let error = check_error ~filename:"m1.abas" source in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) "ABAS-LOWER"
+    error.Syntax.code;
+  assert_equal ~msg:(label ^ ": line") ~printer:string_of_int 3
+    error.Syntax.span.Syntax.start.Syntax.line;
+  assert_equal ~msg:(label ^ ": column") ~printer:string_of_int 1
+    error.Syntax.span.Syntax.start.Syntax.column;
+  let message = own_refuse_message purpose legs route_code in
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s) message
+    error.Syntax.message;
+  (* Compile runs check first, so the same triple surfaces there. *)
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename:"m1.abas"
+      source
+  in
+  assert_equal None out.Compile.artifacts;
+  let expected = Printf.sprintf "m1.abas:3:1: error: [ABAS-LOWER] %s" message in
+  assert_equal ~msg:(label ^ ": compile triple") ~printer:(fun s -> s) expected
+    (Ctx.diagnostics_text out.Compile.diagnostics)
+
 let test_named_own_reads_check _ =
-  ignore
-    (check_ok ~filename:"m1.abas"
-       (named_source "REWARDING"
-          [ "REQUIRE REWARD_WITHDRAWN_PRESENT()"; "ACCEPT" ]));
-  ignore
-    (check_ok ~filename:"m1.abas"
-       (named_source "VOTING" [ "REQUIRE VOTER_IS_COMMITTEE()"; "ACCEPT" ]))
+  (* Own reads check through the payload route with the same legs. *)
+  ignore (check_ok ~filename:"m1.abas" reward_payload_source);
+  ignore (check_ok ~filename:"m1.abas" vote_payload_source);
+  (* The old payload-free bodies keep their exact refusal triple. *)
+  expect_own_refusal ~label:"rewarding own reads" ~purpose:"REWARDING"
+    ~legs:"REWARD_*" ~route_code:"ABAS-XR-CORE"
+    (named_source "REWARDING"
+       [ "REQUIRE REWARD_WITHDRAWN_PRESENT()"; "ACCEPT" ]);
+  expect_own_refusal ~label:"voting own reads" ~purpose:"VOTING"
+    ~legs:"VOTER_*" ~route_code:"ABAS-XA-CORE"
+    (named_source "VOTING" [ "REQUIRE VOTER_IS_COMMITTEE()"; "ACCEPT" ])
 
 let test_named_wrong_reads_refused _ =
   (* Defect flip 1: REWARD_WITHDRAWN_PRESENT() checked in SPENDING. *)
