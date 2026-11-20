@@ -1174,8 +1174,9 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    (e.g. `Authorize`) bare `check` refuses with the hint at 3:1, while
    under other names it passes and bare `compile` refuses at the first
    leg (lane l98 r2 item (b)).
-   **Still open (all check 0 while bare compile refuses
-   `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
+   **Was still open at r7 (closed r8 below; all check 0 while bare
+   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first
+   statement):** bodies
    with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
    `REQUIRE Y > 1`; `lode/critical-review/.../adabasic_demoA.abas`
    `IF`/`ELSE` over an enum parameter;
@@ -1231,6 +1232,34 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    twin exists (compile refuses `[ABAS-E2401]` on all of them).
    Re-homing ~10 pins with exact assertions kept is not a small round;
    listed, not closed.
+   **CLOSED (AdaBasic lane 99 r8, 2026-11-21):** bare `check` refuses
+   every shape in the "Still open" list with compile's `[ABAS-LOWER]`
+   `[ABAS-E2401]` triple at the same span (first statement; the
+   factory-hint shapes keep the hint at the validator span), at default
+   and `-O1`. The check-side ownership gate
+   (`Basic_purpose_read.refuse_unlowered`) now mirrors the structural
+   route's literal-operand admission (`structural_route_owned`: bare
+   `ACCEPT`, single literal-keyed signer / literal-deadline validity
+   `REQUIRE` + `ACCEPT`) and refuses every other unowned
+   parameterized single-validator no-`CONTEXT` `SPENDING` body at the
+   first statement; the CLI wraps the bare check code exactly as it
+   wraps the chain refusal. Live-semantics coverage moved to the
+   evaluation-semantics entry (`Basic_check.typecheck_for_eval` /
+   `check_source_for_eval`: same type/flow checks, no route admission)
+   with every value assertion exact; refusal pins live in
+   `test_ld_a2_check_parity.ml` (`r8 *`, check + compile default/-O1)
+   plus the converted accept pins (`test_abas_id_04`,
+   `test_lovelace_is_nominal` ordinary body, `test_adjacent_display_free_policy`,
+   `test_a2_properties.ml` gate CLI pin). The two tracked programs are
+   refusal examples, kept byte-identical: `adabasic_demoA.abas` (a frozen
+   review wart — the review prescribed a check-time span, which bare
+   `check` now carries at 6:1; review artifacts are never rewritten) and
+   `test/adabasic/fixtures/structured_property_gate.abas` (a line-pinned
+   parser-test input, not a sample contract; 13:3). Evidence: the r8
+   1318-source matrix (check-ok/compile-refuse default/-O1 99 -> 31;
+   the remaining 31 are the class (ii) `CHECK-ROUTE` residue, next
+   round), 0 BASE-compile-ok -> HEAD-refusal, tracked artifacts
+   byte-identical, the full `test/adabasic` run green.
    **Lane l99 r3 (review r2 N2, 2026-11-17):** one tracked program left
    the check-ok / compile-refuse set this round by the intended item-3
    parity, not a regression —
