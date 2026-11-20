@@ -3290,7 +3290,11 @@ and transform_stmt_body ctx stmt =
                stores, so later reads observe the reaching write
                (inert until the r7 consumers read the cell). *)
             Transform_context.lane76_record_repr ctx id stored_repr;
-            TLet (id, value, mk_value VUnit)
+            let t = TLet (id, value, mk_value VUnit) in
+            (* Lane 69 r10 (R9-B3): the MOVE destination binds under
+               its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+            t
       in
       let unwrap_with primop id =
         let unwrapped = Utils.fresh_var (id ^ "_uw") in
@@ -3788,12 +3792,17 @@ and transform_stmt_body ctx stmt =
                 let t =
                   (match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index ~wrap_data ~raw:raw_store
-                         arr_term n src_term arr (mk_value VUnit)
+                       ListUpdate.update_at_index ~wrap_data
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         ~raw:raw_store
+                         arr_term n
+                         src_term arr (mk_value VUnit)
                    | _ ->
                        ListUpdate.update_at_dynamic_index ~wrap_data
-                         ~raw:raw_store arr_term idx_term src_term arr
-                         (mk_value VUnit))
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         ~raw:raw_store
+                         arr_term
+                         idx_term src_term arr (mk_value VUnit))
                 in
                 (* Lane 80: record the stored element's
                    representation for the typed-FUNCTION-argument
@@ -3967,7 +3976,9 @@ and transform_stmt_body ctx stmt =
                         | _ ->
                             Transform_context.lane76_record_repr ctx id
                               Transform_context.Lane76_int;
-                            Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
+                            Utils.CpsPatterns.binary_op_assign
+                              ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                              PAdd current src_val id "add"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -4039,7 +4050,9 @@ and transform_stmt_body ctx stmt =
                             sum,
                           TPrimApp (PAdd, [current; src_val], k))
                     | _ ->
-                        Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                        Utils.CpsPatterns.binary_op_assign
+                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                          PAdd current src_val
                           id "add")
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
@@ -4114,10 +4127,14 @@ and transform_stmt_body ctx stmt =
                           ctx arr);
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar res_var) arr
+                       ListUpdate.update_at_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar res_var) arr
+                       ListUpdate.update_at_dynamic_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term idx_term (TVar res_var) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
@@ -4309,7 +4326,9 @@ and transform_stmt_body ctx stmt =
                         | _ ->
                             Transform_context.lane76_record_repr ctx id
                               Transform_context.Lane76_int;
-                            Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
+                            Utils.CpsPatterns.binary_op_assign
+                              ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                              PSub current src_val id "sub"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -4380,7 +4399,9 @@ and transform_stmt_body ctx stmt =
                             diff,
                           TPrimApp (PSub, [current; src_val], k))
                     | _ ->
-                        Utils.CpsPatterns.binary_op_assign PSub current src_val
+                        Utils.CpsPatterns.binary_op_assign
+                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                          PSub current src_val
                           id "sub")
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the difference, check it, store only on fit. *)
@@ -4455,10 +4476,14 @@ and transform_stmt_body ctx stmt =
                           ctx arr);
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar res_var) arr
+                       ListUpdate.update_at_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar res_var) arr
+                       ListUpdate.update_at_dynamic_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term idx_term (TVar res_var) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
@@ -4677,8 +4702,14 @@ and transform_stmt_body ctx stmt =
          flow, so it is not proven). *)
       let chain =
         List.fold_right
-          (fun extra acc -> TLet (extra, TVar dest, acc))
-          extra_dests
+          (fun (i, extra) acc ->
+            let t = TLet (extra, TVar dest, acc) in
+            (* Lane 69 r10 (R9-B3): each extra destination binds the
+               freshly-bound primary under its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:(i + 1)
+              extra t;
+            t)
+          (List.mapi (fun i extra -> (i, extra)) extra_dests)
           (mk_value VUnit)
       in
       let compute_body =
@@ -4724,7 +4755,12 @@ and transform_stmt_body ctx stmt =
                     (fun extra ->
                       Transform_context.lane76_record_repr ctx extra stored)
                     extra_dests;
-                  TLet (dest, expr_term, chain))
+                  let t = TLet (dest, expr_term, chain) in
+                  (* Lane 69 r10 (R9-B3): the primary destination binds
+                     under its own installation (see
+                     [Transform_expr.tag_plain_write_binder]). *)
+                  Transform_expr.tag_plain_write_binder ctx ~target:0 dest t;
+                  t)
                 else (
                   (* Lane 86 r9 (review r8 B3): evaluate once; every
                      receiver stores per its own picture (see
@@ -6686,13 +6722,23 @@ and transform_string_stmt ctx s =
             | Some ptr ->
                 Transform_context.lane76_record_repr ctx ptr
                   Transform_context.Lane76_int);
-           TLet (s.target, new_bytes,
+           (let t = TLet (s.target, new_bytes,
              match s.string_pointer with
              | None -> mk_value VUnit
              | Some ptr ->
                  TLetCont (kpend, [p_end],
-                   TLet (ptr, TVar p_end, mk_value VUnit),
-                   TPrimApp (PAdd, [TVar p0; TVar total], kpend))))
+                   (let pt = TLet (ptr, TVar p_end, mk_value VUnit) in
+                    (* Lane 69 r10 (R9-B3): the STRING pointer binds
+                       under its own installation. *)
+                    Transform_expr.tag_plain_write_binder ctx ~target:1
+                      ptr pt;
+                    pt),
+                   TPrimApp (PAdd, [TVar p0; TVar total], kpend))) in
+            (* Lane 69 r10 (R9-B3): the STRING destination binds under
+               its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:0 s.target
+              t;
+            t))
      in
      build_transfers classified [] [])
 
@@ -6889,6 +6935,12 @@ and transform_unstring_stmt ctx u =
               match targets with
               | [] -> finish_unstring p0 examined_v acted_v
               | target :: rest ->
+                  (* Lane 69 r10 (R9-B3): this receiver's
+                     written-operand index (write_spans order:
+                     [targets...]). *)
+                  let target_idx =
+                    List.length u.targets - List.length targets
+                  in
                   let sl = fresh_var "unstr_sl" in
                   let ksl = fresh_cont "unstr_sl" in
                   TLetCont (ksl, [sl],
@@ -6984,9 +7036,10 @@ and transform_unstring_stmt ctx u =
                                         TLetCont (kact1, [act1],
                                           TLetCont (kcendm, [cendm],
                                             split_select target rest
-                                              finders p0 scan_v examined_v
-                                              acted_v ended_v is_match
-                                              nm_len fm_len match_scan nm_ex
+                                              target_idx finders p0
+                                              scan_v examined_v acted_v
+                                              ended_v is_match nm_len
+                                              fm_len match_scan nm_ex
                                               fm_ex act1 cendm,
                                             TPrimApp
                                               (PLt,
@@ -7019,9 +7072,9 @@ and transform_unstring_stmt ctx u =
                      in
                      bind_ms finders []),
                     TPrimApp (PLt, [TVar scan_v; TVar src_len], ksl))
-            and split_select target rest finders p0 scan_v examined_v acted_v
-                ended_v is_match nm_len fm_len match_scan nm_ex fm_ex act1
-                cendm =
+            and split_select target rest target_idx finders p0 scan_v
+                examined_v acted_v ended_v is_match nm_len fm_len
+                match_scan nm_ex fm_ex act1 cendm =
               (* Clamp the evaluated slices: scan_eff = min(scan,
                  src_len); lens are max(0, raw). Unconditional slices
                  then stay in the total slice shapes (clamp at end,
@@ -7078,8 +7131,22 @@ and transform_unstring_stmt ctx u =
                                                mk_value (VBool false),
                                                mk_value (VBool true)),
                                              mk_value (VBool true))),
-                                         TLet (target, TVar new_val,
-                                           TLet (scan_v, TVar new_scan,
+                                         (let bind_target rest =
+                                            (* Lane 69 r10 (R9-B3): the
+                                               UNSTRING receiver binds
+                                               under its own
+                                               installation. *)
+                                            let t =
+                                              TLet (target, TVar new_val,
+                                                rest)
+                                            in
+                                            Transform_expr.tag_plain_write_binder
+                                              ctx ~target:target_idx target
+                                              t;
+                                            t
+                                          in
+                                          bind_target
+                                            (TLet (scan_v, TVar new_scan,
                                              TLet (examined_v,
                                                TVar new_examined,
                                                TLet (acted_v, TVar new_acted,
@@ -7087,7 +7154,7 @@ and transform_unstring_stmt ctx u =
                                                    chain_receivers finders p0
                                                      rest scan_v examined_v
                                                      acted_v
-                                                     ended_v)))))))))),
+                                                     ended_v))))))))))),
                                TPrimApp (PSliceByteString,
                                  [TVar scan_eff; TVar nm_len_ok;
                                   TVar src_var], knm3)),
@@ -7111,7 +7178,14 @@ and transform_unstring_stmt ctx u =
                       fst (Transform_expr.transform_identifier ctx tally)
                     in
                     TLetCont (knew, [t_new],
-                      TLet (tally, TVar t_new, mk_value VUnit),
+                      (let t =
+                         TLet (tally, TVar t_new, mk_value VUnit)
+                       in
+                       (* Lane 69 r10 (R9-B3): the UNSTRING tallying
+                          counter binds under its own installation. *)
+                       Transform_expr.tag_plain_write_binder ctx
+                         ~target:after_pointer tally t;
+                       t),
                       TPrimApp
                         (PAdd, [tally_old; TVar acted_v], knew))
               in
@@ -7119,7 +7193,12 @@ and transform_unstring_stmt ctx u =
                | None -> tally_term
                | Some ptr ->
                    TLetCont (kpend, [p_end],
-                     TLet (ptr, TVar p_end, tally_term),
+                     (let t = TLet (ptr, TVar p_end, tally_term) in
+                      (* Lane 69 r10 (R9-B3): the UNSTRING pointer
+                         binds under its own installation. *)
+                      Transform_expr.tag_plain_write_binder ctx
+                        ~target:after_targets ptr t;
+                      t),
                      TPrimApp (PAdd, [TVar p0_v; TVar examined_v], kpend)))
             in
             bind_delims delim_bound [] start_scan)))
@@ -7140,7 +7219,23 @@ and transform_set_stmt ctx = function
          representation (usually a native integer literal). *)
       Transform_context.lane76_record_repr ctx id
         (Transform_expr.lane76_repr_of_term ctx value_term);
-      TLet (id, value_term, mk_value VUnit)
+      let t = TLet (id, value_term, mk_value VUnit) in
+      (* Lane 69 r11 (review r10 B2): a SET destination is an
+         installation and a write like any other value write — tag it
+         with its occurrence identity so later case-only references
+         resolve through the scope the walk traverses. A destination
+         stepping a table index is still a write of that index
+         binding. The idx_search_varying / lk_search_idx false
+         refusals are fixed by correct identity (a VARYING stepping
+         the searched table's own declared index is
+         declaration-bound, never a flow-scope candidate — see
+         [refuse_undeclared_search_varying]), not by untagging: an
+         untagged SET binder hides a real installation behind a
+         case-only use. Refusals for bad SET shapes still fire before
+         lowering ([check_plain_write_target] /
+         [refuse_returned_kind] above), never through the walk. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+      t
   | SetCondition (id, bool_val) ->
       let rec find_condition = function
         | [] -> None
@@ -7234,13 +7329,21 @@ and transform_set_stmt ctx = function
           (* Lane 76 r7: an 88 write merges into its parent flag —
              unproven for the reaching record. *)
           Transform_context.lane76_invalidate_repr ctx write_name;
-          TLet (write_name, value_term, mk_value VUnit)
+          let t = TLet (write_name, value_term, mk_value VUnit) in
+          (* Lane 69 r10 (R9-B3): the 88 write binds under the 88
+             occurrence's installation (the binder tag matches only
+             same-spelled binders; otherwise this is today's silent
+             bind). *)
+          Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+          t
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           (* Lane 76 r7: a bare 88 write stores a boolean — outside
              the Data/Int/Bytes record. *)
           Transform_context.lane76_invalidate_repr ctx id;
-          TLet (id, bool_term, mk_value VUnit)
+          let t = TLet (id, bool_term, mk_value VUnit) in
+          Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+          t
 
 (** Transform SEARCH statement *)
 and transform_search_stmt ctx = function
@@ -7306,11 +7409,49 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      COBOL rejects it. Located CBL-83 refusal (no-op on tables
      without INDEXED BY, for groups/alphanumeric items, for declared
      and bound names, and off the Cardano target). *)
-  (match varying with
-  | Some v -> Transform_expr.refuse_undeclared_search_varying ctx table_name v
-  | None -> ());
+  (* Lane 69 r11 (review r10 B1): the recorded searchref sequence
+     for this SEARCH's VARYING occurrence ([None] when the VARYING
+     is declaration-bound or unrecorded). The built term's top node
+     is tagged below so the post-splice walk evaluates exactly this
+     record at its anchor — never by anchor-span matching. *)
+  let search_anchor_seq =
+    match varying with
+    | Some v ->
+        Transform_expr.refuse_undeclared_search_varying ctx table_name v
+    | None -> None
+  in
   let stepped =
     Transform_expr.search_stepped_indices ctx table_name varying
+  in
+  (* Lane 69 r7: record the stepped-name installations for the
+     post-splice scope check (no CPS effect). The definition site is
+     the VARYING operand for the VARYING name and the SEARCH
+     statement otherwise — exactly the rendering the reference
+     checks use. Lane 69 r9, rule 1: keep each stepped name's
+     installation identity to tag the unrolled binder nodes below. *)
+  let stepped_seqs =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        List.filter_map
+          (fun v ->
+            let def_loc =
+              match varying with
+              | Some w when w = v ->
+                  Transform_expr.write_operand_loc ctx ~target:0
+              | _ -> stmt_loc
+            in
+            Some
+              ( v,
+                Utils.cbl84_record_install
+                  ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                  v def_loc stmt_loc ))
+          stepped
+    | None -> []
+  in
+  let tag_stepped t v =
+    match List.assoc_opt v stepped_seqs with
+    | Some q -> Utils.cbl84_tag_binder t [ (v, q) ]
+    | None -> ()
   in
   let occurs_count = find_occurs_count ctx table_name in
   (* Lane 65 (ITEM A): [Some] exactly when the table declares
@@ -7333,6 +7474,16 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         else None
     | _ -> None
   in
+  (* Lane 69 r9 FIX-3: a VARYING name denoting a declaration only by
+     case steps a flow-local, which has no entry value — the offset
+     rule's entry read would be an unbound variable. Fall back to the
+     legacy position-literal binding for every stepped name, exactly
+     as for names the offset rule never applied to. *)
+  let offset_varying =
+    match offset_varying with
+    | Some v when Transform_expr.introduction_shadows_decl ctx v -> None
+    | _ -> offset_varying
+  in
   (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
      VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
      — the pasted path otherwise dies with the unlocated
@@ -7351,8 +7502,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
      name is refused, unless it is a genuine iteration binder
      shadowing consistently within the body. *)
+  (* Lane 69 r21 (controller correction): the offset VARYING is a
+     VARYING introduction too — a case-only spelling over a declared
+     WS item refuses here. Unreachable for such spellings today (the
+     shadow rule above folds the offset away first), so SEARCH pins
+     are unaffected. *)
   (match offset_varying with
-  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
+  | Some v ->
+      Transform_expr.check_write_target ctx ~introduction:true
+        ~varying_intro:true ~target:0 v
   | None -> ());
   (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
      at SEARCH entry whenever the offset rule applies. Minted lazily:
@@ -7418,10 +7576,14 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      With no offset rule this is exactly the historical fold, so
      those paths are byte-identical. *)
   let bind_at value body =
+    let tag_let v t =
+      tag_stepped t v;
+      t
+    in
     match offset_varying with
     | None ->
         List.fold_right
-          (fun v acc -> TLet (v, value, acc))
+          (fun v acc -> tag_let v (TLet (v, value, acc)))
           stepped body
     | Some vv ->
         let k = fresh_cont "search_voff" in
@@ -7429,11 +7591,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
           List.fold_right
             (fun v acc ->
               if Transform_expr.same_ident v vv then acc
-              else TLet (v, value, acc))
+              else tag_let v (TLet (v, value, acc)))
             stepped body
         in
-        TLetCont
-          (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+        let t =
+          TLetCont
+            (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+        in
+        tag_stepped t vv;
+        t
   in
   (* [start_opt] carries the entry-index binder on the INDEXED BY
      path ([None] keeps the legacy path minting nothing new, so its
@@ -7498,13 +7664,13 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     TLet (start_var, TVar first_idx, after_index)
   in
   let lane76_search_term =
-  match indexed_by with
-  | None ->
-      let rec build i =
-        if i > occurs_count then not_found_branch
-        else test_at None i (build (i + 1))
-      in
-      build 1
+    match indexed_by with
+    | None ->
+        let rec build i =
+          if i > occurs_count then not_found_branch
+          else test_at None i (build (i + 1))
+        in
+        build 1
   | Some _ when ignore_entry ->
       (* Lane 65 r2 (B1): the entry index is ignored — the scan
          always runs positions 1..occurs. A hit binds the found
@@ -7548,6 +7714,14 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
       let cur = Transform_context.lane76_snapshot_repr ctx in
       Transform_context.lane76_join_branches ctx lane76_entry_search cur s)
     !lane76_search_snaps;
+  (* Lane 69 r11 (review r10 B1): tag the SEARCH top node with its
+     searchref sequence. The post-splice walk evaluates exactly this
+     record at the anchor — selection by lowered occurrence
+     identity, never by anchor-span matching across COPY
+     expansions. *)
+  (match search_anchor_seq with
+  | Some q -> Utils.cbl84_tag_search_anchor lane76_search_term q
+  | None -> ());
   lane76_search_term
 
 (** Look up the OCCURS count for a table identifier — first in
@@ -7653,7 +7827,12 @@ and primop_call ~arity primop kname ctx call =
           let k = fresh_cont (kname ^ "_cont") in
           let r = fresh_var (kname ^ "_result") in
           TLetCont (k, [r],
-            TLet (result, TVar r, mk_value VUnit),
+            (let t = TLet (result, TVar r, mk_value VUnit) in
+             (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its
+                own installation. *)
+             Transform_expr.tag_plain_write_binder ctx ~target:0 result
+               t;
+             t),
             TPrimApp (primop, unwrapped, k)))
 
 and unary_primop primop kname  = primop_call ~arity:1 primop kname
@@ -7688,9 +7867,15 @@ and value_of_output_asset ctx call =
           Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
             ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      let t =
+        TLet (result,
+          lookup,
+          mk_value VUnit)
+      in
+      (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 result t;
+      t
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-output-asset requires (N : Integer, policy, name) \
@@ -7722,9 +7907,15 @@ and value_of_input_asset ctx call =
           Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
             ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      let t =
+        TLet (result,
+          lookup,
+          mk_value VUnit)
+      in
+      (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 result t;
+      t
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-input-asset requires (N : Integer, policy, name) \
@@ -9566,7 +9757,8 @@ and transform_call_stmt ctx call =
     let lower = String.lowercase_ascii name in
     List.assoc_opt lower dispatch_table
   in
-  match call.call_target with
+  let call_term =
+    match call.call_target with
   | CallLiteral name -> (
       match Cabol_validation.Type_checker.call_alias_target name with
       | Some canonical ->
@@ -9611,7 +9803,27 @@ and transform_call_stmt ctx call =
                  Error.raise_located !Utils.current_stmt_loc
                    (Printf.sprintf "Invalid CALL usage: Unknown function: %s"
                       name))))
-  | CallIdentifier id ->
+  | CallIdentifier id -> (
+      (* Lane 69 r16 (DEBT-NAMECASE-R15-CALL-NOTHING): an undeclared
+         dynamic CALL target used to lower to a free CPS variable and
+         die unlocated in the backend ([BE-CPS-WF] Free variable in
+         CPS). Refuse it here instead, located at the CALL operand
+         (the recorded target span, else the CALL statement span),
+         naming the undeclared program — the same contract the static
+         [CallLiteral] path keeps (L13). Declared spellings (any
+         denotation [resolve_bare_decl] finds, including a
+         case-variant one the scope checks own) keep the legacy
+         runtime-dispatch chain below. *)
+      (match Transform_expr.resolve_bare_decl ctx id with
+      | Transform_expr.R_unknown ->
+          let at =
+            match Transform_expr.resolve_id_loc ctx id with
+            | Some _ as loc -> loc
+            | None -> !Utils.current_stmt_loc
+          in
+          Error.raise_located at
+            (Printf.sprintf "Invalid CALL usage: Unknown function: %s" id)
+      | _ -> ());
       (* Dynamic CALL: compile-time dispatch via string comparison chain.
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
@@ -9668,7 +9880,18 @@ and transform_call_stmt ctx call =
           TPrimApp (PEqualsByteString,
             [id_term; mk_value (VByteString (Bytes.of_string name))], k_eq))
       ) dispatch_table
-        (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
+        (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id)))
+  in
+  (* Lane 69 r10 (R9-B3): every CALL builder binds [call.returning]
+     deep inside its own dispatched term; stamp those binders here
+     by physical identity (write_spans order: [returning?] — target
+     0), so later case-only reads resolve through the scope. *)
+  (match call.returning with
+  | None -> ()
+  | Some result ->
+      Transform_expr.tag_write_binders_deep ctx ~target:0 result
+        call_term);
+  call_term
 
 (** Transform multiple statements into sequenced CPS.
 
@@ -10083,9 +10306,9 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
        (* CBL-77 (lane 39, A2): an arm bind introduces a pattern
           shadow — scoping, not ambiguity. Check the bind site with
           the arm's binds installed as pattern binders (exactly where
-          the lowering binds them below), so [check_cbl77_bare]'s
-          pattern-shadow branch exempts the site; every other check
-          (CBL-57 included) sees the unchanged context. *)
+          the lowering binds them below); a bind introduces (lane 69
+          r9, rule FIX-3), so only ambiguity and CBL-57 still check.
+          Every other check sees the unchanged context. *)
        let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
        let bind_ctx =
          { ctx with pattern_binders = binds @ ctx.pattern_binders }
@@ -10102,11 +10325,39 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
                (Transform_expr.write_operand_loc bind_ctx
                   ~target:!bind_index)
              b;
-           Transform_expr.check_plain_write_target bind_ctx
-             ~target:!bind_index b;
+           Transform_expr.check_plain_write_target ~introduction:true
+             bind_ctx ~target:!bind_index b;
            incr bind_index)
          binds)
      arms);
+  (* Lane 69 r7: record the arm-bind installations for the
+     post-splice scope check (no CPS effect). The definition site is
+     the EVALUATE statement span — exactly the rendering the
+     reference checks use. Lane 69 r9, rule 1: keep each bind's
+     installation identity to tag the arm-body binder nodes below. *)
+  let match_bind_seqs =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        List.concat_map
+          (fun arm ->
+            List.filter_map
+              (fun b ->
+                if b = "_" then None
+                else
+                  Some
+                    ( b,
+                      Utils.cbl84_record_install
+                        ~occ:(Utils.occ_id_of ctx.occ_identities b)
+                        b stmt_loc stmt_loc ))
+              arm.arm_binds)
+          arms
+    | None -> []
+  in
+  let tag_match_bind t name =
+    match List.assoc_opt name match_bind_seqs with
+    | Some q -> Utils.cbl84_tag_binder t [ (name, q) ]
+    | None -> ()
+  in
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
      the scrutinee reference. The production flattens `scrutinee OF
@@ -10200,17 +10451,25 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
         bind_primop PHeadList [TVar current_var] head_var (
           (match unwrap_for_bind name with
            | None ->
-               TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts body_ctx stmts
-                  else
-                    bind_primop PTailList [TVar current_var] tail_var
-                      (walk tail_var rest)))
+               let t =
+                 TLet (name, TVar head_var,
+                   (if rest = [] then transform_stmts body_ctx stmts
+                    else
+                      bind_primop PTailList [TVar current_var] tail_var
+                        (walk tail_var rest)))
+               in
+               tag_match_bind t name;
+               t
            | Some op ->
-               bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts body_ctx stmts
-                  else
-                    bind_primop PTailList [TVar current_var] tail_var
-                      (walk tail_var rest))))
+               let t =
+                 bind_primop op [TVar head_var] name
+                   (if rest = [] then transform_stmts body_ctx stmts
+                    else
+                      bind_primop PTailList [TVar current_var] tail_var
+                        (walk tail_var rest))
+               in
+               tag_match_bind t name;
+               t))
     in
     walk fields_var binds
   in
@@ -10735,10 +10994,9 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
   (* SCRIPT-PARAMETERS binders (CBL-41) are raw-Data names: register
      them in the same table so operand lifting/comparison passes them
      through unwrapped, like the other USAGE DATA names. The uppercase
-     form is registered too because the table is keyed by exact string
-     and COBOL references are case-insensitive; resolution of the
-     reference itself goes through [transform_identifier], which maps
-     any case to the declared binder. *)
+     form is registered too because the table is keyed by exact string;
+     the reference itself resolves exactly (a case-only spelling is
+     refused upstream as CBL-84). *)
   List.iter
     (fun (name, _loc) ->
        Utils.mark_data_bound name;
@@ -11298,6 +11556,11 @@ and lane86_perform_has_size_clause = function
   | PerformTestAfter inner -> lane86_perform_has_size_clause inner
 
 let transform_procedure ctx proc_div =
+  (* Lane 69 r7: the flow-scope records below belong to this lowering
+     only (the pre-pass never records; lowering order gives the
+     diagnostic order even when a paragraph is lowered more than
+     once). *)
+  Utils.cbl84_tables_clear ();
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
   | [] -> Utils.mk_value VUnit
@@ -11542,6 +11805,13 @@ let transform_procedure ctx proc_div =
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
+          (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
+             ruling 2026-11-12) — records only during this lowering
+             (cleared below), so the diagnostic is in lowering order. *)
+          (* Lane 69 r13: literal-dead binders in the final
+             (possibly pasted) body, before the walk reads them. *)
+          Transform_perform.cbl84_collect_dead_binders final_body;
+          Transform_expr.check_cbl84_flow_scope ctx final_body;
           final_body
       | funcs ->
           (* Hybrid path: Phase A splices pasted paragraphs only
@@ -11713,6 +11983,13 @@ let transform_procedure ctx proc_div =
                         (spec.params @ [ spec.kname ])
                         body
                     in
+                    (* Lane 69 r11: store this chunk's
+                       body-occurrence sets under its generated
+                       name; call sites plant arguments and SEARCH
+                       copies from them. *)
+                    Hashtbl.replace Utils.cbl84_func_body_occs spec.fname
+                      (Transform_perform.cbl84_collect_body_occs
+                         ~kname:spec.kname ~results:spec.results lam);
                     (entry :: tab, (spec, lam) :: lams)
                 | bodies ->
                     (* Sequential helpers with the same parameters and
@@ -11737,6 +12014,14 @@ let transform_procedure ctx proc_div =
                               (spec.params @ [ spec.kname ])
                               chunk_body
                           in
+                          (* Lane 69 r11: store each helper chunk's
+                             body-occurrence sets under its generated
+                             name. *)
+                          Hashtbl.replace Utils.cbl84_func_body_occs
+                            hname
+                            (Transform_perform.cbl84_collect_body_occs
+                               ~kname:spec.kname ~results:hspec.results
+                               hlam);
                           (hspec, hlam))
                         bodies
                     in
@@ -11752,6 +12037,14 @@ let transform_procedure ctx proc_div =
                         (spec.params @ [ spec.kname ])
                         main_body
                     in
+                    (* Lane 69 r11: the main chunk threads the helper
+                       calls; the traversal unions their stored sets
+                       (nested-callee structure) under the main
+                       generated name. *)
+                    Hashtbl.replace Utils.cbl84_func_body_occs spec.fname
+                      (Transform_perform.cbl84_collect_body_occs
+                         ~kname:spec.kname ~results:spec.results
+                         main_lam);
                     ( entry :: tab,
                       (spec, main_lam)
                       :: List.rev helper_pairs @ lams )))
@@ -11785,6 +12078,12 @@ let transform_procedure ctx proc_div =
             (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
             resolved_pasted;
           Transform_perform.assert_no_halt_erase program_body;
+          (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
+             ruling 2026-11-12), hybrid path. *)
+          (* Lane 69 r13: literal-dead binders in the final
+             (possibly pasted) body, before the walk reads them. *)
+          Transform_perform.cbl84_collect_dead_binders program_body;
+          Transform_expr.check_cbl84_flow_scope ctx program_body;
           program_body)
 
 (** {2 Plutus V3 ScriptContext destructuring}
@@ -13705,6 +14004,7 @@ let transform_program_unlocked
       cbl57_span_stmts = prog.write_span_stmts;
       read_operand_spans = prog.read_operand_spans;
       read_qual_chains = prog.read_qual_chains;
+      occ_identities = prog.occ_identities;
       function_call_spans = prog.function_call_spans;
     }
   in
@@ -13744,7 +14044,15 @@ let transform_program_unlocked
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  let ctx = { ctx with select_utxo_names; select_script_names; reference_input_names } in
+  let ctx =
+    {
+      ctx with
+      select_utxo_names;
+      select_script_names;
+      reference_input_names;
+      select_env_loc = prog.environment.loc;
+    }
+  in
 
   (* Lane 39 (CBL-77, user decision 2026-10-30): the reference
      pre-pass runs before the declaration checks below and before

@@ -988,12 +988,56 @@ let cbl77_message ?(all : cbl77_decl list option) ref_spelling cands =
     (if cbl77_any_qualifiable ?all cands then "; qualify it"
      else "; rename one")
 
+(** Render a declaration location the CBL-61 way (D4 1-based columns):
+    [line:col] in the reference's own file, [file:line:col] across files
+    (COPY-expanded declarations carry their copybook filename). *)
+let cbl84_decl_at here loc =
+  if String.equal loc.filename here then
+    Printf.sprintf "%d:%d" loc.line_start (loc.col_start + 1)
+  else
+    Printf.sprintf "%s:%d:%d" loc.filename loc.line_start
+      (loc.col_start + 1)
+
+(** CBL-84 (user decision 2026-11-11, "names are case-sensitive"): a
+    reference spelled [ref_spelling] at [loc] matches no declaration
+    exactly but matches the denotable DATA DIVISION declaration [d]
+    case-insensitively. Raised through the generic located-refusal
+    constructor like CBL-83 (same Cardano gate; Midnight unaffected). *)
+let refuse_case_mismatch loc ref_spelling decl_spelling decl_at =
+  Error.raise
+    (Error.StringRule
+       ( loc,
+         "CBL-84",
+         Printf.sprintf "%s is not declared; did you mean %s (declared at %s)? \
+                          Names are case-sensitive."
+           ref_spelling decl_spelling decl_at ))
+
+(** Lane 69 r20 (controller decision, rule 2): the r15/r18
+    out-of-flow "does not reach this use" refusal is gone. An
+    exact-spelled read the flow does not carry lowers exactly as on
+    main — main's value where main compiles, and where main dies
+    with an unlocated [BE-CPS-WF] free variable the backend now
+    reports the same failure located (rule 3). *)
+
+let refuse_case_mismatch_at loc ref_spelling (d : cbl77_decl) =
+  refuse_case_mismatch loc ref_spelling d.c77_spelling
+    (cbl84_decl_at loc.filename d.c77_loc)
+
 (** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
-    more than one declaration; otherwise return unit. *)
+    more than one declaration; otherwise return unit. CBL-84: exactly
+    one candidate spelled differently than the reference is a
+    case-only mismatch (the declarations-kept-CI rule means two
+    declarations differing only by case still arrive here as two
+    candidates and keep their CBL-77). *)
 let refuse_ambiguous_at ?(all : cbl77_decl list option) loc ref_spelling cands =
   if List.length cands > 1 then
     Error.raise
       (Error.AmbiguousName (loc, cbl77_message ?all ref_spelling cands))
+  else
+    match cands with
+    | [ d ] when (not d.c77_cond) && d.c77_spelling <> ref_spelling ->
+        refuse_case_mismatch_at loc ref_spelling d
+    | _ -> ()
 
 (** E3: candidates for a scoped REPLACING selector [field] scoped to
     source record [source] (ASSERT OUTPUT ... FROM [source] REPLACING
@@ -1014,7 +1058,10 @@ let cbl77_scoped_replace_cands decls source field =
     record holds the name more than once. E4: suggestions judged among
     ALL declarations of the name. *)
 let check_cbl77_replace_field ctx ?loc source field =
-  if ctx.cbl57_active then
+  (* Lane 69 r17 (review r15 B3): the census pass records VARYING
+     counter introductions without checking anything. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = ctx.cbl77_decls in
     let at =
       match loc with
@@ -1070,21 +1117,50 @@ let ws_last_match_chain ctx name =
   in
   scan_ws ctx.working_storage_entries [] None
 
-(** True when [id] names a SELECT-bound scalar: a KEY-HASH,
-    SCRIPT-HASH, ASSET-NAME, POLICY-ID, DATUM-HASH, DATA,
-    UTXO-REFERENCE, ADDRESS or REFERENCE-INPUT binding. SELECT wrappers
-    sit inside the WORKING-STORAGE TLets and outside the V3 preamble,
-    so they shadow a same-named WS declaration while a same-named
-    LINKAGE (preamble) binding shadows them — hence this check runs
-    after LINKAGE and before WS, the real scope order of the read. *)
+(** The exact-spelled WORKING-STORAGE declaration chain for [name]:
+    same walk as [ws_last_match_chain] but the item itself must carry
+    [name] byte-identically. Lane 69 r17 (review r15 B4): the read
+    emits [mk_var id] with the reference's own spelling, which binds
+    the SELECT TLet only when spelled exactly like the binder — so an
+    exact WS declaration is what the read actually denotes and must
+    win over a case-differing SELECT match. [None] when no WS item
+    carries [name] exactly. *)
+let ws_exact_match_chain ctx name =
+  let rec scan_ws entries path acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let path' = path @ [ desc ] in
+            let acc =
+              if String.equal desc.name name then Some path' else acc
+            in
+            scan_ws desc.subordinates path' acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  scan_ws ctx.working_storage_entries [] None
+
+(** The SELECT-bound scalar [id] names (a KEY-HASH, SCRIPT-HASH,
+    ASSET-NAME, POLICY-ID, DATUM-HASH, DATA, UTXO-REFERENCE, ADDRESS
+    or REFERENCE-INPUT binding): the AUTHORED spelling, so a
+    case-variant reference resolves to the declaration it denotes
+    (lane 69 r2: the checks refuse it as CBL-84; the lowering keeps
+    reading through the reference spelling, byte-identically for
+    exact uses). SELECT wrappers sit inside the WORKING-STORAGE
+    TLets and outside the V3 preamble, so they shadow a same-named
+    WS declaration while a same-named LINKAGE (preamble) binding
+    shadows them — hence this check runs after LINKAGE and before
+    WS, the real scope order of the read. *)
 let select_binding ctx id =
   let same = same_ident in
-  let in_list names = List.exists (fun n -> same n id) names in
-  if
-    in_list ctx.select_script_names || in_list ctx.select_utxo_names
-    || in_list ctx.reference_input_names
-  then Some id
-  else None
+  let find names = List.find_opt (fun n -> same n id) names in
+  match find ctx.select_script_names with
+  | Some _ as found -> found
+  | None -> (
+      match find ctx.select_utxo_names with
+      | Some _ as found -> found
+      | None -> find ctx.reference_input_names)
 
 (** Lane 80 r3 (review r2 B1): true iff [resolved] — the binding the
     read actually resolves to ([Transform_context.lookup_var ctx id])
@@ -1124,12 +1200,29 @@ let resolve_bare_decl ctx id =
               with
               | Some result -> R_linkage result
               | None -> (
+                  (* Lane 69 r17 (review r15 B4): an exact-spelled
+                     reference to a declared WS name resolves to that
+                     declaration even when a SELECT binder carries the
+                     name in another case — the read emits [mk_var id]
+                     (see the [R_select] arm of the read), which can
+                     only bind the SELECT TLet on an exact spelling.
+                     A case-differing SELECT match with no exact WS
+                     declaration still resolves [R_select] (the
+                     reference denotes the binder and is refused as
+                     CBL-84); exact SELECT spellings keep today's
+                     [R_select] (the binder shadows WS, inner scope). *)
                   match select_binding ctx id with
-                  | Some name -> R_select name
-                  | None -> (
-                      match ws_last_match_chain ctx id with
+                  | Some name when String.equal name id -> R_select name
+                  | sel -> (
+                      match ws_exact_match_chain ctx id with
                       | Some chain -> R_ws chain
-                      | None -> R_unknown)))))
+                      | None -> (
+                          match sel with
+                          | Some name -> R_select name
+                          | None -> (
+                              match ws_last_match_chain ctx id with
+                              | Some chain -> R_ws chain
+                              | None -> R_unknown)))))))
 
 (** A table reference mark: the nearest OCCURS item and its repetition
     count — [None] for OCCURS DYNAMIC, a variable-length Data list
@@ -2091,16 +2184,1555 @@ let cbl77_loc_of_operand ctx ?loc op =
           | Some l -> l
           | None -> dummy_loc))
 
+(** CBL-84 for paragraph targets (exact-only: [List.assoc_opt] over
+    [paragraph_stmts], [thru_range_names]' case-sensitive comparison):
+    a case-only mismatch leaves an unresolved marker and dies
+    unlocated downstream. [paragraphs] carries label locations. The
+    refusal sits at the target NAME's own span (lane 69 r2: the
+    parser records PERFORM target spans in [read_operand_spans],
+    like every other bare-identifier read position): the plain,
+    THRU, and TIMES (name-spanned inner node) forms all locate at
+    the name. Falls back to the statement span for desugared or
+    synthesized targets. *)
+let check_cbl84_paragraph ctx paragraphs st name =
+  (* Lane 69 r17 (review r15 B3): no checks on the census pass. *)
+  if Utils.cbl84_in_census () then ()
+  else if List.exists (fun (n, _) -> n = name) paragraphs then ()
+  else
+    match List.find_opt (fun (n, _) -> same_ident n name) paragraphs with
+    | None -> ()
+    | Some (decl, dloc) ->
+        let at =
+          match resolve_id_loc ctx name with
+          | Some l -> l
+          | None -> st.loc
+        in
+        refuse_case_mismatch at name decl (cbl84_decl_at at.filename dloc)
+
+(** Every (INDEXED BY index spelling, table item spelling) pair in the
+    DATA DIVISION, WORKING-STORAGE then LINKAGE, recursing into
+    subordinates (nested tables nest). Mirrors lane-44
+    [collect_indexed_by_entries] but keeps the owning table for the
+    CBL-84 declaration location. *)
+let indexed_by_tables ctx =
+  let rec walk entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              match desc.occurs with
+              | Some (_, Some idx) -> (idx, desc.name) :: acc
+              | _ -> acc
+            in
+            walk desc.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev
+    (walk ctx.working_storage_entries []
+    @ List.concat_map
+        (fun (_, _, entries) -> walk entries [])
+        ctx.linkage_records)
+
+(** The denotable declaration spelled exactly [spelling], if any. *)
+let find_exact_decl decls spelling =
+  List.find_opt
+    (fun (d : cbl77_decl) -> d.c77_spelling = spelling)
+    decls
+
+(** The SCRIPT-PARAMETERS declaration [name] denotes, if any
+    (case-insensitive): the authored binder spelling with its
+    declaration span. *)
+let script_param_decl ctx name =
+  List.find_opt
+    (fun (decl, _) -> same_ident decl name)
+    ctx.script_params
+
+(** CBL-84 for a use of a SELECT-bound scalar spelled
+    case-differently than its binding (lane 69 r2, controller ruling:
+    SELECT binder names are user-defined names, so the user decision
+    applies). [decl] is the authored SELECT spelling ([select_binding]
+    resolves it). The clauses carry no per-clause span, so
+    "declared at" is the ENVIRONMENT DIVISION holding every SELECT
+    clause ([ctx.select_env_loc]). *)
+let refuse_cbl84_select ctx at name decl =
+  refuse_case_mismatch at name decl
+    (cbl84_decl_at at.filename ctx.select_env_loc)
+
+(** CBL-84 for a use of a SCRIPT-PARAMETERS binder spelled
+    case-differently than its declaration (lane 69 r2, controller
+    ruling: SCRIPT-PARAMETERS names are user-defined names). The
+    section records each binder's declaration span. *)
+let refuse_cbl84_script_param ctx at name decl =
+  match script_param_decl ctx name with
+  | Some (_, dloc) ->
+      refuse_case_mismatch at name decl (cbl84_decl_at at.filename dloc)
+  | None -> ()
+
+(** Lane 69 r7 (controller ruling 2026-11-12, shrink the seam): the
+    MAP-OF key/value definition-site span for the post-splice scope
+    check — the binder's own token span when the parser recorded one
+    (keyed by physical identity of the binder string, like the USING
+    clause), otherwise the installing statement's span. This is
+    exactly the rendering the reference checks use for these
+    binders. *)
+let cbl84_map_binder_span ctx fallback name =
+  match
+    List.find_opt
+      (fun (op, _) ->
+        match op with
+        | Cabol_common.Ast.OpIdentifier s -> s == name
+        | _ -> false)
+      ctx.read_operand_spans
+  with
+  | Some (_, loc) -> loc
+  | None -> fallback
+
+(** Lane 69 r8 (controller ruling 2026-11-12, review r7 B1-B5):
+    per-use, per-binding post-splice check for CBL-84. The walk
+    tracks the binders dominating each position of the final spliced
+    CPS — including paragraph splicing, pasted and shared PERFORM
+    capture, and loop exit retention — and every scope binding
+    carries the identity of its own installation (rule 2).
+
+    Rules (each use is independent; spellings never group uses):
+
+    1. Per use, not per spelling: every unresolved read or write
+       emission carries its own operand span (the source operand
+       token, also through shared-PERFORM capture arguments and
+       INSPECT/STRING/UNSTRING operands) and its own lowering
+       sequence number. A walk occurrence resolves to the emission
+       at its own operand span (else the smallest same-spelling
+       operand inside its span, else the call-site argument's
+       body-operand span); generated code with no emission keeps the
+       legacy path.
+    2. Per binding, not per spelling: a scope entry links to the
+       installation whose installing statement is the binder's own
+       structural site — never the first installation of the
+       spelling anywhere. Otherwise the walk's scope (authoritative
+       for dominance) selects among same-spelling installations by
+       containment of the anchor — the use for direct occurrences,
+       the call site for shared call-site arguments (a pasted body
+       lives in another paragraph, so the binder's statement never
+       contains the use itself): the innermost containing
+       installation wins, disjoint sites (another paragraph,
+       another arm) never match. With no containing installation, a
+       unique same-spelling record still identifies a scope
+       binder's installation (nothing else to name); with several,
+       the use keeps the legacy path instead of naming the wrong
+       binding. A use with no case-differing scope binder resolves
+       only against an installation containing its call site
+       (genuinely dominating the call); without dominance it keeps
+       the legacy path too.
+    3. Each use is checked against the bindings in scope at that use:
+       CBL-84 when no exact binding/denotation exists and a binding
+       differing only by case is in scope; the innermost such
+       binding is named, at its own installation site. Different
+       uses of one spelling are independent.
+    4. First error: the case-mismatch use with the smallest own
+       sequence number wins (exact uses never contribute: bound or
+       exactly-denoted occurrences never become candidates). Ties
+       (duplicate spliced copies share every span) fall back to the
+       binder's installation sequence, then the use position, then
+       the spelling — a total order.
+    5. SEARCH VARYING: the reference is compiled away (the unrolling
+       binds the stepped names to literals), so the lowering records
+       it ([Utils.cbl84_record_searchref]) and the walk evaluates it
+       against the scope at its anchor — the SEARCH statement span
+       (inline, pasted, exit-retained) or a shared call-site span
+       planted by [build_call] (shared route). A case-differing
+       live binder refuses at the VARYING operand, naming the
+       binder's own installation site. Inside a shared-function body
+       the scope is not source scope, so anchored evaluations run
+       only outside one; call-site copies cover shared callees. The
+       declaration-side checks (UNIQUE-denotation CBL-84, CBL-83 on
+       INDEXED BY tables) run first at lowering and keep precedence.
+    6. The R_unknown-only filter stays (declared WS/LINKAGE names
+       belong to the static checks), as do the introduction rule
+       (recorded VARYING / MAP / MATCHING introductions are not
+       references; SEARCH stepped bindings are skipped the same way
+       so only rule 5 fires for them) and the static checks of
+       rounds 1-3. Lane 69 r18 (a) carves one exception: a case-only
+       WS read the declaration-side check exempted for an
+       exact-spelled VARYING counter takes the unbound path below —
+       the lowering binds the WS item, never the counter, so only
+       this scope can settle it.
+
+    Exact programs are untouched: they contribute no free variable,
+    no undeclared write under a case-differing binder, and no
+    unanchored SEARCH reference, so the walk never fires and the CPS
+    is byte-identical. No-op off the Cardano target and when the
+    lowering installed no flow-local binder at all. *)
+let exact_counter_visible _ctx name =
+  if Utils.cbl84_in_prepass_phase () then
+    (* Lane 69 r17 (review r15 B3): walk-order visibility plus the
+       cross-paragraph flow (a straight-line caller after its PERFORM,
+       a paragraph performed from inside the loop). Anything else
+       refuses here with today's diagnostic. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_census_may_carry name
+  else
+    (* Lane 69 r17 (review r15 B3): the lowering-time check sees the
+       procedure-wide pre-pass census as well as the introductions
+       lowered so far — a use in a paragraph lowered before its loop
+       (a performed paragraph textually above the loop) still
+       resolves; the post-splice scope check keeps deciding
+       reachability against the lowered term.
+       Lane 69 r18 (a): hoisted above the flow check (was beside
+       [check_cbl77_bare]); the flow check's exempt-WS branch calls
+       it, and OCaml needs the definition first. *)
+    Utils.cbl84_prepass_varying_mem name
+    || Utils.cbl84_any_counter_intro_mem name
+
+let check_cbl84_flow_scope ctx body =
+  if not ctx.cbl57_active then ()
+  else
+    let installs = !Utils.cbl84_flow_installs in
+    if installs = [] then ()
+    else begin
+      let uses = !Utils.cbl84_unbound_uses in
+      let writes = !Utils.cbl84_unbound_writes in
+      let callargs = !Utils.cbl84_callarg_uses in
+      let searchrefs = !Utils.cbl84_search_refs in
+      (* Structural equality on source spans (names aside): two
+         wrappers around one statement share every field. *)
+      let loc_equal (a : loc) (b : loc) =
+        a.filename = b.filename
+        && a.line_start = b.line_start
+        && a.col_start = b.col_start
+        && a.line_end = b.line_end
+        && a.col_end = b.col_end
+      in
+      (* Lane 69 r10 (R9-B3): span containment is gone — untagged
+         writes are matched by occurrence tag, never by containment.
+         ([within_stmt] deleted with the writes-table fallback.) *)
+      (* Lane 69 r9, rule 1: record lookup by occurrence identity.
+         Every table entry carries its lowering sequence number,
+         globally unique across all five tables; binder and
+         occurrence nodes in the final term carry those sequences
+         ([Utils.cbl84_tag_binder]/[cbl84_tag_occ], propagated
+         through rebuilt spines by the [cbl84_carry_*] calls at each
+         copy site). No spelling or span search anywhere below. *)
+      let find_install q =
+        List.find_opt (fun (_, _, _, qq) -> qq = q) installs
+      in
+      let find_use q =
+        List.find_opt (fun (_, _, _, qq) -> qq = q) uses
+      in
+      let find_callarg q =
+        List.find_opt (fun (_, _, _, _, _, _, qq) -> qq = q) callargs
+      in
+      let find_write q =
+        List.find_opt (fun (_, _, _, qq) -> qq = q) writes
+      in
+      (* Lane 69 r9, rule 2: a missing identity never refuses — it
+         is counted here for the report. *)
+      let gap kind at detail = Utils.cbl84_record_gap kind at detail in
+      (* Lane 69 r9, rule 1: deleted [resolve_install] — no
+         containment search, no unique-same-spelling fallback. The
+         scope binder's installation comes only from its node tag. *)
+      (* Lane 69 r9, rule 1: deleted [use_emission],
+         [callarg_for] and [write_emission] — no spelling-and-span
+         occurrence search, no spliced-copy fallback. Occurrences
+         link to records only through node tags; writes through
+         their operand span below. *)
+      (* Lane 69 r9, rule 3: the innermost scope binding denoting
+         this use case-insensitively (exact or case-differing).
+         Scope entries are (name, installation-identity option,
+         real-binder flag): the walk pushes every binder and
+         resolves only through the identities the lowering
+         stamped. The flag is true for binders the body really
+         binds (plain TLet writes, continuation parameters) and
+         false for sharing conduits (the budgeted-sharing
+         lambda's parameters, which smuggle the caller's value);
+         only the deferred call-site check reads it. *)
+      (* Lane 69 r13 (review r12 B1): the innermost scope binding
+         denoting [x], looking past untagged sharing conduits. A
+         conduit (real=false, installed by a budgeted-sharing lambda
+         for the caller's value) never denotes an occurrence: the
+         value read there is the caller's, which the next same-named
+         real binder in this scope binds (call-site arguments are
+         evaluated under the outer scope). A tagged conduit keeps
+         today's meaning (its installation identity is real). When
+         nothing denoting lies beyond, keep the conduit so the
+         caller still gaps instead of going silent. *)
+      let innermost_denoting scope x =
+        let is_dead (_, i, _) =
+          match i with
+          | Some q -> Utils.cbl84_binder_is_dead q
+          | None -> false
+        in
+        let rec skip = function
+          | [] -> None
+          | ((n, i, real) as e) :: rest ->
+              if not (same_ident n x) then skip rest
+              else if is_dead e then (
+                match skip rest with None -> Some e | some -> some)
+              else if real then Some e
+              else (
+                match i with
+                | Some _ -> Some e
+                | None -> (
+                    match skip rest with None -> Some e | some -> some))
+        in
+        skip scope
+      in
+      (* Lane 69 r9, rules 1-4: one candidate per free occurrence —
+         no grouping by spelling. The occurrence links to its record
+         only through its node tag (a use, LENGTH OF alias or shared
+         call-site argument identity); writes link through their
+         operand span below. The binding site comes only from the
+         scope binder's own installation identity. Returns [true]
+         when the call-site scope settled the occurrence (exact
+         binder, declared name, gap or candidate) and [false] when no
+         binder dominates it there — a shared call-site argument then
+         falls through to its body occurrence's own scope (rule
+         FIX-4). *)
+      let free_cands = ref [] in
+      (* Duplicate pasted bodies share every span, so one body
+         occurrence reached through several call-site arguments
+         yields the same candidate twice; the first-error order
+         below needs each only once. *)
+      let add_cand ((s, q, n, o, b, d) as cand) =
+        let same (s', q', n', o', b', d') =
+          s = s' && q = q' && n = n' && loc_equal o o' && b = b'
+          && loc_equal d d'
+        in
+        if not (List.exists same !free_cands) then
+          free_cands := cand :: !free_cands
+      in
+      (* Lane 69 r11 (review r10 ruling 5): plumbing without a parser
+         occurrence id never decides a verdict for a user name. A
+         plumbing occurrence or installation sequence is a coverage
+         gap, never a candidate — no matter what the scope holds. *)
+      let plumbed_occ occ_seq name op =
+        if Utils.cbl84_is_plumbing_seq occ_seq then (
+          gap "plumbing" op
+            (Printf.sprintf "%s occurrence %d" name occ_seq);
+          true)
+        else false
+      in
+      let plumbed_inst name op iseq =
+        if Utils.cbl84_is_plumbing_seq iseq then (
+          gap "plumbing" op
+            (Printf.sprintf "%s install %d" name iseq);
+          true)
+        else false
+      in
+      (* Lane 69 r20 (controller decision, rule 1): no liveness
+         tracking. A case-only reference refuses wherever the flow
+         check sees it, independent of whether the value is later
+         used, dead, or optimized away — the r19 per-visit dead
+         flags are gone. Exact spellings never become candidates
+         (rule 2), so no liveness test is needed for them either:
+         the lowering proceeds exactly as on main. *)
+      (* Lane 69 r21 (review r20 B1 (a)): the no-binder fallback
+         consults every case-variant declaration or binder anywhere
+         in the program — WS/LINKAGE items (including REDEFINES
+         aliases the resolver matches only exactly), loop counters
+         and implicit locals introduced elsewhere, MATCHING arm binds
+         and SEARCH stepped names (all recorded as flow-local
+         installs). Exact spellings never match ([n <> name]), so
+         exact-spelled uses lower as on main (rule 2) — only a
+         case-differing binder becomes a candidate (rule 1).
+         Declarations carry no installation (q = 0) and lose ordering
+         ties against real installs. Plumbing installs never decide:
+         an install the lowering never tagged with a user occurrence
+         is a coverage gap, like the scope-binder rule. Shared by
+         the no-binder arm below and the orphan-occurrence sweep
+         (unperformed paragraphs). *)
+      let anywhere_fallback ~first_wins occ_seq name op =
+        let decl_hit =
+          match cbl77_data_named ctx.cbl77_decls name with
+          | [ d ] when d.c77_spelling <> name ->
+              add_cand
+                (occ_seq, 0, name, op, d.c77_spelling, d.c77_loc);
+              true
+          | _ -> false
+        in
+        (* Lane 69 r21 (q1-loop-then-stmt-move, y01): competing
+           introductions keep first-writer-wins — an in-flow write
+           sees only installs established before it (installation
+           sequence below the occurrence's own), so a later write in
+           another case is not yet a declaration when the earlier
+           write lowers. Reads (and the orphan sweep) consult every
+           program-wide binder: a read nothing reaching declares but
+           a case-variant binder anywhere denotes is a case-only
+           reference no matter which lowered first (R20-B1(a)). An
+           unperformed paragraph never executes in flow, so the
+           sweep counts every program-wide install. *)
+        let wide =
+          List.filter
+            (fun (n, _, _, q) ->
+              same_ident n name && n <> name
+              && ((not first_wins) || q < occ_seq))
+            installs
+        in
+        let live, plumbing =
+          List.partition
+            (fun (_, _, _, q) ->
+              not (Utils.cbl84_is_plumbing_seq q))
+            wide
+        in
+        (match live with
+        | [] -> ()
+        | _ ->
+            List.iter
+              (fun (b, def, _, q) ->
+                add_cand (occ_seq, q, name, op, b, def))
+              live);
+        (match live, plumbing with
+        | [], (_, _, _, q) :: _ ->
+            gap "install" op
+              (Printf.sprintf "%s install (program-wide) %d" name q)
+        | _ -> ());
+        decl_hit || live <> []
+      in
+      let consider ~is_write ~first_wins occ_seq name op scope =
+        (* Lane 69 r13: the innermost case-insensitive match wins
+           (COBOL binding is case-insensitive — a nearer
+           same-spelled-differing binder shadows an outer exact
+           one). Settle silently only when the innermost match is
+           exact; a nearer differing binder falls through to the
+           refusal below (the mixed-case rule), instead of an outer
+           stale exact silently shadowing it. *)
+        let innermost_ci =
+          List.find_opt (fun (n, _, _) -> same_ident n name) scope
+        in
+        (match innermost_ci with
+        | Some (n, _, _) when n = name -> true
+        | _ -> false)
+        || plumbed_occ occ_seq name op
+        || (match
+              (* Lane 69 r18 (a): a case-only WS read the
+                 declaration-side check exempted for an exact-spelled
+                 VARYING counter takes the unbound path — the
+                 lowering binds the WS item, never the counter, so
+                 only the scope deciding below can settle it. Writes
+                 keep today's silent path (a write installs its own
+                 binding). Lane 69 r20: the exemption carries its
+                 chain along ([`ExemptWS]) so the no-binder arm below
+                 can name the declaration (rule 1); a read nothing
+                 declares stays [`Unknown]. *)
+              (match resolve_bare_decl ctx name with
+              | R_ws chain
+                when
+                  (not is_write)
+                  && (match List.rev chain with
+                      | last :: _ -> last.Cabol_common.Ast.name <> name
+                      | [] -> false)
+                  && exact_counter_visible ctx name ->
+                  `ExemptWS
+              | R_unknown -> `Unknown
+              | _ -> `Settled)
+            with
+          | `Settled -> true
+          | ((`ExemptWS | `Unknown) as kind) -> (
+              match innermost_denoting scope name with
+              | None when not (
+                  (* Lane 69 r21 (exact-COBINDER-EXACT, O2/O3
+                     duplicates): the optimizer can splice a copy of
+                     a bound read outside its binder's scope (or drop
+                     the binder from the walked scope); the
+                     scope-miss below must not blame a
+                     case-differing binder when the name is provided
+                     exactly elsewhere.
+                     Lane 69 r21 (c47-two-map-loops-mixed):
+                     existence is not enough — a scope-missed exact
+                     read settles only when the flow-latest
+                     same-ident binder is exact (mirroring the r13
+                     innermost-wins rule for scope: a nearer
+                     case-differing binder shadows an outer exact
+                     one). A post-loop `MOVE KK` with a later `kk`
+                     loop falls through to the case-only search
+                     (rule 1); the MATCHING `k` read with the arm
+                     bind later than the MAP `K` intro settles
+                     (rule 2).
+                     Lane 69 r21 (MATCH-HALT-WRITE): an occurrence
+                     the lowering recorded an installation for (a
+                     binder establishment: the write-emission
+                     sequence links to its install through
+                     [install_of_write_seq]) stands when no
+                     earlier-established same-ident binder differs
+                     from it — first-established wins, so a later
+                     implicit local never retro-blames the
+                     establishment it follows (the MATCHING arm
+                     over a later `MOVE ... TO qq` stays silent;
+                     the later write is the case-only reference).
+                     Reads establish nothing and consult every
+                     program-wide install (latest decides).
+                     A same-spelled MAP-OF binder introduction
+                     backstops only when no flow install speaks
+                     (MAP binders also record flow installs); a
+                     same-spelled static declaration settles last. *)
+                  (match Utils.cbl84_install_of_write_seq occ_seq with
+                  | Some own_q
+                    when not (Utils.cbl84_is_plumbing_seq own_q) -> (
+                      match
+                        List.find_opt
+                          (fun (_, _, _, q) -> q = own_q)
+                          installs
+                      with
+                      | Some (n, def, _, _)
+                        when n = name && def <> op ->
+                          (* Binder-style establishment (a MATCHING
+                             arm, MAP/SELECT binder: its install
+                             carries the binder span, not the
+                             operand span): the introduction stands
+                             — a later implicit local never
+                             retro-blames it, and an earlier
+                             case-variant binder is shadowed, not
+                             referenced (r20 parity: unvisited
+                             introductions were silent). *)
+                          true
+                      | _ ->
+                          (* No binder-style own install (a plain
+                             write carries its own operand span and
+                             is already excluded below): fall
+                             through to the recency rule. *)
+                          false)
+                  | _ -> (
+                      match
+                        List.filter
+                          (fun (n, def, _, q) ->
+                            same_ident n name && def <> op
+                            && not (Utils.cbl84_is_plumbing_seq q)
+                            && ((not first_wins) || q < occ_seq))
+                          installs
+                      with
+                      | _ :: _ as same -> (
+                          match List.rev same with
+                          | (n, _, _, _) :: _ when n = name -> true
+                          | _ -> false)
+                      | [] -> (
+                          match
+                            Utils.cbl84_map_binder_intro_seq name
+                          with
+                          | Some (b, q, _)
+                            when b = name
+                                 && not (Utils.cbl84_is_plumbing_seq q)
+                                 && ((not first_wins) || q < occ_seq) ->
+                              true
+                          | _ -> (
+                              match
+                                cbl77_data_named ctx.cbl77_decls name
+                              with
+                              | ds
+                                when List.exists
+                                       (fun (d : cbl77_decl) ->
+                                         d.c77_spelling = name)
+                                       ds ->
+                                  true
+                              | _ -> false))))) -> (
+                  (* Lane 69 r20 (controller decision, rules 1-2):
+                     exact spellings never become candidates — the
+                     r18 out-of-flow exact-counter arm is gone. The
+                     lowering proceeds exactly as on main: main's
+                     value where main compiles, main's free variable
+                     where main crashes (the backend reports the
+                     latter located, rule 3).
+                     Case-only references still refuse: on the
+                     exempted path the WS declaration the exemption
+                     deferred (the lowering binds the WS item, lane
+                     34 F1), otherwise a case-only MAP-OF binder
+                     introduction (the MAP loop drops its binders at
+                     END-PERFORM, so a post-loop read never denotes
+                     them in scope). The unknown path never names a
+                     declaration — nothing declares the name in any
+                     letter case there. *)
+                  let map_fallback () =
+                    match Utils.cbl84_map_binder_intro_seq name with
+                    | Some (b, q, def)
+                      when b <> name && ((not first_wins) || q < occ_seq)
+                      ->
+                        add_cand (occ_seq, q, name, op, b, def);
+                        true
+                    | _ -> false
+                  in
+                  (* Lane 69 r21 (review r20 B1 (b)): case-only WRITES
+                     refuse too — a write nothing denotes in scope is
+                     checked against the same program-wide binders as
+                     a read. *)
+                  (match kind with
+                  | `ExemptWS -> (
+                      match
+                        cbl77_data_named ctx.cbl77_decls name
+                      with
+                      | [ d ] when d.c77_spelling <> name ->
+                          (* Declarations carry no installation:
+                             lose ordering ties against real
+                             installs. *)
+                          add_cand
+                            ( occ_seq,
+                              0,
+                              name,
+                              op,
+                              d.c77_spelling,
+                              d.c77_loc );
+                          true
+                      | _ ->
+                          if map_fallback () then true
+                          else anywhere_fallback ~first_wins occ_seq name op)
+                  | `Unknown ->
+                      if map_fallback () then true
+                      else anywhere_fallback ~first_wins occ_seq name op))
+              | None -> true
+              | Some (b, inst_opt, _) -> (
+                  match inst_opt with
+                  | None ->
+                      gap "binder" op
+                        (Printf.sprintf "%s under untagged %s" name b);
+                      true
+                  | Some iseq ->
+                      if plumbed_inst name op iseq then true
+                      else (
+                        match find_install iseq with
+                        | None ->
+                            gap "install" op
+                              (Printf.sprintf "%s install %d" name iseq);
+                            true
+                        | Some (_, def, _, _) ->
+                            (* Lane 69 r20 (controller decision, rule
+                               2): an exact-spelled binder denoting
+                               the use settles it — never a
+                               candidate. Only a case-differing
+                               binder refuses (rule 1). *)
+                            if b = name then true
+                            else (
+                              add_cand
+                                (occ_seq, iseq, name, op, b, def);
+                              true))))
+          | _ -> true)
+      in
+      (* Lane 69 r11 (review r10 ruling 4) FIX-1/FIX-4: scopes at
+         every tagged leaf, keyed by occurrence identity. A shared
+         call-site argument is evaluated in its body occurrence's own
+         scope (found here by the body sequence the copy site
+         carried) when the call-site scope settles nothing. Every
+         scope is kept per occurrence, in walk order — never
+         overwritten — and the deferred check reads the first
+         recorded scope for its specific occurrence, so the verdict
+         is deterministic even when a shared leaf is reached twice. *)
+      let occ_scopes : (int, (string * int option * bool) list list) Hashtbl.t
+          =
+        Hashtbl.create 64
+      in
+      (* Lane 69 r21 (review r20 B1 (a), c53 class): visited write
+         emission sequences. Uses and call-site arguments are tracked
+         in [occ_scopes] above; writes are checked without recording
+         their scope, so their visits are tracked here — a recorded
+         write whose sequence was never visited belongs to code the
+         final term dropped (an unperformed paragraph), and joins
+         the candidate order with an empty scope below. *)
+      let seen_writes : (int, unit) Hashtbl.t = Hashtbl.create 16 in
+      (* Lane 69 r11 (review r10 B1): SEARCH sequences evaluated at
+         anchor tags during this walk, and every source span the walk
+         visits. A recorded user SEARCH reference whose anchor span
+         occurs in the final term but was never evaluated lost its
+         tag in plumbing — a coverage gap, never a silent miss. *)
+      let evaluated_search = ref [] in
+      let visited_spans = ref [] in
+      let deferred = ref [] in
+      (* Lane 69 r9 FIX-4: the innermost scope binding denoting this
+         use case-insensitively but NOT exactly. At a shared body
+         occurrence the scope carries the sharing lambda's parameters
+         — exact-name conduits the lowering created for the body's own
+         free names (a real exact binder would have kept the read
+         from the USE table, so no argument would exist). Those
+         conduits never denote the occurrence; the nearest
+         case-differing binder does. *)
+      let innermost_case_diff scope x =
+        List.find_opt (fun (n, _, _) -> same_ident n x && n <> x) scope
+      in
+      (* Lane 69 r11: whether a lowering sequence is a SEARCH
+         record sequence (anchor tags only — occurrence tags are
+         uses, arguments and writes). *)
+      let is_search_seq q =
+        List.exists (fun (_, _, _, qq, _) -> qq = q) searchrefs
+      in
+      (* Lane 69 r13 (review r12 B1): post-loop reaching
+         installations. The lowering records, per loop, the
+         (name, installation-seq) pairs its body establishes for
+         its mutated accumulators — keyed by the loop-application
+         node and by the loop-exit (then-arm) node. The
+         straight-line scope past the loop no longer sees the
+         body's binders, so the walk pushes the recorded pairs for
+         the code that runs after the loop (the deterministic
+         reaching-installation rule).
+         A pushed installation shadows what the loop overwrote: it
+         goes innermost, and outer entries of the same
+         case-insensitive name are dropped (on the definite path
+         the loop's established value is what reaches — never a
+         write the loop overwrote; on a zero-trip path the pushed
+         value is still the deterministic textually-last choice).
+         The just-bound entry ([keep], the value's own result
+         binder, which executes after the value's loops) stays on
+         top: it is strictly newer than the pushed pairs. Binders
+         established later (in the rest itself, including a nested
+         loop that re-establishes the name) prepend later and win
+         as usual. Diagnostic-only: never codegen. *)
+      (* Post-loop reaching installations and tail-spine
+         post-state live in [Utils] ([cbl84_push_installs],
+         [cbl84_tail_loop_exits]) so the body-occurrence collector
+         evaluates every scope identically. Diagnostic-only. *)
+      let push_loop_exits = Utils.cbl84_push_installs in
+      let tail_loop_exits = Utils.cbl84_tail_loop_exits in
+      let rec walk scope cur term =
+        (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
+           records tagged on this node, with the incoming scope —
+           selection by lowered occurrence identity, never by
+           anchor-span matching. *)
+        eval_search_anchors scope term;
+        (match term with
+        | TLocated (loc, t) ->
+            visited_spans := loc :: !visited_spans;
+            walk scope (Some loc) t
+        | TValue _ | TError _ -> ()
+        | (TVar x as node) -> (
+            match Utils.cbl84_occ_tagged node with
+            | [] ->
+                if List.exists (fun (n, _, _) -> n = x) scope then ()
+                else
+                  (* An untagged free reference the lowering never
+                     recorded is a coverage gap (rule 2), never a
+                     refusal. Generated plumbing reads are bound. *)
+                  (match resolve_bare_decl ctx x with
+                  | R_unknown ->
+                      gap "use"
+                        (match cur with
+                        | Some l -> l
+                        | None -> dummy_loc)
+                        x
+                  | _ -> ())
+            | qs ->
+                (* A tagged occurrence: every identity is a use or
+                   argument emission the lowering recorded for this
+                   exact occurrence (plain reads, LENGTH OF alias
+                   readers, shared call-site arguments). Pasted
+                   bodies share the leaf, so every paste carries the
+                   identity with no copy step. The scope at each
+                   identity is indexed so a shared call-site
+                   argument the call-site scope cannot settle falls
+                   through to its body occurrence's own scope.
+                   SEARCH anchor tags are evaluated at node entry
+                   above, never here. *)
+                List.iter
+                  (fun q ->
+                    if is_search_seq q then ()
+                    else (
+                      (match Hashtbl.find_opt occ_scopes q with
+                      | None -> Hashtbl.replace occ_scopes q [ scope ]
+                      | Some scopes ->
+                          Hashtbl.replace occ_scopes q
+                            (scopes @ [ scope ]));
+                      match find_use q with
+                      | Some (name, op, _, _) ->
+                          (* Lane 69 r20 (controller decision, rule
+                             1): every tagged read joins the
+                             candidate order, independent of later
+                             use — [consider] itself never refuses an
+                             exact spelling (rule 2). *)
+                          ignore
+                            (consider ~is_write:false ~first_wins:false q
+                               name op scope)
+                      | None -> (
+                          match find_callarg q with
+                          | Some
+                              ( name,
+                                body_op,
+                                body_stmt,
+                                _,
+                                pname,
+                                body_seq,
+                                _ ) ->
+                              (* Lane 69 r10 (R9-B2): a call-site
+                                 argument copy carries the body
+                                 occurrence's identity and is never
+                                 settled against the caller scope —
+                                 always deferred to the body's own
+                                 scope plus the caller scope captured
+                                 here. [pname] is the planter
+                                 paragraph whose call planted this
+                                 copy (its transitive body holds the
+                                 occurrence); [body_stmt] is the body
+                                 statement the occurrence belongs to. *)
+                              deferred :=
+                                ( name,
+                                  body_seq,
+                                  body_op,
+                                  body_stmt,
+                                  scope,
+                                  pname )
+                                :: !deferred
+                          | None ->
+                              gap "occurrence"
+                                (match cur with
+                                | Some l -> l
+                                | None -> dummy_loc)
+                                (Printf.sprintf "%s seq %d" x q))))
+                  qs)
+        | (TLet (x, e, rest) as node) ->
+            (* Lane 69 r13 (review r12 B1): a loop application runs
+               its kernel before the rest continues, but the
+               kernel's exit arm is visited before the body arm
+               writes — so the kernel is visited with the loop's
+               post-state pushed (the exit arm reads the post-loop
+               value). Shape and table are the same rebuild-proof
+               variable-keyed lookup the rest-push below uses; a
+               plain TLet never matches (its rest does not invoke
+               its own binder). The kernel body's own binders
+               prepend inside and shadow the pushed pairs as usual;
+               the loop arguments (visited separately, unpushed)
+               keep their pre-loop scope. *)
+            let value_scope =
+              let stripped_rest =
+                match rest with
+                | TLocated (_, t) -> t
+                | _ -> rest
+              in
+              match stripped_rest with
+              | TApp (f, _) -> (
+                  let stripped_f =
+                    match f with
+                    | TLocated (_, t) -> t
+                    | _ -> f
+                  in
+                  match stripped_f with
+                  | TVar lv when lv = x -> (
+                      (* Lane 69 r15 (review r14 B1b): refresh the TIMES
+                         loop's post-state from the term as lowered
+                         before the kernel is visited — the builder
+                         scans the body before pasted callees are
+                         spliced in, so a body that is (or ends in) a
+                         call records nothing without this. No-ops
+                         for other loops. *)
+                      Utils.cbl84_refresh_times_loop
+                        (fun n ->
+                          match innermost_denoting scope n with
+                          | Some (_, Some q, _) -> Some q
+                          | _ -> None)
+                        e lv;
+                      match Utils.cbl84_loop_exit_var_of lv with
+                      | [] -> scope
+                      | pairs -> Utils.cbl84_push_installs scope pairs)
+                  | _ -> scope)
+              | _ -> scope
+            in
+            walk value_scope cur e;
+            let inst =
+              match
+                List.find_opt
+                  (fun (n, _) -> same_ident n x)
+                  (Utils.cbl84_binder_tagged node)
+              with
+              | Some (_, q) -> Some q
+              | None -> None
+            in
+            (* Lane 69 r10 (R9-B3): a plain-write TLet carries its
+               own unbound-write emission as an occurrence tag. The
+               write is checked against the scope outside the binder
+               it installs — identity rederived from the tag, never
+               by spelling, span or containment. A recorded
+               introduction (or any binder without a write tag) is
+               not a reference and is never self-considered. *)
+            List.iter
+              (fun wq ->
+                (* Lane 69 r11: SEARCH anchor tags are evaluated at
+                   node entry above — a searchref sequence here is
+                   never a write emission. *)
+                if is_search_seq wq then ()
+                else (
+                  (* Lane 69 r21: this write emission is visited (see
+                     [seen_writes]). *)
+                  Hashtbl.replace seen_writes wq ();
+                  match
+                    List.find_opt (fun (_, _, _, q) -> q = wq) writes
+                  with
+                  | Some (name, op, _, _) ->
+                      ignore
+                        (consider ~is_write:true ~first_wins:true wq name
+                           op scope)
+                  | None ->
+                      gap "write-emission"
+                        (match cur with
+                        | Some l -> l
+                        | None -> dummy_loc)
+                        (Printf.sprintf "%s seq %d" x wq)))
+              (Utils.cbl84_occ_tagged node);
+            (* A plain TLet binds the body for real (real-binder
+               flag true), tagged or not — e.g. a generated
+               introduction with no source occurrence still denotes
+               the body's own binding. Lane 69 r13: a loop at the
+               value's tail establishes the post-loop reaching
+               installations for the rest; the value's own binder
+               stays newest on top. *)
+            walk
+              (push_loop_exits ~keep:(x, inst, true) scope
+                 (tail_loop_exits e))
+              cur rest
+        | (TLetCont (_, params, b, rest) as node) ->
+            let tags = Utils.cbl84_binder_tagged node in
+            (* Lane 69 r17 (review r15 B2): a loop-exit join's
+               accumulator parameters carry no binder tag (the join is
+               built before the body's installs are known), so an
+               untagged real binder shadows the reaching install and
+               the use gaps instead of refusing — on the pasted route
+               the free variable even survives to BE-CPS-WF. Fill
+               untagged parameters from the loop post-state dominating
+               after the argument (the join's own exit values, which
+               the transfer passes): established names resolve to the
+               body's installs, unestablished ones to the reaching
+               pre-loop install the B1 refresh records. Tagged
+               parameters and joins with no recorded post-state keep
+               today's meaning.
+               The join's body is visited before its argument, so a
+               builder that recorded nothing (e.g. a write dropped as
+               unreachable after a live EXIT) would leave the lazy
+               refresh too late for the body: establish the reach-only
+               post-state eagerly here, from the pre-loop scope, before
+               the body is walked. Order-free (a pure table update from
+               the current scope) and idempotent (settled names are
+               never missing). *)
+            Utils.cbl84_eager_refresh_loop
+              (fun n ->
+                match innermost_denoting scope n with
+                | Some (_, Some q, _) -> Some q
+                | _ -> None)
+              rest;
+            let tails = tail_loop_exits rest in
+            let params' =
+              List.map
+                (fun p ->
+                  ( p,
+                    (match List.assoc_opt p tags with
+                    | Some q -> Some q
+                    | None -> (
+                        match
+                          List.find_opt
+                            (fun (n, _) -> same_ident n p)
+                            tails
+                        with
+                        | Some (_, q) -> Some q
+                        | None -> None)),
+                    (* Continuation parameters are body-internal
+                       binders, not caller-smuggled conduits. *)
+                    true ))
+                params
+            in
+            (* Lane 69 r13: a loop at the argument's tail establishes
+               the post-loop reaching installations for the body
+               (the argument runs first); parameters bind on top. *)
+            walk (params' @ push_loop_exits scope tails) cur b;
+            walk scope cur rest
+        | TApp (TValue (VBuiltin "lambda"), args) -> (
+            (* A lambda abstraction binds every parameter (last
+               argument is the body); the single-parameter shape is
+               the common case, but budgeted sharing passes several
+               same-name binders. Without them in scope the body
+               reads look free. Binder leaves the lowering tagged
+               carry their installation identity (rule 1). *)
+            match List.rev args with
+            | b :: rev_params ->
+                let scope' =
+                  List.fold_left
+                    (fun sc arg ->
+                      match arg with
+                      | (TVar p as leaf) ->
+                          let inst =
+                            match
+                              List.find_opt
+                                (fun (n, _) -> same_ident n p)
+                                (Utils.cbl84_binder_tagged leaf)
+                            with
+                            | Some (_, q) -> Some q
+                            | None -> None
+                          in
+                          (* Sharing-lambda parameters are conduits for
+                             the caller's values, never the body's
+                             own bindings (real-binder flag false) —
+                             the deferred call-site check looks past
+                             them to the body's own binders. *)
+                          (p, inst, false) :: sc
+                      | _ -> sc)
+                    scope rev_params
+                in
+                walk scope' cur b;
+                List.iter
+                  (function
+                    | TVar _ -> ()
+                    | a -> walk scope cur a)
+                  rev_params
+            | [] -> ())
+        | TApp (f, args) ->
+            walk scope cur f;
+            List.iter (walk scope cur) args
+        | TContApp (_, args) -> List.iter (walk scope cur) args
+        | TPrimApp (_, args, _) -> List.iter (walk scope cur) args
+        | (TIf (c, t, e) as node) ->
+            walk scope cur c;
+            (* Lane 69 r13: a loop-exit then-arm (the loop's exit
+               transfer) establishes the post-loop reaching
+               installations for the exit code. *)
+            let exits =
+              match t with
+              | TLocated (_, t') -> Utils.cbl84_loop_exit_of t'
+              | _ -> Utils.cbl84_loop_exit_of t
+            in
+            (* Lane 69 r13: a literal-untaken arm never executes.
+               Lane 69 r21 (review r20 B1 (c), rule 1): rule (1) is
+               independent of liveness, so the dead arm is still
+               walked for the case-only check — with the incoming
+               scope (its loop-exit transfer never fires, so no
+               post-state is pushed for it). The taken arm keeps its
+               push, as before. *)
+            (match Utils.cbl84_dead_arm_of node with
+            | Some true ->
+                walk scope cur t;
+                walk scope cur e
+            | Some false ->
+                walk (push_loop_exits scope exits) cur t;
+                walk scope cur e
+            | None ->
+                walk (push_loop_exits scope exits) cur t;
+                walk scope cur e)
+        | TSelect (e, _) -> walk scope cur e
+        | THalt t -> walk scope cur t)
+      and eval_search_anchors scope node =
+        (* Lane 69 r11 (review r10 B1, rule FIX-4): every SEARCH
+           VARYING reference is evaluated in the scope at its own
+           anchor — the callee's own scope (inner binders first) as
+           lowered in the shared function, then the captured caller
+           binders — never by re-anchoring at the PERFORM. The
+           records are selected by the anchor tags the lowering set
+           on this node — occurrence identity only, never
+           anchor-span matching across COPY expansions. *)
+        List.iter
+          (fun seq ->
+            if not (List.mem seq !evaluated_search) then
+              evaluated_search := seq :: !evaluated_search;
+            match
+              List.find_opt (fun (_, _, _, qq, _) -> qq = seq) searchrefs
+            with
+            | None -> ()
+            | Some (v, op, _, _, occ) -> (
+              match occ with
+              | None ->
+                  (* Generated plumbing without a parser occurrence
+                     never decides a verdict for a user name. *)
+                  gap "plumbing" op
+                    (Printf.sprintf "%s search anchor" v)
+              | Some _ ->
+                  if Utils.cbl84_is_plumbing_seq seq then
+                    gap "plumbing" op
+                      (Printf.sprintf "%s search anchor" v)
+                  else if
+                    (match innermost_denoting scope v with
+                    | Some (b, _, _) when b = v -> true
+                    | _ -> false)
+                  then
+                    (* The innermost case-insensitive match is exact:
+                       bound. A shadowed or overwritten outer exact
+                       never settles (lane 69 r13 B1: never a write
+                       that is overwritten on every path; an inner
+                       case-differing binder shadows it) — the
+                       fall-through below refuses against it. *)
+                    ()
+                  else
+                    match resolve_bare_decl ctx v with
+                    | R_unknown -> (
+                      match innermost_denoting scope v with
+                      | None -> ()
+                      | Some (b, inst_opt, _) -> (
+                        match inst_opt with
+                        | None ->
+                            gap "search-binder" op
+                              (Printf.sprintf "%s under untagged %s" v b)
+                        | Some iseq ->
+                            if plumbed_inst v op iseq then ()
+                            else (
+                              match find_install iseq with
+                              | None ->
+                                  gap "search-install" op
+                                    (Printf.sprintf "%s install %d" v
+                                       iseq)
+                              | Some (_, def, _, _) ->
+                                  free_cands :=
+                                    (seq, iseq, v, op, b, def)
+                                    :: !free_cands)))
+                    | _ -> ()))
+          (Utils.cbl84_search_anchor_tagged node)
+      in
+      walk [] None body;
+      (* Lane 69 r11 (review r10 B1): a recorded user SEARCH reference
+         whose anchor span occurs in the final term but was never
+         evaluated at a tagged anchor lost its tag in plumbing. The
+         walk has no scope evidence for it — a coverage gap, never a
+         refusal and never silence. Anchors absent from the term
+         (unperformed paragraphs) stay silent. *)
+      List.iter
+        (fun (v, op, anchor, seq, occ) ->
+          match occ with
+          | None -> ()
+          | Some _ ->
+              if
+                Utils.cbl84_is_plumbing_seq seq
+                || List.mem seq !evaluated_search
+                || not
+                     (List.exists
+                        (fun l -> loc_equal anchor l)
+                        !visited_spans)
+              then ()
+              else
+                gap "searchref-unlinked" op
+                  (Printf.sprintf "%s seq %d" v seq))
+        searchrefs;
+      (* Lane 69 r10 (R9-B2): shared call-site argument copies are
+         never settled against the caller scope — every copy defers
+         here carrying the caller scope it was planted in. Each copy
+         is checked as its body occurrence: a real exact binder (a
+         tagged installation) in the body's own scope means bound —
+         never a candidate, even under a case-differing caller
+         (sharing conduits — untagged exact entries — stay
+         transparent). Otherwise the body's own case-differing
+         binder (body USE occurrences only; SEARCH references are
+         covered in the callee scope by the anchor check) and then
+         the captured caller scope decide. The occurrence is
+         reported at its own body operand span carrying its own
+         identity; a missing body identity is a coverage gap, never
+         a refusal. *)
+      (* Lane 69 r13 (review r12 B2): sibling copies that settled
+         exactly — the occurrence's name is provided in its true
+         scope. A copy the caller scope cannot settle exactly then
+         reports against the planter's counter introduction (a real
+         reaching installation) rather than the caller's outward
+         binder. Computed up front: the entries below are processed
+         in one pass. *)
+      let exact_seqs =
+        List.fold_left
+          (fun acc (n, bs, _, _, cs, _) ->
+            if List.exists (fun (x, _, _) -> x = n) cs then bs :: acc
+            else acc)
+          [] !deferred
+      in
+      List.iter
+        (fun (name, body_seq, body_op, body_stmt, caller_scope, pname) ->
+          (* Lane 69 r11 (review r10 ruling 5): a plumbing body
+             occurrence never decides a verdict. *)
+          if plumbed_occ body_seq name body_op then ()
+          else
+            (* Lane 69 r13 (review r12 B2): the loop statement's own
+               occurrence is evaluated outside its introduction on
+               the shared route — report the planter's counter
+               introduction (its own statement's installation),
+               never the caller scope's outward binder. Fires only
+               when the occurrence belongs to the introduction's own
+               loop statement (statement identity, never spelling or
+               containment), so body reads keep today's resolution.
+               Lane 69 r15 (review r14 B2): never fires on an
+               exact-spelled occurrence (same string as the
+               introduction) — an exact spelling is never refused
+               as a misspelling of itself; it falls through to the
+               existing path below (BASE compiles it). *)
+            (* A generated loop's introduction is plumbing, never a
+               verdict: fall through to the existing path below
+               instead of going silent. *)
+            let loop_stmt_hit =
+              match Utils.cbl84_loop_counter_intro_of pname name with
+              | None -> None
+              | Some q
+                when not (Utils.cbl84_is_plumbing_seq q) -> (
+                  match find_install q with
+                  | Some (iname, def, stmt, _)
+                    when stmt = body_stmt && iname <> name ->
+                      Some (q, iname, def)
+                  | _ -> None)
+              | _ -> None
+            in
+            match loop_stmt_hit with
+            | Some (q, iname, def) ->
+                add_cand (body_seq, q, name, body_op, iname, def)
+            | None ->
+            let bscope_opt =
+              match Hashtbl.find_opt occ_scopes body_seq with
+              | None -> None
+              | Some [] -> None
+              | Some (bscope :: _) -> Some bscope
+            in
+
+            (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
+               CALLED-* refusal pins): an exact REAL binder in the
+               body scope settles the occurrence — tagged or not —
+               matching the direct walk ([consider] settles on any
+               exact scope entry). The tagged-only gate it replaces
+               looked past a real binder to a case-differing SEARCH
+               VARYING stepper, manufacturing a refusal for a
+               program the base compiler accepts. Sharing conduits
+               (real-binder flag false) stay transparent: the look-past
+               to the body's own case-differing binder — the CALLED-*
+               refusal pins — is preserved, and an occurrence with no
+               body binder at all still falls through to the caller
+               scope below; R9-B2's plant refusal is unaffected (it
+               carries no deferred entry).
+               Lane 69 r13 (review r12 B2): conduits never settle,
+               tagged or not — a sharing conduit smuggles one call
+               path's value while another path binds the same spelling
+               differently (a copybook read bound by P's lowercase
+               counter on one path and R's uppercase counter on the
+               other); settling at the shared body would silence the
+               differing path's refusal. Only real binders settle. A
+               loop condition's reference binds to the loop's own
+               counter introduction through the pre-settle
+               loop-statement rule above, never outward to the caller. *)
+            let body_settled =
+              match bscope_opt with
+              | None -> false
+              | Some bscope ->
+                  List.exists (fun (n, _, real) -> n = name && real) bscope
+            in
+            if body_settled then ()
+            else
+              match find_use body_seq with
+              | Some _ -> (
+                  (* Lane 69 r13 (review r12 B2): the planter's own
+                     counter introduction is the reaching installation.
+                     When this copy's caller scope cannot settle the
+                     occurrence exactly, but a sibling copy settled
+                     exactly (the name is provided in its true scope),
+                     the caller scope's outward binder never reaches
+                     the use past the planter's counter — report the
+                     counter introduction instead. Exact on both
+                     sides, so mixed-case controls still refuse
+                     against their own counter. *)
+                  let caller_exact =
+                    List.exists
+                      (fun (n, _, _) -> n = name)
+                      caller_scope
+                  in
+                  let counter_intro =
+                    if caller_exact then None
+                    else if not (List.mem body_seq exact_seqs) then None
+                    else Utils.cbl84_loop_counter_intro_of pname name
+                  in
+                  (* A generated loop's introduction is plumbing, and a
+                     missing installation is a gap in the redirect
+                     itself: fall through to the existing path below
+                     instead of going silent. *)
+                  let redirect =
+                    match counter_intro with
+                    | Some q
+                      when not (Utils.cbl84_is_plumbing_seq q) -> (
+                        match find_install q with
+                        | Some (iname, def, _, _) -> Some (q, iname, def)
+                        | None -> None)
+                    | _ -> None
+                  in
+                  (* Lane 69 r20 (controller decision, rule 2): the
+                     planter's counter introduction is an exact
+                     spelling, so it never becomes a candidate — the
+                     read lowers exactly as on main. Only a
+                     case-differing introduction refuses (rule 1). *)
+                  match redirect with
+                  | Some (q, iname, def) when iname <> name ->
+                      add_cand (body_seq, q, name, body_op, iname, def)
+                  | _ ->
+                      let () =
+                        match bscope_opt with
+                        | None ->
+                            gap "callarg-body" body_op
+                              (Printf.sprintf "%s seq %d" name body_seq)
+                        | Some bscope -> (
+                            match resolve_bare_decl ctx name with
+                            | R_unknown -> (
+                                  match innermost_case_diff bscope name with
+                                  | None -> ()
+                                  | Some (b, inst_opt, _) -> (
+                                    match inst_opt with
+                                    | None ->
+                                        gap "binder" body_op
+                                          (Printf.sprintf
+                                             "%s under untagged %s" name b)
+                                    | Some iseq ->
+                                        if plumbed_inst name body_op iseq
+                                        then ()
+                                        else (
+                                          match find_install iseq with
+                                          | None ->
+                                              gap "install" body_op
+                                                (Printf.sprintf
+                                                   "%s install %d" name
+                                                   iseq)
+                                          | Some (_, def, _, _) ->
+                                              add_cand
+                                                ( body_seq,
+                                                  iseq,
+                                                  name,
+                                                  body_op,
+                                                  b,
+                                                  def ))))
+                            | _ -> ())
+                      in
+                      (* The captured caller scope: a body-free occurrence
+                         reads the caller's value at the call.
+                         Lane 69 r20 (controller decision, rule 1):
+                         every occurrence joins the candidate order —
+                         [consider] itself never refuses an exact
+                         spelling (rule 2). *)
+                      ignore
+                        (consider ~is_write:false ~first_wins:false
+                           body_seq name body_op caller_scope))
+              | None -> (
+                  match find_write body_seq with
+                  | Some _ ->
+                      (* A body write emission has no body-scope use to
+                         check; only the captured caller scope below
+                         decides. *)
+                      ignore
+                        (consider ~is_write:true ~first_wins:true
+                           body_seq name body_op caller_scope)
+                  | None ->
+                      gap "callarg-use" body_op
+                        (Printf.sprintf "%s seq %d" name body_seq)))
+        !deferred;
+      (* Lane 69 r21 (review r20 B1 (a), c53 class): recorded uses,
+         writes and SEARCH references whose occurrence never appears
+         in the final term join the same candidate order. Stage 1
+         lowers every paragraph, but bodies nothing splices in (an
+         unperformed paragraph) leave no occurrence for the walk to
+         visit — they are checked here with an empty scope, so only
+         the program-wide fallback can fire. Plumbing occurrences
+         gap without refusing, as in the walk. Exact spellings never
+         become candidates. *)
+      List.iter
+        (fun (name, op, _, q) ->
+          if not (Hashtbl.mem occ_scopes q) then
+            ignore (consider ~is_write:false ~first_wins:false q name op []))
+        uses;
+      List.iter
+        (fun (name, op, _, q) ->
+          if not (Hashtbl.mem seen_writes q) then
+            ignore
+              (consider ~is_write:true ~first_wins:false q name op []))
+        writes;
+      List.iter
+        (fun (v, op, _, seq, _) ->
+          if not (List.mem seq !evaluated_search) then
+            match resolve_bare_decl ctx v with
+            | R_unknown ->
+                ignore (anywhere_fallback ~first_wins:false seq v op)
+            | _ -> ())
+        searchrefs;
+      (* Lane 69 r9, rules 1-4: every candidate above carries its
+         own occurrence identity and its scope binder's own
+         installation identity — no grouping by spelling. Exact
+         uses never contribute (exact binders in scope skip them).
+         Declared names belong to the static checks (kept): only
+         [R_unknown] names are flow-scope candidates. *)
+      (* Lane 69 r9, rule 4: the first error in lowering order wins —
+         the case-mismatch use with the smallest own sequence number
+         (exact uses never contribute: they never become
+         candidates). Ties (duplicate spliced copies share every
+         span) fall back to the LARGEST binder installation sequence
+         (lane 69 r13: the textually last reaching write, matching
+         the call-site rebinder), then the use position, then the
+         spelling — a total order, so no two runs can disagree. *)
+      let all = !free_cands in
+    (* Lane 69 r10: gap census reader (rule 2 "count them"). The
+       coverage gaps recorded above never refuse; with
+       CABOL_DEBUG_CBL84_GAPS=1 each is reported once per
+       compilation as CBL84-GAP <kind> <file:line:col> <detail>,
+       so the lane census counts the allowed remainder
+       (generated plumbing only) instead of asserting it.
+       Reported before the refusal below (which raises), so a
+       refusing program still reports its gaps. *)
+    (match Sys.getenv_opt "CABOL_DEBUG_CBL84_GAPS" with
+    | None | Some "" -> ()
+    | Some _ ->
+        List.iter
+          (fun (kind, (at : Cabol_common.Ast.loc), detail) ->
+            Printf.eprintf "CBL84-GAP %s %s:%d:%d %s\n%!" kind
+              at.filename at.line_start (at.col_start + 1) detail)
+          !Utils.cbl84_coverage_gaps);
+      match
+        List.stable_sort
+          (fun (s1, q1, x1, at1, _, _) (s2, q2, x2, at2, _, _) ->
+            match compare s1 s2 with
+            | 0 -> (
+                (* Lane 69 r13: the same occurrence evaluated in
+                   several scopes (a use pasted into both IF arms, a
+                   loop-exit join) reports the LARGEST installation —
+                   the textually last reaching write — matching the
+                   call-site result rebinder's largest-first tag, so
+                   the pasted and called routes agree. First error in
+                   lowering order still wins across occurrences. *)
+                match compare q2 q1 with
+                | 0 -> (
+                  match
+                    compare
+                      (at1.line_start, at1.col_start)
+                      (at2.line_start, at2.col_start)
+                  with
+                  | 0 -> compare x1 x2
+                  | c -> c)
+                | c -> c)
+            | c -> c)
+          all
+      with
+      | [] -> ()
+      | (_, _, x, at, b, def_at) :: _ ->
+          (* Lane 69 r20 (controller decision, rules 1-2): every
+             candidate is a case-only reference — exact spellings
+             never become candidates, so the out-of-flow "does not
+             reach this use" refusal is gone. The binder whose
+             spelling differs only by case is named with "did you
+             mean" (user decision 2026-11-11). *)
+          refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
+    end
+
+(** CBL-84 for a case-only mismatch against an INDEXED BY index
+    (lane-44 G1 exempts indexes from the undeclared-comparison
+    refusal: they are declaration-bound; a case-only mismatch would
+    bind a different spelling (SET), step a different spelling
+    (VARYING), or miss the binder and die unlocated downstream
+    (subscripts)). Lane 69 r7: the flow-local binder arm is removed —
+    the lowering's post-splice check decides those against the term
+    it produced; only this declaration-side index check stays here.
+    Shared by the bare-reference and VARYING arms below. "Declared
+    at" points at the INDEXED BY index NAME (lane 69 r2: the parser
+    records the clause span like any bare-identifier read position);
+    the table's own span is the fallback for desugared or synthesized
+    entries. *)
+let refuse_cbl84_index_case ctx at name =
+  match
+    List.find_opt
+      (fun (idx, _) -> same_ident idx name && idx <> name)
+      (indexed_by_tables ctx)
+  with
+  | None -> ()
+  | Some (idx, table) -> (
+      match
+        List.find_opt
+          (fun (stored, _) ->
+            match stored with
+            | OpIdentifier t -> t == idx
+            | _ -> false)
+          ctx.read_operand_spans
+      with
+      | Some (_, lloc) ->
+          refuse_case_mismatch at name idx
+            (cbl84_decl_at at.filename lloc)
+      | None -> (
+          match find_exact_decl (cbl77_decls_of_ctx ctx) table with
+          | Some t ->
+              refuse_case_mismatch_at at name { t with c77_spelling = idx }
+          | None -> ()))
+
+(** CBL-84 for a SEARCH VARYING name: the position introduces a
+    stepping binder — a binding site, never a reference (lane 69
+    r9, rule FIX-3, overturning the lane 69 r2 ruling: an
+    introduction is exempt from the reference checks against every
+    declaration kind). An ambiguous (multi-candidate) name stays
+    with the declaration checks (CBL-61 for a WS/LINKAGE clash);
+    undeclared names keep the CBL-83/legacy path at lowering. Only
+    a flow-local hold of the same spelling's value still checks
+    below. *)
+let check_cbl84_varying ctx ?loc v =
+  (* Lane 69 r9, rule FIX-3: every caller passes a VARYING
+     introduction — a binding site, never a reference. It is
+     exempt from the reference checks against every declaration
+     kind. Only a flow-local hold of the same spelling's value
+     still checks (a unique denotation spelled case-differently
+     refuses). *)
+  if ctx.cbl57_active then begin
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match resolve_id_loc ctx v with
+          | Some l -> l
+          | None -> (
+              match !Utils.current_stmt_loc with
+              | Some l -> l
+              | None -> dummy_loc))
+    in
+    match resolve_bare_decl ctx v with
+    | R_override _ -> (
+        match override_holding_of ctx v with
+        | H_other -> ()
+        | H_ws_item _ | H_alias _ | H_linkage_item _ -> (
+            match cbl77_data_named (cbl77_decls_of_ctx ctx) v with
+            | [ d ] when d.c77_spelling <> v ->
+                refuse_case_mismatch_at at v d
+            | _ -> ()))
+    | _ -> ()
+  end
+
+(** Lane 69 r9 FIX-3: true when the introduction [name] denotes a
+    declaration case-insensitively but is not spelled exactly like
+    it — the binding site shadows the declaration with a flow-local
+    (a VARYING counter stepping its own value, never the declared
+    item) instead of binding it. Lane 69 r21 (controller correction):
+    this shadowing survives only where the introduction itself stays
+    silent — a VARYING over a DECLARED WS item refuses first (a
+    reference, not a new counter), so the WS arm below fires only
+    for checks that run before the refusal or for non-VARYING
+    introductions. Exact spellings and undeclared names keep today's
+    resolution: only the case-only-denoting introduction shadows.
+    REDEFINES resolves exactly, so it never shadows here. *)
+let introduction_shadows_decl ctx name =
+  match resolve_bare_decl ctx name with
+  | R_ws chain -> (
+      match List.rev chain with
+      | last :: _ -> last.Cabol_common.Ast.name <> name
+      | [] -> false)
+  | R_linkage result -> (
+      match List.rev result.Field_resolver.field_path with
+      | last :: _ -> last <> name
+      | [] -> false)
+  | R_script_param decl | R_select decl -> decl <> name
+  | R_override _ | R_redefines _ | R_unknown -> false
+
 (** Refuse a bare VALUE reference naming more than one DATA DIVISION
     declaration. Binder-bound references are scoping, not ambiguity
-    (A2): a genuine iteration binder or pattern shadow ([H_other]), a
-    SELECT scalar, a SCRIPT-PARAMETERS name, or an undeclared name
+    (A2): a genuine iteration binder or pattern shadow ([H_other])
     never denotes DATA. An override holding its item's own value (a
     loop accumulator, a linkage-leaf read cache) still denotes that
     item, so it is checked; REDEFINES aliases and LINKAGE resolutions
-    denote DATA declarations, so they are checked too. *)
-let check_cbl77_bare ctx ?loc name =
-  if ctx.cbl57_active then
+    denote DATA declarations, so they are checked too. A SELECT
+    scalar, a SCRIPT-PARAMETERS name, or a flow-local binder used
+    with a case-differing spelling is a located CBL-84 (lane 69 r2,
+    user decision 2026-11-11); exact spellings keep the old paths,
+    and undeclared names keep the legacy diagnostics. *)
+
+(** Lane 69 r17 (review r15 B3): whether [name] exactly spells a
+    VARYING counter introduction visible at the check. A VARYING
+    counter for an undeclared name is a NEW counter (user decision
+    2026-11-12): an exact-spelled reference resolves to the counter
+    wherever the flow carries it, never to a case-differing
+    WORKING-STORAGE declaration. The pre-pass census records every
+    counter in the procedure before any check runs, so a use sees
+    every counter regardless of paragraph order (a performed paragraph
+    textually above its loop still resolves); the source is
+    phase-appropriate (the pre-pass set while [check_cbl77_program]
+    walks, the lowering-time introduction table during lowering).
+    Reachability is never decided here: a use the flow does not carry
+    the counter to still refuses downstream (the lowering's own
+    checks, then the post-splice scope check). A use spelled exactly
+    like a visible counter is the counter's own spelling, never a
+    misspelling of a declaration. Names with no visible exact
+    introduction keep today's paths. *)
+let check_cbl77_bare ctx ?loc ?(introduction = false) ?(varying_intro = false)
+    name =
+  (* Lane 69 r21 (controller correction, 2026-11-12 decision:
+     "VARYING over a DECLARED WS item stays a reference"): a PERFORM
+     VARYING introduction passes [varying_intro=true]; any other
+     introduction (MATCHING binds, SEARCH VARYING) keeps the FIX-3
+     introduction semantics. *)
+  (* Lane 69 r17 (review r15 B3): the census pass records VARYING
+     counter introductions without checking anything — the checking
+     pass (and, for reached uses, no refusal at all) follows. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at =
       match loc with
@@ -2113,8 +3745,29 @@ let check_cbl77_bare ctx ?loc name =
               | Some l -> l
               | None -> dummy_loc))
     in
+    (* Lane 69 r17 (review r15 B3): a single case-differing
+       candidate with an exact visible counter introduction is the
+       counter's own spelling, never a misspelling of the
+       declaration — the flow binds the counter (user decision
+       2026-11-12), so stay silent and let the post-splice check
+       settle it. Visible means walk-order (same paragraph) or
+       carried by the flow (a straight-line caller after its PERFORM,
+       a paragraph performed from inside the loop). Genuine
+       multi-declaration ambiguity (CBL-77) and names with no
+       carried counter keep refusing here. *)
     let refuse () =
-      refuse_ambiguous_at at name (cbl77_data_named decls name)
+      match cbl77_data_named decls name with
+      | [ d ] when d.c77_spelling <> name && exact_counter_visible ctx name ->
+          ()
+      | _ -> refuse_ambiguous_at at name (cbl77_data_named decls name)
+    in
+    (* Lane 69 r9, rule FIX-3: introductions are never references.
+       A binding site (pattern/MATCHING binder, VARYING
+       introduction) is exempt from the reference checks against
+       every declaration kind — only genuine multi-declaration
+       ambiguity (CBL-77) still refuses. *)
+    let ambiguous_only () =
+      match cbl77_data_named decls name with _ :: _ :: _ -> refuse () | _ -> ()
     in
     match resolve_bare_decl ctx name with
     | R_override _ -> (
@@ -2124,8 +3777,38 @@ let check_cbl77_bare ctx ?loc name =
     | R_ws _ | R_redefines _
       when pattern_reads_scalar_shadow ctx name ->
         ()
-    | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
-    | R_select _ | R_script_param _ | R_unknown -> ()
+    | R_ws _ when introduction && varying_intro -> (
+        (* Lane 69 r21 (controller correction, 2026-11-12 decision):
+           VARYING over a DECLARED WS item stays a reference, so a
+           case-only spelling refuses CBL-84 at the VARYING operand,
+           naming the declaration. The new-counter rule applies only
+           when NO declaration of that name exists in any case
+           ([cbl77_data_named] is empty below, so the introduction
+           stays silent). An exact spelling keeps today's resolution
+           (the spelling matches, so no refusal); genuine
+           multi-declaration ambiguity keeps CBL-77. *)
+        match cbl77_data_named decls name with
+        | [ d ] when d.c77_spelling <> name ->
+            refuse_case_mismatch_at at name d
+        | _ -> ambiguous_only ())
+    | R_ws _ | R_redefines _ | R_linkage _ ->
+        if introduction then ambiguous_only () else refuse ()
+    | R_select decl when decl <> name ->
+        if introduction then () else refuse_cbl84_select ctx at name decl
+    | R_select _ -> ()
+    | R_script_param decl when decl <> name ->
+        if introduction then ()
+        else refuse_cbl84_script_param ctx at name decl
+    | R_script_param _ -> ()
+    | R_unknown when introduction -> ()
+    | R_unknown ->
+        (* Lane 69 r7: the flow-local binder check moved to the
+           lowering's post-splice check (which sees introductions as
+           recorded installs, never as references); only the
+           declaration-side index check stays here. Declared storage
+           still refuses as now (WS/LINKAGE/SELECT/SCRIPT-PARAMETERS/
+           REDEFINES above, INDEXED BY below). *)
+        refuse_cbl84_index_case ctx at name
 
 (** Every WORKING-STORAGE declaration chain carrying [name]
     (case-insensitive, pre-order, outermost group first, the named
@@ -2300,6 +3983,66 @@ let check_cbl77_match_bind ctx ~loc name =
             refuse_ambiguous_at loc name decls
       | _ -> ())
 
+(** Lane 69 r10 (R9-B4): mirror [Field_resolver.qualifiers_match]'s
+    greedy walk over an outermost-first ancestor path, returning the
+    consumed path index per qualifier in [records] (nearest-first)
+    order. [None] when the walk fails (defensive: a declaration that
+    passed the filter matched, so this holds). *)
+let cbl84_consumed_indices ancestors records =
+  let n = List.length ancestors in
+  let rec scan i qs acc =
+    match qs with
+    | [] -> Some (List.rev acc)
+    | q :: rest ->
+        let rec find j =
+          if j >= n then None
+          else if same_ident (List.nth ancestors j) q then
+            scan (j + 1) rest (j :: acc)
+          else find (j + 1)
+        in
+        find i
+  in
+  match scan 0 (List.rev records) [] with
+  | None -> None
+  | Some rev_aligned -> Some (List.rev rev_aligned)
+
+(** Lane 69 r10 (R9-B4): the ancestor of the resolved leaf [d] at
+    path index [idx] — the declaration the qualified resolution
+    actually reaches. The ancestor's full chain (its path plus its
+    own spelling) is the consumed prefix of the leaf's path, which
+    disambiguates same-named ancestors in different records (B's GRP
+    vs A's GRP) as a declaration-tree fact. Falls back to the first
+    same-spelled declaration (today's behavior) when no chain
+    matches, and to a spelling-rewritten leaf copy after that, so a
+    refusal never breaks. *)
+let cbl84_ancestor_decl decls d idx =
+  let rec take n xs =
+    if n <= 0 then []
+    else
+      match xs with
+      | [] -> []
+      | x :: rest -> x :: take (n - 1) rest
+  in
+  let want = take (idx + 1) d.c77_path in
+  match
+    List.find_opt
+      (fun (dd : cbl77_decl) -> dd.c77_path @ [ dd.c77_spelling ] = want)
+      decls
+  with
+  | Some g -> g
+  | None -> (
+      let a =
+        match List.nth_opt d.c77_path idx with
+        | Some a -> a
+        | None -> ""
+      in
+      match
+        List.find_opt (fun (dd : cbl77_decl) -> dd.c77_spelling = a)
+          decls
+      with
+      | Some g -> g
+      | None -> { d with c77_spelling = a })
+
 (** Refuse a qualified VALUE reference still matching more than one
     declaration under the COBOL qualification rule (C1): [field OF Q1
     OF Q2 ...] (nearest-first [records]) denotes every declaration
@@ -2318,7 +4061,46 @@ let check_cbl77_qualified ctx ?loc op field records ref_spelling =
       (* E4: suggestions judged among ALL declarations of the name. *)
       let all = cbl77_data_named decls field in
       refuse_ambiguous_at ~all at ref_spelling qualified
-    else if List.length qualified = 1 then ()
+    else if List.length qualified = 1 then
+      (* CBL-84: one declaration matches case-insensitively — the field
+         and every qualifier must be spelled exactly, else the lowering
+         would bind a different (or no) spelling downstream.
+         Lane 69 r10 (R9-B4): the reported token is the specific
+         qualifier or name that mismatches (its own span, through
+         the occurrence table, falling back to the operand span),
+         and the named declaration is the ancestor of the resolved
+         leaf the resolution actually reaches — never the first
+         declaration with that spelling. *)
+      let d = List.hd qualified in
+      let tok_span tok =
+        match Utils.occ_loc_of ctx.occ_identities tok with
+        | Some l -> l
+        | None -> at
+      in
+      if field <> d.c77_spelling then
+        refuse_case_mismatch_at (tok_span field) field d
+      else
+        let rec first_inexact k = function
+          | [] -> None
+          | r :: rest ->
+              if List.exists (fun a -> a = r) d.c77_path then
+                first_inexact (k + 1) rest
+              else Some k
+        in
+        (match first_inexact 0 records with
+        | None -> ()
+        | Some k -> (
+            match cbl84_consumed_indices d.c77_path records with
+            | None -> ()
+            | Some consumed -> (
+                match
+                  ( List.nth_opt records k,
+                    List.nth_opt consumed k )
+                with
+                | Some r, Some idx ->
+                    refuse_case_mismatch_at (tok_span r) r
+                      (cbl84_ancestor_decl decls d idx)
+                | _ -> ())))
     else
       (* No declaration matches the qualifiers: the lowering falls back
          (LINKAGE fault keeps its own diagnostic; otherwise the bare
@@ -2396,7 +4178,9 @@ let rec check_cbl77_operand ctx ?loc op =
     counts the 88s under that exact parent spelling. The OMITTED
     presence probe names no 88 and is never refused. *)
 let check_cbl77_cond ctx ?loc cond var_name =
-  if ctx.cbl57_active then
+  (* Lane 69 r17 (review r15 B3): no checks on the census pass. *)
+  if Utils.cbl84_in_census () then ()
+  else if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at =
       match loc with
@@ -2406,8 +4190,35 @@ let check_cbl77_cond ctx ?loc cond var_name =
           | Some l -> l
           | None -> dummy_loc)
     in
-    if var_name = "" then
-      refuse_ambiguous_at at cond (cbl77_cond_named decls cond)
+    let refuse_cond_case_mismatch cond var_name exact =
+      (* CBL-84 for 88s (exact-only in the lowering,
+         [transform_condition_identifier]): no exact match, but a
+         case-insensitive 88 exists — the lowering would miss it and
+         die unlocated ([UndefinedCondition]). *)
+      if exact <> [] then ()
+      else
+        let ci =
+          List.filter
+            (fun d ->
+              d.c77_cond && same_ident d.c77_spelling cond
+              && (var_name = ""
+                 || match d.c77_parent with
+                    | Some p -> same_ident p var_name
+                    | None -> false))
+            decls
+        in
+        match ci with
+        | [] -> ()
+        | d :: _ ->
+            let ref_spelling =
+              if var_name = "" then cond else cond ^ " OF " ^ var_name
+            in
+            refuse_case_mismatch_at at ref_spelling d
+    in
+    if var_name = "" then (
+      let exact = cbl77_cond_named decls cond in
+      refuse_ambiguous_at at cond exact;
+      refuse_cond_case_mismatch cond "" exact)
     else if
       same_ident cond "OMITTED"
       &&
@@ -2419,10 +4230,10 @@ let check_cbl77_cond ctx ?loc cond var_name =
                conds)
       | None -> true
     then ()
-    else
-      refuse_ambiguous_at at
-        (cond ^ " OF " ^ var_name)
-        (cbl77_cond_qualified decls cond var_name)
+    else (
+      let exact = cbl77_cond_qualified decls cond var_name in
+      refuse_ambiguous_at at (cond ^ " OF " ^ var_name) exact;
+      refuse_cond_case_mismatch cond var_name exact)
 
 (** CBL-77/A3: the picture of the declaration the shared resolution
     finds for [op] — the ONE picture every operator/kind dispatch on
@@ -3697,11 +5508,15 @@ let refuse_linkage_write_at ctx ~target ~written ~linkage =
     that name is a WS write (allowed even when a LINKAGE item shares
     the spelling — the review's INSPECT WS-shadow probes); otherwise a
     LINKAGE-denoting name is refused. *)
-let check_write_target ctx ~target name =
+let check_write_target ctx ?(introduction = false) ?(varying_intro = false)
+    ~target name =
   (* CBL-77 (decision A4): an ambiguous destination is refused here —
      before the CBL-57 write check below on the same reference. The
-     location is the destination's own written-operand span. *)
-  check_cbl77_bare ctx
+     location is the destination's own written-operand span. Lane 69
+     r21: [varying_intro] carries the controller correction (VARYING
+     over a declared WS item stays a reference) from the PERFORM
+     VARYING counter lowering. *)
+  check_cbl77_bare ctx ~introduction ~varying_intro
     ~loc:(write_operand_loc ctx ~target)
     name;
   if ctx.cbl57_active then
@@ -3733,17 +5548,117 @@ let check_write_target ctx ~target name =
     LINKAGE item, unless it is a genuine iteration binder (SEARCH
     index / MAP key+value shadow consistently within the body — the
     review's search_local_write / map_local_write probes). *)
-let check_plain_write_target ctx ~target name =
+let check_plain_write_target ctx ?(introduction = false) ~target name =
   (* CBL-77 (decision A4): an ambiguous destination is refused here —
      before the CBL-57 write check below on the same reference. *)
-  check_cbl77_bare ctx
+  check_cbl77_bare ctx ~introduction
     ~loc:(write_operand_loc ctx ~target)
     name;
+  (* Lane 69 r7: record an unbound write emission for the post-splice
+     scope check (no CPS effect). A write the lowering resolves to a
+     flow-local override or any declaration is bound; only [R_unknown]
+     writes introduce (or drop) here. VARYING-counter introductions go
+     through [check_write_target], never here, so they are not
+     recorded (rule 3: introductions are not references). *)
+  (match resolve_bare_decl ctx name with
+  | R_unknown ->
+      let at = write_operand_loc ctx ~target in
+      let stmt_loc =
+        match !Utils.current_stmt_loc with
+        | Some l -> l
+        | None -> dummy_loc
+      in
+      ignore (Utils.cbl84_record_write ~occ:(Utils.occ_id_of ctx.occ_identities name) name at stmt_loc)
+  | _ -> ());
   if ctx.cbl57_active then
     match linkage_base_of ctx name with
     | Some base when not (is_iteration_binder ctx name) ->
         refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
     | _ -> ()
+
+(** Lane 69 r10 (R9-B3): tag a plain-write TLet for a user name
+    (MOVE, COMPUTE, ADD, SUBTRACT, multi-target forms, UNSTRING,
+    STRING, SET, CALL RETURNING, INSPECT). The lowering creates an
+    installation record for the destination occurrence — keyed by the
+    parser-assigned occurrence id, at the destination's own
+    written-operand span — and stamps the TLet binder with it, so the
+    post-splice walk resolves later case-only reads through the scope
+    it traverses instead of hiding the installation behind an
+    untagged binder. When the write itself was recorded as an unbound
+    emission ([record_cbl84_unbound_write]/[check_plain_write_target],
+    R_unknown only), the TLet also carries that emission's sequence as
+    an occurrence tag; the walk rederives it from the tag and checks
+    the write against the scope outside the binder — never by
+    spelling or span. Introductions (VARYING/MAP/MATCHING
+    binders) never pass through here, so they stay exempt. *)
+let tag_plain_write_binder ctx ~target name node =
+  (* Generated plumbing (fresh temporaries, desugared identifiers)
+     has no source occurrence and is never tagged: the walk treats
+     such binders as plain scope entries, exactly as before. *)
+  match Utils.occ_id_of ctx.occ_identities name with
+  | None -> ()
+  | Some occ -> (
+      let def_loc = write_operand_loc ctx ~target in
+      let stmt_loc =
+        match !Utils.current_stmt_loc with
+        | Some l -> l
+        | None -> dummy_loc
+      in
+      let iseq =
+        Utils.cbl84_record_install ~occ:(Some occ) name def_loc stmt_loc
+      in
+      Utils.cbl84_tag_binder node [ (name, iseq) ];
+      match Utils.cbl84_find_write_occ occ with
+      | Some wq -> Utils.cbl84_tag_occ node wq
+      | None -> ())
+
+(** Lane 69 r10 (R9-B3): tag every [TLet] binder of [name] in an
+    already-built term. Some lowerings (CALL builtins) build their
+    destination TLet deep inside dispatched builders; the statement
+    level tags them here by physical identity of the bound name
+    ([==]), never by spelling. [target] is the destination's
+    written-operand index. The term itself is unchanged (tags ride
+    the side tables). Only [TLet] binders are stamped: lambda and
+    continuation parameters binding the same object (call-site
+    conduits) are not plain writes. *)
+let tag_write_binders_deep ctx ~target name term =
+  let tag node = tag_plain_write_binder ctx ~target name node in
+  let rec go t =
+    (match t with
+    | TLet (x, _, _) when x == name -> tag t
+    | _ -> ());
+    match t with
+    | TLet (_, e, rest) -> go e; go rest
+    | TLetCont (_, _, c, a) -> go c; go a
+    | TApp (f, args) -> go f; List.iter go args
+    | TContApp (_, args) -> List.iter go args
+    | TPrimApp (_, args, _) -> List.iter go args
+    | TIf (c, th, el) -> go c; go th; go el
+    | TSelect (e, _) -> go e
+    | TLocated (_, inner) -> go inner
+    | THalt x -> go x
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  go term
+
+(** Lane 69 r8, rule 1: record an unbound write emission for a
+    WS-first counter/target position (INSPECT TALLYING and REPLACING
+    target): the name's own written-operand span and the enclosing
+    statement, in lowering order (no CPS effect). Only [R_unknown]
+    names are recorded — an exact or declared denotation binds
+    (or is refused by the static checks), never a case-only
+    reference. *)
+let record_cbl84_unbound_write ctx ~target name =
+  match resolve_bare_decl ctx name with
+  | R_unknown ->
+      let at = write_operand_loc ctx ~target in
+      let stmt_loc =
+        match !Utils.current_stmt_loc with
+        | Some l -> l
+        | None -> dummy_loc
+      in
+      ignore (Utils.cbl84_record_write ~occ:(Utils.occ_id_of ctx.occ_identities name) name at stmt_loc)
+  | _ -> ()
 
 (** [check_qualified_write_target ctx ~target field records]: for a
     qualified write destination [field OF Q1 OF Q2 ...] (nearest-first
@@ -3925,6 +5840,58 @@ let check_cbl77_declarations ctx =
     | None -> ()
     | Some (loc, msg) -> Error.raise (Error.AmbiguousName (loc, msg)))
 
+(** CBL-84 declaration check for REDEFINES targets (user decision
+    2026-11-11): the REDEFINES map ([Redefines_utils], [is_redefines_field])
+    resolves the target with an exact assoc, so a case-only mismatch
+    silently degrades the alias to a plain item. A target with no
+    exact denotable declaration but a case-insensitive one is a
+    located CBL-84 at the alias entry (the clause sits on its line);
+    a target nothing declares keeps today's behavior. Runs with the
+    declaration checks, before any reference check. No-op off the
+    Cardano target. *)
+let check_cbl84_redefines_targets ctx =
+  if ctx.cbl57_active then (
+    let decls = cbl77_decls_of_ctx ctx in
+    let check_desc loc (desc : data_description) =
+      match desc.redefines with
+      | None -> ()
+      | Some target -> (
+          (* Lane 69 r10 (R9-B4): the refusal sits at the target
+             token, not the alias entry — the target carries
+             occurrence identity from the parser. *)
+          let at =
+            match Utils.occ_loc_of ctx.occ_identities target with
+            | Some l -> l
+            | None -> loc
+          in
+          match find_exact_decl decls target with
+          | Some _ -> ()
+          | None -> (
+              match
+                List.find_opt
+                  (fun (d : cbl77_decl) -> same_ident d.c77_spelling target)
+                  decls
+              with
+              | None -> ()
+              | Some d ->
+                  refuse_case_mismatch at target d.c77_spelling
+                    (cbl84_decl_at at.filename d.c77_loc)))
+    in
+    let rec walk entries =
+      List.iter
+        (fun entry ->
+          match entry.node with
+          | DataDescription desc ->
+              check_desc entry.loc desc;
+              walk desc.subordinates
+          | ConditionName _ -> ())
+        entries
+    in
+    walk ctx.working_storage_entries;
+    List.iter
+      (fun (_, _, entries) -> walk entries)
+      ctx.linkage_records)
+
 (** CBL-77 reference pre-pass (decision A4): walk every PROCEDURE
     DIVISION statement in source order with the binder scopes the
     lowering itself will see, refusing the first ambiguous reference
@@ -3939,17 +5906,33 @@ let check_cbl77_declarations ctx =
     calls ([check_cbl77_bare]/[check_cbl77_operand]/[check_cbl77_cond])
     with the reference's own span (operand nodes carry theirs; bare
     identifiers resolve through the parser's span tables, else the
-    enclosing statement span). Paragraph and section names
-    ([PerformParagraph]/[PerformThru] targets) are not values and are
-    excluded structurally; [MoveDisclosureStmt] keeps the lowering's
-    own Midnight-only refusal (the walk skips it); [CallIdentifier]
-    names a function, not data, and is excluded. No-op off the
-    Cardano target. *)
+    enclosing statement span). Lane 69 r7 (controller ruling
+    2026-11-12, shrink the seam): flow-local binder scope is not
+    predicted here at all — the lowering's post-splice check
+    ([check_cbl84_flow_scope]) decides it against the term the
+    lowering actually produced. Paragraph and section names
+    ([PerformParagraph]/[PerformThru] targets) are not values: they
+    stay excluded from CBL-77 structurally, but a case-only mismatch
+    against a declared paragraph is a CBL-84 ([check_cbl84_paragraph]);
+    [MoveDisclosureStmt] keeps the lowering's own Midnight-only
+    refusal (the walk skips it); [CallIdentifier] names a function,
+    not data, and is excluded. No-op off the Cardano target. *)
 let check_cbl77_program ctx prog =
   if ctx.cbl57_active then (
     (* G1 (user decision 2026-10-30 "Restrict WS duplicates"): the
        declaration rule precedes every reference check. *)
     check_cbl77_declarations ctx;
+    (* CBL-84: REDEFINES targets are declaration-side (exact-only
+       assoc); a case-only mismatch silently degrades the alias, so it
+       is refused with the declarations, before any reference check. *)
+    check_cbl84_redefines_targets ctx;
+    (* CBL-84 paragraph targets: label locations for the "declared
+       at" rendering (the node span starts at the label). *)
+    let paragraphs =
+      List.map
+        (fun (p : paragraph node) -> (p.node.name, p.loc))
+        prog.procedure.node.paragraphs
+    in
     let write_loc stmt target =
       match
         List.find_opt (fun (n, _) -> n == stmt) prog.write_span_stmts
@@ -3968,22 +5951,44 @@ let check_cbl77_program ctx prog =
     let id_loc stmt_loc name =
       match resolve_id_loc ctx name with
       | Some l -> l
-      | None -> stmt_loc
+      | None -> (
+          (* Lane 69 r10 (R9-B4): identifier positions the
+             [read_operand_spans] table never records (SEARCH table
+             names, MAP containers) still carry occurrence identity —
+             locate at the token's own span before the statement. *)
+          match Utils.occ_loc_of ctx.occ_identities name with
+          | Some l -> l
+          | None -> stmt_loc)
     in
-    let rec stmts ctx = function
-      | [] -> ()
-      | st :: rest -> stmt ctx st; stmts ctx rest
+    (* Lane 69 r7 (controller ruling 2026-11-12, shrink the seam):
+       flow-local binder scope is decided by the lowering's own
+       post-splice check ([check_cbl84_flow_scope]), not predicted
+       here. The walk keeps only the static checks: the declaration
+       environment the lowering resolves against
+       ([local_overrides]/[iteration_binders]/[pattern_binders] as the
+       lowering installs them) and the seam checks the lowering
+       calls. No [cbl84_binder_locs] are installed anywhere.
+       Lane 69 r17 (review r15 B3): the same walk doubles as the
+       VARYING counter census — counters record as their loops are
+       walked (in both passes; the census pass gates every check
+       above, so only recording fires). *)
+    let rec stmts ctx ss = List.iter (stmt ctx) ss
     and stmt ctx st =
       let sloc = st.loc in
       match st.node with
       | IfStmt { condition; then_stmts; else_stmts } ->
           cond ctx condition.loc condition.node;
+          (* Lane 69 r17 (review r15 B3): conditional arms never
+             count as straight-line callers. *)
+          Utils.cbl84_walk_cond_enter ();
           stmts ctx then_stmts;
           (match else_stmts with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | EvaluateStmt { expr; when_clauses; when_other } ->
           check_cbl77_bare ctx ~loc:(id_loc sloc expr) expr;
+          Utils.cbl84_walk_cond_enter ();
           List.iter
             (fun (voc, body) ->
               voc_walk ctx voc.loc voc.node;
@@ -3991,9 +5996,11 @@ let check_cbl77_program ctx prog =
             when_clauses;
           (match when_other with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
           check_cbl77_bare ctx ~loc:(id_loc sloc scrutinee) scrutinee;
+          Utils.cbl84_walk_cond_enter ();
           List.iter
             (fun arm ->
               let ctx' =
@@ -4007,7 +6014,8 @@ let check_cbl77_program ctx prog =
             arms;
           (match when_other with
           | Some s -> stmts ctx s
-          | None -> ())
+          | None -> ());
+          Utils.cbl84_walk_cond_exit ()
       | PerformStmt p -> perform ctx st p
       | MoveStmt (src, dest) ->
           check_cbl77_operand ctx ~loc:(op_loc sloc src.node) src.node;
@@ -4095,6 +6103,15 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          (* CBL-84: the VARYING name introduces a stepping binder,
+             so only a UNIQUE denotation spelled case-differently
+             refuses here, at the VARYING operand, on every table;
+             ambiguous names stay with the declaration checks (CBL-61)
+             and undeclared names keep the CBL-83/legacy path at
+             lowering (CBL-83 fires only over an INDEXED BY table). *)
+          (match varying with
+          | Some v -> check_cbl84_varying ctx ~loc:(write_loc st 0) v
+          | None -> ());
           (* Lane 65 (ITEM A): the WHEN conditions observe every
              stepped index through the binders (the lowering
              evaluates them in [inner_ctx] with each stepped
@@ -4151,17 +6168,73 @@ let check_cbl77_program ctx prog =
       | Some s -> stmts ctx s
       | None -> ()
     and perform ctx st = function
-      | PerformParagraph _ | PerformThru _ -> ()
+      | PerformParagraph name ->
+          check_cbl84_paragraph ctx paragraphs st name;
+          (* Lane 69 r17 (review r15 B3): census edge plus the
+             walk-order performed set for the cross-paragraph
+             counter query. *)
+          Utils.cbl84_census_note_perform name;
+          Utils.cbl84_walk_note_performed name
+      | PerformThru { from_para; to_para } ->
+          check_cbl84_paragraph ctx paragraphs st from_para;
+          check_cbl84_paragraph ctx paragraphs st to_para;
+          List.iter
+            (fun t ->
+              Utils.cbl84_census_note_perform t;
+              Utils.cbl84_walk_note_performed t)
+            (Utils.cbl84_census_para_order_of from_para to_para)
       | PerformVarying { varying; from; by; until; body } ->
-          check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+          (* Lane 69 r17 (review r15 B3): the counter is visible to
+             the loop's scope and beyond (wherever the flow carries
+             it) from its introduction on — record it before the
+             loop's own checks. The census notes the introduction
+             site; the frame attributes body PERFORMs to this loop. *)
+          Utils.cbl84_record_prepass_varying varying;
+          Utils.cbl84_census_note_loop varying;
+          Utils.cbl84_walk_push_loop varying;
+          (* CBL-84 (lane 69 r9, rule FIX-3, user decision
+             2026-11-12; lane 69 r21 controller correction: VARYING
+             over a DECLARED WS item stays a reference and refuses
+             case-only at the VARYING operand): an undeclared
+             counter introduces a NEW counter even when
+             case-only-equal to a live binder (only genuine
+             multi-declaration ambiguity still refuses). A
+             case-only-denoting introduction over no declaration
+             shadows nothing and keeps the loop-scope override for
+             the loop's own scope (UNTIL and body), exactly like
+             the lowering installs it. *)
+          check_cbl77_bare ctx ~introduction:true ~varying_intro:true
+            ~loc:(write_loc st 0) varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
             from.node;
           check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-          cond ctx until.loc until.node;
-          stmts ctx body
+          let ctx' =
+            if introduction_shadows_decl ctx varying then
+              (* The shadowed counter holds the FROM value exactly
+                 like an undeclared counter: [K_unknown]. *)
+              {
+                ctx with
+                local_overrides =
+                  (varying, (varying, K_unknown))
+                  :: ctx.local_overrides;
+                iteration_binders =
+                  varying :: ctx.iteration_binders;
+              }
+            else ctx
+          in
+          cond ctx' until.loc until.node;
+          (* Lane 69 r17 (review r15 B3): the body executes
+             conditionally at runtime — PERFORMs inside never count
+             as straight-line callers. *)
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx' body;
+          Utils.cbl84_walk_cond_exit ();
+          Utils.cbl84_walk_pop_loop ()
       | PerformUntil { until; body } ->
           cond ctx until.loc until.node;
-          stmts ctx body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformVaryingMap { key_var; value_var; map_name; body } ->
           check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
           let ctx' =
@@ -4175,28 +6248,59 @@ let check_cbl77_program ctx prog =
                 key_var :: value_var :: ctx.iteration_binders;
             }
           in
-          stmts ctx' body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx' body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformTimes { count; body } ->
           (* Lane 44 r7 (G1): the count is a read (literal or WS
              numeric item); the internal counter binds no source
              name. *)
           check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
             count.node;
-          stmts ctx body
+          Utils.cbl84_walk_cond_enter ();
+          stmts ctx body;
+          Utils.cbl84_walk_cond_exit ()
       | PerformTestAfter inner -> (
           (* Lane 44 r7 (G1): the wrapper is transparent — the
              wrapped loop's own CBL-77 rule applies. *)
           match inner with
           | PerformVarying { varying; from; by; until; body } ->
-              check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+              (* Lane 69 r17 (review r15 B3): record the counter as
+                 above. *)
+              Utils.cbl84_record_prepass_varying varying;
+              Utils.cbl84_census_note_loop varying;
+              Utils.cbl84_walk_push_loop varying;
+              (* Lane 69 r9, rule FIX-3: WITH TEST AFTER
+                 introduction, as above (lane 69 r21 controller
+                 correction: a case-only VARYING over a declared WS
+                 item refuses here). *)
+              check_cbl77_bare ctx ~introduction:true ~varying_intro:true
+                ~loc:(write_loc st 0) varying;
               check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
                 from.node;
               check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-              cond ctx until.loc until.node;
-              stmts ctx body
+              let ctx' =
+                if introduction_shadows_decl ctx varying then
+                  {
+                    ctx with
+                    local_overrides =
+                      (varying, (varying, K_unknown))
+                      :: ctx.local_overrides;
+                    iteration_binders =
+                      varying :: ctx.iteration_binders;
+                  }
+                else ctx
+              in
+              cond ctx' until.loc until.node;
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx' body;
+              Utils.cbl84_walk_cond_exit ();
+              Utils.cbl84_walk_pop_loop ()
           | PerformUntil { until; body } ->
               cond ctx until.loc until.node;
-              stmts ctx body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformVaryingMap { key_var; value_var; map_name; body } ->
               check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
               let ctx' =
@@ -4210,11 +6314,15 @@ let check_cbl77_program ctx prog =
                     key_var :: value_var :: ctx.iteration_binders;
                 }
               in
-              stmts ctx' body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx' body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformTimes { count; body } ->
               check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
                 count.node;
-              stmts ctx body
+              Utils.cbl84_walk_cond_enter ();
+              stmts ctx body;
+              Utils.cbl84_walk_cond_exit ()
           | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
     and check_ops ctx loc = function
       | [] -> ()
@@ -4326,11 +6434,45 @@ let check_cbl77_program ctx prog =
             clauses
     in
     let proc = prog.procedure.node in
-    List.iter (fun para -> List.iter (stmts ctx) para.node.sentences)
-      proc.paragraphs;
-    List.iter
-      (fun ep -> List.iter (stmts ctx) ep.node.entry_sentences)
-      proc.entry_points)
+    (* Lane 69 r7 (controller ruling 2026-11-12, shrink the seam):
+       each paragraph and entry point is walked once, in source
+       order, with the static checks. Flow-local binder scope is not
+       predicted here; the lowering's post-splice check
+       ([check_cbl84_flow_scope]) decides it against the term the
+       lowering actually produced.
+       Lane 69 r17 (review r15 B3): the walk doubles as the VARYING
+       counter census — counters record as their loops are walked.
+       The census pass runs first with every reference check gated
+       off, so the checking pass sees every counter in the procedure
+       regardless of paragraph order (a use in a paragraph performed
+       from a textually later loop still resolves; reachability stays
+       with the lowering's post-splice check). *)
+    Utils.cbl84_prepass_begin ();
+    let walk_all () =
+      Utils.cbl84_census_note_para_order
+        (List.map (fun (para : paragraph node) -> para.node.name)
+           proc.paragraphs);
+      List.iter
+        (fun (para : paragraph node) ->
+          Utils.cbl84_walk_set_para para.node.name;
+          List.iter (stmts ctx) para.node.sentences)
+        proc.paragraphs;
+      List.iter
+        (fun ep ->
+          Utils.cbl84_walk_set_para ep.node.entry_name;
+          List.iter (stmts ctx) ep.node.entry_sentences)
+        proc.entry_points
+    in
+    Utils.cbl84_census_begin ();
+    walk_all ();
+    Utils.cbl84_census_end ();
+    (* Lane 69 r17 (review r15 B3): the checking walk rebuilds the
+       name set in walk order (same-paragraph visibility); the census
+       tables above persist for the cross-paragraph query. *)
+    Utils.cbl84_prepass_clear_names ();
+    walk_all ();
+    Utils.cbl84_prepass_end ()
+    )
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
     WORKING-STORAGE and LINKAGE is a located compile error on the
@@ -10202,12 +12344,52 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
          TLetCont (k, [len_result], TVar len_result,
            TLet (v, read_scalar (),
              TPrimApp (PLengthOfByteString, [TVar v], k)))
-       else
+       else begin
+         (* Lane 69 r8 (review r7 gap probes length-of-inline-bad,
+            length-of-para-bad): the list-count lowering references
+            the list by name without resolving it, so a case-only
+            operand died as an unlocated BE-CPS-WF while r7-head
+            refused it located at the operand. An undeclared LENGTH
+            OF operand is an unresolved read: record its identifier
+            token's span (rule FIX-5) so the post-splice walk sees
+            it. Declared operands resolve exactly or through the kept
+            checks and never become candidates. *)
+         let length_use_seq =
+           match
+             resolve_operand_decl ctx (OpIdentifier list_name)
+           with
+          | D_bare R_unknown ->
+              (* Lane 69 r9, rule FIX-5: record the identifier
+                 token's span, not the expression's — the use is
+                 the source operand. Fall back to the expression
+                 span only when the parser recorded nothing. *)
+              let op_loc =
+                match resolve_id_loc ctx list_name with
+                | Some l -> l
+                | None -> length_operand_loc expr ()
+              in
+              let stmt_loc =
+                match !Utils.current_stmt_loc with
+                | Some l -> l
+                | None -> dummy_loc
+              in
+              Some (Utils.cbl84_record_use ~occ:(Utils.occ_id_of ctx.occ_identities list_name) list_name op_loc stmt_loc)
+          | _ -> None
+         in
          let k = fresh_cont "len" in
          let len_result = fresh_var "len_result" in
          TLetCont (k, [len_result], TVar len_result,
            Transform_v3_helpers.with_iter_list ctx list_name (fun list_var ->
-             TPrimApp (PListLength, [TVar list_var], k))))
+             let reader = TVar list_var in
+             (* Lane 69 r9, rule 1: the list-count lowering reads
+                through a generated alias, so the post-splice walk
+                cannot see the source reference — tag the reader
+                leaf with the use's identity. *)
+             (match length_use_seq with
+             | Some q -> Utils.cbl84_tag_occ reader q
+             | None -> ());
+             TPrimApp (PListLength, [reader], k)))
+       end)
 
 (** Transform an identifier to its CPS term AND the kind of the
     binding the read uses — ONE DERIVATION (R5 round-5, round 9: the
@@ -10234,7 +12416,29 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
     - [R_unknown]: [K_unknown] (never refuses).
     Multiply-bound names return [K_unknown] with the same term (the
     single-binding filter). *)
-let rec transform_identifier ?(skip_cbl77 = false) ctx id =
+(* Lane 69 r7: operand and enclosing-statement spans for an
+   unbound-name read emission (plain comment: the doc above documents
+   [transform_identifier], which this helper serves). *)
+let cbl84_unbound_spans ctx ?loc id =
+  let op_loc =
+    match loc with
+    | Some l -> l
+    | None -> (
+        match resolve_operand_loc ctx (Cabol_common.Ast.OpIdentifier id) with
+        | Some l -> l
+        | None -> (
+            match !Utils.current_stmt_loc with
+            | Some l -> l
+            | None -> dummy_loc))
+  in
+  let stmt_loc =
+    match !Utils.current_stmt_loc with
+    | Some l -> l
+    | None -> dummy_loc
+  in
+  (op_loc, stmt_loc)
+
+let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
   (* CBL-77 (decision A4): an ambiguous bare reference is refused here
      — before every other check on the same reference — at every
      lowering path that resolves it. Loop-accumulator plumbing reads
@@ -10251,7 +12455,21 @@ let rec transform_identifier ?(skip_cbl77 = false) ctx id =
     with
     | D_bare rd -> (
         match rd with
-          | R_override (local, kind) -> (mk_var local, kind)
+          | R_override (local, kind) ->
+              (* Lane 69 r9 FIX-1: a re-lowered shared body binds
+                 as a parameter what stage 1 saw unbound. The
+                 rebuilt leaf is the same source occurrence, so it
+                 carries the same identity (exact spelling and
+                 operand span — never a spelling lookup). The
+                 post-splice walk then sees the body occurrence in
+                 its own scope even though the sharing lambda binds
+                 it exactly. *)
+              let v = mk_var local in
+              let op_loc, _ = cbl84_unbound_spans ctx ?loc id in
+              (match Utils.cbl84_find_use_exact ~occ:(Utils.occ_id_of ctx.occ_identities id) id op_loc with
+              | Some q -> Utils.cbl84_tag_occ v q
+              | None -> ());
+              (v, kind)
           | R_redefines redef_info ->
               let base_term, base_kind =
                 transform_identifier ~skip_cbl77 ctx redef_info.base_field
@@ -10267,10 +12485,11 @@ let rec transform_identifier ?(skip_cbl77 = false) ctx id =
               (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
                  leading lambda binder — its raw Plutus Data value was applied
                  at compile time from the deployment sidecar (SUB-PARAM-1), so
-                 there is no ctx path to select. Resolution is case-insensitive
-                 to the declared binder name; the parse refuses any collision
-                 with LINKAGE/WS names, so this branch cannot shadow field
-                 resolution of an existing form. *)
+                 there is no ctx path to select. Resolution finds the declared
+                 binder name case-insensitively; a case-variant reference is
+                 refused as CBL-84 by the seam checks before lowering. The
+                 parse refuses any collision with LINKAGE/WS names, so this
+                 branch cannot shadow field resolution of an existing form. *)
               (mk_var name, K_unknown)
           | R_linkage result ->
               r1_reject_linkage_read ctx id;
@@ -10282,12 +12501,49 @@ let rec transform_identifier ?(skip_cbl77 = false) ctx id =
                  identity fallback through the lowering, hence the spelling
                  the read carries. Same term the old WS fallthrough built. *)
               (mk_var (lookup_var ctx id), K_element)
-          | R_ws chain ->
+          | R_ws chain -> (
               reject_r1_ledger_fallback ctx id;
-              (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+              match List.rev chain with
+              | last :: _
+                when
+                  last.Cabol_common.Ast.name <> id
+                  && exact_counter_visible ctx id ->
+                  (* Lane 69 r18 (a): a case-only WS read spelled
+                     exactly like a visible VARYING counter. The
+                     declaration-side check stayed silent for the
+                     counter (user decision 2026-11-12), but the
+                     lowering binds the WS item — the emitted free
+                     variable dies unlocated in the backend on both
+                     compilers where the flow does not carry the
+                     counter. Record and tag exactly like an unbound
+                     read so the lowering's own post-splice scope
+                     check settles it (refusal where the flow does
+                     not carry; silence where the flow binds the
+                     counter exactly, as today). *)
+                  let op_loc, stmt_loc = cbl84_unbound_spans ctx ?loc id in
+                  let q =
+                    Utils.cbl84_record_use
+                      ~occ:(Utils.occ_id_of ctx.occ_identities id)
+                      id op_loc stmt_loc
+                  in
+                  let v = mk_var (lookup_var ctx id) in
+                  Utils.cbl84_tag_occ v q;
+                  (v, kind_of_ws_chain ctx id chain)
+              | _ ->
+                  (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+              )
           | R_unknown ->
               reject_r1_ledger_fallback ctx id;
-              (mk_var (lookup_var ctx id), K_unknown)
+              (* Lane 69 r9, rule 1: record the unbound-name emission
+                 for the post-splice scope check and tag the emitted
+                 leaf with its occurrence identity (the record
+                 sequence). Pasted bodies share this leaf, so every
+                 paste carries the identity with no copy step. *)
+              let op_loc, stmt_loc = cbl84_unbound_spans ctx ?loc id in
+              let q = Utils.cbl84_record_use ~occ:(Utils.occ_id_of ctx.occ_identities id) id op_loc stmt_loc in
+              let v = mk_var (lookup_var ctx id) in
+              Utils.cbl84_tag_occ v q;
+              (v, K_unknown)
       )
     | D_linkage_qual _ | D_ws_qual _ | D_fault_field_not_found _
     | D_fault_unresolved _ ->
@@ -10328,7 +12584,9 @@ and transform_operand ?(whole = None) ?loc ctx op =
          the call that produced the term returns. Subscripted reads
          ([OpArrayAccess]/[OpQualifiedArray]) and the bespoke
          whole-table positions above never pass through this arm. *)
-      let term, kind = transform_identifier ctx id in
+      (* Lane 69 r7: pass the operand span so the unbound-name record
+         carries the reference position. *)
+      let term, kind = transform_identifier ?loc ctx id in
       (if whole = None then refuse_returned_kind ctx ?loc id kind);
       term
   | OpLiteral s ->
@@ -13043,6 +15301,54 @@ let search_varying_is_undeclared ctx table_name v =
     [search_varying_is_undeclared]), raised at the VARYING operand
     (write_spans target 0, recorded by the parser). *)
 let refuse_undeclared_search_varying ctx table_name v =
+  (* CBL-84 backstop (the pre-pass already refused): a VARYING name
+     with a UNIQUE denotation spelled case-differently is refused at
+     the VARYING operand on every table. The undeclared (CBL-83) rule
+     below only sees names nothing declares, and only over an INDEXED
+     BY table. Ambiguous names stay with the declaration checks. *)
+  check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
+  (* Lane 69 r8, rule 5: record the VARYING reference for the
+     post-splice walk. The unrolled SEARCH binds the stepped names
+     to integer literals, so the walk cannot see the reference; the
+     walk evaluates it against the scope at its anchor instead
+     ([check_cbl84_flow_scope]). Only [R_unknown] names are
+     recorded — the declaration-side checks above already refused
+     (or own) every other denotation. Recorded unconditionally on
+     the Cardano target; the walk decides inline, pasted, shared
+     (via [build_call]'s call-site copies) and exit-retained
+     shapes. *)
+  (* Lane 69 r11 (review r10 B2, FIX-B by identity): a VARYING
+     occurrence stepping the searched table's own declared INDEXED BY
+     index denotes that index declaration — a declaration-bound name,
+     never a flow-scope candidate. The occurrence's identity is its
+     declaration here (as in [search_varying_is_undeclared]'s own
+     exemption and [check_cbl84_varying]'s introduction rule), so no
+     flow record is allocated for it. A case-differing flow-local
+     binder can no longer collide with it once SET destinations carry
+     their installation identity. *)
+  (* Lane 69 r11: return the recorded searchref sequence for the
+     SEARCH anchor tag ([None] when declaration-bound or
+     unrecorded). The legacy dedup hit reuses the existing record's
+     sequence. *)
+  let recorded =
+    if ctx.cbl57_active then
+      match resolve_bare_decl ctx v with
+      | R_unknown -> (
+        match first_indexed_by_name ctx table_name with
+        | Some idx when same_ident v idx -> None
+        | _ -> (
+          match !Utils.current_stmt_loc with
+          | Some stmt_loc ->
+              Some
+                (Utils.cbl84_record_searchref
+                   ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                   v
+                   (write_operand_loc ctx ~target:0)
+                   stmt_loc)
+          | None -> None))
+      | _ -> None
+    else None
+  in
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
@@ -13052,7 +15358,8 @@ let refuse_undeclared_search_varying ctx table_name v =
              "%s is not declared (no DATA DIVISION item, INDEXED BY \
               index, or flow-local binder spells it); SEARCH VARYING \
               needs a declared data item or index name."
-             v ))
+             v ));
+  recorded
 
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)

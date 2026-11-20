@@ -465,12 +465,13 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
 let test_lowering_diagnostic_comes_from_lowering_phase _ =
   with_temp_dir "lowering" (fun root ->
       let invalid = Filename.concat root "lowering.abas" in
-      (* LD-A2 (lane 89 r2 B3): every context-free non-Spending shape the
-         old pin could use is refused at check time now, so the
-         lowering-owned pin uses a MINTING CONTEXT shape the general
-         route declines (a signer leg never enrolls under MINTING): check
-         passes and the E2402 refusal still comes from the lowering
-         phase at the validator span. *)
+      (* LD-A2 (lane 89 r2 B3; lane 99 item 3 closes DEBT-ABAS-LD-A2-RESIDUAL
+         item 2): every context-free non-Spending shape the old pin could
+         use is refused at check time now, so the lowering-owned pin uses
+         a MINTING CONTEXT shape the general route declines (a signer leg
+         never enrolls under MINTING): check refuses with the chain
+         envelope and compile echoes it byte-identically, so the E2402
+         refusal still carries code ABAS-LOWER at the validator span. *)
       write invalid
         (String.concat "\n"
            [ "CONTRACT LoweringFailure"; "TARGET Cardano.PlutusV3";

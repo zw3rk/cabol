@@ -6,10 +6,15 @@
     UPLC structural-validation layer where every name has been
     sanitised and renamed. *)
 
-(** Categories of issue this validator can report. *)
+(** Categories of issue this validator can report. A free variable
+    carries the nearest enclosing source location of its first
+    occurrence when the lowered term still has one, [None] for
+    generated names with no source span. *)
 type issue =
-  | FreeVar of Cps_ast.var
-      (** Unbound TVar reference (compiler bug). *)
+  | FreeVar of Cps_ast.var * Cabol_common.Ast.loc option
+      (** Unbound TVar reference: a user program error when located
+          (the read names no declaration, loop counter or binder
+          that reaches it), a compiler bug otherwise. *)
   | FreeCont of Cps_ast.cont
       (** Unbound TContApp / TPrimApp continuation reference. *)
 

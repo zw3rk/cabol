@@ -2443,8 +2443,10 @@ let f6_r11_b2_loop_take_shared _ =
     ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
 
 (** Lane 86 r11 (review r9 B2): shared-route use of a paragraph-local
-    name with no reaching binder refuses located [CBL-84] instead of
-    compiling to a wrong value (BASE crashed unlocated). *)
+    name with no reaching binder refuses located instead of compiling
+    to a wrong value (BASE crashed unlocated). Lane 86 r14b
+    (controller ruling 2026-11-21, option A, lane 69 wins): re-pinned
+    to the exact lane-69 text, code and span the merged tree emits. *)
 let f6_r11_b2_undeclared_shared _ =
   expect_transform_error_at
     ~label:"f6-r11-b2-undeclared-shared"
@@ -2466,12 +2468,18 @@ let f6_r11_b2_undeclared_shared _ =
           \       R.\n\
           \           COMPUTE ZZ = 2.\n\
           \           COMPUTE QQ = QQ + ZZ.\n")
-    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+    ~level:Opt.O3 ~budget:(Some 0)
+      ~needle:
+        "f6-r11-b2-undeclared-shared.cabol:24:30: error: [BE-CPS-WF] ZZ \
+         is read where no declaration or loop counter reaches it"
 
 (** Lane 86 r11 (review r9 B2, lane-69 R15-B2-PLAIN-NOMAIN): a
     case-only reference must always refuse with [CBL-84] (user
     decision 2026-11-11); the shared-route fallback must not compile
-    it. *)
+    it. Lane 86 r14b (controller ruling 2026-11-21, option A, lane 69
+    wins): re-pinned to the exact lane-69 text, code and span the
+    merged tree emits — the narrowed keep refuses with lane 69's
+    no-declaration wording at the read span. *)
 let f6_r11_b2_caseonly_nomain _ =
   expect_transform_error_at
     ~label:"f6-r11-b2-caseonly-nomain"
@@ -2489,7 +2497,10 @@ let f6_r11_b2_caseonly_nomain _ =
           \           END-PERFORM.\n\
           \       S.\n\
           \           COMPUTE L = QQ.\n")
-    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+    ~level:Opt.O3 ~budget:(Some 0)
+      ~needle:
+        "f6-r11-b2-caseonly-nomain.cabol:16:49: error: [BE-CPS-WF] QQ \
+         is read where no declaration or loop counter reaches it"
 
 (** Lane 86 r11 (review r9 B3): take with a trailing statement nested
     two loops deep under a PERFORM 1 TIMES middle loop. The arm flag

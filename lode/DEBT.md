@@ -1183,6 +1183,16 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    check-accept; lane l98 r2 item (c));
    `REQUIRE`-only bodies with a non-`ACCEPT` terminal
    (`REQUIRE X = 1` + `REJECT`).
+   **Lane l99 r3 (review r2 N2, 2026-11-17):** one tracked program left
+   the check-ok / compile-refuse set this round by the intended item-3
+   parity, not a regression —
+   `examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.abas`:
+   BASE `check` passed while `compile` refused (`[ABAS-LOWER]`
+   `[ABAS-CTX-CORE]` @25:5); HEAD `check` refuses with the identical
+   triple. The only remaining tracked check-ok / compile-refuse
+   programs on both trees are the two listed under "Still open" above
+   (`adabasic_demoA.abas`, `structured_property_gate.abas`); the q2
+   matrix claim stays scoped to its 73 rows.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
@@ -1210,7 +1220,8 @@ redundant outer CONTEXT guard); with ledger-context off the check is
 dropped as on every other route. Measured ruling-18 ON deltas
 (default / -O1): accept +3389.73/+9448.77, deadline +3463.89/+9492.77,
 sharedsigner +3412.97/+9448.77, sharedvalid +3463.89/+9492.77, cancel
-+3345.73/+9448.77, claim +2880.05/+9492.77, refund +3450.03/+9492.77,
++3345.73/+9448.77, claim +2880.05/+9492.77 (vs lane-96 head;
++2836.05/+9492.77 vs main `f15e8565b`), refund +3450.03/+9492.77,
 ifbody +3389.74/+9492.77 (evidence:
 `T/l98-adabasic/probe/n2-{pre,post}.json`). Pins: +4
 `test_eq_spent_ref` cells; the FC05/FC06 plan `test_b05_source_coordinates`
@@ -1231,7 +1242,7 @@ their own guards, as on BASE). Pins: +1 `test_eq_spent_ref` cell (ON
 accept plus six named rejects at default and -O1, OFF refusal). TxId
 length/sign stay unchecked by design: see DEBT-ABAS-SPENT-REF-SHAPE.
 
-### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, open)
+### DEBT-ABAS-D2-FAULTS: pre-existing evaluator-fault rows (D2, decided set closed 2026-11-16; residue open 2026-11-17)
 
 Fable r3 review N6 (byte-identical to BASE, no verdict change in any
 lane): with checks ON, the `txinfo:kind_int` (`TxInfo = I 3`) and
@@ -1245,6 +1256,37 @@ at both levels. The D2 rule (user decision 2026-11-05, structural
 faults only at default, named checks at -O1) wants these to become
 named rejections at -O1; pre-existing on every route including BASE,
 so recorded here, not fixed in lane l98.
+
+CLOSED by lane l99 item 1 (`a724e5d33`, 2026-11-16) for the decided
+set: the `txinfo:kind_int` / `sigs:kind_int` mutants (plus the
+nested-route `ctx:arity2` / `ctx:kind_int` / `si:kind_int` and
+datum-kind mutants) are named rejections at -O1 on every route via
+opt-in `~d2_checks` probes; default keeps the fault with zero byte
+change. The -O1 rises are the measured cost of the named checks — q4
+sweep BASE `a26f2e900` vs HEAD (221 programs: 0 BASE-ok→HEAD-fail,
+0 default byte diffs, 125 -O1 rises with identical verdicts; evidence
+`T/l99-adabasic/r1/q4-sweep.json`, per-file listing in GAPS LD-A3).
+
+REOPENED in part by Fable review r1 B3 (2026-11-17): the entry's own
+listed rows `range`/`outputs:kind_int` and short-TxInfo still fault at
+-O1 (pre-existing on BASE, no verdict change), so CLOSED claimed more
+than ships. Residue, all faulting at -O1 with checks ON (review r1
+`probe/d2.py`, `logs/compare-d2.log`):
+- `range:kind_int` (`TxInfo.validRange = I 5`) on deadline,
+  shared_valid_from, FC01 port, FC05 claim, FC05 port, FC06 refund;
+- `outputs:kind_int` on paid, FC05 claim, FC05 port;
+- short TxInfo (`txinfo:15`, `txinfo:0`) on every signer-reading route
+  (accept, signer, count, ifbody, enrolled, sha2signer, hashlock,
+  shared_signer, FC01 refund/port, FC02 port, cancel, claim, FC06
+  refund, FC03, FC05 port) via `validate_exact_list_with_field`
+  (`residual_sc_fragment.ml`, the `txinfo_validation` used by
+  `signer_present_gen` / `bound_with_max_gen` / `count`), which
+  received no D2 null proofs (only `validate_exact_list` did);
+- `redeemer:kind_list` on redeemer-message/hash routes (redeemer-shape
+  class, ADDENDUM 3).
+Decided set stays closed; the residue above stays open until D2 probes
+cover `validate_exact_list_with_field`, the range/outputs kind gates,
+and the short-TxInfo arity gates at -O1.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
@@ -2088,17 +2130,21 @@ at apply time, and re-run the 84-row tracer plus scripts/cost/measure.py
 and guard.py against cost-run/baseline-r6 (verdicts, status, rejection
 kinds, matrices, fees).
 
-### DEBT-DEFECTS-3 — AdaBasic syntax diagnostics repeat the location/code prefix (not fixed)
+### DEBT-DEFECTS-3 — AdaBasic syntax diagnostics repeat the location/code prefix (CLOSED by lane 50)
 
-`Syntax.error_to_string` (`src/adabasic/syntax.ml`) already renders
-`file:line:col [CODE] message`, and the CLI wraps that same string as
-the `message` of a structured `Diagnostic.error` that also carries
-`code` and the span separately
-(`src/adabasic/adabasic_canonical_cli.ml`, `static_check_error_outcome`).
-Renderers that show the structured fields therefore print the
-location/code prefix twice. Pre-existing; out of the batch charter.
-Fix direction: keep the structured fields and make the message the bare
-message, then re-pin the AdaBasic diagnostic tests.
+`Syntax.error_to_string` (`src/adabasic/syntax.ml`) renders
+`file:line:col [CODE] message`, but the CLI (`src/adabasic/adabasic_canonical_cli.ml`,
+`static_check_error_outcome`) already carries the bare `error.message`
+with `code` and the span in separate structured fields (lane-50 A2 fix,
+comment at `adabasic_canonical_cli.ml:149-156`): renderers print each
+once on BASE and HEAD alike — nothing was duplicated on either tree.
+Lane 99 item 4 mislabeled the lowering envelope's inner `[<route-code>]`
+prefix (a different diagnostic class: `[ABAS-LOWER] [<route-code>] <text>`
+in the human CLI text, code ABAS-LOWER + span in the structured fields)
+as this row and dropped it; lane 99 r2 B1 restores it so the CLI,
+the contract route (`adabasic_contract_cli.ml` `gate_diagnostic`, still
+`[ABAS-LOWER] [ABAS-CHECK-ROUTE] ...`), USAGE.md:330-363 and
+examples/adabasic/README.md agree, re-pinning the 19 exact-text suites.
 
 ### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
@@ -3897,6 +3943,118 @@ a regression. Close by re-proving one of the remaining
 `Unknown`-reaching forms `Data` only under a new controller
 ruling; the current rule (proven `Data` at the `MOVE` refuses,
 anything unproven stays silent) is complete.
+
+## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
+
+### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)
+
+A MAP-OF binder `k` (bytestring) beside a WORKING-STORAGE item
+`01 K PIC 9(3)` makes the exact-spelled `MOVE k TO WS-B` fail
+`[TYPE004] MOVE: numeric source to alphanumeric destination` on HEAD
+and on the pre-lane-69 base alike: the validation-phase type checker
+resolves the binder read through its case-insensitive symbol table and
+types it as the WS item. Under the user decision (2026-11-11, names
+are case-sensitive) the exact spelling should read the binder. Probe:
+`T/namecase/review-r2/probes4/map3_tc_homonym.pasted.cbl`
+(`MOVE k TO WS-B` after `PERFORM VARYING k, v IN M`), refused
+`23:38` on HEAD and `23:37` on the base. Pre-existing, not a
+regression. The fix touches `src/validation` (linked by the Midnight
+gate); follow-up work.
+
+### DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact reads the flow does not carry lower as on main; main crashes become located (open)
+
+An exact-spelled read of an undeclared `VARYING` counter that the
+flow does not carry to the use — a straight-line caller after its
+`PERFORM`, a `THRU` middle/end use, two loops, an unperformed
+paragraph, a paragraph performed before an inline loop — lowers
+exactly as on main (controller decision 2026-11-17, replacing the
+r15/r18 out-of-flow `... does not reach this use` refusal and the
+r19 dead-write skip, which tried to predict what main's optimizer
+deletes). Rule: (1) a case-only reference — a spelling differing
+from a reachable declaration or binder only by letter case —
+always refuses located `CBL-84`, dead or not; (2) an exact spelling
+is never refused by the name checker, so every exact-spelled
+program main compiles keeps main's value (this fixes the r19
+`R19-NOWS`-twin gap: no liveness test is needed); (3) where BASE
+(`main` 50d59c95e) dies on such a program with unlocated
+`[BE-CPS-WF] Free variable in CPS (compiler bug): NAME`, the same
+failure is reported located, carrying the read's source location —
+`NAME is read where no declaration or loop counter reaches it`
+(`file:line:col`), same refusal class, better diagnostic. Location
+rule (lane 69 r21, review r20 B3): the validator keeps the free
+leaf's own span when the lowered term preserves it (the enclosing
+span is one of the lowering-recorded operand spans of that name);
+otherwise it carries the lowering's first recorded operand span for
+the name — source reads first, then `SEARCH VARYING` references,
+then writes (exact match; plumbing/desugared occurrences and empty
+spans excluded). A read the lowering synthesizes carries the span
+of the statement that emits it (e.g. an unbound accumulator-init
+read is located at its `PERFORM`, as in
+`T/namecase/review-r19/q1/y06-in-loop-ZZ-X.cbl` at 13:12, while the
+`MAIN` read in `T/namecase/review-r17/aprobes/b3-undecl-before-loop.cbl`
+keeps its own 12:24). The r19
+`R19-NOWS` pin stands (`q3-thru-use-before-loop-nows.cbl` compiles
+with value 0 on both: the THRU splice confines the paragraph's
+write under a dead sequence binding; main's O1 substitution drops
+it; pinned in `test/reg_CBL84_case_sensitive_names.ml`).
+The write confinement itself (P's writes lost when S holds a
+`VARYING` loop) is lane-86 area, not this lane. Probes:
+`T/namecase/review-r17/probes-r17/q3-main-after-perform-nows.cbl`,
+`q3-s-after-p-mainseq-nows.cbl`, `q3-s-before-p-mainseq-nows.cbl`,
+`q3-two-loops-nows.cbl`, `q3-thru-use-after-nows.cbl`,
+`q3-thru-use-in-range-end-nows.cbl`, `q3-thru-loop-middle-nows.cbl`,
+`q3-loop-in-times-nows.cbl`,
+`T/namecase/review-r17/aprobes/b3-dual-performed.cbl`,
+`b3-undecl-before-loop.cbl`.
+
+### DEBT-NAMECASE-R3-AFTER-LOOP-SCOPE: exact binder use after its loop keeps route-dependent behavior (open, lane-68 area)
+
+The lowering drops loop binders at `END-PERFORM` on both routes, so an
+exact-spelled binder use after its loop is dangling there: a live read
+fails `[BE-CPS-WF] Free variable in CPS` (unlocated) on both routes,
+while a dead read is eliminated before the check and the program
+compiles on the pasted route. The apparent pasted-vs-shared difference
+is dead-code-elimination timing, not a scope difference, and an exact
+spelling is unaffected by the CBL-84 after-loop rule (lane 69 r3),
+which only refuses case-variant references. A case-variant reference
+after the loop is a located CBL-84 naming the binder on both routes —
+including `MAP-OF` key/value binders (lane 69 r20 records the binder
+introductions, so the post-loop case-only read refuses instead of
+compiling silently or crashing; previously the MAP-OF claim was
+false). Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
+and `pv3_undecl_after_exact.*`. For reads the flow does not carry
+(straight-line callers, THRU middle/end uses), see
+DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
+main, and main crashes are reported located. Do not change here.
+
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
+
+An exact-spelled undeclared `VARYING` counter read in a performed
+paragraph refuses located at budget-0 when no `MAIN` write provides
+the name (lane 69 r20: `QQ is read where no declaration or loop
+counter reaches it`, the located form of the `BE-CPS-WF` free
+variable main dies with — same verdict class, better diagnostic),
+while the default route compiles it with value 1. An exact spelling
+is never refused by the name checker and never framed as a
+misspelling of itself — but the program should compile on both
+routes. Binding it needs codegen threading of the implicit counter
+into the shared function (parameters/results), which this round
+does not attempt. Probes:
+`T/namecase/review-r14/probes/b2x-plain-read.cbl`,
+`b2-search-all-exact.cbl` (MAIN variant compiles),
+`b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
+
+### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
+
+`CALL nothing` (undeclared, any case) died with
+`[BE-CPS-WF] Free variable in CPS (compiler bug): nothing` on BASE
+and HEAD alike. Lane 69 r16 refuses the `CallIdentifier` arm's
+`R_unknown` target located at the CALL operand
+(`src/cps/transform.ml`, `Invalid CALL usage: Unknown function: ...`,
+same contract as the static L13 path); cells
+`call-nothing-{lower,upper,mixed,using}[-b0]` in
+`test/reg_CBL84_case_sensitive_names.ml`. Probe:
+`T/namecase/review-r14/probes/c6-undeclared-lower.cbl`.
 
 ## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
 

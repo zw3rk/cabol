@@ -90,15 +90,22 @@ let test_builder_retains_exact_locations _ =
   assert_nearest (Some loc) built;
   assert_equal (TLocated (loc, THalt (TLocated (loc, TValue (VInt 7))))) built
 
-let test_validator_and_field_analysis_ignore_locations _ =
+let test_validator_carries_locations_field_analysis_ignores_them _ =
   let raw_bad : program =
     { name = "bad"; params = []; body = THalt (TVar "free"); var_encodings = [] }
   in
   let located_bad =
     { raw_bad with body = located outer_loc (THalt (located use_loc (TVar "free"))) }
   in
+  (* Lane 69 r20: the validator still reports the same free variable
+     in both shapes, but the located shape now carries the nearest
+     source span of the first occurrence (the backend reports it
+     located) while the raw shape carries none. *)
   assert_equal
-    (Cps_validator.validate_program raw_bad).errors
+    [ Cps_validator.FreeVar ("free", None) ]
+    (Cps_validator.validate_program raw_bad).errors;
+  assert_equal
+    [ Cps_validator.FreeVar ("free", Some use_loc) ]
     (Cps_validator.validate_program located_bad).errors;
   let selected =
     located outer_loc
@@ -1304,8 +1311,8 @@ let suite =
          >:: test_strip_and_semantic_equality;
          "normal printer ignores locations" >:: test_printer_is_location_insensitive;
          "Cps_builder retains exact locations" >:: test_builder_retains_exact_locations;
-         "validator and field analysis ignore locations"
-         >:: test_validator_and_field_analysis_ignore_locations;
+         "validator carries locations, field analysis ignores them"
+         >:: test_validator_carries_locations_field_analysis_ignores_them;
          "substitution preserves use and origin locations"
          >:: test_substitution_preserves_use_and_origin;
          "constant folding inherits operation location"

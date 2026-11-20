@@ -277,6 +277,56 @@ let cbl58_take_call_spans () =
   cbl58_call_spans := [];
   spans
 
+(* Lane 69 r10 (controller design ruling 2026-11-12): occurrence
+   identity is a parser fact. Every identifier occurrence the grammar
+   reduces — each read, write, binder, call argument and qualifier
+   token — is assigned a unique per-parse id ([cbl84_occ_next]) at the
+   reducing action, recorded here keyed by physical identity of the
+   token string object ([==]). Each IDENTIFIER token carries a fresh
+   string, so two COPY expansions of one copybook line (same spelling,
+   same span) still receive different ids, while two references to the
+   same token object (desugars reusing the AST string) share its id.
+   The [program] rule consumes the list into
+   [program.occ_identities]; the lowering keys its CBL-84 records by
+   these ids and carries them into CPS tags, never by spelling, span,
+   containment or anchor location. Same lifetime discipline as the
+   carriers below: [cbl84_reset_occs] runs at the
+   [identification_division] reduction and the [program] rule clears
+   the table after consuming. Grammar actions run under
+   [Parse.parse_mutex], so no other locking is needed. *)
+let cbl84_occ_next = ref 0
+
+let cbl84_occ_names : (string * int * loc) list ref = ref []
+
+let cbl84_reset_occs () =
+  cbl84_occ_next := 0;
+  cbl84_occ_names := []
+
+let cbl84_note_occ name startpos endpos =
+  match List.find_opt (fun (s, _, _) -> s == name) !cbl84_occ_names with
+  | Some (_, q, _) -> q
+  | None ->
+      let q = !cbl84_occ_next in
+      incr cbl84_occ_next;
+      cbl84_occ_names :=
+        (name, q, mk_loc startpos endpos) :: !cbl84_occ_names;
+      q
+
+let cbl84_take_occs () =
+  let occs = List.rev !cbl84_occ_names in
+  cbl84_reset_occs ();
+  occs
+
+(* Register one qualified reference's every component token (the field
+   plus each qualifier) with its own span, returning the plain
+   qualifier strings for the AST. Lane 69 r10. *)
+let cbl84_note_qual_chain field field_start field_end rest =
+  ignore (cbl84_note_occ field field_start field_end);
+  List.iter
+    (fun (q, qs, qe) -> ignore (cbl84_note_occ q qs qe))
+    rest;
+  List.map (fun (q, _, _) -> q) rest
+
 (* CBL-62 round 3 (review finding 7): source spans of read operands.
    The [operand] rule reduces identifier operands to bare operands with
    no [node], so the span would otherwise be lost and element-position
@@ -284,7 +334,10 @@ let cbl58_take_call_spans () =
    identifier-carrying [operand] action records its reduced operand
    here, and every production binding a bare-identifier read position
    (VALIDATE/ASSERT identifiers, the CALL target, 88 condition names,
-   the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names)
+   the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names,
+   PERFORM paragraph targets, INDEXED BY index names, the PROCEDURE
+   DIVISION USING record name, and the MAP-OF key/value binder names
+   (PERFORM VARYING ... IN ... and FOR EACH ... IN ...))
    records an [OpIdentifier]-wrapped entry for the token; the [program]
    rule consumes the list into [program.read_operand_spans]. Lookup is
    by physical identity ([==]): each reduction builds a fresh operand
@@ -304,7 +357,10 @@ let cbl62_note_operand_span op startpos endpos =
 
 let cbl62_note_id_span id startpos endpos =
   cbl62_read_spans :=
-    (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans
+    (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans;
+  (* Lane 69 r10: the same token occurrence carries the lowering's
+     occurrence identity (see [cbl84_note_occ]). *)
+  ignore (cbl84_note_occ id startpos endpos)
 
 (* Qualifier lists of the qualifier-dropping read productions
    (VALIDATE SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE
@@ -820,7 +876,8 @@ program:
         write_span_stmts = List.rev !cbl57_stmt_spans;
         function_call_spans = cbl58_take_call_spans ();
         read_operand_spans = cbl62_take_read_spans ();
-        read_qual_chains = cbl62_take_qual_chains () } }
+        read_qual_chains = cbl62_take_qual_chains ();
+        occ_identities = cbl84_take_occs () } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -846,6 +903,7 @@ identification_division:
       cbl58_reset_call_spans ();
       cbl62_reset_read_spans ();
       cbl62_qual_chains := [];
+      cbl84_reset_occs ();
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -1377,7 +1435,11 @@ level_number:
   | n = INTEGER_LITERAL { qr_int_level_non_01 n $startpos $endpos }
 
 redefines_clause:
-  | REDEFINES id = IDENTIFIER { id }
+  | REDEFINES id = IDENTIFIER
+    (* Lane 69 r10 (R9-B4): the REDEFINES target token carries
+       occurrence identity, so the case-mismatch refusal locates at
+       the target token, not the alias entry. *)
+    { ignore (cbl84_note_occ id $startpos(id) $endpos(id)); id }
 
 pic_clause:
   | PICTURE pic = picture_string { pic }
@@ -1508,7 +1570,9 @@ tag_and_optional_clause:
       (None, true) }
 
 indexed_clause:
-  | INDEXED BY id = IDENTIFIER { id }
+  | INDEXED BY id = IDENTIFIER
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      id }
 
 value_clause:
   | VALUE v = value_item { v }
@@ -2333,9 +2397,12 @@ blaster_predicate:
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }
   | field = IDENTIFIER OF rest = qualified_chain {
-      match rest with
+      let quals =
+        cbl84_note_qual_chain field $startpos(field) $endpos(field) rest
+      in
+      match quals with
       | [record] -> OpQualified (field, record)
-      | _ -> OpQualifiedMulti (field, rest)
+      | _ -> OpQualifiedMulti (field, quals)
     }
   | fn = blaster_function_operand { fn }
 
@@ -2481,7 +2548,8 @@ procedure_division:
      record (PURP004). *)
   | PROCEDURE DIVISION USING record = IDENTIFIER DOT
     items = list(procedure_item)
-    { let paragraphs, entry_points =
+    { cbl62_note_id_span record $startpos(record) $endpos(record);
+      let paragraphs, entry_points =
         List.fold_right
           (fun item (ps, es) ->
              match item with
@@ -2644,7 +2712,10 @@ when_constr_arm:
        List.filter_map Fun.id binds) }
 
 constr_bind:
-  | id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
+  | id = IDENTIFIER
+    { (* Lane 69 r10: the arm-binder occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      Some (id, mk_loc $startpos(id) $endpos(id)) }
   | UNDERSCORE { None }
 
 when_constr_arm_list:
@@ -2698,15 +2769,24 @@ times_count:
   | id = IDENTIFIER
     { let op = OpIdentifier id in
       cbl62_note_operand_span op $startpos $endpos;
+      (* Lane 69 r21 (review r20 B2, c24): the TIMES count is a
+         read position — it carries occurrence identity like every
+         other identifier use, so the post-splice scope check sees
+         it (a case-only count refuses CBL-84 naming the counter
+         instead of dying as an unlocated free variable). *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       mk_node op $startpos $endpos }
   | n = INTEGER_LITERAL { mk_node (OpInteger n) $startpos $endpos }
   | MINUS n = INTEGER_LITERAL { mk_node (OpInteger (- n)) $startpos $endpos }
 
 perform_statement:
   | PERFORM from_para = IDENTIFIER THRU to_para = IDENTIFIER
-    { mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
+    { cbl62_note_id_span from_para $startpos(from_para) $endpos(from_para);
+      cbl62_note_id_span to_para $startpos(to_para) $endpos(to_para);
+      mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
   | PERFORM para = IDENTIFIER
-    { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
+    { cbl62_note_id_span para $startpos(para) $endpos(para);
+      mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
   (* Lane 44 r7 (G1): `PERFORM para n TIMES` desugars to an inline
      TIMES loop over a paragraph-PERFORM body, reusing the inline
      lowering, the transitive paragraph write collection, and the
@@ -2730,6 +2810,8 @@ perform_statement:
                                    body } in
       let stmt = mk_node (PerformStmt (if test then PerformTestAfter inner else inner)) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(var) $endpos(var)];
+      (* Lane 69 r10: the counter binder occurrence carries identity. *)
+      ignore (cbl84_note_occ var $startpos(var) $endpos(var));
       stmt }
   | PERFORM test = with_test_opt VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
     IN map_name = IDENTIFIER
@@ -2738,6 +2820,14 @@ perform_statement:
     { (* WITH TEST BEFORE on a MAP loop is the default iteration and
          parses to the unwrapped form; WITH TEST AFTER has no UNTIL
          test to defer and is a located lowering refusal. *)
+      (* CBL-84 (lane 69 r3): record the binder token spans so a
+         case-variant use can name the binding itself. *)
+      cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
+      cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
+      (* Lane 69 r10 (R9-B4): the MAP container token carries
+         occurrence identity, so the case-mismatch refusal locates
+         at the container token, not the statement start. *)
+      ignore (cbl84_note_occ map_name $startpos(map_name) $endpos(map_name));
       let inner = PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       } in
@@ -2765,7 +2855,13 @@ for_each_statement:
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
     END_FOR
-    { mk_node (PerformStmt (PerformVaryingMap {
+    { (* CBL-84 (lane 69 r3): record the binder token spans, as above. *)
+      cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
+      cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
+      (* Lane 69 r10 (R9-B4): the MAP container token carries
+         occurrence identity, as above. *)
+      ignore (cbl84_note_occ map_name $startpos(map_name) $endpos(map_name));
+      mk_node (PerformStmt (PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       })) $startpos $endpos }
 
@@ -2878,7 +2974,10 @@ subtract_statement:
    write targets (COMPUTE extra_dests, UNSTRING targets) keep their
    operand locations for write_spans. *)
 located_identifier:
-  | id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
+  | id = IDENTIFIER
+    { (* Lane 69 r10: the write-destination occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      (id, mk_loc $startpos(id) $endpos(id)) }
 
 compute_statement:
   (* #152 — multi-target COMPUTE: `COMPUTE A B C = expr` binds
@@ -2894,6 +2993,8 @@ compute_statement:
                               not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt
         (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
+      ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
   | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
@@ -2905,6 +3006,8 @@ compute_statement:
                               not_on_size_error = nose }) $startpos $endpos in
       cbl57_record_write_span stmt
         (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
+      ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
 
 (* Size error handlers: at least one of ON SIZE ERROR or NOT ON SIZE ERROR
@@ -2934,6 +3037,9 @@ inspect_statement:
       cbl57_record_write_span stmt
         [mk_loc $startpos(target) $endpos(target);
          mk_loc $startpos(counter) $endpos(counter)];
+      (* Lane 69 r10: the INSPECT write occurrences carry identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
       stmt }
   | INSPECT target = IDENTIFIER
     REPLACING mode = inspect_replacing_mode
@@ -2943,6 +3049,8 @@ inspect_statement:
                                        search; replacement })
               $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(target) $endpos(target)];
+      (* Lane 69 r10: the INSPECT write occurrence carries identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
       stmt }
 
 inspect_for:
@@ -3083,7 +3191,10 @@ signature_qualifier:
   | OF qual = IDENTIFIER { qual }
 
 of_identifier:
-  | OF qual = IDENTIFIER { qual }
+  | OF qual = IDENTIFIER
+    { (* Lane 69 r10: the qualifier read occurrence carries identity. *)
+      ignore (cbl84_note_occ qual $startpos(qual) $endpos(qual));
+      qual }
 
 time_range_subject_clause:
   | OF t = IDENTIFIER OF c = IDENTIFIER
@@ -3205,13 +3316,19 @@ string_statement:
       cbl57_record_write_span stmt
         (mk_loc $startpos(target) $endpos(target)
          :: (match pointer with None -> [] | Some (_, ploc) -> [ploc]));
+      (* Lane 69 r10: the STRING destination occurrence carries identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
       stmt }
 
 string_pointer_clause:
   | WITH_KW POINTER pointer = IDENTIFIER
-    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
+    { (* Lane 69 r10: the pointer write occurrence carries identity. *)
+      ignore (cbl84_note_occ pointer $startpos(pointer) $endpos(pointer));
+      (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
   | POINTER pointer = IDENTIFIER
-    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
+    { (* Lane 69 r10: the pointer write occurrence carries identity. *)
+      ignore (cbl84_note_occ pointer $startpos(pointer) $endpos(pointer));
+      (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
 
 string_source:
   | op = operand DELIMITED BY delimiter = operand
@@ -3251,25 +3368,35 @@ unstring_options:
 unstring_option:
   | pointer = string_pointer_clause { `Pointer pointer }
   | TALLYING counter = IDENTIFIER
-    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
+    { (* Lane 69 r10: the tallying write occurrence carries identity. *)
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
+      `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
   | TALLYING IN counter = IDENTIFIER
-    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
+    { (* Lane 69 r10: the tallying write occurrence carries identity. *)
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
+      `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
 
 set_statement:
   | SET id = IDENTIFIER TO value = operand
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
   | SET id = IDENTIFIER TO TRUE
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
   | SET id = IDENTIFIER TO FALSE
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
 
 search_statement:
@@ -3278,7 +3405,11 @@ search_statement:
     at_end = search_at_end
     when_clauses = nonempty_list(search_when)
     END_SEARCH
-    { let stmt = mk_node (SearchStmt (SearchBasic {
+    { (* Lane 69 r10 (R9-B4): the SEARCH table token carries
+         occurrence identity, so the case-mismatch refusal locates
+         at the table token, not the statement start. *)
+      ignore (cbl84_note_occ table $startpos(table) $endpos(table));
+      let stmt = mk_node (SearchStmt (SearchBasic {
         table_name = table;
         varying = Option.map fst varying;
         at_end = at_end;
@@ -3293,7 +3424,10 @@ search_statement:
     at_end = search_at_end
     when_clause = search_when
     END_SEARCH
-    { mk_node (SearchStmt (SearchAll {
+    { (* Lane 69 r10 (R9-B4): the SEARCH ALL table token carries
+         occurrence identity, as above. *)
+      ignore (cbl84_note_occ table $startpos(table) $endpos(table));
+      mk_node (SearchStmt (SearchAll {
         table_name = table;
         at_end = at_end;
         when_clause = when_clause
@@ -3301,7 +3435,10 @@ search_statement:
 
 search_varying_opt:
   | (* empty *) { None }
-  | VARYING id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
+  | VARYING id = IDENTIFIER
+    { (* Lane 69 r10: the stepped-name binder occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      Some (id, mk_loc $startpos(id) $endpos(id)) }
 
 search_at_end:
   | { [] } (* AT END is optional *)
@@ -3334,7 +3471,10 @@ call_using_clause:
   | USING params = nonempty_list(operand) { params }
 
 call_returning_clause:
-  | RETURNING id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
+  | RETURNING id = IDENTIFIER
+    { (* Lane 69 r10: the RETURNING write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      (id, mk_loc $startpos(id) $endpos(id)) }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }
@@ -3460,9 +3600,11 @@ arithmetic_expression:
   | op = operand
     { mk_node (AEOperand op) $startpos $endpos }
   | LENGTH OF id = IDENTIFIER
-    { mk_node (AELengthOf id) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (AELengthOf id) $startpos $endpos }
   | LENGTH_OF id = IDENTIFIER
-    { mk_node (AELengthOf id) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (AELengthOf id) $startpos $endpos }
   | left = arithmetic_expression PLUS right = arithmetic_expression
     { mk_node (AEBinary (left, Add, right)) $startpos $endpos }
   | left = arithmetic_expression MINUS right = arithmetic_expression
@@ -3485,12 +3627,16 @@ operand:
   | id = IDENTIFIER
     { let op = OpIdentifier id in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ id $startpos $endpos);
       op }
   | field = IDENTIFIER OF rest = qualified_chain {
+      let quals =
+        cbl84_note_qual_chain field $startpos(field) $endpos(field) rest
+      in
       let op =
-        match rest with
+        match quals with
         | [record] -> OpQualified (field, record)
-        | _ -> OpQualifiedMulti (field, rest)
+        | _ -> OpQualifiedMulti (field, quals)
       in
       cbl62_note_operand_span op $startpos $endpos;
       op
@@ -3498,15 +3644,19 @@ operand:
   | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { let op = OpArrayAccess (arr, indices) in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ arr $startpos(arr) $endpos(arr));
       op }
   | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { let op = OpQualifiedArray (field, record, indices) in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ field $startpos(field) $endpos(field));
+      ignore (cbl84_note_occ record $startpos(record) $endpos(record));
       op }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { let op = OpFunctionCall (fname, args) in
       cbl58_note_call_span op $startpos $endpos;
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ fname $startpos(fname) $endpos(fname));
       op }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
@@ -3530,9 +3680,13 @@ operand:
   | SPACES { OpLiteral "" }
   | LOW_VALUES { OpIdentifier "LOW-VALUES" }
 
-/* Helper for nested OF chains */
+(* Helper for nested OF chains: each qualifier keeps its own token
+   span (lane 69 r10: the lowering reports the specific mismatching
+   qualifier at its own span and keys each by occurrence identity, so
+   the plain-string chain is no longer enough). *)
 qualified_chain:
-  | id = IDENTIFIER { [id] }
-  | id = IDENTIFIER OF rest = qualified_chain { id :: rest }
+  | id = IDENTIFIER { [(id, $startpos(id), $endpos(id))] }
+  | id = IDENTIFIER OF rest = qualified_chain
+    { (id, $startpos(id), $endpos(id)) :: rest }
 
 %%

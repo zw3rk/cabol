@@ -69,8 +69,9 @@ let backend_config () =
     residual_mode = Some Artifacts.Residual }
 
 let compile_fragment_with ?requested_optimization ?(payload_gate = false)
-    ?(spent_fused = false) ~output_file ~filename ~source
-    (contract : Core.contract) (validator : Core.validator) fragment =
+    ?(spent_fused = false)
+    ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator) fragment =
   let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
@@ -79,17 +80,29 @@ let compile_fragment_with ?requested_optimization ?(payload_gate = false)
      envelope and the ScriptInfo payload shapes in its own walk (GEN-7
      empty ACCEPT has no legs proving them), instead of a separate
      pre-walk ahead of the discharged tag gate. *)
-  let body = Fragment.term ~payload:payload_gate fragment in
+  (* Lane 99 r2 item 2 (ruling 18 opt-out): with [`Purpose_tag_only] the
+     discharged guard proves only the purpose tag (raw context/ScriptInfo
+     projection plus the tag equality); every other envelope, arity,
+     payload and spent-reference check is dropped. The datum, redeemer,
+     parameters and the program's own REQUIRE checks always stay. *)
+  let body = Fragment.term ~payload:payload_gate ~ledger_checks fragment in
   (* Spending boundary: a SPENDING CONTEXT validator checks the spent
      output reference explicitly (Basic_spent_ref). The fault guards
      match the payload gate: explicit where the fused checks used to run
      outside this prefix, legacy faults elsewhere. Lane 98 (Fable r3
      N2): when the intent is fused into the gate walk ([~spent_fused])
-     the outer guard is redundant and skipped. *)
+     the outer guard is redundant and skipped.
+     Lane 99 (D2): the D2 decided checks ride the level, like the
+     policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let body =
     if validator.purpose = Some Core.Spending && validator.context <> None
        && not spent_fused
-    then Basic_spent_ref.guard ~fault_guards:payload_gate ~context_var:"ctx" body
+    then
+      Basic_spent_ref.guard ~fault_guards:payload_gate ~d2_checks
+        ~context_var:"ctx" body
     else body
   in
   let program =
@@ -340,14 +353,16 @@ let enrolled_requirement_body (validator : Core.validator) =
       Some ([], None, accept_span)
   | _ -> None
 
-let lower_requirement ~scope (statement : Core.statement) requirement success =
+let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
+    requirement success =
   let require_site = site (Printf.sprintf "require-%d" statement.id) statement.span in
   match requirement with
   | Signer pkh ->
       fragment_result statement.span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~pkh
            ~overflow_site:require_site ~overflow_reject:"AdaBasic signatory overflow"
-           ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success)
+           ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
+           ~success)
   | Redeemer_message message ->
       fragment_result statement.span
         (Fragment.redeemer_message_is ~scope ~context_var:"ctx" ~message
@@ -355,14 +370,14 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
            ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
   | Authority (tx_id, index) ->
       fragment_result statement.span
-        (Enrolled.minting_authority_input_spent ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+        (Enrolled.minting_authority_input_spent_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~tx_id ~index ~site:require_site
-           ~reject:"AdaBasic authority REQUIRE failed" ~success)
+           ~reject:"AdaBasic authority REQUIRE failed" ~d2_checks ~success)
   | Mints_exactly_one ->
       fragment_result statement.span
-        (Enrolled.minting_exactly_one_token ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
+        (Enrolled.minting_exactly_one_token_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
            ~site:require_site
-           ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~success)
+           ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~d2_checks ~success)
   | Sha2_256 digest ->
       fragment_result statement.span
         (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
@@ -378,16 +393,16 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
     continuation, so the shared path below only admits bodies made of these
     two legs — anything else is a compile-time trap, as unreachable as the
     [invalid_arg] purposes above. *)
-let lower_requirement_in_context ~context (statement : Core.statement)
-    requirement success =
+let lower_requirement_in_context ~context ?(d2_checks = false)
+    (statement : Core.statement) requirement success =
   let require_site =
     site (Printf.sprintf "require-%d" statement.id) statement.span
   in
   match requirement with
   | Signer pkh ->
-      Enrolled.signer_present_in_context ~bounds:Enrolled.bounds ~context ~pkh
-        ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~success
-        ()
+      Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~context ~pkh
+        ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
+        ~success ()
   | Redeemer_message message ->
       Fragment.redeemer_message_is_in_context ~context ~message
         ~site:require_site
@@ -397,9 +412,36 @@ let lower_requirement_in_context ~context (statement : Core.statement)
         "basic_core_residual: shared-context legs are Signer or \
          Redeemer_message"
 
-let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~source
-    (contract : Core.contract) (validator : Core.validator) requirements
-    signer accept_span =
+let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
+  not
+    (Cabol_common.Check_policy.class_on check_policy
+       Cabol_common.Check_policy.Ledger_context)
+
+let lower_requirement_body_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
+    ~source (contract : Core.contract) (validator : Core.validator)
+    requirements signer accept_span =
+  (* D2 (user decision 2026-11-05): the decided kind checks run exactly
+     when the level-keyed policy would keep them. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
+  (* Lane 99 r2 item 2 (ruling 18 opt-out, ADDENDUM 4 UPDATE), lane 99
+     r3 B1 (REVIEW r2 SECURITY): with ledger-context off only that
+     class drops — the TxInfo/ScriptInfo envelope, the payload shape
+     gates and the Spending spent-reference shape check. Every user
+     REQUIRE leg stays and lowers exactly as with the class on,
+     including the Authority legs (the authority-spent membership test
+     is the program's own check, not the "spent reference" shape entry,
+     which is the Spending ScriptInfo TxOutRef SHAPE check only): the
+     caller routes only the [projected_enrolled_requirements] shapes
+     here, so the kept list is never empty (an empty kept list is a
+     caller-contract violation, failed here rather than compiled to a
+     bare gate). *)
+  let projected = ledger_projected check_policy in
+  (if projected && requirements = [] then
+     invalid_arg
+       "basic_core_residual: projected enrolled lowering needs a kept leg");
   let* scope =
     fragment_result validator.span
       (Fragment.make_scope "adabasic-checked-core")
@@ -432,44 +474,63 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
       List.fold_right
         (fun (statement, requirement) result ->
           let* success = result in
-          lower_requirement ~scope statement requirement success)
+          lower_requirement ~scope ~d2_checks statement requirement success)
         requirements (Ok success)
+  in
+  (* The shared-decode legs and the bound guard read from one decode, at
+     the same sites with the same rejects in both modes; only the decode
+     constructor differs (checked decode vs raw projection). *)
+  let shared_legs_of_context pkh context =
+    let* legs =
+      List.fold_right
+        (fun (statement, requirement) result ->
+          let* success = result in
+          lower_requirement_in_context ~context ~d2_checks statement
+            requirement success)
+        requirements (Ok success)
+    in
+    Enrolled.bounded_authorized_signer_count_at_least_in_context_d2
+      ~bounds:Enrolled.bounds ~context ~authorized:[ pkh ] ~threshold:0
+      ~loop_site:(site "signatory-bound-loop" validator.span)
+      ~membership_site:(site "signatory-bound-membership" validator.span)
+      ~sum_site:(site "signatory-bound-sum" validator.span)
+      ~threshold_site:(site "signatory-bound-check" validator.span)
+      ~overflow_site:(site "signatory-bound-overflow" validator.span)
+      ~reject:"AdaBasic signatory-bound guard failed"
+      ~overflow_reject:"AdaBasic signatory list exceeds approved MAX 8"
+      ~d2_checks ~success:legs
   in
   let* bounded =
     match signer, validator.purpose with
     | Some pkh, Some Core.Spending when shared_context ->
         fragment_result validator.span
-          (Fragment.with_decoded_context
-             ~purpose:(guard_purpose validator.purpose)
-             ~scope ~context_var:"ctx"
-             ~decoder_use_site:(site "shared-context-decoder" validator.span)
-             ~stable_projection_site:None
-             ~reject:"AdaBasic signatory-bound guard failed"
-             ~body:(fun context ->
-               let* legs =
-                 List.fold_right
-                   (fun (statement, requirement) result ->
-                     let* success = result in
-                     lower_requirement_in_context ~context statement
-                       requirement success)
-                   requirements (Ok success)
-               in
-               Enrolled.bounded_authorized_signer_count_at_least_in_context
-                 ~bounds:Enrolled.bounds ~context ~authorized:[ pkh ]
-                 ~threshold:0
-                 ~loop_site:(site "signatory-bound-loop" validator.span)
-                 ~membership_site:(site "signatory-bound-membership"
-                                     validator.span)
-                 ~sum_site:(site "signatory-bound-sum" validator.span)
-                 ~threshold_site:(site "signatory-bound-check" validator.span)
-                 ~overflow_site:(site "signatory-bound-overflow" validator.span)
-                 ~reject:"AdaBasic signatory-bound guard failed"
-                 ~overflow_reject:
-                   "AdaBasic signatory list exceeds approved MAX 8"
-                 ~success:legs))
+          (let legs_of_context context =
+             shared_legs_of_context pkh context
+           in
+           if projected then
+             (* Lane 99 r2 item 2: the projected shared decode hands the
+                same raw binders to the same in-context legs; only the
+                repeated ScriptContext/TxInfo decodes are removed. *)
+             Fragment.with_projected_context
+               ~purpose:(guard_purpose validator.purpose)
+               ~scope ~context_var:"ctx"
+               ~decoder_use_site:(site "shared-context-decoder"
+                                    validator.span)
+               ~stable_projection_site:None
+               ~reject:"AdaBasic signatory-bound guard failed"
+               ~body:legs_of_context
+           else
+             Fragment.with_decoded_context_d2
+               ~purpose:(guard_purpose validator.purpose)
+               ~scope ~context_var:"ctx"
+               ~decoder_use_site:(site "shared-context-decoder"
+                                    validator.span)
+               ~stable_projection_site:None
+               ~reject:"AdaBasic signatory-bound guard failed" ~d2_checks
+               ~body:legs_of_context)
     | Some pkh, Some Core.Spending ->
         fragment_result validator.span
-          (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
+          (Enrolled.bounded_authorized_signer_count_at_least_d2 ~bounds:Enrolled.bounds ~scope
              ~context_var:"ctx" ~authorized:[ pkh ] ~threshold:0
              ~loop_site:(site "signatory-bound-loop" validator.span)
              ~membership_site:(site "signatory-bound-membership" validator.span)
@@ -479,7 +540,7 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
              ~reject:"AdaBasic signatory-bound guard failed"
              ~overflow_reject:
                "AdaBasic signatory list exceeds approved MAX 8"
-             ~success:folded)
+             ~d2_checks ~success:folded)
     | _ -> Ok folded
   in
   (* Lane 98 r2 (fused spent-ref on the enrolled arm, ruling 18): a Spending
@@ -490,10 +551,15 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
      and discharge it fused into the gate walk ([~spent_fused] below),
      exactly like the core IF arm. Non-Spending bodies keep their route
      contract, and CONTEXT bodies keep the outer guard. With
-     ledger-context off this route refuses outright, so there is no
-     opt-out artifact to keep byte-identical. *)
+     ledger-context off the Spending projected shape skips the spent
+     proof — that SHAPE walk is the dropped class — and discharges
+     tag-only below; the Minting projected shape keeps its
+     authority-spent membership leg (lane 99 r3 B1: a user REQUIRE, not
+     the shape check). *)
   let* gated =
-    if validator.purpose = Some Core.Spending && validator.context = None then
+    if validator.purpose = Some Core.Spending
+       && validator.context = None && not projected
+    then
       fragment_result validator.span
         (Fragment.with_spent_ref_checked ~scope ~context_var:"ctx"
            ~site:(site "spent-ref" validator.span)
@@ -514,16 +580,22 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
      the discharged guard proves the TxInfo envelope and the Minting
      payload in its own walk here as well; without it a malformed
      envelope or currency faulted builtins instead of the named check,
-     and long/tagged envelopes accepted. The fused gate is unconditional;
-     this route refuses [--unchecked] outright, so the route contract is
-     unchanged. *)
+     and long/tagged envelopes accepted. The fused gate is unconditional
+     with ledger-context on; with ledger-context off the two projected
+     shapes discharge tag-only ([`Purpose_tag_only] rejects a fused
+     payload), so the payload gate and the fused spent intent drop with
+     the class. Every other shape keeps the exact route contract above. *)
   let payload_gate =
-    (requirements = [] && purpose_gated_always_accept validator.purpose)
-    || has_mints_exactly_one requirements
+    (not projected)
+    && ((requirements = []
+         && purpose_gated_always_accept validator.purpose)
+        || has_mints_exactly_one requirements)
   in
   compile_fragment_with ?requested_optimization ~payload_gate
+    ~ledger_checks:(if projected then `Purpose_tag_only else `All)
     ~spent_fused:
-      (validator.purpose = Some Core.Spending && validator.context = None)
+      (validator.purpose = Some Core.Spending
+       && validator.context = None && not projected)
     ~output_file ~filename ~source contract validator fragment
 
 let lower_requirement_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
@@ -820,7 +892,29 @@ let decode_signatories_projected supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let decode_signatories supply span ~context_var ~signers_var body =
+(* D2 (user decision 2026-11-05): a kind probe immediately before an
+   unwrap is a fault guard — at default/O3 the probe is dropped (the
+   builtin faults on the wrong kind) and at -O0/-O1/-O2 the named check
+   runs. Names come from the shared counter but are never recorded in
+   the source map, so evidence and generated-name accounting are
+   untouched; with [d2_checks = false] nothing is allocated. *)
+let fresh_private supply label =
+  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
+  supply.next <- supply.next + 1;
+  name
+
+let d2_kind_probe sp supply ~label ~value ~want ~reject body =
+  let kind_k = fresh_private supply (label ^ "_kind_k") in
+  let kind = fresh_private supply (label ^ "_kind") in
+  let branch i = Builder.bool sp (i = want) in
+  Builder.letcont sp kind_k [ kind ]
+    (Builder.if_ sp (Builder.var sp kind) body (Builder.error sp reject))
+    (Builder.prim sp Cabol_cps.Cps_ast.PChooseData
+       [ Builder.var sp value;
+         branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+       kind_k)
+let decode_signatories supply span ~context_var ~signers_var
+    ?(d2_checks = false) body =
   let sp = Runtime.builder_span span in
   let sc_pair_k = fresh supply "context_unconstr_k" span in
   let sc_pair = fresh supply "context_pair" span in
@@ -841,10 +935,20 @@ let decode_signatories supply span ~context_var ~signers_var body =
   let tx_fields = fresh supply "txinfo_fields" span in
   let signers_data = fresh supply "signatories_data" span in
   let signers_k = fresh supply "signatories_list_k" span in
-  let after_signers =
+  (* D2: kind-probe the signatories before the unListData. The gate
+     kind-tests the context but never the signatories, so this probe
+     is live; at default/O3 the raw unwrap faults. *)
+  let after_signers_unwrap =
     Builder.letcont sp signers_k [ signers_var ] body
       (Builder.prim sp Cabol_cps.Cps_ast.PUnListData
          [ Builder.var sp signers_data ] signers_k)
+  in
+  let after_signers =
+    if d2_checks then
+      d2_kind_probe sp supply ~label:"signatories" ~value:signers_data
+        ~want:2 ~reject:"AdaBasic Boolean REQUIRE failed"
+        after_signers_unwrap
+    else after_signers_unwrap
   in
   let tx_fields_body =
     checked_field supply span ~shape_label:"TxInfo" ~field_label:"signatories"
@@ -852,6 +956,18 @@ let decode_signatories supply span ~context_var ~signers_var body =
       ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
       ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
       ~field_var:signers_data after_signers
+  in
+  (* D2: kind-probe the TxInfo before its unwrap; the gate proves it
+     under payload alone, so this probe is live on the boolean route. *)
+  let tx_unwrap =
+    Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
+      [ Builder.var sp txinfo ] tx_pair_k
+  in
+  let tx_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe sp supply ~label:"txinfo" ~value:txinfo ~want:0
+        ~reject:"AdaBasic Boolean REQUIRE failed" tx_unwrap
+    else tx_unwrap
   in
   let tx_decode =
     Builder.letcont sp tx_pair_k [ tx_pair ]
@@ -868,8 +984,7 @@ let decode_signatories supply span ~context_var ~signers_var body =
                tx_equal_k))
          (Builder.prim sp Cabol_cps.Cps_ast.PFstPair
             [ Builder.var sp tx_pair ] tx_tag_k))
-      (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
-         [ Builder.var sp txinfo ] tx_pair_k)
+      tx_unwrap_checked
   in
   let sc_fields_body =
     checked_field supply span ~shape_label:"ScriptContext"
@@ -897,9 +1012,6 @@ let decode_signatories supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let ledger_projected (check_policy : Cabol_common.Check_policy.t) =
-  not (Cabol_common.Check_policy.class_on check_policy
-         Cabol_common.Check_policy.Ledger_context)
 
 let compile_boolean_with ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
@@ -953,13 +1065,21 @@ let compile_boolean_with ?requested_optimization
      the purpose tag, and the spent-reference check is dropped. The
      program's own signer-membership checks always stay. *)
   let projected = ledger_projected check_policy in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let decoded =
     if projected then
       decode_signatories_projected supply require_span ~context_var
         ~signers_var checked
     else decode_signatories supply require_span ~context_var ~signers_var
-      checked
+      ~d2_checks checked
   in
+  (* The gate below kind-tests the context and ScriptInfo first, so the
+     guard needs no D2 probes here; its reference checks stay as they
+     are. *)
   let gated =
     if projected then decoded
     else Basic_spent_ref.guard ~gated:true ~context_var decoded
@@ -1069,8 +1189,8 @@ let enrolled_require_reject = function
   | Validity _ -> "AdaBasic validity REQUIRE failed"
   | Paid _ -> "AdaBasic paid REQUIRE failed"
 
-let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
-    success =
+let lower_enrolled_leg ~scope ~prefix ~reject ?(d2_checks = false)
+    (statement : Core.statement) leg success =
   let role =
     match leg with
     | Signer _ -> "signer"
@@ -1081,19 +1201,19 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
   match leg with
   | Signer pkh ->
       fragment_result statement.span
-        (Enrolled.signer_present ~bounds:Enrolled.bounds ~scope
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope
            ~context_var:"ctx" ~pkh
            ~overflow_site:
              (site (Printf.sprintf "%s-signer-overflow" prefix) statement.span)
            ~overflow_reject:"AdaBasic signatory overflow" ~site:require_site
-           ~reject ~success)
+           ~reject ~d2_checks ~success)
   | Validity deadline ->
       fragment_result statement.span
-        (Fragment.validity_starts_at_or_after ~scope ~context_var:"ctx" ~deadline
-           ~site:require_site ~reject ~success)
+        (Fragment.validity_starts_at_or_after_d2 ~scope ~context_var:"ctx" ~deadline
+           ~site:require_site ~reject ~d2_checks ~success)
   | Paid (beneficiary_credential, minimum) ->
       fragment_result statement.span
-        (Enrolled.bounded_value_paid_to_at_least ~bounds:Enrolled.bounds ~scope
+        (Enrolled.bounded_value_paid_to_at_least_d2 ~bounds:Enrolled.bounds ~scope
            ~context_var:"ctx" ~beneficiary_credential ~minimum
            ~loop_site:
              (site (Printf.sprintf "%s-paid-loop" prefix) statement.span)
@@ -1106,7 +1226,8 @@ let lower_enrolled_leg ~scope ~prefix ~reject (statement : Core.statement) leg
              (site (Printf.sprintf "%s-paid-threshold" prefix) statement.span)
            ~overflow_site:
              (site (Printf.sprintf "%s-paid-overflow" prefix) statement.span)
-           ~reject ~overflow_reject:"AdaBasic output overflow" ~success)
+           ~reject ~overflow_reject:"AdaBasic output overflow" ~d2_checks
+           ~success)
 
 (** GEN-4/GEN-5/GEN-11: compile-time unfold of a finite DAG of
     non-recursive FUNCTION helpers. Substitute parameters for arguments;
@@ -1330,6 +1451,9 @@ let inline_helpers (contract : Core.contract) =
 let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (if_statement : Core.statement) condition
     then_requires accept_span else_message =
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let* scope =
     fragment_result if_statement.span
       (Fragment.make_scope "adabasic-checked-if")
@@ -1345,14 +1469,14 @@ let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (c
         let prefix =
           if index = 0 then "if-then" else Printf.sprintf "if-then-%d" index
         in
-        lower_enrolled_leg ~scope ~prefix
+        lower_enrolled_leg ~scope ~prefix ~d2_checks
           ~reject:(enrolled_require_reject leg) statement leg success)
       (List.mapi (fun index item -> (index, item)) then_requires)
       (Ok success)
   in
   let* fragment =
     lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
-      if_statement condition then_fragment
+      ~d2_checks if_statement condition then_fragment
   in
   (* Lane 98 (Fable r3 N2, ruling 18): the core IF arm checks the spent
      output reference too. The intent is recorded around the enrolled
@@ -1679,6 +1803,48 @@ let normalize_validator (validator : Core.validator) =
 let normalize_contract (contract : Core.contract) =
   { contract with validators = List.map normalize_validator contract.validators }
 
+(** Lane 99 r2 item 2 (ADDENDUM 4 UPDATE: forward routes honour the
+    ledger-context class), lane 99 r3 B1 (REVIEW r2 SECURITY): the
+    enrolled shapes with a projected lowering. Spending bodies of only
+    signer/redeemer-message legs (the FC02 hello-owner shape) project raw
+    with a tag-only purpose gate; Minting bodies of authority and
+    exact-one-mint legs (the FC04 one-shot shape) keep EVERY leg — the
+    authority-spent membership test is the program's own REQUIRE check
+    and always stays — and drop only the envelope/payload shape gates.
+    Returns the admitted legs; [None] keeps the located refusal below. *)
+let projected_enrolled_requirements
+    (validator : Core.validator)
+    (requirements : (Core.statement * requirement) list) =
+  (* Note: [Signer] also exists on the later [enrolled_leg] type, so the
+     scrutinee is annotated to pin the [requirement] legs this gate
+     classifies. *)
+  let is_signer_or_redeemer ((_, req) : Core.statement * requirement) =
+    match req with
+    | Signer _ | Redeemer_message _ -> true
+    | Authority _ | Mints_exactly_one | Sha2_256 _ -> false
+  in
+  (* Lane 99 r3 B1: a Minting body is admitted when every leg is a
+     program check this route lowers (authority-spent membership and the
+     exact-one-mint walk) and at least one mint leg is present. A body of
+     only Authority legs still refuses: it states no mint and the minting
+     route never owned it. *)
+  let is_authority_or_mint ((_, req) : Core.statement * requirement) =
+    match req with
+    | Authority _ | Mints_exactly_one -> true
+    | _ -> false
+  in
+  match validator.purpose with
+  | Some Core.Spending
+    when validator.context = None && requirements <> []
+         && List.for_all is_signer_or_redeemer requirements ->
+      Some requirements
+  | Some Core.Minting
+    when requirements <> []
+         && List.for_all is_authority_or_mint requirements
+         && has_mints_exactly_one requirements ->
+      Some requirements
+  | _ -> None
+
 let try_compile_with ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
     ~source (contract : Core.contract) (validator : Core.validator) =
@@ -1689,15 +1855,18 @@ let try_compile_with ?requested_optimization
      routes — the general route honours the policy — instead of
      compiling a checked artifact the policy says to drop. *)
   let projected = ledger_projected check_policy in
-  (* Lane 98 (Fable r3 N1): with ledger-context off the IF and enrolled
-     REQUIRE shapes have no projected lowering either, so refuse here
-     naming the class ([ABAS-CHECK-ROUTE] at the validator span) instead
-     of falling through to the misleading E2401/CTX-CORE refusals of
-     routes that never owned these bodies. Datum, redeemer, parameters
-     and the program's own REQUIRE checks are unaffected: the refusal
-     names only the unhonoured classes. Lane 98 r2 (Fable r1 B1): the
-     CONTEXT purpose-gated ACCEPT shape is excepted in the enrolled arm
-     below — the context route owns it and honours the opt-out. *)
+  (* Lane 98 (Fable r3 N1): with ledger-context off the IF shapes and the
+     enrolled REQUIRE shapes outside [projected_enrolled_requirements]
+     have no projected lowering, so refuse here naming the class
+     ([ABAS-CHECK-ROUTE] at the validator span) instead of falling through
+     to the misleading E2401/CTX-CORE refusals of routes that never owned
+     these bodies. Datum, redeemer, parameters and the program's own
+     REQUIRE checks are unaffected: the refusal names only the unhonoured
+     classes. Lane 98 r2 (Fable r1 B1): the CONTEXT purpose-gated ACCEPT
+     shape is excepted in the enrolled arm below — the context route owns
+     it and honours the opt-out. Lane 99 r2 item 2: the two projected
+     enrolled shapes lower below with only the ledger-context class
+     dropped. *)
   let check_route_refusal () =
     match Cabol_common.Check_policy.refusal ~route:"core" check_policy with
     | Some message ->
@@ -1743,7 +1912,25 @@ let try_compile_with ?requested_optimization
          and GEN-10 WITH) still refuses here, as BASE did (then with the
          misleading E2401/E2402/CTX-CORE). *)
       | Some ([], _, _) when validator.context <> None -> Not_applicable
-      | Some _ -> check_route_refusal ()
+      (* Lane 99 r2 item 2 (ADDENDUM 4 UPDATE), lane 99 r3 B1: the two
+         projected enrolled shapes (FC02 hello-owner: Spending
+         signer/redeemer-message legs; FC04 mint-one-shot: Minting
+         authority + exact-one-mint legs) compile with only the
+         ledger-context class dropped — raw projection, tag-only purpose
+         gate; every user REQUIRE leg stays, including the authority
+         spent-input membership test. Every other enrolled shape keeps
+         the located refusal here, as BASE did (then E2401/E2402). *)
+      | Some (requirements, signer, accept_span) -> (
+          match projected_enrolled_requirements validator requirements with
+          | Some kept -> (
+              match
+                lower_requirement_body_with ?requested_optimization
+                  ~check_policy ~output_file ~filename ~source contract
+                  validator kept signer accept_span
+              with
+              | Ok outcome -> Compiled outcome
+              | Error error -> Lowering_error error)
+          | None -> check_route_refusal ())
       | None -> Not_applicable)
   | None -> (
   match enrolled_requirement_body validator with

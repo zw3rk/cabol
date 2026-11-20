@@ -120,6 +120,14 @@ val d2_on : t -> bool
     it. *)
 val with_d2_for_level : Optimization_level.t -> t -> t
 
+(** [d2_checks_wanted level] is [not (d2_on (with_d2_for_level level
+    all_on))]: the D2 decided kind checks run exactly when the
+    level-keyed policy would keep them (every level but O3, honouring
+    [CABOL_DEBUG_D2_DISABLE]). AdaBasic lowerings pass this to the
+    shared fragment readers so the readers never depend on how (or
+    whether) a caller keyed its policy. *)
+val d2_checks_wanted : Optimization_level.t option -> bool
+
 (** [p4_roundtrip_keep ()] is [true] exactly when
     [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] is in the process environment: the
     CABOL preamble then keeps the pre-P4 (333fe80be) SI payload roundtrips

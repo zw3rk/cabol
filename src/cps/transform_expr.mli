@@ -95,7 +95,12 @@ val classify_write_target :
     accumulator, the read cache) is refused too. No-op when CBL-57 is
     inactive (non-Cardano target). *)
 val check_write_target :
-  Transform_context.context -> target:int -> string -> unit
+  Transform_context.context ->
+  ?introduction:bool ->
+  ?varying_intro:bool ->
+  target:int ->
+  string ->
+  unit
 
 (** For every other value-write position: refuse when the
     REDEFINES-followed name denotes a LINKAGE item, unless it is a
@@ -104,7 +109,38 @@ val check_write_target :
     WS/LINKAGE collision LINKAGE-first). No-op when CBL-57 is
     inactive. *)
 val check_plain_write_target :
+  Transform_context.context ->
+  ?introduction:bool ->
+  target:int ->
+  string ->
+  unit
+
+(** Lane 69 r8, rule 1: record an unbound write emission for a
+    WS-first counter/target position (INSPECT TALLYING and REPLACING
+    target) at its own written-operand span, in lowering order (no
+    CPS effect). Only [R_unknown] names are recorded. *)
+val record_cbl84_unbound_write :
   Transform_context.context -> target:int -> string -> unit
+
+(** Lane 69 r10 (R9-B3): tag a plain-write TLet for a user name (see
+    the [.ml] comment). The [target] is the destination's
+    written-operand index; [node] is the built TLet. *)
+val tag_plain_write_binder :
+  Transform_context.context ->
+  target:int ->
+  string ->
+  Cps_ast.term ->
+  unit
+
+(** Lane 69 r10 (R9-B3): tag every [TLet] binder of [name] in an
+    already-built term (see the [.ml] comment). The term is returned
+    unchanged. *)
+val tag_write_binders_deep :
+  Transform_context.context ->
+  target:int ->
+  string ->
+  Cps_ast.term ->
+  unit
 
 (** For a qualified write destination: refuse when the qualifiers
     resolve to LINKAGE storage (CBL-57, like a bare LINKAGE write),
@@ -243,10 +279,19 @@ val check_cbl80_numeric_value_fits :
     refuse a bare data-name reference with more than one DATA
     DIVISION declaration it could denote, or a qualified reference
     still matching more than one declaration, located at the
-    reference. No-op when CBL-57 is inactive (non-Cardano target). *)
+    reference. No-op when CBL-57 is inactive (non-Cardano target).
+    Lane 69 r9, rule FIX-3: [~introduction:true] marks a binding
+    site (pattern/MATCHING binder, VARYING introduction), which is
+    exempt from the reference checks against every declaration
+    kind — only multi-declaration ambiguity still refuses. Lane 69
+    r21 (controller correction): [~varying_intro:true] marks a
+    PERFORM VARYING introduction, which stays a reference — a
+    case-only spelling over a declared WS item refuses CBL-84. *)
 val check_cbl77_bare :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
+  ?introduction:bool ->
+  ?varying_intro:bool ->
   string ->
   unit
 
@@ -275,6 +320,21 @@ val check_cbl77_cond :
     never CBL-61. No-op when CBL-57 is inactive. *)
 val check_cbl77_program :
   Transform_context.context -> Cabol_common.Ast.program -> unit
+
+(** Lane 69 r7 (controller ruling 2026-11-12, shrink the seam): the
+    MAP-OF key/value definition-site span for the post-splice scope
+    check — the binder's own token span when recorded, else the
+    installing statement's span. *)
+val cbl84_map_binder_span :
+  Transform_context.context -> Cabol_common.Ast.loc -> string -> Cabol_common.Ast.loc
+
+(** Lane 69 r7: post-splice flow-scope CBL-84 check. Walks the final
+    spliced CPS against the lowering's recorded binder installs and
+    unbound-name emissions, refusing the first case-only mismatch in
+    lowering order. No-op off the Cardano target and when the
+    lowering installed no flow-local binder. *)
+val check_cbl84_flow_scope :
+  Transform_context.context -> Cps_ast.term -> unit
 
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
@@ -392,9 +452,11 @@ val search_varying_is_undeclared :
   Transform_context.context -> string -> string -> bool
 
 (** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
-    [SEARCH ... VARYING] name on an INDEXED BY table. *)
+    [SEARCH ... VARYING] name on an INDEXED BY table. Returns the
+    recorded flow searchref sequence ([None] when the VARYING
+    occurrence is declaration-bound or unrecorded). *)
 val refuse_undeclared_search_varying :
-  Transform_context.context -> string -> string -> unit
+  Transform_context.context -> string -> string -> int option
 
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
@@ -711,6 +773,17 @@ val lane37_element_chain :
 val binding_kind_of :
   Transform_context.context -> string -> Transform_context.binding_kind
 
+val introduction_shadows_decl :
+  Transform_context.context -> string -> bool
+
+(** Resolve a bare name to the declaration the read binds, following
+    [transform_identifier] branch for branch (lane 69 r10: exported
+    for the shared-function parameter filter, so a body-local
+    VARYING counter that denotes no declaration takes no value
+    parameter). *)
+val resolve_bare_decl :
+  Transform_context.context -> string -> resolved_decl
+
 (** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
     — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
     supplied chain. *)
@@ -826,6 +899,7 @@ val find_datum_description :
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
   ?skip_cbl77:bool ->
+  ?loc:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.identifier ->
   Cps_ast.term * Transform_context.binding_kind

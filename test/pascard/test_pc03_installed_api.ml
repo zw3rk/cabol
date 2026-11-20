@@ -215,7 +215,17 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    changed in ab6a0c708..HEAD, so this is an imported-CRC move with no
    PasCard interface change; Lower and bridge name no Check_policy type
    in their interfaces, so Lower and bridge are unchanged. *)
-let pascard_cmi_digest = "b21510d8c91be76b553ecb9c6bd69245"
+(* Lane 99 item 1 (D2 decided faults, a724e5d33): [d2_checks_wanted]
+   joins [Check_policy] (.mli), so the Check_policy interface CRC moves
+   and every CMI naming [Check_policy.t] moves with it. Pascard names
+   [Check_policy.t], so Pascard moves b21510d8c91be76b553ecb9c6bd69245
+   -> 5bb8d7b656cb49bfb64578551b135b3b (Interfaces imported row for
+   Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). No .mli under src/pascard
+   changed in a26f2e900..HEAD, so this is an imported-CRC move with no
+   PasCard interface change; Lower and bridge name no Check_policy type
+   in their interfaces, so Lower and bridge are unchanged. *)
+let pascard_cmi_digest = "5bb8d7b656cb49bfb64578551b135b3b"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

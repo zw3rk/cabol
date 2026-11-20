@@ -650,27 +650,71 @@ let validate_purpose collector program =
               VOTING, PROPOSING) for a named purpose, or SCRIPT-PURPOSE. ANY. \
               to bind the script info raw."
        | _ -> ());
-      (* PURP004: USING must name the LINKAGE 01 record. *)
+      (* PURP004: USING must name the LINKAGE 01 record. The name
+         compares exactly (lane 69 r3, user decision 2026-11-11: user
+         names are case-sensitive); a case-only mismatch is a located
+         CBL-84 naming the LINKAGE declaration. Cardano target only
+         (this whole check is Cardano-gated; Midnight's ENTRY-POINT
+         USING has its own check and is unchanged). *)
       (match proc.procedure_using with
        | None -> ()
        | Some name ->
-           let names =
-             List.map
-               (fun (n, _, _) -> String.uppercase_ascii n)
+           let exact =
+             List.find_opt
+               (fun (n, _, _) -> String.equal n name)
                data.linkage_records
            in
-           if not (List.mem (String.uppercase_ascii name) names) then
-             ErrorCollector.add_error collector program.procedure.loc "PURP004"
-               (Printf.sprintf
-                  "PROCEDURE DIVISION USING %s names no LINKAGE SECTION 01 \
-                   record%s."
-                  name
-                  (match data.linkage_records with
-                   | [] -> " (there is no LINKAGE SECTION)"
-                   | records ->
-                       Printf.sprintf " (LINKAGE declares: %s)"
-                         (String.concat ", "
-                            (List.map (fun (n, _, _) -> n) records)))));
+           (match exact with
+            | Some _ -> ()
+            | None -> (
+                match
+                  List.find_opt
+                    (fun (n, _, _) ->
+                      String.uppercase_ascii n
+                      = String.uppercase_ascii name)
+                    data.linkage_records
+                with
+                | Some (decl, dloc, _) ->
+                    let at =
+                      match
+                        List.find_opt
+                          (fun (op, _) ->
+                            match op with
+                            | Cabol_common.Ast.OpIdentifier s -> s == name
+                            | _ -> false)
+                          program.read_operand_spans
+                      with
+                      | Some (_, loc) -> loc
+                      | None -> program.procedure.loc
+                    in
+                    let declared_at =
+                      if String.equal dloc.filename at.filename then
+                        Printf.sprintf "%d:%d" dloc.line_start
+                          (dloc.col_start + 1)
+                      else
+                        Printf.sprintf "%s:%d:%d" dloc.filename
+                          dloc.line_start (dloc.col_start + 1)
+                    in
+                    ErrorCollector.add_error collector at "CBL-84"
+                      (Printf.sprintf
+                         "%s is not declared; did you mean %s (declared \
+                          at %s)? Names are case-sensitive."
+                         name decl declared_at)
+                | None ->
+                    ErrorCollector.add_error collector
+                      program.procedure.loc "PURP004"
+                      (Printf.sprintf
+                         "PROCEDURE DIVISION USING %s names no LINKAGE \
+                          SECTION 01 record%s."
+                         name
+                         (match data.linkage_records with
+                          | [] -> " (there is no LINKAGE SECTION)"
+                          | records ->
+                              Printf.sprintf " (LINKAGE declares: %s)"
+                                (String.concat ", "
+                                   (List.map
+                                      (fun (n, _, _) -> n)
+                                      records)))))));
       (* PURP002/PURP003: the tag on the script-info group. *)
       let script_info_desc =
         match context_records with
