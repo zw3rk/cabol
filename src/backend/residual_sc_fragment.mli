@@ -295,6 +295,17 @@ val redeemer_message_is :
   success:fragment ->
   (fragment, error) result
 
+(** [redeemer_message_is_d2] is [redeemer_message_is] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val redeemer_message_is_d2 :
+  scope:scope ->
+  context_var:string ->
+  message:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!redeemer_message_is} against an already decoded context: the same
     byte-string comparison runs over the context's own redeemer field, so no
     ScriptContext walk repeats on paths that already hold one. *)
@@ -303,6 +314,16 @@ val redeemer_message_is_in_context :
   message:bytes ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [redeemer_message_is_in_context_d2] is [redeemer_message_is_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val redeemer_message_is_in_context_d2 :
+  context:decoded_context ->
+  message:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -318,6 +339,17 @@ val redeemer_hash_is :
   digest:bytes ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [redeemer_hash_is_d2] is [redeemer_hash_is] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val redeemer_hash_is_d2 :
+  scope:scope ->
+  context_var:string ->
+  digest:bytes ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -1126,6 +1158,16 @@ val validity_starts_at_or_after_in_context :
   success:fragment ->
   (fragment, error) result
 
+(** [validity_starts_at_or_after_in_context_d2] is [validity_starts_at_or_after_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_at_or_after_in_context_d2 :
+  context:decoded_context ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** {!validity_starts_at_or_after_in_context} with the deadline read from a
     bound integer variable. *)
 val validity_starts_at_or_after_bound_in_context :
@@ -1133,6 +1175,16 @@ val validity_starts_at_or_after_bound_in_context :
   deadline_var:string ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [validity_starts_at_or_after_bound_in_context_d2] is [validity_starts_at_or_after_bound_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_at_or_after_bound_in_context_d2 :
+  context:decoded_context ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -1146,6 +1198,16 @@ val validity_starts_after_bound_in_context :
   deadline_var:string ->
   site:site ->
   reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [validity_starts_after_bound_in_context_d2] is [validity_starts_after_bound_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val validity_starts_after_bound_in_context_d2 :
+  context:decoded_context ->
+  deadline_var:string ->
+  site:site ->
+  reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
@@ -1166,6 +1228,15 @@ val dispatch_redeemer_constr_in_context :
   branches:constr_branch list ->
   dispatch_site:site ->
   reject:string ->
+  (fragment, error) result
+
+(** [dispatch_redeemer_constr_in_context_d2] is [dispatch_redeemer_constr_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val dispatch_redeemer_constr_in_context_d2 :
+  context:decoded_context ->
+  branches:constr_branch list ->
+  dispatch_site:site ->
+  reject:string ->
+  d2_checks:bool ->
   (fragment, error) result
 
 (** Count the distinct compile-time [authorized] axis whose members occur in
@@ -1479,6 +1550,24 @@ val bounded_value_paid_to_at_least_in_context :
   success:fragment ->
   (fragment, error) result
 
+(** [bounded_value_paid_to_at_least_in_context_d2] is [bounded_value_paid_to_at_least_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_value_paid_to_at_least_in_context_d2 :
+  context:decoded_context ->
+  beneficiary_credential:bytes ->
+  minimum:int ->
+  ?max_outputs:Z.t ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 (** [max_outputs], when supplied, is the author cap at full integer
     precision. Omitted, the walk reads the whole list. *)
 val bounded_value_paid_to_at_least_bound_in_context :
@@ -1494,6 +1583,24 @@ val bounded_value_paid_to_at_least_bound_in_context :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+(** [bounded_value_paid_to_at_least_bound_in_context_d2] is [bounded_value_paid_to_at_least_bound_in_context] with an explicit mandatory [~d2_checks] argument: pass [Cabol_common.Check_policy.d2_checks_wanted requested_optimization]. The base entry point fixes [d2_checks] to [false]. *)
+val bounded_value_paid_to_at_least_bound_in_context_d2 :
+  context:decoded_context ->
+  beneficiary_var:string ->
+  minimum_var:string ->
+  ?max_outputs:Z.t ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
