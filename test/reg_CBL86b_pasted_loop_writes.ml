@@ -236,6 +236,50 @@ let cell_inline name ws stmts expected =
   name >:: fun _ ->
   check_value ~label:name ~source:(prog ws (main_inline stmts)) ~expected
 
+let ws_big = "       01 L PIC 9(18) VALUE 0."
+let ws_big_m = "       01 L PIC 9(18) VALUE 0.\n       01 M PIC 9(3) VALUE 0."
+
+(** Assert the COBOL value on the shared route (budget 0, O3 and O1)
+    and that the default routes refuse (lane 69's unreached-counter
+    validator at the later read): THRU-range shapes whose post-loop
+    counter read main's default route rejects while its shared route
+    threads the exit binding. *)
+let check_value_b0_and_def_refusal ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun (level, budget) ->
+      let uplc = compile_isolated ~label ~source ~budget level in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (%s, budget %s): value" label
+             (Opt.to_string level)
+             (match budget with None -> "default" | Some n -> string_of_int n))
+        expected first)
+    [ (Opt.O3, Some 0); (Opt.O1, Some 0) ];
+  List.iter
+    (fun level ->
+      (try
+         let _uplc = compile_isolated ~label ~source ~budget:None level in
+         assert_failure
+           (Printf.sprintf "%s (%s): default route compiled (expected refusal)"
+              label (Opt.to_string level))
+       with
+       | Unix.Unix_error _ as e -> raise e
+       | Sys_error _ as e -> raise e
+       | _ -> ()))
+    [ Opt.O3; Opt.O1; Opt.O0 ]
+
+let cell_b0 name ws body expected =
+  name >:: fun _ ->
+  check_value_b0_and_def_refusal ~label:name ~source:(prog ws body) ~expected
+
 let int n = Printf.sprintf "(program 1.1.0 (con integer %d))" n
 
 let ta_dead =
@@ -649,6 +693,286 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + 2.\n"
            (int 22);
+         (* Lane 86 r17 (review r15 B1): THRU-range loop-counter continuation. The shared route threads the loop exit binding to a later read in the same spliced body (same paragraph, later range paragraph, or a paragraph those perform); the keep stays silent and the COBOL value results. Seven shapes also compile on the default routes; six are rejected there by lane 69 and pinned as b0-only cells, plus four own mutants. *)
+         cell "r17-b1-thru-loop-read-in-S-and-P-after"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 3333);
+         cell "r17-b1-thru-exitperform-read-in-S"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           IF K = 2 EXIT PERFORM END-IF\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 22);
+         cell "r17-b1-thru-three-performs"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 333333);
+         cell "r17-b1-thru-rt06-lowercase"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + k.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + k.\n"
+           (int 3333);
+         cell "r17-b1-thru-testafter-exitperform"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM WITH TEST AFTER VARYING K FROM 1 BY 1 UNTIL K > 5\n\
+           \           IF K = 2 EXIT PERFORM END-IF\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 22);
+         cell "r17-b1-thru-loop-read-in-S-then-T-nested"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           PERFORM T.\n\
+           \       T.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 3333);
+         cell "r17-b1-thru-exitperform-read-in-P-and-S"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           IF K = 2 EXIT PERFORM END-IF\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 2222);
+         cell_b0 "r17-b1-thru-loop-then-read"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 33);
+         cell_b0 "r17-b1-thru-three-paras-loop-P-read-T"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU T.\n\
+           \           PERFORM P THRU T.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           CONTINUE.\n\
+           \       T.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 33);
+         cell_b0 "r17-b1-thru-loop-read-in-S-nested-T"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           PERFORM T.\n\
+           \       T.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 33);
+         cell_b0 "r17-b1-thru-loop-move-K-to-M-read-in-S"
+           ws_big_m
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           MOVE K TO M.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 33);
+         cell_b0 "r17-b1-thru-loop-if-read-in-P-read-in-S"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           IF K > 0 CONTINUE END-IF.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 33);
+         cell_b0 "r17-b1-thru-loop-read-in-S-twice"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 3333);
+         cell "r17-m1-thru-read-P-S-and-T"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \           PERFORM T.\n\
+           \       T.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 333333);
+         cell "r17-m2-thru-exitperform-at-1"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           IF K = 1 EXIT PERFORM END-IF\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 11);
+         cell_b0 "r17-m3-thru-varying-by-2"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 2 UNTIL K > 3\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \       S.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 55);
+         cell "r17-m4-thru-depth3-perform-chain"
+           ws_big
+           "       MAIN-LOGIC.\n\
+           \           COMPUTE QQ = 0.\n\
+           \           PERFORM P THRU S.\n\
+           \           PERFORM P THRU S.\n\
+           \           COMPUTE L = QQ.\n\
+           \           GOBACK RETURNING L.\n\
+           \       P.\n\
+           \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+           \           CONTINUE\n\
+           \           END-PERFORM.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n\
+           \       S.\n\
+           \           PERFORM T.\n\
+           \       T.\n\
+           \           PERFORM U.\n\
+           \       U.\n\
+           \           COMPUTE QQ = QQ * 10 + K.\n"
+           (int 3333);
        ]
 
 let () = run_test_tt_main suite

@@ -4043,21 +4043,28 @@ main, and main crashes are reported located. Do not change here.
 
 Lane 86 r15 narrowed the shared-route keep (`keep_bound_unreached`,
 `src/cps/transform_perform.ml`) to fire only where the merged tree
-would otherwise give a wrong value, crash, or an unlocated error: a
-loop-counter read outside its own loop statement, or a paste-bound
-name a nested performed paragraph writes and reads itself (outside
-uses match the candidate's exact spelling; the span is lane 69's
-recorded read span). Programs whose value reaches now compile on
-both routes: `b2-search-all-exact.cbl` compiles on default and
-budget-0 alike, and the 40 review-r14 N1 cells give their
-PRE/COBOL value at b0. What still refuses at budget-0 is only the
-genuinely unreached: `b2x-plain-read.cbl` keeps the located refusal
-(`16:49 [BE-CPS-WF] QQ is read where no declaration or loop
-counter reaches it`, lane 69 r20 wording) while the default route
-compiles it. Binding that remainder needs codegen threading of the
-implicit counter into the shared function (parameters/results),
-which this round does not attempt. Probes:
-`T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
+would otherwise give a wrong value, crash, or an unlocated error:
+rule (1) a loop-counter read outside its own loop statement, or rule
+(2) a paste-bound name a nested performed paragraph writes and reads
+itself (outside uses match the candidate's exact spelling; the span
+is lane 69's recorded read span). Lane 86 r17 refined rule (1) to an
+execution-order test (review r15 B1): a use following the loop in the
+same spliced body — the same paragraph after the loop, a later
+THRU-range paragraph, or a paragraph those perform — is reached by
+the loop's exit binding, so the keep stays silent and the COBOL value
+results (13 THRU-range shapes, cells `r17-b1-*` in
+`test/reg_CBL86b_pasted_loop_writes.ml`). A use preceding the loop, or
+in a paragraph the loop paragraph performs, still refuses. Programs
+whose value reaches now compile on both routes:
+`b2-search-all-exact.cbl` compiles on default and budget-0 alike, and
+the 40 review-r14 N1 cells give their PRE/COBOL value at b0. What
+still refuses at budget-0 is only the genuinely unreached:
+`b2x-plain-read.cbl` keeps the located refusal (`16:49 [BE-CPS-WF] QQ
+is read where no declaration or loop counter reaches it`, lane 69 r20
+wording) while the default route compiles it. Binding that remainder
+needs codegen threading of the implicit counter into the shared
+function (parameters/results), which this round does not attempt.
+Probes: `T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
 default compiles), `b2-search-all-exact.cbl` (both routes compile),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
 
