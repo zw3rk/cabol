@@ -60,15 +60,23 @@ dune exec -- adabasic contract compile \
   --beneficiary-hex <56-hex> --deadline 1000 --minimum 40
 ```
 
-Bare `check` never passes a program `compile` refuses: every
+Under the same flags and in-source `PRAGMA SUPPRESS` policy,
+bare `check` never passes a program `compile` refuses: every
 check-detected refusal carries the compile code, text and span
 (compile wraps them in `ABAS-LOWER` with command notes; the CLI wraps
 the bare check code identically, so the triples agree). Lane 99 r8
 closed the `ABAS-E2401` residual class (iii) (the `LET`/`IF`/
 `FOR EACH`/`WITH`/`MATCH`, eval-only-leg, parameter-operand validity
-and non-`ACCEPT`-terminal shapes); the remaining listed splits live in `lode/DEBT.md`
-(`DEBT-ABAS-LD-A2-RESIDUAL` row 7, the `CHECK-ROUTE`/`--unchecked`
-class, next round).
+and non-`ACCEPT`-terminal shapes), and lane 99 r9 closed
+`DEBT-ABAS-LD-A2-RESIDUAL` row 7 (`check` takes the same
+`--unchecked`/`--checked` flags through the shared parser and merges
+the same in-source `PRAGMA` policy, then mirrors the owning-route
+admission `compile` runs — so check == compile on every same-flags
+pairing). The only remaining splits are the pure flag twins: sources
+with no `PRAGMA` that compile at default and refuse only under
+`--unchecked` (e.g. `--unchecked=ledger-context`) refuse under bare
+`check` too exactly when the flag is passed to `check`, as `compile`
+does.
 
 ## CLI
 
