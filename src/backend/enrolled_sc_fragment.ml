@@ -130,12 +130,30 @@ let bounded_value_paid_to_at_least_in_context ~bounds:_ ~context
     ~minimum ?max_outputs:None ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
+let bounded_value_paid_to_at_least_in_context_d2 ~bounds:_ ~context
+    ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~d2_checks ~success =
+  F.bounded_value_paid_to_at_least_in_context_d2 ~context
+    ~beneficiary_credential ~minimum ?max_outputs:None ~loop_site
+    ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
+    ~reject ~overflow_reject ~d2_checks ~success
+
 let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ ~context
     ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
   F.bounded_value_paid_to_at_least_bound_in_context ~context ~beneficiary_var
     ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
     ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
+
+let bounded_value_paid_to_at_least_bound_in_context_d2 ~bounds:_ ~context
+    ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject
+    ~d2_checks ~success =
+  F.bounded_value_paid_to_at_least_bound_in_context_d2 ~context
+    ~beneficiary_var ~minimum_var ?max_outputs:None ~loop_site
+    ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
+    ~reject ~overflow_reject ~d2_checks ~success
 
 let minting_authority_input_spent_d2 ~bounds:_ ~scope ~context_var ~tx_id ~index
     ~site ~reject ~d2_checks ~success =

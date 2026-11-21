@@ -829,10 +829,25 @@ let test_measure_cancel _ =
          pretty 41,554 -> 55,679, compact 19,942 -> 23,291, flat 677 ->
          864, double-CBOR 683 -> 870. Ceilings track the new measured
          values exactly (zero margin, as before). Verdicts unchanged
-         (accept/reject matrices in this file still pass). *)
+         (accept/reject matrices in this file still pass).
+         Lane 99 r11 (D2 residue kind/null checks at -O1: outputs/range
+         kind gates and validate_exact_list_with_field null proofs on
+         the FC05 validity/paid/signer legs): measured Cancel pretty
+         55,679 -> 72,185, compact 23,291 -> 28,033, flat 864 -> 1,063,
+         double-CBOR 870 -> 1,069. Ceilings track the new measured
+         values exactly (zero margin, as before). Verdicts unchanged
+         (accept/reject matrices in this file still pass).
+         Lane 99 r12 (deeper-field D2 residue at -O1: range arity/kind
+         gates, output-element kind gate, signatory-element kind gates,
+         redeemer arm arity gate, minus the N3 redundant tail-step
+         proofs): measured Cancel pretty 72,185 -> 74,326, compact
+         28,033 -> 28,334, flat 1,063 -> 1,077, double-CBOR 1,069 ->
+         1,083. Ceilings track the new measured values exactly (zero
+         margin, as before). Verdicts unchanged (accept/reject matrices
+         in this file still pass). *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 55679);
-      assert_available_under "cancel compact" 23291 measurement.sizes.compact_uplc_bytes;
+        (measurement.sizes.pretty_uplc_bytes <= 74326);
+      assert_available_under "cancel compact" 28334 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
            Printf.printf "%s: %d bytes; hard ceiling remains 19942 bytes\n%!"
@@ -841,8 +856,8 @@ let test_measure_cancel _ =
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 864 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 870 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 1077 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 1083 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -857,10 +872,12 @@ let test_cancel_artifact_and_live_terms _ =
      Lane 48r2 (null-proven purpose gate): 18,516 -> 19,022.
      Lane 48r3 (shared spending purpose gate): 19,022 -> 19,942.
      Lane 99 (D2 decided kind/null checks at -O1): 19,942 -> 23,291,
+     tracking the measured value exactly (zero margin, as before).
+     Lane 99 r11 (D2 residue checks at -O1): 23,291 -> 28,033,
      tracking the measured value exactly (zero margin, as before). *)
   assert_bool "cancel compact ceiling"
     (match evidence.sizes.compact_uplc_bytes with
-     | F.Available value -> value <= 23291
+     | F.Available value -> value <= 28334
      | F.Unavailable _ -> false);
   assert_bool "claim has live context decoding"
     (let text = claim_evidence.cps_text in
@@ -1402,9 +1419,12 @@ let test_all_size_ceilings _ =
      Lane 48r3 (shared spending purpose gate): Cancel pretty 37,814 ->
      41,554, compact 19,022 -> 19,942.
      Lane 99 (D2 decided kind/null checks at -O1): Cancel pretty 41,554
-     -> 55,679, compact 19,942 -> 23,291. *)
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 55679);
-  assert_available_under "Cancel compact" 23291 cancel_evidence.sizes.compact_uplc_bytes;
+     -> 55,679, compact 19,942 -> 23,291.
+     Lane 99 r11 (D2 residue checks at -O1): Cancel pretty 55,679 ->
+     72,185, compact 23,291 -> 28,033, tracking the measured values
+     exactly (zero margin, as before). *)
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 74326);
+  assert_available_under "Cancel compact" 28334 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
     (fun (label, compiled, flat_cap, double_cap, context) ->
@@ -1426,9 +1446,13 @@ let test_all_size_ceilings _ =
        Lane 48r3 (shared spending purpose gate): Cancel flat/double
        613/619 -> 677/683.
        Lane 99 (D2 decided kind/null checks at -O1): Cancel flat/double
-       677/683 -> 864/870. *)
+       677/683 -> 864/870.
+       Lane 99 r11 (D2 residue checks at -O1): Cancel flat/double
+       864/870 -> 1063/1069.
+       Lane 99 r12 (deeper-field D2 residue at -O1): Cancel flat/double
+       1063/1069 -> 1077/1083. *)
     [ ("Claim", claim, 2132, 2138, spending_context [10]);
-      ("Cancel", cancel, 864, 870,
+      ("Cancel", cancel, 1077, 1083,
        spending_context ~signatories:["custodian"] []) ]
 
 (* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse

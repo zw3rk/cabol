@@ -356,7 +356,7 @@ let lower ?(d2_checks = false) plan =
            ~reject:"AdaBasic Claim signer REQUIRE failed"
            ~body:(fun context ->
              let* paid =
-               Fragment.bounded_value_paid_to_at_least_in_context ~context
+               Fragment.bounded_value_paid_to_at_least_in_context_d2 ~context
                  ~beneficiary_credential:policy.beneficiary ~minimum
                  ?max_outputs:sites.bound
                  ~loop_site:(fragment_site "loop" sites.loop)
@@ -367,11 +367,12 @@ let lower ?(d2_checks = false) plan =
                  ~overflow_site:(fragment_site "overflow" sites.overflow)
                  ~reject:"AdaBasic Claim paid REQUIRE failed"
                  ~overflow_reject:"AdaBasic Claim transaction output overflow"
-                 ~success in
+                 ~d2_checks ~success in
              let* valid =
-               Fragment.validity_starts_at_or_after_in_context ~context
+               Fragment.validity_starts_at_or_after_in_context_d2 ~context
                  ~deadline ~site:(fragment_site "validity" sites.validity)
-                 ~reject:"AdaBasic Claim validity REQUIRE failed" ~success:paid in
+                 ~reject:"AdaBasic Claim validity REQUIRE failed"
+                 ~d2_checks ~success:paid in
              Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~d2_checks
                ~overflow_site:(fragment_site "signer-overflow" sites.signer)
                ~overflow_reject:

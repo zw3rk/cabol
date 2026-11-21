@@ -282,6 +282,23 @@ val bounded_value_paid_to_at_least_in_context :
   success:fragment ->
   (fragment, error) result
 
+val bounded_value_paid_to_at_least_in_context_d2 :
+  bounds:bounds ->
+  context:decoded_context ->
+  beneficiary_credential:bytes ->
+  minimum:int ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  d2_checks:bool ->
+  success:fragment ->
+  (fragment, error) result
+
 val bounded_value_paid_to_at_least_bound_in_context :
   bounds:bounds ->
   context:decoded_context ->
@@ -295,6 +312,23 @@ val bounded_value_paid_to_at_least_bound_in_context :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
+val bounded_value_paid_to_at_least_bound_in_context_d2 :
+  bounds:bounds ->
+  context:decoded_context ->
+  beneficiary_var:string ->
+  minimum_var:string ->
+  loop_site:site ->
+  projection_site:site ->
+  filter_site:site ->
+  sum_site:site ->
+  threshold_site:site ->
+  overflow_site:site ->
+  reject:string ->
+  overflow_reject:string ->
+  d2_checks:bool ->
   success:fragment ->
   (fragment, error) result
 
