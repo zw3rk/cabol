@@ -713,7 +713,9 @@ let tails_checked b site ~label ~reject ~(from_var : string) ~(n : int)
    D2: like {!validate_exact_list}, every tail step — and the retained
    head — is null-proven when [d2_checks], so a short list rejects by
    name at -O0/-O1/-O2 instead of faulting the tail/head builtin.  At
-   default/O3 the raw steps stand. *)
+   default/O3 the raw steps stand.  Lane 99 r12 (review r11 N3): at the
+   retained index the head proof covers the tail step, so only the head
+   is proven there. *)
 let[@warning "-16"] validate_exact_list_with_field b site ~(from_var : string)
     ~(expected : int) ~(field_index : int) ~(field_k : string)
     ~(field_var : string) ~(reject : string) ?(d2_checks = false)
@@ -741,22 +743,24 @@ let[@warning "-16"] validate_exact_list_with_field b site ~(from_var : string)
         Cps_builder.letcont sp tail_k [ tail ] rest
           (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)
       in
-      let* after_tail_checked =
-        if d2_checks then
-          d2_nonempty b sp ~label:"shape_txinfo" ~xs:current ~reject
-            after_tail
-        else Ok after_tail
-      in
-      if index = field_index then
+      if index = field_index then (
+        (* Lane 99 r12 (review r11 N3): the head proof below already proves
+           [current] non-empty, so the tail-step null proof is redundant
+           here (it could never fire): the retained field's tail runs on
+           the raw step. Indices without a retained field keep the
+           tail-step proof. *)
         let head_step =
-          Cps_builder.letcont sp field_k [ field_var ] after_tail_checked
+          Cps_builder.letcont sp field_k [ field_var ] after_tail
             (Cps_builder.prim sp C.PHeadList [ v sp current ] field_k)
         in
         if d2_checks then
           d2_nonempty b sp ~label:"shape_txinfo" ~xs:current ~reject
             head_step
-        else Ok head_step
-      else Ok after_tail_checked
+        else Ok head_step)
+      else if d2_checks then
+        d2_nonempty b sp ~label:"shape_txinfo" ~xs:current ~reject
+          after_tail
+      else Ok after_tail
   in
   build from_var 0
 
@@ -793,7 +797,9 @@ let allocate_exact_shape_names b site ~label ~expected =
    body.  Used by the decoded-context outer walk (TxInfo fields retained
    for the in-context legs) and by the Spending datum envelope walks.
    D2: like {!validate_exact_list}, every tail step — and each retained
-   head — is null-proven when [d2_checks].  The datum envelope walks
+   head — is null-proven when [d2_checks].  Lane 99 r12 (review r11 N3):
+   at retained indices the head proof covers the tail step, so only the
+   head is proven there.  The datum envelope walks
    keep the default (their tag and arity dispatch already names every
    short list); the decoded-context ScriptInfo walk keeps the default
    (the discharged gate proves the ScriptInfo arity first); the
@@ -823,17 +829,19 @@ let[@warning "-16"] validate_exact_list_with_named_fields b site
         Cps_builder.letcont sp tail_k [ tail ] rest
           (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)
       in
-      let* after_tail_checked =
-        if d2_checks then
-          d2_nonempty b sp ~label:("shape_" ^ label) ~xs:current ~reject
-            after_tail
-        else Ok after_tail
-      in
+      (* Lane 99 r12 (review r11 N3): like {!validate_exact_list_with_field},
+         the retained field's head proof already proves [current]
+         non-empty, so the tail-step null proof is redundant at retained
+         indices. Indices without a retained field keep it. *)
       match field_at index with
-      | None -> Ok after_tail_checked
+      | None ->
+          if d2_checks then
+            d2_nonempty b sp ~label:("shape_" ^ label) ~xs:current ~reject
+              after_tail
+          else Ok after_tail
       | Some (_, field_k, field_var) ->
           let head_step =
-            Cps_builder.letcont sp field_k [ field_var ] after_tail_checked
+            Cps_builder.letcont sp field_k [ field_var ] after_tail
               (Cps_builder.prim sp C.PHeadList [ v sp current ] field_k)
           in
           if d2_checks then
