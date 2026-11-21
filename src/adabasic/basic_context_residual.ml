@@ -1128,8 +1128,11 @@ let flat_legs_body (body : Core.statement list) =
    outputs; the purpose gate discharges tag-only at [term]. Reject
    strings, site names and nesting order match [lower_requires]
    exactly; only the repeated envelope decodes are gone. *)
-let lower_flat_requires_in_context _operands _scope ~leg_prefix success
-    statements =
+(* Lane 99 r12 (review r11 N4): the projected flat paid arm carries the
+   decided kind checks like the decoded arm: with ledger-context off the
+   outputs kind probe still names a non-list outputs at -O0/-O1/-O2. *)
+let lower_flat_requires_in_context _operands _scope ~leg_prefix
+    ?(d2_checks = false) success statements =
   let role (expression : Core.expr) =
     match expression.node with
     | Core.Value_paid_to_at_least _ -> "paid"
@@ -1155,9 +1158,10 @@ let lower_flat_requires_in_context _operands _scope ~leg_prefix success
               when Bytes.length credential = 28 ->
                 Ok
                   ((fun context inner ->
-                     Enrolled.bounded_value_paid_to_at_least_in_context
+                     Enrolled.bounded_value_paid_to_at_least_in_context_d2
                        ~bounds:Enrolled.bounds ~context
                        ~beneficiary_credential:credential ~minimum:need
+                       ~d2_checks
                        ~loop_site:
                          (fragment_site (prefix ^ "-paid-loop") expr.Core.span)
                        ~projection_site:
@@ -1223,7 +1227,7 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
   if ledger_projected check_policy then
     let* steps =
       lower_flat_requires_in_context operands scope ~leg_prefix:"flat"
-        success legs
+        ~d2_checks success legs
     in
     let* fragment =
       fragment_result validator.span

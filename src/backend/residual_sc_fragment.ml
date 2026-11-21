@@ -1123,9 +1123,14 @@ let signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
        names.signer_bound_list_k)
 
 (* First-match membership: null → reject; head equals pkh → success; else
-   self (tail). Same shape as [Residual_sc_pred.signer_member_core]. *)
-let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
-    (names : signer_present_core_names) =
+   self (tail). Same shape as [Residual_sc_pred.signer_member_core].
+   D2 (lane 99 r12): the per-signatory element kind probe is threaded
+   through [~d2_checks]: at default/O3 the raw unBData stands (a non-bytes
+   element faults), at -O0/-O1/-O2 it rejects by name. [b] allocates the
+   probe binders (untouched when [d2_checks] is false); the three [gen]
+   callers pass it through. *)
+let signer_present_core b ~sp ~pkh_term ~reject ~success ~signatories_data
+    ~d2_checks (names : signer_present_core_names) =
   let null_k = names.signer_null_k in
   let is_nil = names.signer_is_nil in
   let head_k = names.signer_head_k in
@@ -1141,29 +1146,40 @@ let signer_present_core ~sp ~pkh_term ~reject ~success ~signatories_data
   let loop = names.signer_loop in
   let sig_list_k = names.signer_list_k in
   let sig_list = names.signer_list in
+  let head_decode =
+    Cps_builder.letcont sp bytes_k [ head_bytes ]
+      (Cps_builder.letcont sp eq_k [ equal ]
+         (Cps_builder.if_ sp (v sp equal) success.body
+            (Cps_builder.letcont sp tail_k [ tail ]
+               (C.TApp (C.TVar self, [ v sp tail ]))
+               (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)))
+         (Cps_builder.prim sp C.PEqualsByteString
+            [ pkh_term; v sp head_bytes ] eq_k))
+      (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k)
+  in
+  (* D2: kind-probe the signatory element before its unBData. *)
+  let* head_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"signatory_element" ~value:head ~want:4
+        ~reject head_decode
+    else Ok head_decode
+  in
   let walk =
     Cps_builder.letcont sp null_k [ is_nil ]
       (Cps_builder.if_ sp (v sp is_nil)
          (Cps_builder.error sp reject)
-         (Cps_builder.letcont sp head_k [ head ]
-            (Cps_builder.letcont sp bytes_k [ head_bytes ]
-               (Cps_builder.letcont sp eq_k [ equal ]
-                  (Cps_builder.if_ sp (v sp equal) success.body
-                     (Cps_builder.letcont sp tail_k [ tail ]
-                        (C.TApp (C.TVar self, [ v sp tail ]))
-                        (Cps_builder.prim sp C.PTailList [ v sp xs ] tail_k)))
-                  (Cps_builder.prim sp C.PEqualsByteString
-                     [ pkh_term; v sp head_bytes ] eq_k))
-               (Cps_builder.prim sp C.PUnBData [ v sp head ] bytes_k))
+         (Cps_builder.letcont sp head_k [ head ] head_checked
             (Cps_builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Cps_builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
-  Cps_builder.letcont sp sig_list_k [ sig_list ]
-    (C.TLet
-       ( loop,
-         fix_list_walk ~self ~xs walk,
-         C.TApp (C.TVar loop, [ v sp sig_list ]) ))
-    (Cps_builder.prim sp C.PUnListData [ v sp signatories_data ] sig_list_k)
+  Ok
+    (Cps_builder.letcont sp sig_list_k [ sig_list ]
+       (C.TLet
+          ( loop,
+            fix_list_walk ~self ~xs walk,
+            C.TApp (C.TVar loop, [ v sp sig_list ]) ))
+       (Cps_builder.prim sp C.PUnListData
+          [ v sp signatories_data ] sig_list_k))
 
 let[@warning "-16"] signer_present_gen ~scope ~context_var ~pkh_term ~site ~reject
     ?(d2_checks = false) ~success =
@@ -1199,9 +1215,9 @@ let[@warning "-16"] signer_present_gen ~scope ~context_var ~pkh_term ~site ~reje
       signer_list_k; signer_list }
   in
   let* cn = context_names b site in
-  let core =
-    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
-      ~signatories_data:sig_data names
+  let* core =
+    signer_present_core b ~sp ~pkh_term:(pkh_term sp) ~reject ~success
+      ~signatories_data:sig_data ~d2_checks names
   in
   (* D2: kind-probe the signatories before the membership unListData. *)
   let* core_checked =
@@ -1248,9 +1264,9 @@ let[@warning "-16"] signer_present_bound_with_max_gen ~max_signatories
   let* sig_data = fresh b ~role:"signer_data" ~index:0 site in
   let* membership_names = signer_present_names b site in
   let* cardinality_names = signer_cardinality_names b site overflow_site in
-  let membership =
-    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
-      ~signatories_data:sig_data membership_names
+  let* membership =
+    signer_present_core b ~sp ~pkh_term:(pkh_term sp) ~reject ~success
+      ~signatories_data:sig_data ~d2_checks membership_names
   in
   let cardinality =
     signer_cardinality_guard ~sp ~overflow_sp ~overflow_reject
@@ -1435,9 +1451,9 @@ let signer_present_in_context_gen ?max_signatories ?overflow_site
         let* names = signer_cardinality_names b membership_site overflow_site in
         Ok (Some names)
   in
-  let membership =
-    signer_present_core ~sp ~pkh_term:(pkh_term sp) ~reject ~success
-      ~signatories_data:context.raw_signatories membership_names
+  let* membership =
+    signer_present_core b ~sp ~pkh_term:(pkh_term sp) ~reject ~success
+      ~signatories_data:context.raw_signatories ~d2_checks membership_names
   in
   let body =
     match cardinality_names with
@@ -2014,8 +2030,13 @@ let dispatch_redeemer_constr_in_context_d2 ~context ~branches ~dispatch_site
       let rec build_branches index = function
         | [] -> Ok (Cps_builder.error dispatch_sp reject)
         | branch :: rest ->
+            (* D2: null-prove the redeemer-fields walk, so a short
+               redeemer (fewer fields than the arm's arity) rejects by
+               name at -O0/-O1/-O2 instead of faulting tailList
+               (redeemer-shape class, ADDENDUM 3).  At default/O3 the raw
+               steps stand. *)
             let* exact =
-              validate_exact_list b branch.constr_site ~d2_checks:false
+              validate_exact_list b branch.constr_site ~d2_checks
                 ~label:("redeemer_constr_" ^ string_of_int index)
                 ~from_var:redeemer_fields ~expected:branch.constr_arity
                 ~reject ~body:branch.constr_branch.body
@@ -5483,9 +5504,15 @@ type bounded_authorized_signer_count_core_terms = {
   threshold_body : C.term;
 }
 
-let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
-    ~threshold_sp ~overflow_sp ~authorized ~threshold_term ~bound ~reject
-    ~overflow_reject ~success:(success : fragment) ~signatories_data
+(* D2 (lane 99 r12): the per-signatory element kind probes (member and
+   validate walks) are threaded through [~d2_checks]: at default/O3 the
+   raw unBData steps stand, at -O0/-O1/-O2 a non-bytes element rejects by
+   name. [b] allocates the probe binders (untouched when [d2_checks] is
+   false); the two [_d2] callers pass it through. *)
+let bounded_authorized_signer_count_at_least_core b ~loop_sp ~member_sp
+    ~sum_sp ~threshold_sp ~overflow_sp ~authorized ~threshold_term ~bound
+    ~reject ~overflow_reject ~success:(success : fragment) ~signatories_data
+    ~d2_checks
     (names : bounded_authorized_signer_count_core_names) :
     (bounded_authorized_signer_count_core_terms, error) result =
   let signatories = names.signatories in
@@ -5553,27 +5580,37 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
   (* One recursive walk over the authorized axis.  Its inner walk asks
      whether the current authorized key occurs anywhere in the live signer
      list and contributes exactly zero or one to the accumulator. *)
+  let member_decode =
+    Cps_builder.letcont member_sp actual_k [ actual ]
+      (Cps_builder.letcont member_sp equal_k [ equal ]
+         (Cps_builder.if_ member_sp (v member_sp equal)
+            (Cps_builder.cont_app member_sp found_k
+               [ Cps_builder.bool member_sp true ])
+            (Cps_builder.letcont member_sp member_tail_k [ member_tail ]
+               (C.TApp
+                  (C.TVar member_self,
+                   [ v member_sp member_tail ]))
+               (Cps_builder.prim member_sp C.PTailList
+                  [ v member_sp member_xs ] member_tail_k)))
+         (Cps_builder.prim member_sp C.PEqualsByteString
+            [ v member_sp needle; v member_sp actual ] equal_k))
+      (Cps_builder.prim member_sp C.PUnBData
+         [ v member_sp member_head_data ] actual_k)
+  in
+  (* D2: kind-probe the member element before its unBData. *)
+  let* member_checked =
+    if d2_checks then
+      d2_kind_probe b member_sp ~label:"signatory_member"
+        ~value:member_head_data ~want:4 ~reject member_decode
+    else Ok member_decode
+  in
   let member_walk =
     Cps_builder.letcont member_sp member_null_k [ member_nil ]
       (Cps_builder.if_ member_sp (v member_sp member_nil)
          (Cps_builder.cont_app member_sp found_k
             [ Cps_builder.bool member_sp false ])
          (Cps_builder.letcont member_sp member_head_k [ member_head_data ]
-            (Cps_builder.letcont member_sp actual_k [ actual ]
-               (Cps_builder.letcont member_sp equal_k [ equal ]
-                  (Cps_builder.if_ member_sp (v member_sp equal)
-                     (Cps_builder.cont_app member_sp found_k
-                        [ Cps_builder.bool member_sp true ])
-                     (Cps_builder.letcont member_sp member_tail_k [ member_tail ]
-                        (C.TApp
-                           (C.TVar member_self,
-                            [ v member_sp member_tail ]))
-                        (Cps_builder.prim member_sp C.PTailList
-                           [ v member_sp member_xs ] member_tail_k)))
-                  (Cps_builder.prim member_sp C.PEqualsByteString
-                     [ v member_sp needle; v member_sp actual ] equal_k))
-               (Cps_builder.prim member_sp C.PUnBData
-                  [ v member_sp member_head_data ] actual_k))
+            member_checked
             (Cps_builder.prim member_sp C.PHeadList
                [ v member_sp member_xs ] member_head_k)))
       (Cps_builder.prim member_sp C.PNullList
@@ -5676,12 +5713,22 @@ let bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp ~sum_sp
          [ v member_sp validate_bytes; v member_sp validate_bytes ]
          validate_equal_k)
   in
+  let validate_decode =
+    Cps_builder.letcont member_sp validate_bytes_k [ validate_bytes ]
+      validate_decoded
+      (Cps_builder.prim member_sp C.PUnBData
+         [ v loop_sp validate_head ] validate_bytes_k)
+  in
+  (* D2: kind-probe the validated element before its unBData. *)
+  let* validate_checked =
+    if d2_checks then
+      d2_kind_probe b member_sp ~label:"signatory_validate"
+        ~value:validate_head ~want:4 ~reject validate_decode
+    else Ok validate_decode
+  in
   let decode_head =
     Cps_builder.letcont loop_sp validate_head_k [ validate_head ]
-      (Cps_builder.letcont member_sp validate_bytes_k [ validate_bytes ]
-         validate_decoded
-         (Cps_builder.prim member_sp C.PUnBData
-            [ v loop_sp validate_head ] validate_bytes_k))
+      validate_checked
       (Cps_builder.prim loop_sp C.PHeadList
          [ v loop_sp validate_xs ] validate_head_k)
   in
@@ -5939,11 +5986,11 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_d2 ~scope ~context_
         sig_list_k }
     in
     let* core_terms =
-      bounded_authorized_signer_count_at_least_core ~loop_sp ~member_sp
+      bounded_authorized_signer_count_at_least_core b ~loop_sp ~member_sp
         ~sum_sp ~threshold_sp ~overflow_sp ~authorized
         ~threshold_term:(i threshold_sp threshold)
         ~bound ~reject ~overflow_reject ~success
-        ~signatories_data:sig_data names
+        ~signatories_data:sig_data ~d2_checks names
     in
     (* The signatories field is read during the single TxInfo validation
        descent (like {!signer_present}), not re-descended afterwards: the
@@ -6122,11 +6169,11 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context_d2 ~cont
         sig_list_k }
     in
     let* core_terms =
-      bounded_authorized_signer_count_at_least_core
+      bounded_authorized_signer_count_at_least_core b
         ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
         ~threshold_term:(i threshold_sp threshold)
         ~bound ~reject ~overflow_reject ~success
-        ~signatories_data:context.raw_signatories names
+        ~signatories_data:context.raw_signatories ~d2_checks names
     in
     let body =
       Cps_builder.letcont threshold_sp threshold_k [ final_count ]
@@ -6389,11 +6436,11 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_bound_d2 ~scope
       sig_list_k }
   in
   let* core_terms =
-    bounded_authorized_signer_count_at_least_core
+    bounded_authorized_signer_count_at_least_core b
       ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
       ~threshold_term:(v threshold_sp threshold_var)
       ~bound ~reject ~overflow_reject ~success
-      ~signatories_data:sig_data names
+      ~signatories_data:sig_data ~d2_checks names
   in
   let* guarded =
     threshold_nonnegative_guard b ~threshold_var ~site:threshold_site
@@ -6570,11 +6617,11 @@ let bounded_authorized_signer_count_at_least_bound_in_context_d2 ~context
       sig_list_k }
   in
   let* core_terms =
-    bounded_authorized_signer_count_at_least_core
+    bounded_authorized_signer_count_at_least_core b
       ~loop_sp ~member_sp ~sum_sp ~threshold_sp ~overflow_sp ~authorized
       ~threshold_term:(v threshold_sp threshold_var)
       ~bound ~reject ~overflow_reject ~success
-      ~signatories_data:context.raw_signatories names
+      ~signatories_data:context.raw_signatories ~d2_checks names
   in
   let* guarded =
     threshold_nonnegative_guard b ~threshold_var ~site:threshold_site
@@ -6788,8 +6835,14 @@ let allocate_validity_private_names b =
       validity_closure_range_k = closure_range_k;
       validity_closure_in_range = closure_in_range }
 
-let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
-    ~valid_range_data (names : validity_starts_core_names) =
+(* D2 (lane 99 r12): the range-arity null proofs and the lower-bound kind
+   probe are threaded through [~d2_checks] like the r11 range kind probe:
+   at default/O3 the raw steps stand (the builtins fault), at
+   -O0/-O1/-O2 a short range or a non-Constr lower bound rejects by name.
+   [b] allocates the probe binders (untouched when [d2_checks] is false);
+   the two [gen] callers pass it through. *)
+let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
+    ~valid_range_data ~d2_checks (names : validity_starts_core_names) =
   let range_uc_k = names.validity_range_uc_k in
   let range_pair = names.validity_range_pair in
   let range_tag_k = names.validity_range_tag_k in
@@ -6996,38 +7049,63 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq [ v sp lb_tag; i sp 0 ] lb_tag_equal_k)
   in
+  (* D2: kind-probe the lower bound before its unConstrData, so a
+     non-Constr lower bound rejects by name instead of faulting. *)
+  let lb_consumer =
+    Cps_builder.letcont sp lb_tag_k [ lb_tag ] bound_check_body
+      (Cps_builder.prim sp C.PFstPair [ v sp lb_pair ] lb_tag_k)
+  in
+  let lb_unwrap =
+    Cps_builder.letcont sp lb_uc_k [ lb_pair ] lb_consumer
+      (Cps_builder.prim sp C.PUnConstrData [ v sp lb_data ] lb_uc_k)
+  in
+  let* lb_unwrap_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"valid_range_lower" ~value:lb_data ~want:0
+        ~reject lb_unwrap
+    else Ok lb_unwrap
+  in
+  (* D2: null-prove the range-fields head and every arity tail step, so a
+     short range (arity 0/1) rejects by name instead of faulting
+     headList/tailList. *)
+  let arity_exact_step =
+    Cps_builder.letcont sp arity_exact_k [ arity_exact ]
+      (Cps_builder.if_ sp (v sp arity_exact) lb_unwrap_checked
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ] arity_exact_k)
+  in
+  let tail2_step =
+    Cps_builder.letcont sp arity_tail2_k [ arity_tail2 ] arity_exact_step
+      (Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ] arity_tail2_k)
+  in
+  let* tail2_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_tail2" ~xs:arity_tail1
+        ~reject tail2_step
+    else Ok tail2_step
+  in
+  let tail1_step =
+    Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ] tail2_checked
+      (Cps_builder.prim sp C.PTailList [ v sp range_fields ] arity_tail1_k)
+  in
+  let* tail1_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_tail1" ~xs:range_fields
+        ~reject tail1_step
+    else Ok tail1_step
+  in
+  let head_step =
+    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_checked
+      (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k)
+  in
+  let* head_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_head" ~xs:range_fields
+        ~reject head_step
+    else Ok head_step
+  in
   let fields_body =
-    Cps_builder.letcont sp range_fields_k [ range_fields ]
-      (nested
-         [ ( lower_data_k,
-             [ lb_data ],
-             Cps_builder.prim sp C.PHeadList [ v sp range_fields ]
-               lower_data_k );
-           ( arity_tail1_k,
-             [ arity_tail1 ],
-             Cps_builder.prim sp C.PTailList [ v sp range_fields ]
-               arity_tail1_k );
-           ( arity_tail2_k,
-             [ arity_tail2 ],
-             Cps_builder.prim sp C.PTailList [ v sp arity_tail1 ]
-               arity_tail2_k );
-           ( arity_exact_k,
-             [ arity_exact ],
-             Cps_builder.prim sp C.PNullList [ v sp arity_tail2 ]
-               arity_exact_k )
-           ]
-         (Cps_builder.if_ sp (v sp arity_exact)
-            (nested
-               [ ( lb_uc_k,
-                   [ lb_pair ],
-                   Cps_builder.prim sp C.PUnConstrData [ v sp lb_data ]
-                     lb_uc_k );
-                 ( lb_tag_k,
-                   [ lb_tag ],
-                   Cps_builder.prim sp C.PFstPair [ v sp lb_pair ] lb_tag_k )
-                 ]
-               bound_check_body)
-            (Cps_builder.error sp reject)))
+    Cps_builder.letcont sp range_fields_k [ range_fields ] head_checked
       (Cps_builder.prim sp C.PSndPair [ v sp range_pair ] range_fields_k)
   in
   let tag_body =
@@ -7038,10 +7116,12 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
          [ v sp range_tag; i sp P.Interval.constr_tag ]
          range_tag_equal_k)
   in
-  Cps_builder.letcont sp range_uc_k [ range_pair ]
-    (Cps_builder.letcont sp range_tag_k [ range_tag ] tag_body
-       (Cps_builder.prim sp C.PFstPair [ v sp range_pair ] range_tag_k))
-    (Cps_builder.prim sp C.PUnConstrData [ v sp valid_range_data ] range_uc_k)
+  Ok
+    (Cps_builder.letcont sp range_uc_k [ range_pair ]
+       (Cps_builder.letcont sp range_tag_k [ range_tag ] tag_body
+          (Cps_builder.prim sp C.PFstPair [ v sp range_pair ] range_tag_k))
+       (Cps_builder.prim sp C.PUnConstrData
+          [ v sp valid_range_data ] range_uc_k))
 
 let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
     ~success =
@@ -7124,13 +7204,19 @@ let validity_lower_at_least_datum_deadline ~scope ~context_var ~site ~reject
       validity_compare_k = v_compare_k;
       validity_private = v_private }
   in
+  (* The datum-deadline leg keeps the raw walk: no [~d2_checks] reaches
+     this entry point (pascard/karda share it), so the core runs with the
+     checks off and the builder is untouched. *)
+  let* deadline_core =
+    validity_starts_core b ~strict:false ~sp
+      ~deadline_term:(v sp deadline) ~reject ~success
+      ~valid_range_data:vr ~d2_checks:false validity_names
+  in
   let* tails_valid_range =
     tails_to b sp ~from_var:ti_fields ~count:P.TxInfo.valid_range
       ~k:at7_k ~var:at7
       (Cps_builder.letcont sp vr_k [ vr ]
-         (validity_starts_core ~strict:false ~sp
-            ~deadline_term:(v sp deadline) ~reject ~success
-            ~valid_range_data:vr validity_names)
+         deadline_core
          (Cps_builder.prim sp C.PHeadList [ v sp at7 ] vr_k))
   in
   let project_lower =
@@ -7244,9 +7330,9 @@ let[@warning "-16"] validity_starts_at_or_after_in_context_gen ~strict ~context
       validity_compare_k = compare_k;
       validity_private = private_names }
   in
-  let body =
-    validity_starts_core ~strict ~sp ~deadline_term:(deadline_term sp)
-      ~reject ~success
+  let* body =
+    validity_starts_core b ~strict ~sp ~deadline_term:(deadline_term sp)
+      ~reject ~success ~d2_checks
       ~valid_range_data:context.raw_valid_range names
   in
   (* D2: kind-probe the validity range before the interval unwrap, so a
@@ -7346,16 +7432,15 @@ let[@warning "-16"] validity_starts_gen ~strict ~scope ~context_var ~deadline_te
   (* D2: kind-probe the validity range before the interval unwrap, so a
      non-Constr range rejects by name at -O0/-O1/-O2 instead of faulting
      UnConstrData.  At default/O3 the unwrap faults. *)
+  let* core_term =
+    validity_starts_core b ~strict ~sp ~deadline_term:(deadline_term sp)
+      ~reject ~success ~d2_checks ~valid_range_data:range names
+  in
   let* core_checked =
     if d2_checks then
-      d2_kind_probe b sp ~label:"valid_range" ~value:range ~want:0
-        ~reject
-        (validity_starts_core ~strict ~sp ~deadline_term:(deadline_term sp)
-           ~reject ~success ~valid_range_data:range names)
-    else
-      Ok
-        (validity_starts_core ~strict ~sp ~deadline_term:(deadline_term sp)
-           ~reject ~success ~valid_range_data:range names)
+      d2_kind_probe b sp ~label:"valid_range" ~value:range ~want:0 ~reject
+        core_term
+    else Ok core_term
   in
   let core =
     Cps_builder.letcont sp at7_k [ at7 ]
@@ -7821,10 +7906,15 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
       paid_sum_add_k = add_k;
       paid_sum_acc2 = acc2 }
 
-let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
+(* D2 (lane 99 r12): the per-output element kind probe is threaded through
+   [~d2_checks] like the r11 outputs-list probe: at default/O3 the raw
+   unwrap stands (a non-Constr output faults unConstrData), at -O0/-O1/-O2
+   it rejects by name. [b] allocates the probe binders (untouched when
+   [d2_checks] is false); the three [_d2] callers pass it through. *)
+let bounded_value_paid_to_at_least_core b ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~outputs_data
     ~beneficiary_credential_term ~minimum_term ~bound ~reject ~overflow_reject
-    ~success ~wrap_outputs
+    ~success ~wrap_outputs ~d2_checks
     (names : bounded_value_paid_to_at_least_core_names) =
   (* Phase origins belong to the operations constructed here, independently
      of the frozen generated-name/evidence allocation above. In particular,
@@ -8164,7 +8254,7 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
   in
   (* TxOut = Constr 0 [Address, Value, ...]: a wrong-tag TxOut Constr is
      not a TxOut and errors (fail closed) before any field is projected. *)
-  let projection_branch =
+  let projection_unwrap =
     let sp = projection_sp in
     Cps_builder.letcont sp txout_pair_k [ txout_pair ]
       (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
@@ -8189,6 +8279,14 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
          (Cps_builder.prim sp C.PFstPair [ v sp txout_pair ] txout_tag_k))
       (Cps_builder.prim sp C.PUnConstrData
          [ v sp head ] txout_pair_k)
+  in
+  (* D2: kind-probe the output element before its unConstrData, so a
+     non-Constr output rejects by name instead of faulting. *)
+  let* projection_branch =
+    if d2_checks then
+      d2_kind_probe b projection_sp ~label:"paid_output" ~value:head
+        ~want:0 ~reject projection_unwrap
+    else Ok projection_unwrap
   in
   (* Per-element composition.  [head] is bound outermost because the
      projection decodes it; [tail] next, because [advance_branch] recurses
@@ -8250,13 +8348,14 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
      jumps here with its current accumulator; the overflow branch errors
      before any head/projection of element M+1. *)
   let sp = threshold_sp in
-  Cps_builder.letcont sp threshold_k [ threshold_acc ]
-    (Cps_builder.letcont sp threshold_ok [ threshold_result ]
-       (Cps_builder.if_ sp (v sp threshold_result) success.body
-          (Cps_builder.error sp reject))
-       (Cps_builder.prim sp C.PLte
-          [ minimum_term; v sp threshold_acc ] threshold_ok))
-    output_core
+  Ok
+    (Cps_builder.letcont sp threshold_k [ threshold_acc ]
+       (Cps_builder.letcont sp threshold_ok [ threshold_result ]
+          (Cps_builder.if_ sp (v sp threshold_result) success.body
+             (Cps_builder.error sp reject))
+          (Cps_builder.prim sp C.PLte
+             [ minimum_term; v sp threshold_acc ] threshold_ok))
+       output_core)
 
 let[@warning "-16"] bounded_value_paid_to_at_least_in_context_d2 ~context
     ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
@@ -8280,8 +8379,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context_d2 ~context
       allocate_bounded_value_paid_names b ~loop_site ~projection_site
         ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
     in
-    let body =
-      bounded_value_paid_to_at_least_core
+    let* body =
+      bounded_value_paid_to_at_least_core b
         ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
         ~overflow_site
         ~outputs_data:context.raw_outputs
@@ -8289,7 +8388,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context_d2 ~context
           (bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i (span threshold_site) minimum)
         ~bound ~reject ~overflow_reject ~success
-        ~wrap_outputs:(fun body -> body) names
+        ~wrap_outputs:(fun body -> body) ~d2_checks names
     in
     (* D2: kind-probe the outputs before the fold's unListData, so a
        non-list outputs rejects by name at -O0/-O1/-O2 instead of
@@ -8348,14 +8447,14 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context_d2
       ~filter_site ~sum_site ~threshold_site ~overflow_site ~bound
   in
   let sp = span threshold_site in
-  let core =
-    bounded_value_paid_to_at_least_core
+  let* core =
+    bounded_value_paid_to_at_least_core b
       ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
       ~overflow_site
       ~outputs_data:context.raw_outputs
       ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
-      ~success ~wrap_outputs:(fun body -> body) names
+      ~success ~wrap_outputs:(fun body -> body) ~d2_checks names
   in
   (* D2: kind-probe the outputs before the fold's unListData, so a
      non-list outputs rejects by name at -O0/-O1/-O2 instead of
@@ -8442,13 +8541,13 @@ let[@warning "-16"] bounded_value_paid_to_at_least_d2 ~scope ~context_var
               [ v (span projection_site) at2 ] outputs_data_k))
         output_tail
     in
-    let core =
-      bounded_value_paid_to_at_least_core
+    let* core =
+      bounded_value_paid_to_at_least_core b
         ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
         ~overflow_site ~outputs_data
         ~beneficiary_credential_term:(bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i sp minimum) ~bound ~reject
-        ~overflow_reject ~success ~wrap_outputs names
+        ~overflow_reject ~success ~wrap_outputs ~d2_checks names
     in
     let* body =
       wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
@@ -8535,13 +8634,13 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
             [ v (span projection_site) at2 ] outputs_data_k))
       output_tail
   in
-  let core =
-    bounded_value_paid_to_at_least_core
+  let* core =
+    bounded_value_paid_to_at_least_core b
       ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
       ~overflow_site ~outputs_data
       ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
-      ~success ~wrap_outputs names
+      ~success ~wrap_outputs ~d2_checks names
   in
   let* guarded =
     paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
