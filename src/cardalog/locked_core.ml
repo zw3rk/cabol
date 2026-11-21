@@ -85,9 +85,12 @@ let is_hex_string s =
    payload as raw bytes. *)
 let is_hex_scalar_name = function
   | "payment_key_hash" | "currency_symbol" | "script_hash" | "datum_hash"
-  | "token_name" ->
+  | "token_name" | "tx_out_id" ->
       true
   | _ -> false
+(* G3 (lane 91): `tx_out_id` above takes 64-hex (32-byte transaction ids)
+   for the FC04 authority reference; the 64-hex rule lives in
+   [hex_literal_problem]. *)
 
 let hex_to_bytes hex =
   let length = String.length hex in
@@ -137,6 +140,11 @@ let hex_literal_problem type_name value =
       then None
       else
         Some "quoted token_name literal must be 0-64 even-length hexadecimal characters"
+  | "tx_out_id" ->
+      if String.length value = 64 && is_hex_string value then None
+      else
+        Some
+          "quoted tx_out_id literal must be exactly 64 hexadecimal characters (32 bytes)"
   | _ -> None
 
 type field_origin =

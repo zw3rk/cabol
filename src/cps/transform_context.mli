@@ -141,6 +141,10 @@ type context = {
           declaration, taken before the linkage role explosion. *)
   select_utxo_names : string list;
   select_script_names : string list;
+  select_env_loc : Cabol_common.Ast.loc;
+      (** ENVIRONMENT DIVISION span for the CBL-84 "declared at" of a
+          case-variant SELECT binder use (the clauses carry no
+          per-clause span). *)
   local_overrides :
     (Cabol_common.Ast.identifier * (Cps_ast.var * binding_kind)) list;
   paragraph_bodies :
@@ -202,6 +206,10 @@ type context = {
   read_qual_chains : (string * string list) list;
       (** Qualifier lists of the qualifier-dropping read productions
           ([program.read_qual_chains], filled by the parser). See the
+          [.ml] comment. *)
+  occ_identities : (string * int * Cabol_common.Ast.loc) list;
+      (** Parser-assigned occurrence identity
+          ([program.occ_identities], filled by the parser). See the
           [.ml] comment. *)
   iteration_binders : string list;
       (** Genuine flow-local iteration binders (SEARCH VARYING index,

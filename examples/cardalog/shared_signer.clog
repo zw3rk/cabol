@@ -1,15 +1,28 @@
-% shared_signer.clog — cross-language shared example (typed bounded-auth).
+% shared_signer.clog — cross-language shared example (locked module).
 %
-% Policy: the transaction must be signed by beneficiary ben (shared family
-% PaymentKeyHash). Expressed in the native bounded-auth surface with an exact
-% 56-hex literal — no raw atom ben in allow_member.
+% Policy: the transaction must be signed by the enrolled member key
+% (shared family key 070aaad3...; no teaching atoms). The retired typed
+% source also carried an empty deny list (`not blocked_member(Key)` with
+% no blocked facts, always true); the sibling pascard/adabasic/karda
+% ports are allow-only, so the locked port is allow-only.
+:- module(shared_signer, [authorized_now/1]).
+:- use_module(cardano_plutus_v3).
 
-pred tx_signatory(payment_key_hash::out) is nondet.
-pred allow_member(payment_key_hash::in) is semidet.
-pred blocked_member(payment_key_hash::in) is semidet.
-pred authorized_now(payment_key_hash::out) is semidet.
+:- plutus(v3).
+:- export_validator(authorized_now/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(allow_member/1).
+:- argument(allow_member/1, 1, payment_key_hash, out).
+:- determinism(allow_member/1, semidet).
 
-% ben → 070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3
-allow_member("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3").
+allow_member(pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')).
 
-authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).
+authorized_now(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        _ScriptInfo
+    )
+) :-
+    tx_signer(TxInfo, Key),
+    allow_member(Key).

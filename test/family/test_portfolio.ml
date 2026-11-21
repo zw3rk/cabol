@@ -39,6 +39,23 @@ let fam_path parts =
 let read_file path =
   In_channel.with_open_text path In_channel.input_all
 
+module LL = Cabol_cardalog.Locked_lower
+module LS = Cabol_cardalog.Locked_surface
+
+(** FAM-1 (lane 91): the locked module surface is the one forward surface.
+    Tracked [.clog] contract sources are locked modules and lower through
+    [Locked_lower]; older residual sources still compile through the
+    retained [Surface] lowering so their verdicts stay observable. *)
+let compile_cardalog src =
+  if LS.has_module_skeleton src then
+    match LL.compile ~filename:"<family-contract>" src with
+    | Ok lowered -> lowered.LL.outcome
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "locked cardalog contract refused: %s: %s"
+             error.LL.code error.LL.message)
+  else Cabol_cardalog.Surface.compile src
+
 let decode_hex_exact label hex =
   match Residual_line_dsl.decode_hex hex with
   | Some bytes -> Bytes.to_string bytes
@@ -213,7 +230,7 @@ let test_fc01_four_languages_enrolled_frozen_pkh _ =
         (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
         [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ] );
       ( "FC01 cardalog",
-        (fun s -> Cabol_cardalog.Surface.compile s),
+        (fun s -> compile_cardalog s),
         [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ] );
       ( "FC01 karda",
         (fun s -> Cabol_karda.Surface.compile_auto s),
@@ -367,7 +384,7 @@ let test_fc04_all_fe _ =
        [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]);
       ("FC04 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "adabasic"; "port.abas" ]);
-      ("FC04 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC04 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "cardalog"; "port.clog" ]);
       ("FC04 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "pascard"; "port.pascard" ]) ]
@@ -413,7 +430,7 @@ let test_fc02_karda _ =
        [ "contracts"; "FC02-hello-owner"; "karda"; "port.karda" ]);
       ("FC02 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC02-hello-owner"; "adabasic"; "port.abas" ]);
-      ("FC02 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC02 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC02-hello-owner"; "cardalog"; "port.clog" ]);
       ("FC02 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC02-hello-owner"; "pascard"; "port.pascard" ]) ]
@@ -595,7 +612,7 @@ let test_fc06_all_fe _ =
        [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ]);
       ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC06-htlc-hashlock"; "adabasic"; "port.abas" ]);
-      ("FC06 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC06 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]);
       ("FC06 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC06-htlc-hashlock"; "pascard"; "port.pascard" ]) ]
@@ -623,7 +640,7 @@ let test_fc00_residual_all_fe _ =
         contexts)
     [ ("FC00 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
        [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]);
-      ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC00 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC00-always-accept"; "cardalog"; "port.clog" ]);
       ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]);
@@ -663,7 +680,7 @@ let test_fc01_datum_deadline_all_fe _ =
        [ "contracts"; "FC01-vesting"; "karda"; "port.karda" ]);
       ("FC01 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC01-vesting"; "adabasic"; "port.abas" ]);
-      ("FC01 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+      ("FC01 cardalog", (fun s -> compile_cardalog s),
        [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ]);
       ("FC01 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC01-vesting"; "pascard"; "port.pascard" ]) ]
@@ -683,7 +700,7 @@ let test_s02_every_family_source_is_purpose_gated _ =
     match ext with
     | ".karda" -> Some (Cabol_karda.Surface.compile_auto src)
     | ".abas" -> Some (Cabol_adabasic.Surface.parse_and_compile src)
-    | ".clog" -> Some (Cabol_cardalog.Surface.compile src)
+    | ".clog" -> Some (compile_cardalog src)
     | ".pascard" -> Some (Cabol_pascard.Pascard.compile_source src)
     | _ -> None
   in
@@ -752,7 +769,7 @@ let test_fc01_cardalog _ =
     read_file
       (fam_path [ "contracts"; "FC01-vesting"; "cardalog"; "port.clog" ])
   in
-  let out = Cabol_cardalog.Surface.compile src in
+  let out = compile_cardalog src in
   let a = assert_arts ~label:"FC01 cardalog" out in
   assert_bool "FC01 clog residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
@@ -824,7 +841,6 @@ let test_fc01_claim_refund_all_fe _ =
   in
   let compile_pascard s = Cabol_pascard.Pascard.compile_source s in
   let compile_adabasic s = Cabol_adabasic.Surface.parse_and_compile s in
-  let compile_cardalog s = Cabol_cardalog.Surface.compile s in
   let compile_karda s = Cabol_karda.Surface.compile_auto s in
   check_claim ~label:"FC01 pascard claim" compile_pascard
    (fam_path [ "contracts"; "FC01-vesting"; "pascard"; "claim.pascard" ]);
@@ -872,7 +888,7 @@ let test_fc03_adabasic _ =
 
 let test_fc03_cardalog _ =
   check_fc03 ~label:"FC03 cardalog"
-   (fun s -> Cabol_cardalog.Surface.compile s)
+   (fun s -> compile_cardalog s)
    (fam_path [ "contracts"; "FC03-multisig-threshold"; "cardalog"; "port.clog" ])
 
 let test_fc03_karda _ =
@@ -912,7 +928,7 @@ let test_fc07_all_fe _ =
     (fun s -> Cabol_adabasic.Surface.parse_and_compile s)
     (fam_path [ "contracts"; "FC07-gift-simple"; "adabasic"; "port.abas" ]);
   check ~label:"FC07 cardalog"
-    (fun s -> Cabol_cardalog.Surface.compile s)
+    (fun s -> compile_cardalog s)
     (fam_path [ "contracts"; "FC07-gift-simple"; "cardalog"; "port.clog" ]);
   check ~label:"FC07 karda"
     (fun s -> Cabol_karda.Surface.compile_auto s)
@@ -1012,6 +1028,84 @@ let test_fc05_cancel_pascard _ =
   assert_bool "cancel +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "cancel −" (Eval_reference.is_failure (eval_arts a sc_bad))
 
+(** {1 FC05 vault claim/cancel cardalog} *)
+
+(** The shipped FC05 claim must agree with the pascard reference on every
+    vector (lane 91 verdict preservation). User decision 2026-11-14 "every
+    output counts" makes the correct verdict for the identical-row split
+    (25+25) accept (50 >= 40); the shipped claim is the older-route
+    program, so that row accepts here. The locked rewrite's collapse of
+    identical rows (lane 94, branch family/cardalog-count-20261114, not on
+    main) stays an expected failure in the family suite
+    (test_fc05_claim_equal_payouts_expected_failure). *)
+let fc05_claim_vectors =
+  [
+    ("ok", [ frozen_ben ], 2000, [ (frozen_ben, 50) ], true);
+    ("underpaid", [ frozen_ben ], 2000, [ (frozen_ben, 5) ], false);
+    ("wrong-signer", [ frozen_cust ], 2000, [ (frozen_ben, 50) ], false);
+    ("early", [ frozen_ben ], 0, [ (frozen_ben, 50) ], false);
+    ("unpaid", [ frozen_ben ], 2000, [], false);
+    ( "split-distinct",
+      [ frozen_ben ],
+      2000,
+      [ (frozen_ben, 20); (frozen_ben, 30) ],
+      true );
+    ("other-paid", [ frozen_ben ], 2000, [ (frozen_other, 50) ], false);
+  ]
+
+let check_fc05_cardalog ~label path =
+  let a = assert_arts ~label (compile_cardalog (read_file path)) in
+  List.iter
+    (fun (case, signatories, lower, outputs, expect) ->
+      let ctx = sc ~signatories ~validity_lower:lower ~output_addrs:outputs in
+      let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+      assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
+        (got = expect))
+    fc05_claim_vectors;
+  (* N1: the expected-failure identical-row split runs after the loop so
+     every decided row above executes; the skip marks this test, not the
+     rows after it. *)
+  let ctx =
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 25); (frozen_ben, 25) ]
+  in
+  let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+  if got = true then ()
+  else
+    skip_if true
+      "expected failure until lane 94: identical rows collapse \
+       (user decision 2026-11-14 every-output-counts)"
+
+let test_fc05_vault_claim_cardalog _ =
+  (* Controller decision (C) on R3-B1 (lane 91 r11): the shipped claim is
+     main's text and route with ONLY the key literal enrolled, so it
+     compiles again and the verdict vectors run on it — including the
+     25+25 equal split, which accepts on the older every-output-counting
+     route. *)
+  check_fc05_cardalog ~label:"FC05 cardalog claim (shipped)"
+    (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "claim.clog" ])
+
+let test_fc05_vault_cancel_cardalog _ =
+  let a =
+    assert_arts ~label:"FC05 cardalog cancel"
+      (compile_cardalog
+         (read_file
+            (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "cancel.clog" ])))
+  in
+  List.iter
+    (fun (case, signatories, expect) ->
+      let ctx =
+        sc ~signatories ~validity_lower:2000 ~output_addrs:[ (frozen_other, 1) ]
+      in
+      let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+      assert_bool (Printf.sprintf "FC05 cardalog cancel %s: got %b want %b" case got expect)
+        (got = expect))
+    [
+      ("ok", [ frozen_cust ], true);
+      ("wrong-signer", [ frozen_ben ], false);
+      ("nobody", [], false);
+    ]
+
 (** {1 Cross-language shared native examples}
 
     [examples/<lang>/shared_*.<ext>] is the shared native corpus: the same
@@ -1027,7 +1121,7 @@ let test_fc05_cancel_pascard _ =
 let shared_languages =
   [ ("pascard", ".pascard", fun s -> Cabol_pascard.Pascard.compile_source s);
     ("adabasic", ".abas", fun s -> Cabol_adabasic.Surface.parse_and_compile s);
-    ("cardalog", ".clog", fun s -> Cabol_cardalog.Surface.compile s);
+    ("cardalog", ".clog", fun s -> compile_cardalog s);
     ("karda", ".karda", fun s -> Cabol_karda.Surface.compile_auto s) ]
 
 let shared_stems = [ "shared_signer"; "shared_valid_from" ]
@@ -1590,12 +1684,17 @@ let test_cells_accepted_by_the_language_grammar _ =
     | "cardalog" ->
         (* Grammar census only — not semantic qualification.
            Surface.parse accepts the line-oriented teaching surface;
-           typed Syntax.parse accepts Horn. Do not use validate_program
+           typed Syntax.parse accepts Horn. FAM-1 (lane 91): the forward
+           route is locked modules, recognised here by the locked reader
+           (parse-shape + register check, short of lowering) — the locked
+           grammar recogniser, matching this census's AdaBasic arm which
+           already accepts route-level checks. Do not use validate_program
            (threshold-teaching semantic validator). Do not treat
            Residual_sc_surface.try_compile as grammar acceptance: that is
            the public scanner/compile route, not a grammar recogniser. *)
         Result.is_ok (Cabol_cardalog.Surface.parse src)
         || Result.is_ok (Cabol_cardalog.Syntax.parse src)
+        || Result.is_ok (LS.check_program ~filename:path src)
     | _ -> false
   in
   let accepted = ref [] in
@@ -1609,8 +1708,9 @@ let test_cells_accepted_by_the_language_grammar _ =
     cells;
   assert_equal ~printer:(String.concat ", ")
     ~msg:"cells accepted by their own language grammar (the rest reach only a line scanner)"
-    (* Grammar census pin (32/32): CardaLog owns both FC01-vesting and
-       FC07-gift-simple through Surface.parse or typed Syntax.parse, and
+    (* Grammar census pin (32/32): CardaLog owns its cells through
+       Surface.parse, typed Syntax.parse, or (FAM-1 rewritten cells) the
+       locked reader, and
        the other three languages own their registered ports (PasCard
        Menhir / Canonical_v2; AdaBasic route; Karda Syntax.parse OR
        Narrowing.split with Constr_case or a declared-record datum
@@ -1671,6 +1771,8 @@ let suite =
          >:: test_fc07_karda_compile_auto_enforces_one_field_gift_datum;
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
+         "FC05 vault claim cardalog" >:: test_fc05_vault_claim_cardalog;
+         "FC05 vault cancel cardalog" >:: test_fc05_vault_cancel_cardalog;
          "shared examples exist in every language"
          >:: test_shared_examples_exist_in_every_language;
          "shared examples agree on vectors"

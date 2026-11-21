@@ -296,7 +296,12 @@ let test_adjacent_if_for _ =
        REJECT \"no\"\n\
        END IF\n"
   in
-  assert_library_accept ~msg:"IF/FOR EACH" source
+  (* Lane 99 r8 (class (iii)): the IF/FOR EACH body over parameters has
+     no lowering, so public check refuses it with compile's E2401 triple
+     at the first statement (7:1). *)
+  assert_check_reject ~msg:"IF/FOR EACH"
+    { code = "ABAS-E2401"; line = 7; column = 1; filename = "ox-f07-ok.abas" }
+    source
 
 let test_adjacent_explicit_type _ =
   let source =
@@ -305,11 +310,17 @@ let test_adjacent_explicit_type _ =
   in
   assert_library_accept ~msg:"explicit Integer DIM" source
 
+(* Lane 99 r8 (class (iii)): a bare Boolean-parameter REQUIRE has no
+   lowering, so public check refuses it with compile's E2401 triple at
+   the first statement — the display-free spelling stays out of the
+   non-goal triggers either way. *)
 let test_adjacent_display_free_policy _ =
   let source =
     wrap_validator "PARAMETER Ready AS Boolean\nREQUIRE Ready = TRUE\nACCEPT\n"
   in
-  assert_library_accept ~msg:"display-free REQUIRE/ACCEPT" source
+  assert_check_reject ~msg:"display-free REQUIRE/ACCEPT"
+    { code = "ABAS-E2401"; line = 5; column = 1; filename = "ox-f07-ok.abas" }
+    source
 
 (** Identifier prefixes must not trip whole-word non-goal heads. *)
 let test_identifier_prefix_non_triggers _ =

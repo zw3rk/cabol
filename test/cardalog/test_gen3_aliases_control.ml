@@ -28,6 +28,11 @@ let decode_hex hex =
 
 let a1 = decode_hex a1_hex
 
+(** Printable 28-byte padded payee keys (FAM-2): the sources below spell
+    these as validated 56-hex; the contexts carry the same decoded bytes. *)
+let ben_key = "ben" ^ String.make 25 '_'
+let other_key = "other" ^ String.make 23 '_'
+
 let hex_of_ascii label =
   let buf = Buffer.create (String.length label * 2) in
   String.iter
@@ -87,12 +92,12 @@ let with_temp_pair ~prefix source k =
 let go_paid_source =
   "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred go(integer::out) is semidet.\n\
-   go(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= 40.\n"
+   go(Paid) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid >= 40.\n"
 
 let named_paid_source =
   "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred shared_paid_to(integer::out) is semidet.\n\
-   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+   shared_paid_to(Paid) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid >= \
    40.\n"
 
 let payee_go_claim_source =
@@ -191,13 +196,13 @@ let test_go_paid_sum_compiles_and_evals_threshold _ =
   let arts = assert_arts ~label:"go-paid" go_paid_source in
   assert_bool "40 lovelace to ben accepts"
     (Eval_reference.is_unit_success
-       (eval_ok arts (paid_ctx ~outputs:[ ("ben", 40) ])));
+       (eval_ok arts (paid_ctx ~outputs:[ (ben_key, 40) ])));
   assert_bool "39 lovelace to ben is below the paid threshold"
     (Eval_reference.is_failure
-       (eval_ok arts (paid_ctx ~outputs:[ ("ben", 39) ])));
+       (eval_ok arts (paid_ctx ~outputs:[ (ben_key, 39) ])));
   assert_bool "40 lovelace to another payee does not satisfy ben"
     (Eval_reference.is_failure
-       (eval_ok arts (paid_ctx ~outputs:[ ("other", 40) ])))
+       (eval_ok arts (paid_ctx ~outputs:[ (other_key, 40) ])))
 
 let test_payee_go_signer_paid_validity_compiles_and_evals _ =
   let arts = assert_arts ~label:"payee-go-claim" payee_go_claim_source in
@@ -223,10 +228,10 @@ let test_named_paid_and_fc05_claim_still_compile _ =
   let paid_arts = assert_arts ~label:"named-paid" named_paid_source in
   assert_bool "named shared_paid_to still accepts 40 to ben"
     (Eval_reference.is_unit_success
-       (eval_ok paid_arts (paid_ctx ~outputs:[ ("ben", 40) ])));
+       (eval_ok paid_arts (paid_ctx ~outputs:[ (ben_key, 40) ])));
   assert_bool "named shared_paid_to still rejects 39 to ben"
     (Eval_reference.is_failure
-       (eval_ok paid_arts (paid_ctx ~outputs:[ ("ben", 39) ])));
+       (eval_ok paid_arts (paid_ctx ~outputs:[ (ben_key, 39) ])));
   let claim_arts = assert_arts ~label:"named-fc05-claim" named_fc05_claim_source in
   assert_decoded_bytestring ~label:"named-fc05-claim" claim_arts;
   assert_bool "named fc05_claim still accepts"

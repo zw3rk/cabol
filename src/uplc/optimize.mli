@@ -231,3 +231,37 @@ val optimize_at_level :
 val optimize_o3_without_factor : Uplc_ast.term -> Uplc_ast.term
 (** O3 with the factoring pass disabled (paired factoring control for
     the factoring regressions: every other O3 pass still runs). *)
+
+val max_encodable_program_depth : int
+(** AST nesting limit of the pinned evaluator (program wrapper plus
+    every term node including leaves): deeper terms do not load.
+    Calibrated against pluc (1022 nested lambdas parse, 1023 do not;
+    each flat [...] application bracket counts one level however wide,
+    lane 91 r14). *)
+
+val term_nesting_depth : Uplc_ast.term -> int
+(** Nesting depth of a term: [TLocated] is transparent (omitted from
+    serialization), every other node adds 1 — except a variable,
+    builtin or error, which count 0, a constant, which contributes
+    its type-tree node count (atoms: 1, the node itself; list/pair
+    constants count type nesting as the pinned evaluator does, lane 91
+    r10 ruling 1; lane 91 r12 N2 made the var/builtin/error leaves
+    exact), and a left-nested [Apply] spine, which counts 1 for the
+    whole spine (lane 91 r14: pluc counts each flat [...] application
+    bracket once however wide, and the printer spells a spine as one
+    bracket). *)
+
+val program_nesting_depth : Uplc_ast.term -> int
+(** Nesting depth of a program with the given body: 1 (the program
+    wrapper) plus [term_nesting_depth]. Encodable iff at most
+    [max_encodable_program_depth]. *)
+
+val ensure_encodable_depth : Uplc_ast.term -> Uplc_ast.term option
+(** Depth guard (lane 91 r9b, R2-B2; ruling 1, lane 91 r10): a term at
+    or under [max_encodable_program_depth] returns physically unchanged
+    ([Some] the identical value); a deeper term climbs a
+    semantics-preserving ladder (beta plus dead bindings, then constant
+    folding, then the full O3 UPLC shaping) until it fits. When the
+    ladder ends still over the limit, the result is [None]: the backend
+    refuses with a located compile diagnostic instead of emitting an
+    artifact the evaluator cannot load. *)

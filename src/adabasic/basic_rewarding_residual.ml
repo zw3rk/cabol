@@ -1128,29 +1128,19 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
-(** Lane 99 r2 item 3 (q2 b4-4): the boundary admission for
-    check==compile. [Ok ()] when this route would lower the validator;
-    [Error error] with the exact refusal triple otherwise — but only
-    for REQUIRE+ACCEPT and WITH-payload bodies this route would see
-    (REWARDING CONTEXT, no parameters); anything else is [Ok ()] (not
-    ours to judge: empty ACCEPT belongs to the core/context purpose
-    gate, payload-free all-REWARD bodies and non-REQUIRE shapes like IF
-    belong to the general route). A payload-free REQUIRE+ACCEPT body the
-    route refuses but the CLI general_fallback lowers stays admitted, so
-    the admission refuses exactly what the full chain refuses. Later
-    lowering failures (unknown record and below) keep today's check
-    behavior. *)
-let is_require_accept_body (body : Core.statement list) =
-  match List.rev body with
-  | { Core.node = Core.Accept; _ } :: rest ->
-      rest <> []
-      && List.for_all
-           (fun (s : Core.statement) ->
-             match s.Core.node with
-             | Core.Require _ -> true
-             | _ -> false)
-           (List.rev rest)
-  | _ -> false
+(** Lane 99 r2 item 3 (q2 b4-4), r5 N1: the boundary admission for
+    check==compile. [Ok ()] when the full chain would compile the
+    validator; [Error error] with the exact refusal triple otherwise —
+    but only for bodies this route would see (REWARDING CONTEXT, no
+    parameters); anything else is [Ok ()] (not ours to judge). The route
+    refuses every payload-free body, so for those the chain's verdict is
+    the CLI general_fallback's: the admission admits exactly what the
+    fallback lowers and refuses the route triple otherwise — including a
+    payload-free body of only REWARD_* legs, which the general route
+    declines, and non-REQUIRE shapes like IF over those legs. The bare
+    ACCEPT stays admitted (the core GEN-7 gate owns and compiles it).
+    WITH-payload bodies are admitted when their legs match (the route
+    lowers them; later lowering failures keep today's check behavior). *)
 
 let admission_for_check (contract : Core.contract)
     (validator : Core.validator) : (unit, Syntax.error) result =
@@ -1171,24 +1161,19 @@ let admission_for_check (contract : Core.contract)
     | _ -> (
         match payload_body validator with
         | None ->
-            if not (is_require_accept_body validator.Core.body) then Ok ()
+            (* Lane 99 r5 N1: the route refuses every payload-free body,
+               so the CLI general_fallback decides — admit exactly what
+               the fallback lowers (payload-free REQUIRE+ACCEPT bodies
+               and non-REQUIRE shapes the general route owns); anything
+               else keeps the route's triple, so check refuses exactly
+               what compile refuses, with the same code and span. *)
+            if Basic_general_cps.admits_for_check contract validator
+            then Ok ()
             else
-              (match reward_legs [] validator.Core.body with
-              | Some _ -> Ok ()
-              | None ->
-                  (* Lane 99 r4 B1: the CLI rescues this route's refusal
-                     through general_fallback — admit exactly what the
-                     fallback lowers (payload-free REQUIRE+ACCEPT bodies
-                     the general route owns); anything else keeps the
-                     route's triple, so check refuses what compile
-                     refuses. *)
-                  if Basic_general_cps.admits_for_check contract validator
-                  then Ok ()
-                  else
-                    refuse
-                      "a REWARDING CONTEXT validator decodes its policy payload with \
-                       WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
-                       ACCEPT")
+              refuse
+                "a REWARDING CONTEXT validator decodes its policy payload with \
+                 WITH PAYLOAD AS <record> and states REWARD_* REQUIRE legs before \
+                 ACCEPT"
         | Some (_, inner) -> (
             match reward_legs [] inner with
             | None ->

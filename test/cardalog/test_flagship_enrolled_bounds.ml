@@ -13,6 +13,7 @@ module Fc03_plan = Cabol_cardalog.Fc03_live_plan
 module Fc03_cps = Cabol_cardalog.Fc03_live_cps
 module Fc05_plan = Cabol_cardalog.Fc05_dispatch_plan
 module Fc05_cps = Cabol_cardalog.Fc05_dispatch_cps
+module Fc05_cancel_plan = Cabol_cardalog.Fc05_cancel_plan
 module E = Cabol_backend.Eval_reference
 module F = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
@@ -103,7 +104,7 @@ let fc05_compiled () =
 
 let fc01_base =
   F.to_script_context_data ~signatories:[]
-    ~output_addrs:[ ("other", 9); ("ben", 2); ("ben", 3) ]
+    ~output_addrs:[ ("other", 9); (Fc01_plan.beneficiary_key, 2); (Fc01_plan.beneficiary_key, 3) ]
     ~validity_lower:100
     (F.Spending
        {
@@ -113,11 +114,11 @@ let fc01_base =
          deadline_posix_ms = 100;
          lovelace_have = 0;
          lovelace_need = 0;
-         datum_beneficiary = "ben";
+         datum_beneficiary = Fc01_plan.beneficiary_key;
        })
 
 let fc03_base =
-  F.to_script_context_data ~signatories:[ "alice"; "bob" ]
+  F.to_script_context_data ~signatories:[ Fc03_plan.padded_key "alice"; Fc03_plan.padded_key "bob" ]
     ~output_addrs:[] ~validity_lower:100
     (F.Spending
        {
@@ -127,12 +128,12 @@ let fc03_base =
          deadline_posix_ms = 100;
          lovelace_have = 0;
          lovelace_need = 0;
-         datum_beneficiary = "ben";
+         datum_beneficiary = Fc01_plan.beneficiary_key;
        })
 
 let fc05_claim_base =
-  F.to_script_context_data ~signatories:[ "ben" ]
-    ~output_addrs:[ ("ben", 2); ("ben", 3) ] ~validity_lower:100
+  F.to_script_context_data ~signatories:[ Fc01_plan.beneficiary_key ]
+    ~output_addrs:[ (Fc01_plan.beneficiary_key, 2); (Fc01_plan.beneficiary_key, 3) ] ~validity_lower:100
     (F.Spending
        {
          tx_id = "tx";
@@ -141,11 +142,11 @@ let fc05_claim_base =
          deadline_posix_ms = 100;
          lovelace_have = 0;
          lovelace_need = 0;
-         datum_beneficiary = "ben";
+         datum_beneficiary = Fc01_plan.beneficiary_key;
        })
 
 let fc05_cancel_base =
-  F.to_script_context_data ~signatories:[ "cust" ] ~output_addrs:[]
+  F.to_script_context_data ~signatories:[ Fc05_cancel_plan.custodian_key ] ~output_addrs:[]
     ~validity_lower:0
     (F.Spending
        {
@@ -155,7 +156,7 @@ let fc05_cancel_base =
          deadline_posix_ms = 0;
          lovelace_have = 0;
          lovelace_need = 0;
-         datum_beneficiary = "ben";
+         datum_beneficiary = Fc01_plan.beneficiary_key;
        })
 
 let filler_output =

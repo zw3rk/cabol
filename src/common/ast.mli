@@ -814,8 +814,16 @@ type program = {
   function_call_spans : (operand * loc) list;
   read_operand_spans : (operand * loc) list;
   read_qual_chains : (identifier * identifier list) list;
+  occ_identities : (identifier * int * loc) list;
 }
 (** Complete CABOL program.
+
+    [occ_identities] carries the parser-assigned occurrence identity of
+    every identifier occurrence the grammar reduced (lane 69 r10):
+    one (token object, unique per-parse id, token span) triple per
+    occurrence, in reduction order. Lookup is by physical identity
+    ([==]) of the token string object, never by spelling or span.
+    [[]] when the producer recorded none (never for parser output).
 
     [script_parameters] carries the SCRIPT-PARAMETERS SECTION
     declarations (CBL-41, residual-closure R4-P1): the ordered

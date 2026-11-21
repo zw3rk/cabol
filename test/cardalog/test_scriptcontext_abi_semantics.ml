@@ -60,21 +60,39 @@ let write path contents =
 
 let compile_path path =
   let source = read_file path in
-  let out =
-    try M.compile ~name:path source
-    with Invalid_argument message ->
-      assert_failure (Printf.sprintf "%s: compile refused: %s" path message)
-  in
-  match out.Compile.artifacts with
-  | None ->
-      assert_failure
-        (Printf.sprintf "%s: no artifact: %s" path
-           (String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics)))
-  | Some arts ->
-      assert_bool "residual"
-        (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
-      arts
+  if Cabol_cardalog.Locked_surface.has_module_skeleton source then
+    match Cabol_cardalog.Locked_lower.compile ~filename:path source with
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "%s: locked refuse %s: %s" path
+             error.Cabol_cardalog.Locked_lower.code
+             error.Cabol_cardalog.Locked_lower.message)
+    | Ok lowered -> (
+        match
+          lowered.Cabol_cardalog.Locked_lower.outcome.Compile.artifacts
+        with
+        | None -> assert_failure (Printf.sprintf "%s: no artifact" path)
+        | Some arts ->
+            assert_bool "residual"
+              (arts.Backend_artifacts.residual_mode
+              = Some Backend_artifacts.Residual);
+            arts)
+  else
+    let out =
+      try M.compile ~name:path source
+      with Invalid_argument message ->
+        assert_failure (Printf.sprintf "%s: compile refused: %s" path message)
+    in
+    match out.Compile.artifacts with
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: no artifact: %s" path
+             (String.concat "; "
+                (List.map Diagnostic.to_string out.diagnostics)))
+    | Some arts ->
+        assert_bool "residual"
+          (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
+        arts
 
 let with_temp_source label source k =
   let path = Filename.temp_file ("cardalog-" ^ label ^ "-") ".clog" in
@@ -164,11 +182,12 @@ let test_fc00_malformed_consumed_field_rejects _ =
   observe ~want:Accept arts accept.id accept.input;
   observe ~want:Reject arts malformed.id malformed.input
 
+(** FAM-2/LD-D4: the raw-atom claim is refused at check with the located
+    CLOG-E2013 key error — the atom never reaches lowering, so it cannot
+    become a hidden hash. *)
 let test_raw_atom_claim_is_not_a_hidden_hash _ =
-  let arts = compile_path fc01_claim_raw_atom in
-  let frozen = Family_frozen_data.load frozen_path in
-  let accept = case_by_id frozen.semantic_cases "fc01-claim-accept" in
-  observe ~want:Reject arts accept.id accept.input
+  compile_located_refusal ~label:"raw atom claim" ~code:"CLOG-E2013"
+    (read_file fc01_claim_raw_atom)
 
 let test_bound_fc01_claim_accepts _ =
   let arts = compile_path fc01_claim_bound in

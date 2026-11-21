@@ -390,13 +390,19 @@ let test_cardalog _ =
   let artifacts03 = C03.artifacts compiled03 in
   assert_cardalog_identity "CardaLog FC03" P03.canonical_source
     P03.canonical_filename metadata03 artifacts03 (C03.metrics compiled03);
+  (* FAM-2 (lane 91): the live plans enroll validated 28-byte keys
+     (printable short names padded with '_', spelled as 56-hex in the
+     source). Contexts carry those enrolled keys, not the retired
+     teaching atoms. *)
+  let alice = P03.padded_key "alice" in
+  let bob = P03.padded_key "bob" in
   assert_outcome "CardaLog FC03 accept" true
     (C03.evaluate compiled03
-       (cardalog_context ~redeemer_int:0 ~signatories:[ "alice"; "bob" ]
+       (cardalog_context ~redeemer_int:0 ~signatories:[ alice; bob ]
           ~outputs:[] ~validity_lower:100));
   assert_outcome "CardaLog FC03 reject" false
     (C03.evaluate compiled03
-       (cardalog_context ~redeemer_int:0 ~signatories:[ "alice" ]
+       (cardalog_context ~redeemer_int:0 ~signatories:[ alice ]
           ~outputs:[] ~validity_lower:100));
 
   let module P05 = Cabol_cardalog.Fc05_dispatch_plan in
@@ -417,21 +423,22 @@ let test_cardalog _ =
     metadata05.source_files;
   assert_bool "CardaLog FC05 artifact fingerprint" (artifacts05.build_fingerprint <> "");
   assert_bool "CardaLog FC05 source map" (artifacts05.source_map <> "");
-  (* Fc05_claim_plan still binds the teaching atom `beneficiary(ben)`.
-     The enrolled Spending datum carries frozen c32.credential:ben; the
-     live plan's signatory check is against that teaching atom until the
-     CardaLog live route is rewritten. Family ports use frozen hex. *)
+  (* FAM-2 (lane 91): the claim beneficiary and cancel custodian are
+     validated 28-byte keys; contexts carry those enrolled keys. The
+     enrolled Spending datum still carries frozen c32.credential:ben. *)
+  let ben = Cabol_cardalog.Fc05_claim_plan.beneficiary_key in
+  let cust = Cabol_cardalog.Fc05_cancel_plan.custodian_key in
   assert_outcome "CardaLog FC05 Claim accept" true
     (C05.evaluate compiled05
-       (cardalog_context ~redeemer_int:0 ~signatories:[ "ben" ]
-          ~outputs:[ ("ben", 2); ("ben", 3) ] ~validity_lower:100));
+       (cardalog_context ~redeemer_int:0 ~signatories:[ ben ]
+          ~outputs:[ (ben, 2); (ben, 3) ] ~validity_lower:100));
   assert_outcome "CardaLog FC05 Claim reject" false
     (C05.evaluate compiled05
-       (cardalog_context ~redeemer_int:0 ~signatories:[ "ben" ]
-          ~outputs:[ ("ben", 2) ] ~validity_lower:100));
+       (cardalog_context ~redeemer_int:0 ~signatories:[ ben ]
+          ~outputs:[ (ben, 2) ] ~validity_lower:100));
   assert_outcome "CardaLog FC05 Cancel accept" true
     (C05.evaluate compiled05
-       (cardalog_context ~redeemer_int:1 ~signatories:[ "cust" ]
+       (cardalog_context ~redeemer_int:1 ~signatories:[ cust ]
           ~outputs:[] ~validity_lower:0));
   assert_outcome "CardaLog FC05 Cancel reject" false
     (C05.evaluate compiled05

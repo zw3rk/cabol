@@ -742,6 +742,137 @@ let test_contract_compile_unchecked_refusal_is_located _ =
            vesting_source)
         stderr)
 
+(* Lane 99 r9 (class (ii)): the public `check` is policy-aware exactly as
+   `compile` is. A PRAGMA-suppressed program `compile` refuses fails bare
+   `check` with compile's exact triple (code, text and span); a flag turning
+   a class off is accepted by `check` exactly when `compile` accepts it, and
+   refused with compile's exact triple otherwise. *)
+let r9_if_pragma_source =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK\n\
+     VALIDATOR V SPENDING\n\
+     IF TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) THEN\n\
+     ACCEPT\n\
+     ELSE\n\
+     REJECT \"unsigned\"\n\
+     END IF\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    one
+
+let r9_signer_source =
+  Printf.sprintf
+    "CONTRACT T\n\
+     TARGET PlutusV3\n\
+     VALIDATOR V SPENDING\n\
+     REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END VALIDATOR\n\
+     END CONTRACT\n"
+    one
+
+let test_generic_check_policy_pragma_refusal _ =
+  let source = Filename.temp_file "adabasic-a4i-check-pragma-" ".abas" in
+  let out = output () in
+  Fun.protect
+    ~finally:(fun () ->
+      cleanup out;
+      (try Sys.remove source with Sys_error _ -> ()))
+    (fun () ->
+      write source r9_if_pragma_source;
+      let compile_status, compile_stdout, compile_stderr =
+        run [ "compile"; source; "-o"; out ]
+      in
+      assert_equal ~msg:("compile status: " ^ compile_stderr) 1 compile_status;
+      assert_equal ~msg:"compile stdout" "" compile_stdout;
+      let expected_compile_stderr =
+        Printf.sprintf
+          "warning: check class ledger-context is off (%s:3:1)\n\
+           %s:4:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route core refuses \
+           unchecked check classes: ledger-context (%s:3:1)\n"
+          source source source
+      in
+      assert_equal ~msg:"compile stderr" expected_compile_stderr compile_stderr;
+      let status, stdout, stderr = run [ "check"; source ] in
+      assert_equal ~msg:("check status: " ^ stderr) 1 status;
+      assert_equal ~msg:"check stdout" "" stdout;
+      assert_equal ~msg:"check stderr"
+        (Printf.sprintf "warning: check class ledger-context is off (%s:3:1)\n\
+                         fail: %s\n\
+                         %s:4:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route \
+                         core refuses unchecked check classes: \
+                         ledger-context (%s:3:1)\n"
+           source source source source)
+        stderr;
+      assert_bool "check writes no artifact"
+        (not (Sys.file_exists (source ^ ".uplc"))))
+
+let test_generic_check_policy_flag_parity _ =
+  let source = Filename.temp_file "adabasic-a4i-check-flag-" ".abas" in
+  let out = output () in
+  Fun.protect
+    ~finally:(fun () ->
+      cleanup out;
+      (try Sys.remove source with Sys_error _ -> ()))
+    (fun () ->
+      write source r9_signer_source;
+      (* ledger-context off: the structural route honours it, so `compile`
+         accepts and `check` accepts too (no new refusal). *)
+      let compile_status, _, compile_stderr =
+        run [ "compile"; source; "-o"; out; "--unchecked=ledger-context" ]
+      in
+      assert_equal ~msg:("flag compile status: " ^ compile_stderr) 0
+        compile_status;
+      let status, stdout, stderr =
+        run [ "check"; "--unchecked=ledger-context"; source ]
+      in
+      assert_equal ~msg:("flag check status: " ^ stderr) 0 status;
+      assert_equal ~msg:"flag check stdout"
+        (Printf.sprintf "ok: %s\n" source)
+        stdout;
+      assert_equal ~msg:"flag check stderr"
+        (Printf.sprintf
+           "warning: check class ledger-context is off (command line)\n")
+        stderr;
+      (* fault-guards off: no route honours it, so `compile` refuses and
+         `check` refuses with compile's exact triple. *)
+      let compile_status, compile_stdout, compile_stderr =
+        run [ "compile"; source; "-o"; out; "--unchecked=fault-guards" ]
+      in
+      assert_equal ~msg:("guards compile status: " ^ compile_stderr) 1
+        compile_status;
+      assert_equal ~msg:"guards compile stdout" "" compile_stdout;
+      let expected_diag =
+        Printf.sprintf
+          "%s:3:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route structural \
+           refuses unchecked check classes: fault-guards (command line)\n"
+          source
+      in
+      assert_equal ~msg:"guards compile stderr"
+        (Printf.sprintf
+           "warning: check class fault-guards is off (command line)\n%s"
+           expected_diag)
+        compile_stderr;
+      let status, stdout, stderr =
+        run [ "check"; source; "--unchecked=fault-guards" ]
+      in
+      assert_equal ~msg:("guards check status: " ^ stderr) 1 status;
+      assert_equal ~msg:"guards check stdout" "" stdout;
+      assert_equal ~msg:"guards check stderr"
+        (Printf.sprintf
+           "warning: check class fault-guards is off (command line)\nfail: %s\n\
+            %s"
+           source expected_diag)
+        stderr;
+      (* An unknown class is the shared-parser error on the check route. *)
+      let status, stdout, stderr = run [ "check"; "--unchecked=bogus"; source ] in
+      assert_equal ~msg:("bogus check status: " ^ stderr) 1 status;
+      assert_equal ~msg:"bogus check stdout" "" stdout;
+      assert_bool "bogus check names the tool and class"
+        (contains stderr "adabasic check: unknown check class \"bogus\""))
+
 let test_parallel_check_and_eval _ =
   let check = check_args recovery_source "Cancel" ["--custodian-hex"; ff] in
   let eval =
@@ -785,6 +916,9 @@ let suite =
     "parser-and-surface-diagnostics" >:: test_parser_and_surface_diagnostics;
     "program-and-generic-routes" >:: test_program_and_generic_routes;
     "parallel-check-and-eval" >:: test_parallel_check_and_eval;
+    "generic-check-policy-pragma-refusal"
+    >:: test_generic_check_policy_pragma_refusal;
+    "generic-check-policy-flag-parity" >:: test_generic_check_policy_flag_parity;
     "contract-compile-unchecked-refusal-is-located"
     >:: test_contract_compile_unchecked_refusal_is_located;
   ]

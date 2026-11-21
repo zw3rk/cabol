@@ -87,12 +87,15 @@
 :- predicate(admin/1).
 :- argument(admin/1, 1, payment_key_hash, in).
 :- determinism(admin/1, semidet).
-:- predicate(buyer/1).
+:- param(buyer/1).
 :- argument(buyer/1, 1, payment_key_hash, in).
-:- determinism(buyer/1, semidet).
-:- predicate(seller/1).
+:- param(seller/1).
 :- argument(seller/1, 1, payment_key_hash, in).
-:- determinism(seller/1, semidet).
+
+% r9 (lane 91, :- param): BUYER and SELLER are derived from the off-chain
+% mint form; their values arrive from the deployment sidecar (SUB-PARAM-1)
+% — no literals are fabricated in source (CLG-19.3). The gated legs enforce
+% the applied keys.
 
 % ADMIN is fixed in the source (line 144); pkh/1 validates the 56-hex
 % literal and stores the decoded 28-byte value (LD-D4). buyer/1 and

@@ -350,15 +350,35 @@ let test_false_threshold_yields_no_solution _ =
        (fun (check : E.comparison_check) -> not check.passed)
        (result : E.t).comparison_checks)
 
+(* FAM-2 (lane 91): typed key positions take 56-hex string literals,
+   never free atoms. Short fixture names are zero-padded to 28 bytes. *)
+let pad28 name =
+  let length = String.length name in
+  if length = 0 || length >= 28 then failwith "fixture key must be 1-27 bytes";
+  name ^ String.make (28 - length) '\000'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let key_lit name = "\"" ^ hex_of_bytes (pad28 name) ^ "\""
+
 let canonical_multisig_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred required_signer(payment_key_hash::in) is semidet.\n\
    pred present(payment_key_hash::out) is nondet.\n\
    pred threshold_met(integer::out) is semidet.\n\
-   required_signer(alice).\n\
-   required_signer(alice).\n\
-   required_signer(bob).\n\
-   required_signer(carol).\n\
+   required_signer("
+  ^ key_lit "alice" ^ ").\n\
+   required_signer("
+  ^ key_lit "alice" ^ ").\n\
+   required_signer("
+  ^ key_lit "bob" ^ ").\n\
+   required_signer("
+  ^ key_lit "carol" ^ ").\n\
    present(Pkh) :- required_signer(Pkh), tx_signatory(Pkh).\n\
    threshold_met(Count) :- count(present(_), Count), Count >= 2.\n"
 
@@ -370,7 +390,10 @@ let execute_multisig signatories =
           { P.predicate = "required_signer"; maximum = Z.of_int 16 };
           { P.predicate = "present"; maximum = Z.of_int 16 };
           { P.predicate = "threshold_met"; maximum = Z.one } ]
-      ~signatories:(List.map T.Pub_key_hash.of_string signatories)
+      ~signatories:
+        (List.map
+           (fun name -> T.Pub_key_hash.of_string (pad28 name))
+           signatories)
       canonical_multisig_source
   with
   | Error error -> assert_failure (R.format_error error)

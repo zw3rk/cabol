@@ -48,6 +48,16 @@
 :- argument(recover_outputs/1, 1, tx_info, in).
 :- determinism(recover_outputs/1, semidet).
 
+% r7 (lane 91, B4/CLOG-E3013): a called relation needs a clause (or a
+% unary :- param deployment fact, which binary claim_increment/2 cannot
+% use). These helpers are not ported from deposit.ak (no installed
+% schema), so their clauses are explicitly empty: the port still has
+% no solution, exactly as the header documents, and the emptiness is
+% now loud instead of a silent false leg.
+claim_increment(_, _) :- 1 = 0.
+
+recover_outputs(_) :- 1 = 0.
+
 source_upper_bound(interval(_, bound(finite(Bound), _)), Bound).
 
 source_lower_bound(interval(bound(finite(Bound), _), _), Bound).

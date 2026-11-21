@@ -2555,12 +2555,14 @@ let rec check_with_filename ?(filename : string option) ?(skip_single_validator_
   check_with_filename_detailed ?filename ~skip_single_validator_rule program
   |> Result.map_error (fun detailed -> detailed.error)
 
-and check_with_filename_detailed ?(filename : string option) ?(skip_single_validator_rule = false) program =
+and check_with_filename_detailed ?(filename : string option) ?(skip_single_validator_rule = false)
+    ?(skip_route_admission = false) program =
   match Basic_datum_module.expand ?filename program with
   | Error error -> Error (detailed_of_error error)
-  | Ok program -> check_expanded ~skip_single_validator_rule program
+  | Ok program ->
+      check_expanded ~skip_single_validator_rule ~skip_route_admission program
 
-and check_expanded ?(skip_single_validator_rule = false) program =
+and check_expanded ?(skip_single_validator_rule = false) ?(skip_route_admission = false) program =
   match Basic_type_check.resolve_declarations program.type_declarations with
   | Error error -> Error (detailed_of_error error)
   | Ok resolver ->
@@ -2664,10 +2666,26 @@ and check_expanded ?(skip_single_validator_rule = false) program =
                           Error { error; multi_notes }
                       | None -> refuse_unlowered rest)
                 in
-                refuse_unlowered contract.Basic_core.validators)))))
+                if skip_route_admission then Ok contract
+                else refuse_unlowered contract.Basic_core.validators)))))
 let check ?(skip_single_validator_rule = false) program = check_with_filename ~skip_single_validator_rule program
 let check_program = check
 let check_source ~filename ?(skip_single_validator_rule = false) source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
   | Ok program -> check_with_filename ~skip_single_validator_rule ~filename program
+
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. Runs the same
+   parse, type, flow and FUNCTION checks as [check_source], but not the
+   LD-A2 route-admission post-pass ([refuse_unlowered]), so tests of LET /
+   IF / IN / enum / arithmetic evaluation semantics keep driving the
+   evaluator on the typed program without claiming public-check acceptance
+   of an uncompilable shape. Never used by `adabasic check` or `compile`. *)
+let typecheck_for_eval ?(filename : string option) program =
+  check_with_filename_detailed ?filename ~skip_route_admission:true program
+  |> Result.map_error (fun detailed -> detailed.error)
+
+let check_source_for_eval ~filename source =
+  match Syntax_parser.parse ~filename source with
+  | Error error -> Error error
+  | Ok program -> typecheck_for_eval ~filename program

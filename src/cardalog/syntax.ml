@@ -145,6 +145,7 @@ type token_kind =
   | Question
   | Greater_equal_token
   | Less_equal_token
+  | Equals_token
   | Eof
 type token = {
   kind : token_kind;
@@ -401,6 +402,16 @@ let lex ?(filename = "<string>") source =
       | '<' ->
           lex_fail (point_span filename line column)
             "invalid character `<`: expected the `<=` comparison operator"
+      | '=' ->
+          (* G6 (lane 91): the equality goal `Left = Right` on the
+             locked surface. Previously a lexical refusal; the
+             pre-lock readers still reject it, now with a located
+             parse error instead of a lexer error. *)
+          let tok =
+            token ~filename ~start_line:line ~start_column:column ~end_line:line
+              ~end_column:(column + 1) Equals_token
+          in
+          scan (i + 1) line (column + 1) (tok :: acc)
       | '-' when i + 1 < length && is_digit source.[i + 1] ->
           let rec digits j =
             if j < length && is_digit source.[j] then digits (j + 1) else j
@@ -491,6 +502,7 @@ let token_name = function
   | Question -> "question mark `?`"
   | Greater_equal_token -> "`>=`"
   | Less_equal_token -> "`<=`"
+  | Equals_token -> "`=`"
   | Eof -> "end of input"
 let expect parser predicate description =
   let tok = current parser in

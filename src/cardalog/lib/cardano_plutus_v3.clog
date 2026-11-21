@@ -329,6 +329,31 @@ tx_validity_strict_after(Fence) :-
 :- determinism(redeemer_constr_tag/2, semidet).
 :- primitive(redeemer_constr_tag/2, data_constr_tag).
 
+% Field existence on the redeemer, redeemer-typed end to end (lane 91):
+% the tag-only redeemer_constr_tag cannot see payloads, so locked
+% dispatches enforce exact nullary tags through this. The value column
+% is datum-typed (RData: no tag check), so a payload of any shape
+% counts as present and the dispatch rejects it fail-closed.
+:- predicate(redeemer_field_value/3).
+:- argument(redeemer_field_value/3, 1, redeemer, in).
+:- argument(redeemer_field_value/3, 2, integer, in).
+:- argument(redeemer_field_value/3, 3, datum, out).
+:- determinism(redeemer_field_value/3, semidet).
+:- primitive(redeemer_field_value/3, data_constr_field).
+
+% G9b (lane 91): the redeemer payload as bytes, the FC06 claim-leg
+% preimage read on the locked route. Same builtin path as
+% datum_field_bytes/3 (data_constr_field decoded to the declared
+% string type; the wrong kind is the goal's ordinary failure, as on
+% the older route's Datum_bytes redeemer-field read): a tag-1 refund
+% redeemer or a field-less Constr 0 fails the leg fail-closed.
+:- predicate(redeemer_field_bytes/3).
+:- argument(redeemer_field_bytes/3, 1, redeemer, in).
+:- argument(redeemer_field_bytes/3, 2, integer, in).
+:- argument(redeemer_field_bytes/3, 3, string, out).
+:- determinism(redeemer_field_bytes/3, semidet).
+:- primitive(redeemer_field_bytes/3, data_constr_field).
+
 :- predicate(context_redeemer/2).
 :- argument(context_redeemer/2, 1, script_context, in).
 :- argument(context_redeemer/2, 2, redeemer, out).
@@ -608,6 +633,45 @@ spending_outref(spending_script(Ref, _), Ref).
 
 input_at_ref(tx_in_info(Ref, Out), Ref, Out).
 
+% G4 (lane 91): input outref equality with exactly-once, the FC04
+% authority check on the locked route. The primitive walks the inputs
+% list and counts the inputs spent at the authority outref, succeeding
+% iff exactly one matches — the same property the older route's
+% `minting_authority_input_spent` core enforces (a second occurrence
+% rejects). The `authority_spent/2` clause mirrors the older
+% `authority_spent("hex", idx)` spelling over the transaction context.
+:- predicate(input_authority_spent/3).
+:- argument(input_authority_spent/3, 1, list(tx_in_info), in).
+:- argument(input_authority_spent/3, 2, tx_out_id, in).
+:- argument(input_authority_spent/3, 3, integer, in).
+:- determinism(input_authority_spent/3, semidet).
+:- primitive(input_authority_spent/3, input_authority_spent).
+
+:- predicate(authority_spent/2).
+:- argument(authority_spent/2, 1, tx_out_id, in).
+:- argument(authority_spent/2, 2, integer, in).
+:- determinism(authority_spent/2, semidet).
+authority_spent(TxId, Idx) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    input_authority_spent(Ins, TxId, Idx).
+
+% G8 (lane 91): the one-shot mint's mint leg on the locked route. The
+% primitive walks the mint Value and checks the policy's own entry
+% holds exactly one token name with quantity one — the same property
+% the older route's `minting_exactly_one_token` core enforces (other
+% policies skipped; absent own entry fails; second own entry, second
+% token name, or non-one quantity rejects). There is no nullary clause:
+% import resolution is by name, so a `mints_exactly_one/0` clause would
+% be shadowed by the primitive (E3017); callers pass the policy (from
+% the minting head or `mint_policy_id/1`) and the mint (from
+% `tx_info_mint/2`) explicitly.
+:- predicate(mints_exactly_one/2).
+:- argument(mints_exactly_one/2, 1, currency_symbol, in).
+:- argument(mints_exactly_one/2, 2, map(currency_symbol, map(token_name, integer)), in).
+:- determinism(mints_exactly_one/2, semidet).
+:- primitive(mints_exactly_one/2, mints_exactly_one).
+
 own_script_hash(Hash) :-
     context(Ctx),
     context_script_info(Ctx, Info),
@@ -679,6 +743,28 @@ output_inline_datum(tx_out(_, _, output_datum(D), _), D).
 :- argument(datum_field_bytes/3, 3, string, out).
 :- determinism(datum_field_bytes/3, semidet).
 :- primitive(datum_field_bytes/3, data_constr_field).
+
+% G5 (lane 91): SHA-256 equality over byte strings, the FC06 hashlock
+% on the locked route. Both sides are bound strings (bytes); the
+% preimage hashes and the digest compares equal. A mismatch fails the
+% goal fail-closed. Mirrors the older route's (`String,`In) x2 semidet
+% `sha256_eq`, lowered through the same builtin core.
+:- predicate(sha256_eq/2).
+:- argument(sha256_eq/2, 1, string, in).
+:- argument(sha256_eq/2, 2, string, in).
+:- determinism(sha256_eq/2, semidet).
+:- primitive(sha256_eq/2, sha256).
+
+% G1 (lane 91): raw-bytes redeemer read, the FC02 hello message on the
+% locked route. The redeemer is opaque Data; a Constr redeemer faults in
+% the unwrap builtin, the same fault the older route raises. Compose
+% with context_redeemer/2, then test the bytes with a literal Out
+% unification or a later equality; see test_locked_redeemer.ml.
+:- predicate(redeemer_as_bytes/2).
+:- argument(redeemer_as_bytes/2, 1, redeemer, in).
+:- argument(redeemer_as_bytes/2, 2, string, out).
+:- determinism(redeemer_as_bytes/2, semidet).
+:- primitive(redeemer_as_bytes/2, redeemer_as_bytes).
 
 tx_output_datum(Pkh, Tag) :-
     own_tx_info(Tx),
