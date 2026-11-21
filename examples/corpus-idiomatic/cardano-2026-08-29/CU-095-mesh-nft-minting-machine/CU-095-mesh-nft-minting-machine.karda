@@ -26,16 +26,13 @@
 / constraint, so the locked fixture's four-part validator skeleton has
 / no counterpart.
 /
-/ Mapping: the source's entire body is minting-endpoint logic, and the
-/ locked surface sanctions only the spendingValidator combinator (its
-/ frozen extension list is exactly module, imports:, constrType, cast,
-/ spendingValidator, exportValidator). No minting combinator exists to
-/ state this purpose, and registering a spendingValidator would swap
-/ the purpose the source declares, so no entry is stated and nothing
-/ is exported -- the recorded CU-084 and CU-201 disposition for
-/ minting-endpoint logic. Every policy leg below is kept as its
-/ contract, not as code, and no weaker surrogate is written in its
-/ place:
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker), and the own policy id derives from the
+/ ScriptInfo (m`currencySymbol, FAM-2). The RMint legs are stated as code
+/ as far as the locked views reach; the checker stops at the first view
+/ the surface cannot spell (KARD-E2801 below), and no weaker surrogate is
+/ written in their place:
 /
 / RMint (plutus_nft.ak:21-31), the minting arm, is four chained
 / expect-decisions and one guard:
@@ -101,16 +98,20 @@
 / documentation-only -- an instance and trust-model gap, recorded, not
 / resolved.
 /
-/ Posture (KRD-17 ladder): the whole policy is inexpressible, so the
-/ artifact takes the permitted no-export disposition -- no policy
-/ lambda, no combinator application, no exportValidator registration.
-/ A reject-all policy lambda under spendingValidator was rejected: it
-/ would register an entry the source does not have and swap the
-/ minting purpose. Net acceptance relation against the source: neither
-/ weaker nor stronger -- the artifact states no on-chain validator, so
-/ it has no acceptance domain to compare; the source's single purpose,
-/ minting, is unrepresentable on this surface, and that absence is the
-/ recorded gap, not a policy weakening or strengthening.
+/ Posture (lane 90 r18): the RMint arm is stated as code up to the
+/ derived-name slot (the located KARD-E2801): the oracle-input scan
+/ shape (per-input carried-policy view, KARD-E2827 behind it), the
+/ name derivation (concat is spellable; the count-to-decimal encode
+/ direction bytes[`fromint] refuses KARD-E2801) and the whole-mint
+/ singleton census ride in code behind the refusal. Not stated in
+/ code: the oracle inline-datum read and OracleDatum decode (no
+/ OracleDatum module is imported -- that would be its own located
+/ refusal -- and datum views are unsanctioned), and the RBurn
+/ only-burn check (needs the same name enumeration plus per-row
+/ negativity); both are contract prose above. The checker refuses the
+/ module, so it admits nothing; the source rule is contract prose.
+/ The recorded gap stays a gap, not a policy weakening or
+/ strengthening.
 /
 / The seven mocktail test blocks (plutus_nft.ak:43-160) are off-chain
 / scaffolding, not on-chain policy; they are not translated. The
@@ -120,3 +121,19 @@
 / the pinned sidan-lab/vodka 0.1.1-beta dependency (aiken.lock); the
 / helper semantics above are pinned from the validator's call sites
 / and the seven tests, never from invented source.
+imports:`PlutusV3;
+meshMachine:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  is_mint: constrTag[ctx`redeemer] = 0;
+  is_burn: constrTag[ctx`redeemer] = 1;
+  oracle_once: (+/ int[ctx`tx[`inputs;`policy] = oracle_nft]) = 1;
+  derived: bytes[`concat(collection_name; count_suffix)];
+  mint_qty: ctx`tx[`mint;`asset(`script;derived)];
+  whole_singleton: ctx`tx[`mint;`count] = 1;
+  ok: is_mint & oracle_once & (mint_qty = 1) & whole_singleton;
+  require["mesh nft minting machine: RMint"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[meshMachine];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
