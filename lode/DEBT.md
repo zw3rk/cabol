@@ -1560,11 +1560,30 @@ commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
 - N3: the r12 N3 sentence now cites the before/after pair
   (r12/d2-HEAD-probes.json at MID de2c6d89c vs d2-HEAD.json, plus the
   reviewer's MID->HEAD isolation).
-Evidence (`T/l99-adabasic/r13/`): test_r13_d2_residue pins the 17 new
-rows plus the legacy-arm preimage row (named at -O1, fault class
-unchanged at default, 0 flips); reviewer d2-harness rerun
-BASE 9259184a2 vs HEAD, q4 sweep, twin-cap, 1332 matrix, 88-sweep
-and srcmap checks pending in the lane loop.
+Evidence (`T/l99-adabasic/r13/`, HEAD 012944b5d for code;
+tip 11f14564d adds only the FC01 ceiling re-pin):
+test_r13_d2_residue pins the 17 new rows plus the legacy-arm preimage
+row (named at -O1, fault class unchanged at default, 0 flips);
+d2-BASE.json (9259184a2) vs d2-HEAD.json — 84 fault->named at -O1 /
+-O1-off (35+35 range, 6+6 outputs, 1+1 redeemer), 0 flips, 0
+named->fault, 0 default/default-off byte or verdict changes, unread
+fields still accept; N2 isolation BASE vs d2-MID2.json (bfd858ac4):
+0 verdict changes, 8 changed -O1 artifacts all smaller, default
+identical; q4-sweep.json — 221 tracked .abas, 0 BAD (no BASE-ok ->
+HEAD-fail, no rc/diag change, no default byte diff), 7+7 -O1/-O1-off
+rises all verdict-identical with accept-cell fees (q4-fees.txt);
+twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row with ZERO
+allowance (off/old 0.43-0.96); matrix-compare.json — 1332 sources, 0
+same-flags check==compile mismatches (18/17 -O1/-O1-off sha diffs =
+the 7 tracked risers plus 11/10 generated review probes, 0 flips);
+family-sweep-88.json — 0 diffs (83 compile on both trees, 5 cardalog
+FC01/04/06/07 ports refuse identically, pre-existing E3013);
+srcmap-check.txt — -O1 maps full (positions superset, only private
+a4g0d2_* names added, only the removed N2 binder dropped); census.txt
+— deltas are chooseData/nullList/ifThenElse/error only; the FC01
+-O1 ceilings re-pinned per the files' convention (CPU 44,264,444 ->
+46,282,256, memory 175,837 -> 184,569); whole test/adabasic green
+(95 suites, 1367 cases); native-identity 5/5; parity-audit exit 0.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
