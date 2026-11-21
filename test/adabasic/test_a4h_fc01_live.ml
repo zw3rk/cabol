@@ -515,9 +515,16 @@ let test_measurement_same_artifact _ =
            redeemer kind gates): measured CPU 34,990,014 -> 43,027,596
            and memory 138,211 -> 170,171. Ceilings track the new measured
            values exactly (zero margin, as before). Verdicts unchanged
-           (accept/reject matrices in this file still pass). *)
-        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 43027596);
-        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 170171);
+           (accept/reject matrices in this file still pass).
+           Lane 99 r12 (deeper-field D2 residue at -O1: range arity/kind
+           gates, output-element kind gate, signatory-element kind gate
+           on the FC01 claim legs): measured CPU 43,027,596 ->
+           44,264,444 and memory 170,171 -> 175,837. Ceilings track
+           the new measured values exactly (zero margin, as before).
+           Verdicts unchanged (accept/reject matrices in this file still
+           pass). *)
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 44264444);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 175837);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in
