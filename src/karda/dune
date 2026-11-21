@@ -37,7 +37,8 @@
 ; (the files stay the source of truth; no hand copy to keep in sync).
 (rule
  (targets locked_lib_text.ml)
- (deps lib/PlutusV3.karda lib/VestingDatumV1.karda)
+ (deps lib/PlutusV3.karda lib/VestingDatumV1.karda lib/GiftDatumV1.karda
+   lib/VaultDatumV1.karda lib/HtlcDatumV1.karda lib/HashlockDatumV1.karda)
  (action
   (with-stdout-to
    locked_lib_text.ml
@@ -48,6 +49,18 @@
     (echo "|karda}\n")
     (echo "let vesting_datum_v1 = {karda|")
     (cat lib/VestingDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let gift_datum_v1 = {karda|")
+    (cat lib/GiftDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let vault_datum_v1 = {karda|")
+    (cat lib/VaultDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let htlc_datum_v1 = {karda|")
+    (cat lib/HtlcDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let hashlock_datum_v1 = {karda|")
+    (cat lib/HashlockDatumV1.karda)
     (echo "|karda}\n")))))
 
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.

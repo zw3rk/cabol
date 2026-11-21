@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-       "length": 28120,
-       "sha256": "186ecc3f50b5364af4b536c1001ddc3bcff07620d891d88f3790617b43cc1689"
+      "length": 28120,
+      "sha256": "186ecc3f50b5364af4b536c1001ddc3bcff07620d891d88f3790617b43cc1689"
      },
      "version_command": {
       "argv": [
@@ -351,8 +351,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-       "length": 120435,
-       "sha256": "64efdf2eacb141fde1f88913dd6aec19e2ec41b6386b62f1e2c1a7d1756ce292"
+      "length": 120435,
+      "sha256": "64efdf2eacb141fde1f88913dd6aec19e2ec41b6386b62f1e2c1a7d1756ce292"
      },
      "version_command": {
       "argv": [
@@ -759,10 +759,12 @@
    "inventory_probes": [
     {
      "id": "karda-human-source",
+
+      "history": "r13 re-pin 2026-11-18 (controller APPROVED the r12b re-pin ask): default stderr keeps 2 Unused-binding lines for lk_shape_int_163_8426 (pre-opt + post-opt) and 2 for lk_shape_head_9_8307 (pre-opt + post-opt). They stay deliberately: the lk_shape_int binders are D2 fault-preservation probes (removing them reclasses unIData faults to error terms and broke test_guard_flags_eval x2 and test_karda_boundary_strict, violating the verdict-identical rule); the lk_shape_head binds are shrink-only (skipping them re-duplicates one unConstr+access per later reader, +526 B on FC02, violating shrink-only). Same advisory family main already emits (choose_data, pv11_list_h). Overall stderr shrank vs the gate-r97 baseline (180->57 lines); vs the r12 pin: choose_data -6, pv11 -1, Deep 108->106, Excessive 169->166. Artifact 14444->14487 B (+43 B: the restored fault-preserving unwraps).",
      "source": "examples/karda/shared_signer.karda",
      "source_facts": {
-      "length": 254,
-      "sha256": "0e5a2c599c5cc51a8c74baeba5a8269a36f66dc77d3cc684cd4f6b1cfa93bcb0"
+      "length": 817,
+      "sha256": "7be25180b5509ba5be2c689da6ce2bf50d69611153efa402a1e7ce1e64f56e73"
      },
      "compile_command": {
       "argv": [
@@ -783,7 +785,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2079\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2078\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2077\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2076\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2075\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2074\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2064\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2063\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2062\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2061\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2060\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2059\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 59 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 71 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_2141\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_2143\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_2146\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_2147\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_2149\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 24 levels (recommended max: 20)\n"
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_163_8426\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8421\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8420\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8419\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8418\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8417\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8416\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8396\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8395\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8394\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8393\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8392\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8391\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8386\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8385\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8384\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8383\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8382\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8381\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8371\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8370\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8369\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8368\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8367\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8366\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8318\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8317\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8316\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8315\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8314\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8313\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_9_8307\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 106 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 166 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8471\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_int_163_8426\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8463\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8467\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8469\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8473\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8475\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8477\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8479\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8481\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8483\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8485\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8489\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8491\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8493\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8495\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8497\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8499\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8501\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8503\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_head_9_8307\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_8507\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 72 levels (recommended max: 20)\n"
       },
       "expected_files": [
        "{artifact}"
@@ -791,8 +793,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 5382,
-      "sha256": "ddd4a87f9c1a43c12518a943aa8f254460a94f52a1f303cafeee8e289d7db14f"
+      "length": 14487,
+      "sha256": "1503ab520fffde09b312a9331d3ccb4e919943b613dff472965cea740e2a6783"
      },
      "version_command": {
       "argv": [
@@ -819,10 +821,12 @@
     },
     {
      "id": "karda-human-source-o1",
+
+      "history": "r13 re-pin 2026-11-18 (controller APPROVED the r12b re-pin ask): -O1 stderr keeps 2 Unused-binding lines for lk_shape_head_9_12517 (pre-opt + post-opt); no lk_shape_int (-O1 probes integer shapes by design). lk_shape_head stays deliberately: shrink-only binds (skipping them re-duplicates one unConstr+access per later reader, +526 B on FC02 default). Same advisory family main already emits (choose_data); overall stderr shrank vs the gate-r97 baseline (693->151 lines); vs the r12 pin only the 2 deliberate additions plus mechanical renumbering (Deep 121->120 x2 pre+post, Excessive 185->184 x2 pre+post). Artifact 81888->81007 B (-881 B).",
      "source": "examples/karda/shared_signer.karda",
      "source_facts": {
-      "length": 254,
-      "sha256": "0e5a2c599c5cc51a8c74baeba5a8269a36f66dc77d3cc684cd4f6b1cfa93bcb0"
+      "length": 817,
+      "sha256": "7be25180b5509ba5be2c689da6ce2bf50d69611153efa402a1e7ce1e64f56e73"
      },
      "compile_command": {
       "argv": [
@@ -845,7 +849,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2079\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2078\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2077\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2076\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2075\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2074\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2064\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2063\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2062\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2061\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2060\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_2059\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 59 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 71 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2079\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2078\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2077\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2076\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2075\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2074\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2064\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2063\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2062\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2061\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2060\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_2059\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 59 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 71 (consider optimizing)\n"
+       "value": "CPS optimizations: 20 substitutions\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12678\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12677\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12676\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12675\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12674\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12673\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12667\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12666\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12665\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12664\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12663\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12662\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12657\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12656\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12655\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12654\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12653\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12652\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12632\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12631\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12630\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12629\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12628\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12627\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12624\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12623\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12622\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12621\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12620\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12619\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12614\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12613\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12612\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12611\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12610\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12609\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12598\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12597\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12596\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12595\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12594\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12593\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12590\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12589\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12588\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12587\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12586\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12585\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12574\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12573\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12572\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12571\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12570\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12569\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12528\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12527\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12526\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12525\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12524\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12523\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_9_12517\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12506\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12505\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12504\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12503\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12502\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_12501\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_103\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_102\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_101\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_100\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_99\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_98\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 120 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 184 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12678\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12677\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12676\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12675\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12674\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12673\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12667\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12666\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12665\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12664\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12663\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12662\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12657\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12656\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12655\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12654\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12653\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12652\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12632\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12631\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12630\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12629\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12628\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12627\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12624\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12623\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12622\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12621\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12620\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12619\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12614\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12613\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12612\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12611\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12610\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12609\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12598\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12597\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12596\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12595\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12594\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12593\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12590\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12589\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12588\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12587\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12586\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12585\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12574\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12573\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12572\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12571\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12570\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12569\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12528\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12527\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12526\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12525\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12524\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12523\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_head_9_12517\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12506\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12505\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12504\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12503\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12502\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_12501\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_103\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_102\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_101\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_100\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_99\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_98\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 120 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 184 (consider optimizing)\n"
       },
       "expected_files": [
        "{artifact}"
@@ -853,8 +857,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 29725,
-      "sha256": "ba72b6eabca7297cea175808df44bb807606e0f02bb05b6adaf491713977aecc"
+      "length": 81007,
+      "sha256": "a5944a1acab8d7105b1b5a0047773318e1f6d445e99d2d03b374404cef0564bf"
      },
      "version_command": {
       "argv": [
@@ -2738,8 +2742,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
-        "bytes": 218,
-        "sha256": "4eb26ee8d0667108a683ecd5dc90641f32cb8f6706dc23a98f787e6e4aaacbce"
+        "bytes": 1556,
+        "sha256": "fa657fe2930e5e11eeed6ecc995b87746b699c03e964b521e315795bc1d1cca1"
        }
       },
       "pretty_uplc": {
@@ -2888,8 +2892,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
-        "bytes": 1832,
-        "sha256": "6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f"
+        "bytes": 837,
+        "sha256": "80076dcd779e8de3163e69f5a7688b4c7c06ea412a3642cec4d77b7b2a3d4bee"
        }
       },
       "pretty_uplc": {
@@ -3040,8 +3044,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
-        "bytes": 750,
-        "sha256": "dd9c8653b8580c2e2777ca17c18fce9edcc9d824089ef25a7c6a8b275047816e"
+        "bytes": 1623,
+        "sha256": "68d32b00c9bfe5ef2ed418f401d4d07042c1829306b02b4a899a7155a6bfd326"
        }
       },
       "pretty_uplc": {
@@ -3187,8 +3191,8 @@
        "status": "present",
        "value": {
         "path": "examples/karda/shared_paid_to.karda",
-        "bytes": 470,
-        "sha256": "a11a975267c38cb88656d3bd1df78dd9fba2af7abfe302a0bed9290effd3af12"
+        "bytes": 1116,
+        "sha256": "c2d75a7f2ae0b586ccfb452be1425e82e805a2b159a400cf0401641f572d93d0"
        }
       },
       "pretty_uplc": {

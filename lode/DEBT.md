@@ -4074,6 +4074,55 @@ granularity from `named-language` (name_count 228) to
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
 
+## FAM-1 final optimisation run (2026-11-17, CLOSED r10b ITEM 2;
+  verified r11 with the pinned pluc)
+
+The FAM-1 cost cap carries the ADDENDUM 7 2% fee tolerance: a twin
+passes iff, with ledger-context off, `twin_off_fee <= (old_fee +
+decided-check allowance) * 1.02` at default and -O1 (evidence
+`T/l90-karda/r10/tol_table_r10.md`, refreshed
+`T/l90-karda/r11/q4_pairs.json`).
+**CLOSED (lane 90 r10b ITEM 2, 2026-11-17).** The d2-gated exact
+small-count fuse closed every remaining default gap; the refreshed
+`tols` show 15/15 contracts PASS with every default row STRICT
+(FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%). No remaining size
+work.
+**Lane 90 r11 correction (2026-11-18).** Measured with the pinned pluc,
+there are NO tolerance-only pairs on this tree — the r10b
+"Tolerance-only rows remaining (allowance-assisted o1)" line is
+superseded, not kept: FC05-port o1 and FC06-port o1 pass on the
+decided-check allowance alone (margins vs old + allowance: FC05-port
+claim -7.25%, cancel -5.79%; FC06-port claim -9.09%, refund -8.95%).
+Without the allowance FC05-port o1 cancel would fail at +2.72% > 2%,
+so its pass rests on the per-mutant decided rows. The row stays CLOSED.
+Historical
+pre-close snapshot: the tolerance-only rows at opening were FC06-port
+o1 claim +967.9 (+1.70%, -19 B), FC06-port o1 refund +889.1 (+1.51%,
+-19 B), FC06-refund o1 +362.4 (+0.81%, +11 B); the post-tolerance OVER
+set then was FC02-default, FC05-claim both, FC05-port all 4,
+FC06-port/refund default, vector o1 — all closed by the exact fuse
+(default rows) and the single-needle/paid_to fuses. ITEM 3 retirement
+criterion met (every pair passes both levels with ledger-context
+off); the switch itself stays OFF per the ADDENDUM 7 process (the
+flip lands as its own small change).
+**Lane 90 r14 B1 (2026-11-21).** Measured with the pinned pluc
+(`T/l90-karda/r14/q4_pairs.r14.json`): still NO tolerance-only pairs
+— FC05-port o1 (claim +0.07%, cancel +2.28%) and FC06-port o1 (claim
++1.16%, refund +0.95%) pass on the decided-check allowance alone
+(margins -7.60% / -6.20% / -9.58% / -9.45%, unchanged from r13). The
+B1 denotation-key fix moved FC04-port mint_one DOWN (lock 545->537 B
+default / 1245->1232 B -O1; off fees -21.75% / -39.86% vs old, strict
+pass); every other pair byte- and fee-identical. The row stays
+CLOSED.
+**Lane 90 r15 B2 (2026-11-21, review r15 N1).** The B2 alias-capture fix
+freshens every binder a stored expression can mention (SBind, lambda
+parameter, dispatch arm field) to a unique `$bN` internal at check time
+and rewrites every later reference to it, so a stored lexpr is closed
+under later rebinding and substitutes anywhere. Measured with the
+pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
+r14 (no tracked program hits the B2 class); the 33-program battery
+shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
+rows where R14 was wrong. The row stays CLOSED.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`

@@ -78,7 +78,7 @@ Lane uncertainties for the reviewer: The cocktail wrapper sources (cocktail/vodk
 - Time leg spelled strict > over the effective validity view (KRD-16: vodka/cocktail valid_after 0.1.23 is STRICT; source's own comment htlc.ak:30-32 states the strict intent) — deliberate divergence from the locked FC01 fixture's >=, whose own source policy was inclusive (CU-041 karda:44 precedent).
 - Redeemer type Htlc{GUESS;WITHDRAW} wire ABI unstated: the locked combinator passes no redeemer, so no redeemer schema appears.
 - Non-spend else(_) { fail } (htlc.ak:40-42) is owned by the spendingValidator purpose boundary; no separate artifact spelling.
-- Datum module HtlcDatumV1 is named but not written (KRD-14 forbids inline declarations): it must declare HtlcDatum constrType tag 0 (expiration POSIXTime; owner PubKeyHash) outside this single file; module resolution is accepted-pending-route at base commit.
+- Datum module HtlcDatumV1 (lane 90 r5 B5: the FC06-style hash-lock datum lives in HashlockDatumV1 so this name stays the Foundation layout matching the Family_datums registry) declares HtlcDatum constrType tag 0 (expiration POSIXTime; owner PubKeyHash) in `src/karda/lib/HtlcDatumV1.karda` (KRD-14). The translation compiles on the locked route; the pre-lock route still refuses the locked surface (accepted-pending-route per A6).
 - Syntax check not run by the lane (the ask forbids parsers/builds; the controller verifies): the base-commit route rejects the locked surface (style-guide verification note), so the artifact is accepted-pending-route per A6.
 - Source's cocktail/vodka imports (key_signed, valid_after, imported-unused valid_before, sha2_256) and the unused _utxo OutputReference are library plumbing/boundary values — untranslated (A7).
 

@@ -238,21 +238,30 @@ let rewarding_source ?(comment = "/ reward claim policy: the stake key holder si
 
 let membership_source = rewarding_source ()
 
+(* FAM-2: the source-level key literal spells bytes as hex. *)
+let hex_of s =
+  let buf = Buffer.create (2 * String.length s) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    s;
+  Buffer.contents buf
+
 let equality_source =
-  (* the 28-a byte literal spells the teaching credential's payload bytes *)
+  (* the 0x literal denotes the teaching credential's 28 0x61 payload
+     bytes (FAM-2: a quoted string is bytes, never a key) *)
   rewarding_source
     ~body:
       (Printf.sprintf
-         "  require[\"wrong account\";cred`beneficiary=\"%s\"];\n  1b\n"
-         (String.make 28 'a')) ()
+         "  require[\"wrong account\";cred`beneficiary=0x%s];\n  1b\n"
+         (hex_of (String.make 28 'a'))) ()
 
 let bound_field_source =
   (* the declared field read through a binding (the decode-at-use repr law) *)
   rewarding_source
     ~body:
       (Printf.sprintf
-         "  b:cred`beneficiary;\n  require[\"wrong account\";b=\"%s\"];\n  1b\n"
-         (String.make 28 'a')) ()
+         "  b:cred`beneficiary;\n  require[\"wrong account\";b=0x%s];\n  1b\n"
+         (hex_of (String.make 28 'a'))) ()
 
 let fence_source =
   rewarding_source ~body:"  require[\"too early\";tx[`validity;`from]>=1000];\n  1b\n" ()
@@ -452,8 +461,9 @@ let test_eval_membership_matrix _ =
 let test_eval_equality_matrix _ =
   let label = "eval-reward-equality" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") equality_source) in
-  (* the credential payload equals the 28-a byte literal: accept (the
-     bytewise equality actually runs on the decoded PubKeyHash payload) *)
+  (* the credential payload equals the 0x literal's 28 0x61 bytes:
+     accept (the bytewise equality actually runs on the decoded
+     PubKeyHash payload) *)
   assert_accept ~label:(label ^ "-eq") arts
     (rewarding_ctx
        ~credential:(constr 0 [ b (String.make 28 'a') ])

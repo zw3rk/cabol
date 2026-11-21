@@ -30,6 +30,12 @@ type route =
       (** M1 (EP-KARDA): the locked-surface teaching ScriptContext (an R1,
           R2 or spendingValidator program evaluated on a spending-shaped
           context). *)
+  | Teaching_locked_source of data
+      (** D2 (r2): the locked-surface teaching ScriptContext derived from
+          the source's own [0x] key literals — the signatories carry the
+          keys the policy checks, so a source-faithful fixture decides
+          truthfully (mirrors [Teaching_vector_source] for canonical
+          sources). *)
   | Unsupported of string
 
 let pluc_apply_of_data (data : data) : string =
@@ -377,9 +383,16 @@ let locked_teaching_datum (declared : (string * string) option) : data =
                    ctor.Family_datums.cfields)))
 
 (** The locked teaching ScriptContext: a spending shape carrying the
-    declared datum, two 28-byte signatories (the teaching key, then
-    another), validity lower bound 2000 (closed), redeemer [I 0]. *)
-let teaching_locked_context (declared : (string * string) option) : data =
+    declared datum, the signatories (by default two 28-byte keys: the
+    teaching key, then another), validity lower bound 2000 (closed),
+    redeemer [I 0]. *)
+let teaching_locked_context ?(signatories : string list option)
+    (declared : (string * string) option) : data =
+  let signatories =
+    match signatories with
+    | Some keys when keys <> [] -> keys
+    | _ -> [ teaching_pub_key_hash; String.make 28 'b' ]
+  in
   let datum = locked_teaching_datum declared in
   let script_info =
     constr P.ScriptInfo.spending_tag
@@ -389,10 +402,59 @@ let teaching_locked_context (declared : (string * string) option) : data =
   let txinfo =
     teaching_txinfo
       ~outputs:[ teaching_txout ~address:"ben" ~lovelace:(Z.of_int 50) ]
-      ~signatories:[ teaching_pub_key_hash; String.make 28 'b' ]
-      ~validity_lower:(Z.of_int 2000)
+      ~signatories ~validity_lower:(Z.of_int 2000)
   in
   constr P.ScriptContext.constr_tag [ txinfo; I Z.zero; script_info ]
+
+(** D2 (r2): the source's own [0x] key literals, lexed (so [/] comments
+    never contribute) and decoded to 28-byte keys, deduplicated. The
+    checker already validated every literal on a classified source, so a
+    literal that fails to decode here is dropped rather than refused.
+    Lane 90 r2 item 4: teaching-label credentials. A locked teaching
+    fragment states its signers as quoted strings in membership lists
+    (["cust"], ["ben"]) rather than [0x] keys; the retired array fixture
+    always signed cust+ben, so a fixture without them cannot establish
+    the program's decision (LD-K4 K19). Harvest those labels lexically:
+    a quoted string at bracket depth, excluding diagnostic message
+    positions (the string after [require[] and after [reject]). Message
+    strings never match a credential, so the exclusion only keeps the
+    fixture readable; verdicts are unaffected either way. *)
+let locked_source_keys (src : string) : string list =
+  let dummy_span : Syntax.span =
+    { start_pos = { line = 1; column = 1 };
+      end_pos = { line = 1; column = 1 } }
+  in
+  match Locked_lex.lex src with
+  | Error _ -> []
+  | Ok tokens ->
+      let _, _, _, rev =
+        List.fold_left
+          (fun (depth, prev2, prev, acc) (t : Locked_lex.ltoken) ->
+            let acc =
+              match t.Locked_lex.tok with
+              | Locked_lex.THash hex when String.length hex = 56 -> (
+                  match Hex_literal.decode_payment_key_hash ~span:dummy_span hex with
+                  | Ok decoded -> decoded :: acc
+                  | Error _ -> acc)
+              | Locked_lex.TStr label
+                when depth > 0
+                     && not
+                          (prev2 = Some (Locked_lex.TIdent "require")
+                          && prev = Some Locked_lex.TLbrack)
+                     && prev <> Some (Locked_lex.TIdent "reject") ->
+                  label :: acc
+              | _ -> acc
+            in
+            let depth =
+              match t.Locked_lex.tok with
+              | Locked_lex.TLbrack -> depth + 1
+              | Locked_lex.TRbrack -> max 0 (depth - 1)
+              | _ -> depth
+            in
+            (depth, prev, Some t.Locked_lex.tok, acc))
+          (0, None, None, []) tokens
+      in
+      List.sort_uniq String.compare rev
 
 let locked_classification ~(dir : string) (src : string) : route option =
   if not (Locked_surface.owns src) then None
@@ -410,7 +472,12 @@ let locked_classification ~(dir : string) (src : string) : route option =
                         (String.length spelling - i - 1) )
               | None -> None)
         in
-        Some (Teaching_locked (teaching_locked_context declared))
+        (match locked_source_keys src with
+         | [] -> Some (Teaching_locked (teaching_locked_context declared))
+         | keys ->
+             Some
+               (Teaching_locked_source
+                  (teaching_locked_context ~signatories:keys declared)))
     | Some (combinator, _, _) ->
         Some
           (Unsupported
@@ -489,6 +556,7 @@ let fixture_data = function
   | Teaching_vector -> teaching_vector_context ()
   | Teaching_vector_source data -> data
   | Teaching_locked data -> data
+  | Teaching_locked_source data -> data
   | Teaching_fc03 -> teaching_fc03_context ()
   | Teaching_fc01 spec -> teaching_fc01_context spec
   | Teaching_fc05 spec -> teaching_fc05_context spec
@@ -502,6 +570,7 @@ let honesty_stamp = function
   | Teaching_vector -> "[FIXTURE-RESIDUAL]"
   | Teaching_vector_source _ -> "[FIXTURE-FROM-SOURCE]"
   | Teaching_locked _ -> "[FIXTURE-LOCKED]"
+  | Teaching_locked_source _ -> "[FIXTURE-FROM-SOURCE]"
   | Teaching_fc03 | Teaching_fc01 _ | Teaching_fc05 _ -> "[FIXTURE-RESIDUAL]"
   | Unsupported _ -> "[RESIDUAL-SC:NO-BUSINESS-DECISION]"
 

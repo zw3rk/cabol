@@ -1654,6 +1654,7 @@ let test_cells_accepted_by_the_language_grammar _ =
     | "pascard" -> pascard_public_grammar path
     | "karda" ->
         Result.is_ok (Cabol_karda.Syntax.parse src)
+        || Cabol_karda.Locked_surface.owns src
         ||
           (match Cabol_karda.Narrowing.split src with
            | Ok (Some split) ->

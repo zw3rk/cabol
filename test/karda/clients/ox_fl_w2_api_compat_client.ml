@@ -660,12 +660,127 @@ let expect_ia ~label ~exact f =
          prerr_endline (label ^ " leaked " ^ Printexc.to_string exn);
          exit 1
 
+let contains_sub text sub =
+  let n = String.length sub in
+  let rec loop i =
+    i + n <= String.length text
+    && (String.sub text i n = sub || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+type legacy_auto = Exact of string | Includes of string
+type legacy_located = Code of string | Compiles
+
+(* FAM-1: source-level routes retire — compile_auto raises Invalid_argument
+   carrying KARD-SURFACE-RETIRED plus the shape phrase; compile_without_header
+   surfaces the same refusal as Typed.Refuse. With retirement OFF the older
+   route runs and the legacy expectation pins its behavior (lane r7 probe:
+   the empty and headerless sources refuse "karda vector: empty", the
+   hashlock refuses KARD-E2215, MODE conflicts with KARD-E2470). *)
+let expect_auto ~label ~shape ~legacy f =
+  if !Surface.retirement_enabled then
+    try
+      ignore (f ());
+      prerr_endline (label ^ " retired route compiled");
+      exit 1
+    with Invalid_argument s
+      when contains_sub s "KARD-SURFACE-RETIRED" && contains_sub s shape -> ()
+       | Typed.Refuse e
+         when String.equal e.Typed.code "KARD-SURFACE-RETIRED"
+              && contains_sub (Typed.string_of_error e) shape -> ()
+       | Invalid_argument s ->
+           prerr_endline (label ^ " wrong retirement: " ^ s);
+           exit 1
+       | Typed.Refuse e ->
+           prerr_endline (label ^ " wrong refusal: " ^ Typed.string_of_error e);
+           exit 1
+       | exn ->
+           prerr_endline (label ^ " leaked " ^ Printexc.to_string exn);
+           exit 1
+  else
+    match legacy with
+    | Exact exact -> (
+        try
+          ignore (f ());
+          prerr_endline (label ^ " legacy compiled");
+          exit 1
+        with Invalid_argument s when s = exact -> ()
+          | Invalid_argument s ->
+              prerr_endline (label ^ " legacy mismatch: " ^ s);
+              exit 1
+          | Typed.Refuse e ->
+              prerr_endline
+                (label ^ " legacy refused: " ^ Typed.string_of_error e);
+              exit 1
+          | exn ->
+              prerr_endline (label ^ " legacy leaked " ^ Printexc.to_string exn);
+              exit 1)
+    | Includes sub -> (
+        try
+          ignore (f ());
+          prerr_endline (label ^ " legacy compiled");
+          exit 1
+        with Invalid_argument s
+          when contains_sub s sub
+               && not (contains_sub s "KARD-SURFACE-RETIRED") -> ()
+          | Invalid_argument s ->
+              prerr_endline (label ^ " legacy mismatch: " ^ s);
+              exit 1
+          | Typed.Refuse e ->
+              prerr_endline
+                (label ^ " legacy refused: " ^ Typed.string_of_error e);
+              exit 1
+          | exn ->
+              prerr_endline (label ^ " legacy leaked " ^ Printexc.to_string exn);
+              exit 1)
+
+(* FAM-1: compile_located reports the retired route as one located
+   KARD-SURFACE-RETIRED diagnostic with no artifacts. With retirement OFF
+   the older route runs and the legacy expectation pins its behavior. *)
+let expect_located ~label ~shape ~path ~legacy src =
+  if !Surface.retirement_enabled then
+    (match Surface.compile_located ~path src with
+     | { Compile.artifacts = None; diagnostics = [ d ]; _ }
+       when d.code = "KARD-SURFACE-RETIRED"
+            && contains_sub (Cabol_backend.Diagnostic.to_string d) shape ->
+         ()
+     | out ->
+         prerr_endline
+           (label ^ " expected one retired diagnostic, got: "
+           ^ String.concat "; "
+               (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+         exit 1)
+  else
+    match legacy with
+    | Code code -> (
+        match Surface.compile_located ~path src with
+        | { Compile.artifacts = None; diagnostics = [ d ]; _ }
+          when d.code = code -> ()
+        | out ->
+            prerr_endline
+              (label ^ " expected one " ^ code ^ " diagnostic, got: "
+              ^ String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+            exit 1)
+    | Compiles -> (
+        match Surface.compile_located ~path src with
+        | { Compile.artifacts = Some arts; diagnostics; _ }
+          when String.length arts.Arts.uplc_text > 0
+               && not (Cabol_backend.Diagnostic.has_error diagnostics) -> ()
+        | out ->
+            prerr_endline
+              (label ^ " expected legacy artifacts, got: "
+              ^ String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
+            exit 1)
+
 let () =
-  (try
-     ignore (Surface.compile_auto "");
-     prerr_endline "empty auto missing IA";
-     exit 1
-   with Invalid_argument s when s = legacy_empty -> ());
+  (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
+  print_endline
+    ("installed retirement=" ^ string_of_bool !Surface.retirement_enabled);
+  expect_auto ~label:"empty auto" ~shape:"not the locked module form"
+    ~legacy:(Exact legacy_empty)
+    (fun () -> ignore (Surface.compile_auto ""));
   (match Narrowing.split "ctx: ScriptContext\nrequire[\"x\"] 1\n" with
    | Error e when Typed.string_of_error e = legacy_narrow_split -> ()
    | Error e ->
@@ -698,24 +813,11 @@ let () =
    | Ok _ ->
        prerr_endline "indented sa split expected Error";
        exit 1);
-  (match Surface.compile_located ~path:"sa-indented.karda" indented_sa with
-   | { Compile.artifacts = None; diagnostics = d :: _; _ } when d.code = "KARD-E2501"
-     -> (
-       match d.primary with
-       | Some loc
-         when loc.line_start = 1 && loc.col_start = 3 && loc.col_end = 10 ->
-           ()
-       | Some loc ->
-           prerr_endline
-             (Printf.sprintf "indented located span %d:%d-%d:%d"
-                loc.line_start loc.col_start loc.line_end loc.col_end);
-           exit 1
-       | None ->
-           prerr_endline "indented located missing primary";
-           exit 1)
-   | _ ->
-       prerr_endline "indented located expected KARD-E2501 at 1:3-1:10";
-       exit 1);
+  (* FAM-1: the malformed script-argument source retires before the old
+     E2501 missing-version diagnostic runs. *)
+  expect_located ~label:"indented sa"
+    ~shape:"retired script-argument surface" ~path:"sa-indented.karda"
+    ~legacy:(Code "KARD-E2501") indented_sa;
   (* Public split malformed pins stay base point+trimmed even when indented. *)
   (match Narrowing.split "  plutus: v4\nctx: ScriptContext\nrequire[\"x\"] 1\n" with
    | Error e when Typed.string_of_error e = legacy_n_split_v4 -> ()
@@ -811,8 +913,10 @@ let () =
       Surface.compile_datum_deadline_legs ~path:"d.karda"
         ~residual_mode:Arts.Residual
         { empty_legs with paid = Some ("addr", 1) });
-  expect_ia ~label:"compile_without_header" ~exact:legacy_empty (fun () ->
-      Surface.compile_without_header ~path:"w.karda" "");
+  (* FAM-1: the headerless canonical route retires on compile_without_header. *)
+  expect_auto ~label:"compile_without_header"
+    ~shape:"not the locked module form" ~legacy:(Exact legacy_empty)
+    (fun () -> Surface.compile_without_header ~path:"w.karda" "");
   expect_ia ~label:"canonical_route" ~exact:legacy_typing_e2304 (fun () ->
       match Syntax.parse "x: 1 = 1\nrequire[\"x\"] x\n" with
       | Error _ -> failwith "parse"
@@ -873,8 +977,11 @@ let () =
         "ok: signer_ok & hash_ok";
         "require[\"claim\"] ok" ]
   in
-  expect_ia ~label:"E2215" ~exact:legacy_e2215 (fun () ->
-      ignore (Surface.compile_auto ~path:"h.karda" hashlock));
+  (* FAM-1: the hashlock canonical source retires before the old E2215
+     digest diagnostic runs. *)
+  expect_auto ~label:"E2215" ~shape:"retired canonical array route"
+    ~legacy:(Exact legacy_e2215)
+    (fun () -> ignore (Surface.compile_auto ~path:"h.karda" hashlock));
   (match Syntax.parse hashlock with
    | Error _ ->
        prerr_endline "hashlock parse failed";
@@ -898,41 +1005,16 @@ let () =
            | None ->
                prerr_endline "public sha missing";
                exit 1)));
-  (* MODE conflict: auto keeps historical 1:1 point text; located uses MODE token.
-     G2 (class 5, DEBT-DEFECTS-4): the bridge legacy string names the file. *)
-  let legacy_mode =
-    "mode.karda:KARD-E2470 line 1, column 1-line 1, column 1: the source \
-     declares MODE residual (line 1) but the caller requested mode \
-     fixture-residual; remove one of them"
-  in
+  (* FAM-1: the MODE-conflict vector source retires before the old E2470
+     leg diagnostic runs, on both entries. *)
   let mode_src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
-  (try
-     ignore
-       (Surface.compile_auto ~path:"mode.karda"
-          ~residual_mode:Arts.Fixture_residual mode_src);
-     prerr_endline "MODE conflict missing IA";
-     exit 1
-   with Invalid_argument s when s = legacy_mode -> ()
-      | Invalid_argument s ->
-          prerr_endline ("MODE conflict legacy mismatch: " ^ s);
-          exit 1);
-  (match
-     Surface.compile_located ~path:"mode.karda"
-       ~residual_mode:Arts.Fixture_residual mode_src
-   with
-   | { Compile.artifacts = None; diagnostics = d :: _; _ }
-     when d.code = "KARD-E2470" -> (
-       match d.primary with
-       | Some loc when loc.col_start = 3 && loc.col_end = 7 -> ()
-       | Some loc ->
-           prerr_endline
-             (Printf.sprintf "MODE located span %d:%d-%d"
-                loc.line_start loc.col_start loc.col_end);
-           exit 1
-       | None ->
-           prerr_endline "MODE located missing primary";
-           exit 1)
-   | _ ->
-       prerr_endline "MODE located expected KARD-E2470 at 1:3-7";
-       exit 1);
+  expect_auto ~label:"MODE conflict" ~shape:"retired residual-vector route"
+    ~legacy:(Includes "KARD-E2470")
+    (fun () ->
+      ignore
+        (Surface.compile_auto ~path:"mode.karda"
+           ~residual_mode:Arts.Fixture_residual mode_src));
+  expect_located ~label:"MODE located"
+    ~shape:"retired residual-vector route" ~path:"mode.karda" ~legacy:Compiles
+    mode_src;
   print_endline "ox_fl_w2_karda api compat client ok"

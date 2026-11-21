@@ -380,10 +380,10 @@ let test_diag_double_purpose_combinator _ =
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_cross_unit_ordering _ =
-  (* the voter's declared field is bytes: ordering against an integer
-     refuses (the like-units law) *)
+  (* the voter's declared PubKeyHash field never orders against an
+     integer (the like-units law names the key type under FAM-2) *)
   assert_refusal_at ~label:"diag-vote-cross-order" ~code:"KARD-E2823" ~line:4
-    ~contains:"this comparison joins bytes with Integer"
+    ~contains:"this comparison joins a payment key hash (PubKeyHash) with Integer"
     (voting_source ~body:"  require[\"x\";voter`beneficiary>=5];\n  1b\n" ())
 
 (* ------------------------------------------------------------------ *)

@@ -190,6 +190,6 @@ run_language cardalog .clog \
   CLOG-LC2-E-PARSE 18 1 18 1
 run_language karda .karda \
   "$repo_root/examples/family/contracts/FC00-always-accept/karda/port.karda" \
-  KARD-E2001 17 1 17 1
+  KARD-E2800 15 1 15 1
 
 printf 'L4-PUBLIC-COMPILE: four installed profiles passed\n'

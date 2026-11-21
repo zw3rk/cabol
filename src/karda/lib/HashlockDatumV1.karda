@@ -1,0 +1,17 @@
+/ HashlockDatumV1.q
+module HashlockDatumV1;
+imports:`PlutusV3;
+
+/ The FC06-style hash-lock datum (seller/buyer/hashlock/deadline). This
+/ keeps its own module name (KRD-14) so HtlcDatumV1 stays the Cardano
+/ Foundation template layout (expiration/owner) that CU-021 and the
+/ Family_datums registry use.
+HashlockDatum:PlutusV3.constrType[
+  0;
+  `seller`buyer`hashlock`deadline!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.PubKeyHash;
+    PlutusV3.Bytes;
+    PlutusV3.POSIXTime
+   )
+ ];

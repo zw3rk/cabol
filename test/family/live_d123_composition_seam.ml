@@ -938,10 +938,12 @@ let expected_invalid_diagnostic ~language ~cell ~variant ~positive_source =
   match language, cell, variant with
   | "pascard", "fc07", "gift-simple" -> Ok ("PASC-E1001", line, 2, line, 3)
   | "pascard", _, _ -> Ok ("PASC-P5-E010", line, 2, line, 2)
-  | "karda", "fc05", "vault-claim-cancel"
-  | "karda", "fc06", "htlc-hashlock" ->
-      Ok ("KARD-E2626", line, 1, line, 4)
-  | "karda", _, _ -> Ok ("KARD-E2001", line, 1, line, 1)
+  (* FAM-1 retirement (lane 90 r2 item 5): every karda census source is
+     the locked rewrite, so the stranded-invalid mutant stays
+     locked-owned and dies in the locked lexer (KARD-E2800 at the
+     mutant line, col 1) — the retired array codes KARD-E2001/E2626
+     no longer occur. Probed on all 10 karda routes. *)
+  | "karda", _, _ -> Ok ("KARD-E2800", line, 1, line, 1)
   | "adabasic", _, _ -> Ok ("ABAS-E-UNSUPPORTED-CHAR", line, 1, line, 2)
   | "cardalog", "fc00", "always-accept"
   | "cardalog", "fc04", "nft-mint-one-shot" ->

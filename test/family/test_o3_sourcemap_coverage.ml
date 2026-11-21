@@ -241,6 +241,24 @@ let suite =
          diff: 12 vanished pairs, 8 gained pairs, zero dead spans.
          Verdicts unchanged per the item-3 boundary regression
          (r2-singleton-count-boundary). *)
+      (* Bytewise signatories walk, 2026-11-14 (lane 90 r2 item 4,
+         7cbc43e24): 37 -> 36. Vanished: lk_in_head_111 — the walk-fix
+         removes the length-28 enforcement (lk_in_raw/len/len_ok
+         binders, already beta2-inlined as single-use), so head goes
+         from two uses (equals + unBData/kind probe) to one (equals)
+         and O3 beta2 inlines the single-use binding; its span is kept
+         at the equals use site per the 2026-10-26 span keeper, and the
+         name is a generated temporary, so no user span loses coverage
+         (map validates V3, named mappings nonempty). The removed
+         binders never survived O3 even before (single-use), hence net
+         -1, not -4. Verdicts unchanged per the family purpose matrix
+         (wrong-purpose rejects) and the pluc value battery.
+         Strict/vector split, 2026-11-14 (same session): 36 -> 37.
+         Scalar BEHash28 walks restore the length-28 enforcement, so
+         head is multi-use again (kind probe + unBData) and survives
+         O3 beta2; re-measured 37 names via the karda CLI on the
+         fixture (map names array length, the test's own metric).
+         Floor restored to the measured 37. *)
       ~map_args:karda_map ~min_names:37;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"

@@ -113,7 +113,8 @@
       "compile_family_datum_bound_with",
       "resolve_check_policy",
       "with_check_policy",
-      "refusal_text"
+      "refusal_text",
+      "retirement_enabled"
     ]
   }
 }

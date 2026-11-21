@@ -1,7 +1,27 @@
-% shared_signer_count.karda — cross-language shared example.
-authorized: ["a1"; "a2"; "a3"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-enough: count >= 2
-require["shared signer count"] enough
+/ shared_signer_count.karda — locked Karda module form (FAM-1 forward surface).
+/ Cross-language shared example: at least 2 of the three authorized
+/ teaching labels ("a1", "a2", "a3") must have signed.
+/ The labels stay ASCII on purpose: the four languages share one policy
+/ text, and a quoted string is bytes, never a key (FAM-2). On every
+/ ledger-shaped context (28-byte key-hash signatories) both the retired
+/ and the locked route reject — ASCII labels never match key hashes —
+/ so verdicts are preserved. The Spending $ narrow keeps the retired
+/ `purpose: spending` gate (a non-Spending ScriptInfo rejects, as on the
+/ older envelope). Contexts with short teaching signatories
+/ are refused by the locked route's named key-shape check (KRD-10);
+/ the retired route's bytewise accepts there were holes, now closed.
+/ Verdict twins (default and -O1) are recorded in the lane report.
+imports:`PlutusV3;
+signedLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: ["a1"; "a2"; "a3"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count >= 2;
+  require["shared signer count"; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[signedLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
