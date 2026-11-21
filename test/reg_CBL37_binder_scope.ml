@@ -245,6 +245,62 @@ let check_head_cbl77 name ~ws ~linkage ~body ~msg _ =
         (contains msg hout))
     [ `O1; `Default ]
 
+(** Lane 69 r21 (controller correction 2026-11-12, second sentence):
+    HEAD refuses a case-only reference with the exact [msg] line
+    (matched past the temporary path), while the pinned base compiles
+    as before and evaluates to [base_value] at both levels. *)
+let check_head_refuses name ~ws ~linkage ~body ~datum ~msg ~base_value _ =
+  require_pluc ();
+  require_base ();
+  let source = prog ~id:"SCOPE" ~ws ~linkage body in
+  let contains needle hay =
+    let n = String.length needle in
+    let h = String.length hay in
+    let rec go i =
+      if i + n > h then false
+      else if String.sub hay i n = needle then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  List.iter
+    (fun level ->
+      let label =
+        Printf.sprintf "%s-%s" name
+          (match level with `O1 -> "o1" | `Default -> "o3")
+      in
+      let brc, _, buplc = compile_with base_exe ~label ~source level in
+      let hrc, hout, huplc = compile_with head_exe ~label ~source level in
+      (match buplc with
+      | None ->
+          assert_failure (Printf.sprintf "%s: base failed to compile" label)
+      | Some b ->
+          assert_equal ~msg:(label ^ ": base compile rc")
+            ~printer:string_of_int 0 brc;
+          let erc, eout = eval_with b datum in
+          assert_equal
+            ~msg:
+              (Printf.sprintf "%s: base eval rc (out %s)" label
+                 (String.trim eout))
+            ~printer:string_of_int 0 erc;
+          assert_bool
+            (Printf.sprintf "%s: base value has %s, got %s" label base_value
+               (first_line eout))
+            (contains base_value eout));
+      (match huplc with
+      | Some _ ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD compiled, want refusal" label)
+      | None ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD compiles, want refusal" label)
+            (hrc <> 0);
+          assert_bool
+            (Printf.sprintf "%s: HEAD output lacks %S, got:\n%s" label msg
+               hout)
+            (contains msg hout)))
+    [ `O1; `Default ]
+
 (** Assert the exact HEAD eval value at both levels, and the exact
     base outcome (a fault message or a compile error): the binder
     IS observed (decided digits) or both sides fault. *)
@@ -375,9 +431,12 @@ let ss op =
 
 let search_cases =
   [
-    (* Lowercase binder, uppercase read: the lowering misses the
-       override (case-sensitive assoc) and reads the WS alias over
-       bytes — the proof walk agrees, HEAD keeps base bytes. *)
+    (* Lowercase VARYING, uppercase WS alias (lane 69 r9 FIX-3,
+       user decision 2026-11-12, overturning the r3 refusal): the
+       `VARYING k` introduction shadows `01 K` with a flow-local, so
+       HEAD compiles exactly like the pinned base (the WHEN body
+       reads the untouched K in both). `search-upper` below stays
+       the exact-spelling control. *)
     "search-lower"
     >:: check_agree "search-lower" ~ws:(ws_alias_kt ^ ws_out) ~linkage:""
          ~body:
@@ -431,15 +490,28 @@ let search_cases =
 
 let varying_cases =
   [
-    (* Lowercase counter, uppercase alias read: no override exists
-       for the counter, and the alias resolves to its byte base —
-       both sides read bytes. *)
+    (* Lane 69 r21 (controller correction 2026-11-12, second
+       sentence): `PERFORM VARYING k` over declared `01 K` is a
+       case-only REFERENCE, not an introduction — HEAD refuses CBL-84
+       at the VARYING operand at both levels. The r9 FIX-3
+       introduction reading is wrong for PERFORM VARYING over a
+       declared WS item (reg_CBL84 PERF-VARYING re-pin c61e4b6e1);
+       SEARCH/SELECT VARYING introductions still shadow (their
+       reg_CBL84 classes stay Compiled). The pinned base compiles as
+       before (body reads the untouched K, "A,B" + dashes). *)
     "varying-lower"
-    >:: check_agree "varying-lower" ~ws:(ws_alias_kt ^ ws_out) ~linkage:""
+    >:: check_head_refuses "varying-lower" ~ws:(ws_alias_kt ^ ws_out)
+         ~linkage:""
          ~body:
            ("           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n"
           ^ ss "N")
-         ~datum:unused_datum_arg;
+         ~datum:unused_datum_arg
+         ~msg:
+           "16:28: error: [CBL-84] k is not declared; did you mean K \
+            (declared at 10:11)? Names are case-sensitive."
+         ~base_value:
+           "(con bytestring \
+            #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)";
     (* Uppercase counter over an alias: the alias read still goes
        to its base (aliases never observe the counter) — bytes at
        both sides. *)

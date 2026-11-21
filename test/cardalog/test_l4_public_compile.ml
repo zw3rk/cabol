@@ -89,7 +89,7 @@ let recursion_source =
    pred custodian(payment_key_hash::in) is semidet.\n\
    pred blocked_member(payment_key_hash::in) is semidet.\n\
    pred path(payment_key_hash::out) is semidet.\n\
-   custodian(cust).\n\
+   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    path(Key) :- path(Key), tx_signatory(Key), not blocked_member(Key).\n"
 
 let unsupported_source =
@@ -169,10 +169,17 @@ let test_library_and_cli_failures_have_one_exact_owner _ =
           assert_no_publication_residue case_root)
         invalid_cases)
 
+(** Pre-rewrite FC00 always-accept (vacuous residual, no typed stub). The
+    shipped port.clog is a locked module since the FAM-1 rewrite; the
+    residual-scanner probes run on this byte-identical pre-rewrite program
+    (9ac9e44bf^) on the older residual route until parity. *)
+let legacy_fc00_always_accept =
+  "% FC00 always accept — vacuous residual (no typed stub).\nalways_accept.\n"
+
 let test_residual_whitespace_probe_has_exact_native_span _ =
   with_temp_dir "residual-whitespace" (fun root ->
       let input = Filename.concat root "invalid.clog" in
-      write input (read source ^ "\n@@@\n");
+      write input (legacy_fc00_always_accept ^ "\n@@@\n");
       let output = outputs root in
       let result = run_compile ~source:input output in
       assert_closed_failure ~route:"FC00 residual whitespace"
@@ -191,15 +198,31 @@ let test_residual_whitespace_probe_has_exact_native_span _ =
 
 let invalid_route_expectations =
   [ ("FC00/always-accept", ("CLOG-RESIDUAL-SC", (4, 1, 4, 1)));
-    ("FC01/claim", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
-    ("FC01/port", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
-    ("FC01/refund", ("CLOG-LC2-E-PARSE", (10, 1, 10, 1)));
-    ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (11, 1, 11, 1)));
-    ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (15, 1, 15, 1)));
-    ("FC04/nft-mint-one-shot", ("CLOG-RESIDUAL-SC", (6, 1, 6, 1)));
+    (* Rewritten (locked-module) ports own trailing garbage at their own
+       length: the probe appends "\n@@@\n" after the file's trailing
+       newline, so @@@ lands on line count + 2. FC06 still ships
+       the older route, so its span is unchanged. *)
+    ("FC01/claim", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
+    ("FC01/port", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
+    ("FC01/refund", ("CLOG-LC2-E-PARSE", (27, 1, 27, 1)));
+    (* Item-4 rewrite: the locked module is 24 lines, so the appended
+       "@@@" mutant now lexes at 26:1 (same code, moved span). *)
+    ("FC02/hello-owner", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
+    ("FC03/multisig-threshold", ("CLOG-LC2-E-PARSE", (43, 1, 43, 1)));
+    (* Item-4 rewrite (lane 91, r2/r3): the FC04 locked module is 17
+       lines, so the appended "@@@" mutant lexes at 19:1 (same code,
+       moved span; CLI probe 2026-11-14: CLOG-LC2-E-PARSE 19:1-19:1). *)
+    ("FC04/nft-mint-one-shot", ("CLOG-LC2-E-PARSE", (19, 1, 19, 1)));
+    (* R2-B1 (lane 91, r9): the shipped FC05 dispatch is restored to
+       its main text (23 lines), so the appended "@@@" mutant now lexes
+       at 25:1 (same code, moved span). *)
     ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
-    ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (26, 1, 26, 1)));
-    ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (10, 1, 10, 1))) ]
+    (* B1 arity gates (lane 91, r7): the FC06 locked module is 70
+       lines (exact-arity gates on both legs), so the appended "@@@"
+       mutant lexes at 72:1 (same code, moved span; CLI probe
+       2026-11-16: CLOG-LC2-E-PARSE 72:1-72:1). *)
+    ("FC06/htlc-hashlock", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
+    ("FC07/gift-simple", ("CLOG-LC2-E-PARSE", (21, 1, 21, 1))) ]
 
 let test_all_enrolled_invalid_routes_are_owned _ =
   with_temp_dir "invalid-routes" (fun root ->
@@ -208,7 +231,12 @@ let test_all_enrolled_invalid_routes_are_owned _ =
           let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
           Unix.mkdir case_root 0o700;
           let input = Filename.concat case_root "invalid.clog" in
-          write input (read enrolled_source ^ "\n@@@\n");
+          let probe_source =
+            if String.equal route "FC00/always-accept" then
+              legacy_fc00_always_accept
+            else read enrolled_source
+          in
+          write input (probe_source ^ "\n@@@\n");
           let output = outputs case_root in
           let result = run_compile ~source:input output in
           let expected_code, expected_span =
@@ -287,9 +315,21 @@ let early_fc01_claim_context =
          datum_beneficiary = frozen_fc01_ben_pkh
        })
 
+(** Pre-rewrite FC01 claim (m8 narrowing: spending just-datum). The shipped
+    claim.clog is a locked module since the FAM-1 rewrite; the semantic
+    mutation cells run on this byte-identical pre-rewrite program
+    (9ac9e44bf^) on the older public route until parity. *)
+let legacy_fc01_claim =
+  "% FC01 claim — m8 narrowing: spending just-datum, vesting_datum fields.\n"
+  ^ ":- plutus(v3).\n" ^ ":- context(Ctx).\n" ^ "\n"
+  ^ "script(Ctx, spending(_Ref, just(D))),\n"
+  ^ "datum(D, vesting_datum(Beneficiary, Deadline)),\n"
+  ^ "tx(Ctx, Tx),\n" ^ "signatories(Tx, Signers), member(Beneficiary, Signers),\n"
+  ^ "validity_from(Tx, From), From >= Deadline.\n"
+
 let test_semantic_mutation_changes_public_artifact _ =
   with_temp_dir "mutation" (fun root ->
-      let original = read (route_source "FC01/claim") in
+      let original = legacy_fc01_claim in
       let mutated =
         original
         |> replace_once ~needle:"From >= Deadline" ~replacement:"From >= 0"
@@ -387,8 +427,10 @@ let test_predicate_name_and_irrelevant_fact_invariance _ =
         |> replace_once ~needle:"authorized_now" ~replacement:"approved_now"
       in
       let irrelevant =
-        replace_once ~needle:"blocked_member(bob)."
-          ~replacement:"blocked_member(bob).\nblocked_member(outsider)." original
+        replace_once
+          ~needle:"blocked_member(\"626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")."
+          ~replacement:"blocked_member(\"626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\nblocked_member(\"6f757473696465725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")."
+          original
       in
       let baseline = compile_text root "baseline" original
       and renamed_output = compile_text root "renamed" renamed

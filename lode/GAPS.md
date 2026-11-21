@@ -1,3 +1,68 @@
+## 2026-11-21 CardaLog FAM-1 r14: depth metric recalibrated to flat-bracket counting (lane 91, r14; controller ruling option A)
+
+- **N2 recalibrated (commits 5fefa39ba, ad102a951).** `term_nesting_depth`
+  (src/uplc/optimize.ml:5911, spine walk :5917; docs :5855-5873 and
+  optimize.mli:235-252) counts a left-nested Apply spine as ONE level:
+  the pinned pluc counts each flat `[...]` application bracket once
+  however wide, and the printer (`uplc_pp collect_args`) spells a
+  spine as one bracket — so the metric measures what pluc parses.
+  Var/builtin/error leaves stay 0, constants keep the full type-tree
+  count, lam/delay/force/case single-chain boundaries unchanged.
+  Calibrated on 127 probes (the review's 36 plus 91 new: an
+  ifThenElse-quad ladder, n-ary ladders of widths 2/3/8/16 nested to
+  the pluc boundary, one 1022-wide bracket; `r14/calib14.py`, exit 0):
+  metric verdict == pluc `--parse-only` verdict on every probe, with
+  zero margin (each ladder's 1024-loads/1025-refuses pair agrees, and
+  so does each ladder's old-metric flip pair). The old binary folding
+  misfires on 21 probes, always by overcount (per-width old program
+  depths: quads 2k+3, w2 k+3, w3 k+4, w8 k+9, w16 k+17). Four new
+  OUnit cells in `test/cardalog/test_pluc_roundtrip.ml` (spine-one,
+  quad boundary k=511, located spine, 400-quad pluc roundtrip).
+- **Sweep main 3bab7f68c vs HEAD: 3122 rows, 168 diffs, zero
+  depth refusals.** 166 are CardaLog (own language): 80 status rows in
+  decided/forward-parity classes (E3102->E3013 x38 called-no-clauses;
+  ok->E3013 x8 RULING-2 unported; narrowing/E3102/E2001->ok x10
+  forward parity; LC2-E-LEGACY->E3102/E3013 x6; E3102->E3103 x4 range
+  restriction; E3103->E3013 x2 (CU-164, both decided refusals);
+  ok->E2013 x2 datum strictness; 10 missing-src rows on lane-added
+  fixtures) and 86 byte rows (42 same-source
+  printer/lowering evolution, 44 lane-added/rewritten sources). The
+  2 non-CardaLog rows are both CABOL -O1 guard rescues on same
+  sources; pascard/abas/karda zero. Ordered rows: CU-017/059/106 -O1
+  (cabol and pascard) and CU-229 default byte-identical to main;
+  CU-229 default metric 987 both sides, loads.
+- **Rescue list, measured truth (supersedes the r10 table's
+  four-rescue premise).** CU-059 (CABOL), CU-017 (PasCard) and CU-106
+  (PasCard) no longer fire the guard at -O1: they parse-load, so the
+  head artifacts are main-identical. CU-006 -O1 still rescues (main
+  metric 1074, pluc parse-refuses -> head metric 588, loads including
+  `echo-flat`). CU-229 -O1 now rescues instead of refusing (main
+  metric 1042, parse-refuses -> head metric 924, parse-loads; the
+  ladder succeeds at parse level, so per Ruling 1's mechanism the
+  compile emits rather than refusing BE-UPLC-DEPTH — the order's
+  "still refuses" premise assumed the ladder would still fail). For
+  every guard-firing row main's artifact is parse-unloadable, as
+  Ruling 1 requires. Whole test/cardalog green (91 suites, 1674
+  tests, 0 failures), test-golden-uplc green (97 passed, 0 failed, 18
+  skipped), test-example-sourcemaps PASS (83 pairs).
+- **Finding (forward question, not implemented): parse-loadable is not
+  flat-encodable in pluc.** pluc flat-encodes with the OLD binary
+  budget (measured on the ladders: old depth 1024 loads, 1025
+  refuses, e.g. w2_1021/w2_1022, w8_1015/w8_1016, w16_1007/w16_1008).
+  Pre-existing on main, independent of this lane: main's own CU-229
+  default (old 1330), pascard CU-017 -O1, cabol CU-059 -O1 and pascard
+  CU-106 -O1 artifacts parse but fail `echo-flat`, while cabol
+  CU-017/CU-106 -O1 and pascard CU-059 -O1 pass both. (Our
+  `Flat_encode` models the codec bit-for-bit but NOT pluc's
+  nesting-depth rejection, per the `exact_flat_bytes` comment in
+  src/backend/compile.ml; the CLI flat payload comes from pluc.)
+  Consequences at HEAD: the CU-229 -O1 rescue (old 1045) and the
+  main-identical CU-229 default (old 1330) parse but do not echo-flat.
+  If "load" should also cover CLI flat-payload production, the guard
+  would need a second (binary) criterion — which would un-ship the
+  byte-identical rows the option-A ruling requires. Left for the
+  controller; the metric change itself is complete per the ruling.
+
 ## 2026-11-18 PasCard lane 88 r13 — ADDENDUM 8: purpose casts for value legs (D-1), policy-id key slot (D-3)
 
 Lane 88 r13 implements the two 2026-11-18 user decisions. (1) Value
@@ -119,6 +184,694 @@ cap outcome stands as measured. Full table:
   with a pubkey const. Review to adjudicate: add a variant leg vs accept
   the documented gap.
 
+## 2026-11-18 CardaLog FAM-1 r12: review-r4 notes N1-N3 (lane 91, r12)
+
+- **N1 (dead `:- param` now type-gated; commits 5583e8131).** The r10
+  R3-B2 row above overstated the gate ("validates every sidecar
+  value"): a declared parameter no clause calls compiled any sidecar
+  value into an inert, byte-identical artifact. The expectations are
+  now declaration-driven (`Locked_typed.program.param_types`: the
+  resolved position-1 `:- argument` type of EVERY declared `:- param`,
+  called or not) instead of the call-site walk — the
+  PasCard/AdaBasic/Karda posture (every `checked_param`/binding/declared
+  name). Pinned in `test/cardalog/test_locked_params.ml` (`dead param
+  misfits refused`: wrong-length key + non-integer sidecars refuse with
+  located BE-PARAM-TYPE at default and -O1; fitting values compile at
+  both).
+- **N2 (depth metric exact for var/builtin/error leaves; commits
+  54f822009, 3a7185126).** `term_nesting_depth` counted those leaves 1
+  while the pinned pluc counts 0 (conservative by one per leaf); now 0,
+  exactly as pluc counts, while constants keep the full type-tree count.
+  Re-calibrated against pluc on the review's 36 depth probes
+  (var/builtin/error, unit/integer/bytestring/Data, list/pair nestings):
+  metric <= 1024 iff pluc loads, 36/36 (`r12/calib_depth.py`). New leaf
+  cell `guard counts var builtin error leaves as zero` next to the
+  `test_guard_type_nesting_*` cells (the constant-leaf arithmetic cell
+  is unchanged). Shared file `src/uplc/optimize.ml` changed: pre-vs-post
+  five-language sweep over all 3122 tracked-source rows at default and
+  -O1 (post-N2 binaries vs the review's kept pre-N2 rows + artifacts,
+  `r12/sweep12b.py`): 2472 ok rows byte-identical (CABOL 1322, PasCard
+  342, Karda 300, AdaBasic 274, CardaLog 234 — zero movement outside
+  CardaLog), 648 refused rows code-identical, 2 diffs both CU-229 CABOL
+  rows where the review recorded a 600 s harness timeout and the longer
+  run completes as the same BE-UPLC-DEPTH refusal. CU-229 still refuses
+  with no artifact at both levels; only the message depth moves 1331 ->
+  1330 (default) and 1164 -> 1163 (-O1), the corrected leaf (`r12/cu229`
+  logs). No other language changes bytes, status, or code.
+- **N3 (shipped FC05 fee rise is the FAM-2 key-width allowance).** The
+  r11 row's +50 flat bytes (582 -> 632 default, 1187 -> 1237 -O1: the
+  3-byte atom `ben` -> the 28-byte frozen key at two constant sites)
+  cost exactly 50 x 44 = 2200 lovelace. Re-measured lane-side (main text
+  on the MAIN-ref compiler vs shipped text on HEAD, accepting ok_45 and
+  split_20_20 vectors, `r12/fee12.py`): default ok_45 30494.40 ->
+  32694.43 (+2200.03, +7.21%), split_20_20 +2200.05 (+6.80%); -O1 ok_45
+  +2200.03 (+3.49%), split +2200.05 (+3.30%); memory +0, cpu +450/+675.
+  The rise is the decided FAM-2 key-width allowance, not codegen drift.
+
+## 2026-11-18 CardaLog FAM-1 r11: R3-B1 decision (C) + cost-unit pin (lane 91, r11)
+
+- **R3-B1 decision (C) (shipped FC05 claim; r11).** The controller
+  rejected both (A) ship-it-refusing and (B) weaken-FAM-2 and ordered
+  (C): keep the shipped
+  `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`
+  on main's text and main's older every-output-counting route, changing
+  ONLY the key literal `ben` (line 8) to the FAM-2-valid frozen
+  beneficiary key `82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b`
+  (the FC05 SPEC / sibling PasCard value; mirrors the r7 FC06 buyer fix).
+  It compiles on HEAD again; verdicts equal main's text on main's
+  compiler for every key-substituted vector (20+20, 25+25, 15x3 accept;
+  underpaid, wrong beneficiary, wrong signer reject; plus ok/exact/
+  split-distinct/early cells), default and -O1, real pluc probe
+  `T/l91-cardalog/r11/probe_b1_r11.py`. Flat bytes (main text vs
+  key-substituted, MAIN-ref compiler): 582 B -> 632 B default,
+  1187 B -> 1237 B -O1; the pretty-UPLC diff is exactly 2 lines, each a
+  key-constant-only swap at the signer-match and paid-to-match sites
+  (2 sites x 25 B = +50 B). HEAD vs MAIN-ref on the new text is
+  flat-byte-identical at both levels (same route/codegen). The locked
+  rewrite stays `test/cardalog/fixtures/fc05_locked_claim.clog` with its
+  equal-split expected failures (lane 94). Supersedes the r10 row's
+  "flat-identity unreachable" NOTE below (kept as history).
+- **test-cost-unit pin (r11).** `test_the_five_gaps_are_named` failed
+  because lane 91 r2's FC04 cardalog-port rewrite gave the port
+  accepting/rejecting contexts, so `fc04-cardalog-port` is no longer a
+  declared gap. Proven lane-caused (on MAIN 50d59c95e the row is
+  note-only CLOG-E2001, so the five-list passes; only the manifest row
+  changed). Re-pinned to the exact four remaining gaps with the reason
+  (commit 610ca6313); the assertion stays an exact equality.
+
+## 2026-11-17 CardaLog FAM-1 r10: review-r3 blockers + controller rulings (lane 91, r10)
+
+- **R3-B1 (shipped FC05 claim; commit e611f6822).** The shipped
+  `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`
+  is main's text again (byte-identical; verified empty diff). The locked
+  rewrite lives on as `test/cardalog/fixtures/fc05_locked_claim.clog`
+  with the equal-split rows as expected failures (user decision +
+  lane 94). NOTE: main's text carries the atom key `ben`, so on HEAD it
+  refuses with the located FAM-2/LD-D4 key error (CLOG-E2013, decided
+  class, same as the fc01 raw-atom files) instead of compiling to main's
+  artifact — "flat bytes == main" is unreachable without weakening FAM-2
+  (controller decision recorded in the lane 91 r10 report). BASE accepts
+  20+20 / 25+25 / 15x3; the fixture collapses them (reject, default and
+  -O1, ON and OFF). The reviewer N8 cost pair belongs here: claim.clog
+  old vs twin OFF FAILs the ADDENDUM 7 cap (+62.9%/+34.8%); part of the
+  rise is the FAM-2 key width (3-byte atom vs 28-byte key), an allowance
+  that has not been measured.
+- **R3-B2 (BE-PARAM-TYPE on `:- param`; commit 0e4dda2b3).** FIXED. The
+  locked `:- param` route validates every sidecar value against the
+  checker's own resolved `:- argument` types (payment_key_hash: 28
+  bytes; integer: integer; tx_info/data/untyped: any Data), with a
+  located error naming the parameter (expected + actual type/length) —
+  the family posture, as in pascard/adabasic/karda. 12 misfit rows +
+  4 fitting rows through the real CLI seam in
+  `test/cardalog/test_locked_params.ml`.
+- **R3-B3 (installed API baseline; commit 3c6379597).** Re-pinned for the
+  two r9 readers; additive only; ox_h11 (2), ox_h12 (3), rb01 (10) green.
+- **RULING 1 (depth guard; shared code `src/uplc/optimize.ml`,
+  `src/backend/compile.ml`).** The guard may rewrite an artifact (and
+  thin its -O1 source map) ONLY where the unguarded artifact cannot load
+  in the evaluator; everywhere else it returns the term physically
+  unchanged. The measure now counts type nesting in list/pair constants
+  as pluc does (calibrated 2026-11-17: list-of-int fails under 1021 lams
+  and loads under 1020; list-of-pair under 1019; pair under 1020; atoms
+  and Data add nothing). Where the ladder still ends over the limit
+  (CABOL CU-229), the compile refuses with located BE-UPLC-DEPTH naming
+  the measured depth and the 1024 limit — never a silent unloadable term
+  (proved: pre-fix CU-229 emitted 1344593 B of text pluc refuses with
+  "Term nesting too deep"; post-fix it refuses BE-UPLC-DEPTH with no
+  artifact). The four rescued non-CardaLog artifacts, before (BASE -O1,
+  unloadable) vs after (HEAD -O1, loads in pluc), map density
+  segments/names:
+
+  | unit | BASE map | HEAD map | HEAD flat |
+  | CU-006 (CABOL) | 19757 / 671 | 14253 / 228 | 6329 B |
+  | CU-059 (CABOL) | 107257 / 2177 | 67497 / 497 | 29675 B |
+  | CU-017 (PasCard) | 14641 / 898 | 9009 / 206 | 3788 B |
+  | CU-106 (PasCard) | 8857 / 547 | 5511 / 135 | 2335 B |
+
+- **RULING 2 (five unported tx_info `:- param`s reverted; in tree).** The
+  deployment-value sanction (ADDENDUM 6(4)) does not cover checks: the
+  five tx_info-typed parameters standing in for unported logic are back
+  to main's text (`:- predicate` + `:- argument` + `:- determinism`, no
+  clauses) — ledger_mint_redeemer_present (CU-051),
+  validity_entirely_before_epoch + groth16_proof_verifies (CU-063),
+  guess_verified (CU-141), unvested_value_preserved (CU-154) — and all
+  four units refuse located CLOG-E3013 on HEAD (decided class, same as
+  the nine sweep units). They are UNPORTED (logic in the off-chain
+  remainder / CLG-15): no sidecar, no artifact, no accepting context.
+  CU-154 keeps `:- param(vesting_owner/1)` (payment_key_hash deployment
+  value, sanctioned) but the unit stays refused on the unported check.
+- **RULING 3 (what the migrations preserve + sizes).** The `:- param`
+  migrations preserve verdicts vs main ONLY for non-matching sidecar
+  values (0 diffs on the compiling corpus units x contexts x levels);
+  matching values newly ACCEPT, by design — the deployed leg can now
+  pass (42 accepting rows: CU-031 8, CU-035 12, CU-111 20, CU-214 2). Applied
+  flat sizes, BASE (main text) vs HEAD (applied, non-matching sidecar),
+  default and -O1:
+
+  | unit | default | -O1 |
+  | CU-031 | 1256 -> 1279 (+23) | 3244 -> 3254 (+10) |
+  | CU-035 | 579 -> 619 (+40) | 1656 -> 1691 (+35) |
+  | CU-111 | 728 -> 791 (+63) | 1981 -> 2061 (+80) |
+  | CU-144 | 495 -> 762 (+267) | 1436 -> 1761 (+325) |
+  | CU-203 | 306 -> 564 (+258) | 843 -> 1340 (+497) |
+  | CU-214 | 940 -> 3680 (+2740) | 2487 -> 6937 (+4450) |
+
+  BASE's clauseless relations lowered to `false` with the continuation
+  dropped, pruning the guarded legs; `:- param` performs the real check
+  (decode + unify + surviving leg).
+- **RULING 4 (round-trip cell; in tree).** `test_pluc_roundtrip.ml` no
+  longer evaluates the curried CU-214 audit form with the context as its
+  first argument: the verdict-agreement cell compiles CU-214 applied
+  (expiry 999999, owner 28x0x44, both levels) and evaluates the true
+  single-argument application (reject/reject).
+
+## 2026-11-17 CardaLog FAM-1 r9b: R2-B2 fixed, :- param convention shipped (lane 91, r9b)
+
+- **R2-B2 FIXED (commits 071d573a0..4a5ac211d + test, r9 + r9b).**
+  User decisions (ADDENDUM 6(4), 2026-11-17): CLOG-E3013 stays and names
+  `:- param(p/n)`; `:- param` compiles on the locked route (deployment
+  values bound at apply time, leading-binder seam, hash-after-apply);
+  the 10 corpus files + 9 sweep units with deployment values migrated
+  from dummy `1 = 0` clauses (CU-125 arity-2 unported logic stays
+  explicit-empty); verdicts preserved (0 diffs). Two evaluator-defects
+  fixed: (a) text printer spelled Data constructors lowercase, which
+  pinned pluc rejects — every applied (`--params`) artifact text was
+  unloadable (uppercase now; maps stable, same length); (b) -O0/-O1 ran
+  no depth compression, so CU-214 (CPS depth 611) and the FC05 locked
+  dispatch (810756 B text) exceeded pluc's 1024-AST-level limit — the
+  backend now guards nesting depth after UPLC optimize (beta+deadbind,
+  then +constfold, then full O3 shaping, only when over the calibrated
+  limit; at-or-under returns physically unchanged). CU-214 audit
+  3612/6867 B and applied 3680/6937 B flat (default/-O1) load; FC05
+  fixture 2518/5084 B loads; O3 bytes identical pre/post fix.
+  `test/cardalog/test_pluc_roundtrip.ml` pins it: depth arithmetic, the
+  two repros (load + verdict agreement across levels), and the
+  family-wide sweep (269 tracked `.clog` at default and -O1, 240
+  artifacts, 0 load failures).
+- **CU-144/CU-203 -O1 rises explained (not removed).** Applied -O1:
+  CU-144 1758 B (BASE 1442), CU-203 1340 B (BASE 849). BASE's clauseless
+  relations lowered to `false` with the continuation dropped, pruning the
+  guarded legs; `:- param` performs the real deployment check (decode +
+  unify + surviving leg). Verdicts preserved.
+- **FC05 -O1 note for the r8 line above:** the locked rewrite lives as
+  `test/cardalog/fixtures/fc05_locked_dispatch.clog` (R2-B1); its -O1
+  now encodes via the depth guard. The equal-payout verdict gap still
+  needs lane 94's every-output fold.
+
+## 2026-11-17 CardaLog FAM-1 r8: size state, N3 rows, E2001 main defect, R2 dispositions (lane 91, r8)
+
+- **Size state (merged main 50d59c95e; witness bytes; r8 fee_rerun + r2
+  batteries corroborate).** FC04 ON 808/1947, OFF 393/639 B (old seam
+  artifact 360/651 B re-verified r8 via the residual `--source`
+  profile, verdicts identical: mint_one accept, zero/two/no-input
+  reject/check). Residue +33 B default / -12 B (-O1 passes): 12
+  single-use non-total lets (~2.75 B each) — authority walk 5
+  (ll_r_58/72/76/78/80), mint walk 6 (ll_r_6/31/115/123/125/131),
+  purpose/head 1 (clog_psg_16). Locked-side exhausted (CPS prims
+  mandatorily letcont-bound; all 12 uses conditional; fault-timing
+  load-bearing; no O3 pass takes them); needs shared CPS Case node
+  or totality-lane coordination (F4). FC06 ON 1451/3881, OFF 682/1780
+  (old 808/1893; margins 126/113 B). Twin ON-vs-OFF verdicts
+  identical on the 39-vector FC04, FC02 and FC06 batteries except the
+  documented checks-OFF disclosure rows (ruling 18/09/02) and the
+  pre-existing ctx_two_fields kind move. N10: the r7 ITEM 1(a) size
+  patch also moves checks-ON bytes (FC04 848->808, FC06 1503->1451
+  default) with identical verdicts.
+- **N3 FC03/FC05 fee rows (r2-measured old/base + fees on archived
+  builds with pinned pluc; twin bytes corroborated r8 on the merged
+  tree).** FC03 old 414/22700.54 and 820/45767.32; twin ON 1977 and
+  4708, OFF 696/32865.68 and 1290/60865.63 — OFF exceeds old by
+  282 B / 470 B. FC05 dispatch-claim old 1029/53398.14 and
+  2311/121775.28; twin ON 2524/124665.71 and (-O1 unencodable),
+  OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
+  412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
+  68635.26/156504.84). ADDENDUM 4/5 caps not met; retirement OFF so
+  this blocks the flip, not the merge. R2-B2.1: FC05 dispatch ON -O1
+  (810756 B text) is unencodable by pinned pluc on the merged tree
+  too (pre-existing since d50b29976; needs lane-94 fold work).
+- **ITEM 3 E2001 main defect (r8 archaeology, reported not fixed).**
+  The FC04 old program (f173c321b^ port.clog, 4 lines) still compiles
+  on the older route (library `Surface.compile` green;
+  `compile --source` exit 0 with map; 360 B artifact above). The
+  default CLI refuses it: bounded-auth plan check runs first
+  (CLOG-E2001, needs declarations; ordering from 8ee26cd69, Aug 27)
+  and the surface fallback — which compiles fine — is failed by the
+  nonempty-source-map gate the residual cardano-policy path does not
+  satisfy (7575104ad, Aug 29, "fallback success requires nonempty
+  Source Map v3"). Candidate fixes (controller): emit maps from
+  `compile_cardano_policy_with`, or route cardano-policy shapes to
+  the mapping public-line path.
+- **R2 dispositions (review r2, VERDICT: REVISE).** Fixed r8: R2-B3
+  (claim.clog verdict pins), N1/N2/N4/N7/N8/N10. Needs controller:
+  R2-B1 (FC05 equal-payout accept-vs-reject needs lane 94; sequence
+  or explicit gap acceptance), R2-B2.2 + NOTE 1 (E3013 posture is a
+  user decision: keep+document, downgrade, or lower `:- param`),
+  N5 docs gated on NOTE 1. Retirement stays OFF.
+- **Retirement: OFF** (FC04 default pair 393 > 360 fails; -O1 passes;
+  no CLOG-SURFACE-RETIRED pins in HEAD tests).
+
+## 2026-11-17 ox-h11 installed-interface digest baseline stale — RESOLVED (lane 91 r7)
+
+- **FINDING (pre-existing, test-only, no verdict or byte impact):** six
+  digest rows were stale against approved lane-91 interface changes
+  (r2 FAM-2 validated keys 521fddf99: `fc01_live_plan.mli`,
+  `fc03_live_plan.mli`, `fc05_cancel_plan.mli`, `fc05_claim_plan.mli`,
+  `syntax.mli` token `Equals_token` d328f006a; r7 B2 bridge spelling:
+  `fc03_fixture_plan.mli`). A further eleven apparent mismatches are
+  false positives of a naive file-md5 audit: those interfaces carry
+  the approved explicit-request variant lines the test strips before
+  hashing (verified with an exact port of
+  `strip_explicit_request_variants_mli`; 18/29 pins reproduce
+  byte-exact, and the `syntax.mli` pin reproduces exactly after the
+  `Equals_token` needle refresh — the needles absorb the drift).
+- **FIXED in lane 91 r7:** all six rows re-pinned to exact normalized
+  digests (each change attributed to its approved commit; the
+  `syntax.mli` digest pin is unchanged, only its Q-R needle gains
+  `Equals_token`). Suite 2/2 green on HEAD. BASE (main) is unaffected:
+  r2 is not on main and the F1-F3 rows are strip-immunized.
+
+## 2026-11-15 CardaLog FAM-1 r5 item-1 attribution + prefix-walk fix — DONE (lane 91, r5)
+
+- **Attribution (measured, ledger-context off, witness bytes).**
+  Sequential peels (one check class/leg removed at a time, exact
+  telescoping sums) plus full-context one-removal variants:
+  - FC02 (old 285B, twin-off 351B, residue +66): purpose 96 /
+    message-eq 19-20 / message-read 5 / signature 186-217 (includes
+    the runtime per-element 28-byte key-width validation, no
+    short-circuit) / min-scaffold 14. Old-route removals refused
+    (CLOG-LC2-E-SHAPE: authorization rule must contain exactly one
+    negated deny goal), so no old-side marginals exist. Purpose is
+    same-check: old rejects a rewarding purpose with correct message
+    and owner signature (also with inputs present) while the
+    purpose-free twin accepts. FAM-2 key validation is static
+    (checker refuses non-56-hex, CLOG-E3011) with ~0 runtime bytes
+    (G2-form+Key-equality twin measures byte-identical to enrolled
+    at default, 351B). Allowance 0; uncaused 66B.
+  - FC04 (old 360B, twin-off 505B, residue +145; -O1 old 651B vs
+    721B, residue +70; N3: the old bytes are the library-seam
+    artifact via Surface.compile_with — the BASE CLI refuses
+    port.clog with CLOG-E2001, so no public-route old program
+    exists): authority 197 (old 138) / mint-check 121 /
+    mint-read 56 (old mint leg total 132) / head+purpose 117 /
+    min-scaffold 14. Purpose pair: purpose-carrying 346 vs
+    purpose-free 251 (95B) and 401 vs 309 (92B). Old route already
+    has Guard_minting purpose gate, own-policy projection, and both
+    legs (`Residual_sc_pred.compile_minting_legs_with`,
+    `Fragment.minting_exactly_one_token` /
+    `minting_authority_input_spent`), so every twin check is a
+    same-check. Allowance 0; uncaused all (145/70).
+  - FC06 (old 808B, twin-off 883B, residue +75): refund leg 383 /
+    claim leg 249 (preimage 67 + sha 7 + sign/head rest) /
+    tag+dispatch-call 20 / head+datum+purpose 218 / min-scaffold
+    14. Full-context: validity pair 339, both-sigs 282 (includes the
+    runtime per-element 28-byte key-width validation on both signer
+    walks, no short-circuit), sha 7.
+    Old FC06 port (`Fc06_dispatch_family`: "purpose gate ->
+    datum envelope -> context") already gates purpose, checks the
+    strict Constr-0/4 datum envelope, and dispatches both legs, so
+    every twin check is a same-check. Old-route removals refused
+    (CLOG-E2792 exact-shape port, CLOG-E2011). Allowance 0;
+    uncaused 75B.
+  Verdicts identical on all accept/reject vectors for every variant
+  that keeps the checked leg; old-route purpose enforcement
+  re-verified by rewarding-purpose probes (old rejects, nopurp twin
+  accepts).
+- **Size fix F1 (this session): prefix walk for skip-arity ledger
+  patterns** (`src/cardalog/locked_lower_common.ml`,
+  `decode_constr` + P_constr site): with ledger-context off, a
+  ledger-shape pattern now walks only to the last field the pattern
+  reads instead of the full width (arity checks stay on the checks-on
+  `take` path; tag/kind handling unchanged; cache key gains the walked
+  prefix). Effect on twin-off bytes: FC02 414->351, FC06 939->883,
+  FC04 757->505 (default); FC04 -O1 994->721, FC02 -O1 534->466
+  (now passes with margin), FC06 -O1 1728->1670. Checks-on (`on`)
+  bytes unchanged everywhere (848/1985 FC04 etc.), verdicts
+  unchanged. Durable test:
+  `test_locked_mint_once.ml` prefix-probe verdicts + 340B bound
+  (pre-fix 407B).
+- **F1 checks-off disclosure (r7; rulings 02/09/18):** with
+  ledger-context off, the twin additionally accepts three shapes the
+  base route faulted or rejected: too-short ledger lists (a list
+  shorter than the walked prefix is an evaluator fault; ruling 02),
+  one-bound validity intervals (ruling 09), and ScriptContext tag 1
+  (ruling 18). All three stay inside the opted-out class; the
+  checks-on rows keep the full shape. See USAGE.md
+  `--unchecked=ledger-context`.
+- **Remaining uncaused residues (next):** FC04 145/70 (authority
+  197 vs 138; mint 177 vs 132; head 117), FC06 75 (validity
+  interval decode 339; claim/refund sign walks), FC02 66
+  (signature walk 186). Suspects: per-row rep-conversion layers in
+  the locked G4/G8 lowerings vs the older fragments' flat prim
+  nesting; interval-decode density for validity. Retirement stays
+  OFF.
+- **Size fix F2 (session 2, committed 1a6e77873 signed):**
+  terminal-miss error at terminal Bool points
+  (`locked_lower_common.ml` `terminal_miss` + 12 call-site
+  swaps; Fold/Count keep accumulator failure; `locked_fold.ml`
+  untouched per lane 94). Twin-off bytes now FC02 347, FC04
+  498 / 713 (-O1), FC06 864; residues 62 / 138+62 / 56.
+  Checks-on bytes and all verdicts unchanged; whole
+  test/cardalog + test/family green.
+- **F3 dead (session 2):** `lower_endpoint` dispatch shares
+  (sharing probe FORK2-OK); the tx_info miss is single-pattern
+  lib inlines, not the endpoint.
+- **Residue mechanism (session 2, measured):** old FC06 uses 84
+  delay-free `case`s and zero ifThenElse; twin keeps 12
+  force+ifThenElse+2delay sites (FC04 10 vs old 4; FC02 3 vs
+  old 0). Backend o3 pv11case rewrites force(ifThenElse) to
+  `case` only for statically-known-Bool conditions with
+  Delay-safe branches; locked CPS let-chains (unknown-typed
+  links, nested TIfs, case-conditions) defeat it.
+- **F4 verdict (session 2):** dead-let census (binder-only
+  `ll_r_` vars) FC02 12 / FC04 9 / FC06 30, head-dominant
+  (10/5/24 heads, rest tails). Lowering binds head+tail with
+  both used at emission; o3 pv11pair/pv11list absorbs head
+  uses into case-lambdas, orphaning the head prim; deadbind
+  keeps it because headList/tailList fail on empty (probed
+  pluc 0.2.0: both error on `[]`). beta's strictness gate
+  refuses single-use inline of partial args used non-strictly
+  (under Delay). Backend verdict-safe and correct. No sound
+  locked-side-only win remains. Removal needs shared work
+  (case-aware orphan elimination in deadbind with
+  totality-lane coordination, or a CPS Case node), each with
+  the family-wide 5-language BASE/HEAD sweep. Retirement
+  stays OFF.
+- **F5/F6 landed (session 3, committed 25cd144ab signed):**
+  the dead heads were bound-but-never-used at EMISSION (all-opt
+  bisection: dead with every o3 pass off): descending to a deep
+  read binds intermediate heads nothing wants. `decode_constr`
+  skip-arity walk (`project`, ledger-context off only, where
+  readers are provably pattern-only) binds just read heads and
+  leaves a unit dummy at ignored positions; the mask (pattern +
+  record/si-slot readers, conservative) joins the decoded-fields
+  cache key; take/fold walks always bind. F6 drops the dead
+  last-level tail. Twin-off now FC02 268, FC04 431, FC06 643
+  (old 285/360/808): FC02/FC06 PASS with margin; FC04 residue
+  71/26. Verdicts identical old/on/off on every vector.
+- **F2 REVERTED (session 3, in 25cd144ab):** terminal-miss
+  error aborted fold rows — 4 locked_m3 failures (own hash
+  joins/spending, sum at script, at-script rows: accept->
+  reject). The terminal cell leaks into fold-row bodies (its
+  own doc requires "no enclosing fold"); a row miss must
+  filter the row, not abort the script. F1 tree m3 47/47 OK,
+  F2 tree 4 failures, post-revert 47/47 OK. Proper fix needs
+  lane-94 coordination (clear terminal in walk_list_fold /
+  walk_map_fold row bodies). F2's -4/-7/-19B forfeited.
+- **F5 key fix (session 3, committed 5bda9690e):** splitting
+  the cache key on every pattern mask duplicated shared walks
+  on pipelines without CSE; fc06 on-O1 nested past pluc's flat
+  limit (506KB text, unencodable). Split only when a dummy is
+  actually bound (partial skip mask); all-full masks share the
+  unmasked key (old sharing exactly). on-O1 flat-encodes again
+  (3629); checks-on back at F1 bytes (650/848/1347).
+  Retirement stays OFF (FC04 71/26 remains).
+
+## 2026-11-15 CardaLog FAM-1 FC02 fee-hunt reshape — DONE (lane 91, session 3)
+
+- **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC02 port
+  reads the hello message explicitly (`redeemer_as_bytes/2` + string
+  `=` over G1/G6) instead of head-spelling it (G2): the explicit
+  form lowers leaner under -O1 (534B vs 554B old, cpu/mem also
+  below old) and keeps the older route's rejection kinds on
+  non-bytes redeemers (evaluator fault, as on the typed route;
+  the head-literal form checks there instead — pinned G2
+  behavior in `test_locked_head_redeemer.ml`). Verdicts identical
+  on all seven hello vectors (ok/padded/bad/unsigned/datum-owner/
+  constr/padded-constr) at default, -O1, and checks-off.
+- Cost table (hello_ok accept, cpu / mem / witness bytes / fee):
+  default old 6554648 / 24937 / 285B / 14451.4550, twin
+  checks-on 14061821 / 58313 / 650B / 32978.5174, twin
+  checks-off 11301766 / 39891 / 414B / 21332.57; -O1 old
+  15584404 / 60409 / 554B / 28985.2348, twin checks-on
+  48678336 / 193172 / 1744B / 91391.7324, twin checks-off
+  15510286 / 58392 / 534B / 27983.51. All three reject vectors
+  reject with kind check on every build; Constr redeemers fault
+  with kind evaluator, as on the older route (the head-literal
+  form checks there instead). Twin-on exceeds twin-off by the
+  measured ruling-18 ledger-context class (default +11646, -O1
+  +63408). Parity: twin-off <= old HOLDS at -O1 (27983.51 <
+  28985.23, all of cpu/mem/bytes below old); default still
+  misses (+47%). l4 trailing-garbage pin unchanged (24 lines,
+  26:1). G2 stays a pinned language capability; the shipped
+  port uses the explicit form.
+
+## 2026-11-15 CardaLog FAM-1 FC06 fee-hunt reshape — DONE (lane 91, session 2)
+
+- **DONE 2026-11-15 (lane 91, fee-hunt):** the enrolled FC06 dispatch
+  keeps its verdicts and shrinks from 1261B to 939B (twin-off,
+  default): the entry `htlc/1` destructures the script context and
+  `htlc_datum_v1` Just-datum once, reads the redeemer tag with
+  `redeemer_constr_tag/2`, and selects a semidet `dispatch/7` leg
+  over disjoint literal tag heads (0 claim, 1 refund; LD-D3-clean,
+  no tag facts). The tag tests stay load-bearing (redeemer-shape
+  strictness, phase-8 ADDENDUM 3). Honesty pins re-cut to the new
+  idiom (27/27, each mutation re-verified: swapped/retagged heads
+  compile or refuse via LD-D3 overlap, miswirings differ-or-refuse);
+  l4 trailing-garbage re-pinned to 56:1 (CLI-verified
+  CLOG-LC2-E-PARSE 56:1-56:1, same code moved span).
+- Cost table, claim accept (cpu / mem / witness bytes / fee):
+  default: old 18165512 / 69281 / 808B / 40859.2471152,
+  twin checks-on 18791886 / 77426 / 1347B / 65090.3751806,
+  twin checks-off 16063831 / 59204 / 939B / 45890.2730151;
+  -O1: old 47814032 / 182240 / 1893B / 97254.6397072,
+  twin checks-on 66843687 / 267780 / 3629B / 179946.3358327,
+  twin checks-off 33675637 / 133000 / 1728B / 86134.1134277.
+  Refund accept: default old 41522.98093, on 66247.1733612,
+  off 46399.639735; -O1 old 99176.6881189, on 182769.8055991,
+  off 86549.6060809. All four reject rows reject with kind `check`
+  on every build. Twin-on exceeds twin-off by the measured
+  ruling-18 ledger-context class (default claim +19200, refund
+  +19848; -O1 claim +93812, refund +96220).
+- Parity: twin-off <= old HOLDS at -O1 on both legs (claim -11121,
+  refund -12627). At default it misses by 5031 (claim) / 4877
+  (refund): 939B costs 41316 lovelace in bytes alone, above the
+  40859 cap at zero cpu/mem, so no source-level cut inside the
+  decided check set (envelope R2, datum-shape strictness, FAM-2
+  widths, tag/arity checks; lowerer bool-branch style) can close
+  it. Attribution probes: head+datum+tag alone 265B; claim leg
+  +352B; refund leg +322B (validity read alone +133B);
+  traversal_bound costs 0B; semidet literal heads lower
+  byte-identical to body integer tests. The retirement therefore
+  stays OFF; recorded under DECISIONS NEEDED as the fee-cap STOP
+  row for item 6.
+
+## 2026-11-14 CardaLog FAM-1 Item-4 FC06 dispatch rewrite — DONE (lane 91)
+
+- **DONE 2026-11-14 (lane 91, item 4):**
+  `FC06-htlc-hashlock/cardalog/dispatch.clog` rewritten as a locked
+  module (FAM-1 forward surface): `htlc/1` over the `htlc_datum_v1`
+  Just-datum; redeemer Constr 0 [preimage] is the claim leg (G9b
+  preimage read + G5 sha256 against the datum hashlock, buyer signs),
+  Constr 1 the refund leg (seller signs, lower strictly after the
+  datum deadline). Keys come from the datum (FAM-2 validated, no baked
+  keys). Verdicts preserved (family vectors claim/refund/wrong-preimage/
+  refund-equality/unknown-tag/wrong-arity; frozen contract-context
+  vectors on the pre-rewrite program; G9/G9b twins on the pre-rewrite
+  inline, md5 6b20d97d8b02fb33e9bab14689b80d64). The FC06 claim/port
+  support files stay typed (not the enrolled policy).
+- Cost table, claim accept (cpu / mem / witness bytes / fee):
+  default: old 18165512 / 69281 / 808B / 40859.2471152,
+  twin checks-on 24182506 / 101303 / 1802B / 86876.7417826,
+  twin checks-off 20081191 / 76384 / 1261B / 61339.2106711;
+  -O1: old 47814032 / 182240 / 1893B / 97254.6397072,
+  twin checks-on 71091335 / 284135 / 4977B / 240508.2747535,
+  twin checks-off 34940323 / 137355 / 2496B / 120268.5807883.
+  Refund accept: default old 41522.98093, on 89064.3273141,
+  off 63629.9607815; -O1 old 99176.6881189, on 253413.4277752,
+  off 127082.7996767. All four reject rows reject with kind `check`
+  on every build.
+- The parity fee condition (twin checks-off <= old) does NOT yet
+  hold: twin-off exceeds old by ~50% at default and ~24% at -O1,
+  almost entirely witness bytes (+453B default, +603B O1) from the
+  forward route's decided checks (ruling-18 entry gates, FAM-2 key
+  widths, datum-shape strictness). Twin-on exceeds twin-off by the
+  measured ruling-18 ledger-context class (default claim +25537,
+  refund +25434; -O1 claim +120239, refund +126330). The retirement
+  therefore stays OFF; the rewrite lands with this attribution
+  (FC02/FC04 precedent).
+
+## 2026-11-14 CardaLog FAM-1 G9b claim-preimage gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G9b):** the locked schema gains
+  `redeemer_field_bytes/3` (`redeemer` in, `integer` in, `string` out,
+  `semidet`, library primitive `data_constr_field` — the same builtin
+  path as `datum_field_bytes/3`; the wrong kind is the goal's ordinary
+  failure, as on the older route's `Datum_bytes` redeemer-field read):
+  the FC06 claim-leg preimage read. A tag-1 refund redeemer or a
+  field-less Constr 0 fails the leg fail-closed. Cells in
+  `test/cardalog/test_locked_claim_preimage.ml`
+  (19/19: locked claim accept/reject at default and -O1 through pinned
+  pluc, enrolled FC06 dispatch claim leg as the older-route twin with
+  identical verdicts on the same contexts). Library fingerprint
+  re-pinned (a4251e1e5fed00c20ae3ed9bd35f4361, independently
+  md5-verified). The refund leg lands with the FC06 dispatch rewrite.
+
+## 2026-11-14 CardaLog FAM-1 G9 htlc-datum gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G9):** the locked schema gains
+  `htlc_datum/4` over the new `htlc_datum_v1` schema module (`:- use_module(htlc_datum_v1).`):
+  Constr 0 with exactly four fields — seller/buyer
+  `payment_key_hash` (FAM-2 validated keys), hashlock digest `string`
+  bytes, deadline `integer` — the family's FC06 datum shape. A wrong
+  tag or field count fails the match fail-closed (datum-shape
+  strictness, phase-8 ADDENDUM 2). Cells in
+  `test/cardalog/test_locked_htlc_datum.ml`
+  (14/14: locked accept/reject at default and -O1 through pinned
+  pluc, enrolled FC06 dispatch as the older-route twin with identical
+  verdicts on the same contexts, E3010 field conflict, E3103
+  wrong-arity refusal). No library change, so the fingerprint stands.
+  The full claim leg (sha256 over the redeemer preimage) needs G9b;
+  the refund leg lands with the FC06 dispatch rewrite.
+
+## 2026-11-14 CardaLog FAM-1 G8 mint-exactly-one gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G8):** the locked schema gains
+  `mints_exactly_one/2` (library primitive `mints_exactly_one`):
+  (`currency_symbol` in, `map(currency_symbol, map(token_name,
+  integer))` in), `semidet`; walks the mint Value bare and succeeds
+  iff the policy's own entry holds exactly one token name with
+  quantity one — the same property the older route's
+  `minting_exactly_one_token` core enforces (other policies skipped;
+  absent own entry fails; second own entry, second token name, or
+  non-one quantity is the mode's ordinary failure; malformed mint
+  faults in the unwrap builtins, as on the older route). Entries are
+  pairs: the key is the first projection, the token map the second.
+  There is no nullary clause (import resolution is by name): callers
+  pass the policy and the mint explicitly. Cells in
+  `test/cardalog/test_locked_mint_once.ml`
+  (35/35: locked accept/reject/fault at default and -O1 through pinned
+  pluc, direct `mints_exactly_one/2` calls, enrolled FC04 port as the
+  older-route twin with identical verdicts, E3009/E3010/E3011/E3017 +
+  E3103 refusals). Library fingerprint re-pinned
+  (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
+
+## 2026-11-14 CardaLog FAM-1 Item-4 FC02 rewrite — DONE (lane 91)
+
+- **DONE 2026-11-14 (lane 91, item 4):** `FC02-hello-owner/cardalog/port.clog`
+  rewritten as a locked module (FAM-1 forward surface): validated
+  `pkh('0ee8…f898')` owner fact, head-spelled `"Hello, World!"`
+  redeemer literal (G2), `tx_signer` then `owner` test. Verdicts
+  preserved (portfolio 33/33; fee-harness hello_ok accept,
+  hello_bad_message + hello_unsigned reject, kind `check` both
+  routes). G1/G2/G6/G7 older-route twins now run on a byte-identical
+  inline of the pre-rewrite program (md5
+  d87e63ec3fbae9c6429c0a15b7efdb4d).
+- Fees (rule 5, before -> after): 14451.4550208 -> 33804.3766599
+  (+19353, +134%; cpu 6554648 -> 14469919, mem 24937 -> 59915,
+  witness 285 -> 666 B). The rise is the forward route's decided
+  checks: ruling-18 entry-gate shape validation at every projection
+  (entry gate alone measures 26918 with a trivial body; short-TxInfo
+  goes from a legacy evaluator fault to a locked named check),
+  FAM-2 per-element key-width validation with no short-circuit, and
+  ADDENDUM-3 redeemer-shape strictness. Cross-language FC02 fees for
+  context: karda 12681, cabol 16694, adabasic 21512, pascard 28543.
+  Listed as a top rise; no programs outside the STOP set change fee.
+
+## 2026-11-14 CardaLog FAM-1 G7 user-primitive gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G7):** user programs can wire
+  a locally declared relation to a UPLC builtin with
+  `:- primitive(name/arity, builtin).` (new skeleton directive,
+  `D_primitive` through parse/check). The wiring needs complete
+  predicate/argument/determinism declarations (E3006 otherwise), no
+  source clauses in either order (E3015 — a relation has clauses or a
+  primitive, never both), a known builtin (E3015) and a matching arity
+  against the table in `Locked_primitive` (E3017). Library names cannot
+  collide by construction (predicate declarations refuse imported
+  names, CLG-06 deferred). Wired calls check as imports against the
+  user signature (so a mistyped wired call is E3010) and lower through
+  the same builtin path as library primitives (`lower_imported` /
+  `fold_imported` consult the program's wiring table first). Cells in
+  `test/cardalog/test_locked_user_primitive.ml` (15/15: a user
+  `copy_bytes/2` wired to `bytes_identity` threads redeemer bytes
+  through the cast into a `=` test, accept/reject at default and -O1
+  through pinned pluc, shipped FC02 port as the twin with identical
+  verdicts, E3006/E3010/E3015/E3017 refusals). No library change, so
+  the fingerprint stands.
+
+## 2026-11-14 CardaLog FAM-1 G6 equality-goal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G6):** the locked surface gains
+  `Left = Right` equality goals (new `=` token; `G_equal` through
+  parse/check/lower/fold). One nominal type tests or binds (bytes,
+  integers); Data-carried bytes test against a bytes side, unwrapping
+  with unBData first and faulting fail-closed on non-bytes Data — the
+  same fault the older route raises (straight builtin, no kind probe).
+  Cross-nominal bytes are E3010 (FAM-2: a quoted string is not a key
+  literal; nominal casts are program-level primitives, G7); two opaque
+  Data sides are E3010 (no older-route twin, no rewrite consumer);
+  two unbound sides are E3009; atoms defer to the lowerer (E3103).
+  Cells in `test/cardalog/test_locked_equal.ml` (34/34: locked
+  bytes/bind/mixed/int tests and UPLC embeds at default and -O1
+  through pinned pluc, shipped FC02 port as the bytes/mixed twin,
+  enrolled FC06 dispatch as the integer twin with identical verdicts,
+  E3009/E3010/E3103 + parse refusals). No library change, so the
+  fingerprint stands. The skip-analysis treats `G_equal` like
+  `G_compare` (mentioning the tracked variable disqualifies).
+
+## 2026-11-14 CardaLog FAM-1 G4 input-authority equality gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G4):** the locked schema gains
+  `input_authority_spent/3` (library primitive `input_authority_spent`):
+  (`list(tx_in_info)` in, `tx_out_id` in, `integer` in), `semidet`;
+  walks the inputs list bare, projects each TxOutRef (field 0) then TxId
+  bytes (field 0) and index (field 1), and succeeds iff exactly one input
+  matches — the same exactly-once property the older route's
+  `minting_authority_input_spent` core enforces (second occurrence
+  rejects; mismatch is the mode's ordinary failure; malformed inputs
+  fault in the unwrap builtins, as on the older route). The
+  `authority_spent/2` clause mirrors the older spelling over the
+  context. Cells in `test/cardalog/test_locked_authority.ml` (26/26:
+  locked accept/reject/fault at default and -O1 through pinned pluc,
+  UPLC embeds the authority bytes at both levels, enrolled FC04 port as
+  the older-route twin with identical verdicts, E3009/E3010/E3017 +
+  E3011 + E3103 refusals). Library fingerprint re-pinned
+  (c108dc560ec7415565a6b33907fa7575, independently md5-verified).
+
+## 2026-11-14 CardaLog FAM-1 G3 tx_out_id literal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G3):** `tx_out_id` joins the hex
+  scalars with an exactly-64-hex rule (E3011 otherwise), decoded to 32
+  bytes by the generic payload. Cells in `test/cardalog/test_locked_txid.ml`
+  (9/9 check-time: valid 64-hex accepted incl. a full module compile,
+  56/63/65-hex, non-hex, odd-length and empty refused). No library change,
+  so the fingerprint stands; the decoded bytes reach the chain with G4.
+
+## 2026-11-14 CardaLog FAM-1 G2 head redeemer literal gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G2):** locked heads take a
+  string literal in the `script_context` redeemer position (checker-only
+  change in `locked_heads.ml`; lowering reuses the generic literal-pattern
+  path). Every other opaque head position keeps the E3007 refusal.
+  Cells in `test/cardalog/test_locked_head_redeemer.ml` (13/13: locked
+  accept/reject at default and -O1 through pinned pluc, Constr redeemer
+  hits the named bytes-tag check at both levels, shipped FC02 port as the
+  older-route twin with identical verdicts, E3007 refusals elsewhere).
+  No library change, so the fingerprint stands.
+
+## 2026-11-14 CardaLog FAM-1 G1 locked redeemer-bytes gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G1):** the locked schema gains
+  `redeemer_as_bytes/2` (library primitive `redeemer_as_bytes`):
+  (`redeemer` in, `string` out), `semidet`; unwraps a raw-bytes redeemer
+  with unBData. A Constr redeemer faults in the builtin — the same fault
+  the older route's `redeemer_message_is` core raises (no kind probe), so
+  verdicts agree at default and -O1. Cells in
+  `test/cardalog/test_locked_redeemer.ml` (13/13: locked accept/reject/
+  fault at default and -O1 through pinned pluc, shipped FC02 port as the
+  older-route twin with identical verdicts, E3009/E3010 + E3103 refusals).
+
+## 2026-11-14 CardaLog FAM-1 G5 locked sha256 gap — RESOLVED (lane 91)
+
+- **RESOLVED 2026-11-14 (lane 91, item 3 G5, controller ruling option B):**
+  the locked schema gains `sha256_eq/2` (library primitive `sha256`):
+  both sides bound `string` (bytes), `semidet`; the preimage hashes with
+  SHA-256 and the digest compares equal through the same core the typed
+  route lowers. Gap inventory in the lane r2 report (item 2, row G5);
+  cells in `test/cardalog/test_locked_sha256.ml` (11/11: locked
+  accept/reject at default and `-O1` through pinned pluc, older-route
+  GEN-6 twin with identical verdicts, E3009/E3010/E3017/E3103 refusals).
+  Older routes support only sha256, so no blake/sha3 was added.
 ## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
 
 - **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic

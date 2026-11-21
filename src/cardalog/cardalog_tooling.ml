@@ -1611,6 +1611,169 @@ let cost_bounded_auth_with_status prepared signers =
                         field "source_map_bytes" (int metrics.source_map_bytes) ]) ]),
    bounded_auth_status runtime)
 
+let loc_to_syntax_span (loc : Cabol_backend.Diagnostic.loc) : Syntax.span =
+  {
+    Syntax.start_pos =
+      {
+        filename = loc.filename;
+        line = loc.line_start;
+        column = loc.col_start + 1;
+      };
+    end_pos =
+      {
+        filename = loc.filename;
+        line = loc.line_end;
+        column = loc.col_end + 1;
+      };
+  }
+
+(** {1 R4-P1 — deployment sidecar binding (CLG-28, SUB-PARAM-1)}
+
+    The canonical surface's [PARAM name/1.] declarations name the leading
+    binders; the VALUES come only from the deployment sidecar referenced by
+    [cardalog compile FILE --params SIDECAR]. This section binds that file
+    against the source's declared names through the substrate contract
+    ([Apply_params.parse_and_bind]: exact names, declaration order, Plutus
+    Data CBOR values, fail-closed) and maps the substrate's located
+    [BE-PARAM-*] diagnostics onto the CLI failure envelope with the
+    sidecar's own primary location. *)
+
+(** The canonical [PARAM name/1.] declarations of a source, in declaration
+    order. Programs the canonical grammar cannot parse (typed, locked,
+    residual-sc) declare no parameters on this route. *)
+let declared_param_names (source : string) : string list =
+  match Surface.parse source with
+  | Ok prog ->
+      List.filter_map
+        (function Surface.Param { name; _ } -> Some name | _ -> None)
+        prog
+  | Error _ -> []
+
+(* R4-P1 (CLG-28, lane 91 r9): the locked surface's `:- param(name/1).`
+   declarations, in declaration order, as bare binder names ([] when the
+   source is not a locked module or does not check). The summary carries
+   "name/arity" strings; relation names never contain a slash, so the
+   arity suffix strips cleanly. *)
+let locked_declared_param_names (source : string) : string list =
+  match Locked_surface.check_program ~filename:"<params>" source with
+  | Ok summary ->
+      List.map
+        (fun s ->
+          match String.split_on_char '/' s with
+          | name :: _ -> name
+          | [] -> s)
+        summary.Locked_surface.declared_params
+  | Error _ -> []
+
+(* R3-B2 (lane 91 r10, SECURITY) + N1 (lane 91 r12): the locked
+   `:- param` route's BE-PARAM-TYPE expectations, from the checker's
+   own resolved `:- argument` types (the family's posture, as in
+   pascard/adabasic/karda): [payment_key_hash] takes exactly 28 bytes,
+   [integer] takes an integer; [tx_info]/data/untyped positions take any
+   Data. The list is declaration-driven ([typed.param_types]): EVERY
+   declared parameter is checked, called or not — an uncalled
+   parameter's value is dead in the artifact but its sidecar value
+   must still fit the declared type. *)
+let locked_param_expectations (source : string) :
+    Cabol_backend.Apply_params.param_expect list =
+  let param_types =
+    match Locked_surface.check_program_typed ~filename:"<params>" source with
+    | Error _ -> []
+    | Ok typed -> typed.Locked_typed.param_types
+  in
+  List.map
+    (fun (name, value_type) ->
+      let shape, label =
+        match value_type with
+        | Some Locked_core.LInteger ->
+            (Cabol_backend.Apply_params.Integer_data, "is declared Integer")
+        | Some (Locked_core.LNamed nominated)
+          when String.equal nominated "payment_key_hash" ->
+            ( Cabol_backend.Apply_params.Bytes_data (Some 28),
+              "is declared PaymentKeyHash (28 bytes)" )
+        | _ -> (Cabol_backend.Apply_params.Any_data, "")
+      in
+      {
+        Cabol_backend.Apply_params.pe_name = name;
+        pe_shape = shape;
+        pe_label = label;
+      })
+    param_types
+
+let locked_cost_refusal ~input_file ~source : compile_failure option =
+  (* R4-P1 (CLG-28, lane 91 r9): without a sidecar a param-bearing
+     module only has the curried AUDIT form, which takes the deployment
+     values before the script context — evaluating it against a bare
+     script context would misapply. Refuse loudly (like karda eval/cost
+     on param sources) instead of metering the audit form. *)
+  (match locked_declared_param_names source with
+  | [] -> None
+  | names ->
+      Some
+        { phase = Phase_surface;
+          code = "BE-PARAM-AUDIT";
+          span = default_failure_span input_file;
+          message =
+            Printf.sprintf
+              "this module declares deployment parameter(s) %s; cost needs the applied instance — compile with --params <sidecar.json> first (SUB-PARAM-1: the curried audit form is not deployable)"
+              (String.concat ", " names);
+        })
+
+let failure_of_param_diagnostics ~fallback (diagnostics : Cabol_backend.Diagnostic.t list)
+    : compile_failure =
+  (* The sidecar is deployment input: a refusal here is FINAL (the compile
+     must never silently proceed without the values it was handed). Phase
+     [Phase_parse] is the ownership class for "an input failed to
+     parse/validate" — parse and IO failures are final through the whole
+     compile pipeline. *)
+  let diagnostic =
+    match List.find_opt (fun (d : Cabol_backend.Diagnostic.t) -> d.severity = Cabol_backend.Diagnostic.Error) diagnostics with
+    | Some d -> d
+    | None ->
+        Cabol_backend.Diagnostic.error ~code:"BE-PARAM-SIDECAR"
+          ~message:"sidecar refused (no diagnostic)" () 
+  in
+  let span =
+    match diagnostic.Cabol_backend.Diagnostic.primary with
+    | Some loc -> loc_to_syntax_span loc
+    | None -> fallback
+  in
+  { phase = Phase_parse;
+    code = diagnostic.Cabol_backend.Diagnostic.code;
+    span;
+    message = diagnostic.Cabol_backend.Diagnostic.message }
+
+(* Read + bind a sidecar against the source's declared parameter names,
+   then validate every bound value against [expect] (the family's
+   BE-PARAM-TYPE posture). [Ok []] for an empty sidecar and no
+   declarations. *)
+let bind_sidecar ~input_file ~declared ~expect ~path :
+    (Cabol_backend.Backend_config.script_param list, compile_failure) result =
+  match read_file path with
+  | Error message ->
+      Error
+        { phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read params sidecar %S: %s" path message;
+        }
+  | Ok text -> (
+      match Cabol_backend.Apply_params.parse_and_bind ~declared ~path ~text with
+      | Error diagnostics ->
+          Error
+            (failure_of_param_diagnostics ~fallback:(default_failure_span input_file)
+               diagnostics)
+      | Ok params -> (
+          match
+            Cabol_backend.Apply_params.check_types ~sidecar:(path, text) ~expect params
+          with
+          | [] -> Ok params
+          | diagnostics ->
+              Error
+                (failure_of_param_diagnostics
+                   ~fallback:(default_failure_span input_file)
+                   diagnostics)))
+
 (* EP-F1 M2: the locked compile route. A locked module that lowers
    produces the same artifact shape as the bounded route; a module with
    an unlowerable goal refuses with the located CLOG-E31xx refusal. *)
@@ -1624,8 +1787,29 @@ type locked_prepared = {
 let failure_of_locked_lower (error : Locked_lower.error) =
   { phase = Phase_surface; code = error.code; span = error.span; message = error.message }
 
-let compile_locked_structured ~requested_optimization ~input_file ~source =
-  match Locked_lower.compile_with ?requested_optimization ~filename:input_file source with
+(* [direct] marks a direct library call (no ambient policy was
+   established by a CLI wrapper): the artifact map carries the effective
+   policy annotation here, mirroring the pre-wrapper [offered_policy]
+   test. The CLI annotates in main instead. *)
+let compile_locked_structured ~direct ~requested_optimization ~output_file ~input_file ~source
+    ~(params_sidecar : string option) =
+  (* R4-P1 (CLG-28, lane 91 r9): the deployment sidecar binds against the
+     locked `:- param` declarations (SUB-PARAM-1); with no sidecar the
+     lowerer takes the declared-unvalued AUDIT form. *)
+  let bound_params =
+    match params_sidecar with
+    | None -> Ok []
+    | Some path ->
+        bind_sidecar ~input_file ~declared:(locked_declared_param_names source)
+          ~expect:(locked_param_expectations source) ~path
+  in
+  match bound_params with
+  | Error failure -> Error failure
+  | Ok script_params -> (
+      match
+        Locked_lower.compile_with ?requested_optimization ?output_file ~script_params
+          ~filename:input_file source
+      with
   | Error error -> Error (failure_of_locked_lower error)
   | Ok compiled -> (
       match compiled.outcome.Backend.Compile.artifacts with
@@ -1641,7 +1825,7 @@ let compile_locked_structured ~requested_optimization ~input_file ~source =
           match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
           | Some compact, Some source_map ->
               let source_map =
-                if !Locked_lower.offered_policy = None then
+                if direct then
                   Cabol_common.Check_policy.annotate_json source_map
                     compiled.policy
                 else source_map
@@ -1669,7 +1853,7 @@ let compile_locked_structured ~requested_optimization ~input_file ~source =
                   code = "CLOG-E3104";
                   span = default_failure_span input_file;
                   message = "backend returned no source map for the lowered locked module";
-                }))
+                })))
 
 (* [None] when the file is not a locked module; [Error] when it is one
    but does not compile. *)
@@ -1948,22 +2132,6 @@ let legacy_line_surface (source : string) : bool =
     in
     String.split_on_char '\n' source |> List.exists legacy_keyword
 
-let loc_to_syntax_span (loc : Cabol_backend.Diagnostic.loc) : Syntax.span =
-  {
-    Syntax.start_pos =
-      {
-        filename = loc.filename;
-        line = loc.line_start;
-        column = loc.col_start + 1;
-      };
-    end_pos =
-      {
-        filename = loc.filename;
-        line = loc.line_end;
-        column = loc.col_end + 1;
-      };
-  }
-
 let require_nonempty_source_map ~input_file source_map =
   match
     decode_source_map source_map
@@ -2038,76 +2206,87 @@ let failure_of_surface_outcome ~input_file ~fallback_span outcome =
             input_file;
       }
 
-(** {1 R4-P1 — deployment sidecar binding (CLG-28, SUB-PARAM-1)}
-
-    The canonical surface's [PARAM name/1.] declarations name the leading
-    binders; the VALUES come only from the deployment sidecar referenced by
-    [cardalog compile FILE --params SIDECAR]. This section binds that file
-    against the source's declared names through the substrate contract
-    ([Apply_params.parse_and_bind]: exact names, declaration order, Plutus
-    Data CBOR values, fail-closed) and maps the substrate's located
-    [BE-PARAM-*] diagnostics onto the CLI failure envelope with the
-    sidecar's own primary location. *)
-
-(** The canonical [PARAM name/1.] declarations of a source, in declaration
-    order. Programs the canonical grammar cannot parse (typed, locked,
-    residual-sc) declare no parameters on this route. *)
-let declared_param_names (source : string) : string list =
+(* ITEM 3 (lane 91 r9): cardano-policy (residual line) shapes fail the
+   bounded-auth plan check (CLOG-E2001: their atoms are ground facts,
+   not declared predicates), but they compile on the installed cardano
+   path with real per-line source maps
+   ([Cardalog_public_private.compile_cardano_program_public_with]).
+   Route them there so the CLI compiles exactly what the library
+   compiles. Returns [None] for anything the cardano path does not
+   admit (same admission as [public_line_compile]), so no other shape
+   changes route. *)
+let try_cardano_policy_public
+    ~(requested_optimization : Cabol_common.Optimization_level.t option)
+    ~input_file ~source : compile_artifact option =
   match Surface.parse source with
-  | Ok prog ->
-      List.filter_map
-        (function Surface.Param { name; _ } -> Some name | _ -> None)
-        prog
-  | Error _ -> []
+  | Error _ -> None
+  | Ok program -> (
+      let cardano_program =
+        List.fold_right
+          (fun statement rest ->
+            match statement, rest with
+            | Surface.Cardano { predicate; line }, Some predicates -> (
+                let predicate =
+                  match predicate with
+                  | Surface.Clog_always_accept ->
+                      Some Cardalog_public_private.Always_accept
+                  | Surface.Clog_redeemer_message message ->
+                      Some (Cardalog_public_private.Redeemer_message message)
+                  | Surface.Clog_signed_by signer ->
+                      Some (Cardalog_public_private.Signed_by signer)
+                  | Surface.Clog_authority (tx_id, index) ->
+                      Some (Cardalog_public_private.Authority (tx_id, index))
+                  | Surface.Clog_mints_one ->
+                      Some Cardalog_public_private.Mints_one
+                  | _ -> None
+                in
+                Option.map
+                  (fun predicate -> (predicate, line) :: predicates)
+                  predicate)
+            | _ -> None)
+          program (Some [])
+      in
+      match cardano_program with
+      | None -> None
+      | Some cardano_program -> (
+          (* Backend-default parity with the locked path (which passes
+             [~output_file:None]): the map names "<input>.uplc"; the
+             CLI publishes the text and map together. *)
+          match
+            Cardalog_public_private.compile_cardano_program_public_with
+              ?requested_optimization ~filename:input_file ~source
+              ~output_file:(input_file ^ ".uplc") cardano_program
+          with
+          | None -> None
+          | Some outcome -> (
+              match outcome.Cabol_backend.Compile.artifacts with
+              | None -> None
+              | Some arts -> (
+                  match arts.source_map_v3 with
+                  | None | Some "" -> None
+                  | Some source_map -> (
+                      match require_nonempty_source_map ~input_file source_map with
+                      | Error _ -> None
+                      | Ok source_map ->
+                          Some
+                            { uplc_text = arts.uplc_text;
+                              compact_uplc =
+                                Option.value arts.uplc_compact_text
+                                  ~default:arts.uplc_text;
+                              source_map;
+                              build_fingerprint = arts.build_fingerprint;
+                              residual_mode = arts.residual_mode;
+                              fail_closed_stub = None;
+                            })))))
 
-let failure_of_param_diagnostics ~fallback (diagnostics : Cabol_backend.Diagnostic.t list)
-    : compile_failure =
-  (* The sidecar is deployment input: a refusal here is FINAL (the compile
-     must never silently proceed without the values it was handed). Phase
-     [Phase_parse] is the ownership class for "an input failed to
-     parse/validate" — parse and IO failures are final through the whole
-     compile pipeline. *)
-  let diagnostic =
-    match List.find_opt (fun (d : Cabol_backend.Diagnostic.t) -> d.severity = Cabol_backend.Diagnostic.Error) diagnostics with
-    | Some d -> d
-    | None ->
-        Cabol_backend.Diagnostic.error ~code:"BE-PARAM-SIDECAR"
-          ~message:"sidecar refused (no diagnostic)" () 
-  in
-  let span =
-    match diagnostic.Cabol_backend.Diagnostic.primary with
-    | Some loc -> loc_to_syntax_span loc
-    | None -> fallback
-  in
-  { phase = Phase_parse;
-    code = diagnostic.Cabol_backend.Diagnostic.code;
-    span;
-    message = diagnostic.Cabol_backend.Diagnostic.message }
-
-(* Read + bind a sidecar against the source's declared parameter names.
-   [Ok []] for an empty sidecar and no declarations. *)
-let bind_sidecar ~input_file ~source ~path :
-    (Cabol_backend.Backend_config.script_param list, compile_failure) result =
-  match read_file path with
-  | Error message ->
-      Error
-        { phase = Phase_io;
-          code = "CLOG-E-IO";
-          span = default_failure_span input_file;
-          message = Printf.sprintf "cannot read params sidecar %S: %s" path message;
-        }
-  | Ok text -> (
-      match
-        Cabol_backend.Apply_params.parse_and_bind
-          ~declared:(declared_param_names source) ~path ~text
-      with
-      | Ok params -> Ok params
-      | Error diagnostics ->
-          Error
-            (failure_of_param_diagnostics ~fallback:(default_failure_span input_file)
-               diagnostics))
-
-let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+(* ITEM 3 (lane 91 r9): the Surface residual below. Cardano-policy shapes
+   reach it only after the bounded-auth plan check fail-closed (E2001);
+   Surface's own residual path emits no source map (DEF-012), so the
+   nonempty-map gate below would refuse them. The installed cardano path
+   admits the same shapes with real per-line maps — try it first when no
+   sidecar values ride along. *)
+let compile_surface_inner ?requested_optimization
+    ?(script_params : Cabol_backend.Backend_config.script_param list = [])
     ~input_file source =
   (* [Surface.compile] reports located boundary and shape errors by raising
      [Invalid_argument] (the surface's long-standing diagnostic contract).
@@ -2162,6 +2341,16 @@ let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Back
                       residual_mode = arts.residual_mode;
                       fail_closed_stub = None;
                     })))
+
+let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+    ~input_file source =
+  match script_params with
+  | _ :: _ -> compile_surface_inner ?requested_optimization ~script_params ~input_file source
+  | [] -> (
+      match try_cardano_policy_public ~requested_optimization ~input_file ~source with
+      | Some artifact -> Ok artifact
+      | None ->
+          compile_surface_inner ?requested_optimization ~script_params ~input_file source)
 
 let code_check_route = "CLOG-E2840"
 
@@ -2219,14 +2408,20 @@ let policy_now ~filename source =
           Ok policy)
 
 let product_route source =
-  if legacy_line_surface source then "legacy"
-  else if Locked_surface.has_module_skeleton source then "locked"
+  (* A :- module skeleton is unambiguous: locked modules whose entry head
+     starts with a legacy keyword (e.g. threshold_met/1) must not be
+     sniffed as the legacy line surface. *)
+  if Locked_surface.has_module_skeleton source then "locked"
+  else if legacy_line_surface source then "legacy"
   else if Surface.has_narrowing_header source then "narrowing"
   else if Family_ports.typed_shape source then "typed"
   else "surface"
 
 let public_route source =
-  if Family_ports.typed_shape source then "typed"
+  (* A :- module skeleton is unambiguous (as on the default route): locked
+     modules never take a legacy/line spelling. *)
+  if Locked_surface.has_module_skeleton source then "locked"
+  else if Family_ports.typed_shape source then "typed"
   else if Surface.has_narrowing_header source then "narrowing"
   else if legacy_line_surface source then "legacy"
   else "line"
@@ -2308,6 +2503,30 @@ let guard_route ~where ~filename ~route source =
       | Some failure -> Error failure
       | None -> Ok ())
 
+(* D2 (user decision 2026-11-05) keys off the effective level: a direct
+   library call with no requested optimization compiles at the O3 backend
+   default, exactly like the CLI with no -O flag, so the installed/direct
+   contract holds on every route. When the CLI wrapper already
+   established the ambient policy this is a passthrough; otherwise the
+   source directives are merged with an empty CLI (as [policy_now] does,
+   but without re-reporting) and D2 is keyed off the effective level. *)
+let with_effective_policy ~requested_optimization ~filename source f =
+  match !Locked_lower.offered_policy with
+  | Some _ -> f false
+  | None -> (
+      match directives_of ~filename source with
+      | Error _ as error -> error
+      | Ok source_directives ->
+          let policy =
+            Cabol_common.Check_policy.merge
+              ~cli:Cabol_common.Check_policy.empty_cli ~source:source_directives
+            |> Cabol_common.Check_policy.with_d2_for_level
+                 (Option.value requested_optimization
+                    ~default:Cabol_common.Optimization_level.default)
+          in
+          Family_ports.with_policy policy (fun () ->
+            Locked_lower.with_policy policy (fun () -> f true)))
+
 let compile_bounded_auth_structured_with ~requested_optimization ~(params_sidecar : string option)
     ~input_file =
   match read_file input_file with
@@ -2320,7 +2539,32 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
   | Ok source ->
-      if legacy_line_surface source then
+      (* Direct library calls (no ambient policy yet) get their artifact
+         map annotated with the effective policy here, mirroring the
+         locked direct path; the CLI annotates in main instead. *)
+      let direct = !Locked_lower.offered_policy = None in
+      let annotate_direct artifact =
+        if not direct then Ok artifact
+        else
+          match policy_now ~filename:input_file source with
+          | Error _ as error -> error
+          | Ok policy ->
+              Ok
+                { artifact with
+                  source_map =
+                    Cabol_common.Check_policy.annotate_json artifact.source_map
+                      policy
+                }
+      in
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
+      if Locked_surface.has_module_skeleton source then
+        (* EP-F1 M2: locked modules lower on the default route. The
+           skeleton check comes first: a locked entry head starting with
+           a legacy keyword (e.g. threshold_met/1) is not legacy.
+           R4-P1 (lane 91 r9): the deployment sidecar binds here too. *)
+        compile_locked_structured ~direct ~requested_optimization ~output_file:None
+          ~input_file ~source ~params_sidecar
+      else if legacy_line_surface source then
         match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
         | Error _ as error -> error
         | Ok () ->
@@ -2334,9 +2578,6 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                    route (use cardalog compile with --flagship or a typed/residual \
                    family port)";
               }
-      else if Locked_surface.has_module_skeleton source then
-        (* EP-F1 M2: locked modules lower on the default route. *)
-        compile_locked_structured ~requested_optimization ~input_file ~source
       else
         match guard_route ~where:`Product ~filename:input_file ~route:(product_route source) source with
         | Error _ as error -> error
@@ -2365,11 +2606,21 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                deploy nothing, so it is refused (count mismatch) instead of
                being ignored; an empty sidecar is a no-op. *)
             match params_sidecar with
-            | None -> compile_artifact_of_prepared prepared
+            | None -> (
+                match compile_artifact_of_prepared prepared with
+                | Error _ as error -> error
+                | Ok artifact -> annotate_direct artifact)
             | Some path -> (
-                match bind_sidecar ~input_file ~source ~path with
+                match
+                  bind_sidecar ~input_file
+                    ~declared:(declared_param_names source)
+                    ~expect:[] ~path
+                with
                 | Error failure -> Error failure
-                | Ok [] -> compile_artifact_of_prepared prepared
+                | Ok [] -> (
+                    match compile_artifact_of_prepared prepared with
+                    | Error _ as error -> error
+                    | Ok artifact -> annotate_direct artifact)
                 | Ok _ ->
                     Error
                       {
@@ -2401,7 +2652,10 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                          policy self-declares it; the CLI prints the audit
                          warning). *)
                       Ok []
-                  | Some path -> bind_sidecar ~input_file ~source ~path
+                  | Some path ->
+                      bind_sidecar ~input_file
+                        ~declared:(declared_param_names source)
+                        ~expect:[] ~path
                 with
                 | Error sidecar_failure -> Error sidecar_failure
                 | Ok script_params -> (
@@ -2427,7 +2681,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                     in
                     if is_family_fe surface_failure.code then
                       Error surface_failure
-                    else Error failure)))
+                    else Error failure))))
 
 let compile_bounded_auth_structured ~(params_sidecar : string option) ~input_file =
   compile_bounded_auth_structured_with ~requested_optimization:None ~params_sidecar ~input_file
@@ -2699,11 +2953,18 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
       match guard_route ~where:`Public ~filename:input_file ~route:(public_route source) source with
       | Error _ as error -> error
       | Ok () ->
-      if Family_ports.typed_shape source then
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
+      if Locked_surface.has_module_skeleton source then
+        (* EP-F1: locked modules lower on the public (installed) route too;
+           the skeleton check comes first so a locked entry head starting
+           with a legacy keyword is not misrouted. *)
+        compile_locked_structured ~direct ~requested_optimization
+          ~output_file:(Some output_file) ~input_file ~source ~params_sidecar:None
+      else if Family_ports.typed_shape source then
         public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
         public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file
-      else public_line_compile ~requested_optimization ~input_file ~source ~output_file)
+      else public_line_compile ~requested_optimization ~input_file ~source ~output_file))
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

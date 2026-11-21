@@ -646,8 +646,8 @@
      "id": "cardalog-human-source",
      "source": "examples/cardalog/bounded_auth.clog",
      "source_facts": {
-      "length": 639,
-      "sha256": "1c7a571ee33c5fc53cfe5676a69ba8c93f49fab62542663771b3448be89e55eb"
+      "length": 1215,
+      "sha256": "fd475f70d339aa673b03a3348179171fb09108c0414191340b55a38a5367ac00"
      },
      "compile_command": {
       "argv": [
@@ -676,8 +676,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 15810,
-      "sha256": "0b7d1672da7a9b78eef1bd4f22a91b2f76379699dd621ce0122bdbe9881ff86c"
+      "length": 15902,
+      "sha256": "4436b3abe30926c1a682cb21f98a5b7d15cf6f054e78893343beb57a79fcea67"
      },
      "version_command": {
       "argv": [
@@ -2134,8 +2134,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
-        "bytes": 304,
-        "sha256": "dc6aa06d1ae247465d2391170ff646caef2aade5ca68fde91d776b2dbf3b3759"
+        "bytes": 750,
+        "sha256": "81df499f800fb038fba44ee662aa53c56e982c153c0a58aa57d080c29a5d2462"
        }
       },
       "pretty_uplc": {
@@ -2284,8 +2284,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
-        "bytes": 714,
-        "sha256": "c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385"
+        "bytes": 1426,
+        "sha256": "74005b9b85147dc79a60d3ccfabd33a82f8cd9207d8fffe36b900e8312bac95b"
        }
       },
       "pretty_uplc": {
@@ -2437,8 +2437,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
-        "bytes": 520,
-        "sha256": "9e884bee8c3d9c3fc65b03b7ec6522b64b6bf98bcdd4189b5a6cefa3bd399d65"
+        "bytes": 575,
+        "sha256": "02e516907c3161311a2414b44e62726a5f79c5e63663b06bae5a75361d92175f"
        }
       },
       "pretty_uplc": {
@@ -2584,8 +2584,8 @@
        "status": "present",
        "value": {
         "path": "examples/cardalog/bounded_auth.clog",
-        "bytes": 639,
-        "sha256": "1c7a571ee33c5fc53cfe5676a69ba8c93f49fab62542663771b3448be89e55eb"
+        "bytes": 1215,
+        "sha256": "fd475f70d339aa673b03a3348179171fb09108c0414191340b55a38a5367ac00"
        }
       },
       "pretty_uplc": {

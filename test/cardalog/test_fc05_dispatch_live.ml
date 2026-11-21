@@ -2,6 +2,8 @@ open OUnit2
 
 module P = Cabol_cardalog.Fc05_dispatch_plan
 module C = Cabol_cardalog.Fc05_dispatch_cps
+module Claim_plan = Cabol_cardalog.Fc05_claim_plan
+module Cancel_plan = Cabol_cardalog.Fc05_cancel_plan
 module S = Cabol_cardalog.Syntax
 module K = Cabol_cardalog.Checked
 module R = Cabol_cardalog.Reference_executor
@@ -912,7 +914,7 @@ let context ~redeemer_int ~signatories ~outputs ~lower =
   F.to_script_context_data ~signatories ~output_addrs:outputs ~validity_lower:lower
     (F.Spending
        { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
-         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
+         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = Claim_plan.beneficiary_key })
 
 let replace_nth index replacement values =
   let rec loop current = function
@@ -991,14 +993,14 @@ let assert_result compiled label data expected =
 
 let test_runtime_matrix _ =
   let compiled = get_compiled () in
-  let claim_ok = context ~redeemer_int:0 ~signatories:[ "ben" ]
-      ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100 in
-  let cancel_ok = context ~redeemer_int:1 ~signatories:[ "cust" ]
+  let claim_ok = context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ]
+      ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100 in
+  let cancel_ok = context ~redeemer_int:1 ~signatories:[ Cancel_plan.custodian_key ]
       ~outputs:[ "other", 9 ] ~lower:0 in
   assert_result compiled "claim accepts C5 case" claim_ok true;
   assert_result compiled "cancel accepts C4j case" cancel_ok true;
   assert_result compiled "unknown integer rejects"
-    (context ~redeemer_int:7 ~signatories:[ "ben" ] ~outputs:[] ~lower:100) false;
+    (context ~redeemer_int:7 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:[] ~lower:100) false;
   assert_result compiled "malformed redeemer rejects" (malformed_redeemer claim_ok) false;
   assert_result compiled "wrong ScriptContext tag rejects"
     (malformed_context_tag claim_ok) false;
@@ -1013,48 +1015,48 @@ let test_runtime_matrix _ =
   assert_result compiled "missing TxInfo field rejects"
     (malformed_txinfo_fields (-1) claim_ok) false;
   assert_result compiled "claim missing signer rejects"
-    (context ~redeemer_int:0 ~signatories:[] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
+    (context ~redeemer_int:0 ~signatories:[] ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100) false;
   assert_result compiled "claim low payout rejects"
-    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2 ] ~lower:100) false;
+    (context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:[ Claim_plan.beneficiary_key, 2 ] ~lower:100) false;
   assert_result compiled "claim early validity rejects"
-    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:99) false;
+    (context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:99) false;
   assert_result compiled "claim wrong validity-range tag rejects"
     (wrong_validity_tag claim_ok) false;
   assert_result compiled "claim malformed signer tail after a match accepts"
-    (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string "ben"); U.I Z.zero ]) claim_ok) true;
+    (malformed_txinfo_field 8 (U.DataList [ U.B (Bytes.of_string Claim_plan.beneficiary_key); U.I Z.zero ]) claim_ok) true;
   assert_result compiled "claim malformed output rejects"
     (malformed_txinfo_field 2 (U.DataList [ U.I Z.zero ]) claim_ok) false;
   assert_result compiled "claim malformed validity rejects"
     (malformed_txinfo_field 7 (U.I Z.zero) claim_ok) false;
   assert_result compiled "claim eighth signer accepts"
     (context ~redeemer_int:0
-       ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "ben" ]
-       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
+       ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; Claim_plan.beneficiary_key ]
+       ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100) true;
   assert_result compiled "claim ninth signer accepts"
     (context ~redeemer_int:0
-       ~signatories:[ "ben"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
-       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
+       ~signatories:[ Claim_plan.beneficiary_key; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
+       ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100) true;
   assert_result compiled "cancel missing custodian rejects"
     (context ~redeemer_int:1 ~signatories:[] ~outputs:[] ~lower:0) false;
   assert_result compiled "cancel eighth signer accepts"
     (context ~redeemer_int:1
-       ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "cust" ]
+       ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; Cancel_plan.custodian_key ]
        ~outputs:[] ~lower:0) true;
   assert_result compiled "cancel ninth signer accepts"
     (context ~redeemer_int:1
-       ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
+       ~signatories:[ Cancel_plan.custodian_key; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
        ~outputs:[] ~lower:0) true;
   (* Lane 97: every output counts — these rows stay distinct (harmless). *)
-  let eight_outputs = List.init 8 (fun i -> "ben", i + 1) in
-  let nine_outputs = List.init 9 (fun i -> "ben", i + 1) in
+  let eight_outputs = List.init 8 (fun i -> Claim_plan.beneficiary_key, i + 1) in
+  let nine_outputs = List.init 9 (fun i -> Claim_plan.beneficiary_key, i + 1) in
   assert_result compiled "claim eight outputs accept"
-    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:eight_outputs ~lower:100)
+    (context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:eight_outputs ~lower:100)
     true;
   assert_result compiled "claim ninth output accepts"
-    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:nine_outputs ~lower:100)
+    (context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:nine_outputs ~lower:100)
     true;
   assert_result compiled "cancel is lazy over over-bound claim outputs"
-    (context ~redeemer_int:1 ~signatories:[ "cust" ] ~outputs:nine_outputs ~lower:0) true;
+    (context ~redeemer_int:1 ~signatories:[ Cancel_plan.custodian_key ] ~outputs:nine_outputs ~lower:0) true;
   assert_result compiled "cancel is lazy over malformed claim outputs"
     (malformed_txinfo_field 2 (U.I Z.zero) cancel_ok) true;
   assert_result compiled "cancel is lazy over malformed validity"
@@ -1062,7 +1064,7 @@ let test_runtime_matrix _ =
   assert_result compiled "cancel is lazy over wrong validity-range tag"
     (wrong_validity_tag cancel_ok) true;
   assert_result compiled "claim is lazy over missing custodian"
-    (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true
+    (context ~redeemer_int:0 ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100) true
 
 let data_text data =
   Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
@@ -1105,9 +1107,9 @@ let test_determinism_sizes_cost_and_explain _ =
       "no general-ADT"; "fixtures are reference evidence" ];
   if Cabol_cardalog.Relcore.pluc_on_path () then begin
     let claim_cost = C.pluc_cost ~apply:(data_text (context ~redeemer_int:0
-      ~signatories:[ "ben" ] ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100)) compiled in
+      ~signatories:[ Claim_plan.beneficiary_key ] ~outputs:[ Claim_plan.beneficiary_key, 2; Claim_plan.beneficiary_key, 3 ] ~lower:100)) compiled in
     let cancel_cost = C.pluc_cost ~apply:(data_text (context ~redeemer_int:1
-      ~signatories:[ "cust" ] ~outputs:[] ~lower:0)) compiled in
+      ~signatories:[ Cancel_plan.custodian_key ] ~outputs:[] ~lower:0)) compiled in
     let assert_cost label = function
       | Ok { Cabol_cardalog.Relcore.cpu = Some cpu; mem = Some mem } ->
           Printf.printf "C6b %s PluC cost: cpu=%d mem=%d\n%!" label cpu mem;

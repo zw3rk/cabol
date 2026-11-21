@@ -144,9 +144,11 @@ let cbor_one_key = cbor_key "1-key"
 (* CBOR 0x19 0x1388 = 5000. *)
 let cbor_int_5000 = "191388"
 
-(* The pretty UPLC spelling of an applied byte-string Data constant. *)
+(* The pretty UPLC spelling of an applied byte-string Data constant
+   (lane 91 r9b: the printer spells Data constructors uppercase, which
+   is what the pinned evaluator parses). *)
 let data_bytes_constant name =
-  "(con data (b #" ^ hex_of_string (key28 name) ^ "))"
+  "(con data (B #" ^ hex_of_string (key28 name) ^ "))"
 
 let sidecar_text entries =
   let entry (name, data) =

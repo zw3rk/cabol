@@ -464,12 +464,20 @@ leg — individually disclosed, but the unit told two policy stories (pilot-t17
    disclosed in the provenance block and LIMITATIONS as an
    instance/trust-model change (parameter selection moves to output-datum
    configuration). Where datum relocation would change the policy, the
-   disclosed-placeholder alternative is the clauseless deployment fact: DO
-   (CU-019 cardalog) extend the deployment relation `factory_owner/1` (CLG-10
-   constant-fact pattern) with the header noting values are fixed at
-   deployment and no hex literal is fabricated. DON'T: invent a `pkh/1`
-   literal for an unknown parameter, or leave the parameter an unbound free
-   atom.
+   disclosed-placeholder alternative is the deployment-parameter fact
+   `:- param(p/n)` (CLG-28; user decision ADDENDUM 6(4), 2026-11-17): DO
+   (CU-019 cardalog) declare the deployment relation `:- param(factory_owner/1)`
+   (CLG-10 constant-fact pattern) with the header noting values are fixed at
+   deployment and no hex literal is fabricated; the value itself arrives only
+   from the deployment sidecar (`--params`, SUB-PARAM-1). A called relation
+   with no clauses is the located
+   `CLOG-E3013` error, which names the sanctioned `:- param(p/n)` form.
+   DON'T: invent a `pkh/1` literal for an unknown parameter, leave the
+   parameter an unbound free atom, or spell a deployment value as a dummy
+   clause (e.g. `1 = 0`): the dummy prunes the guarded legs at compile
+   time instead of checking the deployed value. Exception: CU-125's
+   arity-2 unported-logic helpers (`claim_increment/2`, `recover_outputs/1`)
+   are not deployment values and stay explicit-empty (lane 91 r9).
 
 
 ---
@@ -1104,7 +1112,8 @@ residual-closure R1 lane L2B (2026-10-07), reviewed ACCEPT, merged; renumbered C
 
 ### CLG-24 — Deployment-relation modes: filter `::in` vs producer `::out`, goal order decides
 
-**DO** give each clauseless deployment relation (CLG-19.3) the mode its use needs, and
+**DO** give each deployment-parameter relation `:- param(p/n)` (CLG-19.3,
+CLG-28) the mode its use needs, and
 order each clause so every `::in` argument is bound before its goal (`CLOG-E3009`):
 
 - the relation **filters a context-derived value** (a deployed key among the tx's
@@ -1128,8 +1137,9 @@ order each clause so every `::in` argument is bound before its goal (`CLOG-E3009
   Paid >= Price.
   ```
 
-A clauseless `::out` producer still materializes zero rows until the deployment fact
-exists — the fail-closed posture is unchanged by the mode declaration.
+A `:- param` `::out` producer with no sidecar value compiles only the curried
+audit form, which is not deployable — the fail-closed posture is unchanged
+by the mode declaration (SUB-PARAM-1: hash-after-apply or nothing).
 
 **DON'T** call a `::in` deployment relation with a fresh variable to fetch its value
 (located `CLOG-E3009` at the call span; route-verified:
@@ -1457,8 +1467,12 @@ deployed value). On the canonical residual sum-threshold route the
 declared parameter's value is the comparison bound; exactly one
 parameter per program, and `PARAM` conflicts with `THRESHOLD`, `FORBID`,
 `RULE`, `:- threshold(N).`, and `MODE HOST-FOLD`. Locked modules with
-params check (`declared_params` in the manifest) and stay
-accepted-pending-route for lowering (CLG-25 unchanged). DON'T: spell a
+params check (`declared_params` in the manifest) and, since lane 91 r9
+(user decision ADDENDUM 6(4)), compile on the locked route: with a
+sidecar the applied instance is the deployable artifact, without one
+the curried audit form (CLG-25 "does not lower" is superseded for
+param modules). Every artifact at default and -O1 loads in the pinned
+evaluator (lane 91 r9b depth guard). DON'T: spell a
 parameter VALUE in source or comments (that fabricates a constant —
 the CLOG-19.3 DON'T and the FAM-2 placeholder-mutation failure; a
 source clause for a param relation is the located `CLOG-E3023`
@@ -1526,7 +1540,11 @@ parameter on the clauseless deployment-fact convention (CLG-19.3) even
 where a `:- param(name/1).` declaration is spellable — SUB-PARAM-1
 forbids identity literals in source AND sidecars, so such a parameter
 can never be sidecar-bound; declaring it only produces a permanently
-audit-form binder. **DO** re-express a recorded-gap artifact's
+audit-form binder. Correction (lane 91 r9b, user decision ADDENDUM 6(4)):
+that "stay clauseless" holds only for UNCALLED relations — a called
+relation with no clauses is the located `CLOG-E3013` error, so a called
+identity-valued deployment relation (e.g. CU-019 `factory_owner/1`)
+is declared `:- param` like any other deployment value. **DO** re-express a recorded-gap artifact's
 sidecar-bindable parameters as declared `:- param/1` facts even while
 another census class blocks the route: the declaration checks clean
 (manifest `declared_params`), and the refreshed note names the one

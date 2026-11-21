@@ -288,6 +288,16 @@ let checked_explanation ~filename source =
   | Ok output -> output
   | Error error -> assert_failure (A.Syntax.error_to_string error)
 
+(* Lane 99 r8 (class (iii)): the rendering-characterization entry. The
+   golden sources below spell uncompilable bodies (public check refuses
+   them with compile's E2401 triple), so renderer goldens typecheck
+   without the route-admission step instead of claiming public-check
+   acceptance. Refusal pins keep the strict entry. *)
+let eval_explanation ~filename source =
+  match A.Basic_check.check_source_for_eval ~filename source with
+  | Error error -> assert_failure (A.Syntax.error_to_string error)
+  | Ok contract -> A.Basic_core_explain.render contract
+
 let contains text needle =
   let limit = String.length text - String.length needle in
   let rec loop index =
@@ -320,7 +330,7 @@ let test_fc01_direct_and_cli _ =
 
 let test_case_insensitive_and_identity _ =
   assert_equal mixed_golden
-    (checked_explanation ~filename:"mixed.abas" mixed_source);
+    (eval_explanation ~filename:"mixed.abas" mixed_source);
   let duplicate = {|CONTRACT P
 TARGET Cardano.PlutusV3
 TYPE Value AS ENUM (A)
@@ -338,7 +348,7 @@ END CONTRACT|} in
 
 let test_branch_tree _ =
   assert_equal branch_golden
-    (checked_explanation ~filename:"branch.abas" branch_source)
+    (eval_explanation ~filename:"branch.abas" branch_source)
 
 (* Lane 96: the two-validator control contract never compiles via plain
    compile — bare check refuses with the same multi-validator ABAS-E2401
@@ -367,7 +377,7 @@ let test_checked_select_for_and_reduction _ =
 
 let test_expression_forms _ =
   assert_equal expression_golden
-    (checked_explanation ~filename:"expressions.abas" expression_source)
+    (eval_explanation ~filename:"expressions.abas" expression_source)
 
 let test_statement_forms _ =
   assert_equal statement_golden

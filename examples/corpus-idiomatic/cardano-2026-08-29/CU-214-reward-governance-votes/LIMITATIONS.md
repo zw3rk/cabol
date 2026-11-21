@@ -88,4 +88,4 @@ Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharg
   karda KRD-15(6) views); the map-operations class' datum-map carrier
   (MAP-OF declarations + keyed probes) is landed and does not by itself
   expose the context votes field.
-- No artifact byte change — correct posture (accepted row byte-frozen).
+- r7 (lane 91, B4/CLOG-E3013): artifact re-expressed — expiry/1 and owner_pkh/1 moved from clauseless deployment relations to declared-with-explicitly-empty-clause (literal heads where the out-mode call sites need a producer); :- param refuses at lowering (CLOG-LOCKED-ROUTE), so the empty clause is the compilable form. The guarded legs reject loudly with unchanged verdicts; the byte-freeze stands for everything else in this artifact.

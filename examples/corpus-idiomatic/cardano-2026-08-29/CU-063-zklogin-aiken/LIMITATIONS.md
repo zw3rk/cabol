@@ -63,7 +63,7 @@ Lane uncertainties for the reviewer: Syntax route NOT run (ask bars parsers/comp
 - Upper-bound validity read and range equality (leg 2) inexpressible (CU-089 gap record); tx_validity_start/2 deliberately not probed — it rejects the NegativeInfinity lower bound the source requires, so the probe would invert the leg
 - blake2b_224 and redeemer-payload read inexpressible; leg 1 reduced to signer existence — a recorded weakening that is acceptance-neutral here
 - Validator parameter zk_login_id: no locked construct; datum relocation impossible without fabrication (source datum opaque and ignored); no call site, no value fabricated (CU-019 disposition)
-- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact lines 109-114) for the two fail-closed carriers: authority-sanctioned supplemental forms, not fixture-attested (CLG-12) — pending-route with the whole artifact
+- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact lines 109-124) for the two fail-closed carriers (r7: each keeps its documented declaration with an explicitly empty clause — clauseless-called now refuses, B4/CLOG-E3013): authority-sanctioned supplemental forms, not fixture-attested (CLG-12) — pending-route with the whole artifact
 - Net acceptance relation: strictly STRONGER than source — the artifact accepts nothing
 - Not machine-checked: no parse/check run (lane law L-4; locked surface rejected by today's route per HARNESS baseline) — accepted-pending-route per A6
 

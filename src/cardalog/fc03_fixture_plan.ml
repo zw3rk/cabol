@@ -61,8 +61,11 @@ type t = {
 type candidate = t
 
 let source_encoding_note =
-  "FC03 bridge-only nominal source encoding: pkh_<lowercase-even-hex> " ^
-  "is injective for raw payment key hash bytes; it is not general CardaLog syntax"
+  "FC03 bridge-only nominal source encoding: the emitted required_signer " ^
+  "facts use the validated double-quoted lowercase-hex key spelling " ^
+  "(28-byte keys); the pkh_<lowercase-even-hex> codec below stays the " ^
+  "injective bridge-local encoding of raw key bytes for row evidence. " ^
+  "Neither is general CardaLog syntax"
 
 let default_span filename =
   {
@@ -130,7 +133,7 @@ let hex_value = function
   | 'a' .. 'f' as c -> Some (Char.code c - Char.code 'a' + 10)
   | _ -> None
 
-let encode_raw raw =
+let hex_of_raw raw =
   let bytes = Cabol_kernel.Types.Pub_key_hash.to_string raw in
   let length = String.length bytes in
   let hex = Bytes.create (length * 2) in
@@ -139,7 +142,9 @@ let encode_raw raw =
     Bytes.set hex (index * 2) (hex_digit (value lsr 4));
     Bytes.set hex (index * 2 + 1) (hex_digit (value land 15))
   done;
-  "pkh_" ^ Bytes.to_string hex
+  Bytes.to_string hex
+
+let encode_raw raw = "pkh_" ^ hex_of_raw raw
 
 let encode_source_atom ?(filename = "<fc03-encoding>") raw =
   let span = default_span filename in
@@ -249,7 +254,12 @@ let make_fixture ?(limits = default_limits) ~required ~actual ~threshold () =
 
 let make = make_fixture
 
-let pkh_line raw = "required_signer(" ^ encode_raw raw ^ ")."
+(* FAM-2 (lane 91 r7): the bridge emits a validated key spelling — the
+   double-quoted lowercase hex literal the checked route decodes in a
+   payment_key_hash position — so fixtures with 28-byte keys build and
+   assert behaviour. Any other length refuses at check with CLOG-E2013,
+   the same code the raw atom spelling produced. *)
+let pkh_line raw = "required_signer(\"" ^ hex_of_raw raw ^ "\")."
 
 let source_for fixture =
   let required_lines = List.map pkh_line fixture.required in
@@ -293,6 +303,21 @@ let required_source_spans checked =
                 let encoded =
                   match term.source with
                   | Syntax.Atom value -> Some value
+                  | Syntax.String_literal value -> (
+                      (* FAM-2 (lane 91 r7): the bridge emits the validated
+                         double-quoted key spelling. The checked layer
+                         already pinned it to a 28-byte key; record the
+                         canonical bridge encoding of the decoded key so
+                         downstream row evidence keeps its form. *)
+                      match Cabol_common.Hex.decode value with
+                      | Some bytes
+                        when String.length value = 56
+                             && Bytes.length bytes = 28 ->
+                          Some
+                            (encode_raw
+                               (Cabol_kernel.Types.Pub_key_hash.of_string
+                                  (Bytes.to_string bytes)))
+                      | _ -> None)
                   | _ -> None
                 in
                 (match encoded with
@@ -302,7 +327,7 @@ let required_source_spans checked =
                       rest
                 | None ->
                     error "CLOG-E2711" term.span
-                      "required signer source fact is not the canonical nominal atom"
+                      "required signer source fact is not a canonical key spelling"
                       |> fun result -> result)
             | _ ->
                 error "CLOG-E2711" atom.span
@@ -425,10 +450,12 @@ let build_internal ?(filename = "fc03_fixture.clog") fixture =
     error "CLOG-E2716" anchor "generated canonical source exceeds the configured code-size bound"
   else
     let bounds = bounds_for fixture.limits in
-    let signatories =
-      List.map Cabol_kernel.Types.Pub_key_hash.of_string
-        (List.map encode_raw fixture.actual)
-    in
+    (* FAM-2 (lane 91 r7): signatories are raw key bytes — the same space
+       the validated required_signer facts decode to (the catalog stores
+       the 56-hex literal's 28-byte payload), so present/2 joins
+       bytewise exactly as the retired atom spelling joined in atom
+       space. *)
+    let signatories = fixture.actual in
     let* analysis =
       match
         Cardano_relations.analyze_source ~filename ~bounds ~signatories source

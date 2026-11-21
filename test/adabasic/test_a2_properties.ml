@@ -123,13 +123,18 @@ let uppercase_outside_strings text =
   in
   scan 0 false
 
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. The
+   structured-property sources below spell an uncompilable body (public
+   check refuses it with compile's E2401 triple), so parse/format/eval
+   coverage typechecks without the route-admission step instead of
+   claiming public-check acceptance. *)
 let checked_signature ~filename source =
-  match Basic_check.check_source ~filename source with
+  match Basic_check.check_source_for_eval ~filename source with
   | Ok contract -> no_locations (Basic_core_explain.render contract)
   | Error error -> assert_failure (Syntax.error_to_string error)
 
 let assert_checked ~filename source =
-  match Basic_check.check_source ~filename source with
+  match Basic_check.check_source_for_eval ~filename source with
   | Ok contract -> contract
   | Error error -> assert_failure (Syntax.error_to_string error)
 
@@ -350,9 +355,20 @@ let test_program_route_and_anti_template _ =
       (contains compile_result.stdout "mode=residual");
     assert_bool "canonical shared_signer compile succeeds"
       (contains compile_result.stdout "ok");
+    (* Lane 99 r8 (class (iii)): the gate body has no lowering, so
+       public `check` refuses it with compile's E2401 triple (13:3),
+       exactly as `compile` does. Parse/format/eval coverage of the
+       fixture uses the evaluation-semantics entry instead. *)
     let check = run_cli ~directory [ "check"; sample ] in
-    assert_equal ~msg:check.stderr 0 check.status;
-    assert_bool "check accepts the CONTRACT sample" (contains check.stdout "ok:");
+    assert_bool
+      ("check refuses the gate fixture: " ^ check.stderr)
+      (check.status <> 0);
+    assert_bool "check names the body lowering refusal"
+      (contains check.stderr
+         "[ABAS-LOWER] [ABAS-E2401] checked validator body has no supported \
+          AdaBasic lowering");
+    assert_bool "check refusal is located at the FOR EACH loop"
+      (contains check.stderr ":13:3:");
     let format = run_cli ~directory [ "format"; sample ] in
     assert_equal 0 format.status;
     assert_bool "format emits END CONTRACT"
@@ -368,15 +384,16 @@ let test_program_route_and_anti_template _ =
     in
     assert_equal 0 generic.status)
 
-(* Lane 50 (A4): the structured-property fixture is a parse/check/format +
-   host-eval fixture, not a compile fixture. Its lone `Check` validator
-   carries PARAMETER bindings without a CONTEXT line, but `Check` is not a
-   contract-route name, so plain `compile` keeps the body lowering refusal
-   (the unlowered FOR EACH loop) instead of naming a contract command that
-   would re-enter the same shape check. This cell pins that refusal; the
-   supported routes are `check`, `format` (pinned in
-   test_program_route_and_anti_template above), and the library-level
-   check/eval exercised below. *)
+(* Lane 50 (A4), closed lane 99 r8 (class (iii)): the structured-property
+   fixture is a parse/format + host-eval fixture, not a check or compile
+   fixture. Its lone `Check` validator carries PARAMETER bindings without
+   a CONTEXT line, but `Check` is not a contract-route name, so plain
+   `compile` keeps the body lowering refusal (the unlowered FOR EACH
+   loop) instead of naming a contract command that would re-enter the
+   same shape check — and public `check` refuses with the identical
+   triple (pinned in test_program_route_and_anti_template above). This
+   cell pins the compile refusal; the supported routes are `format` and
+   the evaluation-semantics entry exercised below. *)
 let test_fixture_has_no_compile_route _ =
   with_temp_dir "adabasic-a2-noroute-" (fun directory ->
       let output = Filename.concat directory "gate.uplc" in

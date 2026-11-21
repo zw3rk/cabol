@@ -263,9 +263,14 @@ let test_i05_duplicate_case_literal_is_an_error _ =
         ~printer:(fun s -> s)
   | Ok _ -> assert_failure "duplicate CASE literals must be refused"
 
+(* Lane 99 r8 (class (iii)): the distinct-CASE source spells an
+   uncompilable body (public check refuses it with compile's E2401
+   triple), so the DEF-I-05 pin — distinct literals raise no E2252 —
+   runs through the evaluation-semantics entry. *)
 let test_i05_distinct_case_literals_still_check _ =
   match
-    Basic_check.check_source ~filename:"woi-i05-ok.abas" i05_distinct_case_src
+    Basic_check.check_source_for_eval ~filename:"woi-i05-ok.abas"
+      i05_distinct_case_src
   with
   | Ok _ -> ()
   | Error e -> assert_failure (Basic_check.error_to_string e)

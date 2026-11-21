@@ -64,6 +64,12 @@ type candidate = t
 val canonical_filename : string
 val canonical_source : string
 val default_bounds : bounds
+
+(** FAM-2 canonical beneficiary: validated 28-byte key bytes and its
+    56-hex source spelling. *)
+val beneficiary_key : string
+val beneficiary_hex : string
+
 val build : unit -> (candidate, error) result
 val validate_and_rebuild : candidate -> (candidate, error) result
 val validate : candidate -> (unit, error) result

@@ -55,24 +55,28 @@ let rec pp_builtin_type ppf = function
       fprintf ppf "(pair %a %a)" pp_builtin_type ty1 pp_builtin_type ty2
   | TyData -> fprintf ppf "data"
 
-(** Pretty-print data *)
+(** Pretty-print data.
+
+    Lane 91 r9b (R2-B2): uppercase constructor names — the pinned
+    evaluator's text parser accepts only [Constr]/[Map]/[List]/[I]/[B].
+    Same length as before, so source map positions are unchanged. *)
 let rec pp_data ppf = function
   | Constr (tag, fields) ->
-      fprintf ppf "(constr %s [%a])" (Z.to_string tag)
+      fprintf ppf "(Constr %s [%a])" (Z.to_string tag)
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data)
         fields
   | Map pairs ->
-      fprintf ppf "(map [%a])"
+      fprintf ppf "(Map [%a])"
         (pp_print_list
            ~pp_sep:(fun ppf () -> fprintf ppf ", ")
            (fun ppf (k, v) -> fprintf ppf "(%a, %a)" pp_data k pp_data v))
         pairs
   | DataList ds ->
-      fprintf ppf "(list [%a])"
+      fprintf ppf "(List [%a])"
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data)
         ds
-  | I n -> fprintf ppf "(i %s)" (Z.to_string n)
-  | B bytes -> fprintf ppf "(b #%s)" (hex_of_bytes bytes)
+  | I n -> fprintf ppf "(I %s)" (Z.to_string n)
+  | B bytes -> fprintf ppf "(B #%s)" (hex_of_bytes bytes)
 
 (** Pretty-print a constant *)
 let rec pp_constant ppf = function

@@ -1354,8 +1354,8 @@
   [
    "source-018",
    "examples/cardalog/bounded_auth.clog",
-   639,
-   "1c7a571ee33c5fc53cfe5676a69ba8c93f49fab62542663771b3448be89e55eb",
+   1215,
+   "fd475f70d339aa673b03a3348179171fb09108c0414191340b55a38a5367ac00",
    "showcase",
    null,
    [],
@@ -1546,8 +1546,8 @@
   [
    "source-030",
    "examples/cardalog/line_always_accept.clog",
-   642,
-   "bb2032dd202aea95f3acc85ada83cd94bc62231c1bda6e68a21fcf507489e805",
+   451,
+   "5accb139f495778b8f7b002e7029678fecfe44cbbaed7dc1b5c2379173bc039f",
    "showcase",
    null,
    [],
@@ -1562,8 +1562,8 @@
   [
    "source-031",
    "examples/cardalog/shared_paid_to.clog",
-   263,
-   "1c707b46b4206953a8aebd2c744dcb0b53bf0f6e1bbc8e3a2ed45ae8ec703285",
+   438,
+   "8fa01942fdb40f537499e68dde9099add7c56eeea5c73d8b036aad02d8242ec1",
    "frontend",
    null,
    [],
@@ -1578,8 +1578,8 @@
   [
    "source-032",
    "examples/cardalog/shared_signer.clog",
-   729,
-   "c978f980bcfae8992fa8ee3f18639a5281c540d0b8d33795b5c000a96a9c48a0",
+   961,
+   "e99e7d86305448434277c483a60ae2cb83ff6f75addea183ef7598b7bce87541",
    "frontend",
    null,
    [],
@@ -1610,8 +1610,8 @@
   [
    "source-034",
    "examples/cardalog/shared_valid_from.clog",
-   219,
-   "12f714be31993ed4ef9aaefb44a2559578950be4244a6479ba44ac4dd4037f5d",
+   411,
+   "54c68364888001b817b22b07c2b01aa0f1f31365d8a5e7ec6f4ca44ccac9817e",
    "frontend",
    null,
    [],
@@ -1662,8 +1662,8 @@
   [
    "source-037",
    "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
-   74,
-   "9c7d47bca7304262043c45726bf9469b25b09385b83adc6445b22baf3612d0f0",
+   431,
+   "e1b4d8665a5da959b3eca561e2d9a5f1a6e7af61d2464323c10cfe2524e8c7ff",
    "frontend",
    "FC00",
    [
@@ -1789,8 +1789,8 @@
   [
    "source-044",
    "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
-   305,
-   "c0e3063fb645828f1cc92423a65d73f55ca5d43b35a672c988133936afdd2fe6",
+   752,
+   "3bf4a2ac3d0ef8f9d09238f03fe19c8eacd678b8ece2a2e45f5d045487d8b1d2",
    "frontend",
    "FC01",
    [
@@ -1807,8 +1807,8 @@
   [
    "source-045",
    "examples/family/contracts/FC01-vesting/cardalog/port.clog",
-   304,
-   "dc6aa06d1ae247465d2391170ff646caef2aade5ca68fde91d776b2dbf3b3759",
+   750,
+   "81df499f800fb038fba44ee662aa53c56e982c153c0a58aa57d080c29a5d2462",
    "frontend",
    "FC01",
    [
@@ -1825,8 +1825,8 @@
   [
    "source-046",
    "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
-   357,
-   "92260f3794a93beb8d637d297c5ede4612ce411812c2caacc0f8c7b25733f1bb",
+   804,
+   "4702708f0a6db020beba0c6d5928a8350a08dd42073f0a702fa0ac8aef71792f",
    "frontend",
    "FC01",
    [
@@ -1987,8 +1987,8 @@
   [
    "source-055",
    "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
-   432,
-   "77063d48b22d1b191b7cbe330a59e803f7c8dcaa4c372fe8135cde13de16db25",
+   980,
+   "6ef5d3b66932454dfc772950a58230d3b80440e98eb0ffe420437a64919b76cc",
    "frontend",
    "FC02",
    [
@@ -2077,8 +2077,8 @@
   [
    "source-060",
    "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
-   714,
-   "c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385",
+   1426,
+   "74005b9b85147dc79a60d3ccfabd33a82f8cd9207d8fffe36b900e8312bac95b",
    "frontend",
    "FC03",
    [
@@ -2167,8 +2167,8 @@
   [
    "source-065",
    "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
-   235,
-   "d7b2c10e187d52f7b4d4821b99d4c17458dc089218e8fa67e76f514163231beb",
+   845,
+   "31090c3916986d379f7f429fb21b7ed14427d8bd18f22d93afff7907293a01c3",
    "frontend",
    "FC04",
    [
@@ -2293,8 +2293,8 @@
   [
    "source-072",
    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
-   286,
-   "0edd6956cabd01c692b0397df625bbc9bbd1ad5f1151ff193fa9e0697ee18cf5",
+   800,
+   "90b64fd8f2ac3d6b68ba4b14a55fcdd7d6a5bf187105a6b4ec1f2dd3a11d8fb4",
    "frontend",
    "FC05",
    [
@@ -2311,8 +2311,8 @@
   [
    "source-073",
    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
-   520,
-   "9e884bee8c3d9c3fc65b03b7ec6522b64b6bf98bcdd4189b5a6cefa3bd399d65",
+   575,
+   "02e516907c3161311a2414b44e62726a5f79c5e63663b06bae5a75361d92175f",
    "frontend",
    "FC05",
    [
@@ -2510,8 +2510,8 @@
   [
    "source-084",
    "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog",
-   631,
-   "9850a16e50e39dedf6fb55b73801a3996ee36228e1c1f79c428628e109faab84",
+   684,
+   "e805081276ee65f8c5205fd9480697592f16653d37b68f21d14f62804f33e581",
    "showcase",
    "FC06",
    [
@@ -2528,8 +2528,8 @@
   [
    "source-085",
    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
-   1483,
-   "be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6",
+   2994,
+   "7fc04e862902094a41d1093618da048f2b5a4a2d1af8cc9723b96afa0900d91c",
    "showcase",
    "FC06",
    [
@@ -2564,8 +2564,8 @@
   [
    "source-087",
    "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog",
-   582,
-   "54eedf4793b282bcb216b0aaac8e24cb9e4efa42a3e4b15fbed53de85a4646c7",
+   856,
+   "39ab4e2d1bf4502023abf1750979295db37948215f095e9bacf084f511ad59ec",
    "showcase",
    "FC06",
    [
@@ -2672,8 +2672,8 @@
   [
    "source-093",
    "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
-   251,
-   "0af7e8189a47e1a1fd75d238f19969eb829294629ddb1eed66c953d0cfcc3a25",
+   547,
+   "85f23979f3d1bcb794fad24b5e1f0562e8a334c74200bae62e4fb49c75d9d276",
    "frontend",
    "FC07",
    [

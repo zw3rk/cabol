@@ -50,13 +50,29 @@ type candidate = t
 
 let canonical_filename = "fc01_live.clog"
 
+(* FAM-2 (lane 91): the canonical beneficiary is a validated 28-byte key
+   (printable short name padded with '_'), spelled as 56-hex in the
+   source. [beneficiary_key] is the key bytes; [beneficiary_hex] its
+   source spelling. *)
+let beneficiary_key = "ben" ^ String.make 25 '_'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let beneficiary_hex = hex_of_bytes beneficiary_key
+
 let canonical_source =
   String.concat "\n"
     [ "pred tx_signatory(payment_key_hash::out) is nondet.";
       "pred tx_validity_lower(integer::out) is semidet.";
       "pred tx_output(payment_key_hash::out, integer::out) is nondet.";
       "pred fc01_vested(integer::out, integer::out) is semidet.";
-      "fc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100." ]
+      "fc01_vested(Paid, Lower) :- sum(tx_output(\"" ^ beneficiary_hex
+      ^ "\", Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100." ]
 
 let default_bounds =
   { tx_signatory = Z.zero;
@@ -265,7 +281,7 @@ let validate_scheduled_shape (rule : Planner.rule_plan)
       | [ filter; amount ]
         when paid_sum_goal.binding_before = []
              && paid_sum_goal.binding_after = [ "Paid" ]
-             && filter.source = Syntax.Atom "ben"
+             && filter.source = Syntax.String_literal beneficiary_hex
              && amount.source = Syntax.Variable "Amount" -> Ok ()
       | _ -> error "CLOG-E2735" (source_goal_span paid_sum_goal)
                "invalid FC01 Sum target or binding transition"
@@ -396,7 +412,7 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
        || sum.relation <> "tx_output"
        || sum.key
           <> [ Fact_catalog.Named
-                 { type_name = "payment_key_hash"; atom = "ben" } ]
+                 { type_name = "payment_key_hash"; atom = beneficiary_key } ]
        || sum.result_name <> "Paid"
        || sum.count <> Z.of_int 2
        || sum.result <> Z.of_int 5
@@ -417,10 +433,10 @@ let validate_reference (outputs : Cardano_relations.typed_external_relation)
     else
       let expected =
         [ ( Z.one,
-            [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = "ben" };
+            [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = beneficiary_key };
               Fact_catalog.Integer (Z.of_int 2) ] );
           ( Z.of_int 2,
-            [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = "ben" };
+            [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = beneficiary_key };
               Fact_catalog.Integer (Z.of_int 3) ] ) ]
       in
       let valid =
@@ -628,16 +644,22 @@ let extract_lowering_constants (paid_sum_goal : Planner.scheduled_goal)
   with
   | filter :: _, Syntax.Integer_literal minimum, Syntax.Integer_literal deadline ->
       (match filter.Checked.source with
-       | Syntax.Atom beneficiary ->
-           Ok
-             ( beneficiary,
-               minimum,
-               deadline,
-               paid_sum.Planner.finite_bound )
-       | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _
+       (* FAM-2 (lane 91): the canonical beneficiary is a validated 56-hex
+          key literal; it decodes to the 28 key bytes. Free atoms stay
+          refused (CLOG-E2735 keeps its nominal-atom contract for them). *)
+       | Syntax.String_literal hex -> (
+           match Checked.decode_payment_key_hash_literal hex with
+           | Ok beneficiary ->
+               Ok
+                 ( beneficiary,
+                   minimum,
+                   deadline,
+                   paid_sum.Planner.finite_bound )
+           | Error msg -> error "CLOG-E2735" filter.span msg)
+       | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
        | Syntax.Compound _ ->
            error "CLOG-E2735" filter.span
-             "canonical FC01 beneficiary is not a nominal atom")
+             "canonical FC01 beneficiary is not a validated key literal")
   | _ ->
       error "CLOG-E2737" paid_sum_goal.goal.span
         "canonical FC01 lowering constants cannot be extracted from checked evidence"
@@ -665,8 +687,10 @@ let build_internal () =
         ~validity_lower:expected_deadline
         ~outputs:
           [ (Cabol_kernel.Types.Pub_key_hash.of_string "other", Z.of_int 9);
-            (Cabol_kernel.Types.Pub_key_hash.of_string "ben", Z.of_int 2);
-            (Cabol_kernel.Types.Pub_key_hash.of_string "ben", Z.of_int 3) ]
+            ( Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_key,
+              Z.of_int 2 );
+            ( Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_key,
+              Z.of_int 3 ) ]
         canonical_source
     with
     | Ok analysis -> Ok analysis

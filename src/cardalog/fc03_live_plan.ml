@@ -60,15 +60,32 @@ type candidate = t
 
 let canonical_filename = "fc03_live.clog"
 
+(* FAM-2 (lane 91): the canonical signers are validated 28-byte keys
+   (printable short names padded with '_'), spelled as 56-hex in the
+   source. The check/lowering path already accepts exact 56-hex
+   literals (extract_facts, authorized_bytes). *)
+let padded_key name = name ^ String.make (28 - String.length name) '_'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let key_hex name = hex_of_bytes (padded_key name)
+
+let key_lit name = "\"" ^ key_hex name ^ "\""
+
 let canonical_source =
   String.concat "\n"
     [ "pred tx_signatory(payment_key_hash::out) is nondet.";
       "pred authorized_signer(payment_key_hash::in) is semidet.";
       "pred present(payment_key_hash::out) is nondet.";
       "pred threshold_met(integer::out) is semidet.";
-      "authorized_signer(alice).";
-      "authorized_signer(bob).";
-      "authorized_signer(carol).";
+      "authorized_signer(" ^ key_lit "alice" ^ ").";
+      "authorized_signer(" ^ key_lit "bob" ^ ").";
+      "authorized_signer(" ^ key_lit "carol" ^ ").";
       "present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).";
       "threshold_met(Count) :- count(present(_), Count), 2 <= Count." ]
 

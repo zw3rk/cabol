@@ -46,12 +46,26 @@ type candidate = t
 
 let canonical_filename = "fc05_cancel_live.clog"
 
+(* FAM-2 (lane 91): the canonical custodian is a validated 28-byte key
+   (printable short name padded with '_'), spelled as 56-hex in the
+   source. *)
+let custodian_key = "cust" ^ String.make 24 '_'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let custodian_hex = hex_of_bytes custodian_key
+
 let canonical_source =
   String.concat "\n"
     [ "pred tx_signatory(payment_key_hash::out) is nondet.";
       "pred custodian(payment_key_hash::in) is semidet.";
       "pred fc05_cancel(payment_key_hash::out) is semidet.";
-      "custodian(cust).";
+      "custodian(\"" ^ custodian_hex ^ "\").";
       "fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh)." ]
 
 let default_bounds =
@@ -84,9 +98,11 @@ let exact_declaration (declaration : Checked.declaration) ~name ~mode ~determini
       && declaration.multiplicity = Checked.Set
   | _ -> false
 
-let term_named term name typ =
+(* FAM-2 (lane 91): the canonical key fact is a 56-hex literal, not an
+   atom; canonical-ness pins the exact [custodian_hex] spelling. *)
+let term_key term hex typ =
   term.Checked.typ = Checked.Named typ
-  && term.source = Syntax.Atom name
+  && term.source = Syntax.String_literal hex
 
 let term_variable term name typ =
   term.Checked.typ = Checked.Named typ
@@ -124,7 +140,7 @@ let declaration_shape program span =
       else
         (match fact.arguments with
          | [ term ] when atom_one fact "custodian" term
-                         && term_named term "cust" "payment_key_hash" ->
+                         && term_key term custodian_hex "payment_key_hash" ->
              (match rule.head.arguments, rule.body with
               | [ head_term ], [ first; second ]
                 when atom_one rule.head "fc05_cancel" head_term
@@ -171,7 +187,7 @@ let source_fact_row (reference : Reference_executor.t) span =
            let values_ok =
              row.values =
                [ Fact_catalog.Named
-                   { type_name = "payment_key_hash"; atom = "cust" } ]
+                   { type_name = "payment_key_hash"; atom = custodian_key } ]
            in
            let provenance_ok =
              row.predicate = "custodian"
@@ -190,15 +206,20 @@ let checked_custodian_atom (fact : Checked.atom) span =
   match fact.arguments with
   | [ term ] ->
       (match term.source, term.typ with
-       | Syntax.Atom atom, Checked.Named "payment_key_hash" when atom = "cust" -> Ok atom
-       | _ -> error "CLOG-E2743" span "canonical custodian fact atom changed")
+       (* FAM-2 (lane 91): the canonical custodian is a validated 56-hex
+          key literal decoding to the 28 key bytes. *)
+       | Syntax.String_literal hex, Checked.Named "payment_key_hash" -> (
+           match Checked.decode_payment_key_hash_literal hex with
+           | Ok atom -> Ok atom
+           | Error msg -> error "CLOG-E2743" term.span msg)
+       | _ -> error "CLOG-E2743" span "canonical custodian fact key changed")
   | _ -> error "CLOG-E2743" span "canonical custodian fact arity changed"
 
 let signer_row (analysis : Cardano_relations.t) span =
   match analysis.signatories.rows with
   | [ _; row ] when row.origin.fixture_index = Z.one
                     && row.value = Fact_catalog.Named
-                         { type_name = "payment_key_hash"; atom = "cust" } ->
+                         { type_name = "payment_key_hash"; atom = custodian_key } ->
       Ok row
   | _ -> error "CLOG-E2745" span "fixture signer row cust at index 1 is missing"
 
@@ -266,7 +287,7 @@ let final_row (reference : Reference_executor.t) span =
   with
   | Some { rows = [ row ]; _ }
     when row.values =
-           [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = "cust" } ] ->
+           [ Fact_catalog.Named { type_name = "payment_key_hash"; atom = custodian_key } ] ->
       Ok row
   | _ -> error "CLOG-E2746" span "final cancel relation is not exactly cust"
 
@@ -310,7 +331,7 @@ let build () =
       { predicate = "fc05_cancel"; maximum = default_bounds.fc05_cancel } ]
   in
   let other = Cabol_kernel.Types.Pub_key_hash.of_string "other" in
-  let cust = Cabol_kernel.Types.Pub_key_hash.of_string "cust" in
+  let cust = Cabol_kernel.Types.Pub_key_hash.of_string custodian_key in
   let* analysis =
     match
       Cardano_relations.analyze_source ~filename:canonical_filename ~bounds

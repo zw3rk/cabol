@@ -1100,12 +1100,32 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    `VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(...), n)`, a FUNCTION
    returning a key, and the `validity_after` / `validity_at_or_after` /
    `bool_combo` matrix shapes.
+   **CLOSED (AdaBasic lane 99, 2026-11-16, commit 993a1c213 "Lane 99
+   item 3: LD-A2 check==compile items 1-4"; verified lane 99 r7,
+   2026-11-21 on main 3bab7f68c):** bare `check` refuses every shape
+   in rows 1-3 with compile's own code, text and span — row 1
+   `[ABAS-LOWER]` `[ABAS-CTX-CORE]` at the `ACCEPT`/nest span (the
+   pre-lock old-surface `PARAMETER` + `CONTEXT` spelling refuses
+   `ABAS-E2101` "mutually exclusive" on both sides instead), row 2
+   `[ABAS-LOWER]` `[ABAS-E2402]` at the validator span, row 3
+   `[ABAS-LOWER]` `[ABAS-CTX-CORE]` at the construct's span — at
+   default and `-O1`. Evidence: the row pins in
+   `test/adabasic/test_ld_a2_check_parity.ml` (`test_row1_*`,
+   `test_row2_*`, `test_ctx_core_*`, 78 tests green in the full
+   `test/adabasic` run) and the 73-row q2 matrix
+   (`T/l99-adabasic/r7/q2-base.json`, 0 non-parity at default and
+   `-O1`).
 4. `REQUIRE Ctx.Redeemer IN Ctx.Signers` together with
    `REQUIRE Ctx.ValidityStart >= Ctx.Redeemer`: each view is well-typed
    in its own position, so the combination compiles — but it always
    faults at runtime (raw `unBData` and `unIData` on the same value). A
    check-time refusal naming the clash would be friendlier; until then
    the fault is fail-closed, never a wrong verdict.
+   **CLOSED (same commit 993a1c213; verified lane 99 r7):** bare
+   `check` refuses the clash with the novel `ABAS-E2405` at the later
+   construct's span (`test_row4_clash`, `test_row4_clash_any` pin
+   `ABAS-E2405` 6:30 == compile at default and `-O1`); the fault is
+   now a located refusal, never a runtime fault.
 5. Parameterized no-CONTEXT SPENDING bodies owned by no plan (review r3
    Q1; pre-existing on BASE and r2/r3 HEAD, every name including `V`):
    `PARAMETER X AS Integer` + `REJECT "no"`, and
@@ -1125,8 +1145,8 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    contract-route command notes. Evidence: `T/l96-adabasic/matrices/`
    `q2c-authorize.log` row-5 closeout cells (12/12 E2401 refusal parity)
    and `test_ld_a2_check_parity.ml` (44 tests, green in the lane's full
-   `test/adabasic` run). Rows 1-4 above remain open (CONTEXT shapes need
-   their route's own lowering).
+   `test/adabasic` run). Rows 1-4 above are closed (lane 99 item 3,
+   commit 993a1c213; verified lane 99 r7, 2026-11-21).
 6. Residual parameterized no-CONTEXT SPENDING check-pass /
    compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
    BASE — the B1 ownership gate deliberately does not close them, so
@@ -1154,8 +1174,9 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    (e.g. `Authorize`) bare `check` refuses with the hint at 3:1, while
    under other names it passes and bare `compile` refuses at the first
    leg (lane l98 r2 item (b)).
-   **Still open (all check 0 while bare compile refuses
-   `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
+   **Was still open at r7 (closed r8 below; all check 0 while bare
+   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first
+   statement):** bodies
    with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
    `REQUIRE Y > 1`; `lode/critical-review/.../adabasic_demoA.abas`
    `IF`/`ELSE` over an enum parameter;
@@ -1183,6 +1204,63 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    check-accept; lane l98 r2 item (c));
    `REQUIRE`-only bodies with a non-`ACCEPT` terminal
    (`REQUIRE X = 1` + `REJECT`).
+   **Lane l99 r7 (2026-11-21, main 3bab7f68c):** re-measured on the
+   1318-source matrix (`T/l99-adabasic/r7/base.json`): 68
+   check-ok / compile-refuse `[ABAS-E2401]` cells at default and `-O1`
+   (66 review-r1 matrix-extra probes across 9 families —
+   `x-bool-param-bare`, `x-bool-param-eq-true`, `x-func-call-leg`,
+   `x-int-eq-bool-mixed`, `x-int-param-legs-reject-terminal`,
+   `x-int-param-let`, `x-paren-call-leg`, `x-true-literal`,
+   `y-param-deadline-only`, 7-8 names each — plus
+   `adabasic_demoA.abas` @6:1 and
+   `structured_property_gate.abas` @13:3). Inline `Basic_eval` pin
+   sources (`structured_let_if`, `structured_max9`,
+   `require_and_exact_injection`) split the same way at the same
+   triple. Classification: class (iii) — every family is pinned
+   check-accept by a live-semantics test
+   (`test_require_and_exact_injection`,
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`, `test_structured_eval_in` /
+   `test_max9_structured_does_not_die`,
+   `test_checked_enum_calls_and_select_flow`,
+   `test_abas_id_06_a3c_forward_calls_and_nominal_types`,
+   `test_abas_id_04_typed_conditions_and_comparisons`,
+   `test_lovelace_is_nominal`, `test_ox_f07_*`,
+   `test_spn_parameterized_exempt`; the l96 catch-all was reverted for
+   exactly these pins), so closing any family without first re-homing
+   its coverage to a compiling twin breaks the pin — and no compiling
+   twin exists (compile refuses `[ABAS-E2401]` on all of them).
+   Re-homing ~10 pins with exact assertions kept is not a small round;
+   listed, not closed.
+   **CLOSED (AdaBasic lane 99 r8, 2026-11-21):** bare `check` refuses
+   every shape in the "Still open" list with compile's `[ABAS-LOWER]`
+   `[ABAS-E2401]` triple at compile's span (first statement, or the
+   tail after a consumed intrinsic REQUIRE prefix; the
+   factory-hint shapes keep the hint at the validator span), at default
+   and `-O1`. The check-side ownership gate
+   (`Basic_purpose_read.refuse_unlowered`) now mirrors the structural
+   route's literal-operand admission (`structural_route_owned`: bare
+   `ACCEPT`, single literal-keyed signer / literal-deadline validity
+   `REQUIRE` + `ACCEPT`) and refuses every other unowned
+   parameterized single-validator no-`CONTEXT` `SPENDING` body at the
+   first statement; the CLI wraps the bare check code exactly as it
+   wraps the chain refusal. Live-semantics coverage moved to the
+   evaluation-semantics entry (`Basic_check.typecheck_for_eval` /
+   `check_source_for_eval`: same type/flow checks, no route admission)
+   with every value assertion exact; refusal pins live in
+   `test_ld_a2_check_parity.ml` (`r8 *`, check + compile default/-O1)
+   plus the converted accept pins (`test_abas_id_04`,
+   `test_lovelace_is_nominal` ordinary body, `test_adjacent_display_free_policy`,
+   `test_a2_properties.ml` gate CLI pin). The two tracked programs are
+   refusal examples, kept byte-identical: `adabasic_demoA.abas` (a frozen
+   review wart — the review prescribed a check-time span, which bare
+   `check` now carries at 6:1; review artifacts are never rewritten) and
+   `test/adabasic/fixtures/structured_property_gate.abas` (a line-pinned
+   parser-test input, not a sample contract; 13:3). Evidence: the r8
+   1318-source matrix (check-ok/compile-refuse default/-O1 99 -> 31;
+   the remaining 31 are the class (ii) `CHECK-ROUTE` residue, next
+   round), 0 BASE-compile-ok -> HEAD-refusal, tracked artifacts
+   byte-identical, the full `test/adabasic` run green.
    **Lane l99 r3 (review r2 N2, 2026-11-17):** one tracked program left
    the check-ok / compile-refuse set this round by the intended item-3
    parity, not a regression —
@@ -1193,6 +1271,90 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    programs on both trees are the two listed under "Still open" above
    (`adabasic_demoA.abas`, `structured_property_gate.abas`); the q2
    matrix claim stays scoped to its 73 rows.
+7. In-source `PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK` is ignored by
+   `check` (lane l99 review r5 N1; pre-existing, verdict-identical on
+   BASE and HEAD): on 31 PRAGMA sources over the 1318-source r5 matrix
+   — and the same programs under `--unchecked=ledger-context` — bare
+   `check` passes while `compile` refuses `[ABAS-CHECK-ROUTE]` (route
+   `rewarding`|`governance` refuses unchecked check classes:
+   `ledger-context`) from a route that does not honour the class.
+   USAGE.md documents the route refusals. Preferred later fix: the
+   check consults the same in-source policy (and flag) the owning
+   route consults, so `adabasic check` never passes a program
+   `compile` refuses; until then these 31 cells stay check-ok /
+   compile-refuse.
+   **Lane l99 r7 (2026-11-21, main 3bab7f68c):** re-measured
+   (`T/l99-adabasic/r7/base.json`): the same 31 cells at default and
+   `-O1`, spanning 4 routes x 3 off-classes (core/ledger-context 14,
+   core/fault-guards 5, core/purpose 2, structural/fault-guards 5,
+   context/fault-guards 4, rewarding/fault-guards 1), plus 31
+   flag-only `--unchecked=ledger-context` twins that compile at
+   default and refuse only under the flag (`check` takes no
+   `--unchecked` flag). Classification: class (ii) — emitting
+   compile's refusal needs (a) the same policy input (the `check`
+   subcommands take no `--unchecked`/`--checked`; `Check_policy.merge`
+   runs only on the compile path in `adabasic_main.ml`) and (b) the
+   owning route with its exact span/message (4 routes, 9 route/line
+   shapes across 31 cells);
+   (a) alone changes no verdict. Not small (CLI flags, chain-probe
+   design, `test_check_policy.ml` PRAGMA pins to re-home); listed,
+   not closed.
+   **Lane l99 r9 (2026-11-21): CLOSED.** Public `adabasic check` is
+   policy-aware exactly as `compile` is: the same `--unchecked`/`--checked`
+   flags (the shared `Check_policy.consume_compile` parser, not a copy),
+   the same in-source PRAGMA merge (the shared `Check_policy.merge`), and
+   the same owning-route admission compile runs (once the static check
+   passes, `check` mirrors the compile outcome, reporting compile's code,
+   text and span). 1318-source matrix (`T/l99-adabasic/r9/`): bare-check /
+   compile-refuse at default and `-O1` 31 -> 0; the OFF configuration (bare
+   check vs `--unchecked=ledger-context` compile) 62 -> 31, the remaining
+   31 being pure flag twins (no-PRAGMA sources that compile at default and
+   refuse only under the flag — `check --unchecked=ledger-context` refuses
+   them with compile's identical triple, so every same-flags pairing is 0);
+   check-refuse / compile-accept 0 under every configuration; what `compile`
+   accepts or emits is unchanged (0 BASE-compile-ok -> HEAD refusal, 0
+   sha-diff, 0 diag-change in all four compile configurations; tracked
+   artifacts byte-identical). Pins: +2 `test_a4i_contract_cli.ml` (PRAGMA
+   refusal triple, flag accept/refuse parity, shared-parser error,
+   no-artifact guard); `test_check_policy.ml` PRAGMA pins unchanged and
+   green (26/26) — no pin asserted check-ok on a compile-refused program,
+   so nothing was re-homed. Commits: `5a3ce49f2` (check), `7f3067bfb`
+   (pins); docs here and in `USAGE.md`.
+   **Lane l99 r10 (2026-11-21, review r9 N1-N4):** two further
+   check/compile splits the 1318-source r9 matrix could not contain (no
+   matrix source has the shape), found by new probes and fixed the same
+   way — `check` reuses `compile`'s admission, no check-side special
+   case. (a) CONTRACT with no VALIDATOR: `check` reported the parser
+   `[ABAS-E2101]` while `compile` reports the lowering triple
+   `[ABAS-LOWER] [ABAS-E2401]` at the same span — `check` now shares
+   `compile`'s canonical parse-error home
+   (`canonical_parse_error_outcome`). (b) File-backed sibling `USES`
+   modules: `check`'s static pass ran filename-free, so it refused
+   `[ABAS-E2285]` (with garbled "no importing file" text) on programs
+   `compile` accepts, and its nowhere-`USES` text named no tried path —
+   `check` now passes the importing filename exactly as `compile` does.
+   1332-source matrix (`T/l99-adabasic/r10/`: 221 tracked + 1097 r9
+   probes + 14 new) BASE vs HEAD: compile 0/0/0/0 in all four
+   configurations (ok-flip, sha-diff, diag-change); HEAD same-flags
+   pairings 0/0/0 (refuse/accept, accept/refuse, triple-mismatch) in all
+   four; BASE had 7 triple-mismatches + 1 check-refuse/compile-accept
+   per pairing (the two no-validator rows, five `USES` rows), all fixed.
+   Cross-flags still the 31 pure ledger-context flag twins. Flag sweep
+   (17 spellings x probe dirs): only the known N2 token-order rows
+   differ. Pins: `test_a4i_contract_cli.ml` +2 tests (no-validator
+   triple at default and -O1, sibling accept + nowhere triple);
+   installed-API digest re-pinned for the additive
+   `canonical_parse_error_outcome` (34/34 green).
+   (N2, information only) `--unchecked` with a missing value consumes
+   the FILE argument exactly as `compile` does (shared parser):
+   `check --unchecked FILE` and `compile --unchecked FILE -o out` both
+   take FILE as the class name (rc 1 "unknown check class" vs rc 2
+   "needs an argument").
+   (N3, latency note — do NOT optimise without a fresh measurement)
+   `check` costs what `compile` costs (20 sources, best of 3: BASE check
+   244 ms, HEAD check 344 ms = HEAD compile 345 ms; x1.41): `cmd_check`
+   parses three times and runs the static pass twice. The first pass is
+   still kept so the r8 E2401 pins stay byte-exact.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
@@ -3695,6 +3857,118 @@ a regression. Close by re-proving one of the remaining
 ruling; the current rule (proven `Data` at the `MOVE` refuses,
 anything unproven stays silent) is complete.
 
+## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
+
+### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)
+
+A MAP-OF binder `k` (bytestring) beside a WORKING-STORAGE item
+`01 K PIC 9(3)` makes the exact-spelled `MOVE k TO WS-B` fail
+`[TYPE004] MOVE: numeric source to alphanumeric destination` on HEAD
+and on the pre-lane-69 base alike: the validation-phase type checker
+resolves the binder read through its case-insensitive symbol table and
+types it as the WS item. Under the user decision (2026-11-11, names
+are case-sensitive) the exact spelling should read the binder. Probe:
+`T/namecase/review-r2/probes4/map3_tc_homonym.pasted.cbl`
+(`MOVE k TO WS-B` after `PERFORM VARYING k, v IN M`), refused
+`23:38` on HEAD and `23:37` on the base. Pre-existing, not a
+regression. The fix touches `src/validation` (linked by the Midnight
+gate); follow-up work.
+
+### DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact reads the flow does not carry lower as on main; main crashes become located (open)
+
+An exact-spelled read of an undeclared `VARYING` counter that the
+flow does not carry to the use — a straight-line caller after its
+`PERFORM`, a `THRU` middle/end use, two loops, an unperformed
+paragraph, a paragraph performed before an inline loop — lowers
+exactly as on main (controller decision 2026-11-17, replacing the
+r15/r18 out-of-flow `... does not reach this use` refusal and the
+r19 dead-write skip, which tried to predict what main's optimizer
+deletes). Rule: (1) a case-only reference — a spelling differing
+from a reachable declaration or binder only by letter case —
+always refuses located `CBL-84`, dead or not; (2) an exact spelling
+is never refused by the name checker, so every exact-spelled
+program main compiles keeps main's value (this fixes the r19
+`R19-NOWS`-twin gap: no liveness test is needed); (3) where BASE
+(`main` 50d59c95e) dies on such a program with unlocated
+`[BE-CPS-WF] Free variable in CPS (compiler bug): NAME`, the same
+failure is reported located, carrying the read's source location —
+`NAME is read where no declaration or loop counter reaches it`
+(`file:line:col`), same refusal class, better diagnostic. Location
+rule (lane 69 r21, review r20 B3): the validator keeps the free
+leaf's own span when the lowered term preserves it (the enclosing
+span is one of the lowering-recorded operand spans of that name);
+otherwise it carries the lowering's first recorded operand span for
+the name — source reads first, then `SEARCH VARYING` references,
+then writes (exact match; plumbing/desugared occurrences and empty
+spans excluded). A read the lowering synthesizes carries the span
+of the statement that emits it (e.g. an unbound accumulator-init
+read is located at its `PERFORM`, as in
+`T/namecase/review-r19/q1/y06-in-loop-ZZ-X.cbl` at 13:12, while the
+`MAIN` read in `T/namecase/review-r17/aprobes/b3-undecl-before-loop.cbl`
+keeps its own 12:24). The r19
+`R19-NOWS` pin stands (`q3-thru-use-before-loop-nows.cbl` compiles
+with value 0 on both: the THRU splice confines the paragraph's
+write under a dead sequence binding; main's O1 substitution drops
+it; pinned in `test/reg_CBL84_case_sensitive_names.ml`).
+The write confinement itself (P's writes lost when S holds a
+`VARYING` loop) is lane-86 area, not this lane. Probes:
+`T/namecase/review-r17/probes-r17/q3-main-after-perform-nows.cbl`,
+`q3-s-after-p-mainseq-nows.cbl`, `q3-s-before-p-mainseq-nows.cbl`,
+`q3-two-loops-nows.cbl`, `q3-thru-use-after-nows.cbl`,
+`q3-thru-use-in-range-end-nows.cbl`, `q3-thru-loop-middle-nows.cbl`,
+`q3-loop-in-times-nows.cbl`,
+`T/namecase/review-r17/aprobes/b3-dual-performed.cbl`,
+`b3-undecl-before-loop.cbl`.
+
+### DEBT-NAMECASE-R3-AFTER-LOOP-SCOPE: exact binder use after its loop keeps route-dependent behavior (open, lane-68 area)
+
+The lowering drops loop binders at `END-PERFORM` on both routes, so an
+exact-spelled binder use after its loop is dangling there: a live read
+fails `[BE-CPS-WF] Free variable in CPS` (unlocated) on both routes,
+while a dead read is eliminated before the check and the program
+compiles on the pasted route. The apparent pasted-vs-shared difference
+is dead-code-elimination timing, not a scope difference, and an exact
+spelling is unaffected by the CBL-84 after-loop rule (lane 69 r3),
+which only refuses case-variant references. A case-variant reference
+after the loop is a located CBL-84 naming the binder on both routes —
+including `MAP-OF` key/value binders (lane 69 r20 records the binder
+introductions, so the post-loop case-only read refuses instead of
+compiling silently or crashing; previously the MAP-OF claim was
+false). Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
+and `pv3_undecl_after_exact.*`. For reads the flow does not carry
+(straight-line callers, THRU middle/end uses), see
+DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
+main, and main crashes are reported located. Do not change here.
+
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
+
+An exact-spelled undeclared `VARYING` counter read in a performed
+paragraph refuses located at budget-0 when no `MAIN` write provides
+the name (lane 69 r20: `QQ is read where no declaration or loop
+counter reaches it`, the located form of the `BE-CPS-WF` free
+variable main dies with — same verdict class, better diagnostic),
+while the default route compiles it with value 1. An exact spelling
+is never refused by the name checker and never framed as a
+misspelling of itself — but the program should compile on both
+routes. Binding it needs codegen threading of the implicit counter
+into the shared function (parameters/results), which this round
+does not attempt. Probes:
+`T/namecase/review-r14/probes/b2x-plain-read.cbl`,
+`b2-search-all-exact.cbl` (MAIN variant compiles),
+`b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
+
+### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
+
+`CALL nothing` (undeclared, any case) died with
+`[BE-CPS-WF] Free variable in CPS (compiler bug): nothing` on BASE
+and HEAD alike. Lane 69 r16 refuses the `CallIdentifier` arm's
+`R_unknown` target located at the CALL operand
+(`src/cps/transform.ml`, `Invalid CALL usage: Unknown function: ...`,
+same contract as the static L13 path); cells
+`call-nothing-{lower,upper,mixed,using}[-b0]` in
+`test/reg_CBL84_case_sensitive_names.ml`. Probe:
+`T/namecase/review-r14/probes/c6-undeclared-lower.cbl`.
+
 ## Paid-sum lane 97 r2 (2026-11-14, branch family/paid-sum-equal-20261114)
 
 ### DEBT-L97-MATCHES-NAME: the stable "matches" language-row source-map name is gone (open)
@@ -3723,6 +3997,26 @@ granularity from `named-language` (name_count 228) to
 `test_tooling_cli` granularity pin records the downgrade, not an
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
+
+### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
+
+**OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
+(`src/cardalog/locked_lower_common.ml`) unwraps each mint entry key
+with bare `PUnBData` and compares it to the policy, but never applies
+the declared 28-byte width the way the signatory-element walk does
+(`decode_to` + `with_width` via `list_element_width`: every element
+checked, no short-circuit). Verdict-neutral in practice while the
+compared policy is ledger-bound (28 bytes: a non-28-byte mint key can
+never equal it, so the comparison already fails closed), and the
+39-vector FC04 battery shows identical old-vs-twin verdicts (r8:
+twin ON-vs-OFF identical except the three documented checks-OFF
+disclosure rows; old row verified via the residual `--source`
+profile: 360 B, mint_one accept, zero/two/no-input reject/check).
+The fix is small in code (wrap the key with the 28-length assertion)
+but grows FC04 bytes against an already-missed default cap for no
+verdict gain, so it is deferred (r2 N7: the -O1 cap holds since the
+r7 ITEM 1(a) patch, 639 < 651; the gap itself is real). Close by
+adding the width assertion if a verdict case ever requires it.
 
 ## PasCard lane 88 r11 (2026-11-18, branch family/pascard-fam1-20261113)
 

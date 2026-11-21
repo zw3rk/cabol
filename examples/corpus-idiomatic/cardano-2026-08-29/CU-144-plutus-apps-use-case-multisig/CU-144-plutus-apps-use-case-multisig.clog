@@ -80,12 +80,15 @@
 % 46-54, 71-74); see header note. multisig_signer/1 is a signer test over
 % the deployed signatory set, so it consumes a key: in and semidet
 % (LD-D3). min_num_signatures/1 yields the deployed threshold.
-:- predicate(multisig_signer/1).
+:- param(multisig_signer/1).
 :- argument(multisig_signer/1, 1, payment_key_hash, in).
-:- determinism(multisig_signer/1, semidet).
-:- predicate(min_num_signatures/1).
+:- param(min_num_signatures/1).
 :- argument(min_num_signatures/1, 1, integer, out).
-:- determinism(min_num_signatures/1, semidet).
+
+% r9 (lane 91, :- param): signatories and threshold are fixed at deployment;
+% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
+% literals are fabricated in source (CLG-19.3). The guarded legs enforce
+% the applied key and threshold.
 :- predicate(multisig_present/2).
 :- argument(multisig_present/2, 1, tx_info, in).
 :- argument(multisig_present/2, 2, payment_key_hash, out).

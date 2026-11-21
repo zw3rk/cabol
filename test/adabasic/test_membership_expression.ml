@@ -162,8 +162,13 @@ let structured_has_signer =
    END VALIDATOR\n\
    END CONTRACT\n"
 
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. The
+   structured LET/IF/IN sources below spell uncompilable bodies (public
+   check refuses them with compile's E2401 triple), so they typecheck
+   without the route-admission step instead of claiming public-check
+   acceptance. Refusal pins use [A.Basic_check.check_source] directly. *)
 let check_source ~filename source =
-  match A.Basic_check.check_source ~filename source with
+  match A.Basic_check.check_source_for_eval ~filename source with
   | Ok contract -> contract
   | Error error -> assert_failure (A.Basic_check.error_to_string error)
 

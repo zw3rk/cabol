@@ -163,22 +163,37 @@ let test_bounded_refuses_fault_guards ctx =
    claim-then-refuse contract as the bounded-auth port. A miss still
    falls through to the next port. The checked twin proves the port
    claims the program, so the refusal cell cannot pass vacuously. *)
-let typed_root =
-  match Sys.getenv_opt "CARDALOG_WORKSPACE_ROOT" with
-  | Some root -> root
-  | None -> Sys.getcwd ()
-
 let exact_port_cases =
   [
     ( "constr-redeemer",
       "pred constr_redeemer(integer::in) is semidet.\n\
        pred claim() is semidet.\n\
        claim() :- constr_redeemer(1).\n" );
-    ("validity-only", read (Filename.concat typed_root "examples/cardalog/shared_valid_from.clog"));
+    (* The shipped shared_valid_from.clog moved to a locked module (FAM-1
+       rewrite); the exact-port refusal below runs on its pre-rewrite
+       typed form, which keeps the fixed-fragment shape the ports claim. *)
+    ("validity-only",
+     "pred tx_validity_lower(integer::out) is semidet.\n\
+      pred shared_valid_from() is semidet.\n\
+      shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n");
+    (* The shipped FC05 claim.clog moved to a locked module (FAM-1 rewrite);
+       the exact-port refusal below runs on its pre-rewrite typed form with
+       the beneficiary atom spelled as a validated key (FAM-2), which keeps
+       the fixed-fragment shape the ports claim. *)
     ( "fc05-claim",
-      read
-        (Filename.concat typed_root
-           "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog") );
+      "pred tx_signatory(payment_key_hash::out) is nondet.\n\
+       pred beneficiary(payment_key_hash::in) is semidet.\n\
+       pred tx_validity_lower(integer::out) is semidet.\n\
+       pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
+       pred fc05_claim(integer::out, integer::out) is semidet.\n\
+       beneficiary(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
+       fc05_claim(Paid, Lower) :-\n\
+         beneficiary(Ben),\n\
+         tx_signatory(Ben),\n\
+         sum(tx_output(Ben, Amount), Amount, Paid),\n\
+         Paid >= 40,\n\
+         tx_validity_lower(Lower),\n\
+         Lower >= 1000.\n" );
   ]
 
 let assert_exact_checked ~label src =
