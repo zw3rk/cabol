@@ -9964,15 +9964,18 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
           List.exists (fun a -> binds_name a v) args
       | _ -> false
     in
-    (* Lane 69's recorded tables for [v] (case-insensitive, plumbing
+    (* Lane 69's recorded uses for [v] (exact spelling, plumbing
        excluded): installs give (operand, statement) spans, uses give
-       (operand, statement) spans. *)
+       (operand, statement) spans. Lane 86 r15: the loop-outside-use
+       below matches the candidate's exact spelling only — a
+       case-differing read belongs to its own candidate, which the
+       case-variant prefilter already routes to lane 69's
+       did-you-mean (c17/c26 non-X twins); counting it here would
+       pre-empt that pin with a BE-CPS-WF on the wrong name. *)
     let table_spans tbl v =
       List.filter_map
         (fun (n, op, st, q) ->
-          if Transform_expr.same_ident n v
-             && not (Utils.cbl84_is_plumbing_seq q)
-          then Some (op, st)
+          if n = v && not (Utils.cbl84_is_plumbing_seq q) then Some (op, st)
           else None)
         !tbl
     in
