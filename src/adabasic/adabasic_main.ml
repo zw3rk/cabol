@@ -735,7 +735,17 @@ let cmd_check args ~family_diagnostic =
       in
       match target with
       | None ->
-          prerr_endline "Usage: adabasic check FILE.abas";
+          (* Lane 99 r10 (review r9 N4): the fallback names the flags and
+             the PRAGMA policy exactly as `compile` documents them
+             ([usage] below). *)
+          prerr_endline
+            "Usage: adabasic check [--unchecked=CLASS,...] \
+             [--checked=CLASS|all] FILE.abas";
+          prerr_endline
+            "  --unchecked/--checked take the same check classes as \
+             compile (--checked wins);";
+          prerr_endline
+            "  in-source PRAGMA SUPPRESS directives merge as in compile.";
           1
       | Some (path, family_diagnostic) -> (
           let report_outcome (out : Compile.compile_outcome) =
