@@ -1260,19 +1260,28 @@ let loop_push_needed ?veto_scope ?(site = "") fixapp after =
      [self], accumulators, counter and [TLet]-spine bindings all
      justify the push. *)
   let free = free_vars VarSet.empty after in
-  let shared =
+  let shared_by base_ok =
     VarSet.exists
       (fun v ->
-        VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
+        VarSet.exists
+          (fun b ->
+            base_var_name b = base_var_name v && base_ok b)
+          bound)
       free
   in
+  let shared = shared_by (fun _ -> true) in
   (* Lane 86 r18 (N2) cover veto: a rest reading a loop-local
      counter unsafely for this loop ([has_unsafe_counter_read])
      denotes the outer store or nothing, not the exit value
      (c17/c26/c62 gave the outer 0 on main; the push rebinds the
      read and lane 69 refuses it; R18A-after/safter/thru-nows and
      R21-c51 read post-return with no covering copy). Reads covered
-     by the loop's own later copies are safe. [veto_scope] is the
+     by the loop's own later copies are safe. The veto applies only
+     when the push is needed solely for counters: a rest the loop
+     must thread for accumulator (or other non-counter) reasons
+     pushes as on main, and counter reads ride along (R6-EXACT
+     twins evaluate; on main the same accumulator pushes thread the
+     rest while free counter reads refuse). [veto_scope] is the
      subterm the cover is checked on: prefix sites (loop in the
      pasted head) check the outer rest (the same-copy rest is
      always safe); everywhere else the pushed term itself. *)
@@ -1280,6 +1289,12 @@ let loop_push_needed ?veto_scope ?(site = "") fixapp after =
   &&
   let scope = match veto_scope with Some t -> t | None -> after in
   let counters = undeclared_drivers fixapp in
+  let counter_base v =
+    List.exists (fun c -> base_var_name c = base_var_name v) counters
+  in
+  let shared_noncounter = shared_by (fun b -> not (counter_base b)) in
+  (shared_noncounter
+  ||
   (* Cover veto: a rest reading a loop-local counter unsafely for
      this loop ([has_unsafe_counter_read]: uncovered, or covered
      only by a non-copy loop) denotes the outer store or nothing,
@@ -1304,7 +1319,7 @@ let loop_push_needed ?veto_scope ?(site = "") fixapp after =
             (String.concat "," counters)
             unsafe head
       | _ -> ());
-      not unsafe)
+      not unsafe))
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
