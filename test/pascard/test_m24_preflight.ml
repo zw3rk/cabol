@@ -9,10 +9,11 @@
    Retirement disarmed (lane 88 r10): both older v2 families compile
    again at the product route — a misrouted script-record source would
    fail on the canonical route, so clean compilation on both proves the
-   fold still classifies. A lex-broken locked source falls back to the
-   script-record route and is loudly refused with its precise located
-   diagnostic (still loud, never silently reclassified to a compiling
-   family). Locked subjects still compile.
+   fold still classifies. A lex-broken locked source stays on the locked
+   route (lane 88 r16: the marker decision never depends on the whole
+   file lexing) and is loudly refused with the locked lexer's precise
+   located diagnostic (still loud, never silently reclassified to a
+   compiling family). Locked subjects still compile.
 
    Tests (test law +/−/R):
    + m24_pos_preflight_routes_both_families — corrected behavior end to end:
@@ -31,8 +32,9 @@
      classifications and compile (never silently reclassified to another
      family); a script-record source with a mid-body lex error is still
      owned by the script-record route (precise located refusal); locked
-     subjects compile, and a locked source with a mid-body lex error is
-     loudly refused with no artifact (see the locked-lex-error leg). *)
+     subjects compile, and a locked source with a mid-body lex error
+     stays locked and is loudly refused with no artifact (see the
+     locked-lex-error leg). *)
 
 open OUnit2
 
@@ -106,11 +108,11 @@ begin
 end.|}
 
 let locked_lex_error_source =
-  (* Lex error (`) partway through the body: the locked lexer cannot
-     tokenize it, so the chooser fallback loudly refuses the source
-     with no artifact. The removed blanket catch would have reset
-     even a genuinely unexpected exception to "no tokens", silently
-     misrouting. *)
+  (* Lex error (`) partway through the body: the locked markers around
+     it keep the source on the locked route (lane 88 r16), so the locked
+     compiler loudly refuses it with no artifact. The removed blanket
+     catch would have reset even a genuinely unexpected exception to
+     "no tokens", silently misrouting. *)
   {|program M24LockedLexError;
 uses PlutusV3;
 plutus v3;
@@ -242,14 +244,16 @@ let test_reg_M24_preflight_fold _ =
   (* Locked subjects: clean sources compile. *)
   assert_compiles_clean ~label:"locked datum" locked_datum_source;
   assert_compiles_clean ~label:"locked minimal" locked_minimal_source;
-  (* … and a mid-body lex error in a locked source is loudly refused with
-     no artifact — never silently reclassified to a compiling family by a
-     swallowed preflight exception. The broken locked shape is not locked
-     surface (its lexer rejects it), so the chooser falls back to the
-     script-record route, whose parse entry reports the precise located
-     diagnostic (E2001 at 4:22) — never the retired diagnostic. *)
+  (* … and a mid-body lex error in a locked source stays locked and is
+     loudly refused with no artifact — never silently reclassified to a
+     compiling family by a swallowed preflight exception. Lane 88 r16
+     (controller ruling 2026-11-21, option B): the marker decision never
+     depends on the whole file lexing, so the locked compiler reports its
+     own precise located lex diagnostic (E001 at the offending character)
+     — never the retired diagnostic, and no longer the older route's
+     parse diagnostic. *)
   assert_compile_precise ~label:"lex-broken locked"
-    ~code:"PASC-E2001" ~line:4 ~col:22
+    ~code:"PASC-EP-E001" ~line:13 ~col:3
     locked_lex_error_source
 
 let () =

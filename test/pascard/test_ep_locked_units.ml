@@ -897,7 +897,7 @@ let test_r16_lex_error_routing _test_ctxt =
       let compile_at level =
         let out =
           Cabol_pascard.Pascard.compile_source_with ?requested_optimization:level
-            ~filename:"<r16>" src
+            src
         in
         assert_bool
           (label ^ ": refusal leaves no artifact")
