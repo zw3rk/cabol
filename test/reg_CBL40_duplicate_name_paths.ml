@@ -358,7 +358,7 @@ let check_value name ~source ~datum ~head ~base3 ~base2 _ =
 
 (** Refusal cell: HEAD and BASE3 refuse with the identical
     normalised message containing [sub]; BASE2 outcome recorded. *)
-let check_refuse name ~source ~sub ~base2 _ =
+let check_refuse name ~source ~sub ~base2 ?head_loc _ =
   require_pluc ();
   List.iter
     (fun (level, lname) ->
@@ -375,10 +375,19 @@ let check_refuse name ~source ~sub ~base2 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
                line sub));
-      (match (h, b3) with
-      | `Refuse hline, `Refuse b3line ->
+      (match (h, b3, head_loc) with
+      | `Refuse hline, `Refuse b3line, None ->
           assert_equal ~msg:(tag ^ ": HEAD/BASE3 refusal") ~printer:(fun s -> s)
             b3line hline
+      | `Refuse hline, `Refuse _, Some loc ->
+          (* Lane 69 r17 (review r15 Q5): CBL-77 locates at the
+             ambiguous name token (USAGE "at the reference"), not the
+             statement start the pinned base3 still reports — pin the
+             new span explicitly, keeping the message comparison. *)
+          assert_bool
+            (Printf.sprintf "%s: HEAD refusal %S lacks pinned loc %S" tag
+               hline loc)
+            (contains hline ~sub:loc)
       | _ ->
           assert_failure
             (tag ^ ": HEAD/BASE3 refusal shape mismatch; refusing to pass"));
@@ -3224,7 +3233,7 @@ let suite =
                 ~sub:amb_n ~base2:`Compiled;
          "r_varying_dupmap"
          >:: check_refuse "r_varying_dupmap" ~source:r_varying_dupmap
-                ~sub:amb_m ~base2:`Compiled;
+                ~sub:amb_m ~base2:`Compiled ~head_loc:"SRC:24:32:";
          "r_bare_set"
          >:: check_refuse "r_bare_set" ~source:r_bare_set ~sub:amb_n
                 ~base2:`Compiled;

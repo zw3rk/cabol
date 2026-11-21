@@ -280,12 +280,14 @@ class ExperimentCompareTest(unittest.TestCase):
 
 
 class DeclaredGapTest(unittest.TestCase):
-    def test_the_five_gaps_are_named(self) -> None:
+    # Lane 91 r2 rewrote the FC04 cardalog port to the forward surface, so
+    # fc04-cardalog-port now carries accepting/rejecting contexts and is no
+    # longer a declared gap; four gaps remain (r11 re-pin, exact list kept).
+    def test_the_four_gaps_are_named(self) -> None:
         gaps = sorted(case.id for case in cases() if declared_gap(case))
         self.assertEqual(
             gaps,
             [
-                "fc04-cardalog-port",
                 "fc05-adabasic-cancel",
                 "fc05-adabasic-claim",
                 "fc06-adabasic-refund",

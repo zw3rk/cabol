@@ -7,14 +7,24 @@ module E = Cabol_backend.Eval_reference
 
 let pkh value = T.Pub_key_hash.of_string value
 
-let fixture ?(required = [ "a" ]) ?(actual = [ "a" ]) ?(threshold = Z.one) () =
+(* FAM-2 (lane 91 r7): the fixture bridge emits validated double-quoted
+   key spellings, so every compiling test uses 28-byte keys (one
+   distinct byte value per label). The one-byte/binary spellings the
+   retired route accepted survive only in the codec roundtrips and in
+   the single raw-spelling refusal pin below. *)
+let k28 byte = String.make 28 byte
+let (a28, b28, c28, x28, z28) = (k28 'a', k28 'b', k28 'c', k28 'x', k28 'z')
+let nreq28 = k28 'n'
+let bin28 = String.init 28 (function 0 -> Char.chr 0 | 1 -> Char.chr 255 | _ -> 'x')
+
+let fixture ?(required = [ a28 ]) ?(actual = [ a28 ]) ?(threshold = Z.one) () =
   match P.make_fixture
       ~required:(List.map pkh required)
       ~actual:(List.map pkh actual) ~threshold () with
   | Ok fixture -> fixture
   | Error error -> assert_failure (P.format_error error)
 
-let compile ?(required = [ "a" ]) ?(actual = [ "a" ]) ?(threshold = Z.one) () =
+let compile ?(required = [ a28 ]) ?(actual = [ a28 ]) ?(threshold = Z.one) () =
   let fixture = fixture ~required ~actual ~threshold () in
   match C.compile_fixture fixture with
   | Ok compiled -> compiled
@@ -49,7 +59,7 @@ let test_minimal_accept _ =
       assert_failure "FC03 fixture residual unexpectedly uses fields")
 
 let test_reject_and_duplicate_set _ =
-  let compiled = compile ~required:[ "a"; "a"; "b" ] ~actual:[ "a" ]
+  let compiled = compile ~required:[ a28; a28; b28 ] ~actual:[ a28 ]
       ~threshold:(Z.of_int 2) () in
   assert_bool "threshold rejection is a runtime Failure"
     (E.is_failure compiled.evaluation);
@@ -77,50 +87,50 @@ let assert_accepts ~required ~actual ~threshold expected =
 
 let test_distinct_matrix_and_authorized_pairs _ =
   let zero =
-    assert_accepts ~required:[ "a"; "b"; "c" ] ~actual:[]
+    assert_accepts ~required:[ a28; b28; c28 ] ~actual:[]
       ~threshold:Z.zero true
   in
   assert_equal ~printer:Z.to_string Z.zero zero.plan.reference_count;
   ignore
-    (assert_accepts ~required:[ "a"; "b"; "c" ] ~actual:[]
+    (assert_accepts ~required:[ a28; b28; c28 ] ~actual:[]
        ~threshold:Z.one false);
   let one =
-    assert_accepts ~required:[ "a"; "b"; "c" ] ~actual:[ "a" ]
+    assert_accepts ~required:[ a28; b28; c28 ] ~actual:[ a28 ]
       ~threshold:(Z.of_int 2) false
   in
   assert_equal ~printer:Z.to_string Z.one one.plan.reference_count;
   ignore
-    (assert_accepts ~required:[ "a"; "b"; "c" ] ~actual:[ "a" ]
+    (assert_accepts ~required:[ a28; b28; c28 ] ~actual:[ a28 ]
        ~threshold:Z.one true);
   List.iter
     (fun actual ->
       let pair =
-        assert_accepts ~required:[ "a"; "b"; "c" ] ~actual
+        assert_accepts ~required:[ a28; b28; c28 ] ~actual
           ~threshold:(Z.of_int 2) true
       in
       assert_equal ~printer:Z.to_string (Z.of_int 2)
         pair.plan.reference_count)
-    [ [ "a"; "b" ]; [ "a"; "c" ]; [ "b"; "a" ]; [ "b"; "c" ];
-      [ "c"; "a" ]; [ "c"; "b" ] ];
+    [ [ a28; b28 ]; [ a28; c28 ]; [ b28; a28 ]; [ b28; c28 ];
+      [ c28; a28 ]; [ c28; b28 ] ];
   let three =
-    assert_accepts ~required:[ "a"; "b"; "c" ]
-      ~actual:[ "a"; "b"; "c" ] ~threshold:(Z.of_int 3) true
+    assert_accepts ~required:[ a28; b28; c28 ]
+      ~actual:[ a28; b28; c28 ] ~threshold:(Z.of_int 3) true
   in
   assert_equal ~printer:Z.to_string (Z.of_int 3) three.plan.reference_count;
   ignore
-    (assert_accepts ~required:[ "a"; "b"; "c" ]
-       ~actual:[ "a"; "b"; "c" ] ~threshold:(Z.of_int 4) false)
+    (assert_accepts ~required:[ a28; b28; c28 ]
+       ~actual:[ a28; b28; c28 ] ~threshold:(Z.of_int 4) false)
 
 let test_duplicate_actual_nonrequired_and_orders _ =
   List.iter
     (fun actual ->
       ignore
-        (assert_accepts ~required:[ "a"; "b" ] ~actual
+        (assert_accepts ~required:[ a28; b28 ] ~actual
            ~threshold:(Z.of_int 2) true))
-    [ [ "x"; "a"; "x"; "b" ]; [ "b"; "x"; "a"; "b" ];
-      [ "a"; "a"; "b"; "b" ] ];
-  let compiled = compile ~required:[ "a"; "b" ]
-      ~actual:[ "x"; "a"; "x"; "b"; "b" ] ~threshold:(Z.of_int 3) () in
+    [ [ x28; a28; x28; b28 ]; [ b28; x28; a28; b28 ];
+      [ a28; a28; b28; b28 ] ];
+  let compiled = compile ~required:[ a28; b28 ]
+      ~actual:[ x28; a28; x28; b28; b28 ] ~threshold:(Z.of_int 3) () in
   assert_bool "non-required actual and duplicate actual reject"
     (E.is_failure compiled.evaluation);
   assert_equal 5 (List.length compiled.plan.actual_rows);
@@ -132,10 +142,10 @@ let test_duplicate_actual_nonrequired_and_orders _ =
 let test_empty_zero_equality_and_exceed _ =
   ignore (assert_accepts ~required:[] ~actual:[] ~threshold:Z.zero true);
   ignore
-    (assert_accepts ~required:[ "a"; "b" ] ~actual:[ "a"; "b" ]
+    (assert_accepts ~required:[ a28; b28 ] ~actual:[ a28; b28 ]
        ~threshold:(Z.of_int 2) true);
   ignore
-    (assert_accepts ~required:[ "a"; "b" ] ~actual:[ "a"; "b" ]
+    (assert_accepts ~required:[ a28; b28 ] ~actual:[ a28; b28 ]
        ~threshold:(Z.of_int 3) false)
 
 let expect_plan_error label result code =
@@ -150,11 +160,11 @@ let test_exact_fixture_bounds_and_huge_z _ =
       max_actual_occurrences = Z.of_int 2;
       max_present_occurrences = Z.of_int 2;
       max_threshold = Z.of_int 2;
-      max_byte_length = Z.one }
+      max_byte_length = Z.of_int 28 }
   in
   let exact =
-    P.make_fixture ~limits ~required:[ pkh "a"; pkh "b" ]
-      ~actual:[ pkh "a"; pkh "b" ] ~threshold:(Z.of_int 2) ()
+    P.make_fixture ~limits ~required:[ pkh a28; pkh b28 ]
+      ~actual:[ pkh a28; pkh b28 ] ~threshold:(Z.of_int 2) ()
   in
   (match exact with
   | Error error -> assert_failure (P.format_error error)
@@ -163,10 +173,10 @@ let test_exact_fixture_bounds_and_huge_z _ =
       | Ok compiled -> assert_bool "exact finite bounds compile" (E.is_unit_success compiled.evaluation)
       | Error error -> assert_failure (C.format_error error));
   expect_plan_error "required occurrence bound"
-    (P.make_fixture ~limits ~required:[ pkh "a"; pkh "b"; pkh "c" ]
+    (P.make_fixture ~limits ~required:[ pkh a28; pkh b28; pkh c28 ]
        ~actual:[] ~threshold:Z.zero ()) "CLOG-E2708";
   expect_plan_error "actual occurrence bound"
-    (P.make_fixture ~limits ~required:[] ~actual:[ pkh "a"; pkh "b"; pkh "c" ]
+    (P.make_fixture ~limits ~required:[] ~actual:[ pkh a28; pkh b28; pkh c28 ]
        ~threshold:Z.zero ()) "CLOG-E2708";
   expect_plan_error "byte bound"
     (P.make_fixture
@@ -177,7 +187,7 @@ let test_exact_fixture_bounds_and_huge_z _ =
        ~threshold:(Z.of_string "999999999999999999999999999999") ()) "CLOG-E2710";
   let present_too_small =
     fixture
-      ~required:[ "a"; "b" ] ~actual:[ "a"; "b" ] ~threshold:Z.one ()
+      ~required:[ a28; b28 ] ~actual:[ a28; b28 ] ~threshold:Z.one ()
   in
   let present_too_small =
     { present_too_small with
@@ -220,8 +230,8 @@ let test_strict_canonical_encoding _ =
       | Error error -> assert_failure (P.format_error error))
 
 let test_reference_provenance_and_explain _ =
-  let compiled = compile ~required:[ "a"; "a"; "b" ]
-      ~actual:[ "x"; "a"; "a"; "b" ] ~threshold:(Z.of_int 2) () in
+  let compiled = compile ~required:[ a28; a28; b28 ]
+      ~actual:[ x28; a28; a28; b28 ] ~threshold:(Z.of_int 2) () in
   let plan = compiled.plan in
   assert_equal (Z.of_int 2) plan.reference_count;
   assert_bool "reference accepts" plan.reference_accepted;
@@ -239,8 +249,8 @@ let test_reference_provenance_and_explain _ =
       "aggregate-check relation=present"; "comparison-check" ]
 
 let test_authoritative_normal_path_and_source_admission _ =
-  let fixture = fixture ~required:[ "a"; "a"; "b" ]
-      ~actual:[ "a"; "b" ] ~threshold:(Z.of_int 2) () in
+  let fixture = fixture ~required:[ a28; a28; b28 ]
+      ~actual:[ a28; b28 ] ~threshold:(Z.of_int 2) () in
   let candidate =
     match P.build fixture with
     | Ok candidate -> candidate
@@ -281,9 +291,9 @@ let test_authoritative_normal_path_and_source_admission _ =
   assert_equal 0 (List.length candidate.analysis.signatories.duplicates)
 
 let test_residual_builtins_and_changed_rows _ =
-  let accepted = compile ~required:[ "a"; "b" ] ~actual:[ "a"; "b" ]
+  let accepted = compile ~required:[ a28; b28 ] ~actual:[ a28; b28 ]
       ~threshold:(Z.of_int 2) () in
-  let rejected = compile ~required:[ "a"; "b" ] ~actual:[ "a"; "c" ]
+  let rejected = compile ~required:[ a28; b28 ] ~actual:[ a28; c28 ]
       ~threshold:(Z.of_int 2) () in
   let text =
     match accepted.outcome.artifacts with
@@ -303,7 +313,7 @@ let test_residual_builtins_and_changed_rows _ =
     (E.is_unit_success accepted.evaluation <> E.is_unit_success rejected.evaluation)
 
 let test_candidate_forgery_rejected_before_lowering _ =
-  let fixture = fixture ~required:[ "a"; "b" ] ~actual:[ "a"; "b" ] () in
+  let fixture = fixture ~required:[ a28; b28 ] ~actual:[ a28; b28 ] () in
   let candidate =
     match P.build fixture with
     | Ok candidate -> candidate
@@ -463,9 +473,12 @@ let test_binary_strict_encoding _ =
   | Ok encoded, Ok decoded ->
       assert_equal "pkh_00ff7878" encoded;
       assert_bool "binary decode is exact" (T.Pub_key_hash.equal raw decoded);
+      (* The codec roundtrip above keeps the 4-byte binary spelling;
+         the compile below uses 28-byte keys carrying NUL/0xFF bytes so
+         the bridge emits validated spellings. *)
       let compiled =
-        compile ~required:[ bytes; "z" ]
-          ~actual:[ "not-required"; bytes; bytes ] ~threshold:Z.one ()
+        compile ~required:[ bin28; z28 ]
+          ~actual:[ nreq28; bin28; bin28 ] ~threshold:Z.one ()
       in
       assert_equal ~printer:Z.to_string Z.one compiled.plan.reference_count;
       assert_bool "raw NUL/non-UTF8 key matches in residual UPLC"
@@ -473,8 +486,8 @@ let test_binary_strict_encoding _ =
   | Error error, _ | _, Error error -> assert_failure (P.format_error error)
 
 let test_deterministic_artifacts _ =
-  let first = compile ~required:[ "a"; "b" ] ~actual:[ "b"; "a" ] () in
-  let second = compile ~required:[ "a"; "b" ] ~actual:[ "b"; "a" ] () in
+  let first = compile ~required:[ a28; b28 ] ~actual:[ b28; a28 ] () in
+  let second = compile ~required:[ a28; b28 ] ~actual:[ b28; a28 ] () in
   let first_artifacts =
     match first.outcome.artifacts with
     | Some artifacts -> artifacts
@@ -490,6 +503,26 @@ let test_deterministic_artifacts _ =
   assert_equal first.program second.program;
   assert_equal first.input second.input
 
+(* FAM-2: the one raw-spelling pin. One-byte keys are not validated
+   key spellings, so the bridge source refuses at check with
+   CLOG-E2013 on both the plan and the CPS path. Every other test in
+   this suite uses 28-byte keys and asserts behaviour. *)
+let test_raw_spelling_refused _ =
+  let check label result code =
+    match result with
+    | Ok _ -> assert_failure (label ^ " built despite the raw key spelling")
+    | Error error -> assert_equal ~msg:label code error.P.code
+  in
+  let raw_fixture =
+    match P.make_fixture ~required:[ pkh "a" ] ~actual:[ pkh "a" ]
+            ~threshold:Z.one () with
+    | Ok fixture -> fixture
+    | Error error -> assert_failure (P.format_error error)
+  in
+  check "raw spelling plan build" (P.build raw_fixture) "CLOG-E2013";
+  check "raw spelling fixture compile" (C.compile_fixture raw_fixture)
+    "CLOG-E2013"
+
 let suite =
   "fc03_fixture"
   >::: [ "minimal accept" >:: test_minimal_accept;
@@ -502,6 +535,7 @@ let suite =
          "exact bounds and huge Z" >:: test_exact_fixture_bounds_and_huge_z;
          "strict canonical corpus" >:: test_strict_canonical_encoding;
          "authoritative normal path" >:: test_authoritative_normal_path_and_source_admission;
+         "raw spelling refused" >:: test_raw_spelling_refused;
          "reference provenance" >:: test_reference_provenance_and_explain;
          "residual builtins and changed rows" >:: test_residual_builtins_and_changed_rows;
          "candidate forgery" >:: test_candidate_forgery_rejected_before_lowering ]

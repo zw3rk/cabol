@@ -1318,7 +1318,22 @@ let cells =
       cout = RefuseMsg { code = "CBL-77"; message = "17:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 whole-table MOVE"; cbudgets = b1 };
     { cname = "s20-undeclared"; cws = out_ws; clinkage = linkage_unused;
       cbody = ss_src "ZZ"; cdatum = default_datum; chook = "ZZ"; ckind = KUnknown;
-      cout = Identical; crule = "undeclared, same refusal"; cbudgets = b1 };
+      cout =
+        RefuseBothMsg
+          { head_message =
+              "12:19: error: [BE-CPS-WF] ZZ is read where no declaration \
+               or loop counter reaches it";
+            main_message =
+              "error: [BE-CPS-WF] Free variable in CPS (compiler bug): \
+               ZZ" };
+      crule =
+        "undeclared; HEAD reports the located lane-69 r20 \
+         free-variable refusal — same verdict class as MAIN's \
+         unlocated BE-CPS-WF (controller decision 2026-11-17, rule \
+         3: every main BE-CPS-WF becomes located). Lane-69 r21 \
+         R20-B3 re-pin 12:12->12:19: the read's own span (ZZ token) \
+         now reaches the validator (f81b8ec9a)";
+      cbudgets = b1 };
     (* STRING delimiter. *)
     { cname = "d01-bare-9"; cws = ws_n9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
@@ -1464,7 +1479,7 @@ let cells =
       cout = ValueSame; crule = "redefines alias: same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "l09-dup"; cws = ws_dup ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "X"; cdatum = default_datum; chook = ""; ckind = KInt;
-      cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] X is ambiguous (X OF G1, X OF H1); qualify it" };
+      cout = RefuseMsg { code = "CBL-77"; message = "16:34: error: [CBL-77] X is ambiguous (X OF G1, X OF H1); qualify it" };
       crule = "lane39 CBL-77 re-pin: EXM width: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
     { cname = "l10-link-9"; cws = l_ws; clinkage = lk_n "9(3)";
       cbody = len_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
@@ -1624,7 +1639,7 @@ let cells =
       crule = "lane39: qualified MOVE destination keeps the shared TYPE003 on both (D4 column)"; cbudgets = b1 };
     { cname = "sh-len-tab"; cws = ws_sh_tab ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "T"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" };
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:34: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" };
       crule = "lane39 CBL-77 re-pin: N1 SHADOW length: F1 exemption answers Unknown, count 2"; cbudgets = b1 };
     { cname = "sh-cmp-bare"; cws = ws_sh_cmp; clinkage = linkage_unused;
       cbody = cmp_body "X" "\"ABC\""; cdatum = default_datum; chook = "";
@@ -1689,7 +1704,7 @@ let cells =
       crule = "lane39 CBL-77 re-pin: F1 exempt STRING source: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1-len"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "N"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:24: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:34: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
       crule = "lane39 CBL-77 re-pin: F1 exempt LENGTH: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1-cmp"; cws = ws_f1; clinkage = linkage_unused;
       cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "";
@@ -1742,7 +1757,7 @@ let cells =
       crule = "lane39 CBL-77 re-pin: G1 buried STRING source: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1b-len"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "N"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:34: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
       crule = "lane39 CBL-77 re-pin: G1 buried LENGTH: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1b-cmp"; cws = ws_f1b; clinkage = linkage_unused;
       cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "";

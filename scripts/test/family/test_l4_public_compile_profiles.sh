@@ -187,7 +187,7 @@ run_language adabasic .abas \
   ABAS-E-UNSUPPORTED-CHAR
 run_language cardalog .clog \
   "$repo_root/examples/family/contracts/FC00-always-accept/cardalog/port.clog" \
-  CLOG-RESIDUAL-SC 4 1 4 1
+  CLOG-LC2-E-PARSE 18 1 18 1
 run_language karda .karda \
   "$repo_root/examples/family/contracts/FC00-always-accept/karda/port.karda" \
   KARD-E2001 17 1 17 1

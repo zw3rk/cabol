@@ -4,9 +4,12 @@
    [Locked_lower] implements each builtin once.
 
    The table holds only primitives: Plutus Data access, comparisons,
-   arithmetic. No locked relation needs hashes or signature checks
-   (membership is list walking, identity is projection), so those
-   categories stay absent until a relation needs them. *)
+   arithmetic. Signature checks stay absent (no locked relation needs
+   them); hashes arrived with G5 (lane 91): the FC06 hashlock tests
+   SHA-256 equality over byte strings. G1 (lane 91) unwraps a raw-bytes
+   redeemer: the FC02 hello message is tested as bytes. G4 (lane 91)
+   counts inputs at an authority outref: the FC04 one-shot mint. G8 (lane
+   91) checks the mint leg: the policy mints exactly one token. *)
 
 type builtin =
   | List_member
@@ -19,6 +22,10 @@ type builtin =
   | Current_context
   | Bytes_identity
   | Bytes_is_empty
+  | Sha256
+  | Redeemer_as_bytes
+  | Input_authority_spent
+  | Mints_exactly_one
 
 let to_string = function
   | List_member -> "list_member"
@@ -31,6 +38,10 @@ let to_string = function
   | Current_context -> "current_context"
   | Bytes_identity -> "bytes_identity"
   | Bytes_is_empty -> "bytes_is_empty"
+  | Sha256 -> "sha256"
+  | Redeemer_as_bytes -> "redeemer_as_bytes"
+  | Input_authority_spent -> "input_authority_spent"
+  | Mints_exactly_one -> "mints_exactly_one"
 
 let doc = function
   | List_member ->
@@ -45,6 +56,14 @@ let doc = function
   | Current_context -> "the validator's own ScriptContext argument"
   | Bytes_identity -> "the identity on byte strings (a nominal cast between bytes types)"
   | Bytes_is_empty -> "succeeds when the byte string is empty (the Ada currency symbol)"
+  | Sha256 ->
+      "tests SHA-256 equality over byte strings: the bound preimage hashes and the digest compares equal"
+  | Redeemer_as_bytes ->
+      "unwraps a raw-bytes redeemer to its byte string (a Constr redeemer faults, as on the older route)"
+  | Input_authority_spent ->
+      "counts inputs at an authority outref and succeeds iff exactly one matches"
+  | Mints_exactly_one ->
+      "checks the policy's own mint entry holds exactly one token name with quantity one"
 
 let of_string = function
   | "list_member" -> Some List_member
@@ -57,8 +76,32 @@ let of_string = function
   | "current_context" -> Some Current_context
   | "bytes_identity" -> Some Bytes_identity
   | "bytes_is_empty" -> Some Bytes_is_empty
+  | "sha256" -> Some Sha256
+  | "redeemer_as_bytes" -> Some Redeemer_as_bytes
+  | "input_authority_spent" -> Some Input_authority_spent
+  | "mints_exactly_one" -> Some Mints_exactly_one
   | _ -> None
 
 let all =
   [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
-    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty ]
+    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty; Sha256;
+    Redeemer_as_bytes; Input_authority_spent; Mints_exactly_one ]
+
+(* G7 (lane 91): the fixed arity each builtin lowers at (mirrors the
+   `when arity = N` guards in the lowerers). Program-level
+   `:- primitive` wirings must match, or the wiring is E3017. *)
+let arity = function
+  | List_member -> 2
+  | Map_member -> 3
+  | Map_lookup -> 3
+  | Data_constr_tag -> 2
+  | Data_constr_field -> 3
+  | Int_add -> 3
+  | Int_sub -> 3
+  | Current_context -> 1
+  | Bytes_identity -> 2
+  | Bytes_is_empty -> 1
+  | Sha256 -> 2
+  | Redeemer_as_bytes -> 2
+  | Input_authority_spent -> 3
+  | Mints_exactly_one -> 2

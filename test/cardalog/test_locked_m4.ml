@@ -359,14 +359,15 @@ let test_not_purpose_gated _ =
 module Schema = Cabol_cardalog.Locked_schema
 
 let test_library_fingerprint_pinned _ =
-  (* Any library edit changes this (that is the point). Re-pinned in lane
-     94 r7 to the framed-text MD5 after the "Every output counts" comment
-     fix on sum_output_asset in cardano_plutus_v3.clog. Value evidence:
-     the r7 diff of the library is comment-only (the 4 changed lines all
-     start with `%`; no clause added, removed, or altered — verified by
-     replicating the framed MD5 in Python: d05b725e9's text gives the old
-     b687... pin exactly, HEAD's text gives the new digest below); the
-     full m4 suite and the distinct suite pass on the new digest. *)
+  (* Any library edit changes this (that is the point). Re-pinned on the
+     lane 94 r13 merge to the framed-text MD5, covering both lanes' library
+     text: lane 94 r7's "Every output counts" comment fix on
+     sum_output_asset (comment-only: the 4 changed lines all start with
+     `%`; no clause added, removed, or altered) and lane 91's
+     redeemer_field_bytes/3 addition (item3 G9b). The digest covers the
+     library text; verified against md5("cardano_plutus_v3" ^ \000 ^ text)
+     replicated in Python: HEAD's text gives b858420c..., main's text
+     gives a4251e1e..., the merged text gives the digest below. *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
     match LS.check_program ~filename:"epf1-m4.clog" source with
@@ -374,14 +375,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "b858420cf28a698ec7fb421df4143fa2"
+  assert_equal ~msg:"library fingerprint" "b0e745598b820c29fb45e2b63c707843"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"b858420cf28a698ec7fb421df4143fa2\"")
+            (Str.regexp_string "\"library_fingerprint\":\"b0e745598b820c29fb45e2b63c707843\"")
             manifest 0);
        true
      with Not_found -> false)

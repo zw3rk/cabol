@@ -157,6 +157,14 @@ type directive =
       span : Syntax.span;
     }
   | D_determinism of { relation : indicator; det : ldet; span : Syntax.span }
+  (* G7 (lane 91): [:- primitive(name/arity, builtin).] wires a locally
+     declared relation to a UPLC builtin, so user programs can name
+     their own nominal casts and readers (e.g. bytes_identity) instead
+     of waiting on the library. The relation needs complete
+     predicate/argument/determinism declarations, no clauses, and an
+     arity matching the builtin; unknown builtins are E3015, arity
+     mismatches E3017. *)
+  | D_primitive of { relation : indicator; builtin : string; span : Syntax.span }
   (* [:- unchecked(ledger_context).] (also fault_guards, purpose) turns
      that run-time check class off on the locked route. The directive
      may repeat; the first one is the warning location. --checked turns
@@ -200,9 +208,17 @@ type not_goal = Locked_parse.not_goal = {
   span : Syntax.span;
 }
 
+(* G6 (lane 91): the equality goal. *)
+type equal_goal = Locked_parse.equal_goal = {
+  left : Syntax.term Syntax.located;
+  operator : Syntax.span;
+  right : Syntax.term Syntax.located;
+}
+
 type goal = Locked_parse.goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
+  | G_equal of equal_goal
   | G_aggregate of aggregate_goal
   | G_not of not_goal
 
@@ -355,6 +371,24 @@ let parse_directive st ~name ~name_span ~start_span =
       ignore (advance st);
       let close = expect_kind st Right_paren "`)` closing the determinism directive" in
       D_determinism { relation; det; span = whole close }
+  | "primitive" ->
+      (* G7 (lane 91): wire a locally declared relation to a builtin. *)
+      ignore (expect_kind st Left_paren "`(` after `primitive`");
+      let relation = parse_indicator st in
+      ignore (expect_kind st Comma "`,` between the relation and its builtin");
+      let builtin_tok = peek st in
+      let builtin =
+        match builtin_tok.kind with
+        | Ident value when is_lower_name value -> value
+        | _ ->
+            raise
+              (failure st builtin_tok.span
+                 "expected a lower_snake_case builtin name after the relation in `:- \
+                  primitive(name/arity, builtin).`")
+      in
+      ignore (advance st);
+      let close = expect_kind st Right_paren "`)` closing the primitive directive" in
+      D_primitive { relation; builtin; span = whole close }
   | "param" ->
       (* R4-P1 (CLG-28): the declared deployment fact. One indicator;
          the arity must be exactly 1 — one parameter carries ONE Plutus
@@ -394,7 +428,7 @@ let parse_directive st ~name ~name_span ~start_span =
       raise
         (failure st name_span
            (Printf.sprintf
-              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, param/1, and unchecked/1"
+              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, primitive/2, param/1, and unchecked/1"
               other))
 
 let parse_item st =
@@ -611,6 +645,17 @@ type check_state = {
   (* R4-P1 (CLG-28): declared deployment facts (:- param(name/1).), keyed
      like [defined]/[declarations]; value = the directive span. *)
   params : (string * int, Syntax.span) Hashtbl.t;
+  (* R4-P1 (CLG-28, lane 91 r9): per-position value types for deployment
+     facts, from `:- argument(name/1, 1, TYPE, MODE).` (which a param
+     relation may carry without a `:- predicate` declaration). Positions
+     with no declaration lower as opaque Data. *)
+  param_args :
+    (string * int, (Locked_core.ltyp * Locked_core.lmode * Syntax.span) option array)
+      Hashtbl.t;
+  (* G7 (lane 91): program-level `:- primitive` wirings, keyed like
+     [defined]/[declarations]; value = the builtin name and the
+     directive span (arities match the table in Locked_primitive). *)
+  user_primitives : (string * int, string * Syntax.span) Hashtbl.t;
   (* EP-F1 M3: raw library clauses by relation, for the aggregate-boundary
      check. The library's own checking state carries the same table in
      [defined]. *)
@@ -722,7 +767,21 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                           (Locked_typed.A_string
                              (literal_payload (string_of_ltyp typ) value)
                           :: collected)))
-            | Atom value -> Ok (Locked_typed.A_atom value :: collected)
+            | Atom value -> (
+                (* FAM-2/LD-D4: a free atom is never a key. A
+                   payment_key_hash position takes only pkh('56-hex') or a
+                   declared key variable. *)
+                match expected with
+                | Some (typ, _mode)
+                  when ltyp_equal typ (named "payment_key_hash") ->
+                    Error
+                      (err "CLOG-E3012" argument.span
+                         (Printf.sprintf
+                            "free atom `%s` in a payment_key_hash position %d of \
+                             `%s`: a key position takes only pkh('56-hex') or a \
+                             declared key variable (FAM-2/LD-D4)"
+                            value (index + 1) name))
+                | _ -> Ok (Locked_typed.A_atom value :: collected))
             | Compound { name = constructor_name; arguments = [ inner ]; _ }
               when constructor_name.node = "pkh" -> (
                 match expected with
@@ -795,9 +854,36 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                   (err "CLOG-E3017" atom.span
                      (Printf.sprintf "relation `%s` expects arity %d, found %d" name
                         (List.length declared) arity))
+              else if Hashtbl.mem st.user_primitives (name, arity) then
+                (* G7 (lane 91): a program-level `:- primitive` wiring
+                   lowers through the builtin, so the call checks like
+                   an import (the user's declared signature) and lowers
+                   via lower_imported. *)
+                let* args = check_arguments declared in
+                Ok (args, Locked_typed.K_imported (signature_of_declaration declaration))
               else
                 let* args = check_arguments declared in
                 Ok (args, Locked_typed.K_declared (signature_of_declaration declaration))
+          | None when Hashtbl.mem st.params (name, arity) ->
+              (* R4-P1 (CLG-28, lane 91 r9): a deployment-fact call. Value
+                 types come from `:- argument`, if declared; undeclared
+                 positions type by use and lower as opaque Data. *)
+              let expected =
+                match Hashtbl.find_opt st.param_args (name, arity) with
+                | None -> List.map (fun _ -> None) atom.node.arguments
+                | Some slots ->
+                    Array.to_list slots
+                    |> List.map (function
+                         | Some (typ, mode, _span) -> Some (typ, mode)
+                         | None -> None)
+              in
+              let value_type =
+                match expected with
+                | [ Some (typ, _) ] -> Some typ
+                | _ -> None
+              in
+              let* args = check_arguments expected in
+              Ok (args, Locked_typed.K_param value_type)
           | None ->
               (* Defined-but-undeclared: parameters type by use across the
                  file (classic Prolog reading; CLG-12 declarations are
@@ -1131,6 +1217,156 @@ let check_comparison (env : var_env) ({ left; operator; op; right } : comparison
          span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
        })
 
+(* G6 (lane 91): `Left = Right` tests (or binds) one nominal type —
+   bytes, integers — or Data-carried bytes against a bytes side (the
+   Data side unwraps, faulting fail-closed on non-bytes, as in G1).
+   One side may be an unbound variable, which the goal binds (Out
+   discipline); two unbound sides are E3009. Cross-nominal bytes
+   (string against a key) are E3010: keys test keys, and a quoted
+   string is not a key literal (FAM-2); nominal casts are program-level
+   primitives (G7). Two opaque Data sides are E3010: structural Data
+   equality has no older-route twin. Atoms defer to the lowerer
+   (E3103, as in G5). *)
+let check_equal st (env : var_env) ({ left; right; operator = _ } : equal_goal) :
+    (Locked_typed.goal, locked_error) result =
+  let open Syntax in
+  let to_arg term =
+    match term.node with
+    | Variable name -> Ok (Locked_typed.A_var name)
+    | Integer_literal value -> Ok (Locked_typed.A_int value)
+    | String_literal value -> Ok (Locked_typed.A_string value)
+    | Atom value -> Ok (Locked_typed.A_atom value)
+    | _ ->
+        Error
+          (err "CLOG-E3015" term.span
+             "equality operands are variables or string/integer literals (G6)")
+  in
+  let is_atom term =
+    match term.node with Atom _ -> true | _ -> false
+  in
+  let is_wild term =
+    match term.node with Variable "_" -> true | _ -> false
+  in
+  if is_wild left || is_wild right then
+    Error
+      (err "CLOG-E3009"
+         (if is_wild left then left.span else right.span)
+         "anonymous `_` cannot be an equality operand (G6: name the value or test it in place)")
+  else if is_atom left || is_atom right then
+    let* left_arg = to_arg left in
+    let* right_arg = to_arg right in
+    Ok
+      (Locked_typed.G_equal
+         {
+           left = left_arg;
+           right = right_arg;
+           span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
+         })
+  else
+    let side_type term =
+      match term.node with
+      | Integer_literal _ -> Ok (Some LInteger)
+      | String_literal _ -> Ok (Some LString)
+      | Variable name -> Ok (Hashtbl.find_opt env.var_types name)
+      | _ -> assert false
+    in
+    let* left_type = side_type left in
+    let* right_type = side_type right in
+    let bound_name term =
+      match term.node with
+      | Variable name when StringSet.mem name env.bound -> Some name
+      | _ -> None
+    in
+    let free_name term =
+      match term.node with
+      | Variable name when not (StringSet.mem name env.bound) -> Some name
+      | _ -> None
+    in
+    let one_type span left_typ right_typ =
+      Error
+        (err "CLOG-E3010" span
+           (Printf.sprintf
+              "equality needs one type: left is %s, right is %s (G6: bytes test bytes, integers test \
+               integers, Data-carried bytes test a bytes literal; a quoted string is not a key \
+               literal — compare keys with keys, or wire a nominal cast as a program-level primitive \
+               (G7))"
+              (string_of_ltyp left_typ) (string_of_ltyp right_typ)))
+    in
+    let rep typ =
+      match typ with
+      | LInteger -> `Int
+      | LString -> `Bytes
+      | LNamed name -> (
+          match Locked_schema.find_scalar st.schema_env name with
+          | Some (Locked_schema.Scalar_bytes | Locked_schema.Scalar_bytes_width _) -> `Bytes
+          | Some Locked_schema.Scalar_integer -> `Int
+          | None -> `Data)
+      | LList _ | LMap _ -> `Data
+    in
+    let pin name typ span =
+      let* () = pin_variable st.schema env name typ span in
+      env.bound <- StringSet.add name env.bound;
+      Ok ()
+    in
+    let needs_typed span =
+      Error
+        (err "CLOG-E3010" span
+           "equality needs a typed side: bind one side to a literal or a typed value first (G6)")
+    in
+    let* () =
+      match (free_name left, left_type, free_name right, right_type) with
+      (* A free side takes the other side's type (Out discipline,
+         including the mixed Data/bytes pairing). *)
+      | Some name, _, _, Some typ -> pin name typ left.span
+      | _, Some typ, Some name, _ -> pin name typ right.span
+      (* A free side with nothing to take a type from. *)
+      | Some name, _, _, _ ->
+          Error
+            (err "CLOG-E3009" left.span
+               (Printf.sprintf
+                  "equality operand `%s` is not bound before this goal (G6: bind one side to a \
+                   literal or a typed value first)"
+                  name))
+      | _, _, Some name, _ ->
+          Error
+            (err "CLOG-E3009" right.span
+               (Printf.sprintf
+                  "equality operand `%s` is not bound before this goal (G6: bind one side to a \
+                   literal or a typed value first)"
+                  name))
+      (* Both sides bound: the nominal/rep matrix, pinning an
+         untyped (undeclared-relation) side to the typed one. *)
+      | None, Some left_typ, None, Some right_typ -> (
+          match (rep left_typ, rep right_typ) with
+          | `Bytes, `Bytes when ltyp_equal left_typ right_typ -> Ok ()
+          | `Int, `Int -> Ok ()
+          | (`Data, `Bytes) | (`Bytes, `Data) -> Ok ()
+          | `Data, `Data ->
+              Error
+                (err "CLOG-E3010" right.span
+                   "equality on two opaque Data values is not supported; test Data-carried bytes \
+                    against a bytes literal (G6)")
+          | _ -> (one_type right.span left_typ right_typ))
+      | None, Some typ, None, None -> (
+          match bound_name right with
+          | Some name -> pin name typ right.span
+          | None -> needs_typed right.span)
+      | None, None, None, Some typ -> (
+          match bound_name left with
+          | Some name -> pin name typ left.span
+          | None -> needs_typed left.span)
+      | None, None, None, None -> needs_typed left.span
+    in
+    let* left_arg = to_arg left in
+    let* right_arg = to_arg right in
+    Ok
+      (Locked_typed.G_equal
+         {
+           left = left_arg;
+           right = right_arg;
+           span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
+         })
+
 (* {2 Clause walks} *)
 
 let check_clause_body (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
@@ -1146,6 +1382,7 @@ let check_clause_body (st : check_state) (env : var_env) (head_out_vars : String
           match goal with
           | G_call atom -> check_call st env atom purpose calls
           | G_compare comparison -> check_comparison env comparison
+          | G_equal equal -> check_equal st env equal
           | G_aggregate aggregate ->
               aggregates := aggregate :: !aggregates;
               check_aggregate st env head_out_vars aggregate purpose calls
@@ -1196,8 +1433,10 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
    site instead. What binds: an Out position of a positive call
    (imported and declared calls per their signatures; calls to
    defined-but-undeclared helpers bind every position, matching the call
-   walk that defaults undeclared columns to Out) and an aggregate's
-   result. Negated goals, comparisons, and the aggregate/callee-inner
+   walk that defaults undeclared columns to Out), an aggregate's
+   result, and an `=` goal (G6, lane 91) whose other side is a bound
+   variable or a ground literal (Out discipline: the free side takes
+   the other side's type). Negated goals, comparisons, and the aggregate/callee-inner
    scopes bind nothing outward (the clause walk checks those in a child
    environment), so they do not count. A variable occurring in an
    In-declared top-level head argument is caller-supplied instead: every
@@ -1229,6 +1468,12 @@ let check_head_range declared name arity head_args body =
           | Locked_typed.K_imported signature | Locked_typed.K_declared signature ->
               List.map (fun (_, mode) -> mode) signature.sargs
           | Locked_typed.K_defined -> List.map (fun _ -> LOut) args
+          | Locked_typed.K_param _ ->
+              (* R4-P1 (CLG-28, lane 91): a deployment-fact call takes one
+                 actual, which unifies against the deployment value (a
+                 variable binds, a ground literal tests), so it produces
+                 like an Out position. *)
+              List.map (fun _ -> LOut) args
         in
         let rec zip acc args modes =
           match (args, modes) with
@@ -1243,6 +1488,32 @@ let check_head_range declared name arity head_args body =
         produced (zip acc args modes) rest)
     | Locked_typed.G_aggregate { result; _ } :: rest ->
         produced (StringSet.add result acc) rest
+    | Locked_typed.G_equal { left; right; _ } :: rest ->
+        (* G6 (lane 91, merged r13): `=` binds a free side against a
+           bound variable or a ground literal (Out discipline in
+           check_equal: a free side takes the other side's type), so it
+           produces like a call Out position. Two free variables bind
+           nothing (check_equal refuses E3009 before this walk runs),
+           and atoms bind nothing (no on-chain meaning: check_equal
+           pins no type for an atom side). *)
+        let grounding = function
+          | Locked_typed.A_int _ | Locked_typed.A_string _
+          | Locked_typed.A_pkh _ ->
+              true
+          | Locked_typed.A_var name -> StringSet.mem name acc
+          | Locked_typed.A_atom _ -> false
+        in
+        let acc =
+          match (left, right) with
+          | Locked_typed.A_var name, other
+            when name <> "_" && grounding other ->
+              StringSet.add name acc
+          | other, Locked_typed.A_var name
+            when name <> "_" && grounding other ->
+              StringSet.add name acc
+          | _ -> acc
+        in
+        produced acc rest
     | Locked_typed.G_compare _ :: rest | Locked_typed.G_not _ :: rest ->
         produced acc rest
   in
@@ -1519,6 +1790,16 @@ let check_facts (st : check_state) : (unit, locked_error) result =
                     match hex_literal_problem (string_of_ltyp typ) value with
                     | Some problem -> Error (err "CLOG-E3011" argument.span problem)
                     | None -> Ok ())
+                | (Atom value, Some typ)
+                  when ltyp_equal typ (named "payment_key_hash") ->
+                    (* FAM-2/LD-D4: a free atom is never a key. *)
+                    Error
+                      (err "CLOG-E3012" argument.span
+                         (Printf.sprintf
+                            "free atom `%s` in a payment_key_hash position %d of \
+                             fact `%s`: a key position takes only pkh('56-hex') \
+                             or a declared key variable (FAM-2/LD-D4)"
+                            value (index + 1) name))
                 | (Atom _, Some _) -> Ok ()
                 | (Atom value, None) ->
                     if not (is_lower_name value) then
@@ -1669,12 +1950,42 @@ let check_directives (st : check_state) (program : module_program) :
           Ok ())
     | Some (D_argument { relation; index; typ; mode; span }) -> (
         match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
+        | None when Hashtbl.mem st.params (relation.iname, relation.iarity) -> (
+            (* R4-P1 (CLG-28, lane 91 r9): a deployment fact carries its
+               value type here, without a `:- predicate` declaration. The
+               lowerer decodes the sidecar Data to this type at the call. *)
+            let key = (relation.iname, relation.iarity) in
+            let slots =
+              match Hashtbl.find_opt st.param_args key with
+              | Some slots -> slots
+              | None ->
+                  let slots = Array.make relation.iarity None in
+                  Hashtbl.replace st.param_args key slots;
+                  slots
+            in
+            if index < 1 || index > Array.length slots then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf "argument index %d out of range for `%s` (arity %d)" index
+                      (indicator_string relation)
+                      (Array.length slots)))
+            else (
+              match slots.(index - 1) with
+              | Some _ ->
+                  Error
+                    (err "CLOG-E3006" span
+                       (Printf.sprintf "duplicate argument declaration at position %d for `%s`"
+                          index (indicator_string relation)))
+              | None ->
+                  slots.(index - 1) <- Some (typ, mode, span);
+                  Ok ()))
         | None ->
             Error
               (err "CLOG-E3006" relation.ispan
                  (Printf.sprintf
-                    "argument directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
-                    relation.iname relation.iname relation.iarity))
+                    "argument directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` or `:- param(%s/%d).` first"
+                    relation.iname relation.iname relation.iarity relation.iname
+                    relation.iarity))
         | Some declaration ->
             if index < 1 || index > Array.length declaration.d_args then
               Error
@@ -1693,13 +2004,20 @@ let check_directives (st : check_state) (program : module_program) :
                   declaration.d_args.(index - 1) <- Some (typ, mode, span);
                   Ok ()))
     | Some (D_determinism { relation; det; span }) -> (
-        match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
-        | None ->
-            Error
-              (err "CLOG-E3006" relation.ispan
-                 (Printf.sprintf
-                    "determinism directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
-                    relation.iname relation.iname relation.iarity))
+        if Hashtbl.mem st.params (relation.iname, relation.iarity) then
+          Error
+            (err "CLOG-E3006" span
+               (Printf.sprintf
+                  "determinism directive for deployment fact `%s`: a deployment fact is semidet by construction (one sidecar value); drop the directive"
+                  (indicator_string relation)))
+        else (
+          match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
+          | None ->
+              Error
+                (err "CLOG-E3006" relation.ispan
+                   (Printf.sprintf
+                      "determinism directive for undeclared relation `%s`: declare it with `:- predicate(%s/%d).` first"
+                      relation.iname relation.iname relation.iarity))
         | Some declaration -> (
             match declaration.d_det with
             | Some _ ->
@@ -1709,7 +2027,76 @@ let check_directives (st : check_state) (program : module_program) :
                         (indicator_string relation)))
             | None ->
                 declaration.d_det <- Some (det, span);
-                Ok ()))
+                Ok ())))
+    | Some (D_primitive { relation; builtin; span }) -> (
+        (* G7 (lane 91): wire a locally declared relation to a builtin.
+           The wiring needs complete predicate/argument/determinism
+           declarations (a half-declared wiring would silently miswire
+           modes), no source clauses (a relation has clauses or a
+           primitive, never both — the library schema invariant), a
+           known builtin (E3015), and a matching arity (E3017, against
+           the table in Locked_primitive). Library names cannot collide
+           by construction: predicate declarations refuse imported
+           names (CLG-06, deferred). *)
+        let key = (relation.iname, relation.iarity) in
+        match IndicatorMap.find_opt key st.declarations with
+        | None ->
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "primitive directive for undeclared relation `%s`: declare it with `:- \
+                     predicate(%s/%d).` first (G7)"
+                    relation.iname relation.iname relation.iarity))
+        | Some declaration -> (
+            let complete =
+              declaration.d_det <> None
+              && Array.length declaration.d_args = relation.iarity
+              && Array.for_all
+                   (fun slot -> slot <> None)
+                   declaration.d_args
+            in
+            if not complete then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf
+                      "primitive-wired relation `%s` needs complete predicate/argument/determinism \
+                       declarations (G7: every position typed, determinism declared)"
+                      (indicator_string relation)))
+            else if Hashtbl.mem st.user_primitives key then
+              Error
+                (err "CLOG-E3006" span
+                   (Printf.sprintf "duplicate primitive wiring for `%s` (G7)"
+                      (indicator_string relation)))
+            else if Hashtbl.mem st.defined key then
+              Error
+                (err "CLOG-E3015" span
+                   (Printf.sprintf
+                      "relation `%s` has source clauses and a `:- primitive` wiring: a relation has \
+                       clauses or a primitive, never both (G7)"
+                      (indicator_string relation)))
+            else
+              match Locked_primitive.of_string builtin with
+              | None ->
+                  Error
+                    (err "CLOG-E3015" span
+                       (Printf.sprintf
+                          "unknown builtin `%s` in `:- primitive(%s, %s).` (G7: the wired builtins \
+                           are %s)"
+                          builtin (indicator_string relation) builtin
+                          (String.concat ", "
+                             (List.map Locked_primitive.to_string Locked_primitive.all))))
+              | Some primitive ->
+                  if Locked_primitive.arity primitive <> relation.iarity then
+                    Error
+                      (err "CLOG-E3017" span
+                         (Printf.sprintf
+                            "primitive wiring `:- primitive(%s, %s).` mismatches the builtin arity: \
+                             `%s` lowers %d arguments (G7)"
+                            (indicator_string relation) builtin builtin
+                            (Locked_primitive.arity primitive)))
+                  else (
+                    Hashtbl.replace st.user_primitives key (builtin, span);
+                    Ok ())))
     | Some (D_param { relation; span }) -> (
         (* R4-P1 (CLG-28): the declared deployment fact. Same
            reservation/re-declaration law as predicate declarations
@@ -1718,7 +2105,11 @@ let check_directives (st : check_state) (program : module_program) :
            relation, one source of truth. The reserved/imported-name
            refusals need the resolved imports (EP-F1 M1), so they run
            after the schema loads ([check_deferred_param_names]). *)
-        if
+        if String.equal relation.iname "ctx" then
+          Error
+            (err "CLOG-E3006" span
+               "deployment fact may not be named `ctx` (the name is the script-context binder on the locked lowering)")
+        else if
           Hashtbl.mem st.params (relation.iname, relation.iarity)
           || IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
@@ -1767,11 +2158,21 @@ let check_directives (st : check_state) (program : module_program) :
             let key =
               (head_name, List.length clause.head.node.arguments)
             in
-            let existing =
-              match Hashtbl.find_opt st.defined key with Some clauses -> clauses | None -> []
-            in
-            Hashtbl.replace st.defined key (existing @ [ clause ]);
-            Ok ()
+            if Hashtbl.mem st.user_primitives key then
+              Error
+                (err "CLOG-E3015" clause.head.node.predicate.span
+                   (Printf.sprintf
+                      "relation `%s/%d` has a `:- primitive` wiring and a source clause: a relation \
+                       has clauses or a primitive, never both (G7)"
+                      head_name (List.length clause.head.node.arguments)))
+            else
+              let existing =
+                match Hashtbl.find_opt st.defined key with
+                | Some clauses -> clauses
+                | None -> []
+              in
+              Hashtbl.replace st.defined key (existing @ [ clause ]);
+              Ok ()
         | None -> Ok ())
   in
   let* () =
@@ -1887,6 +2288,219 @@ let check_deferred_param_names (st : check_state) items : (unit, locked_error) r
       | Ok (), _ -> Ok ())
     (Ok ()) items
 
+(* LD-D3 (lane 91): a det/semidet user predicate whose clauses can both
+   succeed is a located refusal. Two clauses can both succeed unless
+   their heads are provably disjoint: different constructors, different
+   arities, or a differing ground value (integer, string, or atom) at
+   some argument position, recursed structurally. Variables and
+   cross-kind patterns may overlap, so they never prove disjointness.
+   Library relations are trusted (the library's own overlapping
+   semidet predicates, e.g. own_script_hash/1 over the three
+   purposes, are reviewed with the schema); only module clauses are
+   checked. A single clause with a disjunctive body stays the author's
+   duty: the check fires on clause overlap, not body solutions.
+   Negation-complementary pairs are provably exclusive (see
+   exclusive_by_negation): identical heads plus a goal one clause
+   requires positively and the other requires negated. Comparisons,
+   `=` goals and aggregates are not analysed, and alpha-variants
+   (same shape, renamed variables) still refuse: rename to identical
+   heads or declare multi/nondet. *)
+let rec patterns_disjoint (t1 : Syntax.term) (t2 : Syntax.term) : bool =
+  match (t1, t2) with
+  | Syntax.Compound c1, Syntax.Compound c2 ->
+      (not (String.equal c1.name.node c2.name.node))
+      || List.length c1.arguments <> List.length c2.arguments
+      || List.exists2
+           (fun (a1 : Syntax.term Syntax.located)
+                (a2 : Syntax.term Syntax.located) ->
+             patterns_disjoint a1.node a2.node)
+           c1.arguments c2.arguments
+  | Syntax.Integer_literal i1, Syntax.Integer_literal i2 -> Z.compare i1 i2 <> 0
+  | Syntax.String_literal s1, Syntax.String_literal s2 -> not (String.equal s1 s2)
+  | Syntax.Atom a1, Syntax.Atom a2 -> not (String.equal a1 a2)
+  | Syntax.Variable _, _ | _, Syntax.Variable _ -> false
+  | _ -> false
+
+let heads_disjoint (h1 : Syntax.atom) (h2 : Syntax.atom) : bool =
+  let args1 = h1.arguments in
+  let args2 = h2.arguments in
+  List.length args1 <> List.length args2
+  || List.exists2
+       (fun (a1 : Syntax.term Syntax.located)
+            (a2 : Syntax.term Syntax.located) ->
+         patterns_disjoint a1.node a2.node)
+       args1 args2
+
+(* Structural equality on terms/atoms, ignoring spans. Variables
+   compare by name, so clauses that spell the same variables compare
+   equal; alpha-variants do not. *)
+let rec terms_equal (t1 : Syntax.term) (t2 : Syntax.term) : bool =
+  match (t1, t2) with
+  | Syntax.Atom a1, Syntax.Atom a2 -> String.equal a1 a2
+  | Syntax.Variable v1, Syntax.Variable v2 -> String.equal v1 v2
+  | Syntax.Integer_literal i1, Syntax.Integer_literal i2 ->
+      Z.compare i1 i2 = 0
+  | Syntax.String_literal s1, Syntax.String_literal s2 ->
+      String.equal s1 s2
+  | Syntax.Compound c1, Syntax.Compound c2 ->
+      String.equal c1.name.node c2.name.node
+      && List.length c1.arguments = List.length c2.arguments
+      && List.for_all2
+           (fun (a1 : Syntax.term Syntax.located)
+                (a2 : Syntax.term Syntax.located) ->
+             terms_equal a1.node a2.node)
+           c1.arguments c2.arguments
+  | _ -> false
+
+let atoms_equal (a1 : Syntax.atom) (a2 : Syntax.atom) : bool =
+  String.equal a1.predicate.node a2.predicate.node
+  && List.length a1.arguments = List.length a2.arguments
+  && List.for_all2
+       (fun (x1 : Syntax.term Syntax.located)
+            (x2 : Syntax.term Syntax.located) -> terms_equal x1.node x2.node)
+       a1.arguments a2.arguments
+
+(* LD-D3 exemption (lane 91, r3): a pair with identical heads is still
+   exclusive when some goal occurs positively in one clause body and
+   negated in the other (structurally equal atoms). Under identical
+   head bindings the goal cannot both succeed and fail, so the two
+   clauses cannot both succeed — e.g. `ok(Tx,K) :- tx_signer(Tx,K).`
+   against `ok(Tx,K) :- not(tx_signer(Tx,K)).`. Identical heads are
+   required: with different head patterns the same variable names
+   could bind different values in each clause, and the two
+   occurrences would not evaluate identically. Only direct call /
+   negation pairs qualify. *)
+let exclusive_by_negation (c1 : locked_clause) (c2 : locked_clause) : bool =
+  if not (atoms_equal c1.head.node c2.head.node) then false
+  else
+    let positives body =
+      List.filter_map
+        (fun goal ->
+          match goal with G_call atom -> Some atom.node | _ -> None)
+        body
+    in
+    let negatives body =
+      List.filter_map
+        (fun goal ->
+          match goal with
+          | G_not negation -> Some negation.inner.node
+          | _ -> None)
+        body
+    in
+    let pos1 = positives c1.body in
+    let neg1 = negatives c1.body in
+    let pos2 = positives c2.body in
+    let neg2 = negatives c2.body in
+    List.exists (fun p -> List.exists (atoms_equal p) neg2) pos1
+    || List.exists (fun p -> List.exists (atoms_equal p) neg1) pos2
+
+let check_determinism_overlap (st : check_state) : (unit, locked_error) result =
+  let check_one (name, arity) (clauses : locked_clause list) =
+    match IndicatorMap.find_opt (name, arity) st.declarations with
+    | Some declaration -> (
+        match declaration.d_det with
+        | Some ((LDet | LSemidet), _) -> (
+            let rec pairs = function
+              | [] -> Ok ()
+              | first :: rest -> (
+                  match
+                    List.find_opt
+                      (fun other ->
+                        (not
+                           (heads_disjoint first.head.node
+                              other.head.node))
+                        && not (exclusive_by_negation first other))
+                      rest
+                  with
+                  | None -> pairs rest
+                  | Some other ->
+                      Error
+                        (err "CLOG-E3077" other.head.span
+                           (Printf.sprintf
+                              "det/semidet relation `%s/%d` has clauses that can both succeed (LD-D3: overlapping heads); split the heads into disjoint constructors, merge into one clause, or declare multi/nondet"
+                              name arity)))
+            in
+            pairs clauses)
+        | _ -> Ok ())
+    | None -> Ok ()
+  in
+  Hashtbl.fold
+    (fun key clauses acc ->
+      match acc with
+      | Error _ -> acc
+      | Ok () -> if List.length clauses < 2 then Ok () else check_one key clauses)
+    st.defined (Ok ())
+
+(* B4/N6 (lane 91 r7): a declared relation with no clauses that is called
+   in a rule body is a program defect, not a false leg. A
+   `:- predicate(p/n).` declaration with no clauses anywhere (no local
+   clause, no library clause, no primitive wiring, no deployment fact)
+   that is called plain, negated or aggregated is refused at the first
+   use site. Imported relations, deployment facts, primitive wirings
+   and never-called declarations are untouched. *)
+let check_no_empty_called (st : check_state) : (unit, locked_error) result =
+  let uses : (string * int, Syntax.span list) Hashtbl.t = Hashtbl.create 16 in
+  let record name arity span =
+    Hashtbl.replace uses (name, arity)
+      (span :: Option.value ~default:[] (Hashtbl.find_opt uses (name, arity)))
+  in
+  Hashtbl.iter
+    (fun _key (clauses : locked_clause list) ->
+      List.iter
+        (fun clause ->
+          List.iter
+            (fun goal ->
+              match goal with
+              | G_call atom ->
+                  record atom.node.predicate.node
+                    (List.length atom.node.arguments)
+                    atom.span
+              | G_not negation ->
+                  let inner = negation.inner.node in
+                  record inner.predicate.node
+                    (List.length inner.arguments)
+                    negation.inner.span
+              | G_aggregate aggregate ->
+                  let inner = aggregate.inner.node in
+                  record inner.predicate.node
+                    (List.length inner.arguments)
+                    aggregate.inner.span
+              | G_compare _ | G_equal _ -> ())
+            clause.body)
+        clauses)
+    st.defined;
+  let earlier left right =
+    let lpos = left.Syntax.start_pos in
+    let rpos = right.Syntax.start_pos in
+    if lpos.Syntax.line <> rpos.Syntax.line then
+      compare lpos.Syntax.line rpos.Syntax.line
+    else compare lpos.Syntax.column rpos.Syntax.column
+  in
+  IndicatorMap.fold
+    (fun (name, arity) _declaration acc ->
+      match acc with
+      | Error _ -> acc
+      | Ok () ->
+          if Hashtbl.mem st.defined (name, arity)
+             || Hashtbl.mem st.library_defined (name, arity)
+             || Hashtbl.mem st.user_primitives (name, arity)
+             || Hashtbl.mem st.params (name, arity)
+             || imported_signature st name <> None
+          then Ok ()
+          else (
+            match Hashtbl.find_opt uses (name, arity) with
+            | None -> Ok ()
+            | Some spans -> (
+                match List.sort earlier spans with
+                | [] -> Ok ()
+                | first :: _ ->
+                    Error
+                      (err "CLOG-E3013" first
+                         (Printf.sprintf
+                            "declared relation `%s/%d` has no clauses but is called in this module (a declared helper with no clauses fails every leg it guards; add the missing clauses or drop the declaration; use :- param(p/n) for a deployment value whose value arrives from the deployment sidecar)"
+                            name arity)))))
+    st.declarations (Ok ())
+
 let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let used = Hashtbl.create 16 in
   Hashtbl.iter
@@ -1897,7 +2511,7 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
             (fun goal ->
               match goal with
               | G_call atom -> Hashtbl.replace used atom.node.predicate.node true
-              | G_compare _ -> ()
+              | G_compare _ | G_equal _ -> ()
               (* L2a: a counted goal walks its relation — the bound is used. *)
               | G_aggregate aggregate ->
                   Hashtbl.replace used aggregate.inner.node.predicate.node true
@@ -2008,7 +2622,7 @@ let check_no_recursion ?(is_local : (check_state -> string -> int -> bool) optio
                     let carity = List.length atom.node.arguments in
                     if is_local st cname carity then Some ((cname, carity), atom.span)
                     else None
-                | G_compare _ -> None
+                | G_compare _ | G_equal _ -> None
                 (* L2a: a counted goal is a call edge in the dependency
                    graph — an aggregate over a (transitively) recursive
                    relation stays outside the locked surface. *)
@@ -2164,6 +2778,8 @@ let check_library_clauses ~filename (schema_env : Locked_schema.env) =
       predicate_order = [];
       defined = grouped;
       params = Hashtbl.create 4;
+      param_args = Hashtbl.create 4;
+      user_primitives = Hashtbl.create 4;
       library_defined = grouped;
       schema = { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 };
       schema_env;
@@ -2244,6 +2860,8 @@ let check ~filename (source : string) :
             predicate_order = [];
             defined = Hashtbl.create 16;
             params = Hashtbl.create 4;
+            param_args = Hashtbl.create 4;
+            user_primitives = Hashtbl.create 4;
             library_defined = Hashtbl.create 16;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
@@ -2344,6 +2962,8 @@ let check ~filename (source : string) :
         let* () = check_exports_defined st in
         let* () = check_traversal_bounds st in
         let* () = check_no_recursion st in
+        let* () = check_determinism_overlap st in
+        let* () = check_no_empty_called st in
         let* () = check_facts st in
         let entry_clauses =
           match Hashtbl.find_opt st.defined (entry.iname, entry.iarity) with
@@ -2369,8 +2989,8 @@ let check ~filename (source : string) :
               | _ -> None)
             program.items
         in
-        (* The same params with their directive spans, for the lowering
-           refusal in [check_program_typed]. *)
+        (* The same params with their directive spans, for the summary
+           facing (the lowerer reads [typed_params] above). *)
         let param_spans =
           List.filter_map
             (function
@@ -2406,6 +3026,40 @@ let check ~filename (source : string) :
                    line,
                    column ))
         in
+        (* R4-P1 (CLG-28, lane 91 r9): deployment facts in declaration
+           order with their directive spans, for the lowerer's leading
+           script-parameter binders (same walk as [param_spans], which
+           stays the summary-facing rendering). *)
+        let typed_params =
+          List.filter_map
+            (function
+              | { directive = Some (D_param { relation; span }); _ } ->
+                  Some (relation.iname, span)
+              | _ -> None)
+            program.items
+        in
+        (* Lane 91 r12 (N1): every declared deployment fact with its
+           resolved position-1 `:- argument` value type, in declaration
+           order ([None] when the source declares no argument type).
+           `:- param` is unary by parse law, so position 1 is the
+           whole value type; the type gate reads this list instead of
+           the call-site walk, which missed parameters no clause
+           calls. *)
+        let typed_param_types =
+          List.map
+            (fun (name, _span) ->
+              let value_type =
+                match Hashtbl.find_opt st.param_args (name, 1) with
+                | None -> None
+                | Some slots when Array.length slots > 0 -> (
+                    match slots.(0) with
+                    | Some (typ, _mode, _span) -> Some typ
+                    | None -> None)
+                | Some _ -> None
+              in
+              (name, value_type))
+            typed_params
+        in
         let typed_program : Locked_typed.program =
           let loaded =
             List.map
@@ -2423,6 +3077,12 @@ let check ~filename (source : string) :
               List.sort
                 (fun (left, _) (right, _) -> compare left right)
                 typed_libraries;
+            (* G7 (lane 91): user wirings, sorted like helpers/libraries. *)
+            user_primitives =
+              Hashtbl.fold
+                (fun key (builtin, _span) acc -> (key, builtin) :: acc)
+                st.user_primitives []
+              |> List.sort (fun (left, _) (right, _) -> compare left right);
             bounds =
               Hashtbl.fold
                 (fun key _bound acc -> key :: acc)
@@ -2440,6 +3100,8 @@ let check ~filename (source : string) :
                       Some (klass, span)
                   | _ -> None)
                 program.items;
+            params = typed_params;
+            param_types = typed_param_types;
           }
         in
         Ok
@@ -2467,23 +3129,13 @@ let check_program ~filename source =
 
 (* EP-F1 M2: the same check, returning the typed program for lowering.
 
-   A module that declares deployment parameters (R4-P1, CLG-28) passes
-   [check_program], but it has no lowering yet: the locked lowering does
-   not bind sidecar values, and a param relation has no clauses, so the
-   script would reject every transaction. Refuse it here, at the first
-   `:- param` directive, with the boundary code such a module had before
-   locked modules lowered (accepted-pending-route, A6). *)
+   Lane 91 r9: a module that declares deployment parameters (R4-P1,
+   CLG-28) lowers them as leading script-parameter binders
+   ([Locked_lower] binds the deployment sidecar against
+   [typed.params]); a param relation needs no clauses. *)
 let check_program_typed ~filename source =
   match check ~filename source with
-  | Ok (_summary, typed, []) -> Ok typed
-  | Ok (_summary, _typed, ((_, span) :: _ as params)) ->
-      Error
-        (err "CLOG-LOCKED-ROUTE" span
-           (Printf.sprintf
-              "the module declares deployment parameter(s) %s (`:- param`): \
-               `cardalog check` accepts them, but the locked lowering does not \
-               bind deployment parameters yet, so this module does not compile"
-              (String.concat ", " (List.map fst params))))
+  | Ok (_summary, typed, _params) -> Ok typed
   | Error _ as error -> error
 
 (* {1 Manifest} *)

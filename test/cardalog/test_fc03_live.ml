@@ -26,6 +26,11 @@ let assert_rejected label = function
   | Ok () -> assert_failure (label ^ " was accepted")
   | Error _ -> ()
 
+(* FAM-2 (lane 91): the canonical signers are validated 28-byte keys;
+   "unrelated"/"other"/"xN" stay raw external bytes. *)
+let alice_key = Plan.padded_key "alice"
+let bob_key = Plan.padded_key "bob"
+
 let find_predicate name =
   match List.find_opt (fun (p : P.predicate_plan) -> p.name = name)
       plan.analysis.planner.predicates with
@@ -124,12 +129,12 @@ let test_source_and_checked _ =
   assert_equal 3 (Z.to_int (find_predicate "authorized_signer").admitted_count);
   assert_equal 2 (Z.to_int plan.threshold);
   assert_equal 8 (Z.to_int plan.max_signatories);
-  assert_equal [ "alice"; "bob"; "carol" ]
+  assert_equal [ Plan.key_hex "alice"; Plan.key_hex "bob"; Plan.key_hex "carol" ]
     (List.map
        (fun (atom : Cabol_cardalog.Checked.atom) ->
          match atom.arguments with
          | [ term ] ->
-             (match term.source with S.Atom name -> name | _ -> "bad")
+             (match term.source with S.String_literal hex -> hex | _ -> "bad")
          | _ -> "bad")
        plan.authorized_facts)
 
@@ -179,7 +184,7 @@ let test_exact_declarations_plans_and_external_rows _ =
   assert_equal present_plan.stratum plan.threshold_count.predicate_plan_stratum;
   assert_equal present_plan.declaration_span plan.threshold_count.predicate_plan_declaration_span;
   assert_equal present_plan.finite_bound plan.threshold_count.finite_bound;
-  let expected_values = [ "unrelated"; "bob"; "alice" ] in
+  let expected_values = [ "unrelated"; bob_key; alice_key ] in
   assert_equal expected_values
     (List.map (fun (row : CR.external_row) ->
        match row.value with
@@ -265,7 +270,12 @@ let test_reference_proof_association _ =
       assert_equal row.values
         (match fact.arguments with
          | [ term ] -> [ FC.Named { type_name = "payment_key_hash";
-                                    atom = (match term.source with S.Atom atom -> atom | _ -> "bad") } ]
+                                    atom = (match term.source with
+                                            | S.String_literal hex -> (
+                                                match Checked.decode_payment_key_hash_literal hex with
+                                                | Ok bytes -> bytes
+                                                | Error _ -> "bad")
+                                            | _ -> "bad") } ]
          | _ -> []);
       match row.proof with
       | R.Source_fact { predicate; row_id; span } ->
@@ -462,18 +472,18 @@ let test_cps_shape_and_attribution _ =
 
 let test_same_artifact_live_matrix _ =
   let cases =
-    [ ("alice bob", [ "alice"; "bob" ], true);
-      ("reordered", [ "bob"; "alice" ], true);
-      ("duplicates", [ "alice"; "alice"; "bob"; "bob" ], true);
-      ("mixed", [ "unrelated"; "bob"; "other"; "alice" ], true);
+    [ ("alice bob", [ alice_key; bob_key ], true);
+      ("reordered", [ bob_key; alice_key ], true);
+      ("duplicates", [ alice_key; alice_key; bob_key; bob_key ], true);
+      ("mixed", [ "unrelated"; bob_key; "other"; alice_key ], true);
       ("empty", [], false);
-      ("only alice", [ "alice" ], false);
-      ("duplicate alice", [ "alice"; "alice" ], false);
+      ("only alice", [ alice_key ], false);
+      ("duplicate alice", [ alice_key; alice_key ], false);
       ("unrelated", [ "unrelated"; "other" ], false);
-      ("eight with two", [ "alice"; "unrelated1"; "unrelated2"; "unrelated3";
-                            "unrelated4"; "unrelated5"; "unrelated6"; "bob" ], true);
+      ("eight with two", [ alice_key; "unrelated1"; "unrelated2"; "unrelated3";
+                            "unrelated4"; "unrelated5"; "unrelated6"; bob_key ], true);
       (* Limit removal, 2026-10-14: nine signers are not an overflow. *)
-      ("nine signers accept", [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], true) ]
+      ("nine signers accept", [ alice_key; bob_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], true) ]
   in
   List.iter
     (fun (label, signatories, expected) ->
@@ -484,14 +494,14 @@ let test_same_artifact_live_matrix _ =
     (not (E.is_unit_success (Cps.evaluate compiled malformed)));
   let malformed_after_authorized =
     data_context_with_signatory_data
-      [ U.B (Bytes.of_string "alice"); U.I Z.zero ]
+      [ U.B (Bytes.of_string alice_key); U.I Z.zero ]
   in
   assert_bool "malformed in-bound signer after an accepted key rejects"
     (not (E.is_unit_success (Cps.evaluate compiled malformed_after_authorized)));
   let malformed_ninth =
     data_context_with_signatory_data
       (List.map (fun value -> U.B (Bytes.of_string value))
-         [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6" ]
+         [ alice_key; bob_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6" ]
        @ [ U.I Z.zero ])
   in
   assert_bool "malformed ninth rejects" (not (E.is_unit_success
@@ -533,7 +543,7 @@ let test_pluc_cost_when_available _ =
   else
     let serialized =
       Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data
-        (data_context [ "alice"; "bob" ])
+        (data_context [ alice_key; bob_key ])
     in
     let serialized =
       List.fold_left
@@ -545,7 +555,7 @@ let test_pluc_cost_when_available _ =
     in
     let below_serialized =
       Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data
-        (data_context [ "alice" ])
+        (data_context [ alice_key ])
       |> fun value ->
       List.fold_left
         (fun text (lower, upper) ->

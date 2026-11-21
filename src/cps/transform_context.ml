@@ -273,6 +273,14 @@ type context = {
       [lift_identifier_to_data] consults this set to skip the
       re-lift that would otherwise crash pluc with a type
       mismatch when comparing an already-Data binding. *)
+  select_env_loc : loc;
+  (** ENVIRONMENT DIVISION span: the SELECT clauses bind no
+      per-clause source span in the AST, so a case-variant use of a
+      SELECT binder (CBL-84, lane 69 r2) renders its "declared at"
+      here — the division holding every SELECT clause. Set from
+      [prog.environment.loc] in [Transform.transform_program_unlocked];
+      dummy on hand-built lowering-API contexts (whose checks are off
+      the Cardano target anyway). *)
   local_overrides : (identifier * (var * binding_kind)) list;
   (** Highest-priority name bindings, checked BEFORE LINKAGE field
       resolution. Used by PERFORM VARYING / UNTIL to shadow a
@@ -427,6 +435,13 @@ type context = {
       (field-token, qualifiers) pair per reduction, [[]] for the
       unqualified spellings. Lookup is by physical identity of the
       field token object; a miss behaves as [[]]. *)
+  occ_identities : (string * int * Cabol_common.Ast.loc) list;
+  (** Parser-assigned occurrence identity ([program.occ_identities],
+      filled by the parser): one (token object, per-parse id, token
+      span) triple per identifier occurrence. Lookup is by physical
+      identity ([==]) of the token string object, never by spelling
+      or span; a miss means the name has no occurrence identity
+      (a desugared or synthesized identifier). *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -757,6 +772,7 @@ let empty_context =
     cbl77_decls = [];
     select_utxo_names = [];
     select_script_names = [];
+    select_env_loc = dummy_loc;
     local_overrides = [];
     paragraph_bodies = [];
     paragraph_function_writes = [];
@@ -783,6 +799,7 @@ let empty_context =
     function_call_spans = [];
     read_operand_spans = [];
     read_qual_chains = [];
+    occ_identities = [];
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
@@ -807,14 +824,11 @@ let empty_context =
     reads its 05s as Constr fields. *)
 
 (** Look up a variable in context, falling back to the original name.
-    DEF-B-10: COBOL identifiers are case-insensitive and the lexer
-    preserves authored case, so the assoc must not depend on spelling. *)
+    Lane 69 r3 (user decision 2026-11-11, "names are case-sensitive"):
+    the match is exact — a case-variant reference must never resolve
+    through this fallback (the CBL-84 pre-pass refuses it first). *)
 let lookup_var ctx id =
-  match
-    List.find_opt
-      (fun (k, _) -> String.uppercase_ascii k = String.uppercase_ascii id)
-      ctx.vars
-  with
+  match List.find_opt (fun (k, _) -> String.equal k id) ctx.vars with
   | Some (_, v) -> v
   | None -> id
 

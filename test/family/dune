@@ -47,7 +47,8 @@
   (source_tree ../../examples/pascard)
   (source_tree ../../examples/adabasic)
   (source_tree ../../examples/cardalog)
-  (source_tree ../../examples/karda))
+  (source_tree ../../examples/karda)
+  (source_tree ../../test/cardalog/fixtures))
  (package cabol))
 
 ; Native four-language identity harness: checked/planned live routes only.

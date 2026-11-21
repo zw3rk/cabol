@@ -134,6 +134,10 @@ let workflow_schema_other =
 :- constructor(datum, 0, package(workflow_state)).
 |}
 
+(* LD-D3 (lane 91, r3): choice/1 is honestly nondet — the catch-all
+   fact plus the two(D) rule can both succeed, so a semidet
+   declaration is a located refusal (CLOG-E3077). The assertions below
+   (accept on draft/sealed/archived datums) are unchanged. *)
 let header schema_module =
   Printf.sprintf
     {|:- module(scope_probe, [go/1]).
@@ -146,7 +150,7 @@ let header schema_module =
 :- determinism(two/1, semidet).
 :- predicate(choice/1).
 :- argument(choice/1, 1, datum, in).
-:- determinism(choice/1, semidet).
+:- determinism(choice/1, nondet).
 |}
     schema_module
 

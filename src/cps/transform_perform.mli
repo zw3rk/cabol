@@ -108,6 +108,7 @@ val make_accumulator_init :
    [TLetCont] running [on_exit]; EXIT PERFORM lowers to an
    application of that continuation. *)
 val prepare_exit_join :
+  ?cbl84_binder_seqs:(string * int) list ->
   exit_params:Cps_ast.var list ->
   on_exit:Cps_ast.term ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list ->
@@ -189,7 +190,8 @@ val uses_var : Cps_ast.var -> Cps_ast.term -> bool
 val function_params :
   ctx:Transform_context.context ->
   trans_writes:string list ->
-  trans_reads:string list -> raw_body:Cps_ast.term -> string list
+  trans_reads:string list ->
+  body_counters:string list -> raw_body:Cps_ast.term -> string list
 type func_spec = {
   pname : string;
   fname : string;
@@ -212,6 +214,12 @@ val select_functions :
   selection
 val nest_lambdas : Cps_ast.var list -> Cps_ast.term -> Cps_ast.term
 val return_app : Cps_ast.var -> Cps_ast.var list -> Cps_ast.term
+val cbl84_collect_body_occs :
+  kname:Cps_ast.var ->
+  results:Cps_ast.var list ->
+  Cps_ast.term ->
+  Transform_utils.cbl84_body_occs
+val cbl84_collect_dead_binders : Cps_ast.term -> unit
 val build_call :
   ctx:Transform_context.context ->
   ?site:Cabol_common.Ast.loc ->

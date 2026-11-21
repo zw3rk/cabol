@@ -323,6 +323,13 @@ let static_freshen st (clause : T.clause) =
             left = rename_arg compare.left;
             right = rename_arg compare.right;
           }
+    | T.G_equal equal ->
+        T.G_equal
+          {
+            equal with
+            left = rename_arg equal.left;
+            right = rename_arg equal.right;
+          }
     | T.G_not not -> T.G_not { not with inner = rename_goal not.inner }
     | T.G_aggregate aggregate ->
         T.G_aggregate
@@ -353,6 +360,13 @@ let static_apply_rename ren body =
             left = rename_arg compare.left;
             right = rename_arg compare.right;
           }
+    | T.G_equal equal ->
+        T.G_equal
+          {
+            equal with
+            left = rename_arg equal.left;
+            right = rename_arg equal.right;
+          }
     | T.G_not not -> T.G_not { not with inner = rename_goal not.inner }
     | T.G_aggregate aggregate ->
         T.G_aggregate
@@ -375,7 +389,7 @@ let rec static_goals st scope subst goals =
       [ subst ]
   | T.G_call { name; arity; args; kind; _ } :: rest -> (
       match kind with
-      | T.K_imported _ -> raise Static_bail
+      | T.K_imported _ | T.K_param _ -> raise Static_bail
       | T.K_declared _ | T.K_defined ->
           let solutions = static_call st scope subst name arity args in
           List.concat_map (fun subst -> static_goals st scope subst rest) solutions)
@@ -2555,6 +2569,9 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
   | T.G_compare { left; op; right; span } ->
       lower_compare scope ~mode (loc_of_span span) span bound left op right
         (fun bound' -> cont bound' mode seen rowkey)
+  | T.G_equal { left; right; span } ->
+      lower_equal scope ~mode (loc_of_span span) span bound left right
+        (fun bound' -> cont bound' mode seen rowkey)
   | T.G_not { inner; span } ->
       lower_negation scope ~mode (loc_of_span span) span bound
         ~inner
@@ -2577,6 +2594,20 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
       | T.K_imported signature ->
           enum_imported scope builder_span span bound mode name
             arity args signature rest seen rowkey leaf
+      | T.K_param value_type -> (
+          (* R4-P1 (CLG-28, lane 91 r9): the deployment value rides the
+             program's leading binder of the same name (shared helper with
+             the Bool spine). *)
+          match List.find_opt (fun declared -> String.equal declared name) scope.params with
+          | None ->
+              lower_error span
+                (Printf.sprintf
+                   "cannot lower: deployment fact `%s` is not a declared program parameter"
+                   name)
+          | Some binder ->
+              lower_param_call scope ~mode builder_span span bound name binder
+                value_type args
+                (fun bound' -> cont bound' mode seen rowkey))
       | T.K_declared _ | T.K_defined ->
           enum_helper scope builder_span span bound mode name arity
             args rest seen rowkey leaf)
@@ -2590,14 +2621,26 @@ and enum_imported scope (span : Builder.span) (loc : Syntax.span)
         ~owned_reader:(owned_endpoint_reader name)
         clauses actuals rest seen rowkey leaf
   | None -> (
-      match Locked_schema.find_primitive scope.env name with
-      | Some builtin ->
-          enum_primitive scope span loc bound mode builtin name
-            arity actuals signature rest seen rowkey leaf
-      | None ->
-          lower_error loc
-            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
-               name arity))
+      (* G7 (lane 91): program-level `:- primitive` wirings lower
+         through their builtin, as in lower_imported. *)
+      match List.assoc_opt (name, arity) scope.user_primitives with
+      | Some builtin -> (
+          match Locked_primitive.of_string builtin with
+          | Some primitive ->
+              enum_primitive scope span loc bound mode primitive name
+                arity actuals signature rest seen rowkey leaf
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: unknown user builtin `%s`" builtin))
+      | None -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some builtin ->
+              enum_primitive scope span loc bound mode builtin name
+                arity actuals signature rest seen rowkey leaf
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+                   name arity)))
 
 and enum_helper scope (span : Builder.span) (loc : Syntax.span)
     bound mode name arity actuals rest seen rowkey leaf =
@@ -2853,6 +2896,18 @@ and enum_primitive scope (span : Builder.span) (loc : Syntax.span)
           cont bound' mode seen rowkey)
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Sha256 when arity = 2 ->
+      lower_sha256_eq scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
+      lower_redeemer_as_bytes scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Input_authority_spent when arity = 3 ->
+      lower_input_authority_spent scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Mints_exactly_one when arity = 2 ->
+      lower_mints_exactly_one scope ~mode span loc bound name args signature
         (fun bound' -> cont bound' mode seen rowkey)
   | Locked_primitive.Map_lookup when arity = 3 ->
       fold_map_lookup scope span loc bound mode name args signature
@@ -3125,6 +3180,11 @@ and choose_leaf_key scope kind name arity actuals =
   match kind with
   | T.K_imported _ when String.equal name "tx_signer" -> Key_direct
   | T.K_imported _ -> Key_marker
+  | T.K_param _ ->
+      (* R4-P1 (CLG-28, lane 91): a deployment-fact call yields at most
+         one derivation (the deployment value unifies or the goal
+         fails), so membership can never hit: no dedup test. *)
+      Key_marker
   | T.K_declared _ | T.K_defined -> (
       try
         if
@@ -3141,7 +3201,7 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
       let args = freshen_wildcards scope args in
       let static =
         match kind with
-        | T.K_imported _ -> None
+        | T.K_imported _ | T.K_param _ -> None
         | T.K_declared _ | T.K_defined -> (
             try Some (static_aggregate scope bound name arity args None)
             with Static_bail -> None)
@@ -3347,7 +3407,7 @@ and lower_negation scope ~mode (span : Builder.span)
       let args = freshen_wildcards scope args in
       let static =
         match kind with
-        | T.K_imported _ -> None
+        | T.K_imported _ | T.K_param _ -> None
         | T.K_declared _ | T.K_defined -> (
             try Some (static_aggregate scope bound name arity args None)
             with Static_bail -> None)

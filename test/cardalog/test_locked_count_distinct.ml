@@ -870,6 +870,54 @@ let r3_compare_big =
       q(1).\nq(2).\nbig(X) :- q(X), X >= 2.\n\
       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(big(_), N), N >= 1, N <= 1.\n")
 
+(* {2 Lane 94 r13 merge cells} *)
+
+(* G6 (lane 91): `X = P` with P bound enumerates the same rows as the
+   bare walk — count(h(_)) is 1 on one output, 2 on two payees. Runs at
+   default and -O1 with the pinned pluc. *)
+let r13_equal_binds test =
+  probe_module "r13_equal_binds"
+    (":- predicate(h/1).\n\
+      :- argument(h/1, 1, payment_key_hash, out).\n\
+      :- determinism(h/1, nondet).\n\
+      h(X) :- tx_output(P, _), X = P.\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(_), N), "
+    ^ test ^ ".\n")
+
+let r13_equal_binds_exact1_matrix =
+  [ ("one", ctx_one_output, Accept); ("two-payees", ctx_two_payees, Reject) ]
+
+let r13_equal_binds_ge2_matrix =
+  [ ("one", ctx_one_output, Reject); ("two-payees", ctx_two_payees, Accept) ]
+
+(* `X = Y` with neither side produced: the checker pins Y's type from
+   X's declaration, but no body literal produces a value, so the head
+   variable still refuses CLOG-E3103 with the bind suggestion (both
+   levels; the check runs before lowering). *)
+let r13_equal_both_free =
+  probe_module "r13_equal_both_free"
+    (":- predicate(h/1).\n\
+      :- argument(h/1, 1, payment_key_hash, out).\n\
+      :- determinism(h/1, nondet).\n\
+      h(X) :- tx_output(P, _), X = Y.\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(_), N), N >= 1.\n")
+
+(* F12 (user decision 6(6)): the E3103 `=` suggestion evaluates as
+   suggested — `Y = W` at the call site counts the two diagonal pairs
+   exactly (the `r3_repeat` shape with the suggestion applied; the
+   bodyless `same/2` itself still refuses, pinned above). *)
+let r13_equal_callsite test =
+  probe_module "r13_equal_callsite"
+    (":- predicate(q/1).\n\
+      :- argument(q/1, 1, integer, out).\n\
+      :- determinism(q/1, nondet).\n\
+      :- predicate(p/2).\n\
+      :- argument(p/2, 1, integer, out).\n\
+      :- argument(p/2, 2, integer, out).\n\
+      :- determinism(p/2, nondet).\n\
+      q(1).\nq(2).\np(Y, W) :- q(Y), Y = W, q(W).\n"
+    ^ go_count_p2_tail test)
+
 (* {2 Lane 94 r4 blocker cells} *)
 
 (* F6: a failing test after a single-clause helper (every library
@@ -1499,6 +1547,18 @@ let () =
                run_e3103_refusal_raw "r3-repeat-runtime-reject-3-e3103"
                  (r3_repeat_rt "N >= 3") ~var:"X" ~clause:"same/2"
                  ~suggest:"write `A = B` where same(A, B) is called");
+             ("r13/equal-binds/exact-1-matrix") >:: (fun _ ->
+               run_matrix_raw "r13-equal-binds-exact-1" (r13_equal_binds "N >= 1, N <= 1") r13_equal_binds_exact1_matrix);
+             ("r13/equal-binds/ge-2-matrix") >:: (fun _ ->
+               run_matrix_raw "r13-equal-binds-ge-2" (r13_equal_binds "N >= 2") r13_equal_binds_ge2_matrix);
+             ("r13/equal-both-free/e3103") >:: (fun _ ->
+               run_e3103_refusal_raw "r13-equal-both-free-e3103" r13_equal_both_free
+                 ~var:"X" ~clause:"h/1"
+                 ~suggest:"bind the variable with a positive body literal");
+             ("r13/equal-callsite/exact-2") >:: (fun _ ->
+               run_cell_raw "r13-equal-callsite-exact-2" (r13_equal_callsite "N >= 2, N <= 2") (context_of_sigs []) Accept);
+             ("r13/equal-callsite/reject-3") >:: (fun _ ->
+               run_cell_raw "r13-equal-callsite-reject-3" (r13_equal_callsite "N >= 3") (context_of_sigs []) Reject);
              ("r3/derived-paid/exact-1-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-paid-exact-1" (r3_derived_paid "N >= 1, N <= 1") r3_derived_paid_exact1_matrix);
              ("r3/derived-paid/ge-2-matrix") >:: (fun _ ->

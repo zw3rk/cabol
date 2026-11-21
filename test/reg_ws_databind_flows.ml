@@ -706,6 +706,12 @@ type outcome =
   | Value of string
   | EvalReject
   | Fault of string
+  | Refuse of string
+      (** Lane 69 r16: the exact located refusal the HEAD exe must emit
+          (first compiler-output line with the temp path normalised to
+          SRC). Pinned only where the refused token is a REFERENCE
+          whose spelling differs from its declaration only in case
+          (user decision 2026-11-11, CBL-84); MAIN keeps compiling. *)
 
 let check_outcome tag (desc, result) =
   match (desc, result) with
@@ -732,6 +738,14 @@ let check_outcome tag (desc, result) =
   | Fault sub, `Refuse line ->
       assert_failure
         (Printf.sprintf "%s: refused at compile (%s), want eval fault %S" tag
+           line sub)
+  | Refuse sub, `Refuse line ->
+      assert_bool
+        (Printf.sprintf "%s: refusal %S lacks %S" tag line sub)
+        (contains line ~sub)
+  | Refuse sub, `Eval line ->
+      assert_failure
+        (Printf.sprintf "%s: compiled with value %S, want refusal %S" tag
            line sub)
 
 let check_cell name ~source ~datum ~head ~main _ =
@@ -889,49 +903,73 @@ let suite =
          "r5-chain-implicit" >:: check_cell "r5-chain-implicit"
            ~source:src_r5_chain_implicit ~datum:datum_hit ~head:data_7
            ~main:data_7;
-         (* Lane 80 r2 (review r1 B1): a write through one spelling
-            and a read through another bind distinct emitted
-            variables, so the write's reaching fact must not answer
-            the read. Each mixed-case pair below falls back to MAIN's
-            decision on both exes: the FUNCTION-argument and
-            CALL-argument lifts wrap the native PIC 9 initializer,
-            the group MOVE is no CBL-85 refusal (the read observes no
-            Data value), and the DATA-table store wraps the native
-            value with the destination-driven constructor. *)
+         (* Lane 69 r16 (user decision 2026-11-11: names are
+            case-sensitive): each mixed-case pair below writes through
+            one spelling and reads through the other, so the HEAD
+            reference (the MOVE target at the pinned span) is a located
+            CBL-84 naming the declared spelling, at default and -O1.
+            Each refusal below was confirmed to sit on a REFERENCE
+            (never on a declaration or binder introduction): the MOVE
+            target resolving to the WS declaration of the other
+            spelling. MAIN (pre-lane-69) keeps compiling with its
+            decision value. *)
          "case-fn-mixed" >:: check_cell "case-fn-mixed"
            ~source:src_case_fn_mixed ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~head:
+             (Refuse
+                "SRC:35:40: error: [CBL-84] n is not declared; did you \
+                 mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con data (List [I 7]");
          "case-fn-rev" >:: check_cell "case-fn-rev" ~source:src_case_fn_rev
            ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~head:
+             (Refuse
+                "SRC:35:40: error: [CBL-84] N is not declared; did you \
+                 mean n (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con data (List [I 7]");
          "case-call-mixed" >:: check_cell "case-call-mixed"
            ~source:src_case_call_mixed ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~head:
+             (Refuse
+                "SRC:36:40: error: [CBL-84] n is not declared; did you \
+                 mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "case-group-mixed" >:: check_cell "case-group-mixed"
            ~source:src_case_group_mixed ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~head:
+             (Refuse
+                "SRC:37:40: error: [CBL-84] n is not declared; did you \
+                 mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con integer 1)");
          "case-dtbl-mixed" >:: check_cell "case-dtbl-mixed"
            ~source:src_case_dtbl_mixed ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con data (I 7)")
+           ~head:
+             (Refuse
+                "SRC:36:40: error: [CBL-84] n is not declared; did you \
+                 mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con data (I 7)");
          "case-direct-mixed" >:: check_cell "case-direct-mixed"
            ~source:src_case_direct_mixed ~datum:datum_hit
-           ~head:(Value "(program 1.1.0 (con integer 7)")
+           ~head:
+             (Refuse
+                "SRC:35:40: error: [CBL-84] n is not declared; did you \
+                 mean N (declared at 11:11)? Names are case-sensitive.")
            ~main:(Value "(program 1.1.0 (con integer 7)");
-         (* Lane 80 r3 (review r2 B1): a differently cased SELECT
-            must not steal the representation of a native WS read.
-            Mixed/reverse rows return the native VALUE on both exes
-            (FUNCTION lift wraps with iData, the CALL/data-equals
-            operands lift the same way, the DATA-table store wraps
-            the native value, the group MOVE is no CBL-85 refusal);
-            the same-spelling row returns the SELECT hash as Data.
-            Pre-fix HEAD faulted the lifts at runtime (mkCons
-            element mismatch / Expected data constant) and refused
-            the group MOVE with a false CBL-85. *)
+         (* Lane 69 r17 (review r15 B4, correcting r16): each
+            mixed/reverse row below reads through one spelling while
+            the SELECT binder in scope carries the other — but the
+            read is spelled EXACTLY like the WORKING-STORAGE
+            declaration, so it resolves to that declaration (lane 80
+            r3: a differently cased read references the WS TLet, never
+            the SELECT binder) and compiles with the native VALUE on
+            both exes, at default and -O1. The r16 CBL-84 pins for
+            these ten rows were false refusals
+            ([resolve_bare_decl] consulted the SELECT binder
+            case-insensitively before WORKING-STORAGE); the six
+            [case-*] rows above stay refused (genuine case-only
+            REFERENCE mismatches, user decision 2026-11-11). The
+            same-spelling row still binds the SELECT TLet and is
+            unchanged. *)
          "sel-fn-mixed" >:: check_cell "sel-fn-mixed"
            ~source:src_sel_fn_mixed ~datum:spend_datum
            ~head:(Value "(program 1.1.0 (con data (List [I 7]")

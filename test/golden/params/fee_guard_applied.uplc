@@ -2,7 +2,7 @@
 (lam ctx_1
   (case
     [(builtin equalsInteger)
-      [(builtin unIData) (con data (i 42))]
+      [(builtin unIData) (con data (I 42))]
       (con integer 42)]
     (error)
     (con unit ()))))

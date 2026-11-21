@@ -255,6 +255,14 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_bytes_is_empty scope span loc bound name args k
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope span loc bound name args signature k
+  | Locked_primitive.Sha256 when arity = 2 ->
+      lower_sha256_eq scope span loc bound name args signature k
+  | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
+      lower_redeemer_as_bytes scope span loc bound name args signature k
+  | Locked_primitive.Input_authority_spent when arity = 3 ->
+      lower_input_authority_spent scope span loc bound name args signature k
+  | Locked_primitive.Mints_exactly_one when arity = 2 ->
+      lower_mints_exactly_one scope span loc bound name args signature k
   | Locked_primitive.Map_lookup when arity = 3 ->
       lower_map_lookup scope span loc bound name args signature k
   | Locked_primitive.Data_constr_field when arity = 3 ->
@@ -566,6 +574,8 @@ and lower_goal scope (goal : T.goal) bound k =
   match goal with
   | T.G_compare { left; op; right; span } ->
       lower_compare scope (loc_of_span span) span bound left op right k
+  | T.G_equal { left; right; span } ->
+      lower_equal scope (loc_of_span span) span bound left right k
   | T.G_not { inner; span } ->
       Locked_fold.lower_negation scope
         ~mode:Bool (loc_of_span span) span bound ~inner k
@@ -583,6 +593,17 @@ and lower_goal scope (goal : T.goal) bound k =
       match kind with
       | T.K_imported signature ->
           lower_imported scope loc span bound name arity args signature k
+      | T.K_param value_type -> (
+          (* R4-P1 (CLG-28, lane 91 r9): the deployment value rides the
+             program's leading binder of the same name. *)
+          match List.find_opt (fun declared -> String.equal declared name) scope.params with
+          | None ->
+              lower_error span
+                (Printf.sprintf
+                   "cannot lower: deployment fact `%s` is not a declared program parameter"
+                   name)
+          | Some binder ->
+              lower_param_call scope loc span bound name binder value_type args k)
       | T.K_declared _ | T.K_defined -> inline_call scope loc span bound name arity args k)
 
 and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name arity
@@ -596,12 +617,25 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
         ~owned_reader:(owned_endpoint_reader name)
         span loc bound clauses args k
   | None -> (
-      match Locked_schema.find_primitive scope.env name with
-      | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
-      | None ->
-          lower_error loc
-            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
-               name arity))
+      (* G7 (lane 91): program-level `:- primitive` wirings lower
+         through their builtin. The check phase validated the builtin
+         name and arity, so a missing builtin here is unreachable;
+         refuse loudly anyway. *)
+      match List.assoc_opt (name, arity) scope.user_primitives with
+      | Some builtin -> (
+          match Locked_primitive.of_string builtin with
+          | Some primitive ->
+              lower_primitive scope span loc bound primitive name arity args signature k
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: unknown user builtin `%s`" builtin))
+      | None -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+                   name arity)))
 
 (* Inline a helper call: freshen the clause, unify the head with the
    actuals, lower the body, and disjoin over the helper's clauses.
@@ -797,11 +831,21 @@ and inline_clauses scope ?(owned_reader = false) (span : Builder.span)
         Ok (disjunct :: collected))
       (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
   in
-  Ok
-    (List.fold_left
-       (fun otherwise disjunct ->
-         Builder.if_ span disjunct (true_term span) otherwise)
-       (false_term span) (List.rev disjuncts))
+  (* A single-disjunct inline is already a Bool (clause bodies end in
+     the caller's Bool continuation, true on success, false on miss),
+     so the [if D True False] shell is an identity coercion the backend
+     cannot see through (its condition is a whole-chain application of
+     unknown static type): return it directly. The same holds for the
+     innermost shell of a multi-disjunct chain. Trial order is
+     unchanged: the last clause is still tried first. *)
+  match List.rev disjuncts with
+  | [] -> Ok (false_term span)
+  | first :: rest ->
+      Ok
+        (List.fold_left
+           (fun otherwise disjunct ->
+             Builder.if_ span disjunct (true_term span) otherwise)
+           first rest)
 
 and inline_clause scope ?(owned_reader = false) (span : Builder.span)
     (loc : Syntax.span) bound (clause : T.clause) actuals k =
@@ -885,13 +929,13 @@ let backend_purpose (program : T.program) =
      [not(G)] succeeds exactly when [G] has no solutions, so a decode
      under negation turns a malformed TxInfo into success.
    - DISQUALIFY (checked on EVERY clause on the decode path, entry and
-     callee alike): any [G_not], [G_aggregate] (count/sum/findall), or
-     [G_compare] goal mentioning the tracked variable anywhere inside
-     it (entry or any callee clause, transitively). Under negation or
-     aggregation the variable is consumed in Count/Fold mode, and a
-     comparison constrains without proving the envelope; a Count-mode
-     fault before the Bool decode would also move an -O0/-O1 named
-     check to an evaluator fault (D2).
+     callee alike): any [G_not], [G_aggregate] (count/sum/findall),
+     [G_compare], or [G_equal] goal mentioning the tracked variable
+     anywhere inside it (entry or any callee clause, transitively).
+     Under negation or aggregation the variable is consumed in
+     Count/Fold mode, and a comparison or equality constrains without
+     proving the envelope; a Count-mode fault before the Bool decode
+     would also move an -O0/-O1 named check to an evaluator fault (D2).
    - SIBLING CALLS (lane 71r3, review r2 B3): EVERY top-level [G_call]
      goal of the clause that passes the tracked variable at ANY argument
      position must decode that position recursively (every callee clause
@@ -902,16 +946,16 @@ let backend_purpose (program : T.program) =
      Bool decode runs, and the same actual passed twice binds two
      callee formals to one value, so each position is tracked under its
      own callee name. Matching is by variable name at each clause
-     boundary (the call-site actual to the callee head variable). There
-     is no unification or equality goal in the typed AST (comparisons
-     are [>=]/[>]/[<=] only, aggregates bind a numeric result), so a
-     second name for the same value cannot arise inside one clause body
-     and exact-name matching covers every intra-body channel, including
-     aggregate value/result binders and negation interiors at any depth;
-     across the call boundary aliasing IS expressible (one actual at two
-     positions), and the per-position rule above covers it. A callee
-     with no clauses fails the decode check: the walk stays whenever
-     unsure.
+     boundary (the call-site actual to the callee head variable).
+     Comparisons are [>=]/[>]/[<=] only and aggregates bind a numeric
+     result; the one equality goal ([G_equal]) disqualifies on any
+     mention, so an equality-introduced second name for the tracked
+     value keeps the walk and exact-name matching still covers every
+     intra-body channel, including aggregate value/result binders and
+     negation interiors at any depth; across the call boundary aliasing
+     IS expressible (one actual at two positions), and the per-position
+     rule above covers it. A callee with no clauses fails the decode
+     check: the walk stays whenever unsure.
    - Every other goal form keeps the walk. The matches below are
      exhaustive over [T.goal], so a future goal constructor fails to
      compile here until its author places it on one side.
@@ -950,6 +994,8 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
         acc args
   | T.G_compare { left; right; _ } ->
       txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
+  | T.G_equal { left; right; _ } ->
+      txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
   | T.G_aggregate { inner; value; result; _ } ->
       let acc = txinfo_skip_goal_vars inner acc in
       let acc =
@@ -969,7 +1015,7 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
 let txinfo_skip_goal_disqualifies var (goal : T.goal) =
   match goal with
   | T.G_call _ -> false
-  | T.G_not _ | T.G_aggregate _ | T.G_compare _ ->
+  | T.G_not _ | T.G_aggregate _ | T.G_compare _ | T.G_equal _ ->
       List.mem var (txinfo_skip_goal_vars goal [])
 
 (* The argument positions at which one clause-body goal passes the
@@ -986,7 +1032,7 @@ let txinfo_skip_call_tracked_positions var (goal : T.goal) =
               Some ((name, arity), index)
           | _ -> None)
         (List.mapi (fun index arg -> (index, arg)) args)
-  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> []
+  | T.G_not _ | T.G_compare _ | T.G_equal _ | T.G_aggregate _ -> []
 
 let txinfo_skip_callee_clauses (program : T.program) name arity =
   let from groups =
@@ -1015,7 +1061,7 @@ let rec txinfo_skip_goal_decodes memo (program : T.program) var
   (* Negated goals never count as decodes: [not(G)] succeeds exactly
      when [G] has no solutions, so a decode under negation accepts a
      malformed TxInfo instead of rejecting it. *)
-  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> false
+  | T.G_not _ | T.G_compare _ | T.G_equal _ | T.G_aggregate _ -> false
 
 and txinfo_skip_calls_decode memo (program : T.program) var
     (body : T.goal list) seen =
@@ -1157,6 +1203,8 @@ let compile_program ~policy ~filename (program : T.program) =
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
+          params = List.map fst program.T.params;
+          user_primitives = program.T.user_primitives;
           filename;
           decoded = Hashtbl.create 16;
           si_proven = Hashtbl.create 8;
@@ -1260,7 +1308,12 @@ let compile_program ~policy ~filename (program : T.program) =
               ~body ~sp:span ()
         | None -> body
       in
-      Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
+      (* R4-P1 (CLG-28, lane 91 r9): deployment parameters are the
+         leading binders, ahead of the script-context entry parameter —
+         the family's parameter-application seam (binder-order law: the
+         names equal the `:- param` declarations, in order). *)
+      let entry_params = List.map fst program.T.params @ [ context_var ] in
+      Ok (Builder.program ~name:program.T.module_name ~params:entry_params ~body ()))
 
 (** Lane 48 (G3): when the module declares no entry clauses the
     product is the fail-closed always-reject stub. The message names the
@@ -1278,7 +1331,9 @@ type compiled = {
   fail_closed_stub : string option;
 }
 
-let compile_with ?requested_optimization ~filename (source : string) =
+let compile_with ?requested_optimization ?output_file
+    ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+    ~filename (source : string) =
   let* typed =
     match Locked_surface.check_program_typed ~filename source with
     | Ok typed -> Ok typed
@@ -1297,6 +1352,37 @@ let compile_with ?requested_optimization ~filename (source : string) =
         Cabol_common.Check_policy.report policy;
         policy
   in
+  (* R4-P1 (CLG-28, lane 91 r9, SUB-PARAM-1): deployment parameters ride
+     the program's leading binders (the backend's binder-order law
+     checks the names). A param-bearing program never compiles without
+     its declaration: with no sidecar the program takes the
+     declared-unvalued AUDIT form (curried, BE-PARAM-AUDIT, not
+     deployable) — never a plain declaration-free artifact. *)
+  let no_source_span =
+    { Syntax.start_pos = { filename; line = 1; column = 1 };
+      end_pos = { filename; line = 1; column = 1 };
+    }
+  in
+  let* script_params =
+    match (typed.T.params, script_params) with
+    | [], [] -> Ok []
+    | [], _supplied ->
+        Error
+          { code = "BE-PARAM-ARITY";
+            span = no_source_span;
+            message =
+              "this module declares no deployment parameters; the sidecar supplies values for none of them (SUB-PARAM-1: values bind declared leading binders only)";
+          }
+    | declared, [] ->
+        Ok
+          (List.map
+             (fun (name, _) ->
+               { Cabol_backend.Backend_config.sp_name = name;
+                 Cabol_backend.Backend_config.sp_data = None;
+               })
+             declared)
+    | _, supplied -> Ok supplied
+  in
   let* program = compile_program ~policy ~filename typed in
   let open Backend in
   let config =
@@ -1307,7 +1393,18 @@ let compile_with ?requested_optimization ~filename (source : string) =
       deterministic_seed = "cardalog-locked-epf1-v1";
       emit_source_map = true;
       residual_mode = Some Backend_artifacts.Residual;
+      script_params;
     }
+  in
+  (* Parity with the older public route: when the caller knows the pretty
+     output path, the map names it (Source Map v3 "file"); otherwise the
+     backend keeps its "<input>.uplc" default. Mappings are unchanged. *)
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        let open Backend.Backend_input in
+        Some { loc_map = []; use_locs = []; use_site_names = []; output_file }
   in
   let input : Backend_input.t =
     { program;
@@ -1316,7 +1413,7 @@ let compile_with ?requested_optimization ~filename (source : string) =
       language_id = "cardalog";
       language_version = "0.0.0";
       purpose = backend_purpose typed;
-      source_map_locs = None;
+      source_map_locs;
     }
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in

@@ -1,0 +1,30 @@
+% FC05 claim — locked module (FAM-1 rewrite of the Mercury typed source).
+% The beneficiary key is enrolled (frozen c32.credential:ben); claim accepts
+% iff the beneficiary signed, the validity lower bound clears 1000, and the
+% outputs paying the beneficiary total at least 40. No datum check, as in
+% the original: the head binds any spending datum.
+:- module(fc05_vault_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(beneficiary/1).
+:- argument(beneficiary/1, 1, payment_key_hash, out).
+:- determinism(beneficiary/1, semidet).
+
+beneficiary(pkh('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b')).
+
+claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    beneficiary(Ben),
+    tx_signer(TxInfo, Ben),
+    sum(tx_output(Ben, Amount), Amount, Paid),
+    Paid >= 40,
+    tx_validity_start(TxInfo, From),
+    From >= 1000.

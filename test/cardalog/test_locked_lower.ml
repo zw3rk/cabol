@@ -25,16 +25,16 @@ let expect_lower_error code line column source =
       assert_equal ~msg:"refusal column" column error.LL.span.S.start_pos.S.column;
       error
 
-(* Explicit-purpose staging merge (2026-10-13): R4-P1 (CLG-28) lets a
-   locked module declare a deployment parameter, and EP-F1 lowers locked
-   modules. The lowering does not bind parameter values, and a param
-   relation has no clauses, so a module that reads one would compile to a
-   script that rejects every transaction. `check` accepts the module;
-   `compile` refuses it at the `:- param` directive. *)
-let test_param_module_refused_on_lowering _ =
+(* ADDENDUM 6(4) (user decision 2026-11-17, lane 91 r9): R4-P1 (CLG-28)
+   `:- param(p/n)` compiles on the locked route. The lowering does not
+   bind parameter values; without a sidecar it serves the curried audit
+   form. `check` accepts the module and `compile` lowers it (the old
+   CLOG-LOCKED-ROUTE boundary is superseded for param modules). *)
+let test_param_module_compiles_to_audit_on_lowering _ =
   let source =
     skeleton "claim/1"
     ^ ":- param(fee_pkh/1).\n"
+    ^ ":- argument(fee_pkh/1, 1, payment_key_hash, out).\n"
     ^ ":- traversal_bound(tx_signer/2, signatories_of(1)).\n"
     ^ "claim(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-\n\
       \    fee_pkh(Fee),\n\
@@ -47,12 +47,10 @@ let test_param_module_refused_on_lowering _ =
    | Error error ->
        assert_failure
          ("check should accept: " ^ Cabol_cardalog.Locked_surface.format_error error));
-  let error = expect_lower_error "CLOG-LOCKED-ROUTE" 7 1 source in
-  assert_bool "the refusal names the parameter"
-    (let needle = "fee_pkh/1" in
-     let n = String.length needle and m = String.length error.LL.message in
-     let rec go i = i + n <= m && (String.sub error.LL.message i n = needle || go (i + 1)) in
-     go 0);
+  (match LL.compile ~filename:"epf1-lower.clog" source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure ("param module must lower to the audit form, got: " ^ error.LL.code));
   (* The same module without the parameter lowers. *)
   let without =
     skeleton "claim/1"
@@ -81,9 +79,9 @@ let test_missing_import_refused_on_import _ =
     (try ignore (Str.search_forward (Str.regexp_string "no_such_datum_v9") error.LL.message 0); true
      with Not_found -> false)
 
-(* EP-F1 M4: count lowers now, so the still-unlowerable goal is an
-   atom argument (`check` accepts it; atoms have no on-chain meaning).
-   The diagnostic still names the first bad goal. *)
+(* FAM-2/LD-D4 (lane 91): the atom argument is refused at check time
+   now (CLOG-E3012 names the atom), before lowering is reached; atoms
+   have no on-chain meaning. The diagnostic still names the bad atom. *)
 let test_unlowerable_goal_names_first _ =
   let source =
     skeleton "claim/1"
@@ -93,7 +91,7 @@ claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
     tx_signer(TxInfo, foo).
 |}
   in
-  let error = expect_lower_error "CLOG-E3103" 10 5 source in
+  let error = expect_lower_error "CLOG-E3012" 10 23 source in
   assert_bool "names the atom"
     (try ignore (Str.search_forward (Str.regexp_string "foo") error.LL.message 0); true
      with Not_found -> false)
@@ -203,7 +201,7 @@ mint(script_context(_TxInfo, _Redeemer, minting_script(Policy))) :-
 let suite =
   "epf1-lower" >::: [
       "missing import refused on import" >:: test_missing_import_refused_on_import;
-      "param module refused on lowering" >:: test_param_module_refused_on_lowering;
+      "param module compiles to audit on lowering" >:: test_param_module_compiles_to_audit_on_lowering;
       "unlowerable goal names first" >:: test_unlowerable_goal_names_first;
       "count in helper compiles" >:: test_count_in_helper_compiles;
       "undeclared datum refused" >:: test_undeclared_datum_refused;

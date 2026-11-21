@@ -144,15 +144,12 @@
 :- predicate(selected_collect/1).
 :- argument(selected_collect/1, 1, integer, out).
 :- determinism(selected_collect/1, semidet).
-:- predicate(campaign_owner/1).
+:- param(campaign_owner/1).
 :- argument(campaign_owner/1, 1, payment_key_hash, in).
-:- determinism(campaign_owner/1, semidet).
-:- predicate(campaign_deadline/1).
+:- param(campaign_deadline/1).
 :- argument(campaign_deadline/1, 1, integer, out).
-:- determinism(campaign_deadline/1, semidet).
-:- predicate(campaign_collection_deadline/1).
+:- param(campaign_collection_deadline/1).
 :- argument(campaign_collection_deadline/1, 1, integer, out).
-:- determinism(campaign_collection_deadline/1, semidet).
 :- predicate(collection_window_upper_honoured/2).
 :- argument(collection_window_upper_honoured/2, 1, tx_info, in).
 :- argument(collection_window_upper_honoured/2, 2, integer, in).

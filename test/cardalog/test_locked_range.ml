@@ -47,7 +47,7 @@ let contains haystack needle =
 
 (* The refusal is `CLOG-E3103` naming the variable and the `name/arity`
    clause; the rendered diagnostic carries the variable's `line:col`. *)
-let expect_range_refusal ~var ~clause source =
+let expect_range_refusal ?suggest ~var ~clause source =
   let error = check_refusal source in
   assert_equal ~msg:"refusal code" "CLOG-E3103" error.LC.code;
   let text = LS.format_error error in
@@ -56,7 +56,13 @@ let expect_range_refusal ~var ~clause source =
     (contains text ("`" ^ var ^ "`"));
   assert_bool
     (Printf.sprintf "message names clause %s: %s" clause text)
-    (contains text clause)
+    (contains text clause);
+  (match suggest with
+  | None -> ()
+  | Some hint ->
+      assert_bool
+        (Printf.sprintf "message suggests fix: %s" text)
+        (contains text hint))
 
 let go_count body =
   Printf.sprintf
@@ -251,6 +257,57 @@ pm(P) :- tx_input_value(P, _, _, _).
 |}
     ^ go_count "count(pm(_), N), N >= 1")
 
+(* G6 (lane 91, merged r13): `=` binds a free side against a bound
+   variable, so it produces the head variable: `h(X)` with
+   `X = P` after `tx_output(P, _)` is range-restricted. *)
+let test_equal_binds_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- tx_output(P, _), X = P.
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* `X = Y` with neither side produced binds nothing for the range
+   walk (the checker pins Y's type from X's declaration, but no body
+   literal produces a value), so the head variable still refuses
+   `CLOG-E3103` with the bind-suggestion. *)
+let test_equal_both_free_refused _ =
+  expect_range_refusal ~var:"X" ~clause:"h/1"
+    ~suggest:"bind the variable with a positive body literal"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- tx_output(P, _), X = Y.
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* F12 (user decision 6(6)): the bodyless-equality suggestion now
+   compiles as suggested — the `=` goal it names shipped with lane 91.
+   This is the `r3_repeat` shape with the suggestion applied: the
+   `same(Y, W)` call becomes `Y = W` at the call site. *)
+let test_equal_suggestion_compiles _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/1).
+:- argument(q/1, 1, integer, out).
+:- determinism(q/1, nondet).
+:- predicate(p/2).
+:- argument(p/2, 1, integer, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+q(1).
+q(2).
+p(Y, W) :- q(Y), Y = W, q(W).
+|}
+    ^ go_count "count(p(_, _), N), N >= 2, N <= 2")
+
 (* Ground facts are facts (`CLOG-E3011` territory), not range errors. *)
 let test_ground_fact_ok _ =
   check_ok
@@ -276,6 +333,9 @@ let suite =
       "in threading ok" >:: test_in_threading_ok;
       "negation threading ok" >:: test_negation_threading_ok;
       "aggregate binds ok" >:: test_aggregate_binds_ok;
+      "equal binds ok" >:: test_equal_binds_ok;
+      "equal both free refused" >:: test_equal_both_free_refused;
+      "equal suggestion compiles" >:: test_equal_suggestion_compiles;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;

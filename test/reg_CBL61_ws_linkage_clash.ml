@@ -388,38 +388,6 @@ let search_case_source ~binder =
      ^ "\n       WHEN " ^ binder
      ^ " = 1 MOVE 7 TO N\n    END-SEARCH.\n    ACCEPT.\n")
 
-let t_search_case_refused _ =
-  let source = search_case_source ~binder:"n" in
-  let program = parse_source ~filename:"cbl61-search-case.cabol" source in
-  assert_valid ~label:"cbl61-search-case" program;
-  match
-    (try
-       let _ = Cabol_cps.Transform.transform_program program in
-       None
-     with Cabol_cps.Transform_error.Error
-            (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
-       Some (loc, message)
-          | Cabol_cps.Transform_error.Error err ->
-            assert_failure
-              (Printf.sprintf "expected CBL-57 at the MOVE operand, got: %s"
-                 (Cabol_cps.Transform_error.to_string err)))
-  with
-  | None ->
-      assert_failure "lowercase binder must not exempt uppercase LINKAGE write"
-  | Some (loc, message) ->
-      let needle = "MOVE 7 TO N" in
-      let expected_line, expected_col =
-        line_col_of source (index_after source (index_after source 0 needle) "N")
-      in
-      assert_equal ~printer:string_of_int expected_line
-        loc.Cabol_common.Ast.line_start ~msg:"MOVE operand line";
-      assert_equal ~printer:string_of_int expected_col
-        loc.Cabol_common.Ast.col_start ~msg:"MOVE operand column";
-      assert_equal
-        "N is a LINKAGE item (read-only transaction input); MOVE it into a \
-         WORKING-STORAGE item and write that."
-        message ~msg:"MOVE operand message"
-
 (* Same-case control: the binder and the written name agree exactly —
    the write reaches the binder and is never refused. *)
 let t_search_same_case_allowed _ =
@@ -502,6 +470,31 @@ let assert_varying_refused_at_counter ~label source =
 let t_vary_followed _ =
   assert_varying_refused_at_counter ~label:"cbl61-vary-followed"
     varying_followed
+
+(* Finding 3 control pair, lane 69 r9 FIX-3 (user decisions
+   2026-11-11 and 2026-11-12, overturning the r2 CBL-84): SEARCH with
+   a lowercase VARYING name over a LINKAGE item of different case.
+   The `VARYING n` introduction shadows LINKAGE `N` with a
+   flow-local, so the VARYING position itself is no longer refused;
+   the `MOVE 7 TO N` still writes the LINKAGE item, which is a
+   genuine CBL-57 at the MOVE's destination. Still refuses, now for
+   the real reason. *)
+let t_search_case_refused _ =
+  let source = search_case_source ~binder:"n" in
+  let loc, message =
+    lower_cbl57_refusal ~label:"cbl61-search-case" source
+  in
+  let needle = "MOVE 7 TO N" in
+  let expected_line, expected_col =
+    line_col_of source
+      (index_after source 0 needle + String.length needle - 1)
+  in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start ~msg:"MOVE destination line";
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start ~msg:"MOVE destination column";
+  assert_equal (linkage_refusal_msg "N") message ~msg:"MOVE message"
+
 
 let t_vary_last _ =
   assert_varying_refused_at_counter ~label:"cbl61-vary-last" varying_last
@@ -1727,7 +1720,8 @@ let suite =
     "reviewer probe loop write qualified still CBL-61"
     >:: t_probe_loop_write_qualified;
     "Midnight target has no CBL-61" >:: t_midnight_no_cbl61;
-    "lowercase SEARCH binder does not exempt uppercase LINKAGE write"
+    "lowercase SEARCH VARYING over LINKAGE homonym refuses CBL-57 at \
+     MOVE"
     >:: t_search_case_refused;
     "same-case SEARCH binder write allowed" >:: t_search_same_case_allowed;
     "followed VARYING refused at the counter" >:: t_vary_followed;
