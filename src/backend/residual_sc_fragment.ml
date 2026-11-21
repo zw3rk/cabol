@@ -4879,9 +4879,13 @@ let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = false })
 
-(** Bind field [index] of a record redeemer, decoded at [element]. *)
+(** Bind field [index] of a record redeemer, decoded at [element].
+    D2: like {!with_datum_field_in_decoded_d2}, the tail walk, the head
+    and the element kind are proven/probed when [d2_checks] (lane 99
+    r13, review r12 N1: the fc06port Claim arm reads its preimage
+    through this standalone helper, not the in-context one). *)
 let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
-    ~reject ~body =
+    ~reject ~d2_checks ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -4914,20 +4918,46 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
         error ~code:"A4G-E-REDEEMER-BINDER"
           "redeemer binder name disagreed with the reserved name"
     in
-    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
+    let* to_field =
+      if d2_checks then
+        tails_checked b site ~label:"redeemer_field" ~reject
+          ~from_var:r_fields ~n:index ~k:field_list_k
+      else tails b site ~from_var:r_fields ~n:index ~k:field_list_k
+    in
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"redeemer_field" ~value:field_data ~want
+          ~reject unwrap
+      else Ok unwrap
+    in
+    let head =
+      Cps_builder.letcont sp field_data_k [ field_data ]
+        (Cps_builder.letcont sp value_k [ value_name ] success.body
+           unwrap_checked)
+        (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k)
+    in
+    let* head_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"redeemer_field" ~xs:field_list ~reject:reject
+          head
+      else Ok head
     in
     let body_term =
       wrap
         (Cps_builder.letcont sp r_uc_k [ r_pair ]
            (Cps_builder.letcont sp r_snd_k [ r_fields ]
-              (Cps_builder.letcont sp field_list_k [ field_list ]
-                 (Cps_builder.letcont sp field_data_k [ field_data ]
-                    (Cps_builder.letcont sp value_k [ value_name ] success.body
-                       (Cps_builder.prim sp decode [ v sp field_data ] value_k))
-                    (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
-                       field_data_k))
+              (Cps_builder.letcont sp field_list_k [ field_list ] head_checked
                  to_field)
               (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
            (Cps_builder.prim sp C.PUnConstrData [ v sp raw ] r_uc_k))

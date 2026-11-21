@@ -848,7 +848,10 @@ val with_redeemer_value :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
-(** Bind field [index] of a record redeemer, decoded at [element]. *)
+(** Bind field [index] of a record redeemer, decoded at [element].
+    When [~d2_checks] the tail walk, the head and the element kind are
+    proven/probed before their builtins (same contract as
+    {!with_datum_field_in_decoded_d2}); at default the raw steps stand. *)
 val with_redeemer_field :
   purpose:guard_purpose ->
   scope:scope ->
@@ -857,6 +860,7 @@ val with_redeemer_field :
   element:datum_element ->
   site:site ->
   reject:string ->
+  d2_checks:bool ->
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 

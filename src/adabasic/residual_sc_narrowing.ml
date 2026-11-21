@@ -1131,7 +1131,7 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
                        "adabasic: the redeemer is not the record this source \
                         declares (field %S is unreadable)"
                        f.nf_name)
-                  (Fragment.with_redeemer_field ~purpose:guard))
+                  (Fragment.with_redeemer_field ~purpose:guard ~d2_checks:false))
       in
       chain_fields b pending_fields k
   in
