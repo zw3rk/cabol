@@ -165,7 +165,7 @@ _FAMILY_CASES: tuple[Case, ...] = (
     # FC04. CABOL's reference spends its own 28-byte authority id.
     _case("examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas", case_id="fc04-adabasic-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),
     _case("examples/family/contracts/FC04-nft-mint-one-shot/cabol/ref.cabol", case_id="fc04-cabol-ref", accepting=("mint_cabol_auth",), rejecting=("mint_no_input", "mint_zero")),
-    _case("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", case_id="fc04-cardalog-port", note="cardalog compile: predicate authority_spent is not declared (CLOG-E2001)"),
+    _case("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", case_id="fc04-cardalog-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),
     _case("examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda", case_id="fc04-karda-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),
     _case("examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard", case_id="fc04-pascard-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),
     # FC05.

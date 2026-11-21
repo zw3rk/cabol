@@ -141,7 +141,8 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
   | Atom value -> (
       (* EP-F1 M3: a bare atom in a declared position is a 0-arity
          constructor when one is declared (`closed`, `neg_inf`); an
-         undeclared atom keeps the lenient reading. *)
+         undeclared atom keeps the lenient reading — except in a
+         payment_key_hash field (FAM-2/LD-D4: a free atom is never a key). *)
       match Locked_schema.find_constructor schema_env value 0 with
       | Some decl -> (
           match datum_field_types decl expected with
@@ -155,7 +156,17 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
                      span = term.span;
                    })
           | _ -> Ok (Locked_typed.P_atom { value; span = term.span }))
-      | None -> Ok (Locked_typed.P_atom { value; span = term.span }))
+      | None -> (
+          match Locked_schema.flatten_type expected with
+          | `Named "payment_key_hash" ->
+              Error
+                (err "CLOG-E3012" term.span
+                   (Printf.sprintf
+                      "free atom `%s` in a payment_key_hash datum field: a key \
+                       field takes only pkh('56-hex') or a declared key \
+                       variable (FAM-2/LD-D4)"
+                      value))
+          | _ -> Ok (Locked_typed.P_atom { value; span = term.span })))
   | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
       (* The `pkh/1` typed constant keeps its pre-library reading
          everywhere: a validated literal pinning its field by use. *)
@@ -210,7 +221,13 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
   in
   (* A field of a declared shape whose type is opaque here (scalars,
      integers, undeclared names): a variable position, bound at the
-     declared type. *)
+     declared type. G2 (lane 91): the redeemer position additionally
+     takes a string literal, the head-spelled FC02 hello message; every
+     other opaque position keeps the E3007 variable-only refusal. *)
+  let is_redeemer_position = function
+    | Locked_schema.SNamed name -> String.equal name "redeemer"
+    | _ -> false
+  in
   let opaque_field_walk shape_name field_no expected field =
     match field.node with
     | Variable "_" -> Ok Locked_typed.P_ignore
@@ -218,6 +235,13 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
         let typ = Locked_schema.ltyp_of_styp expected in
         let* () = bind_position name typ field.span in
         Ok (Locked_typed.P_var { name; typ = Some typ; span = field.span })
+    | String_literal value when is_redeemer_position expected -> (
+        match hex_literal_problem "redeemer" value with
+        | Some problem -> Error (err "CLOG-E3011" field.span problem)
+        | None ->
+            Ok
+              (Locked_typed.P_string
+                 { value = literal_payload "redeemer" value; span = field.span }))
     | _ ->
         Error
           (err "CLOG-E3007" field.span

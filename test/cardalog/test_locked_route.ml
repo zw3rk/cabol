@@ -246,14 +246,15 @@ claim(
   assert_equal [ "claim/1" ] summary.LS.exports
 
 let test_purpose_agnostic_head_with_declared_deployment_relation _ =
-  (* CU-111 pattern: purpose left a checked named ignore; a declared
-     clause-less deployment relation (in/semidet) consumes the bound key. *)
+  (* CU-111 pattern: purpose left a checked named ignore; a deployment
+     fact (:- param, R4-P1) consumes the bound key. A bare
+     :- predicate declaration with no clauses that is called is a
+     program defect (CLOG-E3013, lane 91 r7); deployment facts use
+     :- param and stay clauseless in source by sanction (SUB-PARAM-1). *)
   let source =
     skeleton_source "validate_script/1"
     ^ {|
-:- predicate(deployed_require_signature/1).
-:- argument(deployed_require_signature/1, 1, payment_key_hash, in).
-:- determinism(deployed_require_signature/1, semidet).
+:- param(deployed_require_signature/1).
 
 validate_script(
     script_context(TxInfo, _Redeemer, _ScriptInfo)
@@ -263,8 +264,8 @@ validate_script(
 |}
   in
   let summary = check_ok source in
-  assert_equal ~msg:"declared relation recorded" [ "deployed_require_signature/1" ]
-    summary.LS.declared_relations
+  assert_equal ~msg:"deployment fact recorded" [ "deployed_require_signature/1" ]
+    summary.LS.declared_params
 
 let test_datum_module_plutus_and_nothing_option _ =
   let source =
@@ -719,6 +720,45 @@ claim(
   in
   expect_refusal "CLOG-E3011" 12 13 source |> ignore
 
+let test_free_atom_key_fact_refused _ =
+  (* FAM-2/LD-D4: a free atom in a payment_key_hash fact position is a
+     located check error, not a compile-time "no on-chain meaning". *)
+  let source =
+    skeleton_source "claim/1"
+    ^ {|
+:- predicate(beneficiary/1).
+:- argument(beneficiary/1, 1, payment_key_hash, in).
+:- determinism(beneficiary/1, semidet).
+
+beneficiary(ben).
+
+claim(
+    script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, nothing))
+) :-
+    tx_signer(TxInfo, Who),
+    beneficiary(Who).
+|}
+  in
+  expect_refusal "CLOG-E3012" 12 13 source |> ignore
+
+let test_free_atom_key_body_goal_refused _ =
+  (* FAM-2/LD-D4: same rule in a rule-body goal position. *)
+  let source =
+    skeleton_source "claim/1"
+    ^ {|
+:- predicate(beneficiary/1).
+:- argument(beneficiary/1, 1, payment_key_hash, in).
+:- determinism(beneficiary/1, semidet).
+
+claim(
+    script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, nothing))
+) :-
+    tx_signer(TxInfo, Who),
+    beneficiary(ben).
+|}
+  in
+  expect_refusal "CLOG-E3012" 16 17 source |> ignore
+
 let test_incomplete_declaration _ =
   let source =
     skeleton_source "claim/1"
@@ -760,32 +800,70 @@ claim(
   in
   expect_refusal "CLOG-E3003" 7 1 source |> ignore
 
-(* {5 Pre-lock regression: FC00–FC07 canonical examples unchanged} *)
+(* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* Recorded at the lane base (pre-landing build): every canonical cardalog
-   example still exits 1 with exactly this first diagnostic code after the
-   route landing — the narrowing, bounded-auth, and typed routes are
-   untouched. *)
-let pre_lock_regression : (string * string) list =
-  [ ("examples/family/contracts/FC00-always-accept/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC01-vesting/cardalog/claim.clog", "CLOG-SC-NARROW-ROUTE");
-    ("examples/family/contracts/FC01-vesting/cardalog/port.clog", "CLOG-SC-NARROW-ROUTE");
-    ("examples/family/contracts/FC01-vesting/cardalog/refund.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC07-gift-simple/cardalog/port.clog", "CLOG-SC-NARROW-ROUTE");
+(* FAM-1 (lane 91) moved eleven canonical examples to locked modules:
+   they check clean (exit 0); FC06 dispatch joined in the Item-4
+   rewrite (G9 htlc datum schema, G9b redeemer field bytes). The FC06
+   claim now enrolls the validated buyer key (r7) and checks clean on
+   the older route; only port.clog cannot move yet and stays typed:
+   the live older route refuses it with exactly the recorded code
+   below (verified against the restored route chooser). R2-B1 (lane 91
+   r9, user decision 2026-11-17): the FC05 dispatch is the older-route
+   program again, so it leaves this list (its verdicts are pinned by
+   the family suite on the older route instead). Controller decision (C)
+   on R3-B1 (lane 91 r11): the FC05 claim is main's text and route with
+   ONLY the key literal enrolled, so it leaves this list and the STOP
+   set too: it compiles on the older route (pinned by the family suite
+   and the CLI compile list instead, as the FC06 claim since r7).
+   FAM-2/LD-D4 atom errors fire on the library route
+   (Surface.compile) and on the locked route (CLOG-E3012). *)
+let pre_lock_regression_clean : string list =
+  [ "examples/family/contracts/FC00-always-accept/cardalog/port.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/claim.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/port.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/refund.clog";
+    "examples/family/contracts/FC02-hello-owner/cardalog/port.clog";
+    "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
+    "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog";
+    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
+    "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog";
+    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
+    "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
+  ]
+
+(* STOP set (lane 91 round 4, updated r7, r10, r11): the gap inventory
+   keeps the remaining support file on the live older route until the
+   locked surface reaches parity (FC02, FC04 and the FC06 dispatch moved
+   to locked modules in the Item-4 rewrites; the FC06 claim now enrolls
+   the validated buyer key and compiles on the older route, while
+   port.clog is not the enrolled policy and stays typed). Controller
+   decision (C) on R3-B1 (lane 91 r11): the FC05 claim enrolls the key
+   too, so it compiles on the older route and leaves this set. *)
+let pre_lock_regression_stop : (string * string) list =
+  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  List.iter
+    (fun relative ->
+      let path = Filename.concat project_root relative in
+      let stdout, stderr, status = run_cli [ "check"; path ] in
+      assert_equal ~msg:(relative ^ " exit") 0 status;
+      assert_bool
+        (Printf.sprintf "%s checks clean on the locked route: %s" relative stdout)
+        (try
+           ignore (Str.search_forward (Str.regexp_string "\"route\":\"locked-surface\"") stdout 0);
+           true
+         with Not_found -> false);
+      assert_bool
+        (Printf.sprintf "%s has no refusal: %s" relative stderr)
+        (try
+           ignore (Str.search_forward (Str.regexp_string "CLOG-") stderr 0);
+           false
+         with Not_found -> true))
+    pre_lock_regression_clean;
   List.iter
     (fun (relative, expected_code) ->
       let path = Filename.concat project_root relative in
@@ -798,15 +876,26 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
            ignore (Str.search_forward (Str.regexp_string needle) stderr 0);
            true
          with Not_found -> false))
-    pre_lock_regression
+    pre_lock_regression_stop
 
 let test_pre_lock_bounded_auth_still_checks _ =
-  (* The typed bounded-auth port keeps its own green route. *)
+  (* The bounded-auth test fixture carries validated keys and checks
+     clean on the live typed route. Since r7 the shipped example does
+     too (FAM-2 padded 28-byte keys), so the CLI check accepts both. *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
-  let _stdout, _stderr, status = run_cli [ "check"; fixture ] in
-  assert_equal ~msg:"bounded-auth check exit" 0 status
+  let _stdout, _stderr, fixture_status = run_cli [ "check"; fixture ] in
+  assert_equal ~msg:"bounded-auth fixture check exit" 0 fixture_status;
+  let example = Filename.concat project_root "examples/cardalog/bounded_auth.clog" in
+  skip_if (not (Sys.file_exists example)) "bounded-auth example not present";
+  let _stdout, stderr, status = run_cli [ "check"; example ] in
+  assert_equal ~msg:"bounded-auth example check exit" 0 status;
+  assert_bool "bounded-auth example check is refusal-free"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "CLOG-") stderr 0);
+       false
+     with Not_found -> true)
 
 (* {6 Suite} *)
 
@@ -848,6 +937,8 @@ let suite =
       "export not in list" >:: test_export_validator_not_in_export_list;
       "datum field type conflict" >:: test_datum_field_type_conflict_across_clauses;
       "wrong hex literal" >:: test_wrong_hex_literal_length_in_fact;
+      "free atom key fact refused" >:: test_free_atom_key_fact_refused;
+      "free atom key body goal refused" >:: test_free_atom_key_body_goal_refused;
       "incomplete declaration" >:: test_incomplete_declaration;
       "duplicate use_module" >:: test_duplicate_use_module;
       "wrong plutus version" >:: test_wrong_plutus_version;

@@ -1881,7 +1881,22 @@ let has_narrowing_header (src : string) : bool =
 let compile_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?config
     ?(script_params : Backend_config.script_param list = []) (src : string) :
     Compile.compile_outcome =
-  if has_narrowing_header src then
+  (* FAM-1 (lane 91 r15): the locked module is the forward surface, so the
+     public text entry lowers it on the locked route (the same lowering the
+     CLI product route uses). Previously a locked source fell through to the
+     line grammar and died with an unlocated Invalid_argument, which left
+     the family evidence generator unable to compile the rewritten cells.
+     The skeleton check comes first: a locked entry head starting with a
+     legacy keyword is not legacy (same precedence as the CLI route). *)
+  if Locked_surface.has_module_skeleton src then
+    match Locked_lower.compile_with ?requested_optimization ~filename:name src with
+    | Ok compiled -> compiled.outcome
+    | Error error ->
+        invalid_arg
+          (Printf.sprintf "%s: %s: %s" error.code
+             (Syntax.string_of_span error.span)
+             error.message)
+  else if has_narrowing_header src then
     match Syntax.parse ~filename:name src with
     | Error error ->
         invalid_arg

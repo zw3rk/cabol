@@ -5,7 +5,7 @@ pred tx_validity_lower(integer::out) is semidet.
 pred tx_output(payment_key_hash::out, integer::out) is nondet.
 pred fc05_claim(integer::out, integer::out) is semidet.
 
-beneficiary(ben).
+beneficiary("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b").
 
 fc05_claim(Paid, Lower) :-
   beneficiary(Ben),

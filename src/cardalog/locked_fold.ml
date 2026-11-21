@@ -264,6 +264,9 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
   | T.G_compare { left; op; right; span } ->
       lower_compare scope ~mode (loc_of_span span) span bound left op right
         (fun bound' -> fk mode bound')
+  | T.G_equal { left; right; span } ->
+      lower_equal scope ~mode (loc_of_span span) span bound left right
+        (fun bound' -> fk mode bound')
   | T.G_not { inner; span } ->
       lower_negation scope ~mode (loc_of_span span) span bound ~inner
         (fun bound' -> fk mode bound')
@@ -283,6 +286,19 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
       match kind with
       | T.K_imported signature ->
           fold_imported scope loc span bound mode name arity args signature fk
+      | T.K_param value_type -> (
+          (* R4-P1 (CLG-28, lane 91 r9): the deployment value rides the
+             program's leading binder of the same name (shared helper with
+             the Bool spine). *)
+          match List.find_opt (fun declared -> String.equal declared name) scope.params with
+          | None ->
+              lower_error span
+                (Printf.sprintf
+                   "cannot lower: deployment fact `%s` is not a declared program parameter"
+                   name)
+          | Some binder ->
+              lower_param_call scope ~mode loc span bound name binder value_type args
+                (fun bound' -> fk mode bound'))
       | T.K_declared _ | T.K_defined ->
           fold_call scope loc span bound mode name arity args fk)
 
@@ -321,14 +337,26 @@ and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
       fold_or_clauses scope ~owned_reader:true span loc bound mode clauses args fk
   | Some clauses -> fold_clauses scope span loc bound mode clauses args fk
   | None -> (
-      match Locked_schema.find_primitive scope.env name with
-      | Some builtin ->
-          fold_primitive scope span loc bound mode builtin name arity args
-            signature fk
-      | None ->
-          lower_error loc
-            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
-               name arity))
+      (* G7 (lane 91): program-level `:- primitive` wirings lower
+         through their builtin, as in lower_imported. *)
+      match List.assoc_opt (name, arity) scope.user_primitives with
+      | Some builtin -> (
+          match Locked_primitive.of_string builtin with
+          | Some primitive ->
+              fold_primitive scope span loc bound mode primitive name arity args
+                signature fk
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: unknown user builtin `%s`" builtin))
+      | None -> (
+          match Locked_schema.find_primitive scope.env name with
+          | Some builtin ->
+              fold_primitive scope span loc bound mode builtin name arity args
+                signature fk
+          | None ->
+              lower_error loc
+                (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+                   name arity)))
 
 and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
     mode (builtin : Locked_primitive.builtin) name arity args
@@ -355,6 +383,18 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
           fk mode bound')
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
+  | Locked_primitive.Sha256 when arity = 2 ->
+      lower_sha256_eq scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
+  | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
+      lower_redeemer_as_bytes scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
+  | Locked_primitive.Input_authority_spent when arity = 3 ->
+      lower_input_authority_spent scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
+  | Locked_primitive.Mints_exactly_one when arity = 2 ->
+      lower_mints_exactly_one scope ~mode span loc bound name args signature
         (fun bound' -> fk mode bound')
   | Locked_primitive.Map_lookup when arity = 3 ->
       fold_map_lookup scope span loc bound mode name args signature fk

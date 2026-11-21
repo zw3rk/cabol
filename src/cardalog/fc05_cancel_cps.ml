@@ -103,14 +103,19 @@ let credential_from_proof (plan : Plan.candidate) =
       (match signer_value, plan.custodian_fact.arguments with
        | Some row, [ term ] ->
            (match row.value, term.source, term.typ with
+            (* FAM-2 (lane 91): the canonical custodian fact is a validated
+               56-hex key literal; all three sides carry the 28 key bytes. *)
             | Fact_catalog.Named { type_name = signer_type; atom = signer_atom },
-              Syntax.Atom fact_atom,
+              Syntax.String_literal fact_hex,
               Checked.Named fact_type
               when signer_type = "payment_key_hash"
                    && fact_type = "payment_key_hash"
-                   && signer_atom = fact_atom
-                   && fact_atom = plan.custodian_authority ->
-                Ok (Bytes.of_string fact_atom)
+                   && (match Checked.decode_payment_key_hash_literal fact_hex with
+                       | Ok fact_atom ->
+                           signer_atom = fact_atom
+                           && fact_atom = plan.custodian_authority
+                       | Error _ -> false) ->
+                Ok (Bytes.of_string signer_atom)
             | _ -> error plan.spans.fact "CLOG-E2749" "authoritative custodian fact is not exact")
        | _ -> error plan.spans.rule "CLOG-E2749" "authoritative signer row is not exact")
 

@@ -11,6 +11,10 @@ let source = "pred tx_signatory(payment_key_hash::out) is nondet."
 
 let pkh value = T.Pub_key_hash.of_string value
 
+(** Printable 28-byte padded key (FAM-2): sources spell it as validated
+    56-hex, which decodes to these exact bytes. *)
+let ben_key = "ben" ^ String.make 25 '_'
+
 let bounds maximum =
   [ { P.predicate = "tx_signatory"; maximum } ]
 
@@ -302,7 +306,8 @@ let reserved_source_definition_error text =
   error
 
 let test_reserved_source_fact_and_rule_head _ =
-  let fact_text = source ^ "\ntx_signatory(alice)." in
+  let fact_text =
+    source ^ "\ntx_signatory(\"616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")." in
   let fact_error = reserved_source_definition_error fact_text in
   let analyzed_fact_error = expect_error fact_text "CLOG-E2508" in
   assert_span_equal fact_error.R.span analyzed_fact_error.R.span;
@@ -602,7 +607,7 @@ let test_nominal_tags_and_source_external_separation _ =
     (not (String.equal (F.string_of_value payment) (F.string_of_value script)));
   let text =
     source
-    ^ "\npred ordinary(payment_key_hash::out) is nondet.\nordinary(alice)."
+    ^ "\npred ordinary(payment_key_hash::out) is nondet.\nordinary(\"616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")."
   in
   let value =
     match
@@ -711,7 +716,7 @@ let fc01_sum_source =
    pred tx_validity_lower(integer::out) is semidet.\n\
    pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred fc01_vested(integer::out, integer::out) is semidet.\n\
-   fc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), \
+   fc01_vested(Paid, Lower) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), \
    Paid >= 5, tx_validity_lower(Lower), Lower >= 100.\n"
 
 let fc01_bounds =
@@ -747,7 +752,7 @@ let vested_rows analysis =
 let test_tx_output_duplicate_per_row_multiplicity _ =
   (* Duplicate identical outputs are TWO admitted rows — one per output
      index — with no duplicate provenance: the per-row materialization. *)
-  let duplicates = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 3 ] in
+  let duplicates = analyze_fc01 ~outputs:[ pkh ben_key, Z.of_int 3; pkh ben_key, Z.of_int 3 ] in
   assert_equal (Z.of_int 2) duplicates.R.outputs.R.source_occurrence_count;
   assert_equal (Z.of_int 2) duplicates.R.outputs.R.admitted_count;
   assert_equal [] duplicates.R.outputs.R.duplicates;
@@ -766,7 +771,7 @@ let test_tx_output_duplicate_per_row_multiplicity _ =
    | [] -> assert_failure "duplicate identical outputs did not sum to the threshold"
    | _ -> assert_failure "duplicate identical outputs produced more than one vested row");
   (* Distinct outputs sum normally (3 + 2 = 5 >= 5). *)
-  let distinct = analyze_fc01 ~outputs:[ pkh "ben", Z.of_int 3; pkh "ben", Z.of_int 2 ] in
+  let distinct = analyze_fc01 ~outputs:[ pkh ben_key, Z.of_int 3; pkh ben_key, Z.of_int 2 ] in
   assert_equal (Z.of_int 2) distinct.R.outputs.R.admitted_count;
   (match vested_rows distinct with
    | [ row ] ->

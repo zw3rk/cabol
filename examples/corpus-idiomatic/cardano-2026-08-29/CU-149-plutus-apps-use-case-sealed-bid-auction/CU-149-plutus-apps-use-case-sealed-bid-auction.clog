@@ -202,12 +202,10 @@
 :- predicate(selected_payout/1).
 :- argument(selected_payout/1, 1, integer, out).
 :- determinism(selected_payout/1, semidet).
-:- predicate(auction_end_time/1).
+:- param(auction_end_time/1).
 :- argument(auction_end_time/1, 1, integer, out).
-:- determinism(auction_end_time/1, semidet).
-:- predicate(auction_payout_time/1).
+:- param(auction_payout_time/1).
 :- argument(auction_payout_time/1, 1, integer, out).
-:- determinism(auction_payout_time/1, semidet).
 :- predicate(reveal_seal_proven/1).
 :- argument(reveal_seal_proven/1, 1, tx_info, in).
 :- determinism(reveal_seal_proven/1, semidet).

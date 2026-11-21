@@ -25,6 +25,28 @@ let repo_path relative = Filename.concat project_root relative
 let bounded_auth_fixture =
   Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
 
+(* FAM-2 (lane 91): the bounded fixture's keys are printable 28-byte
+   names (short name padded with '_', spelled as 56-hex in the source)
+   so the same bytes cross the CLI --tx-signer boundary, where NUL bytes
+   cannot travel. *)
+let padded_key name =
+  if String.length name = 0 || String.length name > 28 then
+    failwith "signer name must be 1-28 bytes";
+  name ^ String.make (28 - String.length name) '_'
+
+let hex_of_key_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let key_lit name = "\"" ^ hex_of_key_bytes (padded_key name) ^ "\""
+
+let alice_key = padded_key "alice"
+let mallory_key = padded_key "mallory"
+let dave_key = padded_key "dave"
+
 type command_result = { stdout : string; stderr : string; status : int }
 
 let read_all channel =
@@ -131,7 +153,7 @@ let fc01_context ~outputs ~lower =
     (F.Spending
        { tx_id = "tx"; out_index = 0; redeemer_int = 0;
          deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-         datum_beneficiary = "ben" })
+         datum_beneficiary = Fc01_live_plan.beneficiary_key })
 
 (* S-02: a canonical Spending ScriptInfo. These fixtures used the malformed
    [Constr 0 []], which finalized Spending routes now reject on purpose. *)
@@ -158,7 +180,7 @@ let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
     ~validity_lower:lower
     (F.Spending
        { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
-         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
+         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = Fc01_live_plan.beneficiary_key })
 
 let direct_artifact_with ?requested_optimization flagship =
   match flagship with
@@ -216,14 +238,14 @@ let direct_artifact flagship = direct_artifact_with flagship
 
 let direct_contexts = function
   | "fc01" ->
-      ( fc01_context ~outputs:[ "other", 9; "ben", 2; "ben", 3 ] ~lower:100,
-        fc01_context ~outputs:[ "ben", 2; "ben", 2 ]
+      ( fc01_context ~outputs:[ "other", 9; Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 3 ] ~lower:100,
+        fc01_context ~outputs:[ Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 2 ]
           ~lower:100 )
-  | "fc03" -> fc03_context [ "alice"; "bob" ], fc03_context [ "alice" ]
+  | "fc03" -> fc03_context [ alice_key; padded_key "bob" ], fc03_context [ alice_key ]
   | "fc05" ->
-      ( fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-          ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100,
-        fc05_context ~redeemer_int:7 ~signatories:[ "ben" ] ~outputs:[] ~lower:100 )
+      ( fc05_context ~redeemer_int:0 ~signatories:[ Fc05_claim_plan.beneficiary_key ]
+          ~outputs:[ Fc05_claim_plan.beneficiary_key, 2; Fc05_claim_plan.beneficiary_key, 3 ] ~lower:100,
+        fc05_context ~redeemer_int:7 ~signatories:[ Fc05_claim_plan.beneficiary_key ] ~outputs:[] ~lower:100 )
   | _ -> assert_failure "unknown direct flagship"
 
 let assert_strict_error args needle _context =
@@ -1429,11 +1451,11 @@ let test_bounded_native_cli_direct_equivalence _ =
         ("plan", [], None);
         ("explain", [], None);
         ("eval", [], Some "Reject");
-        ("eval", [ "alice" ], Some "Accept");
-        ("eval", [ "mallory" ], Some "Reject");
+        ("eval", [ alice_key ], Some "Accept");
+        ("eval", [ mallory_key ], Some "Reject");
         ("cost", [], Some "Reject");
-        ("cost", [ "alice" ], Some "Accept");
-        ("cost", [ "mallory" ], Some "Reject");
+        ("cost", [ alice_key ], Some "Accept");
+        ("cost", [ mallory_key ], Some "Reject");
         ("map", [], None) ]
     in
     List.iter
@@ -1455,19 +1477,19 @@ let test_bounded_native_cli_direct_equivalence _ =
       cases;
     let repeated =
       run [ "eval"; path;
-            "--tx-signer"; "mallory"; "--tx-signer"; "alice";
-            "--tx-signer"; "mallory" ]
+            "--tx-signer"; mallory_key; "--tx-signer"; alice_key;
+            "--tx-signer"; mallory_key ]
     in
     let repeated_json = direct_json repeated.stdout in
     assert_equal 0 repeated.status;
-    assert_native_runtime "eval" [ "mallory"; "alice"; "mallory" ] repeated_json "Accept";
+    assert_native_runtime "eval" [ mallory_key; alice_key; mallory_key ] repeated_json "Accept";
     let repeated_reject =
       run [ "eval"; path;
-            "--tx-signer"; "mallory"; "--tx-signer"; "mallory" ]
+            "--tx-signer"; mallory_key; "--tx-signer"; mallory_key ]
     in
     let repeated_reject_json = direct_json repeated_reject.stdout in
     assert_equal 2 repeated_reject.status;
-    assert_native_runtime "eval" [ "mallory"; "mallory" ] repeated_reject_json "Reject";
+    assert_native_runtime "eval" [ mallory_key; mallory_key ] repeated_reject_json "Reject";
     assert_equal (run (tooling_args "check" path)).stdout
       (run [ "check"; path ]).stdout)
 
@@ -1482,7 +1504,7 @@ let tooling_error_cases path =
     ("check", [ path; "extra.clog" ]);
     ("format", [ path; "-o"; "out" ]);
     ("plan", [ path; "--source-map" ]);
-    ("explain", [ path; "--tx-signer"; "alice" ]);
+    ("explain", [ path; "--tx-signer"; alice_key ]);
     ("eval", [ path; "--tx-signer" ]);
     ("cost", [] );
     ("map", [ path; "--unknown" ]) ]
@@ -1532,8 +1554,8 @@ let test_bounded_native_cli_no_writes _ =
           [ "format"; path ];
           [ "plan"; path ];
           [ "explain"; path ];
-          [ "eval"; path; "--tx-signer"; "alice" ];
-          [ "cost"; path; "--tx-signer"; "mallory" ];
+          [ "eval"; path; "--tx-signer"; alice_key ];
+          [ "cost"; path; "--tx-signer"; mallory_key ];
           [ "map"; path ] ]
       in
       List.iter (fun args -> assert_bool "tooling success unexpectedly failed" ((run args).status = 0)) successful;
@@ -1552,10 +1574,10 @@ let test_bounded_native_cli_process_determinism _ =
           [ "format"; path ];
           [ "plan"; path ];
           [ "explain"; path ];
-          [ "eval"; path; "--tx-signer"; "alice" ];
-          [ "eval"; path; "--tx-signer"; "mallory" ];
-          [ "cost"; path; "--tx-signer"; "alice" ];
-          [ "cost"; path; "--tx-signer"; "mallory" ];
+          [ "eval"; path; "--tx-signer"; alice_key ];
+          [ "eval"; path; "--tx-signer"; mallory_key ];
+          [ "cost"; path; "--tx-signer"; alice_key ];
+          [ "cost"; path; "--tx-signer"; mallory_key ];
           [ "map"; path ] ]
       in
       let serial = List.map run cases in
@@ -1627,8 +1649,8 @@ let test_bounded_retains_one_candidate_and_compiled _ =
     let compiled = Tooling.For_test.compiled prepared in
     let before = (Tooling.check_bounded_auth prepared, Tooling.map_bounded_auth prepared,
                   (Bounded_auth_cps.artifacts compiled).uplc_text) in
-    let accept = direct_json (Tooling.eval_bounded_auth prepared [ "alice" ]) in
-    let reject = direct_json (Tooling.eval_bounded_auth prepared [ "mallory" ]) in
+    let accept = direct_json (Tooling.eval_bounded_auth prepared [ alice_key ]) in
+    let reject = direct_json (Tooling.eval_bounded_auth prepared [ mallory_key ]) in
     assert_equal "Accept" (bounded_runtime_status accept);
     assert_equal "Reject" (bounded_runtime_status reject);
     assert_bool "same candidate retained" (candidate == Tooling.For_test.candidate prepared);
@@ -1643,11 +1665,11 @@ let test_bounded_eval_is_live_and_not_host_oracle _ =
     let prepared = prepared_bounded path in
     let compiled = Tooling.For_test.compiled prepared in
     let candidate = Tooling.For_test.candidate prepared in
-    let mismatched_candidate = { candidate with eligible_keys = [ Bytes.of_string "mallory" ] } in
+    let mismatched_candidate = { candidate with eligible_keys = [ Bytes.of_string mallory_key ] } in
     let mismatched = Tooling.For_test.with_candidate prepared mismatched_candidate in
     assert_bool "mismatched preparation retains compiled object"
       (Tooling.For_test.compiled mismatched == compiled);
-    assert_equal [ "mallory" ]
+    assert_equal [ mallory_key ]
       (List.map Bytes.to_string (Tooling.For_test.candidate mismatched).eligible_keys);
     List.iter
       (fun (signers, expected) ->
@@ -1660,7 +1682,7 @@ let test_bounded_eval_is_live_and_not_host_oracle _ =
         | expected, actual ->
             assert_failure (Printf.sprintf "direct %s disagreed with retained evaluator %s"
                              expected (E.string_of_outcome actual)))
-      [ ([ "alice" ], "Accept"); ([ "mallory" ], "Reject") ])
+      [ ([ alice_key ], "Accept"); ([ mallory_key ], "Reject") ])
 
 let test_bounded_renamed_relations _ =
   let source = read_file bounded_auth_fixture in
@@ -1678,16 +1700,20 @@ let test_bounded_renamed_relations _ =
     assert_equal "deny_authority" (json_string "deny" relations);
     assert_equal "derived_authority" (json_string "derived" relations);
     assert_equal "Accept" (bounded_runtime_status
-      (direct_json (Tooling.eval_bounded_auth prepared [ "alice" ])));
+      (direct_json (Tooling.eval_bounded_auth prepared [ alice_key ])));
     assert_equal "Reject" (bounded_runtime_status
-      (direct_json (Tooling.eval_bounded_auth prepared [ "mallory" ])));
+      (direct_json (Tooling.eval_bounded_auth prepared [ mallory_key ])));
     ignore (Tooling.check_bounded_auth prepared);
     ignore (Tooling.explain_bounded_auth prepared);
     ignore (Tooling.map_bounded_auth prepared))
 
 let test_bounded_fact_mutation_recompiles _ =
   let source = read_file bounded_auth_fixture in
-  let mutated = Str.global_replace (Str.regexp "allow_member(alice).") "allow_member(dave)." source in
+  let mutated =
+    Str.global_replace
+      (Str.regexp_string ("allow_member(" ^ key_lit "alice" ^ ")."))
+      ("allow_member(" ^ key_lit "dave" ^ ").") source
+  in
   with_file ".mutated.clog" source (fun original_path ->
     with_file ".mutated.clog" mutated (fun mutated_path ->
       let original = prepared_bounded original_path in
@@ -1699,12 +1725,12 @@ let test_bounded_fact_mutation_recompiles _ =
         ((Bounded_auth_cps.artifacts (Tooling.For_test.compiled original)).uplc_text <>
          (Bounded_auth_cps.artifacts (Tooling.For_test.compiled changed)).uplc_text);
       assert_equal "Accept" (bounded_runtime_status
-        (direct_json (Tooling.eval_bounded_auth changed [ "dave" ])));
+        (direct_json (Tooling.eval_bounded_auth changed [ dave_key ])));
       assert_equal "Reject" (bounded_runtime_status
-        (direct_json (Tooling.eval_bounded_auth changed [ "alice" ])));
+        (direct_json (Tooling.eval_bounded_auth changed [ alice_key ])));
       assert_bool "changed decision is evaluator-backed"
         (E.is_unit_success (Bounded_auth_cps.evaluate (Tooling.For_test.compiled changed)
-                             (bounded_context [ "dave" ])))))
+                             (bounded_context [ dave_key ])))))
 
 let test_bounded_format_round_trip _ =
   let source = read_file bounded_auth_fixture in
@@ -1729,11 +1755,11 @@ let test_bounded_format_round_trip _ =
         (List.map (fun (goal : Planner.scheduled_goal) -> goal.goal.atom.predicate)
            second_candidate.scheduled_goals);
       assert_equal
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ "alice" ])))
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ "alice" ])));
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ alice_key ])))
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ alice_key ])));
       assert_equal
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ "mallory" ])))
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ "mallory" ])))))
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ mallory_key ])))
+        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ mallory_key ])))))
 
 let test_bounded_determinism_and_no_writes _ =
   let source = read_file bounded_auth_fixture in
@@ -1758,10 +1784,10 @@ let test_bounded_determinism_and_no_writes _ =
             Tooling.format_bounded_auth prepared,
             Tooling.plan_bounded_auth prepared,
             Tooling.explain_bounded_auth prepared,
-            Tooling.eval_bounded_auth prepared [ "alice" ],
-            Tooling.eval_bounded_auth prepared [ "mallory" ],
-            Tooling.cost_bounded_auth prepared [ "alice" ],
-            Tooling.cost_bounded_auth prepared [ "mallory" ],
+            Tooling.eval_bounded_auth prepared [ alice_key ],
+            Tooling.eval_bounded_auth prepared [ mallory_key ],
+            Tooling.cost_bounded_auth prepared [ alice_key ],
+            Tooling.cost_bounded_auth prepared [ mallory_key ],
             Tooling.map_bounded_auth prepared )
         in
         let serial = operations first in
@@ -1775,10 +1801,10 @@ let test_bounded_determinism_and_no_writes _ =
         assert_equal (Tooling.check_bounded_auth first) (Tooling.check_bounded_auth second);
         assert_equal (Tooling.plan_bounded_auth first) (Tooling.plan_bounded_auth second);
         assert_equal (Tooling.explain_bounded_auth first) (Tooling.explain_bounded_auth second);
-        assert_equal (Tooling.eval_bounded_auth first [ "alice" ])
-          (Tooling.eval_bounded_auth second [ "alice" ]);
-        assert_equal (Tooling.cost_bounded_auth first [ "mallory" ])
-          (Tooling.cost_bounded_auth second [ "mallory" ]);
+        assert_equal (Tooling.eval_bounded_auth first [ alice_key ])
+          (Tooling.eval_bounded_auth second [ alice_key ]);
+        assert_equal (Tooling.cost_bounded_auth first [ mallory_key ])
+          (Tooling.cost_bounded_auth second [ mallory_key ]);
         assert_equal "unchanged" (read_file sentinel);
         assert_equal [ "sentinel" ] (Array.to_list (Sys.readdir directory))))
 
@@ -1794,7 +1820,7 @@ let test_bounded_uncosted_accept_and_reject _ =
         assert_equal `Null (json_member "cpu" json);
         assert_equal `Null (json_member "memory" json);
         assert_bool "honest uncosted reason" (String.length (json_string "reason" json) > 0))
-      [ ([ "alice" ], "Accept"); ([ "mallory" ], "Reject") ])
+      [ ([ alice_key ], "Accept"); ([ mallory_key ], "Reject") ])
 
 let test_bounded_failure_compatibility _ =
   let source = read_file bounded_auth_fixture in
@@ -1813,8 +1839,8 @@ let test_bounded_failure_compatibility _ =
   let unsafe = Str.global_replace (Str.regexp "not blocked_member") "not allow_member" source in
   let over_bound = source ^ "\n" ^
     String.concat "\n"
-      [ "allow_member(extra1)."; "allow_member(extra2)."; "allow_member(extra3).";
-        "allow_member(extra4)."; "allow_member(extra5)."; "allow_member(extra6)." ] ^ "\n" in
+      (List.map (fun name -> "allow_member(" ^ key_lit name ^ ").")
+         [ "extra1"; "extra2"; "extra3"; "extra4"; "extra5"; "extra6" ]) ^ "\n" in
   let typed = Str.global_replace (Str.regexp "allow_member(payment_key_hash::in)")
       "allow_member(integer::in)" source in
   with_file ".malformed.clog" malformed (fun malformed_path ->
@@ -2117,16 +2143,18 @@ let rtd1_c14_fc07_port =
    signatories(Tx, Signers), member(Beneficiary, Signers).\n"
 
 (** RT-D1 `+`: the supported routes are unchanged — bounded-auth still
-    compiles, the FC03 general route still compiles and plans, and a
+    compiles, the FC03 port still compiles on its (locked) route, and a
     genuine typed bounded-auth source query keeps its honest E-SHAPE
-    refusal (only NARROWING files move to the dedicated diagnostic). *)
+    refusal (only NARROWING files move to the dedicated diagnostic).
+    The atom-keyed shipped example is refused earlier with the FAM-2
+    key error; the validated fixture exercises the compile path. *)
 let test_rtd1_supported_routes_unchanged _ctxt =
   with_file ".clog" rtd1_c13_fc01_port (fun _ -> ());
   let out = Filename.temp_file "rtd1_ok_" ".uplc" in
   Fun.protect
     (fun () ->
       let bounded =
-        run [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "-o"; out ]
+        run [ "compile"; bounded_auth_fixture; "-o"; out ]
       in
       assert_equal ~msg:"RT-D1: bounded-auth route unchanged" ~printer:string_of_int
         0 bounded.status;
@@ -2139,7 +2167,7 @@ let test_rtd1_supported_routes_unchanged _ctxt =
             "-o"; out;
           ]
       in
-      assert_equal ~msg:"RT-D1: FC03 general route unchanged"
+      assert_equal ~msg:"RT-D1: FC03 port route unchanged"
         ~printer:string_of_int 0 fc03.status;
       (* A typed bounded-auth source query is NOT a narrowing program: it
          keeps the honest typed-route E-SHAPE refusal. *)
@@ -2147,7 +2175,7 @@ let test_rtd1_supported_routes_unchanged _ctxt =
         "pred tx_signatory(payment_key_hash::out) is nondet.\n\
          pred allow_member(payment_key_hash::in) is semidet.\n\
          pred authorized_now(payment_key_hash::out) is semidet.\n\
-         allow_member(alice).\n\
+         allow_member(" ^ key_lit "alice" ^ ").\n\
          authorized_now(Key) :- tx_signatory(Key), allow_member(Key).\n\
          ?- authorized_now(Key).\n"
       in
@@ -2216,9 +2244,11 @@ let reg_RT_D1_narrowing_route_refusal _ctxt =
 (* exception.                                                            *)
 
 (** L47 `+`: the normal route is unaffected — with the injection seam
-    unset, check builds its manifest and exits 0. *)
+    unset, check builds its manifest and exits 0. The validated fixture
+    exercises the route (the atom-keyed shipped example is refused
+    earlier with the FAM-2 key error). *)
 let test_l47_normal_route_unaffected _ctxt =
-  let result = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  let result = run [ "check"; bounded_auth_fixture ] in
   assert_equal ~msg:"L47: normal check exits 0" ~printer:string_of_int 0
     result.status;
   assert_bool "L47: normal check still emits the manifest"
@@ -2229,7 +2259,7 @@ let test_l47_normal_route_unaffected _ctxt =
 let test_l47_manifest_failure_is_diagnostic _ctxt =
   let result =
     run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
-      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; bounded_auth_fixture ]
   in
   assert_equal ~msg:"L47: injected failure exits 1" ~printer:string_of_int 1
     result.status;
@@ -2266,10 +2296,12 @@ let reg_L47_manifest_failure_not_unhandled _ctxt =
 (** Drives [cardalog compile FILE --flagship fc01 -o OUT] and returns the
     run record plus the output path. *)
 let l44_flagship_compile () =
+  (* The validated fixture exercises the compile path (since r7 the
+     shipped example carries validated keys too). *)
   let out = Filename.temp_file "l44_flagship_" ".uplc" in
   let result =
     run
-      [ "compile"; repo_path "examples/cardalog/bounded_auth.clog"; "--flagship"; "fc01";
+      [ "compile"; bounded_auth_fixture; "--flagship"; "fc01";
         "-o"; out ]
   in
   (result, out)
@@ -2329,7 +2361,7 @@ let reg_L44_flagship_ignore_is_loud _ctxt =
 let test_l49_check_family_diagnostic_first_position _ctxt =
   let result =
     run
-      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
   in
   assert_equal ~msg:"L49: documented order exits 0" ~printer:string_of_int 0
     result.status;
@@ -2342,7 +2374,7 @@ let test_l49_check_family_diagnostic_first_position _ctxt =
 let test_l49_check_family_diagnostic_any_position _ctxt =
   let after =
     run
-      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+      [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
   in
   assert_equal ~msg:"L49: flag after FILE exits 0" ~printer:string_of_int 0
     after.status;
@@ -2359,11 +2391,11 @@ let test_l49_check_family_diagnostic_any_position _ctxt =
 let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
   let before =
     run
-      [ "check"; "--family-diagnostic"; repo_path "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
   in
   let after =
     run
-      [ "check"; repo_path "examples/cardalog/bounded_auth.clog"; "--family-diagnostic" ]
+      [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
   in
   assert_bool "reg_L49: both orders emit byte-identical manifests"
     (String.equal before.stdout after.stdout);
@@ -2553,7 +2585,9 @@ let reg_L45_line_route_example_wired _ctxt =
     and the line-route compile both still work (no invariant fires on any
     supported input). *)
 let test_l48_supported_routes_unaffected _ctxt =
-  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  (* The validated fixture exercises the check route; the atom-keyed
+     shipped example is refused earlier with the FAM-2 key error. *)
+  let checked = run [ "check"; bounded_auth_fixture ] in
   assert_equal ~msg:"L48: check route unaffected" ~printer:string_of_int 0
     checked.status;
   let out = Filename.temp_file "l48_line_" ".uplc" in
@@ -2617,13 +2651,47 @@ let reg_L48_internal_invariant_not_assert _ctxt =
 (* builder; the general-route plan prints what compile lowers, plus the   *)
 (* artifact evidence; the not-real bounds.signatories plan field is gone. *)
 
-let l53_fc03_port = "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog"
+(* The FC03 port moved to a locked module (FAM-1 rewrite), so plan on it
+   names CLOG-LOCKED-ROUTE; the FC06 dispatch followed in the Item-4
+   rewrite. The L53 general-route regs below run on the byte-identical
+   pre-rewrite FC06 dispatch (md5 6b20d97d8b02fb33e9bab14689b80d64,
+   verified against the HEAD blob), materialized to a temp file: it
+   still takes the live general route. Interim until parity. *)
+let l53_legacy_dispatch =
+  "% FC06 HTLC \xe2\x80\x94 one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "claim_tag(0).\n" ^ "refund_tag(1).\n" ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
+
+let l53_general_port () =
+  let path = Filename.temp_file "cardalog_l53_legacy_" ".clog" in
+  let channel = open_out path in
+  Fun.protect ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel l53_legacy_dispatch);
+  path
 
 (** L53 `+`: the general-route plan prints exactly what compile lowers —
     the artifact identity (stamp, residual mode, byte counts, build
     fingerprint) from the same canonical builder compile prints from. *)
 let test_l53_general_plan_prints_what_compile_lowers _ctxt =
-  let result = run [ "plan"; (repo_path l53_fc03_port) ] in
+  let result = run [ "plan"; (l53_general_port ()) ] in
   assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
     result.status;
   List.iter
@@ -2641,14 +2709,16 @@ let test_l53_general_plan_prints_what_compile_lowers _ctxt =
     bounded-route plan and the check manifest no longer present the
     constant enrolled cap beside the measured allow/deny bounds. *)
 let test_l53_signatories_field_omitted _ctxt =
-  let planned = run [ "plan"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  (* The validated fixture exercises the bounded plan (the atom-keyed
+     shipped example is refused earlier with the FAM-2 key error). *)
+  let planned = run [ "plan"; bounded_auth_fixture ] in
   assert_equal ~msg:"L53: bounded plan exits 0" ~printer:string_of_int 0
     planned.status;
   assert_bool "L53: plan bounds omit the not-real signatories field"
     (not (contains planned.stdout "\"signatories\""));
   assert_bool "L53: the measured bounds are retained"
     (contains planned.stdout "\"allow\"" && contains planned.stdout "\"derived\"");
-  let checked = run [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ] in
+  let checked = run [ "check"; bounded_auth_fixture ] in
   assert_equal ~msg:"L53: check exits 0" ~printer:string_of_int 0 checked.status;
   assert_bool "L53: manifest bounds omit the signatories field too"
     (not (contains checked.stdout "\"signatories\""))
@@ -2658,7 +2728,7 @@ let test_l53_signatories_field_omitted _ctxt =
     same stamp and the plan's uplc_bytes equals the byte length of the
     compiled output. *)
 let reg_L53_plan_compile_golden_pair _ctxt =
-  let planned = run [ "plan"; (repo_path l53_fc03_port) ] in
+  let planned = run [ "plan"; (l53_general_port ()) ] in
   assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
     planned.status;
   let extract prefix =
@@ -2679,7 +2749,7 @@ let reg_L53_plan_compile_golden_pair _ctxt =
   let out = Filename.temp_file "l53_golden_" ".uplc" in
   Fun.protect
     (fun () ->
-      let compiled = run [ "compile"; (repo_path l53_fc03_port); "-o"; out ] in
+      let compiled = run [ "compile"; (l53_general_port ()); "-o"; out ] in
       assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
         compiled.status;
       let compile_stamp =

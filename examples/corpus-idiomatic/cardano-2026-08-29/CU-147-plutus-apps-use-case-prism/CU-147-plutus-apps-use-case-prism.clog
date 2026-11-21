@@ -158,12 +158,10 @@
 :- predicate(selected_revoke/1).
 :- argument(selected_revoke/1, 1, integer, out).
 :- determinism(selected_revoke/1, semidet).
-:- predicate(credential_holder/1).
+:- param(credential_holder/1).
 :- argument(credential_holder/1, 1, payment_key_hash, out).
-:- determinism(credential_holder/1, semidet).
-:- predicate(credential_authority/1).
+:- param(credential_authority/1).
 :- argument(credential_authority/1, 1, payment_key_hash, out).
-:- determinism(credential_authority/1, semidet).
 :- predicate(credential_token_burned/1).
 :- argument(credential_token_burned/1, 1, tx_info, in).
 :- determinism(credential_token_burned/1, semidet).

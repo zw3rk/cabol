@@ -95,7 +95,7 @@ let test_language_authority _ =
     [ ("tx_signatory", Z.of_int 8, Z.zero, Z.zero);
       ("custodian", Z.one, Z.one, Z.one);
       ("fc05_cancel", Z.one, Z.zero, Z.zero) ];
-  assert_equal "cust" plan.custodian_authority;
+  assert_equal Plan.custodian_key plan.custodian_authority;
   (match
      List.find_opt
        (fun (relation : R.relation) -> relation.declaration.name = "custodian")
@@ -103,7 +103,7 @@ let test_language_authority _ =
    with
    | Some { rows = [ row ]; _ } ->
        assert_equal
-         [ FC.Named { type_name = "payment_key_hash"; atom = "cust" } ] row.values;
+         [ FC.Named { type_name = "payment_key_hash"; atom = Plan.custodian_key } ] row.values;
        (match row.proof with
         | R.Source_fact { predicate; row_id; span } ->
             assert_equal "custodian" predicate;
@@ -115,14 +115,14 @@ let test_language_authority _ =
    | [ other; cust ] ->
        assert_equal (Z.of_int 1) cust.origin.fixture_index;
        assert_equal
-         (FC.Named { type_name = "payment_key_hash"; atom = "cust" })
+         (FC.Named { type_name = "payment_key_hash"; atom = Plan.custodian_key })
          cust.value;
        assert_equal (Z.zero) other.origin.fixture_index
    | _ -> assert_failure "expected ordered other,cust signer fixture");
   (match plan.custodian_fact.arguments with
    | [ term ] ->
        assert_equal (Cabol_cardalog.Checked.Named "payment_key_hash") term.typ;
-       assert_equal (S.Atom "cust") term.source
+       assert_equal (S.String_literal Plan.custodian_hex) term.source
    | _ -> assert_failure "custodian fact is not exact");
   (match plan.final_row.proof with
    | R.Rule_application { predicate; rule_span; goals } ->
@@ -253,14 +253,14 @@ let test_same_live_artifact _ =
   let compiled = get_compiled () in
   let artifacts = Cps.artifacts compiled in
   let authorized_first_malformed_later =
-    append_malformed_trailing_signer ~authorized:"cust" (context [ "cust" ])
+    append_malformed_trailing_signer ~authorized:Plan.custodian_key (context [ Plan.custodian_key ])
   in
   List.iter
     (fun (signatories, expected) ->
       assert_equal expected
         (E.is_unit_success (Cps.evaluate compiled (context signatories))))
-    [ ([ "other"; "cust" ], true); ([ "other" ], false); ([], false);
-      ([ "other"; "another"; "cust" ], true) ];
+    [ ([ "other"; Plan.custodian_key ], true); ([ "other" ], false); ([], false);
+      ([ "other"; "another"; Plan.custodian_key ], true) ];
   assert_equal true
     (E.is_unit_success (Cps.evaluate compiled authorized_first_malformed_later));
   let again = get_compiled () in
@@ -330,7 +330,7 @@ let test_pluc_cost_when_available _ =
     let compiled = get_compiled () in
     let serialized =
       Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data
-        (context [ "other"; "cust" ])
+        (context [ "other"; Plan.custodian_key ])
     in
     let serialized =
       List.fold_left

@@ -100,6 +100,26 @@ they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
 `--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
 `audit-normalize --flagship ...` (other `plan` forms take no level).
+CardaLog on the forward surface is a bounded typed policy Horn subset of
+Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+`:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
+heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
+(`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
+declarations), `:- traversal_bound/2` bounded traversals, and fail-closed
+rejection. A called relation with no clauses is the located `CLOG-E3013`
+error, which names the sanctioned deployment-parameter form `:- param(p/n)`
+(CLG-28): declare each deployment value (deadline, threshold, price)
+as `:- param(name/1).` with its `:- argument/4` mode, and supply the value
+only from the deployment sidecar (`cardalog compile FILE --params
+deployment.json`, SUB-PARAM-1 — values never appear in source). Without a
+sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
+warning (not deployable); with one, the applied instance is the deployable
+artifact (hash-after-apply). Every artifact at default and `-O1` loads in
+the pinned evaluator. Plan and compile share one checked canonical plan
+(LD-D2): `cardalog plan FILE` shares compile ownership, so on a locked
+module it refuses with CLOG-LOCKED-ROUTE (the locked route is `check`,
+`compile`, `cost`, `map`); the rendered plan carries only artifact metadata
+(route, stamp, byte sizes, fingerprint) and never atoms.
 O3 compiles are slower than O1 (about 8x total compiler time on the example
 corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is
@@ -223,6 +243,12 @@ by design, and `--unchecked=ledger-context` restores the old raw bind.
 CardaLog proves the `TxInfo` envelope (tag 0, exactly 16 fields) in the
 variable head itself when no body read decodes the transaction; a body
 read keeps the lane-71 skip so the walk runs once.
+With `ledger-context` off, the lowering additionally accepts three
+shapes the base route faulted or rejected (rulings 02/09/18): ledger
+lists shorter than the walked prefix (evaluator fault), one-bound
+validity intervals, and `ScriptContext` tag 1. All three stay inside
+the opted-out class; the checks-on rows keep the full shape (GAPS F1
+checks-off disclosure).
 
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
@@ -286,23 +312,28 @@ classes left off (all are located `file:line:col`). `--checked=all` leaves every
 on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The CardaLog FC05 and FC06 dispatch routes
-(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
-`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-thread the effective policy into the shared purpose-shape gate:
+The CardaLog FC06 dispatch leg lives in a locked module
+(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`;
+r2 N8); the FC05 dispatch leg is the older-route program again (R2-B1,
+lane 91 r9: main's verdicts hold until lane 94's every-output fold —
+the locked rewrite lives on as
+`test/cardalog/fixtures/fc05_locked_dispatch.clog`). Both thread the
+effective policy into the shared purpose-shape gate:
 `--unchecked=ledger-context` drops the envelope kind/arity checks and
 `--unchecked=fault-guards` drops the structural guards, exactly as on
 the purpose-gated path (the purpose tag and the arms' own exact-shape
 reads stay, so those rows still reject by name). Checked-default D2
 exception: the dispatch gate strips D2 to reproduce the checked
 baseline, so the dispatch default keeps its named guards — unlike the
-blanket default-D2 rule elsewhere. Dispatch and locked ledger-off
-semantics differ, so no route-equivalence is claimed: `ctx:tag1`,
-`ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name on dispatch
-but accept on locked, while surplus ScriptInfo fields
+blanket default-D2 rule elsewhere. Dispatch-leg and generic-locked
+ledger-off semantics differ, so no route-equivalence is claimed:
+`ctx:tag1`, `ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name
+on the dispatch legs' exact-shape gates (checks on) but accept on the
+generic locked route, while surplus ScriptInfo fields
 (`payload.root.2:extra_field`, `si:arity_plus1`, `si:arity_plus1_dup`)
 accept on dispatch but reject by name on locked; valid contexts accept
-and user-data verdicts never change on either.
+and user-data verdicts never change on either. The FC06 `ctx:tag1`
+unchecked-accept is the generic ruling-18 disclosure below (r2 N8/N10).
 
 The other typed exact ports thread no policy, so a class they cannot
 drop is refused with located `CLOG-E2840` (`route typed refuses ...`)

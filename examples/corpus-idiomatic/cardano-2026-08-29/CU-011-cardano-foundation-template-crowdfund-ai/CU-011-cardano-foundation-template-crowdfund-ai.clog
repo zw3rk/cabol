@@ -156,12 +156,10 @@
 :- predicate(selected_withdraw/1).
 :- argument(selected_withdraw/1, 1, integer, out).
 :- determinism(selected_withdraw/1, semidet).
-:- predicate(crowdfund_beneficiary/1).
+:- param(crowdfund_beneficiary/1).
 :- argument(crowdfund_beneficiary/1, 1, payment_key_hash, in).
-:- determinism(crowdfund_beneficiary/1, semidet).
-:- predicate(crowdfund_deadline/1).
+:- param(crowdfund_deadline/1).
 :- argument(crowdfund_deadline/1, 1, integer, out).
-:- determinism(crowdfund_deadline/1, semidet).
 
 donate_tag(0).
 withdraw_tag(1).
