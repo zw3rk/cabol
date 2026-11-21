@@ -197,6 +197,15 @@ let run_cli ~(command : string) ~(source : string) : string * cli_result =
 
 (** Every retired form, on compile / eval / cost / check: non-zero exit, pure
     stdout, and the located diagnostic naming the actual path, line, and column. *)
+let eval a ctx =
+  Cabol_backend.Eval_reference.evaluate_validator_with_data a ctx
+
+(** The shipped FC04 source must actually decide on chain: accept the one-shot
+    transaction and reject each way it can fail. Compiling is not evidence.
+
+    Authority TxId is the exact 64×'1' hex literal (decoded to 32 bytes);
+    index is 0. Mint half selects under ScriptInfo current policy. *)
+
 let test_cli_rejects_every_retired_form _ =
   skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
   let sources =
@@ -305,22 +314,43 @@ let test_cli_writes_no_artifact_on_rejection _ =
       assert_bool "retired source: non-zero exit" (status <> 0);
       assert_bool "retired source: no UPLC written" (not (Sys.file_exists uplc)))
 
-(** R5-T2: the malformed array mate keeps its own located array diagnostic and
-    is never misreported as migration input. *)
+(** R5-T2 / FAM-1: the malformed array mate is retired before leg diagnostics
+    run, and is never misreported as migration input. *)
 let test_cli_malformed_array_is_not_migration _ =
-  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
-  let fixture =
-    Filename.concat project_root "test/karda/array_showcase_malformed.karda"
-  in
-  skip_if (not (Sys.file_exists fixture)) "malformed mate fixture absent";
-  let source = read_text fixture in
-  assert_clean ~msg:"malformed mate has no tabular token" source;
-  let _, result = run_cli ~command:"compile" ~source in
-  assert_bool "malformed mate: non-zero exit" (result.status <> 0);
-  assert_bool ("malformed mate: array diagnostic, got " ^ result.stderr)
-    (contains ~sub:"karda vector" (String.lowercase_ascii result.stderr));
-  assert_bool "malformed mate: not migration input"
-    (not (contains ~sub:"KARD-E1008" result.stderr))
+  if !Surface.retirement_enabled then (
+
+    skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+    let fixture =
+      Filename.concat project_root "test/karda/array_showcase_malformed.karda"
+    in
+    skip_if (not (Sys.file_exists fixture)) "malformed mate fixture absent";
+    let source = read_text fixture in
+    assert_clean ~msg:"malformed mate has no tabular token" source;
+    let _, result = run_cli ~command:"compile" ~source in
+    assert_bool "malformed mate: non-zero exit" (result.status <> 0);
+    assert_bool ("malformed mate: KARD-SURFACE-RETIRED, got " ^ result.stderr)
+      (contains ~sub:"KARD-SURFACE-RETIRED" result.stderr);
+    assert_bool ("malformed mate: residual-vector route, got " ^ result.stderr)
+      (contains ~sub:"residual-vector route" result.stderr);
+    assert_bool "malformed mate: not migration input"
+      (not (contains ~sub:"KARD-E1008" result.stderr))
+  ) else (
+
+    skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
+    let fixture =
+      Filename.concat project_root "test/karda/array_showcase_malformed.karda"
+    in
+    skip_if (not (Sys.file_exists fixture)) "malformed mate fixture absent";
+    let source = read_text fixture in
+    assert_clean ~msg:"malformed mate has no tabular token" source;
+    let _, result = run_cli ~command:"compile" ~source in
+    assert_bool "malformed mate: non-zero exit" (result.status <> 0);
+    assert_bool ("malformed mate: array diagnostic, got " ^ result.stderr)
+      (contains ~sub:"karda vector" (String.lowercase_ascii result.stderr));
+    assert_bool "malformed mate: not migration input"
+      (not (contains ~sub:"KARD-E1008" result.stderr))
+  )
+
 
 (** R5-T3: no shipped example may use a retired token. This scans the real
     discovery directory so a tabular file cannot reappear unnoticed. *)
@@ -396,143 +426,270 @@ let test_facade_does_not_expose_table _ =
 (* ------------------------------------------------------------------ *)
 
 let compile_result src =
-  try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
+  if !Surface.retirement_enabled then (
+
+    try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
+  ) else (
+
+    try Ok (Karda.Surface.compile_auto src) with Invalid_argument m -> Error m
+  )
+
+
+(** FAM-1: every non-locked route is retired. A retired source raises
+    Invalid_argument whose message carries the KARD-SURFACE-RETIRED refusal
+    naming the retired shape and the locked forward surface. *)
+let assert_retired ?shape ~label src =
+  if !Surface.retirement_enabled then (
+
+    match compile_result src with
+    | Ok _ -> assert_failure (label ^ ": retired source must not compile")
+    | Error msg ->
+        assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
+          (contains ~sub:"KARD-SURFACE-RETIRED" msg);
+        (match shape with
+        | None -> ()
+        | Some phrase ->
+            assert_bool
+              (label ^ ": retirement names the retired shape (" ^ phrase
+             ^ "), got: " ^ msg)
+              (contains ~sub:phrase msg))
+  ) else (
+
+    (* Retirement OFF: the older route runs as on main — it compiles, or
+       refuses with its own legacy diagnostic, but never retires. Callers
+       with main counterparts pin the exact legacy behaviour in their own
+       OFF branches; this generic pin covers the lane-new callers. *)
+    (match compile_result src with
+    | Ok _ -> ()
+    | Error msg ->
+        assert_bool
+          (label
+         ^ ": older route must refuse with its legacy diagnostic (not retirement) with retirement OFF, got: "
+         ^ msg)
+          (not (contains ~sub:"KARD-SURFACE-RETIRED" msg))))
 
 (** OX-G01: legal canonical bindings named [row:] and [constraint:] are ordinary
     Karda names, not the retired ROW/CONSTRAINT statement keywords. The public
     compile route must accept them. *)
 let test_public_route_accepts_row_binding _ =
-  let src =
-    "authorized: [\"ben\"]\n\
-     row: authorized in tx`signatories\n\
-     flags: int' row\n\
-     count: +/ flags\n\
-     enough: count >= 1\n\
-     require[\"ok\"] enough\n"
-  in
-  assert_clean ~msg:"row: binding is not tabular" src;
-  match compile_result src with
-  | Error msg -> assert_failure ("row: public route: " ^ msg)
-  | Ok out -> (
-      assert_bool "row: no Error diagnostics"
-        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
-      match out.artifacts with
-      | None -> assert_failure "row: expected artifacts"
-      | Some a ->
-          assert_bool "row: non-empty UPLC"
-            (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+  if !Surface.retirement_enabled then (
+
+    let src =
+      "authorized: [\"ben\"]\n\
+       row: authorized in tx`signatories\n\
+       flags: int' row\n\
+       count: +/ flags\n\
+       enough: count >= 1\n\
+       require[\"ok\"] enough\n"
+    in
+    assert_clean ~msg:"row: binding is not tabular" src;
+    assert_retired ~shape:"canonical array route" ~label:"row: public route" src
+  ) else (
+
+    let src =
+      "authorized: [\"ben\"]\n\
+       row: authorized in tx`signatories\n\
+       flags: int' row\n\
+       count: +/ flags\n\
+       enough: count >= 1\n\
+       require[\"ok\"] enough\n"
+    in
+    assert_clean ~msg:"row: binding is not tabular" src;
+    match compile_result src with
+    | Error msg -> assert_failure ("row: public route: " ^ msg)
+    | Ok out -> (
+        assert_bool "row: no Error diagnostics"
+          (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+        match out.artifacts with
+        | None -> assert_failure "row: expected artifacts"
+        | Some a ->
+            assert_bool "row: non-empty UPLC"
+              (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+  )
+
 
 let test_public_route_accepts_constraint_binding _ =
-  let src =
-    "authorized: [\"ben\"]\n\
-     signed: authorized in tx`signatories\n\
-     flags: int' signed\n\
-     count: +/ flags\n\
-     constraint: count >= 1\n\
-     require[\"ok\"] constraint\n"
-  in
-  assert_clean ~msg:"constraint: binding is not tabular" src;
-  match compile_result src with
-  | Error msg -> assert_failure ("constraint: public route: " ^ msg)
-  | Ok out -> (
-      assert_bool "constraint: no Error diagnostics"
-        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
-      match out.artifacts with
-      | None -> assert_failure "constraint: expected artifacts"
-      | Some a ->
-          assert_bool "constraint: non-empty UPLC"
-            (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+  if !Surface.retirement_enabled then (
+
+    let src =
+      "authorized: [\"ben\"]\n\
+       signed: authorized in tx`signatories\n\
+       flags: int' signed\n\
+       count: +/ flags\n\
+       constraint: count >= 1\n\
+       require[\"ok\"] constraint\n"
+    in
+    assert_clean ~msg:"constraint: binding is not tabular" src;
+    assert_retired ~shape:"canonical array route" ~label:"constraint: public route"
+      src
+  ) else (
+
+    let src =
+      "authorized: [\"ben\"]\n\
+       signed: authorized in tx`signatories\n\
+       flags: int' signed\n\
+       count: +/ flags\n\
+       constraint: count >= 1\n\
+       require[\"ok\"] constraint\n"
+    in
+    assert_clean ~msg:"constraint: binding is not tabular" src;
+    match compile_result src with
+    | Error msg -> assert_failure ("constraint: public route: " ^ msg)
+    | Ok out -> (
+        assert_bool "constraint: no Error diagnostics"
+          (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+        match out.artifacts with
+        | None -> assert_failure "constraint: expected artifacts"
+        | Some a ->
+            assert_bool "constraint: non-empty UPLC"
+              (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0))
+  )
+
 
 (** OX-G02: a digit-leading credential is still the vector ASSERT form. The
     migration lexer starts identifiers on letters, so [0011ff] is not one Word;
     the public route must still accept it. *)
 let test_public_route_accepts_digit_leading_assert_credential _ =
-  let src = "ASSERT 0011ff IN SIGNERS\n" in
-  assert_clean ~msg:"digit-leading ASSERT is vector form" src;
-  match compile_result src with
-  | Error msg -> assert_failure ("digit-leading ASSERT: " ^ msg)
-  | Ok out -> (
-      assert_bool "digit-leading ASSERT: no Error diagnostics"
-        (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
-      match out.artifacts with
-      | None -> assert_failure "digit-leading ASSERT: expected artifacts"
-      | Some a ->
-          let sc =
-            Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "0011ff" ]
-              (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-          in
-          let ev =
-            Cabol_backend.Eval_reference.evaluate_validator_with_data a sc
-          in
-          assert_bool
-            ("digit-leading ASSERT: expected unit success, got "
-            ^ Cabol_backend.Eval_reference.string_of_outcome ev)
-            (Cabol_backend.Eval_reference.is_unit_success ev))
+  if !Surface.retirement_enabled then (
 
-(** [&/ ()] is the and-reduction of an empty guard vector, so it accepts. It
-    must reach real UPLC through the public route, not a host constant. *)
+    let src = "ASSERT 0011ff IN SIGNERS\n" in
+    assert_clean ~msg:"digit-leading ASSERT is vector form" src;
+    assert_retired ~shape:"residual-vector route"
+      ~label:"digit-leading ASSERT: public route" src
+  ) else (
+
+    let src = "ASSERT 0011ff IN SIGNERS\n" in
+    assert_clean ~msg:"digit-leading ASSERT is vector form" src;
+    match compile_result src with
+    | Error msg -> assert_failure ("digit-leading ASSERT: " ^ msg)
+    | Ok out -> (
+        assert_bool "digit-leading ASSERT: no Error diagnostics"
+          (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+        match out.artifacts with
+        | None -> assert_failure "digit-leading ASSERT: expected artifacts"
+        | Some a ->
+            let sc =
+              Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[ "0011ff" ]
+                (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+            in
+            let ev =
+              Cabol_backend.Eval_reference.evaluate_validator_with_data a sc
+            in
+            assert_bool
+              ("digit-leading ASSERT: expected unit success, got "
+              ^ Cabol_backend.Eval_reference.string_of_outcome ev)
+              (Cabol_backend.Eval_reference.is_unit_success ev))
+  )
+
+
+(** FAM-1: [&/ ()] is retired with the residual-vector route: the empty
+    reduction no longer reaches UPLC through the public route. *)
 let test_empty_and_reduce_accepts _ =
-  List.iter
-    (fun (label, src) ->
-      match compile_result src with
-      | Error msg -> assert_failure (label ^ ": " ^ msg)
-      | Ok out -> (
-          assert_bool (label ^ ": no Error diagnostics")
-            (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
-          match out.artifacts with
-          | None -> assert_failure (label ^ ": expected artifacts")
-          | Some a ->
-              assert_bool (label ^ ": non-empty UPLC")
-                (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0)))
-    [ ("spaced", "&/ ()\n");
-      ("tight", "&/()\n");
-      ("inner space", "&/ ( )\n");
-      ("after comments", "% FC00\n\n&/ ()\n") ]
+  if !Surface.retirement_enabled then (
 
-(** It really evaluates to unit on chain, against a real ScriptContext. *)
+    List.iter
+      (fun (label, src) ->
+        assert_retired ~shape:"residual-vector route" ~label src)
+      [ ("spaced", "&/ ()\n");
+        ("tight", "&/()\n");
+        ("inner space", "&/ ( )\n");
+        ("after comments", "% FC00\n\n&/ ()\n") ]
+  ) else (
+
+    List.iter
+      (fun (label, src) ->
+        match compile_result src with
+        | Error msg -> assert_failure (label ^ ": " ^ msg)
+        | Ok out -> (
+            assert_bool (label ^ ": no Error diagnostics")
+              (not (Cabol_backend.Diagnostic.has_error out.diagnostics));
+            match out.artifacts with
+            | None -> assert_failure (label ^ ": expected artifacts")
+            | Some a ->
+                assert_bool (label ^ ": non-empty UPLC")
+                  (String.length a.Cabol_backend.Backend_artifacts.uplc_text > 0)))
+      [ ("spaced", "&/ ()\n");
+        ("tight", "&/()\n");
+        ("inner space", "&/ ( )\n");
+        ("after comments", "% FC00\n\n&/ ()\n") ]
+  )
+
+
+(** FAM-1: retired with the residual-vector route; nothing evaluates. *)
 let test_empty_and_reduce_evaluates_to_unit _ =
-  match compile_result "&/ ()\n" with
-  | Error msg -> assert_failure msg
-  | Ok out -> (
-      match out.artifacts with
-      | None -> assert_failure "expected artifacts"
-      | Some a ->
-          let sc =
-            Cabol_kernel.Sc_fixture.to_script_context_data
-              (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
-          in
-          let ev = Cabol_backend.Eval_reference.evaluate_validator_with_data a sc in
-          assert_bool
-            ("expected unit success, got "
-            ^ Cabol_backend.Eval_reference.string_of_outcome ev)
-            (Cabol_backend.Eval_reference.is_unit_success ev))
+  if !Surface.retirement_enabled then (
 
-(** The empty reduction constrains nothing, so combining it with a guard is a
-    contradiction in terms and is refused in either source order. *)
+    assert_retired ~shape:"residual-vector route" ~label:"empty and-reduce"
+      "&/ ()\n"
+  ) else (
+
+    match compile_result "&/ ()\n" with
+    | Error msg -> assert_failure msg
+    | Ok out -> (
+        match out.artifacts with
+        | None -> assert_failure "expected artifacts"
+        | Some a ->
+            let sc =
+              Cabol_kernel.Sc_fixture.to_script_context_data
+                (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+            in
+            let ev = Cabol_backend.Eval_reference.evaluate_validator_with_data a sc in
+            assert_bool
+              ("expected unit success, got "
+              ^ Cabol_backend.Eval_reference.string_of_outcome ev)
+              (Cabol_backend.Eval_reference.is_unit_success ev))
+  )
+
+
+(** FAM-1: retired with the residual-vector route in either source order. *)
 let test_empty_and_reduce_cannot_mix _ =
-  List.iter
-    (fun (label, src) ->
-      match compile_result src with
-      | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
-      | Error msg ->
-          assert_bool (label ^ ": " ^ msg) (contains ~sub:"&/ ()" msg))
-    [ ("guard then empty", "ASSERT \"ben\" IN SIGNERS\n&/ ()\n");
-      ("empty then guard", "&/ ()\nASSERT \"ben\" IN SIGNERS\n");
-      ("empty then validity", "&/ ()\nVALID-LOWER >= 1000\n");
-      ("signer-count then empty", "SIGNER-COUNT 2 OF \"a1\" \"a2\"\n&/ ()\n");
-      ("duplicate empty", "&/ ()\n&/ ()\n") ]
+  if !Surface.retirement_enabled then (
+
+    List.iter
+      (fun (label, src) ->
+        assert_retired ~shape:"residual-vector route" ~label src)
+      [ ("guard then empty", "ASSERT \"ben\" IN SIGNERS\n&/ ()\n");
+        ("empty then guard", "&/ ()\nASSERT \"ben\" IN SIGNERS\n");
+        ("empty then validity", "&/ ()\nVALID-LOWER >= 1000\n");
+        ("signer-count then empty", "SIGNER-COUNT 2 OF \"a1\" \"a2\"\n&/ ()\n");
+        ("duplicate empty", "&/ ()\n&/ ()\n") ]
+  ) else (
+
+    List.iter
+      (fun (label, src) ->
+        match compile_result src with
+        | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
+        | Error msg ->
+            assert_bool (label ^ ": " ^ msg) (contains ~sub:"&/ ()" msg))
+      [ ("guard then empty", "ASSERT \"ben\" IN SIGNERS\n&/ ()\n");
+        ("empty then guard", "&/ ()\nASSERT \"ben\" IN SIGNERS\n");
+        ("empty then validity", "&/ ()\nVALID-LOWER >= 1000\n");
+        ("signer-count then empty", "SIGNER-COUNT 2 OF \"a1\" \"a2\"\n&/ ()\n");
+        ("duplicate empty", "&/ ()\n&/ ()\n") ]
+  )
+
 
 (** An empty or comment-only file must still fail closed: accepting has to be
     written down, never inferred from the absence of a program. *)
 let test_empty_source_still_fails_closed _ =
-  List.iter
-    (fun (label, src) ->
-      match compile_result src with
-      | Ok _ -> assert_failure (label ^ ": empty source must fail closed")
-      | Error msg ->
-          assert_bool (label ^ ": " ^ msg)
-            (contains ~sub:"karda vector" (String.lowercase_ascii msg)))
-    [ ("empty", ""); ("comment only", "% nothing here\n"); ("blank", "\n\n") ]
+  if !Surface.retirement_enabled then (
+
+    List.iter
+      (fun (label, src) ->
+        assert_retired ~shape:"not the locked module form" ~label src)
+      [ ("empty", ""); ("comment only", "% nothing here\n"); ("blank", "\n\n") ]
+  ) else (
+
+    List.iter
+      (fun (label, src) ->
+        match compile_result src with
+        | Ok _ -> assert_failure (label ^ ": empty source must fail closed")
+        | Error msg ->
+            assert_bool (label ^ ": " ^ msg)
+              (contains ~sub:"karda vector" (String.lowercase_ascii msg)))
+      [ ("empty", ""); ("comment only", "% nothing here\n"); ("blank", "\n\n") ]
+  )
+
 
 (** The empty reduction is array syntax, not a retired tabular form. *)
 let test_empty_and_reduce_is_not_tabular _ =
@@ -541,6 +698,14 @@ let test_empty_and_reduce_is_not_tabular _ =
 (* ------------------------------------------------------------------ *)
 (* FC04: the Minting-purpose vector legs.                              *)
 (* ------------------------------------------------------------------ *)
+
+(** FAM-1 item 5: the shipped FC04 port is a locked rewrite (item 4), so
+    it compiles — the retired canonical-array shape survives only as the
+    embedded sample below (pre-item-4 port shape). Live FC04 coverage is
+    in locked_route + the item-4 twins. *)
+let retired_fc04_canonical_sample = {|threshold: 2
+authorized: ["aa"]
+|}
 
 let mint_ctx ~policy ~entries ~input_refs =
   Cabol_kernel.Sc_fixture.to_script_context_data
@@ -561,83 +726,110 @@ let artifacts_of label src =
       | None -> assert_failure (label ^ ": no artifacts")
       | Some a -> a)
 
-let eval a ctx =
-  Cabol_backend.Eval_reference.evaluate_validator_with_data a ctx
-
-(** The shipped FC04 source must actually decide on chain: accept the one-shot
-    transaction and reject each way it can fail. Compiling is not evidence.
-
-    Authority TxId is the exact 64×'1' hex literal (decoded to 32 bytes);
-    index is 0. Mint half selects under ScriptInfo current policy. *)
 let test_fc04_source_semantics _ =
-  let path =
-    Filename.concat project_root
-      "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
-  in
-  skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
-  let a = artifacts_of "FC04" (read_text path) in
-  let authority_txid =
-    match
-      Cabol_backend.Residual_line_dsl.decode_hex (String.make 64 '1')
-    with
-    | Some bytes -> Bytes.to_string bytes
-    | None -> assert_failure "authority TxId hex"
-  in
-  let good = [ ("pol", [ ("nft", 1) ]) ] in
-  let authority = [ ("other-tx", 0); (authority_txid, 0) ] in
-  let ctx ~entries ~input_refs = mint_ctx ~policy:"pol" ~entries ~input_refs in
-  assert_bool "FC04 accepts the one-shot mint"
-    (Cabol_backend.Eval_reference.is_unit_success
-       (eval a (ctx ~entries:good ~input_refs:authority)));
-  List.iter
-    (fun (label, entries, input_refs) ->
-      let outcome = eval a (ctx ~entries ~input_refs) in
-      assert_bool
-        (label ^ ": expected rejection, got "
-        ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
-        (Cabol_backend.Eval_reference.is_failure outcome))
-    [ ("authority absent", good, [ ("other-tx", 0) ]);
-      ("authority wrong index", good, [ (authority_txid, 1) ]);
-      ("authority spent twice", good,
-       [ (authority_txid, 0); (authority_txid, 0) ]);
-      ("two token names", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
-      ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
-      ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];
-  (* Unrelated policies must not disturb the decision. *)
-  assert_bool "FC04 tolerates unrelated policies"
-    (Cabol_backend.Eval_reference.is_unit_success
-       (eval a
-          (ctx ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
-             ~input_refs:authority)))
+  if !Surface.retirement_enabled then (
 
-(** Minting legs claim a different purpose from the Spending legs, so a source
-    may not mix them. *)
+    assert_retired ~shape:"canonical array route" ~label:"FC04"
+      retired_fc04_canonical_sample
+  ) else (
+
+    let path =
+      Filename.concat project_root
+        "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
+    in
+    skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
+    let a = artifacts_of "FC04" (read_text path) in
+    let authority_txid =
+      match
+        Cabol_backend.Residual_line_dsl.decode_hex (String.make 64 '1')
+      with
+      | Some bytes -> Bytes.to_string bytes
+      | None -> assert_failure "authority TxId hex"
+    in
+    let good = [ ("pol", [ ("nft", 1) ]) ] in
+    let authority = [ ("other-tx", 0); (authority_txid, 0) ] in
+    let ctx ~entries ~input_refs = mint_ctx ~policy:"pol" ~entries ~input_refs in
+    assert_bool "FC04 accepts the one-shot mint"
+      (Cabol_backend.Eval_reference.is_unit_success
+         (eval a (ctx ~entries:good ~input_refs:authority)));
+    List.iter
+      (fun (label, entries, input_refs) ->
+        let outcome = eval a (ctx ~entries ~input_refs) in
+        assert_bool
+          (label ^ ": expected rejection, got "
+          ^ Cabol_backend.Eval_reference.string_of_outcome outcome)
+          (Cabol_backend.Eval_reference.is_failure outcome))
+      [ ("authority absent", good, [ ("other-tx", 0) ]);
+        ("authority wrong index", good, [ (authority_txid, 1) ]);
+        ("authority spent twice", good,
+         [ (authority_txid, 0); (authority_txid, 0) ]);
+        ("two token names", [ ("pol", [ ("nft", 1); ("x", 1) ]) ], authority);
+        ("quantity two", [ ("pol", [ ("nft", 2) ]) ], authority);
+        ("wrong policy", [ ("nope", [ ("nft", 1) ]) ], authority) ];
+    (* Unrelated policies must not disturb the decision. *)
+    assert_bool "FC04 tolerates unrelated policies"
+      (Cabol_backend.Eval_reference.is_unit_success
+         (eval a
+            (ctx ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
+               ~input_refs:authority)))
+  )
+
+
+(** FAM-1: Minting legs are retired with the residual-vector route: mixing
+    them with Spending legs, or stating them at all, is refused. *)
 let test_fc04_legs_cannot_mix_with_spending _ =
-  List.iter
-    (fun (label, src) ->
-      match compile_src src with
-      | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
-      | Error msg ->
-          assert_bool (label ^ ": " ^ msg)
-            (contains ~sub:"minting legs cannot be combined" msg))
-    [ ("signer then mint", "ASSERT \"ben\" IN SIGNERS\nMINT-ONE\n");
-      ("mint then signer", "MINT-ONE\nASSERT \"ben\" IN SIGNERS\n");
-      ("authority then paid", "AUTHORITY \"t\" 0\nPAID-TO \"ben\" >= 40\n");
-      ("mint then empty reduce", "MINT-ONE\n&/ ()\n") ]
+  if !Surface.retirement_enabled then (
 
-(** Malformed minting legs keep their own located diagnostic. *)
+    List.iter
+      (fun (label, src) ->
+        assert_retired ~shape:"residual-vector route" ~label src)
+      [ ("signer then mint", "ASSERT \"ben\" IN SIGNERS\nMINT-ONE\n");
+        ("mint then signer", "MINT-ONE\nASSERT \"ben\" IN SIGNERS\n");
+        ("authority then paid", "AUTHORITY \"t\" 0\nPAID-TO \"ben\" >= 40\n");
+        ("mint then empty reduce", "MINT-ONE\n&/ ()\n") ]
+  ) else (
+
+    List.iter
+      (fun (label, src) ->
+        match compile_src src with
+        | Ok _ -> assert_failure (label ^ ": expected a mixing rejection")
+        | Error msg ->
+            assert_bool (label ^ ": " ^ msg)
+              (contains ~sub:"minting legs cannot be combined" msg))
+      [ ("signer then mint", "ASSERT \"ben\" IN SIGNERS\nMINT-ONE\n");
+        ("mint then signer", "MINT-ONE\nASSERT \"ben\" IN SIGNERS\n");
+        ("authority then paid", "AUTHORITY \"t\" 0\nPAID-TO \"ben\" >= 40\n");
+        ("mint then empty reduce", "MINT-ONE\n&/ ()\n") ]
+  )
+
+
+(** FAM-1: malformed minting legs are retired before leg diagnostics run. *)
 let test_fc04_leg_diagnostics _ =
-  List.iter
-    (fun (label, src, needle) ->
-      match compile_src src with
-      | Ok _ -> assert_failure (label ^ ": expected a rejection")
-      | Error msg -> assert_bool (label ^ ": " ^ msg) (contains ~sub:needle msg))
-    [ ("authority missing index", "AUTHORITY \"t\"\n", "AUTHORITY");
-      ("authority empty id", "AUTHORITY \"\" 0\n", "AUTHORITY");
-      ("authority negative index", "AUTHORITY \"t\" -1\n", "AUTHORITY");
-      ("duplicate mint", "MINT-ONE\nMINT-ONE\n", "multiple mint");
-      ("duplicate authority", "AUTHORITY \"t\" 0\nAUTHORITY \"t\" 1\n",
-       "multiple authority") ]
+  if !Surface.retirement_enabled then (
+
+    List.iter
+      (fun (label, src) ->
+        assert_retired ~shape:"residual-vector route" ~label src)
+      [ ("authority missing index", "AUTHORITY \"t\"\n");
+        ("authority empty id", "AUTHORITY \"\" 0\n");
+        ("authority negative index", "AUTHORITY \"t\" -1\n");
+        ("duplicate mint", "MINT-ONE\nMINT-ONE\n");
+        ("duplicate authority", "AUTHORITY \"t\" 0\nAUTHORITY \"t\" 1\n") ]
+  ) else (
+
+    List.iter
+      (fun (label, src, needle) ->
+        match compile_src src with
+        | Ok _ -> assert_failure (label ^ ": expected a rejection")
+        | Error msg -> assert_bool (label ^ ": " ^ msg) (contains ~sub:needle msg))
+      [ ("authority missing index", "AUTHORITY \"t\"\n", "AUTHORITY");
+        ("authority empty id", "AUTHORITY \"\" 0\n", "AUTHORITY");
+        ("authority negative index", "AUTHORITY \"t\" -1\n", "AUTHORITY");
+        ("duplicate mint", "MINT-ONE\nMINT-ONE\n", "multiple mint");
+        ("duplicate authority", "AUTHORITY \"t\" 0\nAUTHORITY \"t\" 1\n",
+         "multiple authority") ]
+  )
+
 
 
 let suite =

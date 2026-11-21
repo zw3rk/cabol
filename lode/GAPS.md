@@ -1605,6 +1605,194 @@ diagnostics.
   Rationale: breaking surface retirement.
 - **LD-K3** — purpose-from-type endpoint; `purpose:` headers become
   migration cross-checks then retire. Rationale: breaking.
+- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda):**
+  the locked module form — not canonical-array — is the one forward
+  surface (FAM-1; narrowing, constr-case, script-argument, vector and
+  canonical refuse with located `KARD-SURFACE-RETIRED` once the parity
+  gate flips — until then they keep compiling as on main);
+  payment key hashes are typed `0x` + 56 hex literals, strings/symbols
+  refused in key slots (FAM-2); the supported q/K subset is published
+  with bounds and prefix `|` refused by name (LD-K1); purpose comes from
+  the purpose combinator, `purpose:` headers are refused (LD-K3).
+  Supersedes the LD-K2 canonical-array endpoint above for Karda.
+  **Lane l90 r9 twin-cost allowance rows, reconciled with the r8 review
+  measurement (2026-11-17, post F1-F3, evidence
+  `T/l90-karda/r9/probe_isolation_n2.json` + `pairs_measure_f1.json`,
+  reproduced against the r8 numbers byte-for-byte, fee-for-fee, plus
+  review `T/l90-karda/review-r8/probes/ruling1_rows.json`):** per-pair
+  overage (off − old, off-basis, accepting context; cap = main's shipped
+  artifact) with the ruling (1) -O1 probe split the review measured: the
+  keep_kind probe bytes divide into a duplicated ScriptInfo-kind group
+  (~38 B — the whole FC04 probe; the old route also names those rows,
+  never allowance) and decided outref/Maybe rows (twin names where the
+  old route accepts or faults: D2 datum/outref-shape strictness,
+  allowance candidates). Only the decided group counts as allowance.
+  Per pair at -O1 (cap B/fee; off B/fee; over; probe B/fee; verdict):
+  FC01-refund 476/25009.7; 577/30235.7; +101/+5226.0; 111/5627.1 — FAIL
+  (allowance ≈73 B < +101 B; the noprobe twin passes the cap at 466 B
+  but the duplicated 38 B keeps it at 504 B > 476 B);
+  FC02 528/27651.5; 751/39242.8; +223 — FAIL;
+  FC03 797/44586.4; 784/44804.2; −13/+217.8 — PASS (bytes pass outright
+  at 784 < 797; the +217.8 fee sits inside the decided probe fee
+  ≈3650; default +826.8 fee overage is pure pass-count residue, not
+  allowance, so the default level stays OVER);
+  FC04 1127/59949.5; 1280/77532.5; +153 — FAIL (probe = 38 B duplicated
+  only, 0 decided rows, allowance 0; F-B 2026-11-17: this row describes
+  the pre-fusing tree and is SUPERSEDED — P2 fusing moved the FC04 off
+  twin to 437 B / 24041.5 default and 700 B / 38667.0 -O1, passing the
+  cap at both levels with no allowance; see the r10 row below);
+  FC05-claim 1172/62016.5; 1543/79314.1; +371 — FAIL;
+  FC05-port 1556/81651.0; 1941/100872.4; +385 — FAIL (allowance ≈226 B
+  < +385 B; residue +121 B and fee uncaused — fusing must remove it);
+  FC06-port 1137/57086.4; 1317/68418.0; +180 — PASS on bytes (1091 <
+  1137 with the duplicated group); fee MARGINAL (noprobe 55277.8 +
+  duplicated flat 1672 ≈ 56950 < 57086.4 passes by ~136, but adding the
+  duplicated group's cpu/mem ≈260 flips it to ≈57210 > 57086.4 by ~124
+  — set-level vs strict-subset reading is the controller's call);
+  FC06-refund 840/44629.9; 1050/55355.9; +210 — FAIL;
+  shared_paid_to 842/44769.1; 1045/53079.4; +203 — FAIL;
+  vector_paid_to 719/37826.3; 1045/53079.4; +326 — FAIL.
+  Ruling (2) default purpose-narrow, reviewer-confirmed: the old route
+  named-rejects all 90 wrong-purpose vectors (9 pairs × 5 purposes × 2
+  levels), so purpose bytes are DUPLICATED everywhere — NO allowance
+  for any pair (FC06-port +46 B, FC05-port +65 B, FC01-refund +20 B
+  default stand); dispatch structure never allowance. N3 locked rewrites
+  of main originals, parity rows in `T/l90-karda/r9/parity_n3.md`:
+  `shared_valid_from.karda` and `vault_s3_cancel.karda` each reject the
+  same 21 malformed spent-TxOutRef / Maybe rows the main artifact
+  accepts (ruling-18 Spending-narrow strictness, decided).
+  **Lane l90 r10 ITEM 1 (2026-11-17, HEAD `d1fc83313`, ADDENDUM 6(1) old
+  column, evidence `T/l90-karda/r10/fee_table_r10.md` from
+  `pairs_r10.json`; 0 verdict flips on all 84 rows at both levels):**
+  P2 fusing moved FC04 off to 437 B / 24041.5 (default) and 700 B /
+  38667.0 (-O1): FC04 now passes outright at both levels, no allowance
+  needed (the r9 1280 B / 77532.5 row is superseded); FC03 -O1 passes
+  (784 B < 797 B; +217.8 fee inside the decided probe fee ~3650).
+  Still OVER with ledger-context off — default (allowance 0):
+  FC01-refund +20 B, FC02 +99 B, FC03 +826.8 fee (-1 B), FC05-claim
+  +106 B, FC05-port +65 B (both legs), FC06-port +46 B (both legs),
+  FC06-refund +64 B, shared_paid_to +28 B, vector_paid_to +71 B; -O1:
+  FC01-refund +101 B (allowance 73 B, insufficient), FC02 +223 B,
+  FC05-claim +371 B, FC05-port +385 B (allowance 226 B, insufficient),
+  FC06-refund +210 B, shared_paid_to +203 B, vector_paid_to +326 B;
+  -O1 marginal (controller call): FC06-port +180 B both legs (bytes
+  pass with the 226 B decided allowance; fee inside the probe fee).
+  FC04 ON-path ruling-18 attribution (evidence `regions_r10.md`): lock
+  minus off (same binary+source, only `--unchecked=ledger-context`
+  differs; the dropped set is exactly the ruling-18 class) is +119 B /
+  +5981.7 fee default and +592 B / +31397.9 fee -O1; net ON overage
+  +16 B / +165 B is ruling-18 checks offset by P2 savings — no uncaused
+  ON-path residue. OFF-switch byte identity: lane binary on main sources
+  reproduces main's shipped artifact byte-for-byte, so the off-vs-old gap
+  is 100% locked rewrite. Pilot region splits (off-basis): hello narrow
+  91 B default (purpose-tag + unused-`s` casts) with body at parity;
+  shared_paid_to narrow 97 B with body 84 B better than canonical. Probe
+  `strictness_r10.md`: two unlisted decided strictness rows for hello
+  (malformed outref index, datum tag 9; N3 family).
+  **Lane l90 r10b P3 (narrow-cast skip, `cnarrow` + `live_names`):**
+  unread narrow nominal casts (all six narrows) and dead aliases skip
+  under ledger-context off only; lock artifacts byte-identical, lock
+  verdicts unchanged, off now matches the older route on every si row
+  except SI-arity-1 (off accepts, old rejects — listed in
+  `strictness_r10.md`, same class as the survey envelope off-accepts).
+  Maintained cell `spending-unused-cast-off` in
+  `test/karda/test_karda_locked_route.ml` (lock rejects malformed
+  outref at default/-O1, off accepts, wrong purpose rejects
+  everywhere). New standing (off vs old, `fee_table_r10.md`): default
+  OVER (7): FC02 +29B, FC05-claim +36B, FC05-port +26B x2, FC06-port
+  +5B x2, FC06-refund +24B; o1 OVER (5): FC05-claim +98B, FC05-port
+  +186B x2, FC06-refund +11B, vector +53B; o1 marginal (controller
+  call): FC06-port x2 (bytes pass outright, fee +968/+889).
+  New passes: FC01-refund both levels, FC03 both, shared_paid_to
+  both, vector default, FC05-cancel both, FC02-o1. Verdict gates
+  green: locked suite 111/111, pairs 84 rows 0 flips, survey lock 0
+  flips, share battery only the known S7/N1 float-arms off-difference.
+  **Lane l90 r10b F-A/N3 + ADDENDUM 7 (2026-11-17, evidence
+  `T/l90-karda/r10/tol_table_r10.md` from `pairs_r10.json` +
+  `probe_isolation_r10b.json`):** Fable r9 F-A (lane-introduced crash:
+  `=`/`<>` over a where-bound bare name died unlocated with
+  `unbound name sel`) fixed in ECmp by resolving the list side through
+  `resolve_where_alias` to the nest; N3 (pre-existing scalar-left crash
+  on both routes) fixed by normalizing element-wise legs list-first
+  (equality is symmetric; the emitter's eq fold assumes the list left).
+  Cells: `sel = k`, `sel <> k`, `+/ int[sel = k]`, scalar-left `0 = …`
+  and `2 <> …`, each at default/-O1, checks ON and ledger-context off.
+  ADDENDUM 7 2% fee-tolerance re-classification
+  (`off_fee <= (old_fee + allowance_fee) * 1.02`, allowance_fee 0 at
+  default, decided-bytes*44 at -O1, conservative): 9/15 contracts PASS.
+  Tolerance-only passes (stop size work; tracked under the FAM-1 final
+  optimisation run DEBT row): FC06-port o1 claim fee +967.9 (+1.70%,
+  -19 B), FC06-port o1 refund +889.1 (+1.51%, -19 B), FC06-refund o1
+  +362.4 (+0.81%, +11 B). Remaining size work: FC02-default, FC05-claim
+  both, FC05-port all 4, FC06-port/refund default, vector o1.
+  **Lane l90 r10b ITEM 2 close-out (2026-11-17, same evidence dir):**
+  d2-gated exact small-count fuse (`n = count l`, 2<=n<=8, user
+  requires only — adapter checks and dispatch arities keep the walk so
+  the FC00 Aiken parity pin holds). 15/15 contracts PASS; every default
+  row passes STRICT (FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%).
+  No remaining size work; the FAM-1 final optimisation run DEBT row
+  closes.
+  **Lane 90 r11 R2 correction (2026-11-18, measured with the pinned
+  pluc, evidence `T/l90-karda/r11/q4_pairs.json` + `q4_r11.out`):**
+  there are NO tolerance-only pairs on this tree — the r10b
+  "Tolerance-only rows now just the 4 o1 rows" line is superseded.
+  FC05-port o1 (claim +0.45%, cancel +2.72% over old) and FC06-port
+  o1 (claim +1.70%, refund +1.51%) pass on the decided-check
+  allowance alone (154 B / 6776 fee each; margins vs old + allowance:
+  FC05-port claim -7.25%, cancel -5.79%; FC06-port claim -9.09%,
+  refund -8.95%), so no pair passes only by the 2% tolerance.
+  Without the allowance FC05-port o1 cancel would fail at +2.72% >
+  2%, so its pass rests on the per-mutant decided rows. The B1 fix
+  (fused single-needle membership) moved FC02-port, FC05-claim,
+  FC05-cancel and FC06-refund DOWN (e.g. FC02-port off 213->209 B
+  default / 376->370 B -O1; FC06-refund off 750->743 B -O1); every
+  other pair is byte- and fee-identical to the r10 table.
+  N1 (controller ruling, ledger-unreachable shape, PRE == HEAD): the
+  FC04 twin ACCEPTS a mint Value whose own policy appears twice with an
+  EMPTY second token map (`{POL: {nft: 1}, POL: {}}`), which main's
+  shipped artifact rejects by a named check. Ledger-unreachable (a
+  ledger Value is a canonical map: unique keys, no empty inner maps);
+  documented, not changed. N2: the fused walkers decode every
+  quantity and outer-policy cell fail-closed — stricter than the old
+  route on malformed inputs only (same shape class as the KRD-08
+  refusals).
+  **Lane 90 r14 B1 correction (2026-11-21, measured with the pinned
+  pluc, evidence `T/l90-karda/r14/q4_pairs.r14.json` +
+  `q4_tol.r14.md`):** the fused mint (count, sum) memo keys by
+  resolved denotation, not spelling; all 38 accepting Q4 rows PASS
+  (34 strict, 0 FAILs, no tolerance-only pair). FC05-port o1 (claim
+  +0.07%, cancel +2.28%) and FC06-port o1 (claim +1.16%, refund
+  +0.95%) still pass on the decided-check allowance alone (margins
+  -7.60% / -6.20% / -9.58% / -9.45% — the r13 shipped figures,
+  unchanged). FC04-port mint_one, the only tracked program on the
+  expression memo, moves DOWN on the fix (lock 545->537 B default /
+  1245->1232 B -O1; off 430->422 B / 696->683 B; off fees -21.75% /
+  -39.86% vs old, strict pass): the same one walk is still shared
+  (same denotation), minus the r12 keep_used identity primops. Every
+  other pair is byte- and fee-identical to the r13 table.
+  **Lane 90 r11 R1 (paid_to match-before-lovelace parity, fixed-HEAD
+  evidence `T/l90-karda/r11/q2_paid_r11.out`):** a malformed output
+  Value under a NON-matching credential no longer faults — the
+  credential match runs before the lovelace lookup, mirroring the
+  older filter-then-sum route. FC05-claim, FC05-port and
+  shared_paid_to now ACCEPT where PRE rejected by evaluator, agreeing
+  with main's shipped artifact (which accepts there too).
+  vector_paid_to is the one ledger-unreachable shape where the twin is
+  MORE lenient than main (main rejects by evaluator, HEAD accepts: a
+  Value whose non-matching output carries `I 5` or bytes lovelace):
+  documented per the N1 ruling, not changed. A malformed Value under
+  the MATCHING credential still faults everywhere, and every
+  well-formed row agrees BASE == PRE == HEAD. The same commit also
+  fixed a PRE-only defect (PRE never shipped): PRE read a script
+  credential as credential `""` and summed it, so FC05-port with an
+  empty-bytes datum beneficiary accepted a payment to ANY script
+  address under ledger-context off — BASE and HEAD reject.
+- **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
+  refreshed r5): view-comparison disjunction and view arithmetic over
+  checked views run as locked-surface twins in
+  `test/karda/test_pluc_value_battery.ml` (`view_disjunction`,
+  `view_arithmetic`; `|` is the locked or, `*` the locked product).
+  Rationale: new forward-surface coverage, not a regression.
 - **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
   to canonical. Rationale: breaking grammar changes (same work).
   PasCard status 2026-11-13 (lane l88): done on the locked surface, which

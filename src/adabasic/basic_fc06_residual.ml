@@ -255,7 +255,8 @@ let lower ?(d2_checks = false) plan =
       in
       let* fragment =
         fragment_result plan.signer_span
-          (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+          (Fragment.redeemer_hash_is_d2 ~scope ~context_var:"ctx" ~digest
+             ~d2_checks
              ~site:(fragment_site "hashlock" plan.signer_span)
              ~reject:
                "AdaBasic FC06 claim: redeemer does not open the hashlock \

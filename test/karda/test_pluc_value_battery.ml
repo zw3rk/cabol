@@ -114,13 +114,16 @@ let with_validity_lower lower =
   txinfo_field 7 (fun _ ->
       Fixture.data_teaching_valid_range ~lower ~upper:(lower + 1000000) ())
 
-let ctx ?(redeemer = data_i 0) ~datum ~signatories ~lower ~outputs () =
+let ctx ?(redeemer = data_i 0) ?script_info ~datum ~signatories ~lower ~outputs () =
   base_spending
   |> with_outputs (List.map (fun (address, lovelace) -> output ~address ~lovelace) outputs)
   |> with_signatories signatories
   |> with_validity_lower lower
   |> with_redeemer_and_script_info ~redeemer
-       ~script_info:(spending_script_info datum)
+       ~script_info:
+         (match script_info with
+         | None -> spending_script_info datum
+         | Some si -> si)
 
 (* ------------------------------------------------------------------ *)
 (* Fixed-pluc execution. *)
@@ -220,6 +223,17 @@ let shared_signer_src =
 
 let signer_key = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
+(* KRD-10: the scalar signatories walks (datum-PubKeyHash needles, as in
+   the FC01/FC05 rewrites) enforce exactly-28-byte elements — a short
+   teaching label errors the walk instead of comparing false. The FC01
+   and FC05 vectors therefore use KRD-10-valid 28-byte keys (matching
+   where the leg must pass, distinct where it must fail); the shared,
+   vault, FC00 and datum-arity vectors keep their short labels (their
+   walks are lenient Bytes/vector and stay green). *)
+let ben28 = String.make 28 'b'
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'd'
+
 let test_shared_signer =
   check ~label:"shared_signer"
     shared_signer_src
@@ -256,6 +270,9 @@ let test_shared_valid_from =
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
+let minting_script_info =
+  data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
+
 let test_shared_paid_to =
   check ~label:"shared_paid_to"
     (read_file (port_path "examples/karda/shared_paid_to.karda"))
@@ -266,6 +283,14 @@ let test_shared_paid_to =
       ( "paid 5 rejects",
         ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 5) ] (),
+        `Reject );
+      (* B2 (lane 90 r4): the Spending $ purpose gate — a Minting context
+         rejects even when funded, as on the retired `purpose: spending`
+         envelope. *)
+      ( "minting purpose rejects when funded",
+        ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ]
+          ~script_info:minting_script_info (),
         `Reject ) ]
 
 let test_vault_s3_cancel =
@@ -282,9 +307,6 @@ let test_vault_s3_cancel =
 
 let fc00_src =
   read_file (port_path "examples/family/contracts/FC00-always-accept/karda/port.karda")
-
-let minting_script_info =
-  data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
 
 let fc00_minting_ctx =
   base_spending
@@ -311,34 +333,34 @@ let test_fc00 _ =
     in first-appearance order ([beneficiary; deadline]); the deadline here
     is 1000, so the boundary rows are lower = 1000 (ACCEPT) and 999
     (REJECT). *)
-let fc01_datum = data_constr 0 [ data_b "ben"; data_i 1000 ]
+let fc01_datum = data_constr 0 [ data_b ben28; data_i 1000 ]
 
 let test_fc01_claim =
   check ~label:"FC01 claim"
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/claim.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower equals deadline accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:1000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:1000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower one below deadline rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:999
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:999
           ~outputs:[ other10 ] (),
         `Reject );
       ( "wrong signer rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "other" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ other28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Reject );
       ( "early validity rejects",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:500
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:500
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
@@ -347,13 +369,55 @@ let test_fc01_port =
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/port.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ ben28 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept ) ]
+
+(** B7 (lane 90 r4): the FC01 refund is a datum ignorer — the Spending $
+    purpose gate stays, but there is no datum cast. A datum-less spend by
+    the custodian accepts (the reader form rejected it); a present datum
+    is ignored; a malformed Maybe node still rejects via the narrow. *)
+let fc01_custodian =
+  unhex "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let nothing_maybe = data_constr P.Maybe.nothing_tag []
+
+let refund_ctx ~maybe ~signatories () =
+  base_spending
+  |> with_outputs [ output ~address:"other" ~lovelace:10 ]
+  |> with_signatories signatories
+  |> with_validity_lower 2000
+  |> with_redeemer_and_script_info ~redeemer:(data_i 0)
+       ~script_info:
+         (data_constr P.ScriptInfo.spending_tag
+            [ data_constr 0 [ data_b (String.make 32 't'); data_i 0 ];
+              maybe ])
+
+let test_fc01_refund =
+  check ~label:"FC01 refund"
+    (read_file
+       (port_path
+          "examples/family/contracts/FC01-vesting/karda/refund.karda"))
+    [ ( "datum-less spend by custodian accepts",
+        refund_ctx ~maybe:nothing_maybe ~signatories:[ fc01_custodian ] (),
+        `Accept );
+      ( "datum-less spend by stranger rejects",
+        refund_ctx ~maybe:nothing_maybe ~signatories:[ other28 ] (),
+        `Reject );
+      ( "present datum ignored accepts",
+        refund_ctx
+          ~maybe:(just_datum fc01_datum)
+          ~signatories:[ fc01_custodian ] (),
+        `Accept );
+      ( "malformed datum rejects",
+        refund_ctx
+          ~maybe:(data_constr 5 [ data_b "x" ])
+          ~signatories:[ fc01_custodian ] (),
+        `Reject ) ]
 
 let k1 = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let k2 = unhex "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
@@ -377,13 +441,18 @@ let test_fc03 =
         `Reject ) ]
 
 let fc05_datum =
-  data_constr 0 [ data_b "ben"; data_b "cust"; data_i 1000; data_i 40 ]
+  data_constr 0 [ data_b ben28; data_b cust28; data_i 1000; data_i 40 ]
 
 let test_fc05_claim =
   check ~label:"FC05 claim"
     (read_file
        (port_path
           "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda"))
+    (* FC05-claim pins the "ben"/"cust" teaching literals: the program
+       hardcodes those literals (lenient Bytes walks, no datum read),
+       so KRD-10 28-byte elements are not required here — unlike the
+       port below, which reads the datum beneficiary through a scalar
+       PubKeyHash walk. *)
     [ ( "beneficiary paid accepts",
         ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
@@ -415,23 +484,27 @@ let test_fc05_port =
     fc05_port_src
     [ ( "claim arm accepts",
         ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 50) ] (),
         `Accept );
-      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
+      (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts.
+         The port reads the beneficiary from the datum (ben28), so the
+         signatories must carry that key (as in "claim arm accepts" above);
+         the short "ben" teaching literal never signs for it on any route
+         (old and locked alike reject that mismatch). *)
       ( "claim arm equal payments accept",
         ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 20); ("ben", 20) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 20); (ben28, 20) ] (),
         `Accept );
       ( "cancel arm accepts",
         ctx ~redeemer:(data_constr 1 []) ~datum:fc05_datum
-          ~signatories:[ "cust" ] ~lower:2000 ~outputs:[ other10 ] (),
+          ~signatories:[ cust28 ] ~lower:2000 ~outputs:[ other10 ] (),
         `Accept );
       ( "unknown action rejects",
         ctx ~redeemer:(data_constr 2 []) ~datum:fc05_datum
-          ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~signatories:[ ben28 ] ~lower:2000
+          ~outputs:[ other10; (ben28, 50) ] (),
         `Reject ) ]
 
 let seller = String.make 28 '\221'
@@ -496,55 +569,111 @@ let test_fc06 =
 
 let party_a = 0x61
 let party_b = 0x62
-let party_addr b = String.make 28 (Char.chr b)
 
 let party_hex b =
   String.concat "" (List.init 28 (fun _ -> Printf.sprintf "%02x" b))
 
-let three_field_datum = data_constr 0 [ data_b "ben"; data_i 0; data_i 1000 ]
+(** B4 (lane 90 r4): the KRD-20 view-disjunction and KRD-42 view-arithmetic
+    twins on the locked surface. The retired `lovelace_at("hex")` view
+    filters outputs by 28-byte credential; `paid_to(0x...)` is the same
+    bytewise filter. `|` is the locked or; `*` is the locked product
+    (lane 90 r4 extension, mirroring addition). Both keep the Spending $
+    purpose gate. *)
+let disj_a = String.make 28 'a'
+let disj_b = String.make 28 'b'
+
+let view_disjunction_src =
+  Printf.sprintf
+    "/ KRD-20 twin.\n\
+     imports:`PlutusV3;\n\
+     disjLogic:{[ctx]\n\
+     \  s: Spending $ ctx`scriptInfo;\n\
+     \  paid: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  locked: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  ok: (paid >= 2000000) | (locked >= 1);\n\
+     \  require[\"funded\"; ok];\n\
+     \  1b\n\
+     \ };\n\
+     compiledValidator:PlutusV3.anyValidator[disjLogic];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+    (party_hex party_a) (party_hex party_b)
 
 let test_view_disjunction =
-  let src =
-    Printf.sprintf
-      "purpose: spending\n\
-       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       locked: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       require[\"funded\"] (paid >= 2000000) | (locked >= 1)\n"
-      (party_hex party_a) (party_hex party_b)
-  in
-  check ~label:"view_disjunction" src
-    [ ( "left high accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 3000000); (party_addr party_b, 0) ]
-          (),
+  check ~label:"view_disjunction" view_disjunction_src
+    [ ( "left arm funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000000) ] (),
         `Accept );
-      ( "right high accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 5) ] (),
+      ( "right arm funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_b, 5) ] (),
         `Accept );
-      ( "both low rejects",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 0) ] (),
+      ( "both arms funded accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000000); (disj_b, 5) ] (),
+        `Accept );
+      ( "neither funded rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10 ] (),
         `Reject ) ]
 
+let view_arithmetic_src =
+  Printf.sprintf
+    "/ KRD-42 twin.\n\
+     imports:`PlutusV3;\n\
+     arithLogic:{[ctx]\n\
+     \  s: Spending $ ctx`scriptInfo;\n\
+     \  paid: ctx`tx[`outputs;`paid_to(0x%s)];\n\
+     \  price: 1000;\n\
+     \  qty: 2;\n\
+     \  ok: paid >= price * qty;\n\
+     \  require[\"fee short\"; ok];\n\
+     \  1b\n\
+     \ };\n\
+     compiledValidator:PlutusV3.anyValidator[arithLogic];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+    (party_hex party_a)
+
 let test_view_arithmetic =
-  let src =
-    Printf.sprintf
-      "purpose: spending\n\
-       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
-       price: 1000\n\
-       qty: 2\n\
-       require[\"fee short\"] paid >= price * qty\n"
-      (party_hex party_a)
-  in
-  check ~label:"view_arithmetic" src
-    [ ( "exact product accepts",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 2000) ] (),
+  check ~label:"view_arithmetic" view_arithmetic_src
+    [ ( "exact fee accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 2000) ] (),
         `Accept );
-      ( "one short rejects",
-        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ (party_addr party_a, 1999) ] (),
+      ( "short fee rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ (disj_a, 1999) ] (),
+        `Reject ) ]
+
+(** FAM-2: the locked 0x PubKeyHash literal denotes 28 key bytes (never
+    56 ASCII bytes). The literal key signs: accept. A different key
+    signs: reject on the require's value. *)
+let locked_key_src =
+  String.concat "\n"
+    [ "/ 0x key literal row (FAM-2).";
+      "imports:`PlutusV3`VestingDatumV1;";
+      "claimLogic:{[tx;datum]";
+      "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];";
+      "  require[\"literal key\";0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 in tx`signatories];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.spendingValidator[";
+      "  VestingDatumV1.VestingDatum;";
+      "  claimLogic";
+      " ];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let locked_key_datum = data_constr 0 [ data_b signer_key; data_i 1000 ]
+
+let test_locked_pubkeyhash_literal =
+  check ~label:"locked 0x key" locked_key_src
+    [ ( "literal key signs accepts",
+        ctx ~datum:locked_key_datum ~signatories:[ signer_key ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Accept );
+      ( "other key signs rejects",
+        ctx ~datum:locked_key_datum ~signatories:[ k2 ] ~lower:2000
+          ~outputs:[ other10 ] (),
         `Reject ) ]
 
 let () =
@@ -558,9 +687,11 @@ let () =
            "FC00 port" >:: test_fc00;
            "FC01 claim" >:: test_fc01_claim;
            "FC01 port" >:: test_fc01_port;
+           "FC01 refund" >:: test_fc01_refund;
            "FC03 port" >:: test_fc03;
            "FC05 claim" >:: test_fc05_claim;
            "FC05 port" >:: test_fc05_port;
            "FC06 port" >:: test_fc06;
            "view disjunction" >:: test_view_disjunction;
-           "view arithmetic" >:: test_view_arithmetic ] )
+           "view arithmetic" >:: test_view_arithmetic;
+           "locked 0x key" >:: test_locked_pubkeyhash_literal ] )

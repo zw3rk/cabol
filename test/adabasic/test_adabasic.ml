@@ -6396,7 +6396,10 @@ let test_w8_002_flat_paid_twin _ =
     assert_bool (label ^ ": expected a fault, got " ^ text)
       (Eval_reference.is_failure outcome && text <> named_reject)
   in
-  let check_cells label arts =
+  (* Lane 99 r11 closes the DEBT-ABAS-D2-FAULTS residue: the -O1 outputs
+     kind gate now names the reject (D2 rule), while default keeps the raw
+     builtin fault with zero byte change. *)
+  let check_cells label arts check_outputs_not_list =
     check_accept (label ^ " funded") arts funded;
     check_named_reject (label ^ " underfunded") arts underfunded;
     check_named_reject (label ^ " other-payee") arts other_payee;
@@ -6404,10 +6407,10 @@ let test_w8_002_flat_paid_twin _ =
     check_accept (label ^ " exactly-40") arts exactly_40;
     check_named_reject (label ^ " exactly-39") arts exactly_39;
     check_named_reject (label ^ " script-payee") arts script_payee;
-    check_fault (label ^ " outputs-not-list") arts not_a_list
+    check_outputs_not_list (label ^ " outputs-not-list") arts not_a_list
   in
-  check_cells "default" (compile `Default);
-  check_cells "o1" (compile `O1);
+  check_cells "default" (compile `Default) check_fault;
+  check_cells "o1" (compile `O1) check_named_reject;
   (* A negative or out-of-range literal minimum never reaches lowering. *)
   List.iter
     (fun (label, minimum) ->

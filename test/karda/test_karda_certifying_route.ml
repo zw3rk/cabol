@@ -56,6 +56,14 @@ module P = Cabol_common.Plutus_v3
 let pkh_a = String.concat "" (List.init 28 (fun _ -> "aa"))
 let pkh_b = String.concat "" (List.init 28 (fun _ -> "bb"))
 
+(* FAM-2: the source-level key literal spells bytes as hex. *)
+let hex_of s =
+  let buf = Buffer.create (2 * String.length s) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    s;
+  Buffer.contents buf
+
 (* ------------------------------------------------------------------ *)
 (* V3 Data fixture builders                                            *)
 (* ------------------------------------------------------------------ *)
@@ -261,17 +269,18 @@ let certifying_source ?(comment = "/ certifying policy: the certificate is this 
 let atoms_source = certifying_source ()
 
 let field_read_source =
-  (* owner is the 28-byte pkh_b (0xbb). The literal is 28 ASCII 'a's,
-     so equality rejects and inequality accepts. *)
+  (* owner is the 28-byte pkh_b (0xbb). The 0x literal denotes 28 0x61
+     bytes (FAM-2: a quoted string is bytes, never a key), so equality
+     rejects and inequality accepts. *)
   certifying_source ~policy_name:"credCheck"
-    ~body:(Printf.sprintf "  require[\"credential matches\";cert`owner=\"%s\"];\n  1b\n"
-             (String.make 28 'a'))
+    ~body:(Printf.sprintf "  require[\"credential matches\";cert`owner=0x%s];\n  1b\n"
+             (hex_of (String.make 28 'a')))
     ()
 
 let field_ne_source =
   certifying_source ~policy_name:"credNe"
-    ~body:(Printf.sprintf "  require[\"foreign credential\";cert`owner<>\"%s\"];\n  1b\n"
-             (String.make 28 'a'))
+    ~body:(Printf.sprintf "  require[\"foreign credential\";cert`owner<>0x%s];\n  1b\n"
+             (hex_of (String.make 28 'a')))
     ()
 
 let fence_source =
@@ -443,10 +452,10 @@ let test_diag_parser_combinator_name _ =
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_cross_unit_ordering _ =
-  (* the certificate's declared field is bytes: ordering against an
-     integer refuses (the like-units law) *)
+  (* the certificate's declared PubKeyHash field never orders against an
+     integer (the like-units law names the key type under FAM-2) *)
   assert_refusal_at ~label:"diag-cert-cross-order" ~code:"KARD-E2823" ~line:4
-    ~contains:"this comparison joins bytes with Integer"
+    ~contains:"this comparison joins a payment key hash (PubKeyHash) with Integer"
     (certifying_source ~body:"  require[\"x\";cert`owner>=5];\n  1b\n" ())
 
 (* ------------------------------------------------------------------ *)
@@ -471,8 +480,9 @@ let test_eval_cert_kind_matrix _ =
        ~signatories:[] ())
 
 let test_eval_field_read_law _ =
-  (* owner is 28 bytes of 0xbb. Equality with 28 ASCII 'a's rejects.
-     Inequality with the same literal accepts. *)
+  (* owner is 28 bytes of 0xbb. Equality with the 0x literal for 28
+     0x61 bytes rejects (FAM-2); inequality with the same literal
+     accepts. *)
   let label = "eval-cert-field" in
   let eq_arts =
     artifacts_of ~label:(label ^ "-eq")

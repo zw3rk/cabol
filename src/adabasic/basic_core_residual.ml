@@ -365,9 +365,10 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
            ~success)
   | Redeemer_message message ->
       fragment_result statement.span
-        (Fragment.redeemer_message_is ~scope ~context_var:"ctx" ~message
+        (Fragment.redeemer_message_is_d2 ~scope ~context_var:"ctx" ~message
            ~site:require_site
-           ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
+           ~reject:"AdaBasic redeemer message REQUIRE failed" ~d2_checks
+           ~success)
   | Authority (tx_id, index) ->
       fragment_result statement.span
         (Enrolled.minting_authority_input_spent_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
@@ -380,9 +381,9 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
            ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~d2_checks ~success)
   | Sha2_256 digest ->
       fragment_result statement.span
-        (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+        (Fragment.redeemer_hash_is_d2 ~scope ~context_var:"ctx" ~digest
            ~site:require_site
-           ~reject:"AdaBasic sha256 REQUIRE failed" ~success)
+           ~reject:"AdaBasic sha256 REQUIRE failed" ~d2_checks ~success)
 
 (** The {!lower_requirement} legs that read the signatories or the redeemer
     from a context the shared decoder already projected. Every check, message
@@ -404,9 +405,10 @@ let lower_requirement_in_context ~context ?(d2_checks = false)
         ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
         ~success ()
   | Redeemer_message message ->
-      Fragment.redeemer_message_is_in_context ~context ~message
+      Fragment.redeemer_message_is_in_context_d2 ~context ~message
         ~site:require_site
-        ~reject:"AdaBasic redeemer message REQUIRE failed" ~success
+        ~reject:"AdaBasic redeemer message REQUIRE failed" ~d2_checks
+        ~success
   | Authority _ | Mints_exactly_one | Sha2_256 _ ->
       invalid_arg
         "basic_core_residual: shared-context legs are Signer or \
@@ -649,7 +651,33 @@ let boolean_body (validator : Core.validator) =
       | None -> None)
   | _ -> None
 
-let contains_function supply span =
+let fresh_private supply label =
+  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
+  supply.next <- supply.next + 1;
+  name
+
+(* D2 (user decision 2026-11-05): a kind probe immediately before an
+   unwrap is a fault guard — at default/O3 the probe is dropped (the
+   builtin faults on the wrong kind) and at -O0/-O1/-O2 the named check
+   runs. Names come from the shared counter but are never recorded in
+   the source map, so evidence and generated-name accounting are
+   untouched; with [d2_checks = false] nothing is allocated. *)
+let d2_kind_probe sp supply ~label ~value ~want ~reject body =
+  let kind_k = fresh_private supply (label ^ "_kind_k") in
+  let kind = fresh_private supply (label ^ "_kind") in
+  let branch i = Builder.bool sp (i = want) in
+  Builder.letcont sp kind_k [ kind ]
+    (Builder.if_ sp (Builder.var sp kind) body (Builder.error sp reject))
+    (Builder.prim sp Cabol_cps.Cps_ast.PChooseData
+       [ Builder.var sp value;
+         branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+       kind_k)
+
+(* D2 (lane 99 r12): the per-signatory element kind probe rides [~d2_checks]
+   like the signatories-list probe in {!decode_signatories}: at default/O3
+   the raw unBData stands, at -O0/-O1/-O2 a non-bytes element rejects with
+   the route's named reject. With [d2_checks = false] nothing is allocated. *)
+let contains_function ?(d2_checks = false) supply span =
   let sp = Runtime.builder_span span in
   let self = fresh supply "contains_self" span in
   let needle = fresh supply "contains_needle" span in
@@ -665,27 +693,36 @@ let contains_function supply span =
   let equal = fresh supply "contains_equal" span in
   let tail_k = fresh supply "contains_tail_k" span in
   let tail = fresh supply "contains_tail" span in
+  let head_decode =
+    Builder.letcont sp bytes_k [ head_bytes ]
+      (Builder.letcont sp equal_k [ equal ]
+         (Builder.if_ sp (Builder.var sp equal)
+            (Builder.app sp (Builder.var sp callback)
+               [ Builder.bool sp true ])
+            (Builder.letcont sp tail_k [ tail ]
+               (Builder.app sp (Builder.var sp self)
+                  [ Builder.var sp needle; Builder.var sp tail;
+                    Builder.var sp callback ])
+               (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+                  [ Builder.var sp xs ] tail_k)))
+         (Builder.prim sp Cabol_cps.Cps_ast.PEqualsByteString
+            [ Builder.var sp needle; Builder.var sp head_bytes ]
+            equal_k))
+      (Builder.prim sp Cabol_cps.Cps_ast.PUnBData
+         [ Builder.var sp head ] bytes_k)
+  in
+  (* D2: kind-probe the signatory element before its unBData. *)
+  let head_checked =
+    if d2_checks then
+      d2_kind_probe sp supply ~label:"signatory_element" ~value:head ~want:4
+        ~reject:"AdaBasic Boolean REQUIRE failed" head_decode
+    else head_decode
+  in
   let walk =
     Builder.letcont sp null_k [ is_null ]
       (Builder.if_ sp (Builder.var sp is_null)
          (Builder.app sp (Builder.var sp callback) [ Builder.bool sp false ])
-         (Builder.letcont sp head_k [ head ]
-            (Builder.letcont sp bytes_k [ head_bytes ]
-               (Builder.letcont sp equal_k [ equal ]
-                  (Builder.if_ sp (Builder.var sp equal)
-                     (Builder.app sp (Builder.var sp callback)
-                        [ Builder.bool sp true ])
-                     (Builder.letcont sp tail_k [ tail ]
-                        (Builder.app sp (Builder.var sp self)
-                           [ Builder.var sp needle; Builder.var sp tail;
-                             Builder.var sp callback ])
-                        (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-                           [ Builder.var sp xs ] tail_k)))
-                  (Builder.prim sp Cabol_cps.Cps_ast.PEqualsByteString
-                     [ Builder.var sp needle; Builder.var sp head_bytes ]
-                     equal_k))
-               (Builder.prim sp Cabol_cps.Cps_ast.PUnBData
-                  [ Builder.var sp head ] bytes_k))
+         (Builder.letcont sp head_k [ head ] head_checked
             (Builder.prim sp Cabol_cps.Cps_ast.PHeadList
                [ Builder.var sp xs ] head_k)))
       (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
@@ -782,8 +819,18 @@ let rec lower_boolean supply ~contains_var ~signers_var ~shared
     The checks run in the same order — tails, then the null test, then the
     head — with the same reject messages, so only the repeated walk is
     removed. *)
+(* D2 companion: the list must be non-empty before a tail step, else the
+   named reject. Names are supply-private (never in the source map), and
+   with [d2_checks = false] nothing is allocated. *)
+let d2_nonempty sp supply ~label ~xs ~reject body =
+  let null_k = fresh_private supply (label ^ "_null_k") in
+  let is_null = fresh_private supply (label ^ "_is_null") in
+  Builder.letcont sp null_k [ is_null ]
+    (Builder.if_ sp (Builder.var sp is_null) (Builder.error sp reject) body)
+    (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
+
 let checked_field supply span ~shape_label ~field_label ~from_var ~expected
-    ~index ~field_var body =
+    ~index ~field_var ~d2_checks body =
   let sp = Runtime.builder_span span in
   let tails_names =
     List.init expected (fun _ ->
@@ -808,13 +855,24 @@ let checked_field supply span ~shape_label ~field_label ~from_var ~expected
       (Builder.prim sp Cabol_cps.Cps_ast.PNullList
          [ Builder.var sp current ] null_k)
   in
+  (* D2: null-prove every tail step, so a short list rejects by name at
+     -O0/-O1/-O2 instead of faulting the tail builtin.  At default/O3
+     the raw steps stand. *)
   let rec walk remaining current =
     match remaining with
     | [] -> null_checked current
     | (tail_k, tail) :: rest ->
-        Builder.letcont sp tail_k [ tail ] (walk rest tail)
-          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-             [ Builder.var sp current ] tail_k)
+        let step =
+          Builder.letcont sp tail_k [ tail ] (walk rest tail)
+            (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+               [ Builder.var sp current ] tail_k)
+        in
+        if d2_checks then
+          d2_nonempty sp supply ~label:(shape_label ^ "_shape")
+            ~xs:current
+            ~reject:(shape_label ^ " has the wrong field count")
+            step
+        else step
   in
   walk tails_names from_var
 
@@ -892,27 +950,6 @@ let decode_signatories_projected supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-(* D2 (user decision 2026-11-05): a kind probe immediately before an
-   unwrap is a fault guard — at default/O3 the probe is dropped (the
-   builtin faults on the wrong kind) and at -O0/-O1/-O2 the named check
-   runs. Names come from the shared counter but are never recorded in
-   the source map, so evidence and generated-name accounting are
-   untouched; with [d2_checks = false] nothing is allocated. *)
-let fresh_private supply label =
-  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
-  supply.next <- supply.next + 1;
-  name
-
-let d2_kind_probe sp supply ~label ~value ~want ~reject body =
-  let kind_k = fresh_private supply (label ^ "_kind_k") in
-  let kind = fresh_private supply (label ^ "_kind") in
-  let branch i = Builder.bool sp (i = want) in
-  Builder.letcont sp kind_k [ kind ]
-    (Builder.if_ sp (Builder.var sp kind) body (Builder.error sp reject))
-    (Builder.prim sp Cabol_cps.Cps_ast.PChooseData
-       [ Builder.var sp value;
-         branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
-       kind_k)
 let decode_signatories supply span ~context_var ~signers_var
     ?(d2_checks = false) body =
   let sp = Runtime.builder_span span in
@@ -955,7 +992,7 @@ let decode_signatories supply span ~context_var ~signers_var
       ~from_var:tx_fields
       ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
       ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
-      ~field_var:signers_data after_signers
+      ~field_var:signers_data ~d2_checks after_signers
   in
   (* D2: kind-probe the TxInfo before its unwrap; the gate proves it
      under payload alone, so this probe is live on the boolean route. *)
@@ -986,13 +1023,16 @@ let decode_signatories supply span ~context_var ~signers_var
             [ Builder.var sp tx_pair ] tx_tag_k))
       tx_unwrap_checked
   in
+  (* D2: no null proofs here — the discharged purpose gate proves the
+     ScriptContext arity first (ctx:arity2 is named at every level), so
+     a short script-context list never reaches this walk. *)
   let sc_fields_body =
     checked_field supply span ~shape_label:"ScriptContext"
       ~field_label:"txinfo" ~from_var:sc_fields
       ~expected:
         (Cabol_kernel.Script_context.Layout.ScriptContext.script_info_idx + 1)
       ~index:Cabol_kernel.Script_context.Layout.ScriptContext.txinfo_idx
-      ~field_var:txinfo tx_decode
+      ~field_var:txinfo ~d2_checks:false tx_decode
   in
   Builder.letcont sp sc_pair_k [ sc_pair ]
     (Builder.letcont sp sc_tag_k [ sc_tag ]
@@ -1035,6 +1075,12 @@ let compile_boolean_with ?requested_optimization
         else None)
       (boolean_const_uses [] condition)
   in
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. Bound before the Boolean tree so the
+     shared [contains] walk can probe element kinds. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
   let condition_body =
     lower_boolean supply ~contains_var ~signers_var ~shared condition
       (fun result ->
@@ -1057,7 +1103,7 @@ let compile_boolean_with ?requested_optimization
   in
   let checked =
     Builder.let_ (Runtime.builder_span require_span) contains_var
-      (contains_function supply require_span)
+      (contains_function supply require_span ~d2_checks)
       with_shared
   in
   (* Lane 96 r4 (ruling 18 opt-out): with ledger-context off the
@@ -1065,11 +1111,6 @@ let compile_boolean_with ?requested_optimization
      the purpose tag, and the spent-reference check is dropped. The
      program's own signer-membership checks always stay. *)
   let projected = ledger_projected check_policy in
-  (* D2 (user decision 2026-11-05): the decided kind checks ride the
-     level, like the policy's D2 bit. *)
-  let d2_checks =
-    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
-  in
   let decoded =
     if projected then
       decode_signatories_projected supply require_span ~context_var

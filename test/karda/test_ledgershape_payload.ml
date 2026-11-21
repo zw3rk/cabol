@@ -176,9 +176,22 @@ let suite =
    the width-1 and width-3 ones); the spent-TxOutRef gate still rejects
    a wrong-kind outref. Default and -O1. *)
 let ben_only_source =
-  "% subset read: beneficiary only\n\
-   signed: datum`beneficiary in tx`signatories\n\
-   require[\"vesting port failed\"] signed\n"
+  "imports:`PlutusV3;\n\
+   benLogic:{[ctx]\n\
+     s: Spending $ ctx`scriptInfo;\n\
+     rawDatum: s`datum;\n\
+     require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n\
+     maybeFields: constrFields[rawDatum];\n\
+     require[\"datum must be present\"; 1 = count[maybeFields]];\n\
+     datum: first[maybeFields];\n\
+     fields: constrFields[datum];\n\
+     beneficiary: first[fields];\n\
+     signed: beneficiary in ctx`tx`signatories;\n\
+     require[\"vesting port failed\"; signed];\n\
+     1b\n\
+    };\n\
+   compiledValidator:PlutusV3.anyValidator[benLogic];\n\
+   PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
 
 let compile_ben_only ?opt () =
   let out =

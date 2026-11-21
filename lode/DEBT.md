@@ -1450,6 +1450,82 @@ Decided set stays closed; the residue above stays open until D2 probes
 cover `validate_exact_list_with_field`, the range/outputs kind gates,
 and the short-TxInfo arity gates at -O1.
 
+Lane 99 r11 (2026-11-21, branch `family/adabasic-residuals-20261116`,
+commits b3e76b748/125e0812e/2daa57746/0062dde96/f07bccdad): residue
+CLOSED. D2 named checks ship at -O0/-O1/-O2 through the opt-in
+`~d2_checks` mechanism; default keeps zero byte change:
+- `validate_exact_list_with_field` and
+  `validate_exact_list_with_named_fields` (TxInfo walk) null-prove
+  every tail/head step (short TxInfo names the reject; the
+  ScriptContext field walk stays raw, gate-owned — the discharged
+  gate proves the ScriptInfo arity first);
+- kind probes (want 0/2/4) before the validRange/outputs/redeemer
+  unwraps: validity standalone + in-context _d2 trio, paid
+  standalone closures + in-context _d2 pair, redeemer message/hash
+  standalone + in-context _d2s, constr dispatch in-context _d2;
+- nested old-surface validity/paid/dispatch legs and the boolean
+  AND/OR signer path thread `~d2_checks` through.
+Evidence (T/l99-adabasic/r11/): d2-BASE.json vs d2-HEAD.json — all
+22 residue rows named rejects at -O1, fault class unchanged at
+default, 0 accept flips at any level; q4-sweep.json — 0 flips and
+0 default/off byte diffs over 221 tracked .abas, 16 o1 + 9 o1-off
+rises all verdict-identical with accept-cell fees
+(q4-analysis.md, q4-rises.json; ADDENDUM 7 recomputed per the
+reviewer's table — every FAM-1 twin row (signer/count/paid/combo,
+OLD = main's shipped-artifact pins) holds with ZERO allowance,
+off/old 0.38-0.95 on the r11 numbers; no tolerance GAPS row.
+Evidence `T/l99-adabasic/review-r11/twin-cap.txt`); 1332-source check==compile
+matrix 0 mismatches (matrix-compare.json, matrix-rises.json);
+1569-file other-language sweep effective 0 DIFF
+(sweep-other.json; the single CU-132 row was a 300 s contention
+timeout, both trees byte-identical on rerun: sweep-cu132-note.json);
+whole test/adabasic green (checks.log) incl. new
+test_r11_d2_residue, with the -O1 ceilings re-pinned per the files'
+lane convention (FC01 CPU 34,990,014 -> 43,027,596, memory
+138,211 -> 170,171; FC05 Cancel pretty 55,679 -> 72,185, compact
+23,291 -> 28,033, flat 864 -> 1,063) and the W8-002 flat paid twin
+expecting the named reject at -O1 (fault stays at default);
+native-identity 5/5; -O1 source maps full with private a4g0d2_*
+names only (ruling 25).
+
+Lane 99 r12 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits de2c6d89c/a7664765d/96a8629b6): deeper-field residue CLOSED
+(review r11 N1+N4, all pre-existing on BASE, no verdict change):
+- validity core null-proves the range-fields head and both arity
+  tails and kind-probes the lower bound (`range:arity0`,
+  `range:arity1`, lower bound `I 3` name at -O1 on deadline,
+  sharedvalid, claim, fc05port, port01, refund06; the datum-deadline
+  leg keeps the raw walk);
+- paid core kind-probes each output element (`outputs` element `I 1`
+  names at -O1 on paid, claim, fc05port);
+- signer core, count core (member + validate walks) and the Boolean
+  `contains` walk kind-probe each signatory element (element `I 1`
+  names at -O1 on the 16 signer-reading routes);
+- redeemer constr dispatch threads `~d2_checks` into the arm arity
+  walk (fc06port Claim arm names `Constr 0 []`; ADDENDUM 3
+  redeemer-shape class);
+- flat CONTEXT paid legs lower the projected arm through the `_d2`
+  entry, so `-O1 --unchecked=ledger-context` names
+  `outputs:kind_int` (N4); the locked_fc01 `range:kind_int` row is
+  untouched by decision (never edit that directory);
+- review r11 N3 kept: the retained index runs the tail on the raw
+  step (the head proof covers it); measured on the r11 d2 matrix, 0
+  verdict changes and every changed -O1 artifact smaller in flat
+  bytes and fee.
+Mechanism unchanged: opt-in `~d2_checks`, default and
+`--unchecked=ledger-context` default byte-identical. Evidence
+(`T/l99-adabasic/r12/`): d2-BASE.json (534307de5) vs d2-HEAD.json —
+every listed row named at -O1 (and -O1-off where the leg runs: 77
+fault->named, 0 named->fault, 0 flips, unread fields on non-reader
+routes still accept); q4-sweep.json — 221 tracked .abas, 0 flips,
+0 default/off byte diffs, 16 -O1 + 13 -O1-off rises all
+verdict-identical with accept-cell fees (q4-rises.json; twin-cap.txt:
+ADDENDUM 7 holds every FAM-1 twin row with ZERO allowance, off/old
+0.43-0.96); matrix-compare.json — 1332 sources, 0 same-flags
+check==compile mismatches; family-sweep-88.json — 0 diffs;
+srcmap-check.txt — -O1 maps full (positions superset, default
+identical); whole test/adabasic green incl. new test_r12_d2_residue.
+
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
 Fable r1 review N4 (pre-existing, shared builder, not this lane): the
@@ -3998,6 +4074,55 @@ granularity from `named-language` (name_count 228) to
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
 
+## FAM-1 final optimisation run (2026-11-17, CLOSED r10b ITEM 2;
+  verified r11 with the pinned pluc)
+
+The FAM-1 cost cap carries the ADDENDUM 7 2% fee tolerance: a twin
+passes iff, with ledger-context off, `twin_off_fee <= (old_fee +
+decided-check allowance) * 1.02` at default and -O1 (evidence
+`T/l90-karda/r10/tol_table_r10.md`, refreshed
+`T/l90-karda/r11/q4_pairs.json`).
+**CLOSED (lane 90 r10b ITEM 2, 2026-11-17).** The d2-gated exact
+small-count fuse closed every remaining default gap; the refreshed
+`tols` show 15/15 contracts PASS with every default row STRICT
+(FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%). No remaining size
+work.
+**Lane 90 r11 correction (2026-11-18).** Measured with the pinned pluc,
+there are NO tolerance-only pairs on this tree — the r10b
+"Tolerance-only rows remaining (allowance-assisted o1)" line is
+superseded, not kept: FC05-port o1 and FC06-port o1 pass on the
+decided-check allowance alone (margins vs old + allowance: FC05-port
+claim -7.25%, cancel -5.79%; FC06-port claim -9.09%, refund -8.95%).
+Without the allowance FC05-port o1 cancel would fail at +2.72% > 2%,
+so its pass rests on the per-mutant decided rows. The row stays CLOSED.
+Historical
+pre-close snapshot: the tolerance-only rows at opening were FC06-port
+o1 claim +967.9 (+1.70%, -19 B), FC06-port o1 refund +889.1 (+1.51%,
+-19 B), FC06-refund o1 +362.4 (+0.81%, +11 B); the post-tolerance OVER
+set then was FC02-default, FC05-claim both, FC05-port all 4,
+FC06-port/refund default, vector o1 — all closed by the exact fuse
+(default rows) and the single-needle/paid_to fuses. ITEM 3 retirement
+criterion met (every pair passes both levels with ledger-context
+off); the switch itself stays OFF per the ADDENDUM 7 process (the
+flip lands as its own small change).
+**Lane 90 r14 B1 (2026-11-21).** Measured with the pinned pluc
+(`T/l90-karda/r14/q4_pairs.r14.json`): still NO tolerance-only pairs
+— FC05-port o1 (claim +0.07%, cancel +2.28%) and FC06-port o1 (claim
++1.16%, refund +0.95%) pass on the decided-check allowance alone
+(margins -7.60% / -6.20% / -9.58% / -9.45%, unchanged from r13). The
+B1 denotation-key fix moved FC04-port mint_one DOWN (lock 545->537 B
+default / 1245->1232 B -O1; off fees -21.75% / -39.86% vs old, strict
+pass); every other pair byte- and fee-identical. The row stays
+CLOSED.
+**Lane 90 r15 B2 (2026-11-21, review r15 N1).** The B2 alias-capture fix
+freshens every binder a stored expression can mention (SBind, lambda
+parameter, dispatch arm field) to a unique `$bN` internal at check time
+and rewrites every later reference to it, so a stored lexpr is closed
+under later rebinding and substitutes anywhere. Measured with the
+pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
+r14 (no tracked program hits the B2 class); the 33-program battery
+shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
+rows where R14 was wrong. The row stays CLOSED.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
