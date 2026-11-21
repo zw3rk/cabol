@@ -9796,16 +9796,17 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
      validator downstream). The keep fires only where, without it,
      the merged tree would produce a wrong value, a crash, or an
      unlocated error: the paste binds the name at its first located
-     read, and a nested performed paragraph reads it (a paragraph
-     performed from a performed paragraph — the R15 shape, where the
-     nested callee reads what the shared callee's loop or write
-     binds: r15b2, n3-*, the f6 caseonly and undeclared-shared
-     cells). A paste-internal binder with no nested reader means the
-     paste itself threads the value to its own reads — the merged
-     tree produces the COBOL value (the kp / c7_f / c7_g / m10 /
-     q1-c7_i classes, 40 b0 cells) — so the keep stays silent. The
-     span is lane 69's recorded read span (R20-B3), so the keep and
-     lane 69's own validator report the same span (m09 at 18:21).
+     read, and the name belongs to the nested region — either it is
+     a loop counter a nested performed paragraph reads (a paragraph
+     performed from a performed paragraph: the R15 shape r15b2,
+     n3-*, the f6 caseonly cell), or a nested paragraph writes and
+     reads it itself (the f6 undeclared-shared cell). A paste binder
+     whose reads stay in entry-performed paragraphs means the paste
+     itself threads the value to its own reads — the merged tree
+     produces the COBOL value (the kp / c7_f / c7_g / m10 / q1-c7_i
+     classes, 40 b0 cells) — so the keep stays silent. The span is
+     lane 69's recorded read span (R20-B3), so the keep and lane 69's
+     own validator report the same span (m09 at 18:21).
      Compiler-minted names ([Utils.fresh_var_locs]) are machinery,
      never a user read. Returns the name with its span. *)
   let keep_bound_unreached bound f r =
@@ -9923,29 +9924,95 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
         (fun m -> List.mem name (performs m) && performed m)
         para_names
     in
-    let reads_name e v =
-      List.mem v
-        (List.filter
-           (fun w -> perform_marker_name w = None)
-           (body_free_vars_list e.splice_body))
+    (* Direct reads of [v] in a body, ignoring binders: a paragraph
+       that writes [v] and reads it still reads it (a binder-aware
+       free-variable walk would hide the read behind the write). *)
+    let rec occurs_read t v =
+      match t with
+      | TLocated (_, t') -> occurs_read t' v
+      | TVar w -> w = v && perform_marker_name w = None
+      | TLet (_, e, body) -> occurs_read e v || occurs_read body v
+      | TLetCont (_, _, c, a) -> occurs_read c v || occurs_read a v
+      | TIf (c, th, el) ->
+          occurs_read c v || occurs_read th v || occurs_read el v
+      | TApp (f_, args) ->
+          occurs_read f_ v || List.exists (fun a -> occurs_read a v) args
+      | TContApp (_, args) | TPrimApp (_, args, _) ->
+          List.exists (fun a -> occurs_read a v) args
+      | _ -> false
+    in
+    let reads_name e v = occurs_read e.splice_body v in
+    (* A [TLet] binder for [v] anywhere in the body: the paragraph
+       writes [v] itself. *)
+    let rec binds_name t v =
+      match t with
+      | TLocated (_, t') -> binds_name t' v
+      | TLet (x, e, body) ->
+          x = v || binds_name e v || binds_name body v
+      | TLetCont (_, ps, c, a) ->
+          List.mem v ps || binds_name c v || binds_name a v
+      | TIf (c, th, el) ->
+          binds_name c v || binds_name th v || binds_name el v
+      | TApp (f_, args) ->
+          binds_name f_ v || List.exists (fun a -> binds_name a v) args
+      | TContApp (_, args) | TPrimApp (_, args, _) ->
+          List.exists (fun a -> binds_name a v) args
+      | _ -> false
+    in
+    (* [v] is a loop counter: some paste binder carries lane 69's
+       loop-counter introduction for a case-matching spelling. *)
+    let is_loop_counter v =
+      let rec walk t =
+        match t with
+        | TLocated (_, t') -> walk t'
+        | (TLet (_, e, body) as node) ->
+            List.exists
+              (fun (n, q) ->
+                Transform_expr.same_ident n v
+                && Utils.cbl84_is_loop_counter_intro q)
+              (Utils.cbl84_binder_tagged node)
+            || walk e || walk body
+        | TLetCont (_, _, c, a) -> walk c || walk a
+        | TIf (c, th, el) -> walk c || walk th || walk el
+        | TApp (f_, args) ->
+            walk f_ || List.exists walk args
+        | TContApp (_, args) | TPrimApp (_, args, _) ->
+            List.exists walk args
+        | _ -> false
+      in
+      walk r
     in
     let has_nested_reader v =
       List.exists (fun e -> is_nested e.spec.pname && reads_name e v) funcs
     in
+    let has_nested_writer_reader v =
+      List.exists
+        (fun e ->
+          is_nested e.spec.pname && reads_name e v && binds_name e.splice_body v)
+        funcs
+    in
     let rec pick = function
       | [] -> None
       | v :: rest ->
-          if
-            perform_marker_name v <> None
-            || List.mem v generated
-            || is_minted v || is_supplied v || is_declared v
-            || has_flow_case_variant v
-          then pick rest
-          else if
-            lane69_records v && List.mem v free && not (List.mem v params)
-          then pick rest
-          else if not (paste_binds_first_read v r false) then pick rest
-          else if not (has_nested_reader v) then pick rest
+          let stage =
+            if
+              perform_marker_name v <> None
+              || List.mem v generated
+              || is_minted v || is_supplied v || is_declared v
+              || has_flow_case_variant v
+            then "prefilter"
+            else if
+              lane69_records v && List.mem v free && not (List.mem v params)
+            then "defer"
+            else if not (paste_binds_first_read v r false) then "nobind"
+            else if
+              not
+                ((is_loop_counter v && has_nested_reader v)
+                || has_nested_writer_reader v)
+            then "nonested"
+            else "FIRE"
+          in
+          if stage <> "FIRE" then pick rest
           else (
             match Utils.cbl84_recorded_read_span v with
             | Some recloc -> Some (v, recloc)
