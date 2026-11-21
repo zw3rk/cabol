@@ -148,7 +148,7 @@ let txin address value =
     lovelace); pass two byte-identical outputs to prove every output
     counts (user decision 2026-11-14 "Every output counts"). *)
 let txinfo ~(valid_range : U.data) ~(signatories : U.data list)
-    ?(outputs : U.data list option = None) () =
+    ?(outputs : U.data list option = None) ?(mint : U.data option = None) () =
   let empty_list = dlist [] in
   let empty_map = U.Map [] in
   let outs =
@@ -163,7 +163,7 @@ let txinfo ~(valid_range : U.data) ~(signatories : U.data list)
       dlist outs;
       (* 2 outputs *)
       i 0; (* 3 fee *)
-      empty_map; (* 4 mint *)
+      (match mint with None -> empty_map | Some m -> m); (* 4 mint *)
       empty_list; (* 5 certs *)
       empty_map; (* 6 wdrl *)
       valid_range; (* 7 valid range — the locked fences walk it *)
@@ -184,13 +184,13 @@ let txinfo ~(valid_range : U.data) ~(signatories : U.data list)
     variants (Extension C, lane 90 r2). *)
 let spending_ctx ?(redeemer = i 0) ~(datum : U.data option)
     ~(tag_override : int option) ~(signatories : U.data list)
-    ?(outputs : U.data list option = None)
+    ?(outputs : U.data list option = None) ?(mint : U.data option = None)
     ~(lower_closed : bool) (lower : extended)
     () =
   let txinfo_data =
     txinfo ~valid_range:(interval_data ~lower_closed lower ~upper_closed:true
                            Pos_inf)
-      ~signatories ~outputs ()
+      ~signatories ~outputs ~mint ()
   in
   let script_info =
     let maybe = match datum with Some d -> just d | None -> nothing in
@@ -3449,6 +3449,240 @@ let test_eval_exact_small_count _ =
         redeemer_rows)
     redeemer_sets
 
+(** Lane 90 r14 B1: the fused mint (count, sum) memo keys by resolved
+    denotation, not spelling. A policy expression containing a name
+    rebound one level down — or a helper lambda parameter at a second
+    call site — must not reuse the first leg's walk. Each program below
+    has an accept-on-mintA-only twin (c2eq0 / q2eq0 / r16) and an
+    accept-on-mintA+B twin (c2eq1 / q2eq3 / r17); pre-fix HEAD flipped
+    both twins (accept<->reject) at default and -O1, checks ON and
+    ledger-context off, while R11 matched truth on every row. The
+    sources below are byte-identical to the pluc-verified review
+    probes (including the doubled imports line where the probe
+    concatenates a helper prelude); expectations were cross-checked
+    under the pinned pluc against R11 (see the lane report). *)
+let shadow_pol_a = Bytes.make 28 'A'
+let shadow_pol_b = Bytes.make 28 'B'
+
+let shadow_mint_a = U.Map [ (U.B shadow_pol_a, U.Map [ (b "t", i 7) ]) ]
+
+let shadow_mint_ab =
+  U.Map
+    [ (U.B shadow_pol_a, U.Map [ (b "t", i 7) ]);
+      (U.B shadow_pol_b, U.Map [ (b "u", i 3) ]) ]
+
+let shadow_datum =
+  constr 0 [ U.B shadow_pol_a; constr 0 [ U.B shadow_pol_b ] ]
+
+let shadow_vest pol = constr 0 [ U.B pol; i 1000 ]
+
+let shadow_vest_datum =
+  constr 0 [ just (shadow_vest shadow_pol_a); just (shadow_vest shadow_pol_b) ]
+
+let shadow_ctx ~mint ~datum () =
+  spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories:[]
+    ~mint:(Some mint) ~lower_closed:true (Finite 0) ()
+
+let shadow_sets ~label ~tag src =
+  [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+    ("-O1", compile_o1 ~label:(label ^ tag) src);
+    ("-off", compile_ledger_off ~label:(label ^ tag) src);
+    ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+
+let shadow_run ~label ~tag ~datum src accept =
+  let rows = [ ("mintA-only", shadow_mint_a); ("mintA+B", shadow_mint_ab) ] in
+  let sets = shadow_sets ~label ~tag src in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, mint) ->
+          let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+          if accept name then
+            assert_accept ~label:l arts (shadow_ctx ~mint ~datum ())
+          else assert_reject ~label:l arts (shadow_ctx ~mint ~datum ()))
+        rows)
+    sets
+
+let shadow_prelude_body =
+  [ "  s: Spending $ ctx`scriptInfo;";
+    "  rawDatum: s`datum;";
+    "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+    "  maybeFields: constrFields[rawDatum];";
+    "  require[\"datum must be present\"; 1 = count[maybeFields]];" ]
+
+let shadow_tail =
+  [ "  1b";
+    " };";
+    "compiledValidator:PlutusV3.anyValidator[p];";
+    "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let shadow_plain_prelude = [ "imports:`PlutusV3;"; "p:{[ctx]" ]
+
+(** The review's p_shadow2 program: the second leg reads field[d; 0]
+    after d is rebound to field[d; 1]. *)
+let shadow_rebind_count_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c1: +/ int[ctx`tx[`mint;`policy] = field[d; 0]];";
+        "  d: field[d; 1];";
+        "  c2: +/ int[ctx`tx[`mint;`policy] = field[d; 0]];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_rebind_count _ =
+  let label = "eval-shadow-rebind-count" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_rebind_count_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_rebind_count_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** The review's p_shadow2 sum form: quantity sums masked by the
+    rebound policy. Truth on mintA-only is q2 = 0, on mintA+B q2 = 3. *)
+let shadow_rebind_sum_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  q1: +/ (ctx`tx[`mint;`quantity] where \
+         (ctx`tx[`mint;`policy] = field[d; 0]));";
+        "  d: field[d; 1];";
+        "  q2: +/ (ctx`tx[`mint;`quantity] where \
+         (ctx`tx[`mint;`policy] = field[d; 0]));";
+        "  require[\"q1\"; q1 = 7];";
+        Printf.sprintf "  require[\"q2\"; q2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_rebind_sum _ =
+  let label = "eval-shadow-rebind-sum" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"q2eq0"
+    (shadow_rebind_sum_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"q2eq3"
+    (shadow_rebind_sum_source ~expected:3)
+    (fun name -> String.equal name "mintA+B")
+
+(** The review's p_shadow2 helper-lambda form: the parameter denotes a
+    different policy at each inlined call site. *)
+let shadow_lambda_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;pol]";
+       "  +/ int[pols = pol]";
+       " };";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c1: cnt[ctx`tx[`mint;`policy]; field[d; 0]];";
+        "  d: field[d; 1];";
+        "  c2: cnt[ctx`tx[`mint;`policy]; field[d; 0]];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_lambda _ =
+  let label = "eval-shadow-lambda" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_lambda_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_lambda_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M1: rebinding inside a nested scope — the helper
+    rebinds its own parameter between the two fused legs, so the
+    nested q inside field[q; 0] denotes a different value per leg. *)
+let shadow_nested_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;q;other]";
+       "  c1: +/ int[pols = field[q; 0]];";
+       "  q: other;";
+       "  c2: +/ int[pols = field[q; 0]];";
+       "  c1 * 16 + c2";
+       " };";
+       "imports:`PlutusV3;";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  r: cnt[ctx`tx[`mint;`policy]; d; field[d; 1]];";
+        Printf.sprintf "  require[\"r\"; r = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_nested_rebind _ =
+  let label = "eval-shadow-nested-rebind" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"r16"
+    (shadow_nested_source ~expected:16)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"r17"
+    (shadow_nested_source ~expected:17)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M2: the same helper called with two different
+    policy args and no rebinding — each inlined call site walks its
+    own policy. *)
+let shadow_two_calls_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;pol]";
+       "  +/ int[pols = pol]";
+       " };";
+       "imports:`PlutusV3;";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  pb: field[field[d; 1]; 0];";
+        "  c1: cnt[ctx`tx[`mint;`policy]; pa];";
+        "  c2: cnt[ctx`tx[`mint;`policy]; pb];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_two_calls _ =
+  let label = "eval-shadow-two-calls" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_two_calls_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_two_calls_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M3: the same v`beneficiary spelling under two
+    different $ narrows — v is rebound through a second VestingDatum
+    narrow of a different Maybe cell. *)
+let shadow_two_narrows_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3`VestingDatumV1;"; "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  x: field[d; 0];";
+        "  v: VestingDatumV1.VestingDatum $ x;";
+        "  c1: +/ int[ctx`tx[`mint;`policy] = v`beneficiary];";
+        "  x: field[d; 1];";
+        "  v: VestingDatumV1.VestingDatum $ x;";
+        "  c2: +/ int[ctx`tx[`mint;`policy] = v`beneficiary];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_two_narrows _ =
+  let label = "eval-shadow-two-narrows" in
+  let run = shadow_run ~label ~datum:shadow_vest_datum in
+  run ~tag:"c2eq0"
+    (shadow_two_narrows_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_two_narrows_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -3830,6 +4064,12 @@ let () =
              "bound-signatories-view-member" >::
              test_eval_bound_signatories_view_member;
              "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum;
-             "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum ];
+             "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum;
+             "shadow-rebind-count" >:: test_eval_shadow_rebind_count;
+             "shadow-rebind-sum" >:: test_eval_shadow_rebind_sum;
+             "shadow-lambda" >:: test_eval_shadow_lambda;
+             "shadow-nested-rebind" >:: test_eval_shadow_nested_rebind;
+             "shadow-two-calls" >:: test_eval_shadow_two_calls;
+             "shadow-two-narrows" >:: test_eval_shadow_two_narrows ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression;
          "locked-sourcemap-positions" >:: test_locked_sourcemap_positions ])
