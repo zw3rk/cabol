@@ -57,6 +57,13 @@ Lane uncertainties for the reviewer: Source hash verified this session (shasum -
 
 Lane uncertainties for the reviewer: Route check NOT run: the ask prohibits running parsers/compilers; the controller verifies. Per the style guide's Verification note the base-commit route rejects locked forms anyway, so the expected disposition is accepted-pending-route (A6); a code-free file should fail like CU-201 with 'karda vector: empty' — a structural rejection, not surface-baseline. Sibling cells (.pascard/.abas) registered spending validators over placeholder refs; karda's reviewed law (CU-201 ACCEPT) treats that as a purpose swap, so this cell exports nothing — per-language postures differ by lane law; controller reconciles per unit. Header reviewer stays 'queued' per KRD-19(1); senior review pending.
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-137-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast; the R3 blocker (KRD-15(2)) is retired and the own policy id derives from the ScriptInfo (m`currencySymbol, FAM-2). The module is refused at the first locked view C0 needs: `karda check` exits 1 with the located `KARD-E2827 ... unknown TxInfo view `tx`mint`` (line 101) -- the whole mint map read against which the parameter amounts would be compared (recorded-gap note's first named need). The recorded gap stays a gap; nothing is fabricated.
+- C0 remainder (still missing): the amounts map has no locked spelling (no map literal, no name enumeration over a Data-held token map -- the CU-104/CU-108 gap class); scalar per-name view and censuses exist but cannot state the exact equality without the deployment's name set.
+- C1 remainder (still missing): the inputs txid/index walk exists, but the designated pair is a deployment parameter (TxId bytes plus index) -- identity values unsanctioned in source AND sidecar (KRD-12, SUB-PARAM-1; FAM-2 unchanged) -- and the per-input output-reference projection is unsanctioned. No placeholder literal is written (unlike CU-201's source-level constant, this pair is a deployment parameter; pinning any pair would invent a deployment). Stated after the C0 read, so the checker stops at C0 first; recorded here, not silenced.
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule (mint exactly the parameter amounts when the designated output is spent) is contract prose. No weaker surrogate (CU-084 law: the checks are equalities/traversals over context views).
+
 ## cardalog
 
 - Minting-purpose narrowing (would-be minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol]) is unattested on the locked surface — recorded gap, never approximated in code.

@@ -59,3 +59,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-137-karda): locked rewrite — anyValidator with the Minting purpose cast (R3 blocker retired; own policy id from the ScriptInfo). Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 101 ... unknown TxInfo view `tx`mint`` (was exit 1, `karda vector: empty`). The recorded gap stays a gap: C0's parameter amounts map has no locked spelling; C1's designated pair is a deployment parameter (KRD-12/SUB-PARAM-1). No placeholder invented.
