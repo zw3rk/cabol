@@ -775,6 +775,214 @@ let rec halt_needs_drop s =
     deleted: the pasted body rebinds [N] by [TLet] shadowing, so
     structural equality is not value agreement. *)
 
+(** Outermost kernel lambda parameters of a fix spine
+    [(fix (lambda self. (lambda p. ...)))] in source order, self
+    first: the iteration driver (numeric counter, map entry list)
+    sits at position 1 when the loop threads one. *)
+let rec kernel_params t =
+  match strip_located_term t with
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> kernel_params selflam
+  | TApp (TValue (VBuiltin "lambda"), [ TVar p; inner ]) ->
+      p :: kernel_params inner
+  | _ -> []
+
+(** Kernel parameters rebound directly around a recursive
+    self-application ([TLet (p, _, self-app)]): the numeric loop's
+    per-iteration counter increment. Used only to identify the
+    loop-local iteration drivers of spines with no machinery
+    registration (non-PERFORM fix builders); PERFORM lowerings
+    register their counters exactly (see [Utils.mark_loop_machinery]),
+    so the gate below consults the registration instead of guessing
+    by term shape. *)
+let rebound_drivers self params t =
+  let rec walk acc t =
+    match strip_located_term t with
+    | TLet (x, e, b) ->
+        let acc =
+          match strip_located_term b with
+          | TApp (f, _) -> (
+              match strip_located_term f with
+              | TVar s when s = self && List.mem x params -> (
+                  match strip_located_term e with
+                  | TLetCont _ -> VarSet.add x acc
+                  | _ -> acc)
+              | _ -> acc)
+          | _ -> acc
+        in
+        walk (walk acc e) b
+    | TLetCont (_, _, c, a) -> walk (walk acc c) a
+    | TApp (f, args) ->
+        List.fold_left walk (walk acc f) args
+    | TContApp (_, args) -> List.fold_left walk acc args
+    | TPrimApp (_, args, _) -> List.fold_left walk acc args
+    | TIf (c, th, el) -> walk (walk (walk acc c) th) el
+    | TSelect (e, _) -> walk acc e
+    | THalt x -> walk acc x
+    | _ -> acc
+  in
+  walk VarSet.empty t
+
+(** Lane 86 r18 (N2): the loop-local iteration drivers of a fix
+    spine — the counter names whose bindings are per-execution
+    state, not a shared store. PERFORM lowerings register them
+    exactly ([Utils.mark_loop_machinery]: VARYING/TIMES register
+    their counter, UNTIL/MAP register none); spines from
+    non-PERFORM fix builders fall back to the historical
+    continuation-computed shape rule. A pushed rest may observe a
+    driver's exit value only where execution carries it (see
+    [has_uncovered_counter_read]); anywhere else the driver denotes
+    the outer or a later copy's fresh binding. *)
+let loop_counter_names fixapp =
+  match loop_self_of fixapp with
+  | Some self -> (
+      match Utils.loop_machinery_of self with
+      | Some vars -> vars
+      | None -> (
+          match kernel_params fixapp with
+          | _ :: _ as params ->
+              VarSet.elements (rebound_drivers self params fixapp)
+          | [] -> []))
+  | None -> []
+
+(** Base names bound by any loop fix spine in [term]. Scopes the
+    cover veto to rests that actually rebind the name. *)
+let loop_bound_base_names term =
+  let acc = ref VarSet.empty in
+  let rec walk t =
+    match strip_located_term t with
+    | TApp (f, args) as term -> (
+        (match loop_self_of term with
+        | Some _ ->
+            let names =
+              tlet_bound term (lambda_params term VarSet.empty)
+            in
+            VarSet.iter
+              (fun v -> acc := VarSet.add (base_var_name v) !acc)
+              names
+        | None -> ());
+        walk f;
+        List.iter walk args)
+    | TLet (_, e, b) ->
+        walk e; walk b
+    | TLetCont (_, _, c, a) ->
+        walk c; walk a
+    | TContApp (_, args) | TPrimApp (_, args, _) -> List.iter walk args
+    | TIf (c, th, el) ->
+        walk c; walk th; walk el
+    | TSelect (e, _) -> walk e
+    | THalt x -> walk x
+    | TLocated _ | TValue _ | TVar _ | TError _ -> ()
+  in
+  walk term;
+  !acc
+
+(** Lane 86 r18 (N2): true iff [term], walked in execution (preorder,
+    branch-sensitive) order, reads a counter name (base-name match)
+    before any loop binding it. Such a read precedes its copy's loop
+    — a pre-loop use in its own paragraph (c62), an earlier
+    THRU-range paragraph (c17) or middle paragraph (c26), or a later
+    copy's pre-loop read — and denotes the outer store, not the
+    loop's exit value: pushing the term into the loop's exits would
+    rebind it (main gives the outer value, and lane 69 refuses the
+    moved read). Reads following their copy's loop (m3, rt04..rt14,
+    n201-n214) are covered and the push proceeds. Shadowing binders
+    are honored: a read under an inner binder for the same name
+    denotes that binding. A loop header marks its bound names before
+    its kernel is walked, so takes performed from inside the loop
+    body count as covered (they run under the loop's bindings). *)
+let has_uncovered_counter_read counters term =
+  let is_counter v =
+    List.exists (fun c -> base_var_name c = base_var_name v) counters
+  in
+  let base_seen seen v = VarSet.mem (base_var_name v) seen in
+  let rec walk bound seen term =
+    match strip_located_term term with
+    | TValue _ | TError _ -> (false, seen)
+    | TVar v ->
+        ((not (VarSet.mem v bound)) && is_counter v
+         && not (base_seen seen v), seen)
+    | TLet (x, e, b) ->
+        let v1, seen1 = walk bound seen e in
+        if v1 then (true, seen1)
+        else walk (VarSet.add x bound) seen1 b
+    | TLetCont (k, ps, c, a) ->
+        let v1, seen1 = walk bound seen a in
+        if v1 then (true, seen1)
+        else
+          let bound' =
+            List.fold_left
+              (fun s p -> VarSet.add p s)
+              (VarSet.add k bound) ps
+          in
+          walk bound' seen1 c
+    | TApp (f, args) -> (
+        match strip_located_term f with
+        | TValue (VBuiltin "lambda") -> (
+            match args with
+            | TVar p :: [ body ] ->
+                walk (VarSet.add p bound) seen body
+            | _ ->
+                let rec fold_args s = function
+                  | [] -> (false, s)
+                  | a :: rest -> (
+                      match walk bound s a with
+                      | true, s' -> (true, s')
+                      | false, s' -> fold_args s' rest)
+                in
+                fold_args seen args)
+        | TValue (VBuiltin "fix") -> (
+            match args with
+            | [ selflam ] -> (
+                match loop_self_of term with
+                | Some _ ->
+                    let seen' =
+                      VarSet.union seen
+                        (tlet_bound term
+                           (lambda_params term VarSet.empty))
+                    in
+                    let bound' =
+                      VarSet.union bound
+                        (tlet_bound term
+                           (lambda_params term VarSet.empty))
+                    in
+                    walk bound' seen' selflam
+                | None ->
+                    walk bound seen selflam)
+            | _ -> (false, seen))
+        | _ ->
+            let v1, seen1 = walk bound seen f in
+            if v1 then (true, seen1)
+            else
+              let rec fold_args s = function
+                | [] -> (false, s)
+                | a :: rest -> (
+                    match walk bound s a with
+                    | true, s' -> (true, s')
+                    | false, s' -> fold_args s' rest)
+              in
+              fold_args seen1 args)
+    | TContApp (_, args) | TPrimApp (_, args, _) ->
+        let rec fold_args s = function
+          | [] -> (false, s)
+          | a :: rest -> (
+              match walk bound s a with
+              | true, s' -> (true, s')
+              | false, s' -> fold_args s' rest)
+        in
+        fold_args seen args
+    | TIf (c, th, el) ->
+        let v1, seen1 = walk bound seen c in
+        if v1 then (true, seen1)
+        else
+          let v2, seen2 = walk bound seen1 th in
+          let v3, seen3 = walk bound seen1 el in
+          (v2 || v3, VarSet.inter seen2 seen3)
+    | TSelect (e, _) -> walk bound seen e
+    | THalt x -> walk bound seen x
+    | TLocated _ -> (false, seen)
+  in
+  fst (walk VarSet.empty VarSet.empty term)
+
 (** Dataflow gate for entering a loop's fix spine: push [after] into
     the loop's exits only when it can observe the loop's accumulator
     state — an unresolved paragraph call, a free variable sharing
@@ -887,7 +1095,7 @@ let rec cont_stats_line term =
   | THalt t -> cont_stats_line t
   | TValue _ | TVar _ | TError _ -> 0
 
-let loop_push_needed fixapp after =
+let loop_push_needed ?veto_scope fixapp after =
   contains_marker after
   ||
   (* B2 (lane 41 r7): a halt (GOBACK/ACCEPT) in a loop application's
@@ -918,13 +1126,33 @@ let loop_push_needed fixapp after =
      [self], accumulators, counter and [TLet]-spine bindings all
      justify the push. *)
   let free = free_vars VarSet.empty after in
-  let res =
+  let shared =
     VarSet.exists
       (fun v ->
         VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
       free
   in
-  res
+  (* Lane 86 r18 (N2) cover veto: a rest reading a loop-local
+     counter before its copy's loop denotes the outer store, not
+     the exit value (c17/c26/c62 gave the outer 0 on main; the push
+     rebinds the read and lane 69 refuses it). Reads following
+     their copy's loop are covered. [veto_scope] is the subterm the
+     cover is checked on: the combined rest at the prefix site
+     (whose same-copy head is always safe) is checked on its caller
+     part only; everywhere else the pushed term itself. *)
+  shared
+  &&
+  let scope = match veto_scope with Some t -> t | None -> after in
+  let counters = loop_counter_names fixapp in
+  let rebound = loop_bound_base_names scope in
+  let relevant =
+    List.filter
+      (fun c -> VarSet.mem (base_var_name c) rebound)
+      counters
+  in
+  match relevant with
+  | [] -> true
+  | _ -> not (has_uncovered_counter_read relevant scope)
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
@@ -1293,7 +1521,9 @@ and append_tracked count ?(force_gate = false) ?(push = false)
               | Some combined
                 when (not (VarSet.mem x (free_vars VarSet.empty combined)))
                      && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
-                     && (force_gate || loop_push_needed fixapp combined) -> (
+                     && (force_gate
+                        || loop_push_needed ~veto_scope:body' fixapp combined)
+                     -> (
                   let selfs' = VarSet.add self selfs in
                   match
                     append_tracked count ~force_gate ~push:true ~exit_conts

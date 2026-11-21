@@ -241,47 +241,6 @@ let ws_big_m = "       01 L PIC 9(18) VALUE 0.\n       01 M PIC 9(3) VALUE 0."
 let ws_big_k = "       01 L PIC 9(18) VALUE 0.\n       01 K PIC 9(3) VALUE 0."
 let ws_big_j = "       01 L PIC 9(18) VALUE 0.\n       01 J PIC 9(3) VALUE 0."
 
-(** Assert the COBOL value on the shared route (budget 0, O3 and O1)
-    and that the default routes refuse (lane 69's unreached-counter
-    validator at the later read): THRU-range shapes whose post-loop
-    counter read main's default route rejects while its shared route
-    threads the exit binding. *)
-let check_value_b0_and_def_refusal ~label ~source ~expected =
-  require_pluc ();
-  List.iter
-    (fun (level, budget) ->
-      let uplc = compile_isolated ~label ~source ~budget level in
-      let status, out = eval_uplc uplc spending_arg in
-      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
-      let first =
-        match String.split_on_char '\n' out with
-        | h :: _ -> String.trim h
-        | [] -> ""
-      in
-      assert_equal
-        ~msg:
-          (Printf.sprintf "%s (%s, budget %s): value" label
-             (Opt.to_string level)
-             (match budget with None -> "default" | Some n -> string_of_int n))
-        expected first)
-    [ (Opt.O3, Some 0); (Opt.O1, Some 0) ];
-  List.iter
-    (fun level ->
-      (try
-         let _uplc = compile_isolated ~label ~source ~budget:None level in
-         assert_failure
-           (Printf.sprintf "%s (%s): default route compiled (expected refusal)"
-              label (Opt.to_string level))
-       with
-       | Unix.Unix_error _ as e -> raise e
-       | Sys_error _ as e -> raise e
-       | _ -> ()))
-    [ Opt.O3; Opt.O1; Opt.O0 ]
-
-let cell_b0 name ws body expected =
-  name >:: fun _ ->
-  check_value_b0_and_def_refusal ~label:name ~source:(prog ws body) ~expected
-
 (** Assert the exact COBOL value at default O3/O1/O0 and that the
     shared route (budget 0, O3 and O1) refuses with a located error:
     the undeclared-counter take performed from inside the loop (the
@@ -851,7 +810,9 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 2222);
-         cell_b0 "r17-b1-thru-loop-then-read"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-loop-then-read"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -866,7 +827,9 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 33);
-         cell_b0 "r17-b1-thru-three-paras-loop-P-read-T"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-three-paras-loop-P-read-T"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -883,7 +846,9 @@ let suite =
            \       T.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 33);
-         cell_b0 "r17-b1-thru-loop-read-in-S-nested-T"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-loop-read-in-S-nested-T"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -900,7 +865,9 @@ let suite =
            \       T.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 33);
-         cell_b0 "r17-b1-thru-loop-move-K-to-M-read-in-S"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-loop-move-K-to-M-read-in-S"
            ws_big_m
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -916,7 +883,9 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 33);
-         cell_b0 "r17-b1-thru-loop-if-read-in-P-read-in-S"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-loop-if-read-in-P-read-in-S"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -932,7 +901,9 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 33);
-         cell_b0 "r17-b1-thru-loop-read-in-S-twice"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here; now every route gives the COBOL value. *)
+         cell "r17-b1-thru-loop-read-in-S-twice"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
@@ -982,7 +953,10 @@ let suite =
            \       S.\n\
            \           COMPUTE QQ = QQ * 10 + K.\n"
            (int 11);
-         cell_b0 "r17-m3-thru-varying-by-2"
+         (* Lane 86 r18 (N2): the default route lost the loop's exit
+            state here (main def gave the unreached-counter refusal);
+            now every route gives the COBOL value 55. *)
+         cell "r17-m3-thru-varying-by-2"
            ws_big
            "       MAIN-LOGIC.\n\
            \           COMPUTE QQ = 0.\n\
