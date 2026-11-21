@@ -677,6 +677,123 @@ let test_r11_d2_residue _ =
         (r11_mutants program accepting))
     programs
 
+(* ------------------------------------------------------------------ *)
+(* Lane l99 r12 (deeper-field D2 residue, review r11 N1+N4): the range   *)
+(* arity/kind rows, the output-element row, the signatory-element row   *)
+(* and the redeemer-arity row are named rejections at -O1 on every      *)
+(* residual route that reads them; at default the decided kind probes  *)
+(* drop and the same rows fault, with zero byte change. Each program    *)
+(* below reads one residue field through the route the review-r11 d2   *)
+(* matrix faulted on: flat deadline/paid/signer/count legs, a          *)
+(* WITH-datum nested arm (validity, paid, signer) and a CONSTR dispatch *)
+(* whose Claim arm takes one field. The accept cell keeps accepting at  *)
+(* both levels; every mutant row faults at default and hits the error   *)
+(* term at -O1.                                                         *)
+
+let head_fault = "Failure(\"headList: empty list\")"
+let r12_tail_fault = "Failure(\"tailList: empty list\")"
+let unb_element_fault = "Failure(\"unBData: expected B Data\")"
+
+let r12_dispatch1 =
+  String.concat "\n"
+    [ "CONTRACT M"; "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 (preimage AS ByteString)";
+      "TYPE VestingDatum AS RECORD"; "  beneficiary AS PaymentKeyHash";
+      "END TYPE"; "VALIDATOR V SPENDING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "WITH Ctx.SCRIPT AS SPENDING"; "  WITH DATUM AS VestingDatum";
+      "    MATCH Ctx.REDEEMER"; "      WHEN AS Claim"; "        ACCEPT";
+      "      WHEN OTHER"; "        REJECT \"no\""; "    END MATCH";
+      "  END WITH"; "END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+type r12_program =
+  [ `Deadline | `Paid | `Signer | `Count | `Nested | `Dispatch1 ]
+
+let r12_accepting (program : r12_program) =
+  match program with
+  | `Deadline -> r11_accepting `Deadline
+  | `Paid -> r11_accepting `Paid
+  | `Signer -> r11_accepting `Signer
+  | `Count -> r11_accepting `Count
+  | `Nested -> r11_accepting `Nested
+  | `Dispatch1 ->
+      Ctx.spending_data ~signatories:[] ()
+      |> set [ 1 ] @@ constr 0 [ bytes "secret" ]
+      |> set [ 2; 1; 0 ] @@ constr 0 [ bytes ben28 ]
+
+let r12_mutants (program : r12_program) accepting =
+  let range0 = ("validity range is empty", set [ 0; 7 ] (constr 0 []) accepting) in
+  let range1 =
+    ( "validity range has one field",
+      set [ 0; 7 ]
+        (constr 0 [ bound (finite deadline) true ])
+        accepting )
+  in
+  let range_lb_int =
+    ( "validity lower bound is an integer",
+      set [ 0; 7 ] (constr 0 [ int 3; bound (constr 2 []) false ]) accepting )
+  in
+  let outputs_elem =
+    ("an output is an integer", set [ 0; 2 ] (U.DataList [ int 1 ]) accepting)
+  in
+  let signatory_elem =
+    ( "a signatory is an integer",
+      set [ 0; 8 ] (U.DataList [ int 1 ]) accepting )
+  in
+  match program with
+  | `Deadline -> [ range0; range1; range_lb_int ]
+  | `Paid -> [ outputs_elem ]
+  | `Signer | `Count -> [ signatory_elem ]
+  | `Nested ->
+      [ range0; range1; range_lb_int; outputs_elem; signatory_elem ]
+  | `Dispatch1 ->
+      [ ("Claim redeemer has no fields", set [ 1 ] (constr 0 []) accepting) ]
+
+let r12_default (program : r12_program) label =
+  match program with
+  | `Deadline when label = "validity range is empty" -> head_fault
+  | `Deadline when label = "validity range has one field" -> r12_tail_fault
+  | `Deadline when label = "validity lower bound is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | `Paid | `Nested when label = "an output is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | `Signer | `Count | `Nested when label = "a signatory is an integer" ->
+      unb_element_fault
+  | `Dispatch1 -> r12_tail_fault
+  | `Nested when label = "validity range is empty" -> head_fault
+  | `Nested when label = "validity range has one field" -> r12_tail_fault
+  | `Nested when label = "validity lower bound is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | _ -> named_reject
+
+let test_r12_d2_residue _ =
+  let programs =
+    [ (`Deadline, "r12-deadline"); (`Paid, "r12-paid");
+      (`Signer, "r12-signer"); (`Count, "r12-count");
+      (`Nested, "r12-nested"); (`Dispatch1, "r12-dispatch1") ]
+  in
+  List.iter
+    (fun (program, name) ->
+      let source =
+        match program with
+        | `Dispatch1 -> r12_dispatch1
+        | `Deadline -> r11_deadline_flat
+        | `Paid -> r11_paid_flat
+        | `Signer -> r11_signer_flat
+        | `Count -> r11_count_flat
+        | `Nested -> r11_nested
+      in
+      let arts = compile_abas name source in
+      let arts_o1 = compile_abas_o1 name ~filename:(name ^ ".abas") source in
+      let accepting = r12_accepting program in
+      Ctx.accept arts (name ^ " accepts the accepting context") accepting;
+      Ctx.accept arts_o1 (name ^ " accepts at -O1 too") accepting;
+      List.iter
+        (fun (label, ctx) ->
+          assert_reject_d2 arts arts_o1 (name ^ ": " ^ label) ctx
+            ~default:(r12_default program label))
+        (r12_mutants program accepting))
+    programs
+
 let suite =
   "EQ total decode"
   >::: [ "fixture rejects each malformed class" >:: test_fixture_malformed;
@@ -689,6 +806,7 @@ let suite =
          >:: test_signer_view_not_assignable;
          "signer view still usable, no run-time limit"
          >:: test_signer_view_still_usable;
-         "r11 D2 residue rows reject by name at -O1" >:: test_r11_d2_residue ]
+         "r11 D2 residue rows reject by name at -O1" >:: test_r11_d2_residue;
+         "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue ]
 
 let () = run_test_tt_main suite
