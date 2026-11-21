@@ -30,6 +30,7 @@ Lane uncertainties for the reviewer: Three forms flagged in-banner for senior re
 
 Lane uncertainties for the reviewer: Subject/purpose: the single export is purpose-agnostic, so I took CU-085/CU-089 (no purpose clause, clauseless shell 1) over the CU-084/086 spending reading; sibling-language lanes may pick spending or a fail-closed posture — controller reconciles per unit (PAS-20; the dropped relocation/instantiation alternative and its reason are disclosed in the header). Posture: whole policy inexpressible, so per PAS-19 review sets the posture; artifact records the accepted cross-repo pascard precedent (CU-085/CU-089, no pre-W5 same-repo precedent; bare accept, documented fail-open) with the net-relation sentence. Parse gate NOT run (ask bars parsers/compilers/builds): the shell-1 body is route-register and diff-verified byte-identical to accepted CU-085's shell modulo program name — expected to parse; controller verifies (A5/A6).
 
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-228-scalus-merkle-tree agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

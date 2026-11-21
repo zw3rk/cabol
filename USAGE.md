@@ -352,9 +352,26 @@ name the route; all refusals are located `file:line:col` diagnostics):
   compiles under every flag with identical output (no ledger shape to
   read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
 - PasCard locked surface: honours (all three; `fault-guards` at default
-  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
-  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
-  Legacy is retired and fails without the flag too.
+  O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
+  surface (`uses PlutusV3;`, `plutus v3;`,
+  `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the
+  forward form. The older-route retirement is DISARMED (Fable review r9
+  BL-1, lane 88 r10): canonical v2 and menhir script-record/narrowing
+  compile again until every older-route capability has a locked twin
+  with preserved verdicts (re-arm reinstates the located 1:1
+  `[PASC-SURFACE-RETIRED]` refusal, naming the locked form with no
+  artifact, for sources that parse on a retired older route). A source
+  that is neither valid locked nor parses on an older route —
+  unlexable bytes, nongoal exclusions (`PASC-E24xx`), and any other
+  lex/parse/resolve failure — refuses with its precise located
+  lex/parse diagnostic (code, `file:line:col`) instead; the retired
+  diagnostic never masks it. The
+  legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
+  (archived samples under `examples/pascard/legacy/` are not compiled).
+  `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
+  route ...` names the retired route), so the classes cannot be turned
+  off there.
 - AdaBasic general route (locked fixture, general programs, R2):
   honours (same D2 note). `contract compile` / `compile-contract`:
   refuses a command-line `--unchecked` class with a located error
@@ -440,8 +457,10 @@ name the route; all refusals are located `file:line:col` diagnostics):
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
 whose tag and arity must match the declared record — a datum with any
-other tag or arity rejects at the B1 boundary, on every route that
-decodes a datum (the canonical and teaching routes pin tag 0).
+other tag or arity rejects at the B1 boundary. The locked surface is
+the forward decoding form (older-route retirement is DISARMED, lane 88
+r10, so canonical, menhir and teaching routes decode again until twin
+parity).
 Fields the body never
 reads are never decoded: a datum of the declared width accepts
 regardless of unread-field kinds or values (for example a
@@ -452,6 +471,84 @@ either way — so this is an accepted decoding class under the
 decoding-strictness decision, not a dropped check. Corpus units whose
 translations read a subset of a wider declared record record this in
 their `LIMITATIONS.md`.
+
+PasCard locked capabilities 1–12 (EP-PASCARD FAM-1; all through the
+pinned `pluc`): redeemer `case` dispatch (1, integer tags at 12),
+bytes equality (2), value views `ValuePaidToAtLeast` (3), mint views
+`MintsExactlyOne` + `AuthoritySpent` (4), redeemer `Sha256` (5),
+open-bound `StartsAtOrAfter` (6), integer datum reads + comparisons
+(7), `OutputDatum` continuation reads (8), `RewardCredIs` (9),
+redeemer-field reads (10), raw `Bytes` datum fields (11a),
+explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
+(`and`/`or`/`not`/`if`-`then`-`else`): a false leg runs the other
+branch, while malformed shapes, overflow and duplicate mint/authority
+entries stay located rejects. Key slots (`SignedBy` signer,
+`ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take a
+`PaymentKeyHash('<56 hex digits>')` const, a declared key constant, a
+`PaymentKeyHash` parameter, or a typed bytes read (datum field,
+redeemer field, the whole redeemer); a quoted string is refused with
+located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
+Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
+value level (fail-closed), never a forgery vector. A program that uses
+a purpose-gated leg without a purpose cast is a located compile
+error (`PASC-EP-E008`): any purpose cast satisfies the requirement. The
+ADDENDUM 6(3) legs (`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`,
+and any other purpose-bound leg; user decision 2026-11-17) need their own
+specific purpose, while the ADDENDUM 8(1) value legs (`MintsAssetAtLeast`,
+`MintsAssetExactly`, `SpendsAssetAtLeast`, `OutputPaysAssetAtLeast` and
+every other `OutputPays*` leg, `AssetPaidToAtLeast`, `EndsBefore`,
+`EndsAtOrBefore`) and, by the r13 audit, `SignedBy`, `StartsAtOrAfter` and
+`StartsAfter` (user decisions 2026-11-18 and 2026-11-21) accept any cast.
+The `E008` text names the `Spending` cast as the usual fix (`'<leg>' needs
+a purpose cast: cast the context first (as PlutusV3.SpendingScript)`); the
+runtime leg-false-under-wrong-purpose path is removed.
+Minting-cast value programs are new documented capability (user decision
+2026-11-21, ADDENDUM 9): a value leg under a non-`Spending` cast has no
+older-route counterpart (the older route refuses value legs under any
+non-`Spending` purpose) and is sound — the cast rejects every foreign
+purpose, so a minting policy can demand a payment or a deadline. The
+program below compiles at default and `-O1`:
+
+```
+program MintPolicyGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsAssetAtLeast(ctx.TxInfo, sym, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc", 4));
+  accept
+end.
+```
+
+`pluc --costs-stdout` on the `--unchecked=ledger-context` default artifact
+accepts under a `Minting` `ScriptInfo` (`(con unit ())`, cpu 7323009 / mem
+28873) and rejects the same transaction under a `Spending` `ScriptInfo`
+(`Encountered error term`); the `-O1` artifact pairs the same way (accept
+cpu 11893680 / mem 48603, reject `Encountered error term`) — the cast pins
+the purpose. The plain-route artifacts pair the same verdicts (default
+accept cpu 7445987 / mem 31510).
+`ValuePaidToAtLeast`, `Sha256` and `Sha256Of` stay purpose-free: their
+walks keep the S-02 `Spending` guard and reject foreign purposes
+exactly like the older route. The policy-id slot is a key slot: a declared
+`PaymentKeyHash('<56 hex>')` constant or a `PaymentKeyHash` parameter;
+anything else at the operand is refused (a quoted string with the located
+`PASC-P5-E005`). The token-name slot keeps the asset-bytes rule; Ada is
+read through the lovelace legs, which take no symbol slot.
+`RewardCredIs` compares credential payload bytes only (the
+`PubKey`/`Script` variant is ignored). A locked program without a
+cast is R2 (no purpose check; only `ValuePaidToAtLeast`, `Sha256`,
+`Sha256Of` and comparisons keep it, each with its own S-02 `Spending`
+guard); every other leg needs its purpose cast. The flat older-route
+form defaults to spending. In-file type names share one namespace across records,
+variants, subranges and arrays: a second declaration of the same
+name is a located `PASC-EP-E013` refusal (BL-1 item 4 twin of the
+older route's `PASC-E2502`).
   and fails identically with and without the flag.
 - AdaBasic `Ctx` value views: the supported view positions (ordering
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as

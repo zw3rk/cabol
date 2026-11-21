@@ -69,16 +69,34 @@
    corresponding datum encodings the accept sets are identical.
    Malformed datum shapes reject on both sides (source: the record
    decode; artifact: the typed Datum binding).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-233-julc-java-examples
+    (pinned pluc, default and -O1).
 *)
-
 program JulcJavaExamples;
-params Context
-purpose spending
-type VestingDatum record
-  beneficiary: PaymentKeyHash;
-  deadline: Integer;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: VestingDatum;
+
 begin
-  require Context.Tx.SignedBy(Datum.beneficiary);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as VestingDatum;
+
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
   accept
 end.

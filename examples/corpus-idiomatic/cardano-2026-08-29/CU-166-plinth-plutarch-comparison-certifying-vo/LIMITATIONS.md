@@ -27,6 +27,7 @@ Lane uncertainties for the reviewer: 1) REDEEMER OF SCRIPT-CONTEXT as the VALIDA
 - parse gate not run (ask forbids parsers/builds/compilers) - controller verifies; route-register forms expected to parse per the style guide's parse-gate note
 
 Lane uncertainties for the reviewer: Shell: PAS-17(1) clauseless per same-repo same-wave CU-162 (certifying purpose clause is gap 13); a reviewer could prefer shell 2, but a purpose spending clause would misstate the source (PAS-03 never-swap). Posture rung (b) follows the CU-143 W5 governance convention via CU-162; CU-164's render-expressible-legs pattern is unavailable (no leg spellable). Net relation (strictly stronger, empty acceptance) matches the unit's adabasic sibling. Plinth twin (sha256 aa4f39ee8e070ad857a40148bb35b882835b38fc41cbd2c9838cfaa4f6c89b25) and driver test/Certifying/Test/Certifying.hs (:156 apply order, positive/negative cases) were read for corroboration only - outside the row-pinned hash. Parse gate NOT run (ask forbids parsers/builds); controller verifies. Reviewer token left queued.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface. Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2d.json CU-166-plinth-plutarch-comparison-certifying-vo agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

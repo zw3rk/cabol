@@ -127,20 +127,28 @@ Family CU-160 WSC programmable-token proof of concept (input-output-hk
     compensating strengthening exists on this surface; against the module as
     a whole the artifact additionally renders none of the TransferAct /
     SeizeAct mini-ledger invariants (rewarding purpose, PAS-15(13)), which
-    no spending program on this surface can reach. *)
-
-
+    no spending program on this surface can reach.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program WscProgrammableTokenProofOfConcept;
-params Context
-purpose spending
-type BaseSpendRedeemer = (SpendViaGlobal, SpendViaSeize);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  SpendViaGlobal: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
   end;
-  SpendViaSeize: begin
-    accept
-  end
-  end
 end.

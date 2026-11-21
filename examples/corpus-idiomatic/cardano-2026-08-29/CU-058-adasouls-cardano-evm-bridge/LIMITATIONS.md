@@ -26,6 +26,7 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 - Parse gate not run (forbidden by the ask: no parsers/compilers); conformance claimed from style-guide PAS-01/03/04/07/08/14/17 form-by-form against accepted precedents CU-019/CU-021/CU-112, verified by the controller.
 
 Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknown') — under the W7 makeup rules this row's license is a user-ruling value, not a corpus-verified license; promotion disclosed here per the caveat. Parse gate NOT run: the ask forbids running parsers/compilers; the controller verifies — the artifact targets route-register shell 2, the parse-clean register per the style guide's parse-gate note. The 'weaker net relation' judgment assumes the standard Cardano model that the redeemer is fully spender-supplied; if an off-chain driver pinned the redeemer out of band, the dropped equality leg would be a real constraint. reviewer: queued — senior review pending; I never self-accept. A sibling cabol-language lane's .cabol artifact shares the unit directory; I touched only my .pascard.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner) + SignedBy(nobody zero-key const). Verdict battery pairs-2.json CU-058-adasouls-cardano-evm-bridge agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 
 ## adabasic
 

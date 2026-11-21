@@ -104,32 +104,48 @@
    unit conversion). Datum fields keep the source names and order;
    nonce is declared but never dereferenced here (its only source uses
    sit in the dropped branch, the CU-008 player2 precedent).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
-
 program OpshinExampleMicropayments;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type PaymentChannel record
-  balance_alice: Integer;
-  pubkeyhash_alice: PaymentKeyHash;
-  balance_bob: Integer;
-  pubkeyhash_bob: PaymentKeyHash;
-  nonce: Integer;
-end;
-type ChannelAction = (Micropayments, TearDown);
-begin
-  case Context.Redeemer of
-  Micropayments: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PaymentChannel = record
+    balance_alice: Integer;
+    pubkeyhash_alice: PaymentKeyHash;
+    balance_bob: Integer;
+    pubkeyhash_bob: PaymentKeyHash;
+    nonce: Integer;
   end;
-  TearDown: begin
-    require Context.Tx.SignedBy(Datum.pubkeyhash_alice);
-    require Context.Tx.SignedBy(Datum.pubkeyhash_bob);
-    require Context.Tx.ValuePaidToAtLeast(Datum.pubkeyhash_alice, Datum.balance_alice);
-    require Context.Tx.ValuePaidToAtLeast(Datum.pubkeyhash_bob, Datum.balance_bob);
-    accept
-  end
-  end
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PaymentChannel;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PaymentChannel;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.pubkeyhash_alice));
+      require(SignedBy(ctx.TxInfo, D.pubkeyhash_bob));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_alice, D.balance_alice));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_bob, D.balance_bob));
+      accept;
+  end;
 end.

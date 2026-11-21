@@ -27,6 +27,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - No signer, validity-interval, value, output or mint constraint added - the source has none active; the bare accept is the whole body.
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0) per the W7 user-ruling promotion caveat; I corroborated the pinned snapshot's plutus-cardano-samples.cabal 'License: Apache-2.0' field but the snapshot contains no LICENSE text file to read, and I did not audit upstream licensing beyond that. Program name PlutusCardanoSamplesMathBounty is my derivation (PAS-14 unit slug + subject, CU-081 pattern); the work order pinned none. Shell 2 with the explicit purpose clause follows the CU-159 structural twin; a reviewer could prefer CU-141's shell 1 (purpose in header only) - policy content identical. The parse gate was NOT run by this lane (ask forbids parsers/builds; controller verifies); per the style guide this shell-2 route-register form is expected to parse, but that is unverified here.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-133-plutus-cardano-samples agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

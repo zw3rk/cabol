@@ -333,9 +333,22 @@ let check_guard_operands (body : (P.v2_predicate * S.span) list) :
 (** [k payload_bytes] — the Rewarding ScriptInfo's credential payload: the
     ScriptInfo must be Constr 2 with the credential at field 0, and the
     credential must be the PubKey (Constr 0) or Script (Constr 1) variant;
-    its payload bytes are the reward credential. Wrong shapes reject. *)
-let reward_cred_payload b ~context_var ~reject (k : string -> C.term) : C.term
+    its payload bytes are the reward credential. Wrong shapes reject.
+    [fail_variant], when [Some t], runs [t] on the well-formed-but-wrong
+    variant instead (leg-false routing for connectives). *)
+let reward_cred_payload b ~context_var ~reject ?fail_variant
+    (k : string -> C.term) : C.term
     =
+  (* Lane 88 (B1): [fail_variant], when [Some t], runs [t] where the
+     credential variant is outside {PubKey, Script} — the leg cannot
+     hold, so it honors [or]/[not]/[if] like the signer leg. The
+     ScriptContext envelope check keeps [reject]; so does the
+     Rewarding tag check (ADDENDUM 6(3): the checked program carries
+     the Rewarding cast, whose gate dominates the leg, so a
+     non-Rewarding ScriptInfo is unreachable and rejects). *)
+  let variant_mismatch =
+    match fail_variant with None -> reject | Some t -> t
+  in
   Vp.expect_constr b ~scrut:context_var
     ~tag:0 (* ScriptContext = Constr 0 [TxInfo; Redeemer; ScriptInfo] *)
     ~reject (fun c_fields ->
@@ -374,7 +387,8 @@ let reward_cred_payload b ~context_var ~reject (k : string -> C.term) : C.term
                           ( Vp.v b tag1,
                             payload_branch (),
                             Vp.lc b tag0_k [ tag0 ]
-                              (C.TIf (Vp.v b tag0, payload_branch (), reject))
+                              (C.TIf
+                                 (Vp.v b tag0, payload_branch (), variant_mismatch))
                               eq0 ))
                        eq1))))))
 
@@ -466,9 +480,11 @@ let credential_key_match b ~key_d ~cred_tag ~cred_val ~reject ~matched
 (** Presence walk over TxInfo.wdrl (field 6, a flat [Map Credential
     Lovelace]): accept iff some entry's whole credential matches ([cred_tag]
     is the rewarded variant's bound variable, [cred_val] the operand bytes);
-    a duplicate matching entry rejects (the value-lane duplicate law). *)
-let withdraws_from_core b ~context_var ~cred_tag ~cred_val ~reject ~success :
-    C.term =
+    a duplicate matching entry rejects (the value-lane duplicate law).
+    A walk that exhausts the map with no match runs [leg_false] (the B1
+    verdict site); malformed shapes stay located rejects. *)
+let withdraws_from_core b ~context_var ~cred_tag ~cred_val ~reject ~leg_false
+    ~success : C.term =
   Vp.txinfo_fields b ~context_var ~reject (fun ti_fields ->
     Vp.proj_field b ~fields:ti_fields ~index:P3.TxInfo.wdrl (fun wdrl_d ->
       let umap_k = Vp.fresh b "wum" in
@@ -503,7 +519,7 @@ let withdraws_from_core b ~context_var ~cred_tag ~cred_val ~reject ~success :
         in
         Vp.lc b null_k [ is_nil ]
           (C.TIf (Vp.v b is_nil,
-             C.TIf (Vp.v b found, success, reject),
+             C.TIf (Vp.v b found, success, leg_false),
              head_case))
           (C.TPrimApp (C.PNullList, [ Vp.v b xs ], null_k))
       in
@@ -519,9 +535,11 @@ let withdraws_from_core b ~context_var ~cred_tag ~cred_val ~reject ~success :
 (** Quantity walk over TxInfo.wdrl: the matched entry's lovelace must be at
     least [bound]. A duplicate matching entry rejects; a missing entry is
     quantity 0, so the at-least check fails for any non-negative bound
-    (the check pass has already refused negative literals). *)
+    (the check pass has already refused negative literals). A missing
+    entry or a below-bound quantity runs [leg_false] (the B1 verdict
+    site); malformed shapes stay located rejects. *)
 let withdraws_at_least_core b ~context_var ~cred_tag ~cred_val
-    ~(bound : Vp.int_term) ~reject ~success : C.term =
+    ~(bound : Vp.int_term) ~reject ~leg_false ~success : C.term =
   Vp.txinfo_fields b ~context_var ~reject (fun ti_fields ->
     Vp.proj_field b ~fields:ti_fields ~index:P3.TxInfo.wdrl (fun wdrl_d ->
       let umap_k = Vp.fresh b "wum" in
@@ -566,8 +584,8 @@ let withdraws_at_least_core b ~context_var ~cred_tag ~cred_val
           (C.TIf (Vp.v b is_nil,
              C.TIf (Vp.v b found,
                Vp.at_least b ~bound ~have:acc (fun ok ->
-                 C.TIf (Vp.v b ok, success, reject)),
-               reject),
+                 C.TIf (Vp.v b ok, success, leg_false)),
+               leg_false),
              head_case))
           (C.TPrimApp (C.PNullList, [ Vp.v b xs ], null_k))
       in
@@ -697,7 +715,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
               in
               located
                 (withdraws_from_core b ~context_var ~cred_tag ~cred_val
-                   ~reject ~success)))
+                   ~reject ~leg_false:reject ~success)))
   | P.V2_withdraws_at_least { cred; minimum; _ } -> (
       let reject =
         Vp.reject_t b
@@ -731,7 +749,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
                                own = operands.own }
                    minimum (fun bound_term ->
                      withdraws_at_least_core b ~context_var ~cred_tag ~cred_val
-                       ~bound:bound_term ~reject ~success))))
+                       ~bound:bound_term ~reject ~leg_false:reject ~success))))
   | other ->
       Error
         (Vp.located_diagnostic ~code:placement_code ~span

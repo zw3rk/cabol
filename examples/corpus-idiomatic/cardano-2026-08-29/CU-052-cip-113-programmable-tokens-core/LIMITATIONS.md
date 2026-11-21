@@ -33,6 +33,7 @@ Lane uncertainties for the reviewer: Constructor tags for MintingRegistryProof w
 - Parse gate not run (lane law forbids running parsers; controller verifies) — reported as not run, not passed.
 
 Lane uncertainties for the reviewer: Parse gate not run — the ask forbids running parsers/compilers; the shell-2+type-declaration+case composition rests on attested precedents (FC04 clause order, CU-048 declaration slot, FC05/CU-005 dispatch punctuation), not a parse. The redeemer wire order is taken from lib/types.ak:115-118 in the same pinned snapshot because the pinned source-path file shows only match-arm order; if the corpus registry intended match-arm order as ABI, the two positions swap — declaration order is the Aiken wire fact and PAS-18's rule, so I encoded it. Sibling-language artifacts (.abas/.clog/.karda) appeared in the unit directory from parallel lanes; I did not read or reconcile them — per-unit consistency is controller-owned (PAS-20). Review is queued; I never self-accept.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-3.json CU-052 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 

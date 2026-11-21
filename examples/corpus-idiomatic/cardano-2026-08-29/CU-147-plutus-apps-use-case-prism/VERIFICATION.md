@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCasePrism | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-147: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
 
 ## adabasic
 

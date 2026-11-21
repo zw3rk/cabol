@@ -90,26 +90,39 @@
    and none is added. The typing import and the opshin.prelude /
    opshin.std.builtins imports are library plumbing, not policy, and
    are not translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
-
 program OpshinExampleNftMarketplaceValidator;
-params Context
-purpose spending
-type NftMarketplaceDatum record
-  price: Integer;
-  address: PaymentKeyHash;
-  cancel_key: PaymentKeyHash;
-end;
-type NftMarketplaceAction = (Buy, Cancel);
-begin
-  case Context.Redeemer of
-  Buy: begin
-    require Context.Tx.ValuePaidToAtLeast(Datum.address, Datum.price);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  NftMarketplaceDatum = record
+    price: Integer;
+    address: PaymentKeyHash;
+    cancel_key: PaymentKeyHash;
   end;
-  Cancel: begin
-    require Context.Tx.SignedBy(Datum.cancel_key);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: NftMarketplaceDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as NftMarketplaceDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.address, D.price));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.cancel_key));
+      accept;
+  end;
 end.

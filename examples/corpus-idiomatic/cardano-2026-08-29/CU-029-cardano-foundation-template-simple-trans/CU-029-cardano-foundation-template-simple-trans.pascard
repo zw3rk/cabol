@@ -34,15 +34,34 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: pilot-cu-029-pascard
-    reviewer: queued *)
-
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-029-cardano-foundation-template-simple-trans
+    (pinned pluc, default and -O1).
+*)
 program CardanoFoundationTemplateSimpleTransfer;
-params Context
-purpose spending
-type SimpleTransferDatum record
-  receiver: PaymentKeyHash;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SimpleTransferDatum = record
+    receiver: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: SimpleTransferDatum;
+
 begin
-  require Context.Tx.SignedBy(Datum.receiver);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as SimpleTransferDatum;
+
+  require(SignedBy(ctx.TxInfo, D.receiver));
   accept
 end.

@@ -20,6 +20,8 @@
 - mechanical state: parsed-clean
 - diagnostic: name: PlinthPlutarchComparisonVotingHotCo | params: [Context] | body: [require; accept]
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header); purpose continuation joined (pascard plain-indent variant)
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2d.json CU-167-plinth-plutarch-comparison-voting-hot-co: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2d-20261113.txt).
 
 ## adabasic
 

@@ -37,15 +37,34 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-30
     lane: w7-cu-0236-pascard
-    reviewer: queued (a senior review is pending; you never self-accept) *)
-
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-236-pyscc-prototype-example
+    (pinned pluc, default and -O1).
+*)
 program PysccPrototypeExample;
-plutus v3
-purpose spending
-type CancelDatum record pubkeyhash:PubKeyHash
-params Context: ScriptContext of CancelDatum
-redeemer _
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CancelDatum = record
+    pubkeyhash: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: CancelDatum;
+
 begin
-  require Context.Tx.SignedBy(Context.Datum.pubkeyhash);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as CancelDatum;
+
+  require(SignedBy(ctx.TxInfo, D.pubkeyhash));
   accept
 end.

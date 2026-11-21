@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: The parser could not be run (ask forbids it
 - Parse gate not run by this lane (ask bars parsers/compilers); controller verifies.
 
 Lane uncertainties for the reviewer: No parser/build run (barred by the ask; controller verifies) - the artifact is shell 2 (route register), expected to parse per the style-guide parse-gate note, but that is unverified by this lane. base-commit 2c2700dcc4b9... taken from the eight same-wave Marlowe pascard cells (grep-verified identical); git not run per the ask. Datum-shape divergence from sibling CU-169 (deadline fields dropped) is forced by the variant's source having no deadline literals - relative fences resolve against the driver's wall clock (marlowe-cli Types.hs:672-679, read in-session) - and is disclosed in the header; controller reconciles per unit. Lane id wave-cu-0183-pascard follows the wave-dominant convention (six of eight siblings; CU-169/175 use w6-cu-NNN). Reviewer left 'queued' per PAS-21(1).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(lender), SignedBy(borrower); 2-arm constr dispatch. Verdict battery pairs-4.json CU-183 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 
 ## adabasic
 

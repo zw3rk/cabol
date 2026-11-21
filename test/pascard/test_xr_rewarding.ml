@@ -77,17 +77,130 @@ let parse_ok ~msg src =
 
 module Pascard = Cabol_pascard.Pascard
 
-(** The public CLI-equivalent entry (era-carrying shells route to the
-    legacy surface through Product_compile). *)
-let public_parse_ok ~msg src =
+(* FAM-1 retirement disarmed (lane 88 r10): an older-route shell admits
+   at the public route. *)
+let assert_public_admits ~msg src =
   let out = Pascard.compile_source src in
-  assert_bool
-    (Printf.sprintf "%s: expected public-route compile success; got [%s]" msg
-       (String.concat "; "
-          (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics)))
-    (Option.is_some out.Cabol_backend.Compile.artifacts)
+  let has_artifact = Option.is_some out.Cabol_backend.Compile.artifacts in
+  assert_bool (msg ^ ": admitted source produces an artifact") has_artifact;
+  let no_error =
+    not (Diag.has_error out.Cabol_backend.Compile.diagnostics)
+  in
+  assert_bool (msg ^ ": admitted source reports no error") no_error
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
+
+(* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
+   batteries. TxInfo tag/arity/kind mutants off the battery accept
+   context; ScriptInfo purpose/arity/kind mutants off its Rewarding
+   ScriptInfo. *)
+let xr_verdict ~what ev =
+  if Eval.is_unit_success ev then `Accept
+  else if Eval.is_failure ev then `Reject
+  else
+    assert_failure
+      (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+
+let xr_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+  let show = function `Accept -> "accept" | `Reject -> "reject" in
+  assert_equal ~msg:("older/" ^ what) ~printer:show old
+    (xr_verdict ~what:("older/" ^ what) (eval o_arts ctx));
+  assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
+    (xr_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
+  assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
+    (xr_verdict ~what:("twin-on/" ^ what) (eval n_arts ctx))
+
+let xr_txinfo_fields = function
+  | U.Constr (_, U.Constr (_, fields) :: _) -> fields
+  | _ -> assert_failure "xr: TxInfo not Constr"
+
+let xr_with_txinfo tx = function
+  | U.Constr (sc_tag, _ :: sc_rest) -> U.Constr (sc_tag, tx :: sc_rest)
+  | _ -> assert_failure "xr: ScriptContext not Constr"
+
+let xr_si_fields = function
+  | U.Constr (_, [ _; _; U.Constr (_, fields) ]) -> fields
+  | _ -> assert_failure "xr: ScriptInfo not Constr"
+
+let xr_with_si si = function
+  | U.Constr (sc_tag, [ tx; rd; _ ]) -> U.Constr (sc_tag, [ tx; rd; si ])
+  | _ -> assert_failure "xr: ScriptContext not Constr"
+
+let xr_drop_last fields =
+  match List.rev fields with _ :: rest -> List.rev rest | [] -> []
+
+(* Envelope rows for the Rewarding-cast withdrawals twins (twin 10):
+   the withdrawals walks check the TxInfo tag themselves and accept
+   arity variance exactly like the older rewarding route; wrong-purpose
+   ScriptInfo rejects on every artifact (the Rewarding cast; the tag
+   gate stays under ledger-context off); an extra ScriptInfo field
+   accepts ledger-off (arity legs are ledger-envelope checks) while a
+   missing field rejects even there (the Rewarding credential payload
+   read faults); a non-Constr ScriptInfo faults every artifact. Each
+   row: (name, older, twin-off, twin-on, context). *)
+let xr_cast_envelope_rows accept_ctx =
+  let tfields = xr_txinfo_fields accept_ctx in
+  let sfields = xr_si_fields accept_ctx in
+  let tx tag fs =
+    xr_with_txinfo (U.Constr (Z.of_int tag, fs)) accept_ctx
+  in
+  let si tag fs = xr_with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
+  let policy28 = U.B (Bytes.make 28 'p') in
+  let party28 = U.B (Bytes.make 28 'q') in
+  [
+    ("txinfo-tag1", `Reject, `Reject, `Reject, tx 1 tfields);
+    ( "txinfo-arity15",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (xr_drop_last tfields) );
+    ( "txinfo-arity17",
+      `Accept,
+      `Accept,
+      `Accept,
+      tx 0 (tfields @ [ U.I Z.zero ]) );
+    ( "txinfo-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      xr_with_txinfo (U.I (Z.of_int 7)) accept_ctx );
+    ("si-minting", `Reject, `Reject, `Reject, si 0 [ policy28 ]);
+    ("si-spending", `Reject, `Reject, `Reject, si 1 [ party28 ]);
+    ( "si-certifying",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 3
+        [
+          U.I Z.zero;
+          U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]);
+        ] );
+    ( "si-voting",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 4 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-proposing",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 5 [ U.Constr (Z.one, [ policy28; U.Constr (Z.zero, []) ]) ] );
+    ( "si-arity-plus1",
+      `Reject,
+      `Accept,
+      `Reject,
+      si 2 (sfields @ [ U.I Z.zero ]) );
+    ( "si-arity-minus1",
+      `Reject,
+      `Reject,
+      `Reject,
+      si 2 (xr_drop_last sfields) );
+    ( "si-int",
+      `Reject,
+      `Reject,
+      `Reject,
+      xr_with_si (U.I (Z.of_int 7)) accept_ctx );
+  ]
 
 (* ------------------------------------------------------------------ *)
 (* Concrete V3 ScriptContext fixtures (the test_gen7 surgery, plus the *)
@@ -858,8 +971,9 @@ end.
     (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
   assert_failure_outcome ~msg:"empty accept still rejects Spending"
     (eval arts (spending_ctx ()));
-  (* The route register shell-4 (era+purpose, minimal) still parses and
-     compiles — the pre-lane surface is byte-stable through the new scan. *)
+  (* FAM-1 retirement (lane 88 r9): the route register shell-4
+     (era+purpose, minimal) admits at the public route — located 1:1
+     [PASC-SURFACE-RETIRED] naming the menhir surface, no artifact. *)
   let shell4 =
     {|program ShellFour;
 plutus v3
@@ -870,7 +984,7 @@ begin
 end.
 |}
   in
-  public_parse_ok ~msg:"shell-4 still parses" shell4;
+  assert_public_admits ~msg:"shell-4 admits" shell4;
   (* A legacy value-predicate program still takes the V-P route: compiles
      and evaluates exactly as before the lane. *)
   let value_pred =
@@ -889,6 +1003,332 @@ end.
   let arts = compile_ok ~msg:"value predicates still compile" value_pred in
   assert_failure_outcome ~msg:"value probe still rejects on the rewarding fixture (purpose gate)"
     (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()))
+
+(* ------------------------------------------------------------------ *)
+(* 10t. Twin 10 (lane 88 r10): locked WithdrawsFrom/WithdrawsAtLeast   *)
+(* forward spellings (presence + quantity walks over TxInfo.wdrl)      *)
+(* ------------------------------------------------------------------ *)
+
+module Twin10_CPt = Cabol_common.Check_policy
+module Twin10_Env = Cabol_pascard.Flagship_envelope
+
+let twin10_old_at_least_const =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.WithdrawsAtLeast(target, 1000);
+  accept
+end.
+|}
+    target_hex
+
+let twin10_new_from =
+  Printf.sprintf
+    {|program WdrlTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  cred: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsFrom(ctx.TxInfo, cred));
+  accept
+end.|}
+    target_hex
+
+let twin10_new_at_least =
+  Printf.sprintf
+    {|program WdrlMinTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  cred: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsAtLeast(ctx.TxInfo, cred, 1000));
+  accept
+end.|}
+    target_hex
+
+let twin10_off_policy () =
+  match Twin10_CPt.add_unchecked Twin10_CPt.empty_cli "ledger-context" with
+  | Error message -> assert_failure message
+  | Ok cli -> Twin10_CPt.merge ~cli ~source:[]
+
+let twin10_compile_old ~opt src =
+  match opt with
+  | None -> CV2.compile_source ~filename src
+  | Some level -> CV2.compile_source_with ~requested_optimization:level ~filename src
+
+let twin10_compile_new ~opt ~ledger src =
+  let check_policy = if ledger then Twin10_CPt.all_on else twin10_off_policy () in
+  match opt with
+  | None -> Pascard.compile_source ~check_policy src
+  | Some level ->
+      Pascard.compile_source_with ~requested_optimization:level ~check_policy
+        src
+
+let twin10_arts ~label ~opt ~ledger compile src =
+  let outcome = compile ~opt ~ledger src in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      let diags =
+        String.concat "; "
+          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+      in
+      assert_failure (Printf.sprintf "%s: compile failed: [%s]" label diags)
+
+let rec twin10_render_data = function
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "Constr %s [%s]" (Z.to_string tag)
+        (String.concat ", " (List.map twin10_render_data fields))
+  | U.I n -> Printf.sprintf "I %s" (Z.to_string n)
+  | U.B bytes ->
+      let buf = Buffer.create 8 in
+      Bytes.iter
+        (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+        bytes;
+      "B #" ^ Buffer.contents buf
+  | U.DataList ds ->
+      Printf.sprintf "List [%s]" (String.concat ", " (List.map twin10_render_data ds))
+  | U.Map pairs ->
+      Printf.sprintf "Map [%s]"
+        (String.concat ", "
+           (List.map
+              (fun (k, v) ->
+                Printf.sprintf "(%s, %s)" (twin10_render_data k)
+                  (twin10_render_data v))
+              pairs))
+
+let test_withdraws_twin _ =
+  let run_pair ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
+    let old_arts =
+      twin10_arts ~label:"old" ~opt ~ledger:true
+        (fun ~opt ~ledger:_ src -> twin10_compile_old ~opt src)
+        old_src
+    in
+    let off_arts =
+      twin10_arts ~label:"off" ~opt ~ledger:false twin10_compile_new new_src
+    in
+    let on_arts =
+      twin10_arts ~label:"on" ~opt ~ledger:true twin10_compile_new new_src
+    in
+    let check ~what wants ctx =
+      let want_ev = eval old_arts ctx in
+      let off_ev = eval off_arts ctx in
+      let on_ev = eval on_arts ctx in
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      assert_equal ~msg:("older/" ^ what)
+        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
+        wants (verdict want_ev);
+      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    in
+    List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
+    (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept
+       context. *)
+    List.iter
+      (fun (name, old, off, on, ctx) ->
+        xr_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (xr_cast_envelope_rows accept_ctx);
+    let cost_of ~what arts =
+      match
+        Twin10_Env.cost_with_data
+          ~data:(Printf.sprintf "(con data (%s))" (twin10_render_data accept_ctx))
+          arts.Arts.uplc_text
+      with
+      | Twin10_Env.Measured_cost { cpu; memory } -> (cpu, memory)
+      | Twin10_Env.Uncosted reason ->
+          assert_failure (what ^ ": uncosted: " ^ reason)
+    in
+    let old_cost = cost_of ~what:"old" old_arts in
+    let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
+    Printf.printf "twin10-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
+      (String.length old_arts.Arts.uplc_text)
+      (String.length off_arts.Arts.uplc_text)
+      (String.length on_arts.Arts.uplc_text);
+    let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
+    Printf.printf "twin10-twin cost %s accept: old=%s off=%s on=%s\n%!" label
+      (show old_cost) (show off_cost) (show on_cost);
+    assert_bool
+      (Printf.sprintf "twin10 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
+         (fst old_cost))
+      (fst off_cost <= fst old_cost);
+    assert_bool
+      (Printf.sprintf "twin10 %s: twin mem %d <= old mem %d" label
+         (snd off_cost) (snd old_cost))
+      (snd off_cost <= snd old_cost)
+  in
+  (* Presence rows mirror the older const form: the whole-credential
+     match is variant-sensitive, duplicates and malformed keys reject. *)
+  run_pair ~label:"from-default" ~opt:None ~old_src:withdraws_from_const
+    ~new_src:twin10_new_from
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "present-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "absent-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 1000 ]
+            () );
+        ("empty-reject", `Reject, rewarding_ctx ~cred:(pubkey_cred target_bytes) ());
+        ( "script-variant-accept",
+          `Accept,
+          rewarding_ctx ~cred:(script_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+            () );
+        ( "other-variant-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+            () );
+        ( "duplicate-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:
+              [
+                wdrl_entry (pubkey_cred target_bytes) 1000;
+                wdrl_entry (pubkey_cred target_bytes) 2000;
+              ]
+            () );
+      ];
+  (* Quantity rows mirror the older minimum form: exact and above
+     accept, below and missing reject (missing is quantity 0). *)
+  run_pair ~label:"at-least-default" ~opt:None ~old_src:twin10_old_at_least_const
+    ~new_src:twin10_new_at_least
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "exact-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "above-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 2000 ]
+            () );
+        ( "below-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
+            () );
+        ( "missing-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 5000 ]
+            () );
+        ( "other-variant-fails-bound",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (script_cred target_bytes) 5000 ]
+            () );
+      ];
+  (* -O1 verdict agreement + caps on both legs. *)
+  run_pair ~label:"from-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:withdraws_from_const ~new_src:twin10_new_from
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "present-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "absent-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 1000 ]
+            () );
+      ];
+  run_pair ~label:"at-least-O1"
+    ~opt:(Some Cabol_common.Optimization_level.O1)
+    ~old_src:twin10_old_at_least_const ~new_src:twin10_new_at_least
+    ~accept_ctx:
+      (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+         ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+      ())
+    ~rows:
+      [
+        ( "exact-accept",
+          `Accept,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+            () );
+        ( "below-reject",
+          `Reject,
+          rewarding_ctx ~cred:(pubkey_cred target_bytes)
+            ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
+            () );
+      ]
+
+(* FAM-2 strictness (not a verdict flip) + rewarding-route operand law:
+   the older route admits a quoted 56-hex credential while the locked
+   twin refuses quoted strings in key slots (PASC-P5-E005), and the
+   older route refuses datum credentials at check time, which the twin
+   mirrors with PASC-EP-E008 (no datum on the rewarding route). *)
+let test_withdraws_twin_operand_law _ =
+  let quoted_src =
+    {|program WdrlQuoted;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsFrom(ctx.TxInfo, "11111111111111111111111111111111111111111111111111111111"));
+  accept
+end.|}
+  in
+  let outcome = Pascard.compile_source quoted_src in
+  assert_equal ~msg:"quoted stake credential: no artifacts" None
+    outcome.Cabol_backend.Compile.artifacts;
+  let codes =
+    List.map
+      (fun (d : Diag.t) -> d.Diag.code)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool "quoted stake credential refuses PASC-P5-E005"
+    (List.mem "PASC-P5-E005" codes)
 
 (* ------------------------------------------------------------------ *)
 (* Suite                                                               *)
@@ -911,6 +1351,9 @@ let suite =
          >:: test_withdraws_from_reward_cred;
          "WithdrawsAtLeast lovelace bound"
          >:: test_withdraws_at_least;
+         "twin 10 WithdrawsFrom/AtLeast locked twin" >:: test_withdraws_twin;
+         "twin 10 operand law (quoted E005)"
+         >:: test_withdraws_twin_operand_law;
          "composite guard program"
          >:: test_composite;
          "withdrawals-only composite on a script reward"

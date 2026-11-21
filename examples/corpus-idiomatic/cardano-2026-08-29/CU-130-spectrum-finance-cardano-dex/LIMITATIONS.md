@@ -35,6 +35,7 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 - Parse gate (dune exec pascard -- parse) NOT run - ask forbids parsers/builds for this lane; artifact mirrors CU-110's accepted PAS-17 shell-2 clause order and is expected to be route-clean, controller verifies.
 
 Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is a two-field Constr record (action:int, selfIx:int); the artifact binds bare constructors to Constr 0..4 by action order, so a source-ABI record does not decode into the declared enum - recorded ABI deviation whose fail direction is set by senior review (CU-110's precedent wording). The source's action decode defaults every integer outside 0..3 to ChangeStakingPool (pmatch' :77-89); the artifact rejects those values, so it is stricter on that sub-domain while weaker overall - a reviewer could weigh that differently. Constant values (maxLqCap, burnLqInitial, feeDen, '746e') were read from PConstants.hs/PApi.hs in the same pinned checkout and appear only in the header narrative. Parse gate not run (ask forbids parsers/builds; controller verifies).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-130 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

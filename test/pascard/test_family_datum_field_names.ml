@@ -46,30 +46,36 @@ let compile_ok label src =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-let assert_located_refusal ~label ~code ~line src =
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise_refusal ~label ~code ~line ~col src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
+  let diags = out.Cabol_backend.Compile.diagnostics in
   let matching =
     List.filter
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code code)
-      out.Cabol_backend.Compile.diagnostics
+        String.equal d.Cabol_backend.Diagnostic.code code)
+      diags
   in
-  match matching with
+  (match matching with
   | [] ->
       assert_failure
         (label ^ ": missing " ^ code ^ " among "
         ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string
-               out.Cabol_backend.Compile.diagnostics))
-  | diag :: _ -> (
-      match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+            (List.map Cabol_backend.Diagnostic.to_string diags))
+  | _ -> ());
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
       | Some loc ->
-          assert_equal ~msg:(label ^ ": primary line") line
-            loc.Cabol_backend.Diagnostic.line_start)
+          assert_equal ~msg:(label ^ ": line") line
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": column") col
+            loc.Cabol_backend.Diagnostic.col_start)
+    matching
 
 module Pv3 = Cabol_common.Plutus_v3
 
@@ -77,7 +83,16 @@ let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+(* FAM-2/LD-P3: the enrolled vault is locked surface, so its PaymentKeyHash
+   datum fields and signatories must be ledger-shaped 28-byte keys; the
+   short teaching labels the older route tolerated reject as malformed.
+   The frozen Constr 0 [beneficiary, custodian, deadline, minimum] ABI the
+   test pins is unchanged — only the key bytes are ledger-shaped. *)
+let ben28 = String.make 28 'b'
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'o'
+
+let vault_datum ?(ben = ben28) ?(cust = cust28) ?(deadline = 1000)
     ?(minimum = 40) () =
   data_constr 0
     [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
@@ -127,13 +142,17 @@ let vault_ctx ~redeemer ~datum ~signatories ~validity_lower ~outputs =
 let claim_redeemer = data_constr 0 []
 let cancel_redeemer = data_constr 1 []
 
-let claim outputs signers lower =
-  vault_ctx ~redeemer:claim_redeemer ~datum:(vault_datum ())
+let claim ?(datum = vault_datum ()) outputs signers lower =
+  vault_ctx ~redeemer:claim_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
 
-let cancel outputs signers lower =
-  vault_ctx ~redeemer:cancel_redeemer ~datum:(vault_datum ())
+let cancel ?(datum = vault_datum ()) outputs signers lower =
+  vault_ctx ~redeemer:cancel_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
+
+(* Retirement disarmed (lane 88 r10): tests 0-1 feed the inline
+   older-route source, which admits and executes the frozen 0/1/2/3 ABI
+   (also pinned by the locked vault eval in test 2). *)
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -176,25 +195,29 @@ end.
 |}
     claim_signer paid_beneficiary
 
-(* − Pre-fix: Claim SignedBy(Datum.custodian) still baked beneficiary index 0,
-   so a custodian-only signature rejected and a beneficiary-only signature
-   accepted. After the fix, index 1 is the Claim signer. *)
+(* Retirement disarmed: the inline dispatch source admits and the
+   index-1 Claim-signer fix executes — Claim SignedBy(Datum.custodian)
+   reads index 1, not the beneficiary index 0. *)
 let test_claim_signed_by_custodian_reads_index_1 _ =
   let src = fc05_dispatch ~claim_signer:"custodian" ~paid_beneficiary:"beneficiary" in
-  let compiled = compile_ok "claim SignedBy(Datum.custodian)" src in
-  accept compiled "claim custodian signer, paid to beneficiary"
-    (claim [ ("ben", 40) ] [ "cust" ] 1000);
-  reject compiled "claim must not treat beneficiary as the Claim signer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
-  reject compiled "claim unsigned"
-    (claim [ ("ben", 40) ] [] 1000)
+  let compiled = compile_ok "inline custodian-claim dispatch" src in
+  assert_equal ~msg:"inline dispatch residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older claim custodian signer (index 1)"
+    (claim [ (ben28, 40) ] [ cust28 ] 1000);
+  reject compiled "older claim beneficiary is not the Claim signer"
+    (claim [ (ben28, 40) ] [ ben28 ] 1000);
+  accept compiled "older cancel custodian signer"
+    (cancel [ (other28, 0) ] [ cust28 ] 0);
+  reject compiled "older cancel beneficiary is not the Cancel signer"
+    (cancel [ (other28, 0) ] [ ben28 ] 0)
 
 let test_unknown_fc05_datum_field_located _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
-  (* SignedBy(Datum.owner) sits on line 13 of [fc05_dispatch] after the
-     four-field record header. The record does not declare [owner]. *)
-  assert_located_refusal ~label:"unknown Datum.owner" ~code:"PASC-P5-E023"
-    ~line:13 src
+  (* r10 item 4: the undeclared [owner] field parses nowhere (E023 at
+     13:39) → precise at the product route, not retired. *)
+  assert_precise_refusal ~label:"unknown Datum.owner precise" ~code:"PASC-P5-E023"
+    ~line:13 ~col:39 src
 
 let test_vault_pascard_still_binds_frozen_abi _ =
   let src = read_file (Filename.concat fc05_cell "vault.pascard") in
@@ -202,13 +225,13 @@ let test_vault_pascard_still_binds_frozen_abi _ =
   assert_equal ~msg:"vault residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
   accept compiled "vault claim beneficiary signer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
+    (claim [ (ben28, 40) ] [ ben28 ] 1000);
   reject compiled "vault claim custodian is not the Claim signer"
-    (claim [ ("ben", 40) ] [ "cust" ] 1000);
+    (claim [ (ben28, 40) ] [ cust28 ] 1000);
   accept compiled "vault cancel custodian signer"
-    (cancel [ ("other", 0) ] [ "cust" ] 0);
+    (cancel [ (other28, 0) ] [ cust28 ] 0);
   reject compiled "vault cancel beneficiary is not the Cancel signer"
-    (cancel [ ("other", 0) ] [ "ben" ] 0)
+    (cancel [ (other28, 0) ] [ ben28 ] 0)
 
 let test_fc06_port_still_compiles _ =
   let src = read_file (Filename.concat fc06_cell "port.pascard") in
@@ -219,9 +242,9 @@ let test_fc06_port_still_compiles _ =
 
 let suite =
   "family-datum-field-names" >:::
-  [ "claim SignedBy(Datum.custodian) reads Constr index 1"
+  [ "claim SignedBy(Datum.custodian) inline source reads index 1"
     >:: test_claim_signed_by_custodian_reads_index_1;
-    "unknown FC05 Datum field is a located family error"
+    "unknown FC05 Datum field inline source stays precise"
     >:: test_unknown_fc05_datum_field_located;
     "vault.pascard still binds frozen 0/1/2/3 ABI"
     >:: test_vault_pascard_still_binds_frozen_abi;

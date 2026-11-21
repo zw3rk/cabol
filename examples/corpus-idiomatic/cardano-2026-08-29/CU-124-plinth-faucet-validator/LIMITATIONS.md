@@ -38,6 +38,7 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 - Parse gate not run (work order forbids parser execution); controller verifies. Expected route: script-argument surface via the plutus v3 token (product_compile.ml has_plutus, :503-541).
 
 Lane uncertainties for the reviewer: Parser conclusions come from reading src/pascard, not execution (the work order forbids running parsers; the controller's parse gate decides). Reading parser.mly:2199 and :897-907, shell 4's bare `params Context` is a Bare_param and never enters the record surface whose PASC-E2306 (:1106-1125) demands a Context read, so the bare-accept body should parse; shell 3 was rejected because its typed `params ... of Record` form requires a Context read no faithful leg can supply. CU-207's header claims a kept-but-unread withdrawalAmount field while its body carries no record; I followed the body-honest form and recorded the datum ABI as not carried at all. The CU-124 CABOL sibling expresses more legs on a richer surface; the unit policy story (spending, no signer invented, Constr-0 redeemer) is consistent; cross-language acceptance differences are the controller's per-unit reconciliation (PAS-20).
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-124-plinth-faucet-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

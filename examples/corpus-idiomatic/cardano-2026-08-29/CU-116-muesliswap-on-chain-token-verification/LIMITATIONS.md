@@ -31,6 +31,7 @@ Lane uncertainties for the reviewer: The double CURRENT-POLICY-ID in one USING l
 - Parse gate not run (controller verifies); route-register artifact expected to parse per style-guide parse-gate note.
 
 Lane uncertainties for the reviewer: Parse gate NOT run — lane law reserves parser/builds for the controller; route-register shell 2 is expected to parse per the style-guide parse-gate note, but this is unverified here. `Token`'s exact opshin-0.14.1 shape not directly verifiable: MuesliSwap pins opshin 0.14.1 (poetry.lock:712-713) while the corpus vendors only a later opshin snapshot (8708177; prelude.py:17-24 shows Token = policy_id+token_name struct); also grounded in the repo README datum sketch (README:38-44). Whether the route's single-field datum binding accepts source-valid three-field Registration datums is unverified — if intolerant, some source-valid spends would also reject, so the net relation is weaker on policy content with that datum-shape corner untested. License: pyproject.toml:6 declares MIT for the package while the ask/corpus row pins `unknown`; used the ask's pinned value.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.signer) + SignedBy(nobody zero-key const). Verdict battery pairs-2.json CU-116-muesliswap-on-chain-token-verification agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 
 ## adabasic
 

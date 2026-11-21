@@ -48,13 +48,28 @@
    arm; the Aiken else(_) { fail } branch (token-transfer.ak:77-79) is
    the purpose pinning of this artifact; the four Aiken test blocks are
    test scaffolding, not on-chain policy, and are not translated.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-035-cardano-foundation-template-token-transf
+    (pinned pluc, default and -O1).
 *)
-
 program CardanoFoundationTemplateTokenTransfer;
-params Context
-purpose spending
-const receiver: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  receiver: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(receiver);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, receiver));
   accept
 end.

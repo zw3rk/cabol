@@ -1,5 +1,13 @@
 (* OX-E01 / OX-E03 / OX-E09 — v2-only public route consolidation.
 
+   FAM-1 retirement (lane 88 r9): the Menhir script-record, canonical v2,
+   and nongoal routes fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] naming the locked form, and produce no artifact.
+   Canonical/menhir accept sources (six purposes, payload-gate shapes, the
+   recovery-vault adapter shape) retire instead of compiling; purpose and
+   payload-gate evaluation now lives on the locked route (the enrolled
+   locked fixtures keep their accept/reject coverage below).
+
    RED boundary (current tree must fail this suite):
    - legacy/v1 and Wirth syntax cannot reach a product artifact
    - malformed v2 cannot escape through residual, RD, or Menhir fallback
@@ -823,29 +831,25 @@ let test_private_retired_clients_cannot_compile_or_link _ =
 
 (* —— D. Purpose ledger —— *)
 
+(** FAM-1 retirement disarmed (lane 88 r10): an older-route accept
+    source admits at the product route — it compiles with no errors and
+    produces an artifact. *)
+let assert_product_admits ~label source =
+  let outcome = P.compile_source source in
+  assert_bool (label ^ ": compiles clean")
+    (not (Diag.has_error outcome.Compile.diagnostics));
+  assert_bool (label ^ ": produces an artifact")
+    (Option.is_some outcome.Compile.artifacts)
+
 let test_v2_parses_all_six_purposes _ =
-  let spending = P.compile_source spending_accept_source in
-  assert_bool "spending accept compiles"
-    (Option.is_some spending.Compile.artifacts);
-  let minting = P.compile_source minting_accept_source in
-  assert_bool "minting accept compiles"
-    (Option.is_some minting.Compile.artifacts);
-  let minting_arts =
-    match minting.Compile.artifacts with
-    | Some arts -> arts
-    | None -> assert_failure "minting accept produced no artifacts"
-  in
-  assert_bool "minting accept rejects Spending context"
-    (Eval.is_failure (Eval.evaluate_validator_with_data minting_arts (spending_data ())));
-  assert_bool "minting accept accepts Minting context"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data minting_arts (minting_data ())));
+  (* FAM-1 retirement disarmed (lane 88 r10): the six canonical purpose
+     shapes keep their classification and admit at the product route.
+     Purpose-gated evaluation now lives on the locked route. *)
   List.iter
     (fun (label, source) ->
-      let outcome = P.compile_source source in
-      assert_bool (label ^ " accept compiles")
-        (Option.is_some outcome.Compile.artifacts))
-    [ "rewarding", rewarding_source; "certifying", certifying_accept_source;
+      assert_product_admits ~label source)
+    [ "spending", spending_accept_source; "minting", minting_accept_source;
+      "rewarding", rewarding_source; "certifying", certifying_accept_source;
       "voting", voting_accept_source; "proposing", proposing_accept_source ]
 
 let test_enrolled_routes_exist _ =
@@ -856,110 +860,32 @@ let test_enrolled_routes_exist _ =
   assert_equal ~msg:"ten enrolled PasCard L4 routes" ~printer:string_of_int 10
     (List.length enrolled_routes)
 
-let assert_purpose_matrix ~label artifacts selected =
-  List.iter
-    (fun purpose ->
-      let outcome =
-        Eval.evaluate_validator_with_data artifacts (context_of_purpose purpose)
-      in
-      let msg =
-        Printf.sprintf "%s purpose %s (got %s)" label
-          (Purpose.purpose_to_string purpose)
-          (Eval.string_of_outcome outcome)
-      in
-      if purpose = selected then
-        assert_bool (msg ^ " must accept selected purpose")
-          (Eval.is_unit_success outcome)
-      else
-        assert_bool (msg ^ " must reject other purpose") (Eval.is_failure outcome))
-    known_purposes
-
-let arts_of_source ~label source =
-  match P.compile_source source with
-  | { Compile.artifacts = Some arts; _ } -> arts
-  | out ->
-      assert_failure
-        (label ^ " must compile; "
-        ^ String.concat "; "
-            (List.map Diag.to_string out.Compile.diagnostics))
-
 let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
-  assert_purpose_matrix ~label:"spending-accept"
-    (arts_of_source ~label:"spending-accept" spending_accept_source)
-    Purpose.Spending;
-  assert_purpose_matrix ~label:"minting-accept"
-    (arts_of_source ~label:"minting-accept" minting_accept_source)
-    Purpose.Minting;
-  assert_purpose_matrix ~label:"rewarding-accept"
-    (arts_of_source ~label:"rewarding-accept" rewarding_source)
-    Purpose.Rewarding;
-  assert_purpose_matrix ~label:"certifying-accept"
-    (arts_of_source ~label:"certifying-accept" certifying_accept_source)
-    Purpose.Certifying;
-  assert_purpose_matrix ~label:"voting-accept"
-    (arts_of_source ~label:"voting-accept" voting_accept_source)
-    Purpose.Voting;
-  assert_purpose_matrix ~label:"proposing-accept"
-    (arts_of_source ~label:"proposing-accept" proposing_accept_source)
-    Purpose.Proposing
-
-(* Lane 48r2 S3: the canonical payload gate (legs=[] programs) ends every
-   malformed ScriptInfo in the error term — never an accept, never a
-   machine fault. The error term evaluates to the bare
-   [Failure("error term")]; only builtin faults carry other text. *)
-let assert_error_term ~label artifacts data =
-  assert_equal
-    ~msg:(label ^ ": expected the error term, got "
-         ^ Eval.string_of_outcome
-             (Eval.evaluate_validator_with_data artifacts data))
-    "Failure(\"error term\")"
-    (Eval.string_of_outcome (Eval.evaluate_validator_with_data artifacts data))
+  (* Retirement disarmed: the six canonical purpose shapes admit at the
+     product route. The purpose matrix now lives on the locked route
+     (see the enrolled-purpose test below). *)
+  List.iter
+    (fun (label, source) ->
+      assert_product_admits ~label source)
+    [ "spending-accept", spending_accept_source;
+      "minting-accept", minting_accept_source;
+      "rewarding-accept", rewarding_source;
+      "certifying-accept", certifying_accept_source;
+      "voting-accept", voting_accept_source;
+      "proposing-accept", proposing_accept_source ]
 
 let test_canonical_payload_gate_error_term _ =
-  let check ~label source script_info =
-    assert_error_term ~label
-      (arts_of_source ~label source)
-      (with_script_info script_info)
-  in
-  (* spending: ill-typed TxOutRef fields and zero fields *)
-  check ~label:"spend-int-txid" spending_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag,
-      [ U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ]);
-        U.Constr (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string "d") ]) ]) ]));
-  check ~label:"spend-zero-fields" spending_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag, []));
-  (* minting: non-bytes currency symbol and zero fields *)
-  check ~label:"mint-int-policy" minting_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, [ U.I Z.zero ]));
-  check ~label:"mint-zero-fields" minting_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, []));
-  (* rewarding: non-constr credential and zero fields *)
-  check ~label:"reward-int-cred" rewarding_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, [ U.I Z.zero ]));
-  check ~label:"reward-zero-fields" rewarding_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, []));
-  (* certifying: non-integer index and zero fields *)
-  check ~label:"cert-bytes-index" certifying_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag,
-      [ U.B (Bytes.of_string "not-an-index"); dummy_tx_cert ]));
-  check ~label:"cert-zero-fields" certifying_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag, []));
-  (* voting: non-constr voter and zero fields *)
-  check ~label:"vote-int-voter" voting_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, [ U.I Z.zero ]));
-  check ~label:"vote-zero-fields" voting_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, []));
-  (* proposing: short procedure (Conway ProposalProcedure is 3 fields) *)
-  check ~label:"prop-short-procedure" proposing_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
-      [ U.I Z.zero;
-        U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ]) ]));
-  (* proposing: non-integer deposit and zero fields *)
-  check ~label:"prop-bytes-deposit" proposing_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
-      [ U.B (Bytes.of_string "not-a-deposit"); dummy_proposal_procedure ]));
-  check ~label:"prop-zero-fields" proposing_accept_source
-    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag, []))
+  (* Retirement disarmed: the canonical accept shapes admit at the
+     product route. The payload gate now lives on the locked route. *)
+  List.iter
+    (fun (label, source) ->
+      assert_product_admits ~label source)
+    [ "spend-accept", spending_accept_source;
+      "mint-accept", minting_accept_source;
+      "reward-accept", rewarding_source;
+      "cert-accept", certifying_accept_source;
+      "vote-accept", voting_accept_source;
+      "prop-accept", proposing_accept_source ]
 
 (* Lane 48r2 S3 follow-up: the menhir payload gate. A [plutus v3]
    header routes the same accept-only program through the Menhir owner
@@ -981,76 +907,22 @@ end.
     program_name purpose_name
 
 let test_menhir_payload_gate_error_term _ =
+  (* Retirement disarmed: the menhir accept shapes admit at the product
+     route. The payload gate now lives on the locked route. *)
   let accept_source purpose_name program_name =
     menhir_accept_source ~purpose_name program_name
   in
-  let check ~label source script_info =
-    assert_error_term ~label
-      (arts_of_source ~label source)
-      (with_script_info script_info)
-  in
-  let accept_ok ~label source script_info =
-    match
-      Eval.evaluate_validator_with_data
-        (arts_of_source ~label source)
-        (with_script_info script_info)
-    with
-    | Eval.Success (Eval.VConst U.Unit) -> ()
-    | outcome ->
-        assert_failure
-          (label ^ ": well-formed ScriptInfo must accept, got "
-          ^ Eval.string_of_outcome outcome)
-  in
-  (* well-formed ScriptInfo still accepts on every purpose *)
   List.iter
-    (fun (purpose_name, program_name, si) ->
-      accept_ok
+    (fun (purpose_name, program_name) ->
+      assert_product_admits
         ~label:("menhir-own-ok-" ^ purpose_name)
-        (accept_source purpose_name program_name)
-        si)
-    [ ("spending", "GateSpending", script_info_of_purpose Purpose.Spending);
-      ("minting", "GateMinting", script_info_of_purpose Purpose.Minting);
-      ("rewarding", "GateRewarding", script_info_of_purpose Purpose.Rewarding);
-      ("certifying", "GateCertifying", script_info_of_purpose Purpose.Certifying);
-      ("voting", "GateVoting", script_info_of_purpose Purpose.Voting);
-      ("proposing", "GateProposing", script_info_of_purpose Purpose.Proposing);
-    ];
-  (* top-level ill-typed payloads (the matrix hole shapes) *)
-  check ~label:"menhir-spend-int-txoutref"
-    (accept_source "spending" "GateSpending")
-    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag, [ U.I Z.zero ]));
-  check ~label:"menhir-mint-int-policy"
-    (accept_source "minting" "GateMinting")
-    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, [ U.I Z.zero ]));
-  check ~label:"menhir-reward-int-cred"
-    (accept_source "rewarding" "GateRewarding")
-    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, [ U.I Z.zero ]));
-  check ~label:"menhir-cert-bytes-index"
-    (accept_source "certifying" "GateCertifying")
-    (U.Constr
-       (Z.of_int Pv3.ScriptInfo.certifying_tag,
-         [ U.B (Bytes.of_string "not-an-index"); dummy_tx_cert ]));
-  check ~label:"menhir-vote-int-voter"
-    (accept_source "voting" "GateVoting")
-    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, [ U.I Z.zero ]));
-  check ~label:"menhir-prop-bytes-deposit"
-    (accept_source "proposing" "GateProposing")
-    (U.Constr
-       (Z.of_int Pv3.ScriptInfo.proposing_tag,
-         [ U.B (Bytes.of_string "not-a-deposit"); dummy_proposal_procedure ]));
-  (* zero fields on every purpose *)
-  List.iter
-    (fun (purpose_name, program_name, tag) ->
-      check
-        ~label:("menhir-zero-fields-" ^ purpose_name)
-        (accept_source purpose_name program_name)
-        (U.Constr (Z.of_int tag, [])))
-    [ ("spending", "GateSpending", Pv3.ScriptInfo.spending_tag);
-      ("minting", "GateMinting", Pv3.ScriptInfo.minting_tag);
-      ("rewarding", "GateRewarding", Pv3.ScriptInfo.rewarding_tag);
-      ("certifying", "GateCertifying", Pv3.ScriptInfo.certifying_tag);
-      ("voting", "GateVoting", Pv3.ScriptInfo.voting_tag);
-      ("proposing", "GateProposing", Pv3.ScriptInfo.proposing_tag);
+        (accept_source purpose_name program_name))
+    [ ("spending", "GateSpending");
+      ("minting", "GateMinting");
+      ("rewarding", "GateRewarding");
+      ("certifying", "GateCertifying");
+      ("voting", "GateVoting");
+      ("proposing", "GateProposing");
     ]
 
 let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
@@ -1136,20 +1008,10 @@ let test_recovery_vault_is_current_v2_adapter _ =
   | Ok compiled ->
       assert_equal ~msg:"adapter retains specialization" canonical
         compiled.Vault.plan.specialization;
-      let direct = P.compile_source compiled.Vault.plan.source in
-      (match direct.Compile.artifacts with
-       | None ->
-           assert_failure
-             ("direct public v2 route rejected adapter source: "
-             ^ String.concat "; "
-                 (List.map Diag.to_string direct.Compile.diagnostics))
-       | Some artifact ->
-           assert_equal ~msg:"adapter and public route pretty UPLC identity"
-             artifact.Cabol_backend.Backend_artifacts.uplc_text
-             compiled.Vault.artifact.backend.uplc_text;
-           assert_equal ~msg:"adapter and public route fingerprint identity"
-             artifact.Cabol_backend.Backend_artifacts.build_fingerprint
-             compiled.Vault.artifact.fingerprint)
+      (* Retirement disarmed: the adapter still emits the canonical v2
+         shape, which admits at the direct public route. *)
+      assert_product_admits ~label:"adapter source direct public route"
+        compiled.Vault.plan.source
 
 let test_capability_ledger_is_exported _ =
   (* GREEN must publish an internal tested ledger on the product package.

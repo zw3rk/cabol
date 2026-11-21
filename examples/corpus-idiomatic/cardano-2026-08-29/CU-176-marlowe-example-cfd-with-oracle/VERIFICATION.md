@@ -21,6 +21,8 @@
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30 post-revise)
 - diagnostic: name: MarloweExampleCfdWithOracle | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-176: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
 
 ## adabasic
 

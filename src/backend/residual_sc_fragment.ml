@@ -2227,9 +2227,20 @@ let minting_policy_is ~scope ~context_var ~policy ~site ~reject ~success =
     When it is supplied, exceeding that author-declared bound rejects rather
     than truncating. There is no teaching ceiling. This is the mint half of a
     one-shot policy: it does not yet require the authority TxOutRef to be
-    consumed. *)
+    consumed.
+
+    Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the mint tail walks off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. The ScriptInfo policy
+    projection is per-leg and unchanged. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_policies
-    ~d2_checks ~site ~reject ~success =
+    ?ti_fields_var ~d2_checks ~site ~reject ?fail_term ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-MINT-BOUND" ~label:"minting bound"
@@ -2313,6 +2324,24 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
   let* qeq_k = n "quantity_equals_k" 0 in
   let* qty_ok = n "quantity_ok" 0 in
   let reject_term = Cps_builder.error sp reject in
+  (* Lane 88 (B1): the leg-false branch. Verdict sites (wrong quantity,
+     wrong token count, policy absent) run [fail_term] when given, so the
+     leg honors [or]/[not]/[if]; the duplicate-policy entry stays a located
+     reject (a second entry for our policy is a malformed Value, rejected
+     rather than merged — the backend walk law). The bound overflow and
+     builtin faults are unchanged. [None] keeps every site bit-identical. *)
+  let* fail_k =
+    match fail_term with
+    | None -> Ok None
+    | Some _ ->
+        let* k = fresh b ~role:"leg_fail_k" ~index:0 site in
+        Ok (Some k)
+  in
+  let fail_branch =
+    match (fail_term, fail_k) with
+    | Some _, Some k -> Cps_builder.cont_app sp k []
+    | _ -> reject_term
+  in
   (* Recurse with [next_found] bound to whether our policy has been seen. *)
   let remaining_name =
     match counter with None -> None | Some r -> Some r.remaining
@@ -2330,7 +2359,7 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
            (Cps_builder.letcont sp qeq_k [ qty_ok ]
               (Cps_builder.if_ sp (v sp qty_ok)
                  (C.TLet (next_found, Cps_builder.bool sp true, advance))
-                 reject_term)
+                 fail_branch)
               (Cps_builder.prim sp C.PEq [ v sp qty; i sp 1 ] qeq_k))
            (Cps_builder.prim sp C.PUnIData [ v sp qty_data ] qi_k))
         (Cps_builder.prim sp C.PSndPair [ v sp tok_pair ] q_k)
@@ -2339,7 +2368,7 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
       Cps_builder.letcont sp tok_k [ tok_pair ]
         (Cps_builder.letcont sp tt_k [ tok_tail ]
            (Cps_builder.letcont sp one_k [ is_one ]
-              (Cps_builder.if_ sp (v sp is_one) quantity_is_one reject_term)
+              (Cps_builder.if_ sp (v sp is_one) quantity_is_one fail_branch)
               (Cps_builder.prim sp C.PNullList [ v sp tok_tail ] one_k))
            (Cps_builder.prim sp C.PTailList [ v sp tm_list ] tt_k))
         (Cps_builder.prim sp C.PHeadList [ v sp tm_list ] tok_k)
@@ -2368,7 +2397,7 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
   in
   let walk =
     list_walk_null ~sp ~xs ~null_k ~is_nil
-      ~on_null:(Cps_builder.if_ sp (v sp found) success.body reject_term)
+      ~on_null:(Cps_builder.if_ sp (v sp found) success.body fail_branch)
       ~on_element:classify_entry ~reject_term counter
   in
   let walk_fix =
@@ -2395,6 +2424,9 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
       claim_mint_steps (index - 1)
   in
   let* () = claim_mint_steps P.TxInfo.mint in
+  let mint_ti_fields =
+    match ti_fields_var with Some v -> v | None -> ti_fields
+  in
   let project_mint =
     let rec tails current index body =
       if index = 0 then body
@@ -2405,7 +2437,7 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
           (Cps_builder.prim sp C.PTailList [ v sp current ] k)
     in
     let last = Printf.sprintf "%s_m%d" mint_data 1 in
-    tails ti_fields P.TxInfo.mint
+    tails mint_ti_fields P.TxInfo.mint
       (Cps_builder.letcont sp mint_k [ mint_data ] run_walk
          (Cps_builder.prim sp C.PHeadList [ v sp last ] mint_k))
   in
@@ -2428,6 +2460,12 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
          txinfo_unwrap_checked)
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
   in
+  let after_policy =
+    (* Shared envelope: the mint tail already walks off the upstream
+       fields list, so the per-leg TxInfo decode is dropped; otherwise
+       decode as before. *)
+    match ti_fields_var with Some _ -> project_mint | None -> txinfo_fields_body
+  in
   (* ScriptInfo field 2 carries our own CurrencySymbol. *)
   let project_policy =
     Cps_builder.letcont sp st1_k [ st1 ]
@@ -2437,7 +2475,7 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
                (Cps_builder.letcont sp si_snd_k [ si_fields ]
                   (Cps_builder.letcont sp pol_k [ pol_data ]
                      (Cps_builder.letcont sp polb_k [ policy_bytes ]
-                        txinfo_fields_body
+                        after_policy
                         (Cps_builder.prim sp C.PUnBData
                            [ v sp pol_data ] polb_k))
                      (Cps_builder.prim sp C.PHeadList [ v sp si_fields ] pol_k))
@@ -2463,6 +2501,14 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
          (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
       context_unwrap_checked
   in
+  (* Lane 88 (B1): bind the leg-false continuation once around the whole
+     walk, so every verdict site jumps to one shared node instead of
+     duplicating the other branch at each site. *)
+  let body =
+    match (fail_term, fail_k) with
+    | Some t, Some k -> Cps_builder.letcont sp k [] t body
+    | _ -> body
+  in
   Ok
     (finish b body
        ~spending_guard:
@@ -2471,9 +2517,9 @@ let[@warning "-16"] minting_exactly_one_token_d2 ~scope ~context_var ?max_polici
            map_generated_names = false })
 
 let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
-    ~site ~reject ~success =
+    ?ti_fields_var ~site ~reject ?fail_term ~success =
   minting_exactly_one_token_d2 ~scope ~context_var ?max_policies
-    ~d2_checks:false ~site ~reject ~success
+    ?ti_fields_var ~d2_checks:false ~site ~reject ?fail_term ~success
 
 (** W10-D003 / FC04 authority leg: accept iff the frozen authority reference is
     among [TxInfo.inputs] exactly once.
@@ -2491,9 +2537,20 @@ let[@warning "-16"] minting_exactly_one_token ~scope ~context_var ?max_policies
     TxOut]] with [TxOutRef = Constr 0 [TxId ByteString, Integer]] (S1 ABI
     migration; was the DEF-011 teaching [Constr 0 [B; I; TxOut]] flat
     form).  A non-Constr TxInInfo/TxOutRef fails the [PUnConstrData]
-    builtin and the validator fails closed. *)
+    builtin and the validator fails closed.
+
+    Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the inputs tail walks off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~d2_checks ~site ~reject ~success =
+    ~index ?max_inputs ?ti_fields_var ~d2_checks ~site ~reject ?fail_term
+    ~success =
   let* () = validate_message "reject" reject in
   let* bound =
     validate_optional_max ~code:"A4G-E-AUTHORITY-BOUND"
@@ -2566,6 +2623,13 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
   let* next_found = n "next_found" 0 in
   let* loop = n "loop" 0 in
   let reject_term = Cps_builder.error sp reject in
+  (* Lane 88 (B1): only the walk-end verdict (the reference is absent)
+     runs [fail_term] when given; the exactly-once duplicate stays a
+     located reject, and the bound overflow and builtin faults are
+     unchanged. [None] keeps every site bit-identical. *)
+  let fail_branch =
+    match fail_term with None -> reject_term | Some t -> t
+  in
   let remaining_name =
     match counter with None -> None | Some r -> Some r.remaining
   in
@@ -2627,7 +2691,7 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
   in
   let walk =
     list_walk_null ~sp ~xs ~null_k ~is_nil
-      ~on_null:(Cps_builder.if_ sp (v sp found) success.body reject_term)
+      ~on_null:(Cps_builder.if_ sp (v sp found) success.body fail_branch)
       ~on_element:classify_entry ~reject_term counter
   in
   let walk_fix =
@@ -2641,6 +2705,10 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
            start_list_walk ~sp ~loop ~xs_term:(v sp in_list)
              [ Cps_builder.bool sp false ] bound ))
       (Cps_builder.prim sp C.PUnListData [ v sp in_data ] list_k)
+  in
+  let inputs_tail fields_var =
+    Cps_builder.letcont sp in_k [ in_data ] run_walk
+      (Cps_builder.prim sp C.PHeadList [ v sp fields_var ] in_k)
   in
   (* D2: kind-probe TxInfo before its unwrap; the head above is
      safe on a Constr context (the probe below runs first). *)
@@ -2656,9 +2724,7 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
   let project_inputs =
     Cps_builder.letcont sp ti_k [ ti ]
       (Cps_builder.letcont sp ti_uc_k [ ti_pair ]
-         (Cps_builder.letcont sp ti_snd_k [ ti_fields ]
-            (Cps_builder.letcont sp in_k [ in_data ] run_walk
-               (Cps_builder.prim sp C.PHeadList [ v sp ti_fields ] in_k))
+         (Cps_builder.letcont sp ti_snd_k [ ti_fields ] (inputs_tail ti_fields)
             (Cps_builder.prim sp C.PSndPair [ v sp ti_pair ] ti_snd_k))
          txinfo_unwrap_checked)
       (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] ti_k)
@@ -2674,10 +2740,17 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
     else Ok context_unwrap
   in
   let body =
-    Cps_builder.letcont sp c_uc_k [ c_pair ]
-      (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
-         (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
-      context_unwrap_checked
+    match ti_fields_var with
+    | Some v ->
+        (* Shared envelope: the inputs tail already walks off the
+           upstream fields list, so the per-leg ScriptContext and TxInfo
+           decode is not emitted at all. *)
+        inputs_tail v
+    | None ->
+        Cps_builder.letcont sp c_uc_k [ c_pair ]
+          (Cps_builder.letcont sp c_snd_k [ c_fields ] project_inputs
+             (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k))
+          context_unwrap_checked
   in
   Ok
     (finish b body
@@ -2687,9 +2760,10 @@ let[@warning "-16"] minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
            map_generated_names = false })
 
 let[@warning "-16"] minting_authority_input_spent ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~site ~reject ~success =
+    ~index ?max_inputs ?ti_fields_var ~site ~reject ?fail_term ~success =
   minting_authority_input_spent_d2 ~scope ~context_var ~tx_id
-    ~index ?max_inputs ~d2_checks:false ~site ~reject ~success
+    ~index ?max_inputs ?ti_fields_var ~d2_checks:false ~site ~reject
+    ?fail_term ~success
 
 (** W10-D001 / FC02: accept iff the ScriptContext redeemer is exactly
     [message].
@@ -4389,10 +4463,20 @@ let with_spent_ref_checked ~scope ~context_var ~site ~reject ~success =
     output being spent, the minted token must be under this script's own
     policy, the redeemer must equal exactly N. *)
 
-let compare_bound_core ~sp ~left ~right ~equal_k ~equal ~reject ~success prim =
+(* Lane 88 (B1): [?fail_term] routes the mismatch branch to a caller
+   continuation instead of the located error, so a comparison leg honors
+   [or]/[not]/[if] exactly like the signer leg does. [None] keeps the
+   established error term bit-identically. Callers pass it explicitly
+   (unerasable optional, like [?max_policies]). *)
+let[@warning "-16"] compare_bound_core ~sp ~left ~right ~equal_k ~equal
+    ~reject ?fail_term ~success prim =
+  let mismatch =
+    match fail_term with
+    | Some t -> t
+    | None -> Cps_builder.error sp reject
+  in
   Cps_builder.letcont sp equal_k [ equal ]
-    (Cps_builder.if_ sp (v sp equal) success.body
-       (Cps_builder.error sp reject))
+    (Cps_builder.if_ sp (v sp equal) success.body mismatch)
     (Cps_builder.prim sp prim [ left; right ] equal_k)
 
 (** Accept iff two bound byte strings are equal. *)
@@ -4410,7 +4494,7 @@ let bound_bytes_equal ~scope ~context_var ~left_var ~right ~site ~reject
   Ok
     (finish b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
-          ~equal ~reject ~success C.PEqualsByteString))
+          ~equal ~reject ?fail_term:None ~success C.PEqualsByteString))
 
 (** {!bound_bytes_equal} over an already decoded context. Both operands are
     already bound variables, so no ScriptContext/TxInfo decode is emitted;
@@ -4431,7 +4515,7 @@ let bound_bytes_equal_in_context ~context ~left_var ~right ~site ~reject
   Ok
     (finish ~owner:(Some context.owner) b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
-          ~equal ~reject ~success C.PEqualsByteString))
+          ~equal ~reject ?fail_term:None ~success C.PEqualsByteString))
 
 (** Accept iff two bound integers are equal. *)
 let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success =
@@ -4447,7 +4531,7 @@ let bound_int_equal ~scope ~context_var ~left_var ~right ~site ~reject ~success 
   Ok
     (finish b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
-          ~equal ~reject ~success C.PEq))
+          ~equal ~reject ?fail_term:None ~success C.PEq))
 
 (** {!bound_int_equal} over an already decoded context. Both operands are
     already bound variables, so no ScriptContext/TxInfo decode is emitted;
@@ -4468,7 +4552,7 @@ let bound_int_equal_in_context ~context ~left_var ~right ~site ~reject ~success
   Ok
     (finish ~owner:(Some context.owner) b
        (compare_bound_core ~sp ~left:(v sp left_var) ~right:right_term ~equal_k
-          ~equal ~reject ~success C.PEq))
+          ~equal ~reject ?fail_term:None ~success C.PEq))
 
 (** S-C gap01 (R-K follow-up): accept iff a bound integer is at least the
     right operand — [left >= right], where [right] is a residual literal or
@@ -4490,7 +4574,8 @@ let bound_int_at_least ~scope ~context_var ~left_var ~right ~site ~reject
   Ok
     (finish b
        (compare_bound_core ~sp ~left:right_term ~right:(v sp left_var)
-          ~equal_k:at_least_k ~equal:at_least ~reject ~success C.PLte))
+          ~equal_k:at_least_k ~equal:at_least ~reject ?fail_term:None ~success
+            C.PLte))
 
 (** S-C gap01 (R-K follow-up): the strict twin of {!bound_int_at_least} —
     accept iff [left > right]. Equality rejects. *)
@@ -4511,7 +4596,8 @@ let bound_int_greater_than ~scope ~context_var ~left_var ~right ~site ~reject
   Ok
     (finish b
        (compare_bound_core ~sp ~left:right_term ~right:(v sp left_var)
-          ~equal_k:greater_k ~equal:greater ~reject ~success C.PLt))
+          ~equal_k:greater_k ~equal:greater ~reject ?fail_term:None ~success
+            C.PLt))
 
 (** Accept iff a bound integer lies inside an inclusive, arbitrary-precision
     range. Keep both comparisons residual: the value is supplied by the
@@ -4561,8 +4647,8 @@ let bound_int_inclusive_range ~scope ~context_var ~value_var ~lower ~upper
   Ok (finish b body)
 
 (** Hash one live byte-string binding and compare it with another. *)
-let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
-    ~reject ~success =
+let[@warning "-16"] sha2_256_bound_equals ~scope ~context_var ~preimage_var
+    ~digest_var ~site ~reject ?fail_term ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_context preimage_var in
   let* () = validate_context digest_var in
@@ -4574,7 +4660,7 @@ let sha2_256_bound_equals ~scope ~context_var ~preimage_var ~digest_var ~site
   let* equal = fresh b ~role:"bound_sha2_256_equal" ~index:0 site in
   let decision =
     compare_bound_core ~sp ~left:(v sp computed) ~right:(v sp digest_var)
-      ~equal_k ~equal ~reject ~success C.PEqualsByteString
+      ~equal_k ~equal ~reject ?fail_term ~success C.PEqualsByteString
   in
   let body =
     Cps_builder.letcont sp hash_k [ computed ] decision
@@ -4601,7 +4687,7 @@ let sha2_256_bound_equals_in_context ~context ~preimage_var ~digest_var ~site
   let* equal = fresh b ~role:"bound_sha2_256_equal" ~index:0 site in
   let decision =
     compare_bound_core ~sp ~left:(v sp computed) ~right:(v sp digest_var)
-      ~equal_k ~equal ~reject ~success C.PEqualsByteString
+      ~equal_k ~equal ~reject ?fail_term:None ~success C.PEqualsByteString
   in
   let body =
     Cps_builder.letcont sp hash_k [ computed ] decision
@@ -7918,11 +8004,17 @@ let allocate_bounded_value_paid_names b ~loop_site ~projection_site
    [~d2_checks] like the r11 outputs-list probe: at default/O3 the raw
    unwrap stands (a non-Constr output faults unConstrData), at -O0/-O1/-O2
    it rejects by name. [b] allocates the probe binders (untouched when
-   [d2_checks] is false); the three [_d2] callers pass it through. *)
-let bounded_value_paid_to_at_least_core b ~loop_site ~projection_site
+   [d2_checks] is false); the three [_d2] callers pass it through.
+   Lane 88 (B1): [?fail_term] runs the threshold verdict (paid below the
+   minimum) on a caller continuation instead of the located reject, so a
+   paid leg honors [or]/[not]/[if]; per-output shape checks, overflow and
+   negative-minimum guards stay located rejects. [None] keeps the site
+   bit-identical. *)
+let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
+    ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~outputs_data
     ~beneficiary_credential_term ~minimum_term ~bound ~reject ~overflow_reject
-    ~success ~wrap_outputs ~d2_checks
+    ?fail_term ~success ~wrap_outputs ~d2_checks
     (names : bounded_value_paid_to_at_least_core_names) =
   (* Phase origins belong to the operations constructed here, independently
      of the frozen generated-name/evidence allocation above. In particular,
@@ -8356,11 +8448,20 @@ let bounded_value_paid_to_at_least_core b ~loop_site ~projection_site
      jumps here with its current accumulator; the overflow branch errors
      before any head/projection of element M+1. *)
   let sp = threshold_sp in
+  (* Lane 88 (B1): only the threshold verdict (paid below the minimum)
+     runs [fail_term] when given; the per-output shape checks, the
+     overflow and the negative-minimum guards stay located rejects, and
+     builtin faults are unchanged. *)
+  let threshold_mismatch =
+    match fail_term with
+    | Some t -> t
+    | None -> Cps_builder.error sp reject
+  in
   Ok
     (Cps_builder.letcont sp threshold_k [ threshold_acc ]
        (Cps_builder.letcont sp threshold_ok [ threshold_result ]
           (Cps_builder.if_ sp (v sp threshold_result) success.body
-             (Cps_builder.error sp reject))
+             threshold_mismatch)
           (Cps_builder.prim sp C.PLte
              [ minimum_term; v sp threshold_acc ] threshold_ok))
        output_core)
@@ -8395,7 +8496,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context_d2 ~context
         ~beneficiary_credential_term:
           (bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i (span threshold_site) minimum)
-        ~bound ~reject ~overflow_reject ~success
+        ~bound ~reject ~overflow_reject ?fail_term:None ~success
         ~wrap_outputs:(fun body -> body) ~d2_checks names
     in
     (* D2: kind-probe the outputs before the fold's unListData, so a
@@ -8462,7 +8563,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context_d2
       ~outputs_data:context.raw_outputs
       ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
-      ~success ~wrap_outputs:(fun body -> body) ~d2_checks names
+      ?fail_term:None ~success ~wrap_outputs:(fun body -> body) ~d2_checks
+      names
   in
   (* D2: kind-probe the outputs before the fold's unListData, so a
      non-list outputs rejects by name at -O0/-O1/-O2 instead of
@@ -8555,7 +8657,8 @@ let[@warning "-16"] bounded_value_paid_to_at_least_d2 ~scope ~context_var
         ~overflow_site ~outputs_data
         ~beneficiary_credential_term:(bytes (span filter_site) beneficiary_credential)
         ~minimum_term:(i sp minimum) ~bound ~reject
-        ~overflow_reject ~success ~wrap_outputs ~d2_checks names
+        ~overflow_reject ?fail_term:None ~success ~wrap_outputs ~d2_checks
+        names
     in
     let* body =
       wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
@@ -8568,6 +8671,15 @@ let[@warning "-16"] bounded_value_paid_to_at_least_d2 ~scope ~context_var
            guard_reject = reject; guard_purpose = Guard_spending;
            map_generated_names = false })
 
+(** Envelope sharing: when [~ti_fields_var] names a variable already bound
+    to the TxInfo fields list (decoded from the same context upstream),
+    the walk projects outputs off that variable instead of decoding the
+    ScriptContext and TxInfo envelopes a second time. The caller
+    guarantees the envelope: with the ledger checks on, the upstream
+    decode proves the same tag, arity and length the skipped walk would;
+    with ledger-context (or txinfo-arity) off, the skipped checks are the
+    ledger-envelope checks the flag drops. No other caller passes it, so
+    every existing call keeps the previous term bit-identical. *)
 let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     ~beneficiary_credential ~minimum ?max_outputs ~loop_site ~projection_site
     ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
@@ -8578,9 +8690,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least ~scope ~context_var
     ~overflow_site ~reject ~overflow_reject ~success
 
 let[@warning "-16"] bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
-    ~beneficiary_var ~minimum_var ?max_outputs ~d2_checks
+    ~beneficiary_var ~minimum_var ?max_outputs ?ti_fields_var ~d2_checks
     ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
-    ~overflow_site ~reject ~overflow_reject ~success =
+    ~overflow_site ~reject ~overflow_reject ?fail_term ~success =
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_scope scope in
@@ -8610,7 +8722,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
   in
   let* cn = context_names b loop_site in
   let* output_tail =
-    tails b loop_site ~from_var:cn.ti_fields ~n:P.TxInfo.outputs ~k:at2_k
+    tails b loop_site
+      ~from_var:(match ti_fields_var with Some v -> v | None -> cn.ti_fields)
+      ~n:P.TxInfo.outputs ~k:at2_k
   in
   (* D2: kind-probe the outputs before the fold's unListData, so a
      non-list outputs rejects by name at -O0/-O1/-O2 instead of
@@ -8648,14 +8762,17 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
       ~overflow_site ~outputs_data
       ~beneficiary_credential_term:(v (span filter_site) beneficiary_var)
       ~minimum_term:(v sp minimum_var) ~bound ~reject ~overflow_reject
-      ~success ~wrap_outputs ~d2_checks names
+      ?fail_term ~success ~wrap_outputs ~d2_checks names
   in
   let* guarded =
     paid_nonnegative_guard b ~minimum_var ~site:threshold_site ~reject core
   in
   let* body =
-    wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
-      ~body:guarded
+    match ti_fields_var with
+    | Some _ -> Ok guarded
+    | None ->
+        wrap_context b loop_site cn ~d2_checks ~reject ~txinfo_validation:None
+          ~body:guarded
   in
   Ok
     (finish b body
@@ -8665,13 +8782,14 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
            map_generated_names = false })
 
 let[@warning "-16"] bounded_value_paid_to_at_least_bound ~scope ~context_var
-    ~beneficiary_var ~minimum_var ?max_outputs ~loop_site ~projection_site
-    ~filter_site ~sum_site ~threshold_site ~overflow_site ~reject
-    ~overflow_reject ~success =
+    ~beneficiary_var ~minimum_var ?max_outputs ?ti_fields_var ~loop_site
+    ~projection_site ~filter_site ~sum_site ~threshold_site ~overflow_site
+    ~reject ~overflow_reject ?fail_term ~success =
   bounded_value_paid_to_at_least_bound_d2 ~scope ~context_var
-    ~beneficiary_var ~minimum_var ?max_outputs ~d2_checks:false
-    ~loop_site ~projection_site ~filter_site ~sum_site ~threshold_site
-    ~overflow_site ~reject ~overflow_reject ~success
+    ~beneficiary_var ~minimum_var ?max_outputs ?ti_fields_var
+    ~d2_checks:false ~loop_site ~projection_site ~filter_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ?fail_term
+    ~success
 
 (* ------------------------------------------------------------------ *)
 (* S-02: the ScriptInfo purpose gate.                                   *)
@@ -8689,13 +8807,13 @@ let purpose_of_guard = function
   | Guard_voting -> Purpose_gate.Voting
   | Guard_proposing -> Purpose_gate.Proposing
 
-let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~spent_ref
-    ~(body : C.term) =
+let[@warning "-16"] spending_gate ~sp ~context_var ~reject ~purpose ~payload
+    ~spent_ref ?reject_term_opt ~(body : C.term) =
   Purpose_gate.gate_term_core ~sp ~context_var ~reject ~reject_tag:reject
     ~payload ~purpose:(purpose_of_guard purpose)
     ~spent_ref:
       (Option.map (fun (site, message) -> (span site, message)) spent_ref)
-    ~body
+    ?reject_term_opt ~body
 
 (* Lane 63: [~payload:true] discharges the recorded guard with the
    ScriptInfo payload checks fused into the same walk (the lane-61
@@ -8710,8 +8828,15 @@ let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~spent_ref
    plus the tag equality); every other envelope, arity, payload and
    spent-reference check is dropped. [~payload:true] with
    [`Purpose_tag_only] is a programming error. *)
-let term ?(payload = false) ?(skip_guard = false)
-    ?(ledger_checks : ledger_checks = `All) (fragment : fragment) =
+(* Lane 88 (B1): [?guard_reject_term] runs the given continuation on
+   every purpose-guard failure instead of the located error, so a guarded
+   leg honors [or]/[not]/[if] exactly like the signer leg does (a guard
+   failure means the leg cannot hold in this purpose). [None] (the default)
+   discharges the guard exactly as before. With [`Purpose_tag_only] a
+   [Some] reject term is a programming error. *)
+let[@warning "-16"] term ?(payload = false) ?(skip_guard = false)
+    ?(ledger_checks : ledger_checks = `All) ?guard_reject_term
+    (fragment : fragment) =
   match fragment.owner with
   | None -> (
       (* S-02: discharge the recorded Spending guard exactly once, here, where
@@ -8760,12 +8885,22 @@ let term ?(payload = false) ?(skip_guard = false)
                  invalid_arg
                    "Residual_sc_fragment.term: spent_ref requires a \
                     Spending guard"));
+          (match guard_reject_term with
+           | Some _ -> (
+               match ledger_checks with
+               | `Purpose_tag_only ->
+                   invalid_arg
+                     "Residual_sc_fragment.term: guard_reject_term with \
+                      Purpose_tag_only";
+               | `All -> ())
+           | None -> ());
           match ledger_checks with
           | `All ->
               spending_gate ~sp:(span guard.guard_site)
                 ~context_var:guard.guard_context_var
                 ~reject:guard.guard_reject ~purpose:guard.guard_purpose
-                ~payload ~spent_ref:fragment.spent_ref ~body:fragment.body
+                ~payload ~spent_ref:fragment.spent_ref
+                ?reject_term_opt:guard_reject_term ~body:fragment.body
           | `Purpose_tag_only ->
               if payload then
                 invalid_arg

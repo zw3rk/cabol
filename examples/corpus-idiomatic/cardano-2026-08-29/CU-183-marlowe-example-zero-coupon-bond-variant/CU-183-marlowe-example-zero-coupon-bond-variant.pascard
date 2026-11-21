@@ -120,30 +120,43 @@
    and incommensurable on settlement (a direct at-least payment to
    the counterparty key is required where the source pays the role
    payout exactly and balance-capped).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleZeroCouponBondVariant;
-params Context
-purpose spending
-type ZeroCouponBondDatum record
-  lender: PaymentKeyHash;
-  borrower: PaymentKeyHash;
-  loanAmount: Integer;
-  interestAmount: Integer;
-  repaymentDue: Integer;
-end;
-type ZeroCouponBondAction = (LenderDeposit, BorrowerRepay);
-begin
-  case Context.Redeemer of
-  LenderDeposit: begin
-    require Context.Tx.SignedBy(Datum.lender);
-    require Context.Tx.ValuePaidToAtLeast(Datum.borrower, Datum.loanAmount);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ZeroCouponBondDatum = record
+    lender: PaymentKeyHash;
+    borrower: PaymentKeyHash;
+    loanAmount: Integer;
+    interestAmount: Integer;
+    repaymentDue: Integer;
   end;
-  BorrowerRepay: begin
-    require Context.Tx.SignedBy(Datum.borrower);
-    require Context.Tx.ValuePaidToAtLeast(Datum.lender, Datum.repaymentDue);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ZeroCouponBondDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ZeroCouponBondDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.lender));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, D.loanAmount));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.lender, D.repaymentDue));
+      accept;
+  end;
 end.

@@ -80,38 +80,53 @@
    release-date bound only; payout and fee legs lost). Recycle is
    strictly weaker (treasury-signed recycle of a UTxO younger than one
    year is accepted). Review sets the posture.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program HeliosEscrow;
-params Context
-purpose spending
-const treasury: PaymentKeyHash = "acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5";
-type EscrowDatum record
-  beneficiary: PaymentKeyHash;
-  benefactor: PaymentKeyHash;
-  releaseDate: Integer;
-  cancelFee: Integer;
-  cancelWindowStart: Integer;
-  cancelWindowEnd: Integer;
-  createdAt: Integer;
-end;
-type EscrowAction = (Cancel, Complete, Recycle);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowDatum = record
+    beneficiary: PaymentKeyHash;
+    benefactor: PaymentKeyHash;
+    releaseDate: Integer;
+    cancelFee: Integer;
+    cancelWindowStart: Integer;
+    cancelWindowEnd: Integer;
+    createdAt: Integer;
+  end;
+
+const
+  treasury: PaymentKeyHash =
+    PaymentKeyHash('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowDatum;
+
 begin
-  case Context.Redeemer of
-  Cancel: begin
-    require Context.Tx.SignedBy(Datum.benefactor);
-    require Context.Tx.SignedBy(Datum.beneficiary);
-    require Context.Validity.StartsAtOrAfter(Datum.cancelWindowStart);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.benefactor));
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.cancelWindowStart));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAfter(ctx.TxInfo.Validity, D.releaseDate));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, treasury));
+      accept;
   end;
-  Complete: begin
-    require Context.Tx.SignedBy(Datum.beneficiary);
-    require Context.Validity.StartsAfter(Datum.releaseDate);
-    accept
-  end;
-  Recycle: begin
-    require Context.Tx.SignedBy(treasury);
-    accept
-  end
-  end
 end.

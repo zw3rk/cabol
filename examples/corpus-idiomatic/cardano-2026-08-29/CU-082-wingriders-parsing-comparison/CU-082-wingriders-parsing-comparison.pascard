@@ -135,12 +135,24 @@
    duplicated staking-reward tokens, and missing oil. Non-Evolve
    (non-Constr-0) redeemers pass here too - no decode gate is
    carried, widening the relation beyond the earlier Evolve-only
-   domain. *)
-
-
+   domain.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-082-wingriders-parsing-comparison
+    (pinned pluc, default and -O1).
+*)
 program WingridersParsingComparison;
-params Context
-purpose spending
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.

@@ -1,8 +1,19 @@
-(* GEN-3 — user aliases (integer consts) and N-arm Constr dispatch.
+(* GEN-3 — user aliases (integer consts) and N-arm Constr dispatch
+   (retirement disarmed, lane 88 r10).
 
-   Three SignedBy+accept arms dispatch on the user's constructor tags 0/1/2.
-   Integer (and PosixTime/Lovelace) consts may stand where a literal already
-   may in a validity or paid-minimum operand. PKH consts stay. *)
+   Three SignedBy+accept arms dispatch on locked constructor tags
+   0/1/2. Integer deadlines are [PosixTime] consts on the locked surface
+   ([Integer] consts are refused — only [PaymentKeyHash], [PosixTime]
+   and subranges name consts); they may stand where a literal already
+   may in a validity or paid-minimum operand. PKH consts stay. A
+   default ([else]) arm has no locked spelling — unmatched tags reject
+   by dispatch. A third arm carrying MintsExactlyOne compiles on the
+   locked surface (under its Minting cast) and rejects at runtime on a
+   spending context; the older route refuses that composition at
+   compile time (PASC-P5-E022).
+
+   The older-route spellings compile on the live older route with the
+   same verdicts (pinned by the [test_older_*_values] cells). *)
 
 open OUnit2
 
@@ -40,20 +51,164 @@ let pkh_cust = decode_gen_hex dispatch_cust_hex
 let pkh_wait = decode_gen_hex dispatch_wait_hex
 
 let consts_block =
-  "const ben: PaymentKeyHash = \""
+  "const\n  ben: PaymentKeyHash = PaymentKeyHash('"
+  ^ dispatch_ben_hex
+  ^ "');\n  cust: PaymentKeyHash = PaymentKeyHash('"
+  ^ dispatch_cust_hex
+  ^ "');\n  wait: PaymentKeyHash = PaymentKeyHash('"
+  ^ dispatch_wait_hex
+  ^ "');\n"
+
+(* Locked three-arm SignedBy dispatch over constructor tags 0/1/2. *)
+let go_stop_wait_source =
+  {|program GoStopWait;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+|}
+  ^ consts_block
+  ^ {|var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, ben));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, cust));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, wait));
+      accept;
+  end;
+end.|}
+
+(* Locked third arm carrying MintsExactlyOne: compiles under the
+   required Minting cast (ADDENDUM 6(3): a Spending cast with
+   MintsExactlyOne is PASC-EP-E008); rejects at runtime on a spending
+   context via the purpose gate. *)
+let unsupported_third_arm_source =
+  {|program GoStopWaitUnsupported;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+|}
+  ^ consts_block
+  ^ {|var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, ben));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, cust));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, wait));
+      require(MintsExactlyOne(ctx.TxInfo));
+      accept;
+  end;
+end.|}
+
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the locked Floor twin carries
+   the Spending cast. *)
+let floor_const_source =
+  Printf.sprintf
+    {|program FloorAlias;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Floor: PosixTime = 1000;
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, Owner));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, Floor));
+  accept
+end.|}
+    owner_hex
+
+let vault_record_source =
+  {|program VaultRecord;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VaultDatum = record
+    beneficiary: PaymentKeyHash;
+    custodian: PaymentKeyHash;
+    deadline: Integer;
+    minimum: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: VaultDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as VaultDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, R.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, R.deadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, R.beneficiary, R.minimum));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, R.custodian));
+      accept;
+  end;
+end.|}
+
+let unknown_const_source =
+  Printf.sprintf
+    {|program UnknownFloor;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Owner: PaymentKeyHash = PaymentKeyHash('%s');
+begin
+  require(SignedBy(ctx.TxInfo, Owner));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, MissingFloor));
+  accept
+end.|}
+    owner_hex
+
+let integer_const_as_signer_source =
+  {|program FloorAsSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  Floor: PosixTime = 1000;
+begin
+  require(SignedBy(ctx.TxInfo, Floor));
+  accept
+end.|}
+
+(* Older-route spellings (retired). *)
+let retired_go_stop_wait_source =
+  {|program GoStopWait;
+params Context
+type Action = (Go, Stop, Wait);
+|}
+  ^ "const ben: PaymentKeyHash = \""
   ^ dispatch_ben_hex
   ^ "\";\nconst cust: PaymentKeyHash = \""
   ^ dispatch_cust_hex
   ^ "\";\nconst wait: PaymentKeyHash = \""
   ^ dispatch_wait_hex
   ^ "\";\n"
-
-let go_stop_wait_source =
-  {|program GoStopWait;
-params Context
-type Action = (Go, Stop, Wait);
-|}
-  ^ consts_block
   ^ {|begin
   case Context.Redeemer of
   Go: begin
@@ -71,12 +226,18 @@ type Action = (Go, Stop, Wait);
   end
 end.|}
 
-let unsupported_third_arm_source =
+let retired_unsupported_third_arm_source =
   {|program GoStopWaitUnsupported;
 params Context
 type Action = (Go, Stop, Wait);
 |}
-  ^ consts_block
+  ^ "const ben: PaymentKeyHash = \""
+  ^ dispatch_ben_hex
+  ^ "\";\nconst cust: PaymentKeyHash = \""
+  ^ dispatch_cust_hex
+  ^ "\";\nconst wait: PaymentKeyHash = \""
+  ^ dispatch_wait_hex
+  ^ "\";\n"
   ^ {|begin
   case Context.Redeemer of
   Go: begin
@@ -95,12 +256,18 @@ type Action = (Go, Stop, Wait);
   end
 end.|}
 
-let default_arm_source =
+let retired_default_arm_source =
   {|program GoStopWaitDefault;
 params Context
 type Action = (Go, Stop, Wait);
 |}
-  ^ consts_block
+  ^ "const ben: PaymentKeyHash = \""
+  ^ dispatch_ben_hex
+  ^ "\";\nconst cust: PaymentKeyHash = \""
+  ^ dispatch_cust_hex
+  ^ "\";\nconst wait: PaymentKeyHash = \""
+  ^ dispatch_wait_hex
+  ^ "\";\n"
   ^ {|begin
   case Context.Redeemer of
   Go: begin
@@ -121,7 +288,7 @@ type Action = (Go, Stop, Wait);
   end
 end.|}
 
-let floor_const_source =
+let retired_floor_const_source =
   Printf.sprintf
     {|program FloorAlias;
 params Context
@@ -134,7 +301,7 @@ begin
 end.|}
     owner_hex
 
-let vault_record_source =
+let retired_vault_record_source =
   {|program VaultRecord;
 params Context
 type VaultDatum record
@@ -159,7 +326,7 @@ begin
   end
 end.|}
 
-let unknown_const_source =
+let retired_unknown_const_source =
   Printf.sprintf
     {|program UnknownFloor;
 params Context
@@ -171,7 +338,7 @@ begin
 end.|}
     owner_hex
 
-let integer_const_as_signer_source =
+let retired_integer_const_as_signer_source =
   {|program FloorAsSigner;
 params Context
 const Floor: Integer = 1000;
@@ -203,6 +370,40 @@ let contains_ci haystack needle =
     else loop (i + 1)
   in
   String.length n = 0 || loop 0
+
+(* Retirement disarmed (lane 88 r10): the older route is live, so
+   [assert_retired] is retired with it. Older-route programs that
+   compile get admission + verdict cells; the third-arm mint mix gets a
+   precise PASC-P5-E022 refusal, as before the retirement. *)
+
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise ~label ~code ~line ~col src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      errors
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": no primary location")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
+    matching
 
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
@@ -297,9 +498,9 @@ let test_go_stop_wait_compiles_and_dispatches_on_tags _ =
   reject compiled "int redeemer is not a constructor"
     (ctx ~redeemer:(U.I Z.zero) ~signatories:[ pkh_ben ])
 
-(* + Integer const Floor as StartsAtOrAfter operand + PKH const signer. *)
+(* + PosixTime const Floor as StartsAtOrAfter operand + PKH const signer. *)
 let test_integer_const_validity_floor _ =
-  let compiled = compile_ok "Floor Integer const + Owner PKH" floor_const_source in
+  let compiled = compile_ok "Floor PosixTime const + Owner PKH" floor_const_source in
   assert_equal ~msg:"Floor residual mode" (Some Arts.Residual)
     compiled.Arts.residual_mode;
   let data ~signatories ~validity_lower =
@@ -316,7 +517,7 @@ let test_integer_const_validity_floor _ =
   reject compiled "missing signer at time 1000"
     (data ~signatories:[] ~validity_lower:1000)
 
-(* + two-arm vault with declared record (GEN-2 syntax) still compiles. *)
+(* + two-arm vault with declared record still compiles. *)
 let test_two_arm_vault_record_still_compiles _ =
   let compiled = compile_ok "two-arm vault record" vault_record_source in
   assert_equal ~msg:"vault-record residual mode" (Some Arts.Residual)
@@ -327,38 +528,135 @@ let test_two_arm_vault_record_still_compiles _ =
 (* − unknown const name as an integer operand fail-closes. *)
 let test_unknown_const_name_fail_closes _ =
   assert_fail_closed ~label:"unknown const name MissingFloor"
-    ~must_codes:[ "PASC-P5-E005" ] unknown_const_source
+    ~must_codes:[ "PASC-EP-E008" ] unknown_const_source
 
-(* − integer const used as SignedBy operand fail-closes. *)
+(* − PosixTime const used as SignedBy operand fail-closes. *)
 let test_integer_const_used_as_signer_fail_closes _ =
-  assert_fail_closed ~label:"Integer const Floor as SignedBy"
-    ~must_codes:[ "PASC-P5-E005" ] integer_const_as_signer_source
+  assert_fail_closed ~label:"PosixTime const Floor as SignedBy"
+    ~must_codes:[ "PASC-EP-E008" ] integer_const_as_signer_source
 
-(* Default case arm still fail-closes (PASC-P5-E020). *)
-let test_default_case_arm_fail_closes _ =
-  assert_fail_closed ~label:"else default case arm"
-    ~must_codes:[ "PASC-P5-E020" ] default_arm_source
+(* + third arm carrying MintsExactlyOne: retired refusal becomes a
+   locked leg that rejects at runtime on a spending context. *)
+let test_unsupported_third_arm_rejects_at_runtime _ =
+  let compiled =
+    compile_ok "Wait arm + MintsExactlyOne" unsupported_third_arm_source
+  in
+  reject compiled "Wait + wait signer, empty mint"
+    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ])
 
-(* Unsupported require in a third arm still PASC-P5-E022. *)
-let test_unsupported_third_arm_fail_closes _ =
-  assert_fail_closed ~label:"unsupported require in Wait arm"
-    ~must_codes:[ "PASC-P5-E022" ] unsupported_third_arm_source
+(* Older-route Go/Stop/Wait (retirement disarmed): admission + the
+   full dispatch matrix — matching tag and signer accept; other tags,
+   signers, and non-constructor redeemers reject. A default ([else])
+   arm has no locked spelling — unmatched tags reject by dispatch. *)
+let test_older_go_stop_wait_values _ =
+  let compiled =
+    compile_ok "older Go/Stop/Wait SignedBy+accept" retired_go_stop_wait_source
+  in
+  assert_equal ~msg:"older Go/Stop/Wait residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  assert_bool "older Go/Stop/Wait produced UPLC"
+    (String.length compiled.Arts.uplc_text > 0);
+  accept compiled "Go + ben"
+    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_ben ]);
+  reject compiled "Go + cust"
+    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_cust ]);
+  reject compiled "Go + wait"
+    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_wait ]);
+  accept compiled "Stop + cust"
+    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_cust ]);
+  reject compiled "Stop + ben"
+    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_ben ]);
+  accept compiled "Wait + wait"
+    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ]);
+  reject compiled "Wait + ben"
+    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_ben ]);
+  reject compiled "unknown Constr 3"
+    (ctx ~redeemer:(data_constr 3 []) ~signatories:[ pkh_ben ]);
+  reject compiled "int redeemer is not a constructor"
+    (ctx ~redeemer:(U.I Z.zero) ~signatories:[ pkh_ben ])
+
+(* Older-route third arm carrying MintsExactlyOne: the older route
+   refuses the mix at compile time (PASC-P5-E022), as before the
+   retirement; the locked twin compiles under its Minting cast and
+   rejects a spending context at runtime. *)
+let test_older_unsupported_third_arm_refuses _ =
+  assert_precise ~label:"older unsupported third arm" ~code:"PASC-P5-E022"
+    ~line:19 ~col:5 retired_unsupported_third_arm_source
+
+let test_older_default_arm_retired _ =
+  (* r10 item 4: the default arm never parsed (E020) → precise. *)
+  assert_precise ~label:"older default case arm" ~code:"PASC-P5-E020"
+    ~line:21 ~col:3 retired_default_arm_source
+
+(* Older-route Floor const (retirement disarmed): admission + the
+   validity matrix — the owner accepts at or after the floor and
+   rejects before it; wrong and missing signers reject. *)
+let test_older_floor_const_values _ =
+  let compiled =
+    compile_ok "older Floor PosixTime const + Owner PKH"
+      retired_floor_const_source
+  in
+  assert_equal ~msg:"older Floor residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  let data ~signatories ~validity_lower =
+    spending_data ~signatories ~validity_lower ~outputs:[ (owner_pkh, 40) ] ()
+  in
+  accept compiled "Owner + validity_lower = 1000"
+    (data ~signatories:[ owner_pkh ] ~validity_lower:1000);
+  accept compiled "Owner + validity_lower = 1001"
+    (data ~signatories:[ owner_pkh ] ~validity_lower:1001);
+  reject compiled "Owner + validity_lower = 999"
+    (data ~signatories:[ owner_pkh ] ~validity_lower:999);
+  reject compiled "wrong signer at time 1000"
+    (data ~signatories:[ pkh_ben ] ~validity_lower:1000);
+  reject compiled "missing signer at time 1000"
+    (data ~signatories:[] ~validity_lower:1000)
+
+(* Older-route two-arm vault record: admission, mirroring the locked
+   twin (which likewise pins compiles + UPLC and keeps verdicts on the
+   record arms). *)
+let test_older_vault_record_values _ =
+  let compiled =
+    compile_ok "older two-arm vault record" retired_vault_record_source
+  in
+  assert_equal ~msg:"older vault-record residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  assert_bool "older vault-record produced UPLC"
+    (String.length compiled.Arts.uplc_text > 0)
+
+let test_older_unknown_const_retired _ =
+  (* r10 item 4: parses nowhere (unknown const) → precise E005. *)
+  assert_precise ~label:"older unknown const" ~code:"PASC-P5-E005" ~line:6
+    ~col:44 retired_unknown_const_source
+
+let test_older_floor_as_signer_retired _ =
+  (* r10 item 4: parses nowhere (integer in key slot) → precise E005. *)
+  assert_precise ~label:"older Floor as signer" ~code:"PASC-P5-E005" ~line:5
+    ~col:31 retired_integer_const_as_signer_source
 
 let suite =
   "gen3-aliases-control"
   >::: [ "Go/Stop/Wait compiles and dispatches on constructor tags 0/1/2"
          >:: test_go_stop_wait_compiles_and_dispatches_on_tags;
-         "Integer const Floor + PKH Owner compiles; early time rejects"
+         "PosixTime const Floor + PKH Owner compiles; early time rejects"
          >:: test_integer_const_validity_floor;
          "two-arm vault with declared record still compiles"
          >:: test_two_arm_vault_record_still_compiles;
          "unknown const name as integer operand fail-closes"
          >:: test_unknown_const_name_fail_closes;
-         "integer const used as SignedBy operand fail-closes"
+         "PosixTime const used as SignedBy operand fail-closes"
          >:: test_integer_const_used_as_signer_fail_closes;
-         "default case arm fail-closes PASC-P5-E020"
-         >:: test_default_case_arm_fail_closes;
-         "unsupported require in third arm fail-closes PASC-P5-E022"
-         >:: test_unsupported_third_arm_fail_closes ]
+         "MintsExactlyOne third arm rejects at runtime on spending"
+         >:: test_unsupported_third_arm_rejects_at_runtime;
+         "older Go/Stop/Wait values" >:: test_older_go_stop_wait_values;
+         "older unsupported third arm refuses"
+         >:: test_older_unsupported_third_arm_refuses;
+         "older default case arm retired (no locked else)"
+         >:: test_older_default_arm_retired;
+         "older Floor const values" >:: test_older_floor_const_values;
+         "older vault record values" >:: test_older_vault_record_values;
+         "older unknown const retired" >:: test_older_unknown_const_retired;
+         "older Floor as signer retired"
+         >:: test_older_floor_as_signer_retired ]
 
 let () = run_test_tt_main suite

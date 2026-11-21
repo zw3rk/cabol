@@ -38,6 +38,7 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
 - Dependency utils.get_withdraw_scripts_redeemer_at is inlined in the header narrative, not a separate artifact (one-file interlock I-6).
 
 Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promotion under the 2026-09-30 license caveat; the header records MIT exactly as the ask directs, with no independent corpus license record checked. Purpose: the source declares no script purpose of its own; I preserved spending per the source's own docstrings ("validation for spending UTxOs", :19-26) and the CU-084 same-repo precedent (all exports serve spending validators); a reviewer could prefer the rewarding/withdrawal framing since the delegation target is a staking script — the choice is disclosed in the header, not silent. Subject: the library is rendered as one entry program (no library form, PAS-15(1)). Parse gate NOT run — the ask forbids running parsers; the shell is CU-084-identical (expected to parse) but unverified by me; the controller verifies. Reviewer left queued per PAS-21(1); senior review pending.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface. Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

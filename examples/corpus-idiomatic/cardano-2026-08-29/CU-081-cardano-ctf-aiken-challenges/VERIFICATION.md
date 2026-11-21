@@ -23,6 +23,8 @@
 - controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
   stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
   performed on this file (an earlier version of this note wrongly claimed one).
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## adabasic
 

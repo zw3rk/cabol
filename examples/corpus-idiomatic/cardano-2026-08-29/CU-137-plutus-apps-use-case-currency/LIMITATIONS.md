@@ -31,6 +31,7 @@ Lane uncertainties for the reviewer: Posture judgment: CU-108 (same wave, review
 - Parse gate not run: parser execution forbidden by the work order — controller verifies (route-register shell 2 artifact, expected to parse).
 
 Lane uncertainties for the reviewer: Placeholder posture: I kept leg C1 as an instantiation template with an all-zero 64-hex txid and index 0 — CU-019's 56-zero-const precedent adapted to AuthoritySpent's inline-literal form, which PAS-11 pins; the alternative (dropping C1 for a bare-accept shell) discards the policy's only expressible leg and was not taken, but senior review may prefer it. MintsExactlyOne: omitted because the source mints k>=0 token names with per-name amounts; review may prefer adding it to cover the single-token SimpleMPS instance, at the cost of overconstraining every k!=1 instance. Shell: FC04-exact shell 2 (no era clause) chosen over sanctioned shell 4; the work order pinned no shell. No txid-placeholder precedent exists in the accepted set; the all-zero form is my CU-019 analogy. Parse gate NOT run — parser execution is forbidden by the work order; the controller must run `dune exec pascard -- parse` on the artifact.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-137 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

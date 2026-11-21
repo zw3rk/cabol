@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: 1) CU-167 is the campaign's first voting-pu
 - Parse gate not run per work-order prohibition — accepted-pending-route expectation per style guide, controller verifies
 
 Lane uncertainties for the reviewer: Parse gate not run (work order prohibits parsers/builds): shell-1 route-register form is expected to parse per the style guide; controller verifies per A5/A6. Argument-slot reading is ambiguous in the source: the repo harness applies [cs,tn,ctx] as parameters (test :170,173) while V3 on-chain application would land tn in the redeemer slot — disclosed in the header; immaterial here since both operands are inexpressible byte-strings and the artifact rejects every transaction under either reading. Program name derived from the unit slug in PascalCase per PAS-14 (ask pinned none). Placeholder const name reuses same-repo CU-162's `signatory`. Reviewer token left `queued` per PAS-21(1) — never self-accepted; senior review pending.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface. Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2d.json CU-167-plinth-plutarch-comparison-voting-hot-co agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

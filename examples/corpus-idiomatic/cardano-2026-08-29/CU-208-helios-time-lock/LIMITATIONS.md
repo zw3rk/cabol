@@ -64,6 +64,7 @@ Lane uncertainties for the reviewer: License: corpus row and ask say unknown; th
 
 Lane uncertainties for the reviewer: Parse gate NOT run by this lane (ask forbids parsers/builds; controller verifies): shell 2 is a route-register shell the style guide's parse-gate note expects to parse — reported as not run, not passed. The is_after→StartsAfter mapping was verified against the pinned HeliosLang implementation for both closed and open lower-bound representations; with a wallet-emitted closed invalidBefore, at exactly lockUntil the source demands the owner signature, which this artifact rejects (fail-closed direction; final posture is review's call per PAS-19). CU-041 (r1 ACCEPT) was read as the nearest precedent for arm-dropping in a one-artifact lane; only its .pascard was read, and its records were not modified. Boundary claims about ledger interval closedness use the inclusive-invalidBefore convention; the mapping is strict under both representations.
 
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAfter(lockUntil). Verdict battery pairs-3.json CU-208 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

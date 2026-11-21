@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean (re-gated post w4-r1-revise 2026-09-28)
 - diagnostic: name: OpshinExampleLiquidityPool | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-103: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
 ## adabasic
 

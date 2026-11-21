@@ -1298,20 +1298,21 @@ let compile_minting_legs_with ?requested_optimization ?(residual_mode = Backend_
         if not mint_one then Ok success
         else
           Fragment.minting_exactly_one_token ~scope ~context_var:"ctx"
-            ?max_policies ~site:(site mint_site 2)
+            ?max_policies ?ti_fields_var:None ~site:(site mint_site 2)
             ~reject:"residual minting legs: policy must mint exactly one token"
-            ~success
+            ?fail_term:None ~success
       in
       match authority with
       | None -> Ok with_mint
       | Some (tx_id, index) ->
           Fragment.minting_authority_input_spent ~scope ~context_var:"ctx"
             ~tx_id:(Bytes.of_string tx_id) ~index ?max_inputs:max_policies
+            ?ti_fields_var:None
             ~site:(site authority_site 3)
             ~reject:
               "residual minting legs: authority reference must be spent \
                exactly once"
-            ~success:with_mint
+            ?fail_term:None ~success:with_mint
     in
     match built with
     | Error e -> fail (Fragment.error_message e)

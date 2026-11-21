@@ -756,10 +756,14 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
          enrolled unannotated route always selects the sealed profile. *)
       let mint_fragment = match max_walk with
         | None -> E.minting_exactly_one_token ~bounds:E.bounds
-        | Some n -> F.minting_exactly_one_token ~max_policies:n in
+        | Some n -> F.minting_exactly_one_token ~max_policies:n
+            ?ti_fields_var:None ?fail_term:None
+      in
       let authority_fragment = match max_walk with
         | None -> E.minting_authority_input_spent ~bounds:E.bounds
-        | Some n -> F.minting_authority_input_spent ~max_inputs:n in
+        | Some n -> F.minting_authority_input_spent ~max_inputs:n
+            ?ti_fields_var:None ?fail_term:None
+      in
       match F.scope "karda-array-live" with
       | Error e -> of_fragment (Error e)
       | Ok scope -> (

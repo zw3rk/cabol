@@ -81,6 +81,7 @@ Lane uncertainties for the reviewer: Posture judgment: I render UPDATE's owner-s
 
 Lane uncertainties for the reviewer: 1) Header `purpose: spending/minting` states the source's dual purpose (the ask's own example format; CU-005 cabol precedent); W1 pascard siblings CU-001/CU-025 used the single rendered value `spending` — controller may normalize. 2) SPEND fail-closed via the 56-zero `SignedBy` const: CU-019 used the identical spelling as an instantiation placeholder, and no accepted artifact has used it as a deliberate branch closure; reviewer may prefer a documented fail-open bare accept (CU-005 WITHDRAW precedent, pre-PAS-19) — PAS-19(b) applied as written. 3) Shell-2 assembly combining const + record + enum + case has each part individually accepted (CU-019/CU-029/CU-005) but no single accepted artifact combines all four; parse unverified per lane law L-4 (controller verifies). 4) Field spellings `script_pointer`/`script_owner` keep source snake_case per accepted CU-005 precedent (`highest_bidder`) against PAS-14's single-word examples.
 
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(script_owner); 2-arm constr dispatch. Verdict battery pairs-3.json CU-037 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

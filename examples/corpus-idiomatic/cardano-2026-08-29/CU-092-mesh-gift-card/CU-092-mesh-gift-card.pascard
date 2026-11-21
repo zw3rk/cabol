@@ -94,24 +94,35 @@
    here. The source has no datum at the mint endpoint and no signer,
    deadline, payment-amount or validity-interval constraint; none is
    added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
 *)
-
 program MeshGiftCard;
-params Context
-purpose minting
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type GiftCardAction = (Mint, Burn);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
 begin
-  case Context.Redeemer of
-  Mint: begin
-    require Context.Tx.AuthoritySpent("0000000000000000000000000000000000000000000000000000000000000000", 0);
-    require Context.Tx.MintsExactlyOne();
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  Burn: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

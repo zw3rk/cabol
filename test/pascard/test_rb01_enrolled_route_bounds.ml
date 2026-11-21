@@ -14,14 +14,20 @@
      at the end of 9, and one authorized key rejects. `bounded 0` is
      PASC-P5-E010. `bounded 9` compiles;
    - FC00 still has no variable walk;
-   - a purpose mutation still fails with an owned located diagnostic;
-   - installed and direct artifacts stay equal. *)
+   - a purpose mutation still fails with an owned located diagnostic
+     (locked ports: purpose line refused at parse, unknown script type
+     refused at unit resolution; the locked surface states purpose
+     through the ScriptInfo cast);
+   - installed and direct artifacts stay equal (locked ports take the
+     locked direct lowerer; the FC03 bounded cap has no locked form —
+     the threshold is structural and pinned by the s8 cells). *)
 
 open OUnit2
 
 module P = Cabol_pascard.Pascard
 module V2 = Cabol_pascard.Canonical_v2
 module SR = Cabol_pascard.Script_record
+module Ep = Cabol_pascard.Ep_compile
 module Pas_lower = Cabol_pascard.Lower
 module Pas_ast = Cabol_pascard.Ast
 module Diag = Cabol_backend.Diagnostic
@@ -186,6 +192,27 @@ let fc07_direct ~output_file path =
         ^ String.concat "; "
             (List.map Diag.to_string outcome.Compile.diagnostics))
 
+let locked_direct ~label ~output_file:_ path =
+  let source = read_text path in
+  let outcome = Ep.compile_source ~filename:path source in
+  match outcome.Compile.artifacts with
+  | Some artifacts -> artifacts
+  | None ->
+      assert_failure
+        (label ^ ": direct locked lowerer produced no artifact: "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+
+(* Route-aware direct lowerer: locked enrolled ports (lane-88 b1 rewrites)
+   take the locked direct lowerer; the older routes keep their walkers.
+   FC07 has no old-route form left (its port is locked), so the FC07
+   script-record leg only serves pre-locked sources. *)
+let direct_lower ~label ~output_file path =
+  let source = read_text path in
+  if Ep.is_locked_surface source then locked_direct ~label ~output_file path
+  else if label = "FC07" then fc07_direct ~output_file path
+  else canonical_direct ~label ~output_file path
+
 let compile_installed_route (label, relative, _) =
   let path = abs relative in
   let root = Filename.temp_file "pascard_rb01_" "" in
@@ -216,10 +243,7 @@ let compile_installed_route (label, relative, _) =
         ~printer:string_of_int 0 status;
       assert_equal ~msg:(label ^ " installed stdout") "" (read_text stdout);
       assert_equal ~msg:(label ^ " installed stderr") "" (read_text stderr);
-      let direct =
-        if label = "FC07" then fc07_direct ~output_file:pretty path
-        else canonical_direct ~label ~output_file:pretty path
-      in
+      let direct = direct_lower ~label ~output_file:pretty path in
       let shipped =
         { direct with Arts.uplc_text = read_text pretty;
           uplc_compact_text = Some (read_text compact);
@@ -346,8 +370,38 @@ let hex_bytes hex =
   | Some bytes -> Bytes.to_string bytes
   | None -> assert_failure ("bad hex literal " ^ hex)
 
+(* Fillers are 28-byte hashes: the locked signatory walk (FAM-2/LD-P3,
+   pinned in test_fc07_datum_arity) requires every list element to decode
+   as a 28-byte key hash, like the datum key slots. The retired routes
+   tolerated short labels; the locked ports reject them as malformed, so
+   boundary fillers carry ledger-shaped bytes on both routes. *)
 let filler_signers count prefix =
-  List.init count (fun index -> Printf.sprintf "%s-%d" prefix index)
+  List.init count (fun index ->
+      let s = Printf.sprintf "%s-%d" prefix index in
+      let pad = 28 - String.length s in
+      if pad < 0 then
+        assert_failure ("filler label exceeds 28 bytes: " ^ s)
+      else if pad = 0 then s
+      else s ^ String.make pad '.')
+
+(* Ledger-shaped stand-in for the teaching "ben" beneficiary: 28 bytes so
+   locked datum casts and the signatory walk accept it. *)
+let ben28 = String.make 28 'b'
+
+(* Ledger-shaped FC05 vault keys (r2 item 4): the enrolled vault is locked
+   surface, so its PaymentKeyHash datum fields and signatories must be
+   28 bytes; the short "ben"/"cust"/"other" labels the older route
+   tolerated reject as malformed. The frozen Constr 0
+   [beneficiary, custodian, deadline, minimum] ABI is unchanged. *)
+let cust28 = String.make 28 'c'
+let other28 = String.make 28 'o'
+
+(* Ledger-shaped FC06 keys: the locked FC06 port reads seller/buyer as
+   PaymentKeyHash datum fields and signatories through the 28-byte
+   signatory walk (FAM-2/LD-P3), so the short teaching labels the older
+   route tolerated reject as malformed. Outputs stay short: unwalked. *)
+let seller28 = String.make 28 's'
+let buyer28 = String.make 28 'b'
 
 let distinct_outputs count prefix =
   List.init count (fun index -> (prefix, index + 1))
@@ -391,18 +445,18 @@ let test_s8_signer_boundaries _ =
           let data signers =
             spending_with_datum
               ~datum:
-                (Fx.data_vesting_datum ~beneficiary:"ben" ~deadline_ms:1000)
+                (Fx.data_vesting_datum ~beneficiary:ben28 ~deadline_ms:1000)
               ~redeemer:(data_i 0) ~signatories:signers
-              ~outputs:[ ("ben", 40) ] ~validity_lower:1000 ()
+              ~outputs:[ (ben28, 40) ] ~validity_lower:1000 ()
           in
           accept ~label:(route ^ ": beneficiary last at 8") arts
-            (data (filler_signers 7 (route ^ "-f") @ [ "ben" ]));
+            (data (filler_signers 7 (route ^ "-f") @ [ ben28 ]));
           accept ~label:(route ^ ": beneficiary last at 9") arts
-            (data (filler_signers 8 (route ^ "-f") @ [ "ben" ]));
+            (data (filler_signers 8 (route ^ "-f") @ [ ben28 ]));
           accept
             ~label:(route ^ ": beneficiary first + ninth accepts")
             arts
-            (data ("ben" :: filler_signers 8 (route ^ "-f")));
+            (data (ben28 :: filler_signers 8 (route ^ "-f")));
           reject
             ~label:(route ^ ": beneficiary absent rejects")
             arts
@@ -433,7 +487,7 @@ let test_s8_signer_boundaries _ =
 
 let fc05_vault_datum () =
   data_constr 0
-    [ U.B (Bytes.of_string "ben"); U.B (Bytes.of_string "cust");
+    [ U.B (Bytes.of_string ben28); U.B (Bytes.of_string cust28);
       data_i 1000; data_i 40 ]
 
 let fc05_claim_data ~signatories ~outputs =
@@ -445,30 +499,30 @@ let test_o8_output_boundaries _ =
   with_retained ~label:"FC05-O" arts (fun arts ->
       let unrelated = distinct_outputs 7 "fc05-o" in
       accept ~label:"FC05 claim: required payment last at 8" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(unrelated @ [ ("ben", 40) ]));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:(unrelated @ [ (ben28, 40) ]));
       accept ~label:"FC05 claim: required payment last at 9" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(distinct_outputs 8 "fc05-o" @ [ ("ben", 40) ]));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:(distinct_outputs 8 "fc05-o" @ [ (ben28, 40) ]));
       accept
         ~label:"FC05 claim: sufficient payment first + ninth output accepts"
         arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(("ben", 40) :: distinct_outputs 8 "fc05-o"));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:((ben28, 40) :: distinct_outputs 8 "fc05-o"));
       reject
         ~label:"FC05 claim: nine outputs without the payment rejects"
         arts
-        (fc05_claim_data ~signatories:[ "ben" ]
+        (fc05_claim_data ~signatories:[ ben28 ]
            ~outputs:(distinct_outputs 9 "fc05-o"));
       accept ~label:"FC05 claim: eight outputs with payment first" arts
-        (fc05_claim_data ~signatories:[ "ben" ]
-           ~outputs:(("ben", 40) :: distinct_outputs 7 "fc05-o"));
+        (fc05_claim_data ~signatories:[ ben28 ]
+           ~outputs:((ben28, 40) :: distinct_outputs 7 "fc05-o"));
       (* Cancel does not inspect outputs: nine outputs still accept. *)
       accept
         ~label:"FC05 cancel: nine outputs accept (no output walk)"
         arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
-           ~redeemer:(data_constr 1 []) ~signatories:[ "cust" ]
+           ~redeemer:(data_constr 1 []) ~signatories:[ cust28 ]
            ~outputs:(distinct_outputs 9 "fc05-cancel-o") ~validity_lower:0 ()))
 
 (* —— I=64 authority-input boundary matrix (FC04) —— *)
@@ -569,7 +623,7 @@ let fc06_hashlock =
 
 let fc06_htlc_datum () =
   data_constr 0
-    [ U.B (Bytes.of_string "seller"); U.B (Bytes.of_string "buyer");
+    [ U.B (Bytes.of_string seller28); U.B (Bytes.of_string buyer28);
       U.B (Bytes.of_string fc06_hashlock); data_i 1000 ]
 
 let test_fc06_s8_signer_boundaries _ =
@@ -581,11 +635,11 @@ let test_fc06_s8_signer_boundaries _ =
           ~signatories:signers ~outputs:[ ("buyer", 1) ] ~validity_lower:1000 ()
       in
       accept ~label:"FC06 claim: buyer last at 8" arts
-        (claim (filler_signers 7 "fc06-f" @ [ "buyer" ]));
+        (claim (filler_signers 7 "fc06-f" @ [ buyer28 ]));
       accept ~label:"FC06 claim: buyer last at 9" arts
-        (claim (filler_signers 8 "fc06-f" @ [ "buyer" ]));
+        (claim (filler_signers 8 "fc06-f" @ [ buyer28 ]));
       accept ~label:"FC06 claim: buyer first + ninth accepts" arts
-        (claim ("buyer" :: filler_signers 8 "fc06-f"));
+        (claim (buyer28 :: filler_signers 8 "fc06-f"));
       reject ~label:"FC06 claim: buyer absent rejects" arts
         (claim (filler_signers 9 "fc06-f"));
       let refund signers =
@@ -594,11 +648,11 @@ let test_fc06_s8_signer_boundaries _ =
           ~outputs:[ ("seller", 1) ] ~validity_lower:1001 ()
       in
       accept ~label:"FC06 refund: seller last at 8" arts
-        (refund (filler_signers 7 "fc06-rf" @ [ "seller" ]));
+        (refund (filler_signers 7 "fc06-rf" @ [ seller28 ]));
       accept ~label:"FC06 refund: seller last at 9" arts
-        (refund (filler_signers 8 "fc06-rf" @ [ "seller" ]));
+        (refund (filler_signers 8 "fc06-rf" @ [ seller28 ]));
       accept ~label:"FC06 refund: seller first + ninth accepts" arts
-        (refund ("seller" :: filler_signers 8 "fc06-rf"));
+        (refund (seller28 :: filler_signers 8 "fc06-rf"));
       reject ~label:"FC06 refund: seller absent rejects" arts
         (refund (filler_signers 9 "fc06-rf")))
 
@@ -609,52 +663,52 @@ let test_fc05_fc07_s8_signer_boundaries _ =
   with_retained ~label:"FC05-S" fc05 (fun arts ->
       accept ~label:"FC05 claim: beneficiary last at 8" arts
         (fc05_claim_data
-           ~signatories:(filler_signers 7 "fc05-f" @ [ "ben" ])
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(filler_signers 7 "fc05-f" @ [ ben28 ])
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 claim: beneficiary last at 9" arts
         (fc05_claim_data
-           ~signatories:(filler_signers 8 "fc05-f" @ [ "ben" ])
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(filler_signers 8 "fc05-f" @ [ ben28 ])
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 claim: beneficiary first + ninth accepts" arts
         (fc05_claim_data
-           ~signatories:("ben" :: filler_signers 8 "fc05-f")
-           ~outputs:[ ("ben", 40) ]);
+           ~signatories:(ben28 :: filler_signers 8 "fc05-f")
+           ~outputs:[ (ben28, 40) ]);
       reject ~label:"FC05 claim: beneficiary absent rejects" arts
         (fc05_claim_data
            ~signatories:(filler_signers 9 "fc05-f")
-           ~outputs:[ ("ben", 40) ]);
+           ~outputs:[ (ben28, 40) ]);
       accept ~label:"FC05 cancel: custodian last at 8" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:(filler_signers 7 "fc05-cf" @ [ "cust" ])
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(filler_signers 7 "fc05-cf" @ [ cust28 ])
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       accept ~label:"FC05 cancel: custodian last at 9" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:(filler_signers 8 "fc05-cf" @ [ "cust" ])
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(filler_signers 8 "fc05-cf" @ [ cust28 ])
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       accept ~label:"FC05 cancel: custodian with ninth signer accepts" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
-           ~signatories:("cust" :: filler_signers 8 "fc05-cf")
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+           ~signatories:(cust28 :: filler_signers 8 "fc05-cf")
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ());
       reject ~label:"FC05 cancel: custodian absent rejects" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
            ~signatories:(filler_signers 9 "fc05-cf")
-           ~outputs:[ ("other", 0) ] ~validity_lower:0 ()));
+           ~outputs:[ (other28, 0) ] ~validity_lower:0 ()));
   let fc07 = compile_route ~label:"FC07" (abs rel_fc07) in
   with_retained ~label:"FC07-S" fc07 (fun arts ->
       let data signers =
         spending_with_datum
-          ~datum:(data_constr 0 [ U.B (Bytes.of_string "ben") ])
+          ~datum:(data_constr 0 [ U.B (Bytes.of_string ben28) ])
           ~redeemer:(data_i 0) ~signatories:signers
           ~outputs:[ ("ben", 1) ] ~validity_lower:0 ()
       in
       (* The FC07 datum-arity suite keeps first-at-8 and both S=9 orders;
          this is the missing last-at-8 order on the shipped route. *)
       accept ~label:"FC07: beneficiary last at 8" arts
-        (data (filler_signers 7 "fc07-f" @ [ "ben" ])))
+        (data (filler_signers 7 "fc07-f" @ [ ben28 ])))
 
 (* —— FC00: no dummy on-chain walk; Spending gate stays —— *)
 
@@ -669,6 +723,15 @@ let test_fc00_has_no_dummy_walk _ =
         (with_signatories (filler_signers 9 "fc00-s") (spending_base ())))
 
 (* —— FC03 `bounded N` is an author cap; N < 1 is PASC-P5-E010 —— *)
+
+let has_substring hay needle =
+  let n = String.length needle and m = String.length hay in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub hay i n = needle then true
+    else go (i + 1)
+  in
+  n <> 0 && go 0
 
 let replace_first source needle replacement =
   let rec find index =
@@ -686,7 +749,20 @@ let replace_first source needle replacement =
 
 let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
   let source = read_text (abs rel_fc03) in
-  let with_bound n =
+  if Ep.is_locked_surface source then (
+    (* Locked FC03 expresses the 2-of-3 threshold structurally (a Boolean
+       combination of SignedBy legs); there is no bounded-cap form, so the
+       author-cap mutation has no anchor. The threshold behavior itself is
+       pinned by the s8 cells above; here the enrolled port must compile. *)
+    let outcome = P.compile_source source in
+    assert_bool "locked FC03 compiles"
+      (outcome.Compile.artifacts <> None
+      && not
+           (List.exists
+              (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+              outcome.Compile.diagnostics)))
+  else (
+    let with_bound n =
     replace_first source "Signatories in"
       ("Signatories bounded " ^ string_of_int n ^ " in")
   in
@@ -715,14 +791,49 @@ let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
             (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
             nine.Compile.diagnostics));
   refuse "bounded 0" (with_bound 0);
-  refuse "bounded -1" (with_bound (-1))
+  refuse "bounded -1" (with_bound (-1)))
 
 (* —— Source-purpose mutations: owned refusal, no artifact —— *)
 
 let purpose_mutation (id, rel, _) =
   let source = read_text (abs rel) in
-  let mutated =
-    match id with
+  let assert_refused label mutated =
+    let outcome = P.compile_source mutated in
+    assert_equal ~msg:(label ^ ": no artifacts") None
+      outcome.Compile.artifacts;
+    let errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        outcome.Compile.diagnostics
+    in
+    assert_bool (label ^ ": at least one error") (errors <> []);
+    List.iter
+      (fun (d : Diag.t) ->
+        assert_bool (label ^ ": owned PASC diagnostic code")
+          (String.length d.Diag.code >= 5
+          && String.sub d.Diag.code 0 5 = "PASC-"))
+      errors;
+    match (List.hd errors).Diag.primary with
+    | None -> assert_failure (label ^ ": primary span")
+    | Some loc ->
+        assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
+  in
+  if Ep.is_locked_surface source then (
+    (* Locked states its purpose through the ScriptInfo cast; a purpose
+       line is refused at parse (E002) and an unknown script type is
+       refused at unit resolution (E005). Minting ports cast to
+       MintingScript instead of SpendingScript. *)
+    assert_refused (id ^ "/purpose-line") (source ^ "\npurpose withdrawing\n");
+    let anchor =
+      if has_substring source "PlutusV3.SpendingScript" then
+        "PlutusV3.SpendingScript"
+      else "PlutusV3.MintingScript"
+    in
+    assert_refused (id ^ "/unknown-script")
+      (replace_first source anchor "PlutusV3.NoSuchScript"))
+  else
+    let mutated =
+      match id with
     | "FC00" ->
         (* Empty accept is GEN-7 purpose-generic. Keep a parse-level
            refusal with an unknown purpose token. *)
@@ -757,26 +868,7 @@ let purpose_mutation (id, rel, _) =
         replace_first source "purpose spending\n" "purpose minting\n"
     | _ -> assert_failure "unknown route"
   in
-  let outcome = P.compile_source mutated in
-  assert_equal ~msg:(id ^ " purpose mutation: no artifacts") None
-    outcome.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      outcome.Compile.diagnostics
-  in
-  assert_bool (id ^ " purpose mutation: at least one error") (errors <> []);
-  List.iter
-    (fun (d : Diag.t) ->
-      assert_bool (id ^ ": owned PASC diagnostic code")
-        (String.length d.Diag.code >= 5
-        && String.sub d.Diag.code 0 5 = "PASC-"))
-    errors;
-  match (List.hd errors).Diag.primary with
-  | None -> assert_failure (id ^ " purpose mutation: primary span")
-  | Some loc ->
-      assert_bool (id ^ " purpose mutation: primary line")
-        (loc.Diag.line_start >= 1)
+  assert_refused (id ^ " purpose mutation") mutated
 
 let test_source_purpose_mutations _ = List.iter purpose_mutation enrolled_table
 

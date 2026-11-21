@@ -201,42 +201,53 @@
    - a token-bearing tx without the party key's signature is rejected
    here and accepted there; a signed tx without the token is accepted
    here and rejected there.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleReverseConvertible;
-params Context
-purpose spending
-type ReverseConvertibleDatum record
-  investor: PaymentKeyHash;
-  bondProvider: PaymentKeyHash;
-  optionCounterparty: PaymentKeyHash;
-  issuePrice: Integer;
-  strike: Integer;
-  ratio: Integer;
-  maturity: Integer;
-end;
-type ReverseConvertibleInput = (InvestorIssueDeposit, ProviderFaceDeposit, CounterpartyExercise, CounterpartyUnderlyingDeposit);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ReverseConvertibleDatum = record
+    investor: PaymentKeyHash;
+    bondProvider: PaymentKeyHash;
+    optionCounterparty: PaymentKeyHash;
+    issuePrice: Integer;
+    strike: Integer;
+    ratio: Integer;
+    maturity: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ReverseConvertibleDatum;
+
 begin
-  case Context.Redeemer of
-  InvestorIssueDeposit: begin
-    require Context.Tx.SignedBy(Datum.investor);
-    require Context.Tx.ValuePaidToAtLeast(Datum.bondProvider, Datum.issuePrice);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ReverseConvertibleDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.investor));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.bondProvider, D.issuePrice));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.bondProvider));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.optionCounterparty));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.maturity));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.optionCounterparty));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.optionCounterparty, D.strike));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.investor, D.ratio));
+      accept;
   end;
-  ProviderFaceDeposit: begin
-    require Context.Tx.SignedBy(Datum.bondProvider);
-    accept
-  end;
-  CounterpartyExercise: begin
-    require Context.Tx.SignedBy(Datum.optionCounterparty);
-    require Context.Validity.StartsAtOrAfter(Datum.maturity);
-    accept
-  end;
-  CounterpartyUnderlyingDeposit: begin
-    require Context.Tx.SignedBy(Datum.optionCounterparty);
-    require Context.Tx.ValuePaidToAtLeast(Datum.optionCounterparty, Datum.strike);
-    require Context.Tx.ValuePaidToAtLeast(Datum.investor, Datum.ratio);
-    accept
-  end
-  end
 end.

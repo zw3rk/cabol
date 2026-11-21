@@ -764,7 +764,8 @@ let datum_prologue b ~context_var ~records ~bytes_fields ~int_fields ~reject
     - an unresolved own reference (no input carries it) — ordinary reject;
     - non-Constr / non-bytes / non-integer shapes error the UPLC builtin
       (fail closed), the value lane's law. *)
-let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
+let own_hash_term b ~context_var ~reject ?(skip_si_tag = false)
+    (k : string -> C.term) : C.term =
   let own_k = fresh b "owk" in
   let own = fresh b "own" in
   (* The inputs walk: state (xs, found, acc). [found] is the value lane's
@@ -898,12 +899,20 @@ let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
       (fun c_fields ->
         proj_field b ~fields:c_fields
           ~index:P3.ScriptContext.script_info_idx (fun si_d ->
-          expect_constr
-            b
-            ~scrut:si_d
-            ~tag:P3.ScriptInfo.spending_tag
-            (* Spending = Constr 1 [TxOutRef; Maybe Datum] *)
-            ~reject
+          (if skip_si_tag then
+             (* Lane 88 r10: the caller already validated this exact SI
+                value against the Spending tag upstream (same context
+                variable, same field index — the check passed to reach
+                here), so re-checking is dead code. Unwrap only: the tag
+                equality and its reject arm are unreachable. *)
+             (fun k -> un_constr b ~scrut:si_d (fun _tag si_fields -> k si_fields))
+           else
+             expect_constr
+               b
+               ~scrut:si_d
+               ~tag:P3.ScriptInfo.spending_tag
+               (* Spending = Constr 1 [TxOutRef; Maybe Datum] *)
+               ~reject)
             (fun si_fields ->
               proj_field b ~fields:si_fields
                 ~index:P3.ScriptInfo.Spending.tx_out_ref_idx (fun ref_d ->
@@ -924,6 +933,21 @@ let own_hash_term b ~context_var ~reject (k : string -> C.term) : C.term =
                       ~body:(fun ~self ->
                         loop_body ~self ~rid:decoded_rid
                           ~ridx:decoded_ridx)))))))))))))))
+
+(** Own-hash identity — OwnHashIs: the prologue walk derives the running
+    script's own credential payload from the transaction context, and
+    bytewise equality against the expected credential decides the leg.
+    The walk itself takes a materialized expected term, so the locked
+    twin can share it without a surface operand map. A credential
+    mismatch runs [leg_false] (the B1 verdict site); every malformed
+    shape fails closed in the walk. *)
+let own_hash_is_leg_term b ~context_var ~expected_term ~reject_message
+    ~leg_false ~success ~skip_si_tag : C.term =
+  let reject = reject_t b reject_message in
+  own_hash_term b ~context_var ~reject ~skip_si_tag (fun own ->
+    equals_bytes_term b ~left:own
+      ~right_term:(bytes_term_of b expected_term)
+      (fun eq -> C.TIf (v b eq, success, leg_false)))
 
 (* ------------------------------------------------------------------ *)
 (* Legs                                                                *)
@@ -1035,18 +1059,17 @@ let rec int_operand_value b ~span ~operands (op : P.int_operand)
     of the asset. Absent assets count as 0 for that output. The negative-
     bound guard applies here too (hoisted before the walk — one check):
     a negative live minimum rejects instead of holding trivially
-    (bound ≤ have with absent-as-0 quantities), matching the sum legs. *)
-let output_existence_leg b ~context_var ~operands ~span ~party
-    ~(asset : bytes_term * bytes_term) ~quantity ~reject_message ~success :
-    (C.term, B.Diagnostic.t) result =
+    (bound ≤ have with absent-as-0 quantities), matching the sum legs.
+    The walk itself takes a materialized quantity term, so the locked
+    twin can share it without a surface operand map. A [leg_false]
+    continuation runs when no output carries the quantity (the B1
+    verdict site); malformed shapes stay located rejects. *)
+let output_existence_leg_term b ~context_var ~(asset : bytes_term * bytes_term)
+    ~quantity_term ~party_term ~reject_message ~leg_false ~success : C.term =
   let cs, tn = asset in
-  let* party_term = operand_bytes b ~span ~operands party in
   let reject = reject_t b reject_message in
   let params = [ fresh b "xws" ] in
   let term =
-    (* M-P: the quantity may be an arithmetic tree — materialize it in CPS
-       (with the zero-divisor guard for div/mod) before the walk. *)
-    int_operand_value b ~span ~operands quantity (fun quantity_term ->
       txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
         guard_non_negative b ~bound:quantity_term ~reject (fun () ->
@@ -1060,7 +1083,7 @@ let output_existence_leg b ~context_var ~operands ~span ~party
           let rest = fresh b "xwr" in
           let self_call rest' = C.TApp (C.TVar self, [ v b rest' ]) in
           lc b null_k [ is_nil ]
-            (C.TIf (v b is_nil, reject,
+            (C.TIf (v b is_nil, leg_false,
                lc b head_k [ out ]
                  (lc b tail_k [ rest ]
                     (decode_txout b ~party_term ~reject
@@ -1078,7 +1101,27 @@ let output_existence_leg b ~context_var ~operands ~span ~party
                        out)
                     (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                  (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-            (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+            (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))
+  in
+  term
+
+(** The surface-operand entry point behind
+    {!output_existence_leg_term}: materialize the party bytes and an
+    integer quantity through their operand walks, then run the shared
+    walk. The exhausted list runs [reject] (a top-level leg reports its
+    own located failure). *)
+let output_existence_leg b ~context_var ~operands ~span ~party
+    ~(asset : bytes_term * bytes_term) ~quantity ~reject_message ~success :
+    (C.term, B.Diagnostic.t) result =
+  let* party_term = operand_bytes b ~span ~operands party in
+  let term =
+    (* M-P: the quantity may be an arithmetic tree — materialize it in CPS
+       (with the zero-divisor guard for div/mod) before the walk. *)
+    int_operand_value b ~span ~operands quantity (fun quantity_term ->
+        output_existence_leg_term b ~context_var ~asset ~quantity_term
+          ~party_term ~reject_message
+          ~leg_false:(reject_t b reject_message)
+          ~success)
   in
   Ok term
 
@@ -1086,18 +1129,16 @@ let output_existence_leg b ~context_var ~operands ~span ~party
     party contributes its quantity (lane l97-paidsum: the earlier
     serialized-identical-output dedup was a wrong-verdict defect on equal
     amounts — the ledger's outputs form a list, not a set), accept iff
-    the total is ≥ [bound]. *)
-let output_sum_leg b ~context_var ~operands ~span ~party
-    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
-    (C.term, B.Diagnostic.t) result =
+    the total is ≥ [bound]. The walk itself takes a materialized bound
+    term, so the locked twin can share it without a surface operand map.
+    A below-bound total runs [leg_false] (the B1 verdict site);
+    malformed shapes stay located rejects. *)
+let output_sum_leg_term b ~context_var ~(asset : bytes_term * bytes_term)
+    ~bound_term ~party_term ~reject_message ~leg_false ~success : C.term =
   let cs, tn = asset in
-  let* party_term = operand_bytes b ~span ~operands party in
   let reject = reject_t b reject_message in
   let params = [ fresh b "sws"; fresh b "sac" ] in
   let term =
-    (* M-P: the bound may be an arithmetic tree — materialize it in CPS
-       (with the zero-divisor guard for div/mod) before the walk. *)
-    int_operand_value b ~span ~operands bound (fun bound_term ->
       txinfo_fields b ~context_var ~reject (fun ti_fields ->
       outputs_list b ~ti_fields (fun outs ->
           let acc0 = fresh b "ac0" in
@@ -1118,7 +1159,7 @@ let output_sum_leg b ~context_var ~operands ~span ~party
                 let threshold =
                   guard_non_negative b ~bound:bound_term ~reject (fun () ->
                     at_least b ~bound:bound_term ~have:acc (fun ok ->
-                      C.TIf (v b ok, success, reject)))
+                      C.TIf (v b ok, success, leg_false)))
                 in
                 lc b null_k [ is_nil ]
                   (C.TIf (v b is_nil, threshold,
@@ -1138,7 +1179,24 @@ let output_sum_leg b ~context_var ~operands ~span ~party
                              out)
                           (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                        (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+                  (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))
+  in
+  term
+
+(** The surface-operand entry point behind {!output_sum_leg_term}:
+    materialize the party bytes and an integer bound through their
+    operand walks, then run the shared walk. A below-bound total runs
+    [reject] (a top-level leg reports its own located failure). *)
+let output_sum_leg b ~context_var ~operands ~span ~party
+    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
+    (C.term, B.Diagnostic.t) result =
+  let* party_term = operand_bytes b ~span ~operands party in
+  let term =
+    (* M-P: the bound may be an arithmetic tree — materialize it in CPS
+       (with the zero-divisor guard for div/mod) before the walk. *)
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+        output_sum_leg_term b ~context_var ~asset ~bound_term ~party_term
+          ~reject_message ~leg_false:(reject_t b reject_message) ~success)
   in
   Ok term
 
@@ -1194,16 +1252,16 @@ let mint_exact_leg b ~context_var ~operands ~span ~(asset : bytes_term * bytes_t
 (** Input-side — SpendsAssetAtLeast: sum the asset quantity over DISTINCT
     inputs' TxOut Values (TxInInfo = Constr 0 [TxOutRef, TxOut]; dedup by
     serialized TxInInfo), accept iff ≥ [bound]. The bound may be an
-    arithmetic tree (M-P): materialize it in CPS before the walk. *)
-let input_sum_leg b ~context_var ~operands ~span
-    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
-    (C.term, B.Diagnostic.t) result =
+    arithmetic tree (M-P): materialize it in CPS before the walk. The
+    walk itself takes a materialized bound term, so the locked twin
+    can share it without a surface operand map. *)
+let input_sum_leg_term b ~context_var ~(asset : bytes_term * bytes_term)
+    ~bound_term ~reject_message ~leg_false ~success : C.term =
   let cs, tn = asset in
   let reject = reject_t b reject_message in
   let params = [ fresh b "iws"; fresh b "iac"; fresh b "iwd" ] in
   let term =
-    int_operand_value b ~span ~operands bound (fun bound_term ->
-      txinfo_fields b ~context_var ~reject (fun ti_fields ->
+    txinfo_fields b ~context_var ~reject (fun ti_fields ->
       inputs_list b ~ti_fields (fun ins ->
         nil_list b (fun seen0 ->
           let acc0 = fresh b "iac0" in
@@ -1229,7 +1287,7 @@ let input_sum_leg b ~context_var ~operands ~span
                   let threshold =
                     guard_non_negative b ~bound:bound_term ~reject (fun () ->
                       at_least b ~bound:bound_term ~have:acc (fun ok ->
-                        C.TIf (v b ok, success, reject)))
+                        C.TIf (v b ok, success, leg_false)))
                   in
                   let seen_walk =
                     let cparams = [ fresh b "jws" ] in
@@ -1304,7 +1362,21 @@ let input_sum_leg b ~context_var ~operands ~span
                                seen_walk)
                             (C.TPrimApp (C.PTailList, [ v b xs ], tail_k)))
                          (C.TPrimApp (C.PHeadList, [ v b xs ], head_k))))
-                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k))))))))
+                    (C.TPrimApp (C.PNullList, [ v b xs ], null_k)))))))
+  in
+  term
+
+(** The surface-operand entry point behind {!input_sum_leg_term}:
+    materialize an integer bound through [int_operand_value], then run
+    the shared walk. *)
+let input_sum_leg b ~context_var ~operands ~span
+    ~(asset : bytes_term * bytes_term) ~bound ~reject_message ~success :
+    (C.term, B.Diagnostic.t) result =
+  let term =
+    int_operand_value b ~span ~operands bound (fun bound_term ->
+        input_sum_leg_term b ~context_var ~asset ~bound_term ~reject_message
+          ~leg_false:(reject_t b reject_message)
+          ~success)
   in
   Ok term
 
@@ -1607,17 +1679,21 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
          credential operand. Equality is bytewise on the credential
          payload; every malformed shape fails closed in the walk. *)
       let* expected_term = operand_bytes b ~span ~operands expected in
-      let reject =
-        reject_t b
-          "pascard-identity: the running script's own credential is not \
-           the declared credential (or the spending context's own \
-           reference did not resolve to a script credential)"
-      in
       let term =
-        own_hash_term b ~context_var ~reject (fun own ->
-          equals_bytes_term b ~left:own
-            ~right_term:(bytes_term_of b expected_term)
-            (fun eq -> C.TIf (v b eq, success, reject)))
+        own_hash_is_leg_term b ~context_var ~expected_term
+          ~reject_message:
+            "pascard-identity: the running script's own credential is not \
+             the declared credential (or the spending context's own \
+             reference did not resolve to a script credential)"
+          ~leg_false:
+            (reject_t b
+               "pascard-identity: the running script's own credential is \
+                not the declared credential (or the spending context's \
+                own reference did not resolve to a script credential)")
+          ~success
+          (* Value route: the prologue runs this same walk first with no
+             upstream SI validation, so the leg keeps the full walk. *)
+          ~skip_si_tag:false
       in
       term_of term)
   | other ->
