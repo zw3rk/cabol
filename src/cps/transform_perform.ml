@@ -9786,21 +9786,28 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
         scan args
     | _ -> None
   in
-  (* Lane 86 r14b keep: the first paste-occurring name no caller
-     binding or declaration reaches that lane 69's machinery stays
-     silent on (a loop-counter, write or wrapper binder the shared
-     callee cannot see). A read lane 69 records that survives free
-     to the validator is lane 69's located refusal (BE-CPS-WF at the
-     read, or did-you-mean CBL-84 at the operand); the keep defers
-     to it — unless the name is a parameter of the shared function
-     being built, which the post-resolution wrapper binds (silencing
-     the validator downstream). An unrecorded, bound or
-     wrapper-bound survivor would otherwise compile the paste to a
-     value, fault or capture where the decided behavior is a located
-     refusal, so the keep emits lane 69's no-declaration wording at
-     the read span. Compiler-minted names ([Utils.fresh_var_locs])
-     are machinery, never a user read. Returns the name with its
-     first located read span. *)
+  (* Lane 86 r15 (controller ruling 2026-11-21, review r14 N1):
+     narrowed keep. The blanket call-site refusal is gone: a read no
+     caller binding or declaration reaches that the resolved paste
+     leaves free is lane 69's located refusal (BE-CPS-WF at the read,
+     or did-you-mean CBL-84 at the operand); the keep defers to it —
+     unless the name is a parameter of the shared function being
+     built, which the post-resolution wrapper binds (silencing the
+     validator downstream). The keep fires only where, without it,
+     the merged tree would produce a wrong value, a crash, or an
+     unlocated error: the paste binds the name at its first located
+     read, and a nested performed paragraph reads it (a paragraph
+     performed from a performed paragraph — the R15 shape, where the
+     nested callee reads what the shared callee's loop or write
+     binds: r15b2, n3-*, the f6 caseonly and undeclared-shared
+     cells). A paste-internal binder with no nested reader means the
+     paste itself threads the value to its own reads — the merged
+     tree produces the COBOL value (the kp / c7_f / c7_g / m10 /
+     q1-c7_i classes, 40 b0 cells) — so the keep stays silent. The
+     span is lane 69's recorded read span (R20-B3), so the keep and
+     lane 69's own validator report the same span (m09 at 18:21).
+     Compiler-minted names ([Utils.fresh_var_locs]) are machinery,
+     never a user read. Returns the name with its span. *)
   let keep_bound_unreached bound f r =
     (* Shared-function binders are compiler-generated: never report
        them (same exclusion as the removed post-resolution check). *)
@@ -9864,6 +9871,67 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     in
     let names = List.rev (occurs [] r) in
     let params = f.spec.params in
+    (* True iff a paste-internal binder ([TLet] name, join
+       continuation or join parameter) dominates [v]'s first located
+       read in paste walk order: the paste itself provides the name
+       at its first read (a MOVE / COMPUTE write or loop-counter
+       [TLet]). Mirrors
+       [first_located_read]'s walk; binders in the read expression
+       itself do not count (a [TLet] scopes over its body, join
+       parameters over the join body, the continuation over both). *)
+    let rec paste_binds_first_read v t bound =
+      match t with
+      | TLocated (_, t') -> paste_binds_first_read v t' bound
+      | TVar w when w = v && perform_marker_name w = None -> bound
+      | TVar _ -> false
+      | TLet (_, e, body) ->
+          paste_binds_first_read v e bound
+          || paste_binds_first_read v body true
+      | TLetCont (_, _, c, a) ->
+          paste_binds_first_read v c true || paste_binds_first_read v a true
+      | TIf (c, th, el) ->
+          paste_binds_first_read v c bound
+          || paste_binds_first_read v th bound
+          || paste_binds_first_read v el bound
+      | TApp (f_, args) ->
+          paste_binds_first_read v f_ bound
+          || List.exists (fun a -> paste_binds_first_read v a bound) args
+      | TContApp (_, args) | TPrimApp (_, args, _) ->
+          List.exists (fun a -> paste_binds_first_read v a bound) args
+      | _ -> false
+    in
+    (* Lane 86 r15: a nested paragraph reads [v]. Direct PERFORM
+       targets come from the source statements ([direct_callees]); a
+       paragraph is nested when a performed paragraph performs it
+       (the entry's direct callees are depth 1, never nested).
+       Shared-function splice bodies carry their paragraphs' direct
+       reads (paragraph markers excluded); dead paragraphs have no
+       shared function, so their reads never count. Exact spelling:
+       the keep's names are exact-spelled reads. *)
+    let para_names = ctx.Transform_context.paragraph_names in
+    let para_stmts = ctx.Transform_context.paragraph_stmts in
+    let performs name =
+      match List.assoc_opt name para_stmts with
+      | None -> []
+      | Some stmts -> direct_callees para_names stmts
+    in
+    let performed name =
+      List.exists (fun q -> List.mem name (performs q)) para_names
+    in
+    let is_nested name =
+      List.exists
+        (fun m -> List.mem name (performs m) && performed m)
+        para_names
+    in
+    let reads_name e v =
+      List.mem v
+        (List.filter
+           (fun w -> perform_marker_name w = None)
+           (body_free_vars_list e.splice_body))
+    in
+    let has_nested_reader v =
+      List.exists (fun e -> is_nested e.spec.pname && reads_name e v) funcs
+    in
     let rec pick = function
       | [] -> None
       | v :: rest ->
@@ -9876,10 +9944,15 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
           else if
             lane69_records v && List.mem v free && not (List.mem v params)
           then pick rest
+          else if not (paste_binds_first_read v r false) then pick rest
+          else if not (has_nested_reader v) then pick rest
           else (
-            match first_located_read v r with
-            | Some loc -> Some (v, loc)
-            | None -> pick rest)
+            match Utils.cbl84_recorded_read_span v with
+            | Some recloc -> Some (v, recloc)
+            | None -> (
+                match first_located_read v r with
+                | Some loc -> Some (v, loc)
+                | None -> pick rest))
     in
     pick names
   in
