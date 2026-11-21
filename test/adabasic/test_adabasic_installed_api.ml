@@ -168,8 +168,10 @@ let baseline_interfaces =
        the optional [?skip_route_admission] gate (default false), plus
        the evaluation-semantics entries [typecheck_for_eval] and
        [check_source_for_eval] (same checks, no route admission; never
-       used by `adabasic check` or `compile`). Additive only; digest
-       re-pinned. *)
+       used by `adabasic check` or `compile`). Call-site compatible —
+       every existing caller still links unchanged — but not
+       type-identical (an optional argument was inserted, so the value's
+       type changed); digest re-pinned. *)
     ("basic_check.mli", "b5a422712db6391088993b723a5c8732");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
