@@ -63,6 +63,25 @@
   byte-identical rows the option-A ruling requires. Left for the
   controller; the metric change itself is complete per the ruling.
 
+## 2026-11-22 PasCard lane 88 r18 — merge main 4733b2fe8 (review r16 N1/N3)
+
+Lane 88 merges main 4733b2fe8 (lane 99 r11-r12b AdaBasic D2, lane 91
+r16, lane 90 Karda FAM-1) with no history rewrite; the only hand-merge
+is `src/backend/residual_sc_fragment.ml` (lane 99 `~d2_checks` threading
+kept, lane 88 `?fail_term`/`?ti_fields_var` layered on top), the two
+generated manifests re-resolved by procedure. **N1 (ruling-B
+boundary):** a fault that swallows the locked header falls to the older
+route — an unterminated string/comment before the locked markers leaves
+the lenient scan with no markers, so dispatch picks the canonical route
+with BASE's diagnostic and no artifact either side. **N3:** the stale
+FC03 fee row below is refreshed with the reviewer's measured values
+(r16 `q3c_fee*.log`), corroborated on the merged tree (FC03 port flat
+1515/1303 B default, 4336/2860 B -O1): the twin's size over the
+older-route original is a correctness fix — main's locked compiler
+mis-lowers the 2-of-3 or-chain (448 B default, rejects the valid
+a2+a3/a1+a3 pairs) while the twin accepts every valid pair at default
+and -O1.
+
 ## 2026-11-18 PasCard lane 88 r13 — ADDENDUM 8: purpose casts for value legs (D-1), policy-id key slot (D-3)
 
 Lane 88 r13 implements the two 2026-11-18 user decisions. (1) Value
@@ -397,11 +416,21 @@ cap outcome stands as measured. Full table:
   pre-existing ctx_two_fields kind move. N10: the r7 ITEM 1(a) size
   patch also moves checks-ON bytes (FC04 848->808, FC06 1503->1451
   default) with identical verdicts.
-- **N3 FC03/FC05 fee rows (r2-measured old/base + fees on archived
-  builds with pinned pluc; twin bytes corroborated r8 on the merged
-  tree).** FC03 old 414/22700.54 and 820/45767.32; twin ON 1977 and
-  4708, OFF 696/32865.68 and 1290/60865.63 — OFF exceeds old by
-  282 B / 470 B. FC05 dispatch-claim old 1029/53398.14 and
+- **N3 FC03/FC05 fee rows (refreshed r18 with the r16 reviewer's
+  measured values, `T/l88-pascard/review-r16/logs/q3c_fee*.log`,
+  corroborated on the merged tree: FC03 port flat 1515/1303 B default,
+  4336/2860 B -O1).** FC03 old (older-route original, main binary)
+  408/22437 and 812/45395; twin ON 1515/70153-72053 and 4336/203855-208740,
+  OFF 1303/59624-61357 and 2860/130492-134497 — OFF exceeds old by
+  895 B / 2048 B. Main's locked compiler on the merged source is 448 B
+  default but mis-lowers the 2-of-3 or-chain (rejects the valid a2+a3 /
+  a1+a3 pairs), so its bytes are not a cost baseline; the twin agrees
+  with the older-route original on every accept/reject vector at default
+  and -O1. Single-signer cells stay cheaper than the original OFF
+  (shared_signer/FC05-cancel 148/7556 vs 310/15902 default, 267/13922 vs
+  674/35697 -O1; FC07 194/10065 vs 280/14800 default, 540/28292 vs
+  685/36570 -O1) and near-identical ON (331 vs 343 B / 1721 vs 1744 B
+  against main's binary on the same source). FC05 dispatch-claim old 1029/53398.14 and
   2311/121775.28; twin ON 2524/124665.71 and (-O1 unencodable),
   OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
   412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
