@@ -801,8 +801,8 @@ let allocate_exact_shape_names b site ~label ~expected =
    at retained indices the head proof covers the tail step, so only the
    head is proven there.  The datum envelope walks
    keep the default (their tag and arity dispatch already names every
-   short list); the decoded-context ScriptInfo walk keeps the default
-   (the discharged gate proves the ScriptInfo arity first); the
+   short list); the decoded-context ScriptContext field walk keeps the
+   default (the discharged gate proves the ScriptInfo arity first); the
    decoded-context TxInfo walk passes [d2_checks] through. *)
 let[@warning "-16"] validate_exact_list_with_named_fields b site
     ~(label : string) ~(from_var : string) ~(expected : int)

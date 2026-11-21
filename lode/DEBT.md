@@ -1457,7 +1457,8 @@ CLOSED. D2 named checks ship at -O0/-O1/-O2 through the opt-in
 - `validate_exact_list_with_field` and
   `validate_exact_list_with_named_fields` (TxInfo walk) null-prove
   every tail/head step (short TxInfo names the reject; the
-  ScriptInfo walk stays raw, gate-owned);
+  ScriptContext field walk stays raw, gate-owned — the discharged
+  gate proves the ScriptInfo arity first);
 - kind probes (want 0/2/4) before the validRange/outputs/redeemer
   unwraps: validity standalone + in-context _d2 trio, paid
   standalone closures + in-context _d2 pair, redeemer message/hash
@@ -1469,8 +1470,11 @@ Evidence (T/l99-adabasic/r11/): d2-BASE.json vs d2-HEAD.json — all
 default, 0 accept flips at any level; q4-sweep.json — 0 flips and
 0 default/off byte diffs over 221 tracked .abas, 16 o1 + 9 o1-off
 rises all verdict-identical with accept-cell fees
-(q4-analysis.md, q4-rises.json; ADDENDUM 7 holds every twin row
-under the measured probe allowance); 1332-source check==compile
+(q4-analysis.md, q4-rises.json; ADDENDUM 7 recomputed per the
+reviewer's table — every FAM-1 twin row (signer/count/paid/combo,
+OLD = main's shipped-artifact pins) holds with ZERO allowance,
+off/old 0.38-0.95 on the r11 numbers; no tolerance GAPS row.
+Evidence `T/l99-adabasic/review-r11/twin-cap.txt`); 1332-source check==compile
 matrix 0 mismatches (matrix-compare.json, matrix-rises.json);
 1569-file other-language sweep effective 0 DIFF
 (sweep-other.json; the single CU-132 row was a 300 s contention
@@ -1483,6 +1487,44 @@ lane convention (FC01 CPU 34,990,014 -> 43,027,596, memory
 expecting the named reject at -O1 (fault stays at default);
 native-identity 5/5; -O1 source maps full with private a4g0d2_*
 names only (ruling 25).
+
+Lane 99 r12 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits de2c6d89c/a7664765d/96a8629b6): deeper-field residue CLOSED
+(review r11 N1+N4, all pre-existing on BASE, no verdict change):
+- validity core null-proves the range-fields head and both arity
+  tails and kind-probes the lower bound (`range:arity0`,
+  `range:arity1`, lower bound `I 3` name at -O1 on deadline,
+  sharedvalid, claim, fc05port, port01, refund06; the datum-deadline
+  leg keeps the raw walk);
+- paid core kind-probes each output element (`outputs` element `I 1`
+  names at -O1 on paid, claim, fc05port);
+- signer core, count core (member + validate walks) and the Boolean
+  `contains` walk kind-probe each signatory element (element `I 1`
+  names at -O1 on the 16 signer-reading routes);
+- redeemer constr dispatch threads `~d2_checks` into the arm arity
+  walk (fc06port Claim arm names `Constr 0 []`; ADDENDUM 3
+  redeemer-shape class);
+- flat CONTEXT paid legs lower the projected arm through the `_d2`
+  entry, so `-O1 --unchecked=ledger-context` names
+  `outputs:kind_int` (N4); the locked_fc01 `range:kind_int` row is
+  untouched by decision (never edit that directory);
+- review r11 N3 kept: the retained index runs the tail on the raw
+  step (the head proof covers it); measured on the r11 d2 matrix, 0
+  verdict changes and every changed -O1 artifact smaller in flat
+  bytes and fee.
+Mechanism unchanged: opt-in `~d2_checks`, default and
+`--unchecked=ledger-context` default byte-identical. Evidence
+(`T/l99-adabasic/r12/`): d2-BASE.json (534307de5) vs d2-HEAD.json —
+every listed row named at -O1 (and -O1-off where the leg runs: 77
+fault->named, 0 named->fault, 0 flips, unread fields on non-reader
+routes still accept); q4-sweep.json — 221 tracked .abas, 0 flips,
+0 default/off byte diffs, 16 -O1 + 13 -O1-off rises all
+verdict-identical with accept-cell fees (q4-rises.json; twin-cap.txt:
+ADDENDUM 7 holds every FAM-1 twin row with ZERO allowance, off/old
+0.43-0.95); matrix-compare.json — 1332 sources, 0 same-flags
+check==compile mismatches; family-sweep-88.json — 0 diffs;
+srcmap-check.txt — -O1 maps full (positions superset, default
+identical); whole test/adabasic green incl. new test_r12_d2_residue.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
