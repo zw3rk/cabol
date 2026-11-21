@@ -365,9 +365,10 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
            ~success)
   | Redeemer_message message ->
       fragment_result statement.span
-        (Fragment.redeemer_message_is ~scope ~context_var:"ctx" ~message
+        (Fragment.redeemer_message_is_d2 ~scope ~context_var:"ctx" ~message
            ~site:require_site
-           ~reject:"AdaBasic redeemer message REQUIRE failed" ~success)
+           ~reject:"AdaBasic redeemer message REQUIRE failed" ~d2_checks
+           ~success)
   | Authority (tx_id, index) ->
       fragment_result statement.span
         (Enrolled.minting_authority_input_spent_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx"
@@ -380,9 +381,9 @@ let lower_requirement ~scope ?(d2_checks = false) (statement : Core.statement)
            ~reject:"AdaBasic exact-one-mint REQUIRE failed" ~d2_checks ~success)
   | Sha2_256 digest ->
       fragment_result statement.span
-        (Fragment.redeemer_hash_is ~scope ~context_var:"ctx" ~digest
+        (Fragment.redeemer_hash_is_d2 ~scope ~context_var:"ctx" ~digest
            ~site:require_site
-           ~reject:"AdaBasic sha256 REQUIRE failed" ~success)
+           ~reject:"AdaBasic sha256 REQUIRE failed" ~d2_checks ~success)
 
 (** The {!lower_requirement} legs that read the signatories or the redeemer
     from a context the shared decoder already projected. Every check, message
@@ -404,9 +405,10 @@ let lower_requirement_in_context ~context ?(d2_checks = false)
         ~site:require_site ~reject:"AdaBasic signer REQUIRE failed" ~d2_checks
         ~success ()
   | Redeemer_message message ->
-      Fragment.redeemer_message_is_in_context ~context ~message
+      Fragment.redeemer_message_is_in_context_d2 ~context ~message
         ~site:require_site
-        ~reject:"AdaBasic redeemer message REQUIRE failed" ~success
+        ~reject:"AdaBasic redeemer message REQUIRE failed" ~d2_checks
+        ~success
   | Authority _ | Mints_exactly_one | Sha2_256 _ ->
       invalid_arg
         "basic_core_residual: shared-context legs are Signer or \
@@ -782,8 +784,23 @@ let rec lower_boolean supply ~contains_var ~signers_var ~shared
     The checks run in the same order — tails, then the null test, then the
     head — with the same reject messages, so only the repeated walk is
     removed. *)
+let fresh_private supply label =
+  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
+  supply.next <- supply.next + 1;
+  name
+
+(* D2 companion: the list must be non-empty before a tail step, else the
+   named reject. Names are supply-private (never in the source map), and
+   with [d2_checks = false] nothing is allocated. *)
+let d2_nonempty sp supply ~label ~xs ~reject body =
+  let null_k = fresh_private supply (label ^ "_null_k") in
+  let is_null = fresh_private supply (label ^ "_is_null") in
+  Builder.letcont sp null_k [ is_null ]
+    (Builder.if_ sp (Builder.var sp is_null) (Builder.error sp reject) body)
+    (Builder.prim sp Cabol_cps.Cps_ast.PNullList [ Builder.var sp xs ] null_k)
+
 let checked_field supply span ~shape_label ~field_label ~from_var ~expected
-    ~index ~field_var body =
+    ~index ~field_var ~d2_checks body =
   let sp = Runtime.builder_span span in
   let tails_names =
     List.init expected (fun _ ->
@@ -808,13 +825,24 @@ let checked_field supply span ~shape_label ~field_label ~from_var ~expected
       (Builder.prim sp Cabol_cps.Cps_ast.PNullList
          [ Builder.var sp current ] null_k)
   in
+  (* D2: null-prove every tail step, so a short list rejects by name at
+     -O0/-O1/-O2 instead of faulting the tail builtin.  At default/O3
+     the raw steps stand. *)
   let rec walk remaining current =
     match remaining with
     | [] -> null_checked current
     | (tail_k, tail) :: rest ->
-        Builder.letcont sp tail_k [ tail ] (walk rest tail)
-          (Builder.prim sp Cabol_cps.Cps_ast.PTailList
-             [ Builder.var sp current ] tail_k)
+        let step =
+          Builder.letcont sp tail_k [ tail ] (walk rest tail)
+            (Builder.prim sp Cabol_cps.Cps_ast.PTailList
+               [ Builder.var sp current ] tail_k)
+        in
+        if d2_checks then
+          d2_nonempty sp supply ~label:(shape_label ^ "_shape")
+            ~xs:current
+            ~reject:(shape_label ^ " has the wrong field count")
+            step
+        else step
   in
   walk tails_names from_var
 
@@ -898,11 +926,6 @@ let decode_signatories_projected supply span ~context_var ~signers_var body =
    runs. Names come from the shared counter but are never recorded in
    the source map, so evidence and generated-name accounting are
    untouched; with [d2_checks = false] nothing is allocated. *)
-let fresh_private supply label =
-  let name = Printf.sprintf "adabasic_core_d2_%s_%d" label supply.next in
-  supply.next <- supply.next + 1;
-  name
-
 let d2_kind_probe sp supply ~label ~value ~want ~reject body =
   let kind_k = fresh_private supply (label ^ "_kind_k") in
   let kind = fresh_private supply (label ^ "_kind") in
@@ -913,6 +936,7 @@ let d2_kind_probe sp supply ~label ~value ~want ~reject body =
        [ Builder.var sp value;
          branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
        kind_k)
+
 let decode_signatories supply span ~context_var ~signers_var
     ?(d2_checks = false) body =
   let sp = Runtime.builder_span span in
@@ -955,7 +979,7 @@ let decode_signatories supply span ~context_var ~signers_var
       ~from_var:tx_fields
       ~expected:(Cabol_kernel.Script_context.Layout.TxInfo.treasury_donation + 1)
       ~index:Cabol_kernel.Script_context.Layout.TxInfo.signatories
-      ~field_var:signers_data after_signers
+      ~field_var:signers_data ~d2_checks after_signers
   in
   (* D2: kind-probe the TxInfo before its unwrap; the gate proves it
      under payload alone, so this probe is live on the boolean route. *)
@@ -986,13 +1010,16 @@ let decode_signatories supply span ~context_var ~signers_var
             [ Builder.var sp tx_pair ] tx_tag_k))
       tx_unwrap_checked
   in
+  (* D2: no null proofs here — the discharged purpose gate proves the
+     ScriptContext arity first (ctx:arity2 is named at every level), so
+     a short script-context list never reaches this walk. *)
   let sc_fields_body =
     checked_field supply span ~shape_label:"ScriptContext"
       ~field_label:"txinfo" ~from_var:sc_fields
       ~expected:
         (Cabol_kernel.Script_context.Layout.ScriptContext.script_info_idx + 1)
       ~index:Cabol_kernel.Script_context.Layout.ScriptContext.txinfo_idx
-      ~field_var:txinfo tx_decode
+      ~field_var:txinfo ~d2_checks:false tx_decode
   in
   Builder.letcont sp sc_pair_k [ sc_pair ]
     (Builder.letcont sp sc_tag_k [ sc_tag ]

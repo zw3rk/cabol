@@ -852,12 +852,13 @@ let compile_parameterized_structural ?requested_optimization
                        "AdaBasic parameterized Refund signer REQUIRE failed"
                      ~success ()
                  in
-                 Fragment.validity_starts_at_or_after_bound_in_context ~context
+                 Fragment.validity_starts_at_or_after_bound_in_context_d2
+                   ~context
                    ~deadline_var:(use "deadline" deadline_var validity_span)
                    ~site:(fragment_site "validity" validity_span)
                    ~reject:
                      "AdaBasic parameterized Refund validity REQUIRE failed"
-                   ~success:signed))
+                   ~d2_checks ~success:signed))
         in
         (* Lane 98 (Fable r3 N2, ruling 18): the Refund plan checks the
            spent output reference too, fused into the gate walk; the
@@ -898,10 +899,11 @@ let compile_parameterized_structural ?requested_optimization
                ~reject:"AdaBasic parameterized Claim: script purpose mismatch"
                ~body:(fun context ->
                  let* paid =
-                   Fragment.bounded_value_paid_to_at_least_bound_in_context
+                   Fragment.bounded_value_paid_to_at_least_bound_in_context_d2
                      ~context
                      ~beneficiary_var:(use "paid_beneficiary" beneficiary_var filter_span)
                      ~minimum_var:(use "paid_minimum" minimum_var threshold_span)
+                     ~d2_checks
                      ?max_outputs:max_outputs
                      ~loop_site:(fragment_site "loop" loop_span)
                      ~projection_site:
@@ -918,12 +920,13 @@ let compile_parameterized_structural ?requested_optimization
                      ~success
                  in
                  let* valid =
-                   Fragment.validity_starts_at_or_after_bound_in_context ~context
+                   Fragment.validity_starts_at_or_after_bound_in_context_d2
+                     ~context
                      ~deadline_var:(use "deadline" deadline_var validity_span)
                      ~site:(fragment_site "validity" validity_span)
                      ~reject:
                        "AdaBasic parameterized Claim validity REQUIRE failed"
-                     ~success:paid
+                     ~d2_checks ~success:paid
                  in
                  Enrolled.signer_present_bound_in_context_d2 ~bounds:Enrolled.bounds
                    ~d2_checks ~overflow_site:
@@ -1465,13 +1468,13 @@ let compile_structural_validator ?requested_optimization
                                "AdaBasic shared valid-from: script purpose \
                                 mismatch"
                              ~body:(fun context ->
-                               Fragment.validity_starts_at_or_after_in_context
+                               Fragment.validity_starts_at_or_after_in_context_d2
                                  ~context ~deadline:(Z.to_int bound)
                                  ~site:(fragment_site "validity" require.span)
                                  ~reject:
                                    "AdaBasic shared valid-from REQUIRE \
                                     failed"
-                                 ~success))
+                                 ~d2_checks ~success))
                       else
                         fragment_result_string require.span
                           (Fragment.validity_starts_at_or_after_d2 ~scope

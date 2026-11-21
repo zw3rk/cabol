@@ -350,10 +350,10 @@ let lower ?(d2_checks = false) plan =
        ~stable_projection_site:None
        ~reject:"AdaBasic FC01 malformed ScriptContext"
        ~body:(fun context ->
-         let* valid = Fragment.validity_starts_at_or_after_in_context ~context
+         let* valid = Fragment.validity_starts_at_or_after_in_context_d2 ~context
            ~deadline:(Z.to_int plan.policy.deadline)
            ~site:(fragment_site "fc01-validity" plan.sites.validity)
-           ~reject:"AdaBasic FC01 validity REQUIRE failed" ~success in
+           ~reject:"AdaBasic FC01 validity REQUIRE failed" ~d2_checks ~success in
          Fragment.signer_present_in_context_d2 ~d2_checks
            ~max_signatories:plan.max_signatories ~context
            ~pkh:plan.policy.beneficiary
