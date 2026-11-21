@@ -4039,34 +4039,69 @@ and `pv3_undecl_after_exact.*`. For reads the flow does not carry
 DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
 main, and main crashes are reported located. Do not change here.
 
-### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a reaching write refuses on the shared route (open, narrowed lane 86 r15)
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a reaching write refuses on the shared route (open, narrowed lane 86 r15, execution-order lane 86 r19)
 
 Lane 86 r15 narrowed the shared-route keep (`keep_bound_unreached`,
 `src/cps/transform_perform.ml`) to fire only where the merged tree
-would otherwise give a wrong value, crash, or an unlocated error:
-rule (1) a loop-counter read outside its own loop statement, or rule
-(2) a paste-bound name a nested performed paragraph writes and reads
-itself (outside uses match the candidate's exact spelling; the span
-is lane 69's recorded read span). Lane 86 r17 refined rule (1) to an
-execution-order test (review r15 B1): a use following the loop in the
-same spliced body — the same paragraph after the loop, a later
-THRU-range paragraph, or a paragraph those perform — is reached by
-the loop's exit binding, so the keep stays silent and the COBOL value
-results (13 THRU-range shapes, cells `r17-b1-*` in
-`test/reg_CBL86b_pasted_loop_writes.ml`). A use preceding the loop, or
-in a paragraph the loop paragraph performs, still refuses. Programs
-whose value reaches now compile on both routes:
+would otherwise give a wrong value, crash, or an unlocated error.
+Lane 86 r19 states the rule that ships (code comment above
+`keep_bound_unreached` is normative): rule (1) a loop-counter read
+outside its own loop statement that execution cannot carry the
+post-loop binding to — reached means reachable through the performs
+graph from the loop statement onwards (statements after the loop in
+its paragraph, later paragraphs of a called THRU range containing the
+loop paragraph, paragraphs PERFORMed from MAIN or any performer after
+the range call, and their callees), minus the loop paragraph's own
+callees. Source order is never consulted: a reader paragraph
+textually before the loop paragraph is reached when execution carries
+the exit binding to it (cells `r19-x20*`, `r19-x06c`, `r19-x06d` in
+`test/reg_CBL86b_pasted_loop_writes.ml`). A use preceding the loop in
+its own paragraph (lane-69 c17/c26/c62), or in a paragraph the loop
+paragraph performs (rk22/rv04, the R15 take r15b2/n3-*/rk05), still
+refuses. Rule (2) a paste-bound name a nested performed paragraph
+writes and reads itself — nested means performed by a single PERFORM
+from a performed paragraph (subroutine re-entry, cells `r19-x08c`,
+`r19-x08e` keep the decided refusal); range membership is fall-through,
+not nesting, so a loop paragraph performed only by a THRU range
+(`r19-x06c/x06d`) is not nested (outside uses match the candidate's
+exact spelling; the span is lane 69's recorded read span). The r19
+safety net (`res_tail` bare-marker splice in
+`resolve_function_markers`): a shared splice whose paste ends with no
+continuation for the caller rest (loop-ending paste, no terminal
+unit, no return continuation, no nested marker) refuses located
+`[CBL-84] <name> is read in the shared-route splice of paragraph
+<para> ...` at the read (cells `r19-x27*`, `r19-x27c/d/e/f/g/i`)
+instead of emitting the rest as a unit stub. Programs whose value
+reaches now compile on both routes:
 `b2-search-all-exact.cbl` compiles on default and budget-0 alike, and
 the 40 review-r14 N1 cells give their PRE/COBOL value at b0. What
-still refuses at budget-0 is only the genuinely unreached:
-`b2x-plain-read.cbl` keeps the located refusal (`16:49 [BE-CPS-WF] QQ
-is read where no declaration or loop counter reaches it`, lane 69 r20
-wording) while the default route compiles it. Binding that remainder
-needs codegen threading of the implicit counter into the shared
-function (parameters/results), which this round does not attempt.
+still refuses at budget-0 is the genuinely unreached plus the decided
+rule-2 class plus the netted splices: `b2x-plain-read.cbl` keeps the
+located refusal (`16:49 [BE-CPS-WF] QQ is read where no declaration
+or loop counter reaches it`, lane 69 r20 wording) while the default
+route compiles it. Binding that remainder needs codegen threading of
+the implicit counter into the shared function
+(parameters/results), which this round does not attempt.
 Probes: `T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
 default compiles), `b2-search-all-exact.cbl` (both routes compile),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
+
+### DEBT-NAMECASE-R15-TAKE-TEXT-PREEMPTION: r11 take guard's [CBL-84] text pre-empts lane 69's [BE-CPS-WF] text on loop-take refusals (open, diagnostics tier, recorded lane 86 r19 for review r15 N4)
+
+On 8 decision cells (`q1_c7_i{TAU,TAV}{1,3}_{cyc,pcyc}`) and the
+review-r15 probes rk03/rk04/rk14/rk17/rv03, the shared route refuses
+with the unchanged r11 take guard (`13:12: [CBL-84] QQ does not reach
+this shared-route loop take; ...`, naming the loop-take accumulator
+QQ) where main refuses lane 69's `[BE-CPS-WF] K is read where no
+declaration or loop counter reaches it` at the read span. Both
+located, same accept/reject outcome; the guard fires first because the
+narrowed keep no longer pre-empts it. Diagnostics tier only: no value,
+verdict, or span-class change. Recorded here per the controller relay
+for review r15 N4 (lane 86 r19); the r19 safety net adds a second
+[CBL-84] refusal text for splice-no-continuation shapes (cells
+`r19-x27*`), which likewise pre-empts lane 69's text on those shapes
+by construction (the net fires during resolution, before the
+validator).
 
 ### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
 
