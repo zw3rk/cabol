@@ -1298,6 +1298,27 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    (a) alone changes no verdict. Not small (CLI flags, chain-probe
    design, `test_check_policy.ml` PRAGMA pins to re-home); listed,
    not closed.
+   **Lane l99 r9 (2026-11-21): CLOSED.** Public `adabasic check` is
+   policy-aware exactly as `compile` is: the same `--unchecked`/`--checked`
+   flags (the shared `Check_policy.consume_compile` parser, not a copy),
+   the same in-source PRAGMA merge (the shared `Check_policy.merge`), and
+   the same owning-route admission compile runs (once the static check
+   passes, `check` mirrors the compile outcome, reporting compile's code,
+   text and span). 1318-source matrix (`T/l99-adabasic/r9/`): bare-check /
+   compile-refuse at default and `-O1` 31 -> 0; the OFF configuration (bare
+   check vs `--unchecked=ledger-context` compile) 62 -> 31, the remaining
+   31 being pure flag twins (no-PRAGMA sources that compile at default and
+   refuse only under the flag — `check --unchecked=ledger-context` refuses
+   them with compile's identical triple, so every same-flags pairing is 0);
+   check-refuse / compile-accept 0 under every configuration; what `compile`
+   accepts or emits is unchanged (0 BASE-compile-ok -> HEAD refusal, 0
+   sha-diff, 0 diag-change in all four compile configurations; tracked
+   artifacts byte-identical). Pins: +2 `test_a4i_contract_cli.ml` (PRAGMA
+   refusal triple, flag accept/refuse parity, shared-parser error,
+   no-artifact guard); `test_check_policy.ml` PRAGMA pins unchanged and
+   green (26/26) — no pin asserted check-ok on a compile-refused program,
+   so nothing was re-homed. Commits: `5a3ce49f2` (check), `7f3067bfb`
+   (pins); docs here and in `USAGE.md`.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 
