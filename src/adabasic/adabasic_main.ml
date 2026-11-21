@@ -794,9 +794,18 @@ let cmd_check args ~family_diagnostic =
                         (* Lane 99 r2 item 3 (q2 multi): report check-detected
                            refusals exactly as `compile` reports them (the
                            chain-equivalent and contract-route wraps), so the
-                           two subcommands agree triple-for-triple. The check
-                           itself runs filename-free, exactly as before. *)
-                        match Basic_check.check_with_filename_detailed program with
+                           two subcommands agree triple-for-triple.
+                           Lane 99 r10 (USES siblings): the static pass
+                           takes the importing filename exactly as
+                           `compile` does (`compile_source_with` runs
+                           `check_with_filename_detailed ~filename`), so a
+                           file-backed sibling USES resolves the same way
+                           and nowhere-USES text names the same tried
+                           path — the same admission, not a special case. *)
+                        match
+                          Basic_check.check_with_filename_detailed
+                            ~filename:path program
+                        with
                         | Ok contract -> Ok contract
                         | Error detailed ->
                             Error

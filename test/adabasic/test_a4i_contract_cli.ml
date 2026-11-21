@@ -926,6 +926,83 @@ let test_check_reports_compile_triple_no_validator _ =
       ("no-validator-pragma", r10_no_validator_pragma_source, 4);
     ]
 
+(* Lane 99 r10 (USES siblings): `check` runs the static pass with the
+   importing filename exactly as `compile` does. A file-backed sibling
+   USES resolves on both routes (both accept here); a name that resolves
+   nowhere fails both with the identical E2285 triple (the tried sibling
+   path in the text). Before, the filename-free `check` pass refused both
+   with E2285 (and garbled "no importing file" text for the nowhere row). *)
+let r10_sibling_module_source =
+  "MODULE SiblingOnly\n\
+   TYPE T AS RECORD\n\
+   \  f AS Integer\n\
+   END TYPE\n\
+   END MODULE\n"
+
+let r10_sibling_use_source =
+  "CONTRACT T\n\
+   TARGET PlutusV3\n\
+   USES SiblingOnly\n\
+   VALIDATOR V SPENDING\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let r10_nowhere_use_source =
+  "CONTRACT T\n\
+   TARGET PlutusV3\n\
+   USES NoSuchModuleXYZ\n\
+   VALIDATOR V SPENDING\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let test_check_reports_compile_triple_uses_sibling _ =
+  with_temp_dir "adabasic-a4i-uses-sibling-"
+    (fun dir ->
+      let sibling = Filename.concat dir "SiblingOnly.abas" in
+      let source = Filename.concat dir "use.abas" in
+      write sibling r10_sibling_module_source;
+      write source r10_sibling_use_source;
+      let out = Filename.concat dir "use.uplc" in
+      (* Both routes accept the sibling-backed program, default and -O1. *)
+      List.iter
+        (fun args ->
+          let status, _, stderr = run (args @ [ source ]) in
+          assert_equal
+            ~msg:((String.concat " " args) ^ " status: " ^ stderr)
+            0 status)
+        [ [ "compile"; "-o"; out ]; [ "compile"; "-O"; "1"; "-o"; out ] ];
+      let status, stdout, stderr = run [ "check"; source ] in
+      assert_equal ~msg:("check status: " ^ stderr) 0 status;
+      assert_equal ~msg:"check stdout"
+        (Printf.sprintf "ok: %s\n" source)
+        stdout;
+      assert_equal ~msg:"check stderr" "" stderr;
+      (* A name that resolves nowhere fails both with the identical triple. *)
+      let nowhere = Filename.concat dir "nowhere.abas" in
+      write nowhere r10_nowhere_use_source;
+      let expected_diag =
+        Printf.sprintf
+          "%s:3:6: error: [ABAS-E2285] USES module \"NoSuchModuleXYZ\" \
+           resolves nowhere (no \"%s\" beside the importing file, no \
+           embedded library, not in the mined module set)\n"
+          nowhere
+          (Filename.concat dir "NoSuchModuleXYZ.abas")
+      in
+      let compile_status, _, compile_stderr =
+        run [ "compile"; nowhere; "-o"; out ]
+      in
+      assert_equal ~msg:("nowhere compile status: " ^ compile_stderr) 1
+        compile_status;
+      assert_equal ~msg:"nowhere compile stderr" expected_diag compile_stderr;
+      let status, stdout, stderr = run [ "check"; nowhere ] in
+      assert_equal ~msg:("nowhere check status: " ^ stderr) 1 status;
+      assert_equal ~msg:"nowhere check stdout" "" stdout;
+      assert_equal ~msg:"nowhere check stderr"
+        (Printf.sprintf "fail: %s\n%s" nowhere expected_diag)
+        stderr)
+
 let test_parallel_check_and_eval _ =
   let check = check_args recovery_source "Cancel" ["--custodian-hex"; ff] in
   let eval =
@@ -974,6 +1051,8 @@ let suite =
     "generic-check-policy-flag-parity" >:: test_generic_check_policy_flag_parity;
     "check-reports-compile-triple-no-validator"
     >:: test_check_reports_compile_triple_no_validator;
+    "check-reports-compile-triple-uses-sibling"
+    >:: test_check_reports_compile_triple_uses_sibling;
     "contract-compile-unchecked-refusal-is-located"
     >:: test_contract_compile_unchecked_refusal_is_located;
   ]
