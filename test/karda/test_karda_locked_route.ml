@@ -3683,6 +3683,280 @@ let test_eval_shadow_two_narrows _ =
     (shadow_two_narrows_source ~expected:1)
     (fun name -> String.equal name "mintA+B")
 
+(** Lane 90 r15 B2: alias substitution captures a later rebinding. The
+    checker freshens every SBind (and lambda parameter, dispatch arm
+    field) to a unique internal binder at check time, so a stored
+    expression denotes its definition's bindings and may be substituted
+    at any use. Each program below has an accept-on-mintA-only twin
+    (c2eq1 / qeq7 / ceq1) and a reject twin, or signatory twins for the
+    membership shape; pre-fix HEAD flipped the mintA-only (resp. signed)
+    rows. The sources below are byte-identical to the pluc-verified
+    review probes (p_break.py) and lane mutants (p_b2mut.py);
+    expectations were cross-checked under the pinned pluc against truth
+    (see the lane report). *)
+
+let b2_lit_a = String.make 28 'A'
+
+let b2_lit_b = String.make 28 'B'
+
+let b2_sig_a = String.concat "" (List.init 28 (fun _ -> "a1"))
+
+let b2_sig_b = String.concat "" (List.init 28 (fun _ -> "b2"))
+
+let b2_sig_ctx ~signatories () =
+  spending_ctx ~datum:(Some shadow_datum) ~tag_override:None ~signatories
+    ~lower_closed:true (Finite 0) ()
+
+let b2_sig_run ~label ~tag src accept =
+  let rows = [ ("signedA", [ fb b2_sig_a ]); ("signedB", [ fb b2_sig_b ]) ] in
+  let sets = shadow_sets ~label ~tag src in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, sigs) ->
+          let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+          if accept name then assert_accept ~label:l arts (b2_sig_ctx ~signatories:sigs ())
+          else assert_reject ~label:l arts (b2_sig_ctx ~signatories:sigs ()))
+        rows)
+    sets
+
+(** The review's P1: pol denotes field[d; 0] with d = first[maybeFields];
+    the later rebinding of d must not change pol's value. *)
+let b2_alias_capture_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_alias_capture _ =
+  let label = "eval-alias-capture" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_alias_capture_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_alias_capture_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1c: a chain of two aliases crossing the rebinding. *)
+let b2_alias_chain_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  pol2: pol;";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol2];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_alias_chain _ =
+  let label = "eval-alias-chain" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_alias_chain_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_alias_chain_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1L: a literal chain with no datum read at all. *)
+let b2_literal_chain_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;"; "p:{[ctx]" ]
+    @ [ "  b: \"" ^ b2_lit_a ^ "\";";
+        "  pol: b;";
+        "  b: \"" ^ b2_lit_b ^ "\";";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_literal_chain _ =
+  let label = "eval-literal-chain" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_literal_chain_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_literal_chain_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1s control: the same rebinding read through scalar
+    equality (no vector leg) is correct with and without the fix. *)
+let b2_alias_scalar_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        Printf.sprintf "  require[\"pol is still A\"; pol = \"%s\"];" b2_lit_a ]
+    @ shadow_tail)
+
+let test_eval_alias_scalar _ =
+  let label = "eval-alias-scalar" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ctl" b2_alias_scalar_source (fun _ -> true)
+
+(** The review's P13: the one-needle membership path over an alias chain
+    crossing a rebinding of the inner name. *)
+let b2_needle_chain_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;"; "p:{[ctx]" ]
+    @ [ "  authorized: [0x" ^ b2_sig_a ^ "];";
+        "  auth2: authorized;";
+        "  authorized: [0x" ^ b2_sig_b ^ "];";
+        "  signed: auth2 in ctx`tx`signatories;";
+        "  flags: int[signed];";
+        "  c: +/ flags;";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_needle_chain _ =
+  let label = "eval-needle-chain" in
+  let run = b2_sig_run ~label in
+  run ~tag:"ceq0"
+    (b2_needle_chain_source ~expected:0)
+    (fun name -> String.equal name "signedB");
+  run ~tag:"ceq1"
+    (b2_needle_chain_source ~expected:1)
+    (fun name -> String.equal name "signedA")
+
+(** The review's P14: rebinding pa (not d) leaves the nest's scalar with
+    no rebound free name — correct with and without the fix. *)
+let b2_where_nest_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = pa);";
+        "  pa: field[field[d; 1]; 0];";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_nest _ =
+  let label = "eval-where-nest" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_nest_source (fun _ -> true)
+
+(** The review's P14b: the where nest names d itself; rebinding d must
+    not change the nest's value. *)
+let b2_where_nest_d_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = field[d; 0]);";
+        "  d: field[d; 1];";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_nest_d _ =
+  let label = "eval-where-nest-d" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_nest_d_source (fun _ -> true)
+
+(** Lane 90 r15 mutant M-a: rebinding inside a lambda body — y denotes
+    the pre-rebinding x, so c counts A on both contexts. *)
+let b2_lambda_rebind_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "chk:{[pols;d]";
+       "  x: field[d; 0];";
+       "  y: x;";
+       "  x: field[field[d; 1]; 0];";
+       "  c: +/ int[pols = y];";
+       Printf.sprintf "  require[\"c\"; c = %d];" expected;
+       "  c";
+       " };";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c: chk[ctx`tx[`mint;`policy]; d];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_lambda_rebind _ =
+  let label = "eval-lambda-rebind" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_lambda_rebind_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_lambda_rebind_source ~expected:1)
+    (fun _ -> true)
+
+(** Lane 90 r15 mutant M-b: a three-step alias chain crossing the
+    rebinding. *)
+let b2_three_step_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  pol2: pol;";
+        "  pol3: pol2;";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol3];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_three_step _ =
+  let label = "eval-three-step" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_three_step_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_three_step_source ~expected:1)
+    (fun _ -> true)
+
+(** Lane 90 r15 mutant M-c: a where nest over a rebound list alias,
+    built after the rebinding through the earlier alias qb. *)
+let b2_where_rebound_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  qb: pa;";
+        "  qs: ctx`tx[`mint;`quantity];";
+        "  d: field[d; 1];";
+        "  sel: qs where (ctx`tx[`mint;`policy] = qb);";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_rebound _ =
+  let label = "eval-where-rebound" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_rebound_source (fun _ -> true)
+
+(** Lane 90 r15 mutant M-d: the same name rebound twice; pol still
+    denotes the first binding. *)
+let b2_rebind_twice_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        "  d: field[d; 0];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_rebind_twice _ =
+  let label = "eval-rebind-twice" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_rebind_twice_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_rebind_twice_source ~expected:1)
+    (fun _ -> true)
+
 (** B3 (lane 90 r4): the unread Minting currency node is validated as on
     the older route — a non-bytes currency is a named reject. *)
 let minting_payload_ignorer_source =
@@ -4070,6 +4344,17 @@ let () =
              "shadow-lambda" >:: test_eval_shadow_lambda;
              "shadow-nested-rebind" >:: test_eval_shadow_nested_rebind;
              "shadow-two-calls" >:: test_eval_shadow_two_calls;
-             "shadow-two-narrows" >:: test_eval_shadow_two_narrows ];
+             "shadow-two-narrows" >:: test_eval_shadow_two_narrows;
+             "alias-capture" >:: test_eval_alias_capture;
+             "alias-chain" >:: test_eval_alias_chain;
+             "literal-chain" >:: test_eval_literal_chain;
+             "alias-scalar" >:: test_eval_alias_scalar;
+             "needle-chain" >:: test_eval_needle_chain;
+             "where-nest" >:: test_eval_where_nest;
+             "where-nest-d" >:: test_eval_where_nest_d;
+             "lambda-rebind" >:: test_eval_lambda_rebind;
+             "three-step" >:: test_eval_three_step;
+             "where-rebound" >:: test_eval_where_rebound;
+             "rebind-twice" >:: test_eval_rebind_twice ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression;
          "locked-sourcemap-positions" >:: test_locked_sourcemap_positions ])
