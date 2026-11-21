@@ -4039,21 +4039,26 @@ and `pv3_undecl_after_exact.*`. For reads the flow does not carry
 DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
 main, and main crashes are reported located. Do not change here.
 
-### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a reaching write refuses on the shared route (open, narrowed lane 86 r15)
 
-An exact-spelled undeclared `VARYING` counter read in a performed
-paragraph refuses located at budget-0 when no `MAIN` write provides
-the name (lane 69 r20: `QQ is read where no declaration or loop
-counter reaches it`, the located form of the `BE-CPS-WF` free
-variable main dies with — same verdict class, better diagnostic),
-while the default route compiles it with value 1. An exact spelling
-is never refused by the name checker and never framed as a
-misspelling of itself — but the program should compile on both
-routes. Binding it needs codegen threading of the implicit counter
-into the shared function (parameters/results), which this round
-does not attempt. Probes:
-`T/namecase/review-r14/probes/b2x-plain-read.cbl`,
-`b2-search-all-exact.cbl` (MAIN variant compiles),
+Lane 86 r15 narrowed the shared-route keep (`keep_bound_unreached`,
+`src/cps/transform_perform.ml`) to fire only where the merged tree
+would otherwise give a wrong value, crash, or an unlocated error: a
+loop-counter read outside its own loop statement, or a paste-bound
+name a nested performed paragraph writes and reads itself (outside
+uses match the candidate's exact spelling; the span is lane 69's
+recorded read span). Programs whose value reaches now compile on
+both routes: `b2-search-all-exact.cbl` compiles on default and
+budget-0 alike, and the 40 review-r14 N1 cells give their
+PRE/COBOL value at b0. What still refuses at budget-0 is only the
+genuinely unreached: `b2x-plain-read.cbl` keeps the located refusal
+(`16:49 [BE-CPS-WF] QQ is read where no declaration or loop
+counter reaches it`, lane 69 r20 wording) while the default route
+compiles it. Binding that remainder needs codegen threading of the
+implicit counter into the shared function (parameters/results),
+which this round does not attempt. Probes:
+`T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
+default compiles), `b2-search-all-exact.cbl` (both routes compile),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
 
 ### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
