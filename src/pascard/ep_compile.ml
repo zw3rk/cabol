@@ -1,6 +1,11 @@
 (* EP-PASCARD — locked-surface compiler entry.
 
-   [is_locked_surface] is the dispatch predicate. The new compiler owns a
+   [is_locked_surface] is the dispatch predicate. The marker decision never
+   depends on the whole file lexing: when the strict lexer fails, the
+   predicate re-scans best-effort ([Ep_lex.tokenize_lenient]) and applies
+   the same markers (R16), so a locked source with an unlexable
+   character still routes to the locked compiler and refuses with the
+   located lex error. The new compiler owns a
    source that has a locked spelling (a module-qualified binding
    [name : Module.Type ;], a cast to a qualified type, or a two-operand
    [require(Name(a.b, …]), whatever else the file holds: a retired
@@ -23,112 +28,133 @@ let language_version = "0.1.0-rc1"
 
 (* --- Dispatch. --- *)
 
+(* Dispatch kinds (R16): the strict token kinds, or — when the source
+   fails the EP lexer — the best-effort [Ep_lex.tokenize_lenient] kinds,
+   so a source that carries the locked-surface markers but has an
+   unlexable character still routes to the locked compiler (controller
+   ruling 2026-11-21, option B). Whitespace, comments, and string
+   literals are skipped in both scans, so marker-like text inside them
+   never counts. *)
+let dispatch_kinds (src : string) : Ep_lex.kind list =
+  let tokens =
+    match Ep_lex.tokenize ~file:"<dispatch>" src with
+    | Ok tokens -> tokens
+    | Error _ -> Ep_lex.tokenize_lenient ~file:"<dispatch>" src
+  in
+  List.map (fun (t : Ep_lex.token) -> t.kind) tokens
+
+(* The locked-surface markers over a token-kind list: [uses <Module>],
+   a module-qualified binding [<name> : <Module> . <Type> ;], a cast to
+   a qualified type [as <Module> .], the two-operand
+   [require (<Name> (<a> . <b> …)], the [uses]+[params <name> :
+   <Context>;] (locked/named and R2) shapes, the PAS-26 script-type
+   params shape, and R1 ([plutus] with no params/uses/casts/legacy
+   markers). *)
+let locked_of_kinds (kinds : Ep_lex.kind list) : bool =
+  (* [uses <Module>] *)
+  let has_uses =
+    let rec go = function
+      | Ep_lex.K_uses :: Ep_lex.K_ident _ :: _ -> true
+      | _ :: rest -> go rest
+      | [] -> false
+    in
+    go kinds
+  in
+  (* The locked spellings, wherever they stand: a module-qualified
+     binding [<name> : <Module> . <Type> ;] (the params line and the
+     typed var section), a cast to a qualified type [as <Module> .
+     <Type>], and the two-operand require
+     [require ( <Name> ( <a> . <b> ... , ]. *)
+  let has_locked_header =
+    let rec go = function
+      | Ep_lex.K_ident _ :: Ep_lex.K_colon :: Ep_lex.K_ident _
+        :: Ep_lex.K_dot :: Ep_lex.K_ident _ :: Ep_lex.K_semi :: _ ->
+          true
+      | Ep_lex.K_as :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ -> true
+      | Ep_lex.K_require :: Ep_lex.K_lparen :: Ep_lex.K_ident _
+        :: Ep_lex.K_lparen :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ ->
+          true
+      | _ :: rest -> go rest
+      | [] -> false
+    in
+    go kinds
+  in
+  (* [uses] plus [params <name> : <dotted>.<member> ;] naming the
+     embedded context record, with no old-spelling marker: the
+     locked/named and R2 programs. The checker re-validates against
+     the resolved unit. *)
+  let is_context_member seg =
+    match Ep_units.embedded_context_names () with
+    | None -> false
+    | Some (ctx, _) ->
+        String.equal (String.lowercase_ascii seg)
+          (String.lowercase_ascii ctx)
+  in
+  let has_params_context =
+    let rec go = function
+      | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
+          let rec dotted = function
+            | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
+            | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
+                is_context_member seg
+            | _ -> false
+          in
+          dotted rest || go rest
+      | _ :: rest -> go rest
+      | [] -> false
+    in
+    go kinds
+  in
+  (* R1 has no params, uses or casts and none of the old-spelling
+     markers: a [type X] section without [=], a [purpose] line or
+     [with…as…do] narrowing. *)
+  let has_oldtype =
+    let rec go = function
+      | Ep_lex.K_type :: Ep_lex.K_ident _ :: Ep_lex.K_eq :: rest ->
+          go rest
+      | Ep_lex.K_type :: _ -> true
+      | _ :: rest -> go rest
+      | [] -> false
+    in
+    go kinds
+  in
+  (* PAS-26: a [params] line whose FIRST item is a script-parameter
+     type ([params fee: PaymentKeyHash;]) lacks the context
+     parameter. With a [uses] line it is the new compiler's located
+     refusal, not an older-surface program. *)
+  let has_params_script_type_first =
+    let rec go = function
+      | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon
+        :: Ep_lex.K_ident ty :: Ep_lex.K_semi :: _
+        when List.mem (String.lowercase_ascii ty)
+               [ "paymentkeyhash"; "integer"; "data" ] ->
+          true
+      | _ :: rest -> go rest
+      | [] -> false
+    in
+    go kinds
+  in
+  let legacy_markers =
+    has_oldtype
+    || List.mem Ep_lex.K_purpose kinds
+    || List.mem Ep_lex.K_with kinds
+  in
+  let r1 =
+    List.mem Ep_lex.K_plutus kinds
+    && (not (List.mem Ep_lex.K_params kinds))
+    && (not has_uses)
+    && (not (List.mem Ep_lex.K_as kinds))
+    && not legacy_markers
+  in
+  let locked_or_named =
+    has_uses
+    && (has_params_context || has_params_script_type_first)
+    && not legacy_markers
+  in
+  has_locked_header || locked_or_named || r1
+
 let is_locked_surface (src : string) : bool =
-  match Ep_lex.tokenize ~file:"<dispatch>" src with
-  | Error _ -> false
-  | Ok tokens ->
-      let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
-      (* [uses <Module>] *)
-      let has_uses =
-        let rec go = function
-          | Ep_lex.K_uses :: Ep_lex.K_ident _ :: _ -> true
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      (* The locked spellings, wherever they stand: a module-qualified
-         binding [<name> : <Module> . <Type> ;] (the params line and the
-         typed var section), a cast to a qualified type [as <Module> .
-         <Type>], and the two-operand require
-         [require ( <Name> ( <a> . <b> ... , ]. *)
-      let has_locked_header =
-        let rec go = function
-          | Ep_lex.K_ident _ :: Ep_lex.K_colon :: Ep_lex.K_ident _
-            :: Ep_lex.K_dot :: Ep_lex.K_ident _ :: Ep_lex.K_semi :: _ ->
-              true
-          | Ep_lex.K_as :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ -> true
-          | Ep_lex.K_require :: Ep_lex.K_lparen :: Ep_lex.K_ident _
-            :: Ep_lex.K_lparen :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ ->
-              true
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      (* [uses] plus [params <name> : <dotted>.<member> ;] naming the
-         embedded context record, with no old-spelling marker: the
-         locked/named and R2 programs. The checker re-validates against
-         the resolved unit. *)
-      let is_context_member seg =
-        match Ep_units.embedded_context_names () with
-        | None -> false
-        | Some (ctx, _) ->
-            String.equal (String.lowercase_ascii seg)
-              (String.lowercase_ascii ctx)
-      in
-      let has_params_context =
-        let rec go = function
-          | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
-              let rec dotted = function
-                | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
-                | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
-                    is_context_member seg
-                | _ -> false
-              in
-              dotted rest || go rest
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      (* R1 has no params, uses or casts and none of the old-spelling
-         markers: a [type X] section without [=], a [purpose] line or
-         [with…as…do] narrowing. *)
-      let has_oldtype =
-        let rec go = function
-          | Ep_lex.K_type :: Ep_lex.K_ident _ :: Ep_lex.K_eq :: rest ->
-              go rest
-          | Ep_lex.K_type :: _ -> true
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      (* PAS-26: a [params] line whose FIRST item is a script-parameter
-         type ([params fee: PaymentKeyHash;]) lacks the context
-         parameter. With a [uses] line it is the new compiler's located
-         refusal, not an older-surface program. *)
-      let has_params_script_type_first =
-        let rec go = function
-          | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon
-            :: Ep_lex.K_ident ty :: Ep_lex.K_semi :: _
-            when List.mem (String.lowercase_ascii ty)
-                   [ "paymentkeyhash"; "integer"; "data" ] ->
-              true
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      let legacy_markers =
-        has_oldtype
-        || List.mem Ep_lex.K_purpose kinds
-        || List.mem Ep_lex.K_with kinds
-      in
-      let r1 =
-        List.mem Ep_lex.K_plutus kinds
-        && (not (List.mem Ep_lex.K_params kinds))
-        && (not has_uses)
-        && (not (List.mem Ep_lex.K_as kinds))
-        && not legacy_markers
-      in
-      let locked_or_named =
-        has_uses
-        && (has_params_context || has_params_script_type_first)
-        && not legacy_markers
-      in
-      has_locked_header || locked_or_named || r1
+  locked_of_kinds (dispatch_kinds src)
 
 (* A locked-shape header ([uses] and [params]) with no [plutus] token.
    The older-surface route selector sends a source without [plutus] to
@@ -139,13 +165,10 @@ let is_locked_surface (src : string) : bool =
 let is_locked_shape_missing_plutus (src : string) : bool =
   is_locked_surface src
   &&
-  match Ep_lex.tokenize ~file:"<dispatch>" src with
-  | Error _ -> false
-  | Ok tokens ->
-      let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
-      List.mem Ep_lex.K_uses kinds
-      && List.mem Ep_lex.K_params kinds
-      && not (List.mem Ep_lex.K_plutus kinds)
+  let kinds = dispatch_kinds src in
+  List.mem Ep_lex.K_uses kinds
+  && List.mem Ep_lex.K_params kinds
+  && not (List.mem Ep_lex.K_plutus kinds)
 
 (* --- Diagnostics. --- *)
 

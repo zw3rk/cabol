@@ -75,7 +75,8 @@ let kind_name = function
   | K_plus -> "'+'" | K_minus -> "'-'" | K_star -> "'*'"
   | K_eof -> "end of input"
 
-let tokenize ~file (src : string) : (token list, error) result =
+let tokenize_generic ~lenient ~file (src : string) :
+    (token list, error) result =
   let n = String.length src in
   let line = ref 1 and col = ref 1 in
   let here () = { line = !line; col = !col } in
@@ -98,11 +99,15 @@ let tokenize ~file (src : string) : (token list, error) result =
     else if src.[i] = '\n' then (advance '\n'; skip (i + 1))
     else (advance src.[i]; skip_line (i + 1))
   and skip_brace i =
-    if i >= n then raise (Lex_failure ("unterminated '{' comment", here ()))
+    if i >= n then
+      if lenient then n
+      else raise (Lex_failure ("unterminated '{' comment", here ()))
     else if src.[i] = '}' then (advance '}'; skip (i + 1))
     else (advance src.[i]; skip_brace (i + 1))
   and skip_paren i =
-    if i >= n then raise (Lex_failure ("unterminated '(*' comment", here ()))
+    if i >= n then
+      if lenient then n
+      else raise (Lex_failure ("unterminated '(*' comment", here ()))
     else if src.[i] = '*' && i + 1 < n && src.[i + 1] = ')' then (
       advance '*'; advance ')'; skip (i + 2))
     else (advance src.[i]; skip_paren (i + 1))
@@ -151,8 +156,16 @@ let tokenize ~file (src : string) : (token list, error) result =
         match c with
         | '\'' | '"' as q ->
             advance q;
-            let s, next = lex_string q (i + 1) in
-            tok (K_string s) next
+            (match
+               (try Some (lex_string q (i + 1))
+                with Lex_failure _ when lenient -> None)
+             with
+             | None ->
+                 (* Unterminated string: the rest of the file is string
+                    content, so the scan ends here with the tokens lexed
+                    so far. Strict mode keeps raising above. *)
+                 List.rev ({ kind = K_eof; span = span_of (here ()) } :: acc)
+             | Some (s, next) -> tok (K_string s) next)
         | ';' -> advance c; tok K_semi (i + 1)
         | ',' -> advance c; tok K_comma (i + 1)
         | '(' -> advance c; tok K_lparen (i + 1)
@@ -186,13 +199,28 @@ let tokenize ~file (src : string) : (token list, error) result =
               advance '='; tok K_ge (i + 2))
             else tok K_gt (i + 1)
         | _ ->
-            raise
-              (Lex_failure
-                 (Printf.sprintf "unexpected character '%c'" c, start))
+            if lenient then (advance c; loop (i + 1) acc)
+            else
+              raise
+                (Lex_failure
+                   (Printf.sprintf "unexpected character '%c'" c, start))
   in
   try Ok (loop 0 []) with
   | Lex_failure (message, p) ->
       Error { message; at = span file p { line = p.line; col = p.col + 1 } }
+
+let tokenize ~file src = tokenize_generic ~lenient:false ~file src
+
+(** Best-effort tokenize for route dispatch (R16): like [tokenize] but
+    never fails — an unexpected character is skipped, and an
+    unterminated string or comment ends the scan with the tokens lexed
+    so far. Whitespace, line comments, brace/paren comments, and string
+    literals are still skipped exactly as in strict mode, so
+    marker-like text inside them never produces marker tokens. *)
+let tokenize_lenient ~file src : token list =
+  match tokenize_generic ~lenient:true ~file src with
+  | Ok tokens -> tokens
+  | Error _ -> []
 
 let known_switch_names = "LEDGERCHECKS, FAULTGUARDS, PURPOSECHECKS"
 

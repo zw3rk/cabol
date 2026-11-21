@@ -785,6 +785,13 @@ let select_current_route ~(filename : string) (src : string) :
       Ok
         (if looks_like_script_argument_surface src
             || Ep_compile.is_locked_shape_missing_plutus src
+            (* R16: the locked predicate (lenient over lex errors) is the
+               ownership rule. The two Menhir-prefix signals above miss a
+               fault before them, so a locked source with an early
+               unlexable character would escape to the canonical route;
+               send it to the script-record leg where the locked compiler
+               owns it and refuses with the located lex error. *)
+            || Ep_compile.is_locked_surface src
          then Route_script_record
          else Route_canonical_current)
 
