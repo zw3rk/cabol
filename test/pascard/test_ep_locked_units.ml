@@ -807,6 +807,115 @@ END.
   assert_bool "upper-case routes to the locked compiler"
     (Ep_compile.is_locked_surface upper)
 
+(* ------------------------------------------------------------------ *)
+(* R16: locked-surface sources that fail the EP lexer.                *)
+(* ------------------------------------------------------------------ *)
+
+(* Controller ruling 2026-11-21, option B: a source that carries the
+   locked-surface markers but has an unlexable character still routes to
+   the locked compiler, so check and compile refuse with the located EP
+   lex error (PASC-EP-E001) at the offending character — default and
+   -O1, with no artifact. The mid-file probes straddle the [plutus]
+   line: the fault after it exercises the Menhir-prefix route, the fault
+   before it exercises the ownership predicate directly. A lexable
+   garbage word still fails at parse (PASC-EP-E002) at the word, and
+   garbage inside a comment is skipped: the source stays locked and
+   checks clean. *)
+
+let r16_shell =
+  {|program LockedLexProbe;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  accept
+end.
+|}
+
+let r16_insert_after line text src =
+  let lines = String.split_on_char '\n' src in
+  let rec take n acc = function
+    | [] -> (List.rev acc, [])
+    | rest when n = 0 -> (List.rev acc, rest)
+    | x :: rest -> take (n - 1) (x :: acc) rest
+  in
+  let head, tail = take line [] lines in
+  String.concat "\n" (head @ (text :: tail))
+
+let r16_probes =
+  [
+    ("appended @@@", (fun s -> s ^ "\n@@@\n"), "PASC-EP-E001", 9, 1);
+    ("appended $", (fun s -> s ^ "\n$\n"), "PASC-EP-E001", 9, 1);
+    ("appended ~", (fun s -> s ^ "\n~\n"), "PASC-EP-E001", 9, 1);
+    ( "garbage after the plutus line",
+      (fun s -> r16_insert_after 6 "@@@" s),
+      "PASC-EP-E001", 7, 1 );
+    ( "garbage before the plutus line",
+      (fun s -> r16_insert_after 2 "@@@" s),
+      "PASC-EP-E001", 3, 1 );
+    ( "unterminated string",
+      (fun s -> s ^ "\n\"abc\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "unterminated brace comment",
+      (fun s -> s ^ "\n{ oops\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "unterminated paren comment",
+      (fun s -> s ^ "\n(* oops\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "lexable garbage word",
+      (fun s -> s ^ "\nGARBAGEWORD\n"),
+      "PASC-EP-E002", 9, 1 );
+  ]
+
+let first_error_diags label diags =
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      diags
+  with
+  | None -> assert_failure (label ^ ": expected an error diagnostic, got none")
+  | Some d -> d
+
+let assert_diag_at ~label ~code ~line ~col (d : Diag.t) =
+  assert_equal ~msg:(label ^ ": code") code d.Diag.code;
+  match d.Diag.primary with
+  | None -> assert_failure (label ^ ": error has no primary location")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
+
+let test_r16_lex_error_routing _test_ctxt =
+  List.iter
+    (fun (name, make, code, line, col) ->
+      let src = make r16_shell in
+      let label = "R16 " ^ name in
+      assert_bool
+        (label ^ ": routes to the locked compiler despite the lex error")
+        (Ep_compile.is_locked_surface src);
+      assert_diag_at ~label:(label ^ " check") ~code ~line ~col
+        (first_error_diags label (Ep_compile.check_source ~filename:"<r16>" src));
+      let compile_at level =
+        let out =
+          Cabol_pascard.Pascard.compile_source_with ?requested_optimization:level
+            ~filename:"<r16>" src
+        in
+        assert_bool
+          (label ^ ": refusal leaves no artifact")
+          (out.Cabol_backend.Compile.artifacts = None);
+        assert_diag_at ~label:(label ^ " compile") ~code ~line ~col
+          (first_error_diags label out.Cabol_backend.Compile.diagnostics)
+      in
+      compile_at None;
+      compile_at (Some Cabol_common.Optimization_level.O1))
+    r16_probes
+
+let test_r16_comment_garbage_ignored _test_ctxt =
+  let src = r16_shell ^ "\n{ @@@ }\n" in
+  assert_bool "R16 comment garbage: stays on the locked route"
+    (Ep_compile.is_locked_surface src);
+  assert_equal ~msg:"R16 comment garbage: checks clean" []
+    (Ep_compile.check_source ~filename:"<r16>" src)
+
 let () =
   run_test_tt_main
     ("ep-locked-units"
@@ -844,4 +953,8 @@ let () =
            "parse: isolation" >:: test_parse_isolation;
            "parse: case-insensitive keywords"
            >:: test_parse_case_insensitive_keywords;
+           "dispatch: lex-error source stays locked (R16)"
+           >:: test_r16_lex_error_routing;
+           "dispatch: comment garbage stays locked (R16)"
+           >:: test_r16_comment_garbage_ignored;
          ])
