@@ -9687,6 +9687,34 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     | _ -> false
   in
   let mem_ident u v = Transform_expr.same_ident u v in
+  (* Lane 86 r17 (review r15 N1): every qualified-field binder the
+     entry preamble installs. Mirrors [build_var_init_list]'s
+     qualifier threading exactly (subordinates of every top-level
+     entry qualify against the outermost name, kept through nesting;
+     88 spellings never bind). *)
+  let qualified_field_binders =
+    let rec collect qualifier acc entries =
+      List.fold_left
+        (fun acc entry ->
+          match entry.Cabol_common.Ast.node with
+          | Cabol_common.Ast.DataDescription desc ->
+              let acc =
+                match qualifier with
+                | Some q ->
+                    Transform_perf.qualified_field_name q desc.name :: acc
+                | None -> acc
+              in
+              let sub_qualifier =
+                match qualifier with
+                | Some q -> q
+                | None -> desc.name
+              in
+              collect (Some sub_qualifier) acc desc.subordinates
+          | Cabol_common.Ast.ConditionName _ -> acc)
+        acc entries
+    in
+    collect None [] ctx.Transform_context.working_storage_entries
+  in
   (* Lane 86 r9 (NEW-ITEM b0 crash): a call can only be built when the
      caller supplies every parameter. A parameter with no binding at
      the call site — an undeclared loop counter the paragraph rebinds
@@ -9720,6 +9748,18 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     || List.exists
          (fun u -> mem_ident u p)
          ctx.Transform_context.data_index_names
+    (* Lane 86 r17 (review r15 N1): a qualified WORKING-STORAGE read
+       ([X OF G]) lowers to the synthetic preamble-bound name
+       ([G_q_X]), which [build_var_init_list] emits for every
+       subordinate under a top-level group (outermost qualifier kept
+       through nesting), so it is suppliable on every route exactly
+       like a declared name — the same declaration-side gap r16
+       closed for INDEXED BY names, here for qualified table fields.
+       A case-variant spelling never reaches this test: lane 69's
+       did-you-mean fires in the lowering first (as for indexes). *)
+    || List.exists
+         (fun u -> mem_ident u p)
+         qualified_field_binders
   in
   let params_suppliable bound (spec : func_spec) =
     List.for_all (suppliable bound) spec.params
@@ -10001,16 +10041,163 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
           else None)
         !Utils.cbl84_flow_installs
     in
-    (* A loop-counter read outside its own loop statement: the value
-       there is genuinely unbound (the counter does not reach it).
-       Loop-machinery reads (header, increment) sit inside the loop
-       statement and do not count. *)
+    (* Lane 86 r17 (review r15 B1): every statement span below a
+       statement list, innermost included (mirrors
+       [direct_sites_in_stmts]'s nesting coverage). *)
+    let rec spans_below acc (s : statement node) =
+      let acc = s.loc :: acc in
+      match s.node with
+      | PerformStmt p -> perf_spans_below acc p
+      | IfStmt { then_stmts; else_stmts; _ } ->
+          let acc = spans_list_below acc then_stmts in
+          (match else_stmts with
+           | Some ss -> spans_list_below acc ss
+           | None -> acc)
+      | EvaluateStmt { when_clauses; when_other; _ } ->
+          let acc =
+            List.fold_left
+              (fun a (_, ss) -> spans_list_below a ss)
+              acc when_clauses
+          in
+          (match when_other with
+           | Some ss -> spans_list_below acc ss
+           | None -> acc)
+      | EvaluateMatchingStmt { arms; when_other; _ } ->
+          let acc =
+            List.fold_left
+              (fun a arm -> spans_list_below a arm.arm_stmts)
+              acc arms
+          in
+          (match when_other with
+           | Some ss -> spans_list_below acc ss
+           | None -> acc)
+      | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+          let acc = spans_list_below acc at_end in
+          List.fold_left
+            (fun a (_, ss) -> spans_list_below a ss)
+            acc when_clauses
+      | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+          spans_list_below (spans_list_below acc at_end) ss
+      | AddStmt { on_size_error; not_on_size_error; _ }
+      | SubtractStmt { on_size_error; not_on_size_error; _ }
+      | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+          let acc =
+            match on_size_error with
+            | Some ss -> spans_list_below acc ss
+            | None -> acc
+          in
+          (match not_on_size_error with
+           | Some ss -> spans_list_below acc ss
+           | None -> acc)
+      | _ -> acc
+    and spans_list_below acc stmts = List.fold_left spans_below acc stmts
+    and perf_spans_below acc = function
+      | PerformVarying { body; _ }
+      | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ }
+      | PerformTimes { body; _ } ->
+          spans_list_below acc body
+      | PerformTestAfter inner -> perf_spans_below acc inner
+      | PerformParagraph _ | PerformThru _ -> acc
+    in
+    (* Statement spans per paragraph (top level and nested), for the
+       execution-order test. *)
+    let para_span_table =
+      List.map
+        (fun (p, stmts) -> (p, spans_list_below [] stmts))
+        para_stmts
+    in
+    let para_of_stmt (st : loc) =
+      match
+        List.find_opt (fun (_, spans) -> List.mem st spans) para_span_table
+      with
+      | Some (p, _) -> Some p
+      | None -> None
+    in
+    let para_index name =
+      let rec aux i = function
+        | [] -> None
+        | n :: _ when n = name -> Some i
+        | _ :: rest -> aux (i + 1) rest
+      in
+      aux 0 para_names
+    in
+    (* True iff [inner]'s span lies within [outer]'s (a statement in a
+       loop body lies within the loop statement). *)
+    let encloses (outer : loc) (inner : loc) =
+      outer.line_start <= inner.line_start
+      && inner.line_end <= outer.line_end
+    in
+    (* True iff [later] executes strictly after [earlier] in the same
+       paragraph: a later line, or a later column on the same line. *)
+    let after_span (later : loc) (earlier : loc) =
+      later.line_start > earlier.line_end
+      || (later.line_start = earlier.line_end
+         && later.col_start > earlier.col_end)
+    in
+    (* Transitive closure over [performs] from [frontier]. *)
+    let rec close_seen seen = function
+      | [] -> seen
+      | t :: rest ->
+          if List.mem t seen then close_seen seen rest
+          else close_seen (t :: seen) (rest @ performs t)
+    in
+    (* Paragraphs with a loop-paragraph execution: everything [lp]
+       performs, closed transitively. A paragraph performed from the
+       loop paragraph runs during the loop (the R15 take: r15b2, n3-*,
+       rk05), before it, or after it (rk22/rv04) — none of those
+       executions is reached by the post-loop binding in the spliced
+       body. *)
+    let from_lp_set lp = close_seen [] (performs lp) in
+    (* Paragraphs the loop's exit binding reaches: later source-order
+       paragraphs (THRU-range fall-through), closed under performs —
+       minus the loop paragraph's own callees (a paragraph the loop
+       paragraph performs runs under the loop paragraph, not under
+       the exit binding). *)
+    let reached_set lp =
+      let later =
+        match para_index lp with
+        | None -> []
+        | Some li ->
+            List.filter
+              (fun p ->
+                match para_index p with
+                | Some i -> i > li
+                | None -> false)
+              para_names
+      in
+      let reached = close_seen [] later in
+      List.filter (fun p -> not (List.mem p (from_lp_set lp))) reached
+    in
+    (* A loop-counter read outside its own loop statement counts
+       against the keep only when execution cannot carry the
+       post-loop binding to it. Loop-machinery reads (the header, the
+       increment) sit inside the loop statement and never count, nor
+       do reads in the loop body (bound by the iteration). A use that
+       follows the loop statement in the same spliced body — the same
+       paragraph after the loop, a later paragraph of the THRU range,
+       or a paragraph those perform — is reached by the post-loop
+       binding: skip. A use that precedes the loop (lane-69 c17/c26/
+       c62), or sits in a paragraph the loop paragraph performs
+       (rk22/rv04 after the loop; the R15 take r15b2, n3-*, rk05 from
+       inside it), is not reached: count. Unknown statements stay
+       conservative (count, as before). *)
+    let use_reached_after (ls : loc) st =
+      match (para_of_stmt ls, para_of_stmt st) with
+      | Some lp, Some q ->
+          if q = lp then after_span st ls
+          else List.mem q (reached_set lp)
+      | _ -> false
+    in
     let loop_outside_use v =
       match loop_stmts v with
       | [] -> false
       | loops ->
           List.exists
-            (fun (_op, st) -> not (List.exists (fun ls -> ls = st) loops))
+            (fun (_op, st) ->
+              (not (List.exists (fun ls -> ls = st) loops))
+              && (not (List.exists (fun ls -> encloses ls st) loops))
+              && not (List.exists (fun ls -> use_reached_after ls st) loops))
             (table_spans Utils.cbl84_unbound_uses v)
     in
     let has_nested_writer_reader v =
