@@ -848,7 +848,7 @@ let undeclared_drivers fixapp =
   | None -> []
 
 (** Base names bound by any loop fix spine in [term]. Scopes the
-    cover veto to rests that actually rebind the name. *)
+    cover veto (non-strict sites) to rests that rebind the name. *)
 let loop_bound_base_names term =
   let acc = ref VarSet.empty in
   let rec walk t =
@@ -1098,7 +1098,7 @@ let rec cont_stats_line term =
   | THalt t -> cont_stats_line t
   | TValue _ | TVar _ | TError _ -> 0
 
-let loop_push_needed ?veto_scope fixapp after =
+let loop_push_needed ?veto_scope ?(veto_strict = false) fixapp after =
   contains_marker after
   ||
   (* B2 (lane 41 r7): a halt (GOBACK/ACCEPT) in a loop application's
@@ -1157,22 +1157,47 @@ let loop_push_needed ?veto_scope fixapp after =
      the exit value (c17/c26/c62 gave the outer 0 on main; the push
      rebinds the read and lane 69 refuses it). Reads following
      their copy's loop are covered. [veto_scope] is the subterm the
-     cover is checked on: the combined rest at the prefix site
-     (whose same-copy head is always safe) is checked on its caller
-     part only; everywhere else the pushed term itself. *)
+     cover is checked on: prefix sites (loop in the pasted head)
+     check the outer rest strictly ([veto_strict]: the same-copy
+     rest is always safe, only the outer rest can leak); everywhere
+     else the pushed term itself with the rebound filter. *)
   shared
   &&
   let scope = match veto_scope with Some t -> t | None -> after in
   let counters = undeclared_drivers fixapp in
-  let rebound = loop_bound_base_names scope in
+  (* Cover veto: a rest reading a loop-local counter before its
+     copy's loop binds it denotes the outer store (or nothing), not
+     the exit value. [veto_strict] (prefix sites: the loop sits in
+     the pasted head [e], so the same-copy rest is always safe and
+     only the outer rest is checked): every uncovered read vetoes —
+     the historical rebound filter required a second loop in scope
+     to bind the name and let the post-range read through
+     (R18A-thru-nows: MAIN's COMPUTE reads QQ after the range; the
+     loop's own binding must not capture it). Elsewhere (tail
+     sites: the rest itself may hold later copies) only counters
+     rebound by a loop in scope veto, so a same-invocation read
+     after the loop with no later loop in scope still pushes
+     (rk02/rk26: P reads K after PERFORM S returns). *)
   let relevant =
-    List.filter
-      (fun c -> VarSet.mem (base_var_name c) rebound)
-      counters
+    if veto_strict then counters
+    else
+      let rebound = loop_bound_base_names scope in
+      List.filter
+        (fun c -> VarSet.mem (base_var_name c) rebound)
+        counters
   in
-  match relevant with
+  (match relevant with
   | [] -> true
-  | _ -> not (has_uncovered_counter_read relevant scope)
+  | _ ->
+      let uncovered = has_uncovered_counter_read relevant scope in
+      (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
+      | Some "1" ->
+          Printf.eprintf "VETO strict=%b counters=[%s] uncovered=%b\n%!"
+            veto_strict
+            (String.concat "," relevant)
+            uncovered
+      | _ -> ());
+      not uncovered)
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
@@ -1522,7 +1547,9 @@ and append_tracked count ?(force_gate = false) ?(push = false)
             match loop_spine_tail_fix e with
             | Some (self, fixapp)
               when (not (VarSet.mem x (free_vars VarSet.empty body')))
-                   && (force_gate || loop_push_needed fixapp body') -> (
+                   && (force_gate
+                      || loop_push_needed ~veto_scope:after
+                           ~veto_strict:true fixapp body') -> (
                 let selfs' = VarSet.add self selfs in
                 match
                   append_tracked count ~force_gate ~push:true ~exit_conts
@@ -1542,7 +1569,8 @@ and append_tracked count ?(force_gate = false) ?(push = false)
                 when (not (VarSet.mem x (free_vars VarSet.empty combined)))
                      && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
                      && (force_gate
-                        || loop_push_needed ~veto_scope:body' fixapp combined)
+                        || loop_push_needed ~veto_scope:after
+                             ~veto_strict:true fixapp combined)
                      -> (
                   let selfs' = VarSet.add self selfs in
                   match
