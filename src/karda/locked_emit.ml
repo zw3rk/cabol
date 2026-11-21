@@ -83,8 +83,9 @@ let lookup_shared_view (txinfo : C.var) (kind : view_kind) : C.var option =
 
 (** Fusing (lane 90 r9 ITEM 3, FC04 P2): per-policy (count, sum) memo
     table and lifecycle. One fused walk binds BOTH results for its
-    policy; a later sum over the same policy reuses the bound pair
-    instead of walking again. Keyed by (txinfo, policy literal bytes) —
+    policy; a later leg over the same resolved denotation reuses the
+    bound pair instead of walking again. Keyed by (txinfo, resolved
+    policy denotation) —
     never colliding with the pure-walk memo — and following the
     [emit_isolated] discipline: a pair bound inside one continuation
     copy is invisible to siblings (a sibling hit would reference binders
@@ -1772,17 +1773,13 @@ let fused_mint_counts_shared () : C.var =
 
 
 (** Fusing (lane 90 r9 ITEM 3, FC04 P2): per-policy (count, sum)
-    lookup/store. The key covers every policy spelling, not just
-    literals: two legs over the same policy expression share one walk
-    (r12: the per-use walk left a dead count/sum binder on every
-    compile, since each leg reads only one of the two results).
-    Keyed by (txinfo, policy) — never colliding with the pure-walk
-    memo — and following the [emit_isolated] discipline: a pair bound
-    inside one continuation copy is invisible to siblings (a sibling
-    hit would reference binders bound only in the first copy). *)
-let fused_policy_key : lexpr -> string = function
-  | LBytes b -> "lit:" ^ Bytes.to_string b
-  | e -> "expr:" ^ Marshal.to_string e []
+    lookup/store. Keyed by (txinfo, resolved policy denotation) —
+    never colliding with the pure-walk memo — and following the
+    [emit_isolated] discipline: a pair bound inside one continuation
+    copy is invisible to siblings (a sibling hit would reference
+    binders bound only in the first copy). The key itself is
+    [fused_policy_key] next to its users (it resolves names through
+    the emitter environment, defined below). *)
 
 let lookup_fused_counts (txinfo : C.var) (policy : string) :
     (C.var * C.var) option =
@@ -2454,6 +2451,116 @@ let env_repr (env : lenv) (name : string) : repr =
   match List.find_opt (fun (n, _, _) -> n = name) env with
   | Some (_, _, r) -> r
   | None -> invalid_arg ("locked_surface: unbound name " ^ name)
+
+(** Fusing (lane 90 r9 ITEM 3, FC04 P2): the memo key is the policy's
+    resolved DENOTATION (lane 90 r14 B1: the r12b key marshalled the
+    raw lexpr, so a policy expression containing a name rebound one
+    level down — or a helper lambda parameter at a second call site —
+    hit the first leg's memo and the second leg read the first leg's
+    walk). Every [LName] resolves through the current environment to
+    the [C.var] it denotes: rebinding shadows the env entry with a
+    fresh var, so two legs share a walk only when they provably read
+    the same bound value (CPS bindings are immutable: the same var is
+    the same value). A name with no env entry yields [None] and the
+    leg walks per use — never a wrong share. Payloads are
+    length-prefixed atoms, so distinct denotations key distinctly. *)
+let rec fused_policy_key (env : lenv) : lexpr -> string option =
+  let atom (t : string) (payload : string) : string =
+    t ^ string_of_int (String.length payload) ^ ":" ^ payload
+  in
+  let children (t : string) (flags : string) (subs : lexpr list) :
+      string option =
+    let rec go (acc : string) = function
+      | [] -> Some (atom t (atom "flags" flags ^ acc))
+      | sub :: rest -> (
+          match fused_policy_key env sub with
+          | None -> None
+          | Some s -> go (acc ^ s) rest)
+    in
+    go "" subs
+  in
+  let byte_elem_tag = function
+    | BEHash28 -> "H"
+    | BEPlain -> "P"
+    | BERow -> "R"
+  in
+  let int_cmp_tag = function
+    | IGe -> "ge"
+    | IGt -> "gt"
+    | ILt -> "lt"
+    | ILe -> "le"
+    | IEq -> "eq"
+  in
+  function
+  | LBool b -> Some (atom "bool" (if b then "1" else "0"))
+  | LInt z -> Some (atom "int" (Z.to_string z))
+  | LBytes b -> Some (atom "bytes" (Bytes.to_string b))
+  | LName n -> (
+      match List.find_opt (fun (m, _, _) -> String.equal m n) env with
+      | Some (_, v, _) -> Some (atom "var" v)
+      | None -> None)
+  | LTxSignatories -> Some (atom "sig" "")
+  | LValidityFrom -> Some (atom "from" "")
+  | LValidityTo -> Some (atom "to" "")
+  | LMintAsset b -> Some (atom "mintasset" (Bytes.to_string b))
+  | LMintCountAt -> Some (atom "mintcountat" "")
+  | LMintCount -> Some (atom "mintcount" "")
+  | LPaidTo key -> children "paidto" "" [ key ]
+  | LIn (a, b, elem) -> children "in" (byte_elem_tag elem) [ a; b ]
+  | LInVec (a, b, elem) -> children "invec" (byte_elem_tag elem) [ a; b ]
+  | LInputsTxid -> Some (atom "itxid" "")
+  | LInputsIndex -> Some (atom "iindex" "")
+  | LMintPolicy -> Some (atom "mpolicy" "")
+  | LMintQuantity -> Some (atom "mquantity" "")
+  | LEqVec (a, b, is_eq, w) ->
+      let wtag = match w with WBytes -> "b" | WInt -> "i" in
+      children "eqvec" ((if is_eq then "1" else "0") ^ wtag) [ a; b ]
+  | LAndVec (a, b) -> children "andvec" "" [ a; b ]
+  | LWhere (a, b) -> children "where" "" [ a; b ]
+  | LBytesList (elems, elem) ->
+      children "byteslist" (byte_elem_tag elem) elems
+  | LCmpInt (cmp, a, b) -> children "cmp" (int_cmp_tag cmp) [ a; b ]
+  | LEqBytes (a, b) -> children "eqbytes" "" [ a; b ]
+  | LNeBytes (a, b) -> children "nebytes" "" [ a; b ]
+  | LEqBool (a, b) -> children "eqbool" "" [ a; b ]
+  | LNeBool (a, b) -> children "nebool" "" [ a; b ]
+  | LAnd (a, b) -> children "and" "" [ a; b ]
+  | LOr (a, b) -> children "or" "" [ a; b ]
+  | LAdd (a, b) -> children "add" "" [ a; b ]
+  | LMul (a, b) -> children "mul" "" [ a; b ]
+  | LSumVec a -> children "sumvec" "" [ a ]
+  | LAllVec a -> children "allvec" "" [ a ]
+  | LNot a -> children "not" "" [ a ]
+  | LConstrTag a -> children "ctag" "" [ a ]
+  | LConstrFields a -> children "cfields" "" [ a ]
+  | LCount a -> children "count" "" [ a ]
+  | LDataKind a -> children "datakind" "" [ a ]
+  | LFirst a -> children "first" "" [ a ]
+  | LField (a, i) -> children "field" (string_of_int i) [ a ]
+  | LCast r -> (
+      match fused_policy_key env r.csubject with
+      | None -> None
+      | Some s ->
+          Some
+            (atom "cast"
+               (atom "flags"
+                  (Marshal.to_string
+                     ( r.ctag,
+                       r.carity,
+                       r.cspelling,
+                       r.cctx,
+                       r.cshapes,
+                       r.cledger,
+                       r.cnarrow )
+                     [])
+               ^ s)))
+  | LNominalField (a, i) -> children "nfield" (string_of_int i) [ a ]
+  | LByteLen a -> children "bytelen" "" [ a ]
+  | LByteAt (a, b) -> children "byteat" "" [ a; b ]
+  | LByteSlice (a, b, c) -> children "byteslice" "" [ a; b; c ]
+  | LByteConcat (a, b) -> children "byteconcat" "" [ a; b ]
+  | LSha256 a -> children "sha256" "" [ a ]
+  | LByteInt a -> children "byteint" "" [ a ]
 
 (** Primitive application whose result continues through [k]. *)
 let prim_k (prim : C.primop) (args : C.term list) ~(k : C.var -> C.term) :
@@ -3514,43 +3621,39 @@ and emit_reduce ~(path : string) ~(env : lenv)
      mint-policy [=] leg counts matching rows; [+/] over a
      mint-quantity [where] masked by a mint-policy [=] leg sums the
      matching quantities. One fused walk binds both; a repeated policy
-     (same expression) reuses the bound pair (always sound: the
-     skeleton takes the policy as an argument, and the memo follows
-     the emit_isolated discipline). Anything unfused materializes. *)
+     with the same resolved denotation reuses the bound pair (always
+     sound: the skeleton takes the policy as an argument, the key
+     resolves every name to the C.var it denotes so a rebound name
+     keys differently, and the memo follows the emit_isolated
+     discipline). Anything unfused materializes. A policy that does
+     not resolve walks per use. (Lane 90 r14 N1: no keep-alive — the
+     unread side of a single-need walk is the optimizer's dead binder,
+     as at r11, so single-need fused legs cost no more than R11.) *)
   let fused_walk_once pols k =
     emit_as_data ~path ~env ~txinfo ~own_policy pols ~k:(fun pols_d ->
         fused_mint_counts_apply ~txinfo ~pols:(C.TVar pols_d) ~k)
   in
-  (* r12 keep-alive: the shared ret threads both accumulators, but a
-     single-need leg reads only one side. Thread the unread side
-     through an integer identity (c + (s - s) = c; unbounded integers,
-     no faults) so the ret lambda binds only live variables. Zero
-     semantic effect; without it the ret leaves a dead binder on every
-     single-need compile (the pair is still stored for later legs). *)
-  let keep_used (keep : C.var) (drop : C.var) (k : C.var -> C.term) :
-      C.term =
-    let z = H.fresh_var "lk_fmc_keep" in
-    let v = H.fresh_var "lk_fmc_kept" in
-    H.bind_primop C.PSub [ C.TVar drop; C.TVar drop ] z
-      (H.bind_primop C.PAdd [ C.TVar keep; C.TVar z ] v (k v))
-  in
   let fused_count pols k =
-    let key = fused_policy_key pols in
-    match lookup_fused_counts txinfo key with
-    | Some (c, _) -> k c
-    | None ->
-        fused_walk_once pols (fun c s ->
-            store_fused_counts txinfo key (c, s);
-            keep_used c s k)
+    match fused_policy_key env pols with
+    | None -> fused_walk_once pols (fun c _ -> k c)
+    | Some key -> (
+        match lookup_fused_counts txinfo key with
+        | Some (c, _) -> k c
+        | None ->
+            fused_walk_once pols (fun c s ->
+                store_fused_counts txinfo key (c, s);
+                k c))
   in
   let fused_sum pols k =
-    let key = fused_policy_key pols in
-    match lookup_fused_counts txinfo key with
-    | Some (_, s) -> k s
-    | None ->
-        fused_walk_once pols (fun c s ->
-            store_fused_counts txinfo key (c, s);
-            keep_used s c k)
+    match fused_policy_key env pols with
+    | None -> fused_walk_once pols (fun _ s -> k s)
+    | Some key -> (
+        match lookup_fused_counts txinfo key with
+        | Some (_, s) -> k s
+        | None ->
+            fused_walk_once pols (fun c s ->
+                store_fused_counts txinfo key (c, s);
+                k s))
   in
   match operand with
   | LInVec (LBytesList ([ needle ], _), list_side, elem) when sum ->
