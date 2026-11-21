@@ -66,6 +66,12 @@ Lane uncertainties for the reviewer: 1) Purpose header value: source is dual-pur
 
 Lane uncertainties for the reviewer: Posture judgment: chose no-export over reject-all because a spendingValidator application needs a declarable required-Just datum type and none exists here without invention (no attested PlutusV3 byte-string field type; KRD-19(3) parameters-as-datum relocation declined as policy-changing - it would unbind the parameters baked into the one script shared by both deployments). A reviewer could instead favor a reject-all export over an invented minimal datum type; flagged for senior review. The dune exec karda -- check route was NOT run: the lane forbids running parsers/compilers; the artifact is comment-only and route verification is the controller's A6 gate (the base-commit route rejects the locked surface regardless, per the style guide's verification note). The source comment's --force-three-params flag does not exist at the pinned commit; I state opshin's actual rule (exactly one on-chain parameter, the three parameters applied as compile-time applications, opshin/__main__.py:217-236,394-399).
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-113-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired for the minting path). The DUAL-PURPOSE leg is stated as code up to the per-input out_ref projection: `karda check` exits 1 with the located `KARD-E2827 line 109 ... unknown TxInfo view `tx[`inputs;`out_ref]`` (the recorded-gap note's traversal need). The recorded gap stays a gap; nothing is fabricated.
+- Behind the refusal: the vault-outputs whole-list read (would-be KARD-E2827), the MINT-INVARIANT computed "w" + token_name slot (would-be KARD-E2801; the token name is a deployment parameter), and the three compile-time parameters (identity/bytes values unsanctioned in source AND sidecar, KRD-12/SUB-PARAM-1; no params block on the locked route; no literals pinned). A spending host stays declined (required-Just datum fabrication; no dyadic purpose-branching).
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
+
 ## cardalog
 
 - Minting-purpose branch (source wrapped_token.py:74-77, 42-43): minting_script/1 head constructor unattested on the locked surface - no clause accepts any minting context (CLG-17(b) fail-closed; CU-104/CU-108/CU-095/CU-052 disposition).
