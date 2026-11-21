@@ -75,8 +75,13 @@ Boolean connectives compose legs (`and`/`or`/`not`/`if`-`then`-`else`):
 a false leg runs the other branch, while malformed shapes, overflow and
 duplicate mint/authority entries stay located rejects. A locked program
 without a cast is R2 (no purpose check; only `ValuePaidToAtLeast`,
-`Sha256`, `Sha256Of` and comparisons keep it); every other leg needs
-its purpose cast, and the flat older-route form defaults to spending.
+`Sha256`, `Sha256Of` and comparisons keep it); every other leg needs a
+purpose cast — any cast satisfies, and the `PASC-EP-E008` error names the
+`Spending` cast as the usual fix — and the flat older-route form defaults
+to spending. Minting-cast value programs (e.g. `MintsAssetAtLeast` under
+`ctx.ScriptInfo as PlutusV3.MintingScript`) are new documented capability
+(user decision 2026-11-21): the cast rejects every foreign purpose; the
+full compiling example with its `pluc` accept/reject pair is in `USAGE.md`.
 
 Decoding-strictness posture (Fable review r11 NB-3, pinned by the twin
 batteries): walks read only the fields they need, so unread fields
@@ -88,8 +93,10 @@ The value/Ends twins re-spelled with the `Spending` cast (lane 88 r12)
 reject wrong-purpose `ScriptInfo` exactly like the older
 Spending-default programs; lane 88 r13 (user decision 2026-11-18)
 extends the cast rule to every value leg, `EndsBefore`/`EndsAtOrBefore`
-and, by audit, `SignedBy`/`StartsAtOrAfter`/`StartsAfter`, and makes the
-policy-id slot a key slot (quoted strings refuse `PASC-P5-E005`).
+and, by audit, `SignedBy`/`StartsAtOrAfter`/`StartsAfter` (any cast
+satisfies, user decision 2026-11-21), and makes the policy-id slot a key
+slot: a declared `PaymentKeyHash('<56 hex>')` constant or a `PaymentKeyHash`
+parameter (quoted strings refuse `PASC-P5-E005`).
 
 ## Product examples
 

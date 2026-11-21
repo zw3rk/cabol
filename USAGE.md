@@ -449,22 +449,56 @@ redeemer field, the whole redeemer); a quoted string is refused with
 located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
 Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
 value level (fail-closed), never a forgery vector. A program that uses
-a purpose-gated leg without the matching cast is a located compile
-error (`PASC-EP-E008`) naming the needed cast: the ADDENDUM 6(3) legs
-(`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`, and any other
-purpose-bound leg; user decision 2026-11-17) plus the ADDENDUM 8 value
-legs (`MintsAssetAtLeast`, `MintsAssetExactly`, `SpendsAssetAtLeast`,
-`OutputPaysAssetAtLeast` and every other `OutputPays*` leg,
-`AssetPaidToAtLeast`, `EndsBefore`, `EndsAtOrBefore`) and, by the r13
-audit, `SignedBy`, `StartsAtOrAfter` and `StartsAfter` (user decision
-2026-11-18); the runtime leg-false-under-wrong-purpose path is removed.
+a purpose-gated leg without a purpose cast is a located compile
+error (`PASC-EP-E008`): any purpose cast satisfies the requirement. The
+ADDENDUM 6(3) legs (`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`,
+and any other purpose-bound leg; user decision 2026-11-17) need their own
+specific purpose, while the ADDENDUM 8(1) value legs (`MintsAssetAtLeast`,
+`MintsAssetExactly`, `SpendsAssetAtLeast`, `OutputPaysAssetAtLeast` and
+every other `OutputPays*` leg, `AssetPaidToAtLeast`, `EndsBefore`,
+`EndsAtOrBefore`) and, by the r13 audit, `SignedBy`, `StartsAtOrAfter` and
+`StartsAfter` (user decisions 2026-11-18 and 2026-11-21) accept any cast.
+The `E008` text names the `Spending` cast as the usual fix (`'<leg>' needs
+a purpose cast: cast the context first (as PlutusV3.SpendingScript)`); the
+runtime leg-false-under-wrong-purpose path is removed.
+Minting-cast value programs are new documented capability (user decision
+2026-11-21, ADDENDUM 9): a value leg under a non-`Spending` cast has no
+older-route counterpart (the older route refuses value legs under any
+non-`Spending` purpose) and is sound — the cast rejects every foreign
+purpose, so a minting policy can demand a payment or a deadline. The
+program below compiles at default and `-O1`:
+
+```
+program MintPolicyGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsAssetAtLeast(ctx.TxInfo, sym, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc", 4));
+  accept
+end.
+```
+
+`pluc --costs-stdout` on the `--unchecked=ledger-context` default artifact
+accepts under a `Minting` `ScriptInfo` (`(con unit ())`, cpu 7323009 / mem
+28873) and rejects the same transaction under a `Spending` `ScriptInfo`
+(`Encountered error term`); the `-O1` artifact pairs the same way (accept
+cpu 11893680 / mem 48603, reject `Encountered error term`) — the cast pins
+the purpose. The plain-route artifacts pair the same verdicts (default
+accept cpu 7445987 / mem 31510).
 `ValuePaidToAtLeast`, `Sha256` and `Sha256Of` stay purpose-free: their
 walks keep the S-02 `Spending` guard and reject foreign purposes
-exactly like the older route. The policy-id slot is a key slot: only a
-validated 56-hex `PaymentKeyHash('...')` constructor or a declared
-constant; a quoted string is the located `PASC-P5-E005` (the token-name
-slot keeps the asset-bytes rule; Ada is read through the lovelace legs,
-which take no symbol slot).
+exactly like the older route. The policy-id slot is a key slot: a declared
+`PaymentKeyHash('<56 hex>')` constant or a `PaymentKeyHash` parameter;
+anything else at the operand is refused (a quoted string with the located
+`PASC-P5-E005`). The token-name slot keeps the asset-bytes rule; Ada is
+read through the lovelace legs, which take no symbol slot.
 `RewardCredIs` compares credential payload bytes only (the
 `PubKey`/`Script` variant is ignored). A locked program without a
 cast is R2 (no purpose check; only `ValuePaidToAtLeast`, `Sha256`,
