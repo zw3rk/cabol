@@ -26,11 +26,15 @@ token slot keeps the asset-bytes rule; no empty-policy spelling on
 the locked surface — Ada reads through the lovelace legs; the
 PlutusV3.pasunit `PaymentKeyHash` slot spelling is already the
 declared-constant form, no change needed). Checks: build green; 102
-pairs all agree except the 8 known r11 pairs-6 dropped-leg flips;
+pairs all agree except the same 34 documented pairs-6 dropped-leg flips as
+r12 (CU-170 x10, CU-174 x8, CU-175 x8, CU-205 x4, CU-172 x2, CU-182 x2);
+refusals 10/10 REFUSE-OK;
 337-source sweep only decided survey-probe flips (locked_posixtime and
 locked_3arm refuse E008; vesting_claim DIFF byte-identical to r12);
-full test/pascard + test/family green; fee table stands (24/24
-fee_src artifacts byte-identical true-r12 vs r13 — no artifact moved).
+full test/pascard + test/family green; fee table stands with the r14 NB-1
+correction (24/24 fee_src compiler outputs byte-identical true-r12 vs r13 —
+no artifact moved; the 12 default OFF rows are reinstalled from the cast
+sources in r14, all PASS).
 
 ## 2026-11-18 PasCard lane 88 r12 — Fable r11 blockers B1/B2/B3 fixed; fee rows re-measured (all still PASS)
 
@@ -55,9 +59,16 @@ for B2. Every twin battery now carries TxInfo tag/arity/non-Constr rows
 at default and -O1 (TxInfo stage or own-walk checks agree with the older
 route; ledger-off agrees except where the degraded unwrap faults a
 non-Constr shape). Fee re-measure (ADDENDUM 7 driver over rebuilt
-off-artifacts, cpu/mem cross-checked to the digit against the suite
-prints): the 12 affected -O1 off cells move up (cast + stage bytes) and
-all stay PASS; `fee_r11.tsv` corrected in place; STOP table byte-identical.
+off-artifacts): the 12 affected -O1 off cells move up (cast + stage bytes)
+and all stay PASS; the 12 default off cells were scored on stale pre-r12
+artifacts in r12 (the install wrote the new default compiles to unread
+`.off.def.uplc` names) and were reinstalled from the cast sources in r14
+(+8..10 B, all PASS); `fee_r11.tsv`/`fee_r12.tsv` corrected in place; STOP
+table byte-identical. The 12 -O1 CROSS-CHECK MISMATCH lines in fee_r12.log
+flag the genuine cast/stage program change versus the r11 driver FEEPROBE
+baseline, not a scoring error — the -O1 rows score the new artifacts
+correctly; 'cross-checked to the digit' holds only for the un-re-spelled
+rows.
 102-pair battery: pairs-3/4/5/7 ALL-AGREE, pairs-6 the same 34 documented
 dropped-leg flips as r11, refusals 10/10. 286-source sweep: zero unexpected
 DIFFs (locked-syntax lane evolution only). B3 + NB-3/NB-4/NB-6 docs done.
