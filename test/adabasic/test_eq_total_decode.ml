@@ -502,12 +502,23 @@ let test_signer_view_still_usable _ =
 
 let ben28 = String.make 28 'b'
 let ben28_hex = String.concat "" (List.init 28 (fun _ -> "62"))
+let c28 = String.make 28 'c'
 
 let r11_signer_flat =
   String.concat "\n"
     [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
       Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
         ben28_hex;
+      "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let r11_count_flat =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+      Printf.sprintf
+        "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\")) AND \
+         TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+        ben28_hex
+        (String.concat "" (List.init 28 (fun _ -> "63")));
       "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
 
 let r11_deadline_flat =
@@ -564,6 +575,7 @@ let r11_dispatch =
 let r11_accepting program =
   match program with
   | `Signer -> Ctx.spending_data ~signatories:[ ben28 ] ()
+  | `Count -> Ctx.spending_data ~signatories:[ ben28; c28 ] ()
   | `Deadline ->
       Ctx.spending_data () |> set [ 0; 7 ]
       @@ range (bound (finite deadline) true) (bound (constr 2 []) false)
@@ -585,6 +597,7 @@ let r11_accepting program =
 
 let r11_sources = function
   | `Signer -> r11_signer_flat
+  | `Count -> r11_count_flat
   | `Deadline -> r11_deadline_flat
   | `Message -> r11_message_flat
   | `Hash -> r11_hash_flat
@@ -598,7 +611,7 @@ let r11_mutants program accepting =
   let short15 = ("TxInfo has 15 fields", drop_last [ 0 ] accepting) in
   let empty0 = ("TxInfo is empty", set [ 0 ] (constr 0 []) accepting) in
   match program with
-  | `Signer -> [ short15; empty0 ]
+  | `Signer | `Count -> [ short15; empty0 ]
   | `Deadline ->
       [ short15; empty0;
         ("validity range is an integer", set [ 0; 7 ] (int 0) accepting) ]
@@ -619,7 +632,8 @@ let r11_mutants program accepting =
 let test_r11_d2_residue _ =
   let tail_fault = "Failure(\"tailList: empty list\")" in
   let programs =
-    [ (`Signer, "signer"); (`Deadline, "deadline"); (`Message, "message");
+    [ (`Signer, "signer"); (`Count, "count"); (`Deadline, "deadline");
+      (`Message, "message");
       (`Hash, "hash"); (`Paid, "paid"); (`Nested, "nested");
       (`Dispatch, "dispatch") ]
   in
