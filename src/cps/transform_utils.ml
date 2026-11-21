@@ -71,21 +71,27 @@ let unmark_data_bound name =
   Hashtbl.remove data_bound_names name
 
 (** Lane 68 r2 B1: loop-machinery provenance. Maps a loop fix spine's
-    self binder to the variable names the lowering generated for the
-    loop's own counter or step (VARYING/TIMES: the single counter;
-    UNTIL/MAP: none — those forms generate no counter rebind). A
-    loop-body accumulator write rebinds a kernel parameter too, but it
-    is a body write, not machinery, however it is lowered. The gate in
-    [Transform_perform] consults this table instead of guessing by
-    term shape. Populated by the four loop lowerings as they build
-    their spines; cleared by [reset_var_counter] between
-    compilations. Entries from an earlier compilation can never
-    collide: the self binder is a process-unique fresh name within a
-    compilation (the counter resets only alongside this table), and
-    every spine built in this compilation registers before any gate
-    reads it. Spines from non-PERFORM fix builders have no entry and
-    keep the historical shape rule. *)
-let loop_machinery_names : (string, string list) Hashtbl.t =
+    self binder to the (variable, declared-store) pairs the lowering
+    generated for the loop's own counter or step (VARYING/TIMES: the
+    single counter; UNTIL/MAP: none — those forms generate no counter
+    rebind). The flag tells whether the counter denotes a declared
+    store (a WS/LINKAGE/table item shared across executions) rather
+    than a loop-local implicit (fresh per execution): lane 86 r18
+    (N2) pushes a caller rest observing an undeclared counter only
+    where execution carries it, and always pushes for a declared
+    one. A loop-body accumulator write rebinds a kernel parameter
+    too, but it is a body write, not machinery, however it is
+    lowered. The gate in [Transform_perform] consults this table
+    instead of guessing by term shape. Populated by the four loop
+    lowerings as they build their spines; cleared by
+    [reset_var_counter] between compilations. Entries from an earlier
+    compilation can never collide: the self binder is a
+    process-unique fresh name within a compilation (the counter
+    resets only alongside this table), and every spine built in this
+    compilation registers before any gate reads it. Spines from
+    non-PERFORM fix builders have no entry and keep the historical
+    shape rule. *)
+let loop_machinery_names : (string, (string * bool) list) Hashtbl.t =
   Hashtbl.create 16
 
 let mark_loop_machinery self vars =

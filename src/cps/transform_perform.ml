@@ -822,26 +822,29 @@ let rebound_drivers self params t =
   in
   walk VarSet.empty t
 
-(** Lane 86 r18 (N2): the loop-local iteration drivers of a fix
-    spine — the counter names whose bindings are per-execution
-    state, not a shared store. PERFORM lowerings register them
-    exactly ([Utils.mark_loop_machinery]: VARYING/TIMES register
-    their counter, UNTIL/MAP register none); spines from
-    non-PERFORM fix builders fall back to the historical
-    continuation-computed shape rule. A pushed rest may observe a
-    driver's exit value only where execution carries it (see
-    [has_uncovered_counter_read]); anywhere else the driver denotes
-    the outer or a later copy's fresh binding. *)
-let loop_counter_names fixapp =
+(** Lane 86 r18 (N2): the registered machinery of a fix spine
+    built by a PERFORM lowering: (counter, declared-store) pairs.
+    [None] for spines from non-PERFORM fix builders (historical
+    shape rule country) and for terms with no loop self. *)
+let registered_machinery fixapp =
   match loop_self_of fixapp with
-  | Some self -> (
-      match Utils.loop_machinery_of self with
-      | Some vars -> vars
-      | None -> (
-          match kernel_params fixapp with
-          | _ :: _ as params ->
-              VarSet.elements (rebound_drivers self params fixapp)
-          | [] -> []))
+  | Some self -> Utils.loop_machinery_of self
+  | None -> None
+
+(** Lane 86 r18 (N2): the loop-local iteration drivers whose
+    bindings are per-execution state, not a shared store: registered
+    counters that do NOT denote a declared store. A pushed rest may
+    observe such a driver's exit value only where execution carries
+    it (see [has_uncovered_counter_read]); anywhere else the driver
+    denotes the outer store or a later copy's fresh binding. A
+    declared counter's exit value threads the store, so it never
+    vetoes. *)
+let undeclared_drivers fixapp =
+  match registered_machinery fixapp with
+  | Some vars ->
+      List.filter_map
+        (fun (v, declared) -> if declared then None else Some v)
+        vars
   | None -> []
 
 (** Base names bound by any loop fix spine in [term]. Scopes the
@@ -1110,6 +1113,23 @@ let loop_push_needed ?veto_scope fixapp after =
   ||
   let bound = lambda_params fixapp VarSet.empty in
   let bound = tlet_bound fixapp bound in
+  (* Lane 86 r18 (N2): registered PERFORM spines thread every bound
+     name (counter included — the splice below threads the rest
+     only into loop exits, so a rest reading the counter observes
+     its final value). Spines from non-PERFORM fix builders keep
+     the historical driver exclusion. *)
+  let bound =
+    match registered_machinery fixapp with
+    | Some _ -> bound
+    | None -> (
+        match loop_self_of fixapp with
+        | Some self -> (
+            match kernel_params fixapp with
+            | _ :: _ as params ->
+                VarSet.diff bound (rebound_drivers self params fixapp)
+            | [] -> bound)
+        | None -> bound)
+  in
   (* Lane 86 r18 (N2): the numeric counter's exit value is observable
      loop-carried state, exactly like an accumulator's — COBOL exposes
      the counter's final value after the loop, and the single-paragraph
@@ -1143,7 +1163,7 @@ let loop_push_needed ?veto_scope fixapp after =
   shared
   &&
   let scope = match veto_scope with Some t -> t | None -> after in
-  let counters = loop_counter_names fixapp in
+  let counters = undeclared_drivers fixapp in
   let rebound = loop_bound_base_names scope in
   let relevant =
     List.filter
@@ -5071,7 +5091,16 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let counter_var = lookup_var ctx varying in
   (* Lane 68 r2 B1: origin of this spine's machinery — the step the
      lowering generates below rebinds exactly this counter. *)
-  Utils.mark_loop_machinery self_v [ counter_var ];
+  (* Lane 86 r18 (N2): whether the counter denotes a declared store
+     shared across executions (a WS/LINKAGE/table item) rather than
+     a loop-local implicit ([K_unknown] is the undeclared-counter
+     kind). A declared counter's exit value threads the store, so a
+     pushed rest always observes it; an undeclared one is fresh per
+     execution (see the cover veto in [loop_push_needed]). *)
+  let counter_declared =
+    Transform_expr.binding_kind_of ctx varying <> K_unknown
+  in
+  Utils.mark_loop_machinery self_v [ (counter_var, counter_declared) ];
   let tag_counter t =
     match install_seq_opt with
     | Some q -> Utils.cbl84_tag_binder t [ (counter_var, q) ]
@@ -6710,7 +6739,9 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   (* Lane 68 r2 B1: origin of this spine's machinery — the step the
      lowering generates below rebinds exactly this counter. The body
      cannot utter this fresh name, so no body write can collide. *)
-  Utils.mark_loop_machinery self_v [ counter_var ];
+  (* Lane 86 r18 (N2): the TIMES counter is synthesized fresh, never
+     a declared store. *)
+  Utils.mark_loop_machinery self_v [ (counter_var, false) ];
   (* Lane 44 r9 (review R5 B3): check the ORIGINAL count operand
      before the alias is introduced. The synthesized UNTIL
      comparison below reads the fresh [times_n] alias, so it can
