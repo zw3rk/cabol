@@ -522,9 +522,16 @@ let test_measurement_same_artifact _ =
            44,264,444 and memory 170,171 -> 175,837. Ceilings track
            the new measured values exactly (zero margin, as before).
            Verdicts unchanged (accept/reject matrices in this file still
+           pass).
+           Lane 99 r13 (review r12 N1 inner walks at -O1: lower-bound
+           fields/extended-bound kind, finite kind, closure tail on the
+           FC01 claim validity leg): measured CPU 44,264,444 ->
+           46,282,256 and memory 175,837 -> 184,569. Ceilings track
+           the new measured values exactly (zero margin, as before).
+           Verdicts unchanged (accept/reject matrices in this file still
            pass). *)
-        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 44264444);
-        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 175837);
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 46282256);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 184569);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in
