@@ -344,6 +344,53 @@ let rec tail_applies_var lv t =
   | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
   | _ -> false
 
+(** Lane 86 r18 (N2): the loop application at the tail of a [TLet]
+    spine, if the spine ends in one: walks [TLet] bodies (through
+    source locations) to the tail binding; returns the loop's [self]
+    and fix spine when the tail binds a fix spine applied by its own
+    bound variable. A paragraph body ending in an inline loop has
+    exactly this shape ([TLet (loop_1, fix, (loop_1 ...))], possibly
+    preceded by the body's straight-line bindings); the same shape
+    nests inside a pasted THRU range. *)
+let loop_spine_tail_fix e =
+  (* The last [TLet] node of the spine: a spine that runs straight
+     into a loop application ends in the loop's own binding
+     ([TLet (loop_1, fix, (loop_1 ...))]); a spine ending anywhere
+     else (a value, a call, a bare marker) is not loop-ending. *)
+  let rec tail t =
+    match strip_located_term t with
+    | TLet (_, _, b) as node -> (
+        match strip_located_term b with
+        | TLet _ -> tail b
+        | _ -> Some node)
+    | _ -> None
+  in
+  match tail e with
+  | Some (TLet (lv, fixapp, tailbody)) -> (
+      match loop_self_of fixapp with
+      | Some self when tail_applies_var lv tailbody -> Some (self, fixapp)
+      | _ -> None)
+  | _ -> None
+
+(** Lane 86 r18 (N2): the outermost split of a [TLet] spine whose
+    e-position ends in a loop application: walks the spine from the
+    outside; returns the split node, its binder, the loop-ending
+    e-position, the spine remainder, and the loop's [self] and fix
+    spine. A pasted THRU range has exactly this shape
+    ([TLet (igP, Pbody', Sstuff')] with [Pbody'] loop-ending): the
+    loop sits in the middle of the spine, so the tail-only gate
+    never sees it. *)
+let loop_spine_prefix_split e =
+  let rec find t =
+    match strip_located_term t with
+    | TLet (x1, e1, rest1) -> (
+        match loop_spine_tail_fix e1 with
+        | Some (self, fixapp) -> Some (t, x1, e1, rest1, self, fixapp)
+        | None -> find rest1)
+    | _ -> None
+  in
+  find e
+
 let perform_marker_prefix = "__cabol_perform_"
 
 let perform_marker name = TVar (perform_marker_prefix ^ name)
@@ -728,79 +775,6 @@ let rec halt_needs_drop s =
     deleted: the pasted body rebinds [N] by [TLet] shadowing, so
     structural equality is not value agreement. *)
 
-(** Outermost kernel lambda parameters of a fix spine
-    [(fix (lambda self. (lambda p. ...)))] in source order, self
-    first: the iteration driver (numeric counter, map entry list)
-    sits at position 1 when the loop threads one. *)
-let rec kernel_params t =
-  match strip_located_term t with
-  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> kernel_params selflam
-  | TApp (TValue (VBuiltin "lambda"), [ TVar p; inner ]) ->
-      p :: kernel_params inner
-  | _ -> []
-
-(** Kernel parameters rebound directly around a recursive
-    self-application ([TLet (p, _, self-app)]): the numeric loop's
-    per-iteration counter increment. Such a parameter is an iteration
-    driver, not threaded accumulator state: pushing a caller rest
-    into the exits on its name alone would rebind the rest's reading
-    to the in-flight iteration value (lane 41 r8 merge: lane-34 Z1
-    voids a paragraph counter rebind precisely so the outer binder
-    is read). Which rebound names are machinery is a matter of
-    ORIGIN, not term shape: each loop lowering registers the counter
-    (or step) variables it generated for its own fix spine (VARYING
-    and TIMES register their counter; UNTIL and VARYING MAP register
-    none — those forms generate no counter rebind, so every rebound
-    kernel parameter in their spines is a body write). A body-write
-    accumulator stays in the gate however it is lowered — ADD,
-    SUBTRACT, MULTIPLY, DIVIDE, COMPUTE with any expression, MOVE,
-    SET, STRING, INSPECT, CALL RETURNING, SEARCH WHEN writes, IF-arm
-    writes — because the lowering named it for the body, not for the
-    loop's own counter, condition or step. In particular a COMPUTE
-    lowering binds its result through a continuation ([TLetCont]),
-    exactly like the VARYING/TIMES step does; classifying by shape
-    strips the accumulator and the second pasted copy restarts from
-    the stale outer binding. Spines from non-PERFORM fix builders
-    have no registration and keep the historical shape rule, so
-    their behavior is unchanged. Nested loops carry their own
-    [self], so only this spine's drivers match. *)
-let rebound_drivers self params t =
-  (* Origin of this spine's machinery: the lowering that built it.
-     [Some vars] strips exactly those names; [None] (unknown spine)
-     keeps the historical continuation-computed shape rule. *)
-  let machinery = Utils.loop_machinery_of self in
-  let is_driver x e =
-    List.mem x params
-    &&
-    (match machinery with
-    | Some vars -> List.mem x vars
-    | None -> (
-        match strip_located_term e with TLetCont _ -> true | _ -> false))
-  in
-  let rec walk acc t =
-    match strip_located_term t with
-    | TLet (x, e, b) ->
-        let acc =
-          match strip_located_term b with
-          | TApp (f, _) -> (
-              match strip_located_term f with
-              | TVar s when s = self && is_driver x e -> VarSet.add x acc
-              | _ -> acc)
-          | _ -> acc
-        in
-        walk (walk acc e) b
-    | TLetCont (_, _, c, a) -> walk (walk acc c) a
-    | TApp (f, args) ->
-        List.fold_left walk (walk acc f) args
-    | TContApp (_, args) -> List.fold_left walk acc args
-    | TPrimApp (_, args, _) -> List.fold_left walk acc args
-    | TIf (c, th, el) -> walk (walk (walk acc c) th) el
-    | TSelect (e, _) -> walk acc e
-    | THalt x -> walk acc x
-    | _ -> acc
-  in
-  walk VarSet.empty t
-
 (** Dataflow gate for entering a loop's fix spine: push [after] into
     the loop's exits only when it can observe the loop's accumulator
     state — an unresolved paragraph call, a free variable sharing
@@ -928,23 +902,21 @@ let loop_push_needed fixapp after =
   ||
   let bound = lambda_params fixapp VarSet.empty in
   let bound = tlet_bound fixapp bound in
-  (* Lane 41 r8 merge: drop iteration drivers rebound around the
-     recursive call (the numeric counter's increment) from the
-     name-sharing push. Such a name denotes in-flight iteration
-     state, not threaded accumulator state: pushing a caller rest
-     that reads it rebinds the rest's meaning from the outer binder
-     (lane-34 Z1 voids a paragraph counter rebind precisely so the
-     outer binder is read) to the counter. [self], accumulators and
-     [TLet]-spine bindings keep justifying the push as before. *)
-  let bound =
-    match loop_self_of fixapp with
-    | Some self -> (
-        match kernel_params fixapp with
-        | _ :: _ as params ->
-            VarSet.diff bound (rebound_drivers self params fixapp)
-        | [] -> bound)
-    | None -> bound
-  in
+  (* Lane 86 r18 (N2): the numeric counter's exit value is observable
+     loop-carried state, exactly like an accumulator's — COBOL exposes
+     the counter's final value after the loop, and the single-paragraph
+     lowering runs the loop's own rest inside the exit scope on every
+     form. The lane-41 r8 exclusion dropped iteration drivers rebound
+     around the recursive call from this gate on the theory that such
+     a name denotes in-flight iteration state; but the splice below
+     threads [after] only into the loop's EXITS (never the kernel), so
+     a rest reading the counter observes its final value, not an
+     in-flight one. Excluding it stranded the post-loop continuation
+     outside the loop's scope: with PERFORM P THRU S performed twice
+     and an inline loop in P, main's default route lost the loop's
+     effects after the loop (rt04 gave 0 for 33, rt05 99 for 33).
+     [self], accumulators, counter and [TLet]-spine bindings all
+     justify the push. *)
   let free = free_vars VarSet.empty after in
   let res =
     VarSet.exists
@@ -1281,7 +1253,67 @@ and append_tracked count ?(force_gate = false) ?(push = false)
         Some t
       in
       match append_tracked count ~force_gate ~push ~exit_conts ~selfs body after with
-      | Some body' -> carry (TLet (x, e, body'))
+      | Some body' -> (
+          (* Lane 86 r18 (N2): the descent above strands the exit
+             state of a loop buried in [e] — the loop application
+             returns unit, so [body]'s completion points observe the
+             loop's pre-state. Two shapes: [e]'s spine has a
+             loop-ending e-position in its middle (a pasted THRU range
+             [TLet (igP, Pbody', Sstuff')] with [Pbody'] loop-ending —
+             the tail-only gate never sees it), or [e] itself ends in
+             a loop application whose caller rest observes the exit
+             state. Either way the combined rest belongs in the
+             loop's exits, exactly like the loop-application tail
+             below threads it. Both binders must not occur free in
+             the combined rest (sequence/ignore binders satisfy this;
+             a caller rest reading a site binder keeps the descended
+             tree), and the gate decides as ever. On any miss the
+             descended tree stands. *)
+          let tail_plain () = carry (TLet (x, e, body')) in
+          let tail_push () =
+            match loop_spine_tail_fix e with
+            | Some (self, fixapp)
+              when (not (VarSet.mem x (free_vars VarSet.empty body')))
+                   && (force_gate || loop_push_needed fixapp body') -> (
+                let selfs' = VarSet.add self selfs in
+                match
+                  append_tracked count ~force_gate ~push:true ~exit_conts
+                    ~selfs:selfs' e body'
+                with
+                | Some e' -> carry e'
+                | None -> tail_plain ())
+            | _ -> tail_plain ()
+          in
+          match loop_spine_prefix_split e with
+          | Some (node, x1, e1, rest1, self, fixapp) -> (
+              match
+                append_tracked count ~force_gate ~push ~exit_conts ~selfs
+                  rest1 body'
+              with
+              | Some combined
+                when (not (VarSet.mem x (free_vars VarSet.empty combined)))
+                     && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
+                     && (force_gate || loop_push_needed fixapp combined) -> (
+                  let selfs' = VarSet.add self selfs in
+                  match
+                    append_tracked count ~force_gate ~push:true ~exit_conts
+                      ~selfs:selfs' e1 combined
+                  with
+                  | Some e1' ->
+                      let slot = TLet (x1, e1', TValue VUnit) in
+                      Utils.cbl84_carry_binder ~from:node ~to_:slot;
+                      let rec replace t =
+                        if t == node then slot
+                        else
+                          match t with
+                          | TLocated (loc, t) -> TLocated (loc, replace t)
+                          | TLet (y, a, b) -> TLet (y, replace a, replace b)
+                          | _ -> t
+                      in
+                      carry (replace e)
+                  | None -> tail_push ())
+              | _ -> tail_push ())
+          | None -> tail_push ())
       | None -> (
           (* The continuation is a tail call: [after] can only belong
              after the whole term when this [TLet] is itself a loop
