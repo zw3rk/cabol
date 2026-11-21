@@ -7684,7 +7684,11 @@ let test_abas_id_04_typed_conditions_and_comparisons _ =
      with a TRUE leg have no lowering, so public check refuses them
      with compile's E2401 triple at the first REQUIRE (14:1). *)
   a3a_assert_error ~label:"typed-conditions" ~filename:"typed.abas"
-    ~code:"ABAS-E2401" ~line:14 ~column:1 source
+    ~code:"ABAS-E2401" ~line:14 ~column:1 source;
+  (* Lane 99 r9b (review r8 N4): E2401 is the route-admission post-pass
+     that runs only after type checking succeeded, so the
+     evaluation-semantics entry still accepts the same source. *)
+  ignore (a3a_eval_checked ~filename:"typed.abas" source)
 
 let test_abas_id_04_stable_checker_codes _ =
   let cases =
