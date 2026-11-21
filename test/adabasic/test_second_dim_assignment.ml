@@ -30,6 +30,18 @@ let check_ok ~filename source =
         (Printf.sprintf "%s: check unexpectedly failed: %s" filename
            (Basic_check.error_to_string error))
 
+(* Lane 99 r8 (class (iii)): the loop-local DIM source spells an
+   uncompilable body (public check refuses it with compile's E2401
+   triple), so its flow characterization typechecks without the
+   route-admission step. *)
+let eval_ok ~filename source =
+  match Basic_check.check_source_for_eval ~filename source with
+  | Ok contract -> contract
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: eval check unexpectedly failed: %s" filename
+           (Basic_check.error_to_string error))
+
 let check_error ~filename source =
   match Basic_check.check_source ~filename source with
   | Ok _ -> assert_failure (filename ^ ": check unexpectedly succeeded")
@@ -239,7 +251,7 @@ END CONTRACT
 |}
 
 let test_loop_local_dim_still_checks _ =
-  ignore (check_ok ~filename:"loop-local.abas" loop_local_dim)
+  ignore (eval_ok ~filename:"loop-local.abas" loop_local_dim)
 
 let suite =
   "second-dim-assignment"

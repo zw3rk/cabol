@@ -164,7 +164,13 @@ let baseline_interfaces =
        [?skip_single_validator_rule] gate, plus [detailed_error] and
        [check_with_filename_detailed] for the multi-hint echo channel.
        Additive only; digest re-pinned. *)
-    ("basic_check.mli", "017e0d3e570cc6879539555701ac368d");
+    (* Lane 99 r8 (class (iii)): [check_with_filename_detailed] gains
+       the optional [?skip_route_admission] gate (default false), plus
+       the evaluation-semantics entries [typecheck_for_eval] and
+       [check_source_for_eval] (same checks, no route admission; never
+       used by `adabasic check` or `compile`). Additive only; digest
+       re-pinned. *)
+    ("basic_check.mli", "b5a422712db6391088993b723a5c8732");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        sanctioned PARAMETER section — compile_source/compile_source_for_

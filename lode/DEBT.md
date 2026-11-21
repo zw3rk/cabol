@@ -1100,12 +1100,32 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    `VALUE_PAID_TO_AT_LEAST(PaymentKeyHash(...), n)`, a FUNCTION
    returning a key, and the `validity_after` / `validity_at_or_after` /
    `bool_combo` matrix shapes.
+   **CLOSED (AdaBasic lane 99, 2026-11-16, commit 993a1c213 "Lane 99
+   item 3: LD-A2 check==compile items 1-4"; verified lane 99 r7,
+   2026-11-21 on main 3bab7f68c):** bare `check` refuses every shape
+   in rows 1-3 with compile's own code, text and span — row 1
+   `[ABAS-LOWER]` `[ABAS-CTX-CORE]` at the `ACCEPT`/nest span (the
+   pre-lock old-surface `PARAMETER` + `CONTEXT` spelling refuses
+   `ABAS-E2101` "mutually exclusive" on both sides instead), row 2
+   `[ABAS-LOWER]` `[ABAS-E2402]` at the validator span, row 3
+   `[ABAS-LOWER]` `[ABAS-CTX-CORE]` at the construct's span — at
+   default and `-O1`. Evidence: the row pins in
+   `test/adabasic/test_ld_a2_check_parity.ml` (`test_row1_*`,
+   `test_row2_*`, `test_ctx_core_*`, 78 tests green in the full
+   `test/adabasic` run) and the 73-row q2 matrix
+   (`T/l99-adabasic/r7/q2-base.json`, 0 non-parity at default and
+   `-O1`).
 4. `REQUIRE Ctx.Redeemer IN Ctx.Signers` together with
    `REQUIRE Ctx.ValidityStart >= Ctx.Redeemer`: each view is well-typed
    in its own position, so the combination compiles — but it always
    faults at runtime (raw `unBData` and `unIData` on the same value). A
    check-time refusal naming the clash would be friendlier; until then
    the fault is fail-closed, never a wrong verdict.
+   **CLOSED (same commit 993a1c213; verified lane 99 r7):** bare
+   `check` refuses the clash with the novel `ABAS-E2405` at the later
+   construct's span (`test_row4_clash`, `test_row4_clash_any` pin
+   `ABAS-E2405` 6:30 == compile at default and `-O1`); the fault is
+   now a located refusal, never a runtime fault.
 5. Parameterized no-CONTEXT SPENDING bodies owned by no plan (review r3
    Q1; pre-existing on BASE and r2/r3 HEAD, every name including `V`):
    `PARAMETER X AS Integer` + `REJECT "no"`, and
@@ -1125,8 +1145,8 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    contract-route command notes. Evidence: `T/l96-adabasic/matrices/`
    `q2c-authorize.log` row-5 closeout cells (12/12 E2401 refusal parity)
    and `test_ld_a2_check_parity.ml` (44 tests, green in the lane's full
-   `test/adabasic` run). Rows 1-4 above remain open (CONTEXT shapes need
-   their route's own lowering).
+   `test/adabasic` run). Rows 1-4 above are closed (lane 99 item 3,
+   commit 993a1c213; verified lane 99 r7, 2026-11-21).
 6. Residual parameterized no-CONTEXT SPENDING check-pass /
    compile-refuse splits (lane l96 r3 N3 option (b); pre-existing on
    BASE — the B1 ownership gate deliberately does not close them, so
@@ -1154,8 +1174,9 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    (e.g. `Authorize`) bare `check` refuses with the hint at 3:1, while
    under other names it passes and bare `compile` refuses at the first
    leg (lane l98 r2 item (b)).
-   **Still open (all check 0 while bare compile refuses
-   `[ABAS-LOWER]` + `[ABAS-E2401]` at the first statement):** bodies
+   **Was still open at r7 (closed r8 below; all check 0 while bare
+   compile refuses `[ABAS-LOWER]` + `[ABAS-E2401]` at the first
+   statement):** bodies
    with `LET`/`IF`/`FOR EACH`/`WITH`/`MATCH` (+ `LET Y = X` +
    `REQUIRE Y > 1`; `lode/critical-review/.../adabasic_demoA.abas`
    `IF`/`ELSE` over an enum parameter;
@@ -1183,6 +1204,62 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    check-accept; lane l98 r2 item (c));
    `REQUIRE`-only bodies with a non-`ACCEPT` terminal
    (`REQUIRE X = 1` + `REJECT`).
+   **Lane l99 r7 (2026-11-21, main 3bab7f68c):** re-measured on the
+   1318-source matrix (`T/l99-adabasic/r7/base.json`): 68
+   check-ok / compile-refuse `[ABAS-E2401]` cells at default and `-O1`
+   (66 review-r1 matrix-extra probes across 9 families —
+   `x-bool-param-bare`, `x-bool-param-eq-true`, `x-func-call-leg`,
+   `x-int-eq-bool-mixed`, `x-int-param-legs-reject-terminal`,
+   `x-int-param-let`, `x-paren-call-leg`, `x-true-literal`,
+   `y-param-deadline-only`, 7-8 names each — plus
+   `adabasic_demoA.abas` @6:1 and
+   `structured_property_gate.abas` @13:3). Inline `Basic_eval` pin
+   sources (`structured_let_if`, `structured_max9`,
+   `require_and_exact_injection`) split the same way at the same
+   triple. Classification: class (iii) — every family is pinned
+   check-accept by a live-semantics test
+   (`test_require_and_exact_injection`,
+   `test_structured_let_if_in` / `test_structured_let_if_evaluates` /
+   `test_structured_let_if_else_reject`, `test_structured_eval_in` /
+   `test_max9_structured_does_not_die`,
+   `test_checked_enum_calls_and_select_flow`,
+   `test_abas_id_06_a3c_forward_calls_and_nominal_types`,
+   `test_abas_id_04_typed_conditions_and_comparisons`,
+   `test_lovelace_is_nominal`, `test_ox_f07_*`,
+   `test_spn_parameterized_exempt`; the l96 catch-all was reverted for
+   exactly these pins), so closing any family without first re-homing
+   its coverage to a compiling twin breaks the pin — and no compiling
+   twin exists (compile refuses `[ABAS-E2401]` on all of them).
+   Re-homing ~10 pins with exact assertions kept is not a small round;
+   listed, not closed.
+   **CLOSED (AdaBasic lane 99 r8, 2026-11-21):** bare `check` refuses
+   every shape in the "Still open" list with compile's `[ABAS-LOWER]`
+   `[ABAS-E2401]` triple at the same span (first statement; the
+   factory-hint shapes keep the hint at the validator span), at default
+   and `-O1`. The check-side ownership gate
+   (`Basic_purpose_read.refuse_unlowered`) now mirrors the structural
+   route's literal-operand admission (`structural_route_owned`: bare
+   `ACCEPT`, single literal-keyed signer / literal-deadline validity
+   `REQUIRE` + `ACCEPT`) and refuses every other unowned
+   parameterized single-validator no-`CONTEXT` `SPENDING` body at the
+   first statement; the CLI wraps the bare check code exactly as it
+   wraps the chain refusal. Live-semantics coverage moved to the
+   evaluation-semantics entry (`Basic_check.typecheck_for_eval` /
+   `check_source_for_eval`: same type/flow checks, no route admission)
+   with every value assertion exact; refusal pins live in
+   `test_ld_a2_check_parity.ml` (`r8 *`, check + compile default/-O1)
+   plus the converted accept pins (`test_abas_id_04`,
+   `test_lovelace_is_nominal` ordinary body, `test_adjacent_display_free_policy`,
+   `test_a2_properties.ml` gate CLI pin). The two tracked programs are
+   refusal examples, kept byte-identical: `adabasic_demoA.abas` (a frozen
+   review wart — the review prescribed a check-time span, which bare
+   `check` now carries at 6:1; review artifacts are never rewritten) and
+   `test/adabasic/fixtures/structured_property_gate.abas` (a line-pinned
+   parser-test input, not a sample contract; 13:3). Evidence: the r8
+   1318-source matrix (check-ok/compile-refuse default/-O1 99 -> 31;
+   the remaining 31 are the class (ii) `CHECK-ROUTE` residue, next
+   round), 0 BASE-compile-ok -> HEAD-refusal, tracked artifacts
+   byte-identical, the full `test/adabasic` run green.
    **Lane l99 r3 (review r2 N2, 2026-11-17):** one tracked program left
    the check-ok / compile-refuse set this round by the intended item-3
    parity, not a regression —
@@ -1205,6 +1282,22 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    route consults, so `adabasic check` never passes a program
    `compile` refuses; until then these 31 cells stay check-ok /
    compile-refuse.
+   **Lane l99 r7 (2026-11-21, main 3bab7f68c):** re-measured
+   (`T/l99-adabasic/r7/base.json`): the same 31 cells at default and
+   `-O1`, spanning 4 routes x 3 off-classes (core/ledger-context 14,
+   core/fault-guards 5, core/purpose 2, structural/fault-guards 5,
+   context/fault-guards 4, rewarding/fault-guards 1), plus 31
+   flag-only `--unchecked=ledger-context` twins that compile at
+   default and refuse only under the flag (`check` takes no
+   `--unchecked` flag). Classification: class (ii) — emitting
+   compile's refusal needs (a) the same policy input (the `check`
+   subcommands take no `--unchecked`/`--checked`; `Check_policy.merge`
+   runs only on the compile path in `adabasic_main.ml`) and (b) the
+   owning route with its exact span/message (4 routes, 9 route/line
+   shapes across 31 cells);
+   (a) alone changes no verdict. Not small (CLI flags, chain-probe
+   design, `test_check_policy.ml` PRAGMA pins to re-home); listed,
+   not closed.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 

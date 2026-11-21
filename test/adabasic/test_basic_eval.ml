@@ -2,8 +2,13 @@ open OUnit2
 
 open Cabol_adabasic
 
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. These sources
+   test LET / IF / IN / enum / arithmetic evaluation through [Basic_eval];
+   several spell uncompilable bodies (public check refuses them with
+   compile's E2401 triple), so they typecheck without the route-admission
+   step instead of claiming public-check acceptance. *)
 let source_checked source =
-  match Basic_check.check_source ~filename:"basic-eval.abas" source with
+  match Basic_check.check_source_for_eval ~filename:"basic-eval.abas" source with
   | Ok contract -> contract
   | Error error -> assert_failure (Basic_check.error_to_string error)
 
