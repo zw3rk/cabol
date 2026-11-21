@@ -7096,14 +7096,14 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
     Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ] tail2_checked
       (Cps_builder.prim sp C.PTailList [ v sp range_fields ] arity_tail1_k)
   in
-  let* tail1_checked =
-    if d2_checks then
-      d2_nonempty b sp ~label:"valid_range_tail1" ~xs:range_fields
-        ~reject tail1_step
-    else Ok tail1_step
-  in
+  (* Lane 99 r13 (review r12 N2): the tail1 null proof duplicated the
+     head proof on the same variable ([range_fields]): the removed proof
+     ran only through the head proof's else branch, where [range_fields]
+     is already non-empty, so it could never fire and [tailList] on a
+     non-empty list cannot fault. The remaining head proof dominates the
+     removed one on every path; the raw step stands. *)
   let head_step =
-    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_checked
+    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_step
       (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k)
   in
   let* head_checked =
