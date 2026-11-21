@@ -3755,3 +3755,12 @@ FC06-port/refund default, vector o1 — all closed by the exact fuse
 criterion met (every pair passes both levels with ledger-context
 off); the switch itself stays OFF per the ADDENDUM 7 process (the
 flip lands as its own small change).
+**Lane 90 r14 B1 (2026-11-21).** Measured with the pinned pluc
+(`T/l90-karda/r14/q4_pairs.r14.json`): still NO tolerance-only pairs
+— FC05-port o1 (claim +0.07%, cancel +2.28%) and FC06-port o1 (claim
++1.16%, refund +0.95%) pass on the decided-check allowance alone
+(margins -7.60% / -6.20% / -9.58% / -9.45%, unchanged from r13). The
+B1 denotation-key fix moved FC04-port mint_one DOWN (lock 545->537 B
+default / 1245->1232 B -O1; off fees -21.75% / -39.86% vs old, strict
+pass); every other pair byte- and fee-identical. The row stays
+CLOSED.

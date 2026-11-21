@@ -745,6 +745,20 @@ diagnostics.
   quantity and outer-policy cell fail-closed — stricter than the old
   route on malformed inputs only (same shape class as the KRD-08
   refusals).
+  **Lane 90 r14 B1 correction (2026-11-21, measured with the pinned
+  pluc, evidence `T/l90-karda/r14/q4_pairs.r14.json` +
+  `q4_tol.r14.md`):** the fused mint (count, sum) memo keys by
+  resolved denotation, not spelling; all 38 accepting Q4 rows PASS
+  (34 strict, 0 FAILs, no tolerance-only pair). FC05-port o1 (claim
+  +0.07%, cancel +2.28%) and FC06-port o1 (claim +1.16%, refund
+  +0.95%) still pass on the decided-check allowance alone (margins
+  -7.60% / -6.20% / -9.58% / -9.45% — the r13 shipped figures,
+  unchanged). FC04-port mint_one, the only tracked program on the
+  expression memo, moves DOWN on the fix (lock 545->537 B default /
+  1245->1232 B -O1; off 430->422 B / 696->683 B; off fees -21.75% /
+  -39.86% vs old, strict pass): the same one walk is still shared
+  (same denotation), minus the r12 keep_used identity primops. Every
+  other pair is byte- and fee-identical to the r13 table.
   **Lane 90 r11 R1 (paid_to match-before-lovelace parity, fixed-HEAD
   evidence `T/l90-karda/r11/q2_paid_r11.out`):** a malformed output
   Value under a NON-matching credential no longer faults — the
