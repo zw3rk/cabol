@@ -10021,7 +10021,12 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
       value would win. The sibling is then dropped and the resolved
       [e] (which already evaluates the hole once, with fresh
       bindings) is the whole term. Otherwise the sibling is kept
-      exactly as today. *)
+      exactly as today.
+      Lane 86 r19 (safety net): a loop-exit transfer ([TContApp])
+      never falls through to a continuation, so a paste ending in
+      one owns its rest through lane 44's machinery, not through
+      this splice — the hole check below exempts transfer-ending
+      pastes. *)
   let rec hole_used t =
     match t with
     | TVar v -> (
@@ -10044,6 +10049,24 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     | TApp (f, args) -> hole_used f || List.exists hole_used args
     | TIf (_, th, el) -> hole_used th && hole_used el
     | THalt _ | TError _ -> true
+    | _ -> false
+  in
+  (* Lane 86 r19 (safety net): true iff [t] applies a loop-exit join
+     continuation anywhere. Such a transfer never falls through, so
+     the caller rest after it is dead on every path through it —
+     dropping the hole there is correct and the net below stays
+     silent. *)
+  let rec has_transfer t =
+    match strip_located_term t with
+    | TContApp _ -> true
+    | TLet (_, e, body) -> has_transfer e || has_transfer body
+    | TLetCont (_, _, c, a) -> has_transfer c || has_transfer a
+    | TIf (c, th, el) ->
+        has_transfer c || has_transfer th || has_transfer el
+    | TApp (f, args) -> has_transfer f || List.exists has_transfer args
+    | TPrimApp (_, args, _) -> List.exists has_transfer args
+    | TSelect (e, _) -> has_transfer e
+    | THalt t -> has_transfer t
     | _ -> false
   in
   let mem_ident u v = Transform_expr.same_ident u v in
@@ -10209,28 +10232,37 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
      unlocated error. The keep fires in two shapes. (1) A loop
      counter read outside its own loop statement that execution
      cannot carry the post-loop binding to (lane 69's recorded uses,
-     plumbing excluded): a use preceding the loop in its paragraph
-     (lane 69's thru/para-before-loop pins c17, c26, c62) or in a
-     paragraph the loop paragraph performs (rk22/rv04 after the
-     loop; the R15 shape r15b2, n3-*, rk05 from inside it). A use
-     following the loop in the same spliced body — the same
-     paragraph after the loop, a later THRU-range paragraph, or a
-     paragraph those perform — is reached by the exit binding, so
-     the merged tree gives the COBOL value and the keep stays
-     silent (lane 86 r17, review r15 B1). Loop-machinery reads
-     (header, increment) sit inside the loop statement and do not
-     count, nor do reads in the loop body (bound by the iteration),
-     so pure loop shapes (k07, the q1 TAV/TBV cells) stay silent.
-     (2) A nested performed paragraph (performed from a
-     performed paragraph) that the paste binds and that writes and
-     reads the name itself (the f6 undeclared-shared cell). A paste
-     binder whose reads stay in entry-performed paragraphs means the
-     paste itself threads the value to its own reads — the merged
-     tree produces the COBOL value (the kp / c7_f / c7_g / m10 /
-     q1-c7_i classes, 40 b0 cells, plus k09 whose nested read is
-     reached by the outer MOVE) — so the keep stays silent. The span
-     is lane 69's recorded read span (R20-B3), so the keep and lane
-     69's own validator report the same span (m09 at 18:21).
+     plumbing excluded): a use preceding the loop in its own
+     paragraph (lane-69 c17/c26/c62), or in a paragraph the loop
+     paragraph performs (rk22/rv04 after the loop; the R15 shape
+     r15b2, n3-*, rk05 from inside it) — never source order. A use
+     is reached when the performs graph carries the exit binding to
+     it from the loop statement onwards (Lane 86 r19, review r17 B1
+     residue): statements after the loop in its paragraph, later
+     paragraphs of a called THRU range containing the loop paragraph
+     (x06c/x06d: the inner range's performer completes, so the outer
+     range continues after it), paragraphs PERFORMed from MAIN or any
+     performer after the range call (x20/x20b/x20c), and their
+     callees — minus the loop paragraph's own callees. When reached,
+     the merged tree gives the COBOL value and the keep stays silent.
+     Loop-machinery reads (header, increment) sit inside the loop
+     statement and do not count, nor do reads in the loop body
+     (bound by the iteration), so pure loop shapes (k07, the q1
+     TAV/TBV cells) stay silent. (2) A nested performed paragraph —
+     performed by a single PERFORM from a performed paragraph (a
+     subroutine re-entry under the caller's bindings: x08c/x08e) —
+     that the paste binds and that writes and reads the name itself
+     (the f6 undeclared-shared cell). Range membership is
+     fall-through, not nesting, so a loop paragraph performed only
+     by a THRU range from a performed paragraph (x06c/x06d) is not
+     nested and the keep stays silent. A paste binder whose reads
+     stay in entry-performed paragraphs means the paste itself
+     threads the value to its own reads — the merged tree produces
+     the COBOL value (the kp / c7_f / c7_g / m10 / q1-c7_i classes,
+     40 b0 cells, plus k09 whose nested read is reached by the outer
+     MOVE) — so the keep stays silent. The span is lane 69's
+     recorded read span (R20-B3), so the keep and lane 69's own
+     validator report the same span (m09 at 18:21).
      Compiler-minted names ([Utils.fresh_var_locs]) are machinery,
      never a user read. Returns the name with its span. *)
   let keep_bound_unreached bound f r =
@@ -10343,9 +10375,66 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     let performed name =
       List.exists (fun q -> List.mem name (performs q)) para_names
     in
+    (* Single-paragraph PERFORM targets of a paragraph, at any depth
+       (Lane 86 r19): like [direct_callees] but ignoring THRU
+       expansion. A range member executes by fall-through within the
+       pasted range, not as a subroutine call, so range membership is
+       not dynamic nesting: only a single PERFORM from a performed
+       paragraph re-enters the callee under the caller's bindings
+       (x08c/x08e), while a range-performed loop paragraph (x06c/x06d)
+       threads linearly like main's shared route. *)
+    let performs_single name =
+      let counts = Hashtbl.create 16 in
+      let bump n =
+        Hashtbl.replace counts n
+          (1 + (match Hashtbl.find_opt counts n with Some k -> k | None -> 0))
+      in
+      let rec stmts_walk ss = List.iter stmt_walk ss
+      and opt_walk = function Some ss -> stmts_walk ss | None -> ()
+      and stmt_walk (s : statement node) =
+        match s.node with
+        | PerformStmt (PerformParagraph n) -> bump n
+        | PerformStmt (PerformThru _) -> ()
+        | PerformStmt
+            (PerformVarying { body; _ } | PerformUntil { body; _ }
+            | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
+            stmts_walk body
+        | PerformStmt (PerformTestAfter inner) -> (
+            match inner with
+            | PerformVarying { body; _ } | PerformUntil { body; _ }
+            | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+                stmts_walk body
+            | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
+        | IfStmt { then_stmts; else_stmts; _ } ->
+            stmts_walk then_stmts;
+            opt_walk else_stmts
+        | EvaluateStmt { when_clauses; when_other; _ } ->
+            List.iter (fun (_, ss) -> stmts_walk ss) when_clauses;
+            opt_walk when_other
+        | EvaluateMatchingStmt { arms; when_other; _ } ->
+            List.iter (fun arm -> stmts_walk arm.arm_stmts) arms;
+            opt_walk when_other
+        | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+            stmts_walk at_end;
+            List.iter (fun (_, ss) -> stmts_walk ss) when_clauses
+        | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+            stmts_walk at_end;
+            stmts_walk ss
+        | AddStmt { on_size_error; not_on_size_error; _ }
+        | SubtractStmt { on_size_error; not_on_size_error; _ }
+        | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+            opt_walk on_size_error;
+            opt_walk not_on_size_error
+        | _ -> ()
+      in
+      (match List.assoc_opt name para_stmts with
+       | None -> ()
+       | Some stmts -> stmts_walk stmts);
+      Hashtbl.fold (fun n _ acc -> n :: acc) counts []
+    in
     let is_nested name =
       List.exists
-        (fun m -> List.mem name (performs m) && performed m)
+        (fun m -> List.mem name (performs_single m) && performed m)
         para_names
     in
     (* Direct reads of [v] in a body, ignoring binders: a paragraph
@@ -10482,13 +10571,67 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
       | Some (p, _) -> Some p
       | None -> None
     in
-    let para_index name =
-      let rec aux i = function
-        | [] -> None
-        | n :: _ when n = name -> Some i
-        | _ :: rest -> aux (i + 1) rest
-      in
-      aux 0 para_names
+    (* THRU ranges called by one top-level statement, at any depth: a
+       range nested in an IF arm or a loop body still executes when
+       the statement does. Mirrors [direct_sites_in_stmts]' nesting
+       coverage exactly. *)
+    let rec thru_in_stmt acc (s : statement node) =
+      match s.node with
+      | PerformStmt (PerformThru { from_para; to_para }) ->
+          (from_para, to_para) :: acc
+      | PerformStmt
+          (PerformVarying { body; _ } | PerformUntil { body; _ }
+          | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
+          thru_in_stmts acc body
+      | PerformStmt (PerformTestAfter inner) -> (
+          match inner with
+          | PerformVarying { body; _ } | PerformUntil { body; _ }
+          | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+              thru_in_stmts acc body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
+      | IfStmt { then_stmts; else_stmts; _ } ->
+          let acc = thru_in_stmts acc then_stmts in
+          (match else_stmts with
+           | Some ss -> thru_in_stmts acc ss
+           | None -> acc)
+      | EvaluateStmt { when_clauses; when_other; _ } ->
+          let acc =
+            List.fold_left
+              (fun a (_, ss) -> thru_in_stmts a ss)
+              acc when_clauses
+          in
+          (match when_other with
+           | Some ss -> thru_in_stmts acc ss
+           | None -> acc)
+      | EvaluateMatchingStmt { arms; when_other; _ } ->
+          let acc =
+            List.fold_left
+              (fun a arm -> thru_in_stmts a arm.arm_stmts)
+              acc arms
+          in
+          (match when_other with
+           | Some ss -> thru_in_stmts acc ss
+           | None -> acc)
+      | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+          let acc = thru_in_stmts acc at_end in
+          List.fold_left
+            (fun a (_, ss) -> thru_in_stmts a ss)
+            acc when_clauses
+      | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+          thru_in_stmts (thru_in_stmts acc at_end) ss
+      | AddStmt { on_size_error; not_on_size_error; _ }
+      | SubtractStmt { on_size_error; not_on_size_error; _ }
+      | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+          let acc =
+            (match on_size_error with
+             | Some ss -> thru_in_stmts acc ss
+             | None -> acc)
+          in
+          (match not_on_size_error with
+           | Some ss -> thru_in_stmts acc ss
+           | None -> acc)
+      | _ -> acc
+    and thru_in_stmts acc stmts = List.fold_left thru_in_stmt acc stmts
     in
     (* True iff [inner]'s span lies within [outer]'s (a statement in a
        loop body lies within the loop statement). *)
@@ -10517,44 +10660,192 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
        executions is reached by the post-loop binding in the spliced
        body. *)
     let from_lp_set lp = close_seen [] (performs lp) in
-    (* Paragraphs the loop's exit binding reaches: later source-order
-       paragraphs (THRU-range fall-through), closed under performs —
-       minus the loop paragraph's own callees (a paragraph the loop
-       paragraph performs runs under the loop paragraph, not under
-       the exit binding). *)
-    let reached_set lp =
-      let later =
-        match para_index lp with
+    (* Paragraphs the loop's exit binding reaches: reachability
+       through the performs graph from the loop statement onwards
+       (Lane 86 r19, review r17 B1 residue) — statements after the
+       loop in its paragraph, later paragraphs of the same THRU
+       range, paragraphs PERFORMed from MAIN or any performer after
+       the range call, and their callees — minus the loop
+       paragraph's own callees (a paragraph the loop paragraph
+       performs runs under the loop paragraph, not under the exit
+       binding: rk22/rv04 after the loop, the R15 take r15b2, n3-*,
+       rk05 from inside it). Source order is never consulted: a
+       reader paragraph textually before the loop paragraph is
+       reached when execution carries the exit binding to it (x20,
+       x06c). *)
+    let reached_set lp ls =
+      let stmts_of name =
+        match List.assoc_opt name para_stmts with
+        | Some ss -> ss
         | None -> []
-        | Some li ->
-            List.filter
-              (fun p ->
-                match para_index p with
-                | Some i -> i > li
-                | None -> false)
-              para_names
       in
-      let reached = close_seen [] later in
+      (* Every THRU range called anywhere (any site, any depth):
+         fall-through within a called range is execution order. *)
+      let all_called_ranges =
+        List.concat_map
+          (fun q ->
+            List.concat_map (fun st -> thru_in_stmt [] st) (stmts_of q))
+          para_names
+      in
+      (* Members after [lp] in every called THRU range containing
+         it: the range falls through to them after the loop. *)
+      let range_later =
+        List.concat_map
+          (fun m ->
+            List.concat_map
+              (fun st ->
+                List.concat_map
+                  (fun (from_para, to_para) ->
+                    let names =
+                      thru_range_names para_names from_para to_para
+                    in
+                    let rec drop = function
+                      | [] -> []
+                      | n :: rest -> if n = lp then rest else drop rest
+                    in
+                    drop names)
+                  (thru_in_stmt [] st))
+              (stmts_of m))
+          para_names
+      in
+      (* Top-level statements after the one containing the loop
+         statement: they execute once the loop completes. *)
+      let suffix_after_loop =
+        let rec find = function
+          | [] -> []
+          | (st : statement node) :: rest ->
+              if encloses st.loc ls then rest else find rest
+        in
+        find (stmts_of lp)
+      in
+      (* A top-level statement calls the loop's range when it
+         performs [lp] itself or a THRU range containing [lp]. *)
+      let calls_loop_range (st : statement node) =
+        List.mem lp (direct_callees para_names [ st ])
+        || List.exists
+             (fun (from_para, to_para) ->
+               List.mem lp
+                 (thru_range_names para_names from_para to_para))
+             (thru_in_stmt [] st)
+      in
+      (* Paragraphs PERFORMed from MAIN or any performer after the
+         range call: for every top-level statement calling the
+         loop's range, the callees of the statements after it in
+         the same paragraph. *)
+      let post_call =
+        List.concat_map
+          (fun m ->
+            let rec scan acc = function
+              | [] -> acc
+              | (st : statement node) :: rest ->
+                  let acc =
+                    if calls_loop_range st then
+                      direct_callees para_names rest @ acc
+                    else acc
+                  in
+                  scan acc rest
+            in
+            scan [] (stmts_of m))
+          para_names
+      in
+      (* One execution-order step from a reached set: callees of
+         reached paragraphs; fall-through to the members after a
+         reached member of a called range; and completion of a
+         paragraph performing a range that contains a reached
+         paragraph (its own enclosing called ranges continue after
+         it). Iterated to a fixpoint below. *)
+      let expand reached =
+        let callees = List.concat_map performs reached in
+        let fall_through =
+          List.concat_map
+            (fun m ->
+              List.concat_map
+                (fun st ->
+                  List.concat_map
+                    (fun (from_para, to_para) ->
+                      let names =
+                        thru_range_names para_names from_para to_para
+                      in
+                      let rec suffixes = function
+                        | [] -> []
+                        | n :: rest ->
+                            ((if List.mem n reached then [ rest ] else [])
+                             @ suffixes rest)
+                      in
+                      List.concat (suffixes names))
+                    (thru_in_stmt [] st))
+                (stmts_of m))
+            para_names
+        in
+        let performers =
+          List.filter
+            (fun m ->
+              List.exists
+                (fun st ->
+                  List.exists
+                    (fun (from_para, to_para) ->
+                      List.exists
+                        (fun n -> List.mem n reached)
+                        (thru_range_names para_names from_para to_para))
+                    (thru_in_stmt [] st))
+                (stmts_of m))
+            para_names
+        in
+        let performer_done =
+          List.concat_map
+            (fun m ->
+              List.concat_map
+                (fun (from_para, to_para) ->
+                  let names =
+                    thru_range_names para_names from_para to_para
+                  in
+                  let rec suffixes = function
+                    | [] -> []
+                    | n :: rest ->
+                        ((if n = m then [ rest ] else []) @ suffixes rest)
+                  in
+                  List.concat (suffixes names))
+                all_called_ranges)
+            performers
+        in
+        callees @ fall_through @ performer_done
+      in
+      let rec fix reached =
+        let next =
+          List.sort_uniq String.compare (reached @ expand reached)
+        in
+        if List.length next = List.length reached then reached
+        else fix next
+      in
+      let seed =
+        List.sort_uniq String.compare
+          (range_later @ direct_callees para_names suffix_after_loop
+         @ post_call)
+      in
+      let reached = fix seed in
       List.filter (fun p -> not (List.mem p (from_lp_set lp))) reached
     in
     (* A loop-counter read outside its own loop statement counts
        against the keep only when execution cannot carry the
        post-loop binding to it. Loop-machinery reads (the header, the
        increment) sit inside the loop statement and never count, nor
-       do reads in the loop body (bound by the iteration). A use that
-       follows the loop statement in the same spliced body — the same
-       paragraph after the loop, a later paragraph of the THRU range,
-       or a paragraph those perform — is reached by the post-loop
-       binding: skip. A use that precedes the loop (lane-69 c17/c26/
-       c62), or sits in a paragraph the loop paragraph performs
-       (rk22/rv04 after the loop; the R15 take r15b2, n3-*, rk05 from
-       inside it), is not reached: count. Unknown statements stay
+       do reads in the loop body (bound by the iteration). A use is
+       reached when execution order carries the post-loop binding to
+       it (Lane 86 r19): the same paragraph after the loop, a later
+       paragraph of a called THRU range containing the loop paragraph,
+       a paragraph PERFORMed from MAIN or any performer after the
+       range call, or anything those reach through the performs
+       graph. A use that precedes the loop in its own paragraph
+       (lane-69 c17/c26/c62), or sits in a paragraph the loop
+       paragraph performs (rk22/rv04 after the loop; the R15 take
+       r15b2, n3-*, rk05 from inside it), is not reached: count.
+       Source order is never consulted. Unknown statements stay
        conservative (count, as before). *)
     let use_reached_after (ls : loc) st =
       match (para_of_stmt ls, para_of_stmt st) with
       | Some lp, Some q ->
           if q = lp then after_span st ls
-          else List.mem q (reached_set lp)
+          else List.mem q (reached_set lp ls)
       | _ -> false
     in
     let loop_outside_use v =
@@ -10812,11 +11103,66 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                     (Utils.replace_terminal_unit s' h, true)
                   else (s', false)
                 in
+                let rebinds =
+                  List.mem f.spec.kname (body_free_vars_list s1)
+                in
                 let s2 =
-                  if List.mem f.spec.kname (body_free_vars_list s1) then
+                  if rebinds then
                     TLetCont (f.spec.kname, f.spec.results, h, s1)
                   else s1
                 in
+                (* Lane 86 r19 (safety net, review r17 B2): the hole is
+                   the caller rest, so it must run where the paste
+                   completes. A paste with no terminal unit and no
+                   shared return application offers no continuation
+                   slot; descending with the hole then drops it on the
+                   floor whenever the paste holds no nested marker to
+                   embed it — the resolved tree ends in a unit stub in
+                   place of the rest of the program (the r11 shape: a
+                   loop arm resolves with no hole). Refuse with a
+                   located error at the read that caused it instead of
+                   emitting the wrong value. Placed holes (terminal
+                   units), rebound return continuations, nested markers
+                   (which embed the hole, recursively netted), and
+                   transfer-ending pastes (whose rest is dead) keep
+                   today's behavior; a unit hole (program end) has
+                   nothing to run. *)
+                (match strip_located_term h with
+                 | TValue VUnit -> ()
+                 | _ when no_hole || rebinds -> ()
+                 | _ when hole_used s1 -> ()
+                 | _ when has_transfer s1 -> ()
+                 | _ ->
+                     let unsupplied =
+                       List.filter
+                         (fun p -> not (suppliable bound p))
+                         f.spec.params
+                     in
+                     let v0 =
+                       match unsupplied with
+                       | v :: _ -> v
+                       | [] -> f.spec.pname
+                     in
+                     let loc =
+                       match
+                         List.find_map
+                           (fun v -> first_located_read v s1)
+                           unsupplied
+                       with
+                       | Some loc -> Some loc
+                       | None -> (
+                           match site with
+                           | Some _ as loc -> loc
+                           | None -> !Utils.current_stmt_loc)
+                     in
+                     Error.raise_located loc
+                       (Printf.sprintf
+                          "error: [CBL-84] %s is read in the \
+                           shared-route splice of paragraph %s, whose \
+                           body ends with no continuation for the rest \
+                           of the program; the shared route cannot \
+                           thread the caller rest past it."
+                          v0 f.spec.pname));
                 let r =
                   if no_hole then res_nohole site bound s2
                   else res_tail bound s2 (Some h) site
