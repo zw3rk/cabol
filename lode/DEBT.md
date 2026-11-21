@@ -1234,7 +1234,8 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    listed, not closed.
    **CLOSED (AdaBasic lane 99 r8, 2026-11-21):** bare `check` refuses
    every shape in the "Still open" list with compile's `[ABAS-LOWER]`
-   `[ABAS-E2401]` triple at the same span (first statement; the
+   `[ABAS-E2401]` triple at compile's span (first statement, or the
+   tail after a consumed intrinsic REQUIRE prefix; the
    factory-hint shapes keep the hint at the validator span), at default
    and `-O1`. The check-side ownership gate
    (`Basic_purpose_read.refuse_unlowered`) now mirrors the structural
