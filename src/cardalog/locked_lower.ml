@@ -1348,6 +1348,17 @@ let compile_with ?requested_optimization ?output_file
     | Some policy -> policy
     | None ->
         let policy = policy_of_program ~filename typed in
+        (* Lane 91 r16 (review r6 N1): a direct library call with no ambient
+           policy applies the CLI's D2 bit keyed off the effective level
+           (requested, else the O3 backend default), exactly like
+           [Cardalog_tooling.with_effective_policy] and the CLI wrappers, so
+           the evidence generator records the shipped default-level artifact. *)
+        let policy =
+          Cabol_common.Check_policy.with_d2_for_level
+            (Option.value requested_optimization
+               ~default:Cabol_common.Optimization_level.default)
+            policy
+        in
         Cabol_common.Check_policy.report policy;
         policy
   in
