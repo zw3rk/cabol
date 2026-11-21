@@ -2,8 +2,12 @@ open OUnit2
 
 open Cabol_adabasic
 
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. These FOR
+   EACH sources spell uncompilable bodies (public check refuses them with
+   compile's E2401 triple), so iteration traces drive the evaluator on
+   the typed program without claiming public-check acceptance. *)
 let source_checked source =
-  match Basic_check.check_source ~filename:"bounded-for-each.abas" source with
+  match Basic_check.check_source_for_eval ~filename:"bounded-for-each.abas" source with
   | Ok contract -> contract
   | Error error -> assert_failure (Basic_check.error_to_string error)
 

@@ -1888,17 +1888,32 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                               inlining erases the calls, but the spelling
                               leans on live evaluation. *)
                            fail first.Core.span unlowered_body_message
-                       | first :: _ ->
+                       | [ first; second ] -> (
                            (* Lane 99 r8 (class (iii)): every remaining
                               unowned shape refuses here with the compile
-                              triple — the E2401 body message at the
-                              first statement, where the structural
-                              route's [unsupported_at] (and the core
-                              route's fallthrough) points. The CLI wraps
+                              triple. Mirror
+                              [Adabasic_canonical_cli.compile_structural_validator]'s
+                              span rule exactly: a supported REQUIRE prefix
+                              is consumed and the fault points at the
+                              tail (e.g. an intrinsic signer/validity leg
+                              before a REJECT), while a non-intrinsic
+                              first leg — and the intrinsic single-leg
+                              shapes the single-shape arms decline —
+                              point at the first statement. The CLI wraps
                               this bare code exactly as compile wraps the
                               chain refusal ([item3_lowering_validator]),
                               so check == compile holds triple-for-triple
                               at default and -O1. *)
+                           match
+                             (require_intrinsic first, second.Core.node)
+                           with
+                           | Ok _, Core.Accept ->
+                               fail first.Core.span unlowered_body_message
+                           | Ok _, _ ->
+                               fail second.Core.span unlowered_body_message
+                           | Error _, _ ->
+                               fail first.Core.span unlowered_body_message)
+                       | first :: _ ->
                            fail first.Core.span unlowered_body_message
                        | [] -> ()
                  else if
