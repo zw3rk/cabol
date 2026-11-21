@@ -765,6 +765,91 @@ let r12_default (program : r12_program) label =
       "Failure(\"unConstrData: expected Constr Data\")"
   | _ -> named_reject
 
+(* ------------------------------------------------------------------ *)
+(* Lane l99 r13 (deeper D2 residue, review r12 N1): the lower-bound     *)
+(* inner walk (empty/short bound, non-Constr extended bound,           *)
+(* field-less/bytes finite value), the TxOut inner walk (field-less    *)
+(* TxOut, non-Constr address) and the fc06port preimage kind are named *)
+(* rejections at -O1 on every residual route that reads them; at       *)
+(* default the decided kind probes drop and the same rows fault, with  *)
+(* zero byte change. Each program below reads one residue field        *)
+(* through the route the review-r12 d2 matrix faulted on. The accept   *)
+(* cell keeps accepting at both levels.                                *)
+
+let r13_range_mutants accepting =
+  [ ( "lower bound has no fields",
+      set [ 0; 7; 0 ] (constr 0 []) accepting );
+    ( "lower bound has one field",
+      set [ 0; 7; 0 ] (constr 0 [ finite deadline ]) accepting );
+    ( "extended bound is an integer",
+      set [ 0; 7; 0 ] (bound (int 3) true) accepting );
+    ( "finite bound has no fields",
+      set [ 0; 7; 0 ] (bound (constr 1 []) true) accepting );
+    ( "finite bound is bytes",
+      set [ 0; 7; 0 ] (bound (constr 1 [ bytes "x" ]) true) accepting )
+  ]
+
+let r13_paid_mutants accepting =
+  [ ( "output has no fields",
+      set [ 0; 2 ] (U.DataList [ constr 0 [] ]) accepting );
+    ( "output has one field",
+      set [ 0; 2 ] (U.DataList [ constr 0 [ constr 0 [] ] ]) accepting );
+    ( "output address is an integer",
+      set [ 0; 2 ] (U.DataList [ constr 0 [ int 1; int 2 ] ]) accepting )
+  ]
+
+let r13_mutants (program : r12_program) accepting =
+  match program with
+  | `Deadline -> r13_range_mutants accepting
+  | `Paid -> r13_paid_mutants accepting
+  | `Signer | `Count -> []
+  | `Nested -> r13_range_mutants accepting @ r13_paid_mutants accepting
+  | `Dispatch1 ->
+      [ ("claim preimage is an integer", set [ 1 ] (constr 0 [ int 1 ]) accepting) ]
+
+let r13_default label =
+  match label with
+  | "lower bound has no fields" -> head_fault
+  | "lower bound has one field" -> head_fault
+  | "extended bound is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | "finite bound has no fields" -> head_fault
+  | "finite bound is bytes" -> uni_fault
+  | "output has no fields" -> head_fault
+  | "output has one field" -> head_fault
+  | "output address is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | "claim preimage is an integer" -> unb_fault
+  | _ -> named_reject
+
+let test_r13_d2_residue _ =
+  let programs =
+    [ (`Deadline, "r13-deadline"); (`Paid, "r13-paid");
+      (`Nested, "r13-nested"); (`Dispatch1, "r13-dispatch1") ]
+  in
+  List.iter
+    (fun (program, name) ->
+      let source =
+        match program with
+        | `Dispatch1 -> r12_dispatch1
+        | `Deadline -> r11_deadline_flat
+        | `Paid -> r11_paid_flat
+        | `Signer -> r11_signer_flat
+        | `Count -> r11_count_flat
+        | `Nested -> r11_nested
+      in
+      let arts = compile_abas name source in
+      let arts_o1 = compile_abas_o1 name ~filename:(name ^ ".abas") source in
+      let accepting = r12_accepting program in
+      Ctx.accept arts (name ^ " accepts the accepting context") accepting;
+      Ctx.accept arts_o1 (name ^ " accepts at -O1 too") accepting;
+      List.iter
+        (fun (label, ctx) ->
+          assert_reject_d2 arts arts_o1 (name ^ ": " ^ label) ctx
+            ~default:(r13_default label))
+        (r13_mutants program accepting))
+    programs
+
 let test_r12_d2_residue _ =
   let programs =
     [ (`Deadline, "r12-deadline"); (`Paid, "r12-paid");
@@ -807,6 +892,7 @@ let suite =
          "signer view still usable, no run-time limit"
          >:: test_signer_view_still_usable;
          "r11 D2 residue rows reject by name at -O1" >:: test_r11_d2_residue;
-         "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue ]
+         "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue;
+         "r13 D2 residue rows reject by name at -O1" >:: test_r13_d2_residue ]
 
 let () = run_test_tt_main suite

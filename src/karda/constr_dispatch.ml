@@ -232,6 +232,7 @@ let rec bind_redeemer_fields ~context fields body =
   | field :: rest ->
       F.with_redeemer_field_in_context ~context ~index:field.index
         ~element:field.element ~site:field.site ~reject:field.reject
+        ~d2_checks:false
         ~body:(fun binder ->
           bind_redeemer_fields ~context rest (fun binders ->
               body ((field.index, binder) :: binders)))

@@ -1801,7 +1801,7 @@ let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : p
           | [] -> body bound
           | fb :: rest ->
               Fragment.with_redeemer_field_in_context ~context
-                ~index:fb.fb_index ~element:fb.fb_kind
+                ~index:fb.fb_index ~element:fb.fb_kind ~d2_checks:false
                 ~site:
                   (redeemer_site
                      (Printf.sprintf "m8-redeemer-%s-%d" name fb.fb_index)

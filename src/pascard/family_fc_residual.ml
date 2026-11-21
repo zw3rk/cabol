@@ -263,6 +263,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                       ~element:F.Datum_bytes
                       ~site:(s "fc06.claim.preimage" spans.claim_second)
                       ~reject:"pascard-family-fc06: claim preimage unreadable"
+                      ~d2_checks:false
                       ~body:(fun preimage ->
                         let* hash_ok =
                           F.sha2_256_bound_equals ~scope
