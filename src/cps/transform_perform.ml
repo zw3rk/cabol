@@ -9847,13 +9847,21 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
      validator downstream). The keep fires only where, without it,
      the merged tree would produce a wrong value, a crash, or an
      unlocated error. The keep fires in two shapes. (1) A loop
-     counter read outside its own loop statement (lane 69's recorded
-     uses, plumbing excluded): the value there is genuinely unbound
-     — the R15 shape (r15b2, n3-*, the f6 caseonly cell) and lane
-     69's thru/para-before-loop pins (c17, c26, c62). Loop-machinery
-     reads (header, increment) sit inside the loop statement and do
-     not count, so pure loop shapes (k07, the q1 TAV/TBV cells) stay
-     silent. (2) A nested performed paragraph (performed from a
+     counter read outside its own loop statement that execution
+     cannot carry the post-loop binding to (lane 69's recorded uses,
+     plumbing excluded): a use preceding the loop in its paragraph
+     (lane 69's thru/para-before-loop pins c17, c26, c62) or in a
+     paragraph the loop paragraph performs (rk22/rv04 after the
+     loop; the R15 shape r15b2, n3-*, rk05 from inside it). A use
+     following the loop in the same spliced body — the same
+     paragraph after the loop, a later THRU-range paragraph, or a
+     paragraph those perform — is reached by the exit binding, so
+     the merged tree gives the COBOL value and the keep stays
+     silent (lane 86 r17, review r15 B1). Loop-machinery reads
+     (header, increment) sit inside the loop statement and do not
+     count, nor do reads in the loop body (bound by the iteration),
+     so pure loop shapes (k07, the q1 TAV/TBV cells) stay silent.
+     (2) A nested performed paragraph (performed from a
      performed paragraph) that the paste binds and that writes and
      reads the name itself (the f6 undeclared-shared cell). A paste
      binder whose reads stay in entry-performed paragraphs means the
