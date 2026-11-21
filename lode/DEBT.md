@@ -1450,6 +1450,40 @@ Decided set stays closed; the residue above stays open until D2 probes
 cover `validate_exact_list_with_field`, the range/outputs kind gates,
 and the short-TxInfo arity gates at -O1.
 
+Lane 99 r11 (2026-11-21, branch `family/adabasic-residuals-20261116`,
+commits b3e76b748/125e0812e/2daa57746/0062dde96/f07bccdad): residue
+CLOSED. D2 named checks ship at -O0/-O1/-O2 through the opt-in
+`~d2_checks` mechanism; default keeps zero byte change:
+- `validate_exact_list_with_field` and
+  `validate_exact_list_with_named_fields` (TxInfo walk) null-prove
+  every tail/head step (short TxInfo names the reject; the
+  ScriptInfo walk stays raw, gate-owned);
+- kind probes (want 0/2/4) before the validRange/outputs/redeemer
+  unwraps: validity standalone + in-context _d2 trio, paid
+  standalone closures + in-context _d2 pair, redeemer message/hash
+  standalone + in-context _d2s, constr dispatch in-context _d2;
+- nested old-surface validity/paid/dispatch legs and the boolean
+  AND/OR signer path thread `~d2_checks` through.
+Evidence (T/l99-adabasic/r11/): d2-BASE.json vs d2-HEAD.json — all
+22 residue rows named rejects at -O1, fault class unchanged at
+default, 0 accept flips at any level; q4-sweep.json — 0 flips and
+0 default/off byte diffs over 221 tracked .abas, 16 o1 + 9 o1-off
+rises all verdict-identical with accept-cell fees
+(q4-analysis.md, q4-rises.json; ADDENDUM 7 holds every twin row
+under the measured probe allowance); 1332-source check==compile
+matrix 0 mismatches (matrix-compare.json, matrix-rises.json);
+1569-file other-language sweep effective 0 DIFF
+(sweep-other.json; the single CU-132 row was a 300 s contention
+timeout, both trees byte-identical on rerun: sweep-cu132-note.json);
+whole test/adabasic green (checks.log) incl. new
+test_r11_d2_residue, with the -O1 ceilings re-pinned per the files'
+lane convention (FC01 CPU 34,990,014 -> 43,027,596, memory
+138,211 -> 170,171; FC05 Cancel pretty 55,679 -> 72,185, compact
+23,291 -> 28,033, flat 864 -> 1,063) and the W8-002 flat paid twin
+expecting the named reject at -O1 (fault stays at default);
+native-identity 5/5; -O1 source maps full with private a4g0d2_*
+names only (ruling 25).
+
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
 Fable r1 review N4 (pre-existing, shared builder, not this lane): the
