@@ -10823,7 +10823,32 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
          @ post_call)
       in
       let reached = fix seed in
-      List.filter (fun p -> not (List.mem p (from_lp_set lp))) reached
+      (* Members at-or-before the loop paragraph in a called THRU
+         range containing it execute before the loop in that range
+         execution (the c17/c26 lane-69 pins): the exit binding can
+         never reach them through that range, so subtract them like
+         the loop paragraph's own callees. *)
+      let pre_loop =
+        List.concat_map
+          (fun (from_para, to_para) ->
+            let names = thru_range_names para_names from_para to_para in
+            let rec take = function
+              | [] -> []
+              | n :: rest ->
+                  if n = lp then [ n ]
+                  else (
+                    match take rest with
+                    | [] -> []
+                    | t -> n :: t)
+            in
+            take names)
+          all_called_ranges
+      in
+      List.filter
+        (fun p ->
+          (not (List.mem p (from_lp_set lp)))
+          && not (List.mem p pre_loop))
+        reached
     in
     (* A loop-counter read outside its own loop statement counts
        against the keep only when execution cannot carry the
