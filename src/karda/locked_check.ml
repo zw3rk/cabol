@@ -16,16 +16,46 @@ open Locked_resolve
     literals, and computed values are [User]: suppression fails closed. *)
 type provenance = Ledger | User
 
-let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
+(** B2 (lane 90 r15): the check environment maps each source name to its
+    current internal binder. Every SBind — and every lambda parameter and
+    dispatch arm field — freshens to a unique [$bN] internal (source text
+    cannot spell [$], and [$aN]/[$rdN]/[$rawctx] come from disjoint
+    supplies), and later references are rewritten to it. A stored
+    expression therefore denotes the bindings visible at its definition:
+    rebinding a source name later shadows nothing, so the expression is
+    invariant under rebinding and may be substituted at any use. The
+    emitter binds each internal exactly once, in prefix order, so sharing
+    (same internal reads the same variable) is unchanged. *)
+type cenv_entry = {
+  cname : string;
+  cty : ty;
+  cexpr : lexpr;
+  cintern : string;
+}
+
+type cenv = cenv_entry list
+
+(** Lookup by source name or internal binder: checked expressions name
+    the current internal ([EName] rewrites to it), while legacy shapes
+    (the ambient transaction parameter, [$aN] cells, the bridge, the raw
+    context, lambda values) still spell source names. Internals start
+    with [$], which source text cannot spell, so the two keys never
+    collide; newest-first order keeps shadowing exact. *)
+let env_find (env : cenv) (n : string) : cenv_entry option =
+  List.find_opt
+    (fun (en : cenv_entry) -> en.cname = n || en.cintern = n)
+    env
+
+let rec provenance_of_lexpr (env : cenv)
     (seen : string list) (e : lexpr) : provenance =
   match e with
   | LName n when String.equal n rawctx_name -> Ledger
   | LName n -> (
       if List.mem n seen then User
       else
-        match List.find_opt (fun (m, _, _) -> String.equal m n) env with
+        match env_find env n with
         | None -> User
-        | Some (_, _, bound) -> provenance_of_lexpr env (n :: seen) bound)
+        | Some en -> provenance_of_lexpr env (n :: seen) en.cexpr)
   | LNominalField (s, _) | LConstrFields s | LFirst s ->
       provenance_of_lexpr env seen s
   | LField (s, _) -> provenance_of_lexpr env seen s
@@ -69,7 +99,7 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
     pairing is defined only within one known list. *)
 type walk_domain = DInputs | DMint
 
-let rec walk_domain_of_lexpr (env : (string * ty * lexpr) list)
+let rec walk_domain_of_lexpr (env : cenv)
     (seen : string list) (e : lexpr) : walk_domain option =
   match e with
   | LInputsTxid | LInputsIndex -> Some DInputs
@@ -89,9 +119,9 @@ let rec walk_domain_of_lexpr (env : (string * ty * lexpr) list)
   | LName n ->
       if List.mem n seen then None
       else (
-        match List.find_opt (fun (m, _, _) -> m = n) env with
+        match env_find env n with
         | None -> None
-        | Some (_, _, bound) -> walk_domain_of_lexpr env (n :: seen) bound)
+        | Some en -> walk_domain_of_lexpr env (n :: seen) en.cexpr)
   | _ -> None
 
 (** Extension F lockstep (lane 90 r9 F1): true when the resolved row
@@ -100,7 +130,7 @@ let rec walk_domain_of_lexpr (env : (string * ty * lexpr) list)
     list against a full-length mask with no defined alignment (the
     reviewer's W1/W2: front-pairing accepts where back-pairing
     rejects). Only full walks mask. *)
-let rec list_is_filtered (env : (string * ty * lexpr) list)
+let rec list_is_filtered (env : cenv)
     (seen : string list) (e : lexpr) : bool =
   match e with
   | LWhere _ -> true
@@ -112,27 +142,30 @@ let rec list_is_filtered (env : (string * ty * lexpr) list)
   | LName n ->
       if List.mem n seen then false
       else (
-        match List.find_opt (fun (m, _, _) -> m = n) env with
+        match env_find env n with
         | None -> false
-        | Some (_, _, bound) -> list_is_filtered env (n :: seen) bound)
+        | Some en -> list_is_filtered env (n :: seen) en.cexpr)
   | _ -> false
 
-(** Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b): follow a bare
-    name through the check env to whatever it denotes. Callers substitute
-    the result only when it lands on a [where] nest — the emitter
-    materializes no binding for a where value, so a name denoting one
-    must never reach lowering (every consumer fuses through to the
-    nest, or refuses located). Every other binding keeps its name, so
-    memoized sharing is unchanged. *)
-let rec resolve_where_alias (env : (string * ty * lexpr) list)
+(** Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b; lane 90 r15
+    B2): follow a bare name through the check env to whatever it denotes.
+    Sound at any use: every binder freshens to a unique internal (see the
+    [cenv_entry] law above), so a stored expression denotes its
+    definition's bindings — rebinding a source name later cannot capture
+    it, whether the substitution lands on a [where] nest, a scalar, or a
+    one-needle literal. Callers substituting a [where] nest keep the
+    fusion law (the emitter materializes no where binding, so a name
+    denoting one must never reach lowering); every other binding keeps
+    its internal name, so memoized sharing is unchanged. *)
+let rec resolve_where_alias (env : cenv)
     (seen : string list) (e : lexpr) : lexpr =
   match e with
   | LName n ->
       if List.mem n seen then e
       else (
-        match List.find_opt (fun (m, _, _) -> m = n) env with
+        match env_find env n with
         | None -> e
-        | Some (_, _, stored) -> resolve_where_alias env (n :: seen) stored)
+        | Some en -> resolve_where_alias env (n :: seen) en.cexpr)
   | _ -> e
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
@@ -203,7 +236,7 @@ let lookup_constr (name : string) : constr_entry option =
   List.find_opt (fun e -> String.equal e.centry.cdname name) !constr_decls
 
 let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -219,8 +252,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
      It lowers as its bytes; only key slots accept its type. *)
   | EHash (b, _) -> (LBytes b, TPubKeyHash)
   | EName (name, span) -> (
-      match List.find_opt (fun (n, _, _) -> n = name) env with
-      | Some (_, ty, _) -> (LName name, ty)
+      match env_find env name with
+      | Some en -> (LName en.cintern, en.cty)
       | None -> (
           (* M2: a lambda name in value position is a static lambda value
              (it can be passed and applied, never computed with). *)
@@ -394,7 +427,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          read — refuses there. (Whether a tx/ctx parameter is in scope is
          exact: structural values can never be bound, see the SBind law.) *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -464,7 +497,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          mint view, so the same in-scope and availability laws, then the
          FAM-2 identity law on the policy slot. *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -497,7 +530,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          view, so the same in-scope and availability laws; it reads the
          whole mint map and takes no policy slot. *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -519,7 +552,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       (* R1 policies take no context, so the paid-to view — a transaction
          read — refuses there (same scope law as the mint views). *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -630,14 +663,15 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               (FAM-2)" needle)
       in
       (* Lane 90 r10 ITEM 2 (single-needle count), fixed lane 90 r11
-         B1: a one-element needle list resolves to the literal at
-         build time (the environment is definitionally current here,
-         so shadowing cannot smuggle a different binding in later).
-         The emitter lowers a literal one-needle LInVec as a single
-         membership (0/1) walk — no needle-list materialization, no
-         outer needle walk. Multi-element lists and non-literals keep
-         the name (and the legacy nested fold); substituting only the
-         tiny one-element literal never duplicates a large nest. *)
+         B1; lane 90 r15 B2: a one-element needle list resolves to the
+         literal at build time (every binder freshens to a unique
+         internal, so a later rebinding of a source name cannot smuggle
+         a different binding in later). The emitter lowers a literal
+         one-needle LInVec as a single membership (0/1) walk — no
+         needle-list materialization, no outer needle walk.
+         Multi-element lists and non-literals keep the name (and the
+         legacy nested fold); substituting only the tiny one-element
+         literal never duplicates a large nest. *)
       let le_vec =
         match resolve_where_alias env [] le with
         | LBytesList ([ _ ], _) as lit -> lit
@@ -683,8 +717,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec list_is_txid_view env = function
         | LInputsTxid -> true
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> list_is_txid_view env stored
+            match env_find env n with
+            | Some en -> list_is_txid_view env en.cexpr
             | None -> false)
         | _ -> false
       in
@@ -880,8 +914,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec mask_core env e =
         match e with
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> mask_core env stored
+            match env_find env n with
+            | Some en -> mask_core env en.cexpr
             | None -> false)
         | LEqVec _ | LAndVec _ -> true
         | _ -> false
@@ -893,8 +927,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
            let rec resolve_name env e =
              match e with
              | LName n -> (
-                 match List.find_opt (fun (m, _, _) -> m = n) env with
-                 | Some (_, _, stored) -> resolve_name env stored
+                 match env_find env n with
+                 | Some en -> resolve_name env en.cexpr
                  | None -> e)
              | _ -> e
            in
@@ -958,8 +992,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec vec_core env e =
         match e with
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> vec_core env stored
+            match env_find env n with
+            | Some en -> vec_core env en.cexpr
             | None -> `Other)
         | LEqVec _ | LAndVec _ -> `Elem
         | LInVec _ -> `Memb
@@ -968,8 +1002,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec resolve_name env e =
         match e with
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> resolve_name env stored
+            match env_find env n with
+            | Some en -> resolve_name env en.cexpr
             | None -> e)
         | _ -> e
       in
@@ -1087,8 +1121,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec vector_of (e : lexpr) : lexpr option =
         match e with
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> vector_of stored
+            match env_find env n with
+            | Some en -> vector_of en.cexpr
             | None -> None)
         (* Fusing (lane 90 r9 ITEM 3, FC04 P2b): a named filtered list
            fuses through to its where nest at the reduction (the CBind
@@ -1243,7 +1277,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 | _ -> 3)))
   | ECall (name, args, span) ->
       (* M2: a value binding shadows every lambda of the same name. *)
-      if List.exists (fun (n, _, _) -> n = name) env then
+      if List.exists (fun (en : cenv_entry) -> en.cname = name) env then
         refuse code_call_misuse span
           (Printf.sprintf
              "`%s` is bound to data, not a function: only lambdas, \
@@ -1290,7 +1324,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   statetbl := (c, s) :: !statetbl;
                   (LName c, ty)))
   | EProj (name, fixed_exprs, span) ->
-      if List.exists (fun (n, _, _) -> n = name) env then
+      if List.exists (fun (en : cenv_entry) -> en.cname = name) env then
         refuse code_call_misuse span
           (Printf.sprintf
              "`%s` is bound to data, not a function: only lambdas and \
@@ -1797,7 +1831,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
     field — never a scalar). A static argument refuses: lambdas,
     projections and types never flow into a prim. *)
 and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -1956,7 +1990,7 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
     the [$] casts. The caller checks the subject and resolves the target;
     only the record build (tag, arity, shapes, ledger mark) is shared. *)
 and cast_cells ?(narrow = false) ~(scope : scope) ~(stack : string list)
-    ~(env : (string * ty * lexpr) list) (nominal : nominal) (lx : lexpr) :
+    ~(env : cenv) (nominal : nominal) (lx : lexpr) :
     lexpr * ty =
   let shape_of = function
     | NFShape kind -> Some kind
@@ -1989,7 +2023,7 @@ and cast_cells ?(narrow = false) ~(scope : scope) ~(stack : string list)
     nominal type (an imported datum-module constructor or an explicit-field
     PlutusV3 nominal) and reads it as a nominal value. *)
 and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -2039,7 +2073,7 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
 
 (** M2: check one static argument (shared by calls and projections). *)
 and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -2088,7 +2122,7 @@ and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
 (** M2: inline one full application. Returns the result shape, type and
     static value ([SNone] for data). *)
 and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -2135,7 +2169,9 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | AVal (_, TTx) ->
               (* The checked transaction is ambient: it never lowers, the
                  parameter only carries the type. *)
-              env := (pname, TTx, LName pname) :: !env
+              env :=
+                { cname = pname; cty = TTx; cexpr = LName pname; cintern = pname }
+                :: !env
           | AVal (lx, ty) ->
               let ty =
                 (* The policy's subject parameter words its diagnostics
@@ -2146,13 +2182,20 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 | _ -> ty
               in
               (* The argument evaluates once into [$aN]; the parameter
-                 name materializes over it (uses lower through [pname],
-                 so it must be bound — shadowing across calls is sound
-                 because each inline body follows its own binds). *)
+                 freshens to a unique [$bN] internal over it (lane 90 r15
+                 B2: a source-named parameter is a rebinding site like an
+                 SBind — a second call, or later caller code reusing the
+                 name, must not capture uses inside this body, and this
+                 body's parameter must not capture the caller's later
+                 uses of the same name). *)
               let a = fresh_static scope "a" in
+              let b = fresh_static scope "b" in
               prefix := CBind (a, lx, ty) :: !prefix;
-              prefix := CBind (pname, LName a, ty) :: !prefix;
-              env := (a, ty, lx) :: (pname, ty, LName a) :: !env
+              prefix := CBind (b, LName a, ty) :: !prefix;
+              env :=
+                { cname = a; cty = ty; cexpr = lx; cintern = a }
+                :: { cname = pname; cty = ty; cexpr = LName a; cintern = b }
+                :: !env
           | AStatic s -> statetbl := (pname, s) :: !statetbl)
         callee.lparams all;
       let stack = stack_name callee :: stack in
@@ -2218,8 +2261,8 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
     ~(statetbl : (string * static) list ref)
-    (env : (string * ty * lexpr) list) (body : (stmt * S.span) list) :
-    (string * ty * lexpr) list * (lexpr * ty) option =
+    (env : cenv) (body : (stmt * S.span) list) :
+    cenv * (lexpr * ty) option =
   List.fold_left
     (fun (env, last) (stmt, span) ->
       match stmt with
@@ -2255,7 +2298,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
              itself (resolve_where_alias): the emitter materializes no
              binding for a where value, so the alias must not leave a
              name that was never bound — every consumer fuses through
-             to the nest. Non-where values keep their names. *)
+             to the nest. Non-where values keep their internal names. *)
           let ve =
             match resolve_where_alias env [] ve with
             | LWhere _ as w -> w
@@ -2266,7 +2309,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
              name at lowering. Static bindings live in the inlining table
              only (never the value environment); a data binding removes
              any static of the same name (rebinding shadows). *)
-          let env =
+          let (env, cbind_name) =
             match vty with
             | TStatic -> (
                 let st =
@@ -2275,7 +2318,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   | _ -> SNone
                 in
                 statetbl := (name, st) :: List.remove_assoc name !statetbl;
-                env)
+                (env, name))
             | _ ->
                 statetbl := List.remove_assoc name !statetbl;
                 let structural_noun =
@@ -2297,9 +2340,17 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                            bound to a name — read its views directly \
                            (KRD-06)" what)
                  | None -> ());
-                (name, vty, ve) :: env
+                (* Lane 90 r15 B2: the binding freshens to a unique
+                   [$bN] internal (see the [cenv_entry] law): the stored
+                   expression denotes this definition, and a later
+                   rebinding of [name] shadows nothing. The emitter binds
+                   the internal once; uses lower through it. *)
+                let internal = fresh_static scope "b" in
+                ( { cname = name; cty = vty; cexpr = ve; cintern = internal }
+                  :: env,
+                  internal )
           in
-          prefix := CBind (name, ve, vty) :: !prefix;
+          prefix := CBind (cbind_name, ve, vty) :: !prefix;
           (env, Some (ve, vty))
       | SExpr (value, _) ->
           let (ve, vty) =
@@ -2381,7 +2432,7 @@ and check_dispatch ~(ctor_name : string) ~(ctor_fields : FD.field list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
     ~(statetbl : (string * static) list ref)
-    ~(env : (string * ty * lexpr) list) (scrut_span : S.span)
+    ~(env : cenv) (scrut_span : S.span)
     (scrut : expr)
     (arms : (string * (stmt * S.span) list * S.span) list)
     (reject : string) (reject_span : S.span) (on_span : S.span)
@@ -2430,14 +2481,24 @@ and check_dispatch ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  "unknown Constr variant `%s`: %s (KRD-06: unknown names \
                   fail checking)" aname (declared ()))
         | Some entry ->
-            let fields = entry.cfields_typed in
-            let arm_env =
+            (* Lane 90 r15 B2: each arm field freshens to a unique [$bN]
+               internal, like an SBind — an arm field is a rebinding site
+               for its source name (a same-named outer alias, or the
+               same field of another arm, or code after the dispatch,
+               must neither capture nor be captured). The freshened
+               fields flow into the checked arm (the emitter binds them
+               off the bridge cell) and the arm env. *)
+            let arm_binds =
               List.map
                 (fun (fname, fty, idx) ->
-                  (fname, fty, LNominalField (LName bridge, idx)))
-                fields
-              @ env
+                  let fi = fresh_static scope "b" in
+                  ( { cname = fname; cty = fty;
+                      cexpr = LNominalField (LName bridge, idx); cintern = fi },
+                    (fi, fty, idx) ))
+                entry.cfields_typed
             in
+            let arm_env = List.map fst arm_binds @ env in
+            let fields = List.map snd arm_binds in
             let arm_prefix = ref [] in
             let (_, _) =
               check_body ~ctor_name ~ctor_fields ~noun ~lambdas ~scope

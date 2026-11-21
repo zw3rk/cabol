@@ -49,7 +49,16 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
     check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
       ~stack:[] ~prefix ~statetbl ~callee ~fixed ~span:comb_span args
   in
-  let rawctx_env = [ (rawctx_name, TBytes, LName rawctx_name) ] in
+  let rawctx_env =
+    [
+      {
+        cname = rawctx_name;
+        cty = TBytes;
+        cexpr = LName rawctx_name;
+        cintern = rawctx_name;
+      };
+    ]
+  in
   let (lx, _, st) = call entry fixed [] rawctx_env in
   let final =
     match st with
