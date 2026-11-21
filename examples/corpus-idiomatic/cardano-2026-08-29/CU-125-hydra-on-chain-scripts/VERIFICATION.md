@@ -194,3 +194,7 @@ The proposal file is `.../scratchpad/takeover/grok/cc0125/CC-0125-ledger-proposa
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda, pascard blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-125-karda): locked rewrite — spendingValidator host with the DepositDatumV1 import. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2810 line 85 ... unknown datum module `DepositDatumV1`` (was exit 1, `karda vector: empty`). Claim legs as code behind the import refusal; Recover, redeemer dispatch, input-value/redeemer-map views and the hash are contract prose. State stays recorded-gap.
