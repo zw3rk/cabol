@@ -124,14 +124,6 @@
 / not relocated and not left unresolved symbols (the CU-048
 / disposition).
 
-/ Validator parameters (KRD-19(3)): the mint endpoint's beacon (a
-/ Value) and verifierPKH (a ByteArray identity) and the spend
-/ endpoint's policyId have no locked construct - no Value spelling and
-/ no frozen byte-array or key-hash literal (KRD-12) - and their only
-/ consumers sit in the inexpressible legs. There is no datum module
-/ here to relocate them into, so they are recorded gaps - not
-/ relocated and not left unresolved symbols (the CU-048 disposition).
-
 / Posture and net acceptance relation (lane 90 r18): the checker
 / refuses this module, so the artifact states no on-chain entry and
 / authorizes no transaction; the recorded gap stays a gap. The
