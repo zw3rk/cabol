@@ -56,3 +56,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-227-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2801 line 88 ... expected the token name string in the mint view` (was exit 1, `karda vector: empty`). SINGLE-TOKEN census checks clean; TOKEN-NAME parameter bar surfaces first (parse before check); ADMIN-SIGNER KRD-12 bar (KARD-E2821) stands behind it. State stays recorded-gap.

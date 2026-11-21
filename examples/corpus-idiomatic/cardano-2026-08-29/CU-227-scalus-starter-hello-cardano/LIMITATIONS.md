@@ -60,6 +60,13 @@ Lane uncertainties for the reviewer: License recorded 'unknown' per the campaign
 
 Lane uncertainties for the reviewer: Not syntax-checked: the work order bars builds/parsers/compilers; the controller verifies. Per the style guide's verification note the base-commit route rejects locked forms, so this artifact falls under A6 accepted-pending-route with wave-gate re-verification. tx[`validity] exposes the raw complete interval (authority 982) but no sanctioned upper-bound projection is documented; I treated the source's validRange.to read as a capability gap rather than guessing a view (KRD-06/KRD-15(6)). The source's amount=0 edge (explicit zero entry passes the deadline check since only amount>0 is gated) is preserved implicitly by the contract's 'only when amount > 0' wording. License is unknown per the work order; carried verbatim. Lane id taken verbatim from the work order (w3-cu-0227-karda), consistent with same-wave sibling CU-104.
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-227-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired). The module is refused at the TOKEN-NAME leg first: a non-literal name slot is a parse-level refusal, so `karda check` exits 1 with the located `KARD-E2801 line 88 ... expected the token name string in the mint view` (bare and backtick names alike; probed 2026-11-22). The recorded gap stays a gap; nothing is fabricated.
+- SINGLE-TOKEN census half is stated as code and checks clean (ctx`tx[`mint;`count_at(`script)] = 1); the name half needs the deployment's tokenName bytes (no locked spelling for a parameter value). Behind the E2801 stands the ADMIN-SIGNER bar -- KARD-E2821 unknown name `adminPubKeyHash` once the name slot is passable (the recorded-gap note's KRD-12 terminal unblocker: identity values unsanctioned in source AND sidecar, SUB-PARAM-1, FAM-2 unchanged; locked lambdas take binders only, no params block). No concrete key is pinned (that would invent a deployment).
+- MINT-DEADLINE: the upper-bound view now exists (tx[`validity;`to] checks clean in isolation, 2026-11-22 probe) and the constant 1893456000000 is a plain integer literal; the leg rides unchecked behind the refusal and its finiteOrFail equivalence is not value-established here.
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
+
 ## cardalog
 
 - Minting-purpose clause head (a would-be minting_script/1) unattested on the locked surface — the purpose boundary itself is a CLG-15 gap; artifact is accepted-pending-route per A6
