@@ -9709,6 +9709,17 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     || List.exists
          (fun (r, _) -> mem_ident r p)
          ctx.Transform_context.redefines
+    (* Lane 86 r16: a declared OCCURS ... INDEXED BY name is bound
+       by the entry preamble (lane76 records Lane76_int for every
+       declared index; the SEARCH lowering TLet's it per position),
+       so it is suppliable even when the walk to the site binds it
+       nowhere — main builds the call with it as an argument and
+       the program evaluates to the COBOL value. An undeclared loop
+       counter (r9's m1-postvary) is in no table and still keeps
+       the pasted expansion. *)
+    || List.exists
+         (fun u -> mem_ident u p)
+         ctx.Transform_context.data_index_names
   in
   let params_suppliable bound (spec : func_spec) =
     List.for_all (suppliable bound) spec.params
