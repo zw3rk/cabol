@@ -1320,6 +1320,41 @@ name work (R2-B3) must not change what compiles. None is name-dependent
    green (26/26) — no pin asserted check-ok on a compile-refused program,
    so nothing was re-homed. Commits: `5a3ce49f2` (check), `7f3067bfb`
    (pins); docs here and in `USAGE.md`.
+   **Lane l99 r10 (2026-11-21, review r9 N1-N4):** two further
+   check/compile splits the 1318-source r9 matrix could not contain (no
+   matrix source has the shape), found by new probes and fixed the same
+   way — `check` reuses `compile`'s admission, no check-side special
+   case. (a) CONTRACT with no VALIDATOR: `check` reported the parser
+   `[ABAS-E2101]` while `compile` reports the lowering triple
+   `[ABAS-LOWER] [ABAS-E2401]` at the same span — `check` now shares
+   `compile`'s canonical parse-error home
+   (`canonical_parse_error_outcome`). (b) File-backed sibling `USES`
+   modules: `check`'s static pass ran filename-free, so it refused
+   `[ABAS-E2285]` (with garbled "no importing file" text) on programs
+   `compile` accepts, and its nowhere-`USES` text named no tried path —
+   `check` now passes the importing filename exactly as `compile` does.
+   1332-source matrix (`T/l99-adabasic/r10/`: 221 tracked + 1097 r9
+   probes + 14 new) BASE vs HEAD: compile 0/0/0/0 in all four
+   configurations (ok-flip, sha-diff, diag-change); HEAD same-flags
+   pairings 0/0/0 (refuse/accept, accept/refuse, triple-mismatch) in all
+   four; BASE had 7 triple-mismatches + 1 check-refuse/compile-accept
+   per pairing (the two no-validator rows, five `USES` rows), all fixed.
+   Cross-flags still the 31 pure ledger-context flag twins. Flag sweep
+   (17 spellings x probe dirs): only the known N2 token-order rows
+   differ. Pins: `test_a4i_contract_cli.ml` +2 tests (no-validator
+   triple at default and -O1, sibling accept + nowhere triple);
+   installed-API digest re-pinned for the additive
+   `canonical_parse_error_outcome` (34/34 green).
+   (N2, information only) `--unchecked` with a missing value consumes
+   the FILE argument exactly as `compile` does (shared parser):
+   `check --unchecked FILE` and `compile --unchecked FILE -o out` both
+   take FILE as the class name (rc 1 "unknown check class" vs rc 2
+   "needs an argument").
+   (N3, latency note — do NOT optimise without a fresh measurement)
+   `check` costs what `compile` costs (20 sources, best of 3: BASE check
+   244 ms, HEAD check 344 ms = HEAD compile 345 ms; x1.41): `cmd_check`
+   parses three times and runs the static pass twice. The first pass is
+   still kept so the r8 E2401 pins stay byte-exact.
 
 ### DEBT-ABAS-SPENT-SIBLING: structural Validity/Accept arms skip the spent-ref check (2026-11-14)
 

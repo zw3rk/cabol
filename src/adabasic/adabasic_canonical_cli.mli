@@ -57,6 +57,14 @@ val typing_error_outcome : Syntax.error -> Compile.compile_outcome
 val check_subcommand_outcome :
   filename:string -> Syntax_ast.program -> Basic_check.detailed_error -> Compile.compile_outcome
 
+(** The canonical parse-error rendering shared by the `check` and
+    `compile` subcommands (Lane 99 r10, review r9 N1): the
+    CONTRACT-with-no-VALIDATOR error reports the lowering triple
+    ([ABAS-LOWER] [ABAS-E2401] at the CONTRACT tail), every other parse
+    error its precise [ABAS-E*] triple — the same admission order
+    [compile] uses, so the two subcommands agree triple-for-triple. *)
+val canonical_parse_error_outcome : Syntax.error -> Compile.compile_outcome
+
 val format_source :
   filename:string -> string -> (string, Syntax.error) result
 

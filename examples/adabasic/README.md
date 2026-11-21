@@ -74,9 +74,8 @@ the same in-source `PRAGMA` policy, then mirrors the owning-route
 admission `compile` runs — so check == compile on every same-flags
 pairing). The only remaining splits are the pure flag twins: sources
 with no `PRAGMA` that compile at default and refuse only under
-`--unchecked` (e.g. `--unchecked=ledger-context`) refuse under bare
-`check` too exactly when the flag is passed to `check`, as `compile`
-does.
+`--unchecked` (e.g. `--unchecked=ledger-context`) refuse under `check`
+too exactly when the flag is passed to `check`, as `compile` does.
 
 ## CLI
 
