@@ -835,7 +835,7 @@ let registered_machinery fixapp =
     bindings are per-execution state, not a shared store: registered
     counters that do NOT denote a declared store. A pushed rest may
     observe such a driver's exit value only where execution carries
-    it (see [has_uncovered_counter_read]); anywhere else the driver
+    it (see [has_unsafe_counter_read]); anywhere else the driver
     denotes the outer store or a later copy's fresh binding. A
     declared counter's exit value threads the store, so it never
     vetoes. *)
@@ -847,83 +847,183 @@ let undeclared_drivers fixapp =
         vars
   | None -> []
 
-(** Base names bound by any loop fix spine in [term]. Scopes the
-    cover veto (non-strict sites) to rests that rebind the name. *)
-let loop_bound_base_names term =
-  let acc = ref VarSet.empty in
-  let rec walk t =
-    match strip_located_term t with
-    | TApp (f, args) as term -> (
-        (match loop_self_of term with
-        | Some _ ->
-            let names =
-              tlet_bound term (lambda_params term VarSet.empty)
-            in
-            VarSet.iter
-              (fun v -> acc := VarSet.add (base_var_name v) !acc)
-              names
-        | None -> ());
-        walk f;
-        List.iter walk args)
-    | TLet (_, e, b) ->
-        walk e; walk b
-    | TLetCont (_, _, c, a) ->
-        walk c; walk a
-    | TContApp (_, args) | TPrimApp (_, args, _) -> List.iter walk args
-    | TIf (c, th, el) ->
-        walk c; walk th; walk el
-    | TSelect (e, _) -> walk e
-    | THalt x -> walk x
-    | TLocated _ | TValue _ | TVar _ | TError _ -> ()
+(** Exact alpha-equality (lane 42 W4, pairing fixed lane 42 R3):
+    simultaneous traversal pairing bound value variables and bound
+    continuation names positionally; free names must be identical;
+    locations transparent. Guards the hash groups against collisions
+    before any sharing. *)
+let alpha_equal_terms_full t1 t2 =
+  (* Positional binder lookup (lane 42 R3): [pairs] maps pattern
+     binders to candidate binders, most recent (innermost) first. A
+     name occurrence is identified by the index of its innermost
+     binder: the first pair whose fst (pattern side) or snd
+     (candidate side) spells the name. *)
+  let pos_fst x pairs =
+    let rec go i = function
+      | [] -> None
+      | (a, _) :: rest -> if a = x then Some i else go (i + 1) rest
+    in
+    go 0 pairs
   in
-  walk term;
-  !acc
+  let pos_snd y pairs =
+    let rec go i = function
+      | [] -> None
+      | (_, b) :: rest -> if b = y then Some i else go (i + 1) rest
+    in
+    go 0 pairs
+  in
+  (* Bijective binder pairing (lane 42 R3): two occurrences are the
+     same variable iff both sides are free (no innermost binder on
+     either side) and spelled the same, or both bound at the same
+     pair position. The one-directional test this replaces accepted
+     a free pattern name against a same-spelled bound candidate
+     name (and the [Some] branch never checked the candidate side
+     was bound innermost), so a loop over the WS item I matched a
+     loop binding I as its counter and the shared jump read the
+     wrong value (review B1). Same rule governs value names
+     ([pairs]) and continuation names ([pairs_c]). *)
+  let same_at pairs x y =
+    match (pos_fst x pairs, pos_snd y pairs) with
+    | None, None -> x = y
+    | Some i, Some j -> i = j
+    | _ -> false
+  in
+  let rec eq pairs pairs_c t1 t2 =
+    match (t1, t2) with
+    | TLocated (_, t1), _ -> eq pairs pairs_c t1 t2
+    | _, TLocated (_, t2) -> eq pairs pairs_c t1 t2
+    | TValue v1, TValue v2 -> v1 = v2
+    | TVar x, TVar y -> same_at pairs x y
+    | TError e1, TError e2 -> e1 = e2
+    | TLet (x, e, b), TLet (x', e', b') ->
+        eq pairs pairs_c e e' && eq ((x, x') :: pairs) pairs_c b b'
+    | TLetCont (k, ps, c, a), TLetCont (k', ps', c', a') -> (
+        match
+          (try
+             List.fold_left2
+               (fun acc p p' ->
+                 match acc with None -> None | Some l -> Some ((p, p') :: l))
+               (Some []) ps ps'
+           with Invalid_argument _ -> None)
+        with
+        | None -> false
+        | Some ppairs ->
+            eq (ppairs @ pairs) ((k, k') :: pairs_c) c c'
+            && eq pairs ((k, k') :: pairs_c) a a')
+    | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]), TApp
+        ( TValue (VBuiltin "lambda"),
+          [ TVar v'; inner' ] ) ->
+        eq ((v, v') :: pairs) pairs_c inner inner'
+    | TApp (f, args), TApp (f', args') -> (
+        match
+          List.fold_left2
+            (fun acc a a' -> acc && eq pairs pairs_c a a')
+            true args args'
+        with
+        | res -> res && eq pairs pairs_c f f'
+        | exception Invalid_argument _ -> false)
+    | TContApp (k, args), TContApp (k', args') ->
+        same_at pairs_c k k'
+        &&
+        (try List.for_all2 (eq pairs pairs_c) args args'
+         with Invalid_argument _ -> false)
+    | TPrimApp (op, args, k), TPrimApp (op', args', k') ->
+        op = op'
+        && same_at pairs_c k k'
+        &&
+        (try List.for_all2 (eq pairs pairs_c) args args'
+         with Invalid_argument _ -> false)
+    | TIf (c, th, el), TIf (c', th', el') ->
+        eq pairs pairs_c c c' && eq pairs pairs_c th th'
+        && eq pairs pairs_c el el'
+    | TSelect (e, f), TSelect (e', f') -> f = f' && eq pairs pairs_c e e'
+    | THalt t, THalt t' -> eq pairs pairs_c t t'
+    | _ -> false
+  in
+  eq [] [] t1 t2
+
+(* Lane-42 R5 physical-identity shortcut: [t1] and [t2] are compared
+   under the empty environment here, and identical traversal of the
+   same object pairs every binder with itself, so [same_at] holds at
+   every occurrence and the result is [true] — exactly what the full
+   traversal below would compute, in O(1). In particular the sweep's
+   [replace_occurrences] always re-tests a group's [sample1] against
+   the body site it was scanned from (the same object); that hit now
+   costs nothing. No decision changes: the returned boolean is the
+   same, only faster. *)
+let alpha_equal_terms t1 t2 =
+  if t1 == t2 then true else alpha_equal_terms_full t1 t2
 
 (** Lane 86 r18 (N2): true iff [term], walked in execution (preorder,
     branch-sensitive) order, reads a counter name (base-name match)
-    before any loop binding it. Such a read precedes its copy's loop
-    — a pre-loop use in its own paragraph (c62), an earlier
-    THRU-range paragraph (c17) or middle paragraph (c26), or a later
-    copy's pre-loop read — and denotes the outer store, not the
-    loop's exit value: pushing the term into the loop's exits would
-    rebind it (main gives the outer value, and lane 69 refuses the
-    moved read). Reads following their copy's loop (m3, rt04..rt14,
-    n201-n214) are covered and the push proceeds. Shadowing binders
+    unsafely for the gate loop [gate_fixapp]: either before any loop
+    binding it (rule (a) — a pre-loop use in its own paragraph
+    (c62), an earlier THRU-range paragraph (c17) or middle paragraph
+    (c26), a later copy's pre-loop read, or a post-return read with
+    no later copy (R18A-after/safter/thru-nows, R21-c51): the read
+    denotes the outer store or nothing, not the loop's exit value)
+    or covered only by a loop that is not a copy of the gate loop
+    (rule (b) — R18A-twoloop-nows: MAIN's read follows loop2, so it
+    looks covered, but loop2 is a different loop whose scope ends
+    before MAIN; threading it into loop1's exits would rebind it).
+    Reads covered by the gate loop's own later copies (m3,
+    rt04..rt14, n201-n214, rk02/rk26: the second paste rebinds the
+    name first) are safe and the push proceeds. Shadowing binders
     are honored: a read under an inner binder for the same name
     denotes that binding. A loop header marks its bound names before
     its kernel is walked, so takes performed from inside the loop
     body count as covered (they run under the loop's bindings). *)
-let has_uncovered_counter_read counters term =
+let has_unsafe_counter_read gate_fixapp counters term =
   let is_counter v =
     List.exists (fun c -> base_var_name c = base_var_name v) counters
   in
-  let base_seen seen v = VarSet.mem (base_var_name v) seen in
-  let rec walk bound seen term =
+  let cover_add cover v loop_term =
+    (base_var_name v, loop_term)
+    :: List.remove_assoc (base_var_name v) cover
+  in
+  let cover_union cover names loop_term =
+    VarSet.fold (fun v c -> cover_add c v loop_term) names cover
+  in
+  let cover_inter c2 c3 =
+    List.filter
+      (fun (k, t) -> (
+         match List.assoc_opt k c3 with
+         | Some t' -> alpha_equal_terms t t'
+         | None -> false))
+      c2
+  in
+  let rec walk bound cover term =
     match strip_located_term term with
-    | TValue _ | TError _ -> (false, seen)
-    | TVar v ->
-        ((not (VarSet.mem v bound)) && is_counter v
-         && not (base_seen seen v), seen)
+    | TValue _ | TError _ -> (false, cover)
+    | TVar v -> (
+        match
+          ((not (VarSet.mem v bound)) && is_counter v,
+           List.assoc_opt (base_var_name v) cover)
+        with
+        | false, _ -> (false, cover)
+        | true, None -> (true, cover)
+        | true, Some loop_term ->
+            (not (alpha_equal_terms loop_term gate_fixapp), cover))
     | TLet (x, e, b) ->
-        let v1, seen1 = walk bound seen e in
-        if v1 then (true, seen1)
-        else walk (VarSet.add x bound) seen1 b
+        let v1, cover1 = walk bound cover e in
+        if v1 then (true, cover1)
+        else walk (VarSet.add x bound) cover1 b
     | TLetCont (k, ps, c, a) ->
-        let v1, seen1 = walk bound seen a in
-        if v1 then (true, seen1)
+        let v1, cover1 = walk bound cover a in
+        if v1 then (true, cover1)
         else
           let bound' =
             List.fold_left
               (fun s p -> VarSet.add p s)
               (VarSet.add k bound) ps
           in
-          walk bound' seen1 c
+          walk bound' cover1 c
     | TApp (f, args) -> (
         match strip_located_term f with
         | TValue (VBuiltin "lambda") -> (
             match args with
             | TVar p :: [ body ] ->
-                walk (VarSet.add p bound) seen body
+                walk (VarSet.add p bound) cover body
             | _ ->
                 let rec fold_args s = function
                   | [] -> (false, s)
@@ -932,29 +1032,25 @@ let has_uncovered_counter_read counters term =
                       | true, s' -> (true, s')
                       | false, s' -> fold_args s' rest)
                 in
-                fold_args seen args)
+                fold_args cover args)
         | TValue (VBuiltin "fix") -> (
             match args with
             | [ selflam ] -> (
                 match loop_self_of term with
                 | Some _ ->
-                    let seen' =
-                      VarSet.union seen
-                        (tlet_bound term
-                           (lambda_params term VarSet.empty))
+                    let names =
+                      tlet_bound term
+                        (lambda_params term VarSet.empty)
                     in
-                    let bound' =
-                      VarSet.union bound
-                        (tlet_bound term
-                           (lambda_params term VarSet.empty))
-                    in
-                    walk bound' seen' selflam
+                    let cover' = cover_union cover names term in
+                    let bound' = VarSet.union bound names in
+                    walk bound' cover' selflam
                 | None ->
-                    walk bound seen selflam)
-            | _ -> (false, seen))
+                    walk bound cover selflam)
+            | _ -> (false, cover))
         | _ ->
-            let v1, seen1 = walk bound seen f in
-            if v1 then (true, seen1)
+            let v1, cover1 = walk bound cover f in
+            if v1 then (true, cover1)
             else
               let rec fold_args s = function
                 | [] -> (false, s)
@@ -963,7 +1059,7 @@ let has_uncovered_counter_read counters term =
                     | true, s' -> (true, s')
                     | false, s' -> fold_args s' rest)
               in
-              fold_args seen1 args)
+              fold_args cover1 args)
     | TContApp (_, args) | TPrimApp (_, args, _) ->
         let rec fold_args s = function
           | [] -> (false, s)
@@ -972,19 +1068,19 @@ let has_uncovered_counter_read counters term =
               | true, s' -> (true, s')
               | false, s' -> fold_args s' rest)
         in
-        fold_args seen args
+        fold_args cover args
     | TIf (c, th, el) ->
-        let v1, seen1 = walk bound seen c in
-        if v1 then (true, seen1)
+        let v1, cover1 = walk bound cover c in
+        if v1 then (true, cover1)
         else
-          let v2, seen2 = walk bound seen1 th in
-          let v3, seen3 = walk bound seen1 el in
-          (v2 || v3, VarSet.inter seen2 seen3)
-    | TSelect (e, _) -> walk bound seen e
-    | THalt x -> walk bound seen x
-    | TLocated _ -> (false, seen)
+          let v2, cover2 = walk bound cover1 th in
+          let v3, cover3 = walk bound cover1 el in
+          (v2 || v3, cover_inter cover2 cover3)
+    | TSelect (e, _) -> walk bound cover e
+    | THalt x -> walk bound cover x
+    | TLocated _ -> (false, cover)
   in
-  fst (walk VarSet.empty VarSet.empty term)
+  fst (walk VarSet.empty [] term)
 
 (** Dataflow gate for entering a loop's fix spine: push [after] into
     the loop's exits only when it can observe the loop's accumulator
@@ -1072,10 +1168,18 @@ let sweep_timers_reset () =
   sweep_t_total := 0.0;
   sweep_n_trials := 0
 
-type push_count = { mutable copies : int; mutable loops : int }
+type push_count = {
+  mutable copies : int;
+  mutable loops : int;
+  veto_scope : Cps_ast.term option ref;
+}
 (** Per top-level push: [copies] counts [TValue VUnit] completion
     points where the continuation is spliced (one textual copy each);
-    [loops] counts loop terms whose exits were threaded. *)
+    [loops] counts loop terms whose exits were threaded.
+    [veto_scope] carries the nearest enclosing paste-level outer rest
+    down the descent: inner loop gates vet against it (same-copy
+    rests always observe their own loop's exit; only the outer rest
+    can leak). [None] outside any paste: gates vet their own rest. *)
 
 (** First source line in preorder with a real filename, or 0 for
     fully synthesized terms (e.g. a loop's recursive call). Used for
@@ -1098,7 +1202,10 @@ let rec cont_stats_line term =
   | THalt t -> cont_stats_line t
   | TValue _ | TVar _ | TError _ -> 0
 
-let loop_push_needed ?veto_scope ?(veto_strict = false) fixapp after =
+let inherited_scope count after =
+  match !(count.veto_scope) with Some t -> t | None -> after
+
+let loop_push_needed ?veto_scope ?(site = "") fixapp after =
   contains_marker after
   ||
   (* B2 (lane 41 r7): a halt (GOBACK/ACCEPT) in a loop application's
@@ -1113,6 +1220,13 @@ let loop_push_needed ?veto_scope ?(veto_strict = false) fixapp after =
   ||
   let bound = lambda_params fixapp VarSet.empty in
   let bound = tlet_bound fixapp bound in
+  (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
+  | Some "1" ->
+      Printf.eprintf "GATE site=%s registered=%b self=%b\n%!"
+        site
+        (registered_machinery fixapp <> None)
+        (loop_self_of fixapp <> None)
+  | _ -> ());
   (* Lane 86 r18 (N2): registered PERFORM spines thread every bound
      name (counter included — the splice below threads the rest
      only into loop exits, so a rest reading the counter observes
@@ -1153,51 +1267,44 @@ let loop_push_needed ?veto_scope ?(veto_strict = false) fixapp after =
       free
   in
   (* Lane 86 r18 (N2) cover veto: a rest reading a loop-local
-     counter before its copy's loop denotes the outer store, not
-     the exit value (c17/c26/c62 gave the outer 0 on main; the push
-     rebinds the read and lane 69 refuses it). Reads following
-     their copy's loop are covered. [veto_scope] is the subterm the
-     cover is checked on: prefix sites (loop in the pasted head)
-     check the outer rest strictly ([veto_strict]: the same-copy
-     rest is always safe, only the outer rest can leak); everywhere
-     else the pushed term itself with the rebound filter. *)
+     counter unsafely for this loop ([has_unsafe_counter_read])
+     denotes the outer store or nothing, not the exit value
+     (c17/c26/c62 gave the outer 0 on main; the push rebinds the
+     read and lane 69 refuses it; R18A-after/safter/thru-nows and
+     R21-c51 read post-return with no covering copy). Reads covered
+     by the loop's own later copies are safe. [veto_scope] is the
+     subterm the cover is checked on: prefix sites (loop in the
+     pasted head) check the outer rest (the same-copy rest is
+     always safe); everywhere else the pushed term itself. *)
   shared
   &&
   let scope = match veto_scope with Some t -> t | None -> after in
   let counters = undeclared_drivers fixapp in
-  (* Cover veto: a rest reading a loop-local counter before its
-     copy's loop binds it denotes the outer store (or nothing), not
-     the exit value. [veto_strict] (prefix sites: the loop sits in
-     the pasted head [e], so the same-copy rest is always safe and
-     only the outer rest is checked): every uncovered read vetoes —
-     the historical rebound filter required a second loop in scope
-     to bind the name and let the post-range read through
-     (R18A-thru-nows: MAIN's COMPUTE reads QQ after the range; the
-     loop's own binding must not capture it). Elsewhere (tail
-     sites: the rest itself may hold later copies) only counters
-     rebound by a loop in scope veto, so a same-invocation read
-     after the loop with no later loop in scope still pushes
-     (rk02/rk26: P reads K after PERFORM S returns). *)
-  let relevant =
-    if veto_strict then counters
-    else
-      let rebound = loop_bound_base_names scope in
-      List.filter
-        (fun c -> VarSet.mem (base_var_name c) rebound)
-        counters
-  in
-  (match relevant with
+  (* Cover veto: a rest reading a loop-local counter unsafely for
+     this loop ([has_unsafe_counter_read]: uncovered, or covered
+     only by a non-copy loop) denotes the outer store or nothing,
+     not the exit value. Prefix/tail sites (the loop sits in the
+     pasted head [e], so the same-copy rest is always safe) check
+     the outer rest; everywhere else the pushed term itself. *)
+  (match counters with
   | [] -> true
   | _ ->
-      let uncovered = has_uncovered_counter_read relevant scope in
+      let unsafe = has_unsafe_counter_read fixapp counters scope in
       (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
       | Some "1" ->
-          Printf.eprintf "VETO strict=%b counters=[%s] uncovered=%b\n%!"
-            veto_strict
-            (String.concat "," relevant)
-            uncovered
+          let buf = Buffer.create 257 in
+          let fmt = Format.formatter_of_buffer buf in
+          (try Cps_pp.pp_term fmt scope
+           with _ -> Format.pp_print_string fmt "<pp-fail>");
+          Format.pp_print_flush fmt ();
+          let txt = Buffer.contents buf in
+          let head = String.sub txt 0 (min 250 (String.length txt)) in
+          Printf.eprintf "VETO site=%s counters=[%s] unsafe=%b scope=%s\n%!"
+            site
+            (String.concat "," counters)
+            unsafe head
       | _ -> ());
-      not uncovered)
+      not unsafe)
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
@@ -1372,7 +1479,12 @@ and splice_kernel count ?(force_gate = false) ?(push = false)
              [after] observes loop-carried state the fallback drops. *)
           match loop_self_of e with
           | Some inner_self when tail_applies_var x body ->
-              let nested_push = push || loop_push_needed e after in
+              let nested_push =
+                push
+                || loop_push_needed ~site:"nested"
+                     ~veto_scope:(inherited_scope count after)
+                     e after
+              in
               if nested_push then (
                 let selfs' = VarSet.add inner_self selfs in
                 match
@@ -1525,94 +1637,112 @@ and append_tracked count ?(force_gate = false) ?(push = false)
         Utils.cbl84_carry_binder ~from:term ~to_:t;
         Some t
       in
-      match append_tracked count ~force_gate ~push ~exit_conts ~selfs body after with
-      | Some body' -> (
-          (* Lane 86 r18 (N2): the descent above strands the exit
-             state of a loop buried in [e] — the loop application
-             returns unit, so [body]'s completion points observe the
-             loop's pre-state. Two shapes: [e]'s spine has a
-             loop-ending e-position in its middle (a pasted THRU range
-             [TLet (igP, Pbody', Sstuff')] with [Pbody'] loop-ending —
-             the tail-only gate never sees it), or [e] itself ends in
-             a loop application whose caller rest observes the exit
-             state. Either way the combined rest belongs in the
-             loop's exits, exactly like the loop-application tail
-             below threads it. Both binders must not occur free in
-             the combined rest (sequence/ignore binders satisfy this;
-             a caller rest reading a site binder keeps the descended
-             tree), and the gate decides as ever. On any miss the
-             descended tree stands. *)
-          let tail_plain () = carry (TLet (x, e, body')) in
-          let tail_push () =
-            match loop_spine_tail_fix e with
-            | Some (self, fixapp)
-              when (not (VarSet.mem x (free_vars VarSet.empty body')))
-                   && (force_gate
-                      || loop_push_needed ~veto_scope:after
-                           ~veto_strict:true fixapp body') -> (
-                let selfs' = VarSet.add self selfs in
-                match
-                  append_tracked count ~force_gate ~push:true ~exit_conts
-                    ~selfs:selfs' e body'
-                with
-                | Some e' -> carry e'
-                | None -> tail_plain ())
-            | _ -> tail_plain ()
-          in
-          match loop_spine_prefix_split e with
-          | Some (node, x1, e1, rest1, self, fixapp) -> (
-              match
-                append_tracked count ~force_gate ~push ~exit_conts ~selfs
-                  rest1 body'
-              with
-              | Some combined
-                when (not (VarSet.mem x (free_vars VarSet.empty combined)))
-                     && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
+      (* Lane 86 r18 (N2): a loop-ending [e] is a paste head (a pasted
+         THRU range or a loop-ending paragraph body): its outer rest
+         ([after]) is the vetting context for every gate below it —
+         inner same-copy rests always observe their own loop's exit,
+         only the outer rest can leak. Record it for the descent;
+         restore on the way out (nested pastes override). *)
+      let paste_shaped =
+        loop_spine_tail_fix e <> None || loop_spine_prefix_split e <> None
+      in
+      let saved_veto = !(count.veto_scope) in
+      if paste_shaped then count.veto_scope := Some after;
+      Fun.protect
+        ~finally:(fun () -> count.veto_scope := saved_veto)
+        (fun () ->
+        match append_tracked count ~force_gate ~push ~exit_conts ~selfs body after with
+        | Some body' -> (
+            (* Lane 86 r18 (N2): the descent above strands the exit
+               state of a loop buried in [e] — the loop application
+               returns unit, so [body]'s completion points observe the
+               loop's pre-state. Two shapes: [e]'s spine has a
+               loop-ending e-position in its middle (a pasted THRU range
+               [TLet (igP, Pbody', Sstuff')] with [Pbody'] loop-ending —
+               the tail-only gate never sees it), or [e] itself ends in
+               a loop application whose caller rest observes the exit
+               state. Either way the combined rest belongs in the
+               loop's exits, exactly like the loop-application tail
+               below threads it. Both binders must not occur free in
+               the combined rest (sequence/ignore binders satisfy this;
+               a caller rest reading a site binder keeps the descended
+               tree), and the gate decides as ever. On any miss the
+               descended tree stands. *)
+            let tail_plain () = carry (TLet (x, e, body')) in
+            let tail_push () =
+              match loop_spine_tail_fix e with
+              | Some (self, fixapp)
+                when (not (VarSet.mem x (free_vars VarSet.empty body')))
                      && (force_gate
-                        || loop_push_needed ~veto_scope:after
-                             ~veto_strict:true fixapp combined)
-                     -> (
+                        || loop_push_needed ~site:"tail" ~veto_scope:after fixapp body') -> (
                   let selfs' = VarSet.add self selfs in
                   match
                     append_tracked count ~force_gate ~push:true ~exit_conts
-                      ~selfs:selfs' e1 combined
+                      ~selfs:selfs' e body'
                   with
-                  | Some e1' ->
-                      let slot = TLet (x1, e1', TValue VUnit) in
-                      Utils.cbl84_carry_binder ~from:node ~to_:slot;
-                      let rec replace t =
-                        if t == node then slot
-                        else
-                          match t with
-                          | TLocated (loc, t) -> TLocated (loc, replace t)
-                          | TLet (y, a, b) -> TLet (y, replace a, replace b)
-                          | _ -> t
-                      in
-                      carry (replace e)
-                  | None -> tail_push ())
-              | _ -> tail_push ())
-          | None -> tail_push ())
-      | None -> (
-          (* The continuation is a tail call: [after] can only belong
-             after the whole term when this [TLet] is itself a loop
-             application whose exits carry it. Bound positions are
-             never entered otherwise. The dataflow gate keeps the
-             historical outside-scope shape when [after] cannot
-             observe the loop's accumulator state. *)
-          match loop_self_of e with
-          | Some self when tail_applies_var x body ->
-              if force_gate || loop_push_needed e after then (
-                let selfs' = VarSet.add self selfs in
+                  | Some e' -> carry e'
+                  | None -> tail_plain ())
+              | _ -> tail_plain ()
+            in
+            match loop_spine_prefix_split e with
+            | Some (node, x1, e1, rest1, self, fixapp) -> (
                 match
-                  splice_loop_exits count ~force_gate ~push:true ~exit_conts
-                    ~selfs:selfs' self after e
+                  append_tracked count ~force_gate ~push ~exit_conts ~selfs
+                    rest1 body'
                 with
-                | Some e' ->
-                    count.loops <- count.loops + 1;
-                    carry (TLet (x, e', body))
-                | None -> None)
-              else None
-          | _ -> None))
+                | Some combined
+                  when (not (VarSet.mem x (free_vars VarSet.empty combined)))
+                       && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
+                       && (force_gate
+                          || loop_push_needed ~site:"prefix" ~veto_scope:after fixapp combined)
+                       -> (
+                    let selfs' = VarSet.add self selfs in
+                    match
+                      append_tracked count ~force_gate ~push:true ~exit_conts
+                        ~selfs:selfs' e1 combined
+                    with
+                    | Some e1' ->
+                        let slot = TLet (x1, e1', TValue VUnit) in
+                        Utils.cbl84_carry_binder ~from:node ~to_:slot;
+                        let rec replace t =
+                          if t == node then slot
+                          else
+                            match t with
+                            | TLocated (loc, t) -> TLocated (loc, replace t)
+                            | TLet (y, a, b) -> TLet (y, replace a, replace b)
+                            | _ -> t
+                        in
+                        carry (replace e)
+                    | None -> tail_push ())
+                | _ -> tail_push ())
+            | None -> tail_push ())
+        | None -> (
+            (* The continuation is a tail call: [after] can only belong
+               after the whole term when this [TLet] is itself a loop
+               application whose exits carry it. Bound positions are
+               never entered otherwise. The dataflow gate keeps the
+               historical outside-scope shape when [after] cannot
+               observe the loop's accumulator state. *)
+            match loop_self_of e with
+            | Some self when tail_applies_var x body ->
+                if
+                force_gate
+                || loop_push_needed ~site:"looptail"
+                     ~veto_scope:(inherited_scope count after)
+                     e after
+              then (
+                  let selfs' = VarSet.add self selfs in
+                  match
+                    splice_loop_exits count ~force_gate ~push:true ~exit_conts
+                      ~selfs:selfs' self after e
+                  with
+                  | Some e' ->
+                      count.loops <- count.loops + 1;
+                      carry (TLet (x, e', body))
+                  | None -> None)
+                else None
+            | _ -> None))
+        )
   | TLetCont (k, ps, cont_body, arg) -> (
       match
         append_tracked count ~force_gate ~push ~exit_conts ~selfs cont_body
@@ -1772,7 +1902,7 @@ let thread_rest_join ?(exit_conts = []) s rest =
   (* Merge (lane 42 r6): this sits before the public [append_after_loop_exits]
      wrapper in file order, so it drives the tracked worker directly with a
      fresh statistics count (same tree as the wrapper builds). *)
-  let count = { copies = 0; loops = 0 } in
+  let count = { copies = 0; loops = 0; veto_scope = ref None } in
   match
     append_tracked count ~force_gate:true ~exit_conts s (TContApp (k, []))
   with
@@ -2016,112 +2146,6 @@ let scan_subtrees table body =
   in
   scan [] [] body
 
-(** Exact alpha-equality (lane 42 W4, pairing fixed lane 42 R3):
-    simultaneous traversal pairing bound value variables and bound
-    continuation names positionally; free names must be identical;
-    locations transparent. Guards the hash groups against collisions
-    before any sharing. *)
-let alpha_equal_terms_full t1 t2 =
-  (* Positional binder lookup (lane 42 R3): [pairs] maps pattern
-     binders to candidate binders, most recent (innermost) first. A
-     name occurrence is identified by the index of its innermost
-     binder: the first pair whose fst (pattern side) or snd
-     (candidate side) spells the name. *)
-  let pos_fst x pairs =
-    let rec go i = function
-      | [] -> None
-      | (a, _) :: rest -> if a = x then Some i else go (i + 1) rest
-    in
-    go 0 pairs
-  in
-  let pos_snd y pairs =
-    let rec go i = function
-      | [] -> None
-      | (_, b) :: rest -> if b = y then Some i else go (i + 1) rest
-    in
-    go 0 pairs
-  in
-  (* Bijective binder pairing (lane 42 R3): two occurrences are the
-     same variable iff both sides are free (no innermost binder on
-     either side) and spelled the same, or both bound at the same
-     pair position. The one-directional test this replaces accepted
-     a free pattern name against a same-spelled bound candidate
-     name (and the [Some] branch never checked the candidate side
-     was bound innermost), so a loop over the WS item I matched a
-     loop binding I as its counter and the shared jump read the
-     wrong value (review B1). Same rule governs value names
-     ([pairs]) and continuation names ([pairs_c]). *)
-  let same_at pairs x y =
-    match (pos_fst x pairs, pos_snd y pairs) with
-    | None, None -> x = y
-    | Some i, Some j -> i = j
-    | _ -> false
-  in
-  let rec eq pairs pairs_c t1 t2 =
-    match (t1, t2) with
-    | TLocated (_, t1), _ -> eq pairs pairs_c t1 t2
-    | _, TLocated (_, t2) -> eq pairs pairs_c t1 t2
-    | TValue v1, TValue v2 -> v1 = v2
-    | TVar x, TVar y -> same_at pairs x y
-    | TError e1, TError e2 -> e1 = e2
-    | TLet (x, e, b), TLet (x', e', b') ->
-        eq pairs pairs_c e e' && eq ((x, x') :: pairs) pairs_c b b'
-    | TLetCont (k, ps, c, a), TLetCont (k', ps', c', a') -> (
-        match
-          (try
-             List.fold_left2
-               (fun acc p p' ->
-                 match acc with None -> None | Some l -> Some ((p, p') :: l))
-               (Some []) ps ps'
-           with Invalid_argument _ -> None)
-        with
-        | None -> false
-        | Some ppairs ->
-            eq (ppairs @ pairs) ((k, k') :: pairs_c) c c'
-            && eq pairs ((k, k') :: pairs_c) a a')
-    | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]), TApp
-        ( TValue (VBuiltin "lambda"),
-          [ TVar v'; inner' ] ) ->
-        eq ((v, v') :: pairs) pairs_c inner inner'
-    | TApp (f, args), TApp (f', args') -> (
-        match
-          List.fold_left2
-            (fun acc a a' -> acc && eq pairs pairs_c a a')
-            true args args'
-        with
-        | res -> res && eq pairs pairs_c f f'
-        | exception Invalid_argument _ -> false)
-    | TContApp (k, args), TContApp (k', args') ->
-        same_at pairs_c k k'
-        &&
-        (try List.for_all2 (eq pairs pairs_c) args args'
-         with Invalid_argument _ -> false)
-    | TPrimApp (op, args, k), TPrimApp (op', args', k') ->
-        op = op'
-        && same_at pairs_c k k'
-        &&
-        (try List.for_all2 (eq pairs pairs_c) args args'
-         with Invalid_argument _ -> false)
-    | TIf (c, th, el), TIf (c', th', el') ->
-        eq pairs pairs_c c c' && eq pairs pairs_c th th'
-        && eq pairs pairs_c el el'
-    | TSelect (e, f), TSelect (e', f') -> f = f' && eq pairs pairs_c e e'
-    | THalt t, THalt t' -> eq pairs pairs_c t t'
-    | _ -> false
-  in
-  eq [] [] t1 t2
-
-(* Lane-42 R5 physical-identity shortcut: [t1] and [t2] are compared
-   under the empty environment here, and identical traversal of the
-   same object pairs every binder with itself, so [same_at] holds at
-   every occurrence and the result is [true] — exactly what the full
-   traversal below would compute, in O(1). In particular the sweep's
-   [replace_occurrences] always re-tests a group's [sample1] against
-   the body site it was scanned from (the same object); that hit now
-   costs nothing. No decision changes: the returned boolean is the
-   same, only faster. *)
-let alpha_equal_terms t1 t2 =
-  if t1 == t2 then true else alpha_equal_terms_full t1 t2
 
 (** Continuation names referenced but not bound within [t] (lane 42
     W4). A continuation hoisted to program top would leave such a
@@ -2527,7 +2551,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
     continuation. *)
 let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
     ?(exit_conts = []) term after =
-  let count = { copies = 0; loops = 0 } in
+  let count = { copies = 0; loops = 0; veto_scope = ref None } in
   let result = append_tracked count ~force_gate ~exit_conts term after in
   (if cont_stats_enabled () then
      match result with
