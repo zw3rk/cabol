@@ -61,3 +61,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-201-nft-mint.abas: lane `pilot-cu-0201-adabasic` -> `pilot-cu-201-adabasic`; CU-201-nft-mint.cabol: lane `pilot-cu-0201-cabol` -> `pilot-cu-201-cabol`; CU-201-nft-mint.clog: lane `pilot-cu-0201-cardalog` -> `pilot-cu-201-cardalog`; CU-201-nft-mint.karda: lane `pilot-cu-0201-karda` -> `pilot-cu-201-karda`; CU-201-nft-mint.pascard: lane `pilot-cu-0201-pascard` -> `pilot-cu-201-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-201-karda): locked rewrite — anyValidator with the Minting purpose cast (FC04 one-shot port shape); both NFT1 and NFT2 legs as code. Route: `dune exec karda -- check` exit 0 (was exit 1, `karda vector: empty`). Pinned-pluc verdict table T/l90-karda/r18/verdict_cu201.py: 1 accept + 8 business rejects + 5 purpose rejects + 12 ScriptInfo mutants + 5 envelope rows, default and -O1, FAILS = 0. Placeholder `"abc123"` denotes ASCII bytes (measured); KARD-E2800 makes the hex reading unspellable.

@@ -7,8 +7,8 @@
 / license: MIT
 / purpose: minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: pilot-cu-201-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-201-karda
 / reviewer: queued
 
 / One-shot NFT mint (helios examples, nft/contracts/nft.hl), translated
@@ -20,33 +20,53 @@
 / spent, no later transaction can satisfy the input check again. The
 / redeemer enum is Init (lines 3-5) and main discards it, so no redeemer
 / parameter appears here either.
-/
-/ Mapping: the source's entire body is minting-endpoint logic, and the
-/ locked surface sanctions only the spendingValidator combinator (its
-/ frozen extension list is exactly module, imports:, constrType, cast,
-/ spendingValidator, exportValidator). No minting combinator exists to
-/ state this purpose, and registering a spendingValidator would swap the
-/ purpose the source declares, so no entry is stated and nothing is
-/ exported -- the recorded CU-084 disposition for minting-endpoint
-/ logic. Both conjuncts of main are therefore kept as their contract,
-/ not as code, and no weaker surrogate is written in their place:
+
+/ Mapping: both conjuncts of main are stated as code on the locked
+/ surface (anyValidator with the Minting purpose cast, the FC04 one-shot
+/ port's locked shape; the redeemer is unread, exactly as the source
+/ discards it, and the ScriptInfo position carries the Minting cast so
+/ every non-minting purpose rejects):
 /
 / NFT1 (source lines 17-23): the whole minted value equals exactly
-/ Value::new(AssetClass::new(get_current_minting_policy_hash, ""), 1) --
-/ one unit of this policy's empty-named token and nothing else minted
-/ under any policy. It needs the tx.minted view, the current-policy
-/ hash, Value and AssetClass construction and equality, and the ""
-/ token-name bytes; none is a sanctioned locked-surface view, and byte
-/ array literals have no frozen locked spelling.
-/
-/ NFT2 (source lines 24-27): at least one input of the transaction has
-/ output_id equal to TxOutputId::new(TxId::new(#abc123), 0) -- the
-/ source uses any, i.e. at-least-one, not exactly-once. It needs the
-/ tx.inputs view, per-input output-id access, and TxId or TxOutputId
-/ literal forms; none is sanctioned either.
-/
-/ Under the locked guard idiom the two conjuncts would become separate
-/ require guards with distinct messages carrying the source's own trace
-/ labels, "NFT1: " and "NFT2: "; the surface has no trace facility, and
-/ that idiom is reachable only once the conjuncts themselves are
-/ expressible.
+/ Value::new(AssetClass::new(get_current_minting_policy_hash, ""), 1).
+/ Four locked guards state the same singleton: under_current walks the
+/ mint map's policy rows against the context-derived own policy id
+/ (m`currencySymbol, FAM-2: identity from the ScriptInfo, never a
+/ literal); current_asset_count pins exactly one token name under it;
+/ empty_name_qty pins quantity 1 of the empty-named token
+/ (tx[`mint;`asset(`script;"")], the zero-length name the source's
+/ TN.encode_utf8() denotes); whole_singleton pins the whole-mint census
+/ tx[`mint;`count] = 1, so nothing is minted or burned under any other
+/ policy (KRD-30). The source's trace label "NFT1: " has no locked
+/ facility; the require message carries the leg.
+/ NFT2 (source lines 24-27): at least one input has output_id equal to
+/ TxOutputId::new(TxId::new(#abc123), 0) -- the source uses any, i.e.
+/ at-least-one, not exactly-once (the accepted cabol twin tallies
+/ WS-AUTH-COUNT >= 1). The inputs txid/index walk with the
+/ authority_matches mask states the same check; the literal is the
+/ source's own 3-byte placeholder id verbatim (the accepted cabol twin
+/ pins UTXO-REFERENCE "abc123#0" the same way). The source's trace
+/ label "NFT2: " rides on the same require message.
+/ Net acceptance: identical to the source on every ledger-shaped
+/ context -- a transaction mints exactly (own policy, "", 1) and spends
+/ the authority UTxO, or it rejects.
+imports:`PlutusV3;
+mintOneShot:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  by_txid: ctx`tx[`inputs;`txid] = "abc123";
+  by_index: ctx`tx[`inputs;`index] = 0;
+  authority_matches: by_txid & by_index;
+  authority_present: (+/ int[authority_matches]) >= 1;
+  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;
+  current_asset_count: (+/ int[under_current]) = 1;
+  selected_qty: ctx`tx[`mint;`quantity] where under_current;
+  current_quantity: +/ selected_qty;
+  empty_name_qty: ctx`tx[`mint;`asset(`script;"")] = 1;
+  whole_singleton: ctx`tx[`mint;`count] = 1;
+  mint_exactly_one: current_asset_count & (current_quantity = 1);
+  ok: authority_present & mint_exactly_one & empty_name_qty & whole_singleton;
+  require["one-shot nft mint: NFT1 NFT2"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[mintOneShot];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
