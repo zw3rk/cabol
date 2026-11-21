@@ -95,3 +95,7 @@ fixtures through the reference evaluator).
 | empty-mint/owner (mint `Map []`) | 6 | `unit.O1.uplc:865:69: Evaluation error: Encountered error term` (census gate) |
 | foreign-singleton/owner (single non-MYIELD name) | 6 | `unit.O1.uplc:419:69: Evaluation error: Encountered error term` (shape gate) |
 | wrong-purpose-spending (Spending ScriptInfo) | 6 | `unit.O1.uplc:1044:69: Evaluation error: Encountered error term` (boundary gate) |
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-129-karda): locked rewrite — anyValidator with the Minting purpose cast (R3 blocker retired; own policy id from the ScriptInfo; FAM-2 0x owner literal; validity upper-end fence). Route: `dune exec karda -- check` exit 0 (was exit 1, `karda vector: empty`). Pinned-pluc verdict table T/l90-karda/r18/verdict_cu129.py: 5 accepts + 9 business rejects + 1 disclosed degenerate corner + 5 purpose rejects + 6 ScriptInfo mutants + 6 envelope rows, default and -O1, FAILS = 0. Fees: def cpu 28866432 mem 103113, -O1 cpu 69743866 mem 268194.
