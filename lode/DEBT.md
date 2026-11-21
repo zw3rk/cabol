@@ -1541,14 +1541,18 @@ commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
   name), the closure tail is null-proven (`Constr 0 [ext]` names);
   the paid core null-proves `txout_fields`/`after_addr` and
   kind-probes the address (`Constr 0 []`, non-Constr address name at
-  -O1 on paid, claim, fc05port); `with_redeemer_field_in_context`
-  kind-probes the retained field (fc06port `Constr 0 [I 1]` names;
-  the tail/head walk needs no proofs — the dispatch already
-  null-proved the exact arity walk of the same redeemer value).
-  Mechanism unchanged: opt-in `~d2_checks` (now mandatory on the
-  in-context redeemer helper; pascard/karda/cardalog callers pass
-  `false`), default and `--unchecked=ledger-context` default
-  byte-identical.
+  -O1 on paid, claim, fc05port); the retained redeemer field is
+  kind-probed in `with_redeemer_field_in_context` (the tail/head walk
+  needs no proofs — the dispatch already null-proved the exact arity
+  walk of the same redeemer value) and, with the full
+  tails/head/kind pattern, in the standalone `with_redeemer_field`
+  (the fc06port Claim arm reads its preimage through the standalone
+  helper because its hashlock REQUIRE precedes the signer leg, so
+  fc06port `Constr 0 [I 1]` names at -O1 too).
+  Mechanism unchanged: opt-in `~d2_checks` (now mandatory on both
+  redeemer-field helpers; pascard/karda/cardalog and the legacy
+  narrowing callers pass `false`), default and
+  `--unchecked=ledger-context` default byte-identical.
 - N2 (review r12 cost): the duplicated `valid_range_tail1` null proof
   removed as a pure removal (the remaining `valid_range_head` proof
   dominates it on the same variable); default identical, changed -O1
@@ -1557,9 +1561,10 @@ commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
   (r12/d2-HEAD-probes.json at MID de2c6d89c vs d2-HEAD.json, plus the
   reviewer's MID->HEAD isolation).
 Evidence (`T/l99-adabasic/r13/`): test_r13_d2_residue pins the 17 new
-rows (named at -O1, fault class unchanged at default, 0 flips);
-reviewer d2-harness rerun BASE 9259184a2 vs HEAD, q4 sweep, twin-cap,
-1332 matrix, 88-sweep and srcmap checks pending in the lane loop.
+rows plus the legacy-arm preimage row (named at -O1, fault class
+unchanged at default, 0 flips); reviewer d2-harness rerun
+BASE 9259184a2 vs HEAD, q4 sweep, twin-cap, 1332 matrix, 88-sweep
+and srcmap checks pending in the lane loop.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
