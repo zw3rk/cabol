@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 53638,
-      "sha256": "432ef946dfc79fd04dbf47e284c344ab9a21d13848adca336d7e19f8864fafcf"
+      "length": 48995,
+      "sha256": "0081ebd4ddf8a0186cbee9fdc51310f78558593163498940c0f4ee892c240d75"
      },
      "version_command": {
       "argv": [
@@ -351,8 +351,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 166766,
-      "sha256": "41ab542c0ff6a632fea3869c6371c1fa0617ab541eaf40d3f28a60badd0959e8"
+      "length": 141602,
+      "sha256": "80e6bd2b1efc2db753a2d3e50c8cb63a84a62b15c338803d2cf041992eadf419"
      },
      "version_command": {
       "argv": [
