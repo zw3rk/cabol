@@ -1521,7 +1521,7 @@ routes still accept); q4-sweep.json — 221 tracked .abas, 0 flips,
 0 default/off byte diffs, 16 -O1 + 13 -O1-off rises all
 verdict-identical with accept-cell fees (q4-rises.json; twin-cap.txt:
 ADDENDUM 7 holds every FAM-1 twin row with ZERO allowance, off/old
-0.43-0.95); matrix-compare.json — 1332 sources, 0 same-flags
+0.43-0.96); matrix-compare.json — 1332 sources, 0 same-flags
 check==compile mismatches; family-sweep-88.json — 0 diffs;
 srcmap-check.txt — -O1 maps full (positions superset, default
 identical); whole test/adabasic green incl. new test_r12_d2_residue.
