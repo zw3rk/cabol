@@ -60,6 +60,11 @@ Lane uncertainties for the reviewer: Posture and layout follow same-repo same-wa
 
 Lane uncertainties for the reviewer: Disposition rests on the Phase 8 frozen extension list and the CU-084/CU-201 pilot precedents; a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08), so translating the four contract comments into require guards is an open improvement (not done in this lane). minted_names[0] is read as 'the single mint-map entry' (len==1 asserted first, so Python dict ordering is not semantic). No syntax route was run: the ask forbids running parsers/compilers (controller verifies), and the style guide's verification note records the base-commit route rejects locked forms regardless (A6 accepted-pending-route at the integration gate).
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-108-karda)
+
+- Locked rewrite landed: the mintingValidator combinator over GiftDatumV1.GiftDatum (the minting ScriptInfo's Constr-0 shape; field 0 = the context-derived own policy id; R3 purpose blocker retired). PURPOSE is stated as code. The module is refused at the NAME-DERIVATION redeemer read: the [tx;policy] channel is redeemer-blind, so `karda check` exits 1 with the located `KARD-E2821 line 82 ... unknown name `redeemer`` (the recorded-gap note's named refusal). The recorded gap stays a gap; nothing is fabricated.
+- MINT-SHAPE single-name census is stated as code (checks clean); the quantity leg has no name to key it by until the derivation lands. NAME-DERIVATION's payload projection to bytes and ONE-SHOT's per-input out_ref comparison ride unchecked behind the refusal (under anyValidator ctx`redeemer is readable with constrTag green, but the projection fails emission and the script info must be narrowed first). No weaker surrogate.
+
 ## cardalog
 
 - Whole policy inexpressible on the locked surface: minting-purpose narrowing (would-be minting_script/1) unattested — the purpose gate is not spelled; purpose preserved as metadata only (CLG-15, CLG-17 rung (b)).
