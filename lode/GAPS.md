@@ -1347,11 +1347,12 @@ diagnostics.
   Rationale: breaking surface retirement.
 - **LD-K3** — purpose-from-type endpoint; `purpose:` headers become
   migration cross-checks then retire. Rationale: breaking.
-- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda):**
+- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda)
+  — DONE, flipped lane 90 r19 (`1ed6543bc`):**
   the locked module form — not canonical-array — is the one forward
   surface (FAM-1; narrowing, constr-case, script-argument, vector and
-  canonical refuse with located `KARD-SURFACE-RETIRED` once the parity
-  gate flips — until then they keep compiling as on main);
+  canonical refuse with located `KARD-SURFACE-RETIRED`, no artifact;
+  they kept compiling as on main only until the flip);
   payment key hashes are typed `0x` + 56 hex literals, strings/symbols
   refused in key slots (FAM-2); the supported q/K subset is published
   with bounds and prefix `|` refused by name (LD-K1); purpose comes from
@@ -1529,6 +1530,23 @@ diagnostics.
   credential as credential `""` and summed it, so FC05-port with an
   empty-bytes datum beneficiary accepted a payment to ANY script
   address under ledger-context off — BASE and HEAD reject.
+  **Lane 90 r19 THE FLIP (2026-11-22, flip commit `1ed6543bc`,
+  `src/karda/surface.ml:2630` `retirement_enabled` false→true):**
+  parity held at r18 — every tracked non-`lode/` Karda source on the
+  locked surface (r2 + r18 rewrites, verdict-preserved; ADDENDUM 7
+  38/38 PASS; no twin missing) — so the older routes are retired:
+  narrowing, constr-case, script-argument, vector and canonical
+  refuse located `KARD-SURFACE-RETIRED` naming the retired shape and
+  the locked forward form, and never produce an artifact. Only
+  `lode/` review artifacts and
+  `test/karda/array_showcase_malformed.karda` (which pins the
+  refusal) remain on retired routes. LD-K2/LD-K3 DONE for Karda:
+  canonical-array is not the endpoint (locked module form is),
+  `purpose:` headers are refused (`KARD-E2801` on the locked route,
+  `KARD-SURFACE-RETIRED` naming the combinator off it). FAM-2 DONE:
+  payment key hashes are typed `0x` + 56 hex literals.
+  Docs commit `0eb98cdb9` (USAGE, `examples/karda/README.md`,
+  `docs/family-site/karda.html`).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in
