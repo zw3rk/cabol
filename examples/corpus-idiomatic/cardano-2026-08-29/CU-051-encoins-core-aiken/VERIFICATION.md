@@ -69,3 +69,7 @@ artifacts this wave).
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-051-karda): locked rewrite — anyValidator with the Minting purpose cast for the primary mint endpoint (R3 blocker retired; own policy id from the ScriptInfo). Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 146 ... unknown TxInfo view `tx`mint`` (was exit 1, `karda vector: empty`). The recorded gap stays a gap: cond0's whole-mint read has no locked spelling; the redeemer side (KRD-15(4)), crypto/hash primitives (KARD-E2905 class), Value algebra, and the spend endpoint's redeemers/ScriptPurpose needs stand behind it. No placeholder invented.
