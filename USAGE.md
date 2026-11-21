@@ -459,11 +459,10 @@ their `LIMITATIONS.md`.
   views and their positions"); every other position is a located
   check-time refusal on `check` and `compile` alike.
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
-  script-argument, vector, canonical: compile as on main while the
-  parity switch is OFF; they refuse (located
-  `KARD-SURFACE-RETIRED ...`, naming the retired shape and the locked
-  rewrite direction; no artifact is written) only after the parity
-  gate flips.
+  script-argument, vector, canonical are retired (lane 90 r19): they
+  refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
+  and the locked rewrite direction; no artifact is written). The
+  locked module form is Karda's one forward surface.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared

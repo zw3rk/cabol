@@ -3,13 +3,12 @@
 Array-language fixtures for the **Karda** frontend (`cabol.karda` /
 `src/karda/`). The **forward surface is the locked module form**
 (FAM-1): an `imports:` header, a policy lambda over checked values, the
-purpose combinator, and a `PlutusV3.exportValidator` entry. Until the
-parity gate flips, every other route — narrowing, constr-case,
-script-argument, vector, canonical — still compiles exactly as on main;
-the located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape
-and the locked rewrite direction is prepared behind the parity switch
-(`Surface.retirement_enabled` in `src/karda/surface.ml`, still `false`),
-and no route is retired yet.
+purpose combinator, and a `PlutusV3.exportValidator` entry. Every other
+route — narrowing, constr-case, script-argument, vector, canonical — is
+retired (lane 90 r19; `Surface.retirement_enabled` in
+`src/karda/surface.ml` is `true`): a retired source refuses with the
+located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape and
+the locked rewrite direction, and no artifact is written.
 
 ```karda
 / FC01 vesting claim — locked Karda module form.
@@ -96,16 +95,13 @@ backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 | `shared_paid_to.karda` | locked | paid-to fold |
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 
-Older routes keep compiling while the parity gate is OFF, so programs
-never rewritten to the locked surface (for example the
-corpus-idiomatic karda files) stay on their older routes and compile
-as on main. The FC00–FC07 family ports, the shared
-teaching fragments, the legacy vector translations, and the
-always-accept fixtures are locked rewrites (lane 90 r2 item 4,
-verdict-preserved). When the parity switch flips, `karda compile` on a
-retired source will exit non-zero with `KARD-SURFACE-RETIRED` and write
-no artifact; until then the refusal is pinned only by the retirement
-tests with the switch armed.
+Every tracked non-`lode/` Karda source is on the locked surface (lane
+90 r2 item 4 rewrites, lane 90 r18 corpus-idiomatic rewrites,
+verdict-preserved). The only remaining retired-route sources are
+`lode/` review artifacts and
+`test/karda/array_showcase_malformed.karda`, which pins the
+`KARD-SURFACE-RETIRED` refusal. `karda compile` on a retired source
+exits non-zero with `KARD-SURFACE-RETIRED` and writes no artifact.
 
 ## Legacy archive
 
