@@ -1937,6 +1937,18 @@ let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
+(* Lane 99 r10 (review r9 N1): the CONTRACT-with-no-VALIDATOR parse error
+   is a checked-lowering refusal, not a malformed-syntax refusal:
+   [compile]'s canonical arm reports it with the lowering triple
+   ([ABAS-LOWER] [ABAS-E2401] at the CONTRACT tail). The decided law is
+   that [check] reports compile's code, text and span, so both
+   subcommands' canonical parse-error arms share this home — the same
+   admission order [compile] uses, not a check-side special case. *)
+let canonical_parse_error_outcome (error : Syntax.error) =
+  match error with
+  | _ when missing_validator_parse_error error -> e2401_outcome ~span:error.span
+  | _ -> check_error_outcome error
+
 (* RT-A1: not-AdaBasic sources get their own verdict outcome, never the
    legacy-retire narrative. *)
 let not_adabasic_outcome ~filename source =
@@ -2026,10 +2038,10 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
              V3 WITH … END WITH)")
   | Canonical -> (
       match Syntax_parser.parse ~filename source with
-      | Error error when missing_validator_parse_error error ->
-          e2401_outcome ~span:error.span
       | Error error ->
-          exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
+          (* Lane 99 r10 (review r9 N1): the shared parse-error home, so
+             `check` and `compile` report the same triple. *)
+          canonical_parse_error_outcome error
       | Ok program -> (
           match
             Basic_check.check_with_filename_detailed ~filename program

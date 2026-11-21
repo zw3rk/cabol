@@ -154,7 +154,10 @@ let baseline_interfaces =
     (* Lane 99 r2 item 3: [check_subcommand_outcome] joins the interface
        (shared check/compile check-echo home). Additive only; digest
        re-pinned. *)
-    ("adabasic_canonical_cli.mli", "ca628a7883b70191063f50007f782e7a");
+    (* Lane 99 r10 (review r9 N1): [canonical_parse_error_outcome] joins
+       the interface (shared check/compile parse-error home). Additive
+       only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "c1dd14201659b838926bf2340be7f9bc");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;

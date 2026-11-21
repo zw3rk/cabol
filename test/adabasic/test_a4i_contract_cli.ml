@@ -873,6 +873,59 @@ let test_generic_check_policy_flag_parity _ =
       assert_bool "bogus check names the tool and class"
         (contains stderr "adabasic check: unknown check class \"bogus\""))
 
+(* Lane 99 r10 (review r9 N1): a CONTRACT with no VALIDATOR is refused by
+   `compile` with the lowering triple ([ABAS-LOWER] [ABAS-E2401] at the
+   CONTRACT tail, not the parser's [ABAS-E2101]). The decided law is that
+   `check` reports compile's code, text and span, so both subcommands pin
+   the exact triple here at default and -O1 (the PRAGMA row pins the
+   shifted 4:1 span). *)
+let r10_no_validator_source = "CONTRACT T\nTARGET PlutusV3\nEND CONTRACT\n"
+
+let r10_no_validator_pragma_source =
+  "CONTRACT T\nTARGET PlutusV3\nPRAGMA SUPPRESS LEDGER_CONTEXT_CHECK\nEND CONTRACT\n"
+
+let test_check_reports_compile_triple_no_validator _ =
+  List.iter
+    (fun (label, source_text, line) ->
+      let source = Filename.temp_file "adabasic-a4i-no-validator-" ".abas" in
+      let out = output () in
+      Fun.protect
+        ~finally:(fun () ->
+          cleanup out;
+          (try Sys.remove source with Sys_error _ -> ()))
+        (fun () ->
+          write source source_text;
+          let expected_diag =
+            Printf.sprintf
+              "%s:%d:1: error: [ABAS-LOWER] [ABAS-E2401] checked validator \
+               body has no supported AdaBasic lowering\n"
+              source line
+          in
+          let compile_status, compile_stdout, compile_stderr =
+            run [ "compile"; source; "-o"; out ]
+          in
+          assert_equal ~msg:(label ^ " compile status: " ^ compile_stderr) 1
+            compile_status;
+          assert_equal ~msg:(label ^ " compile stdout") "" compile_stdout;
+          assert_equal ~msg:(label ^ " compile stderr") expected_diag
+            compile_stderr;
+          let o1_status, o1_stdout, o1_stderr =
+            run [ "compile"; "-O"; "1"; source; "-o"; out ]
+          in
+          assert_equal ~msg:(label ^ " -O1 status: " ^ o1_stderr) 1 o1_status;
+          assert_equal ~msg:(label ^ " -O1 stdout") "" o1_stdout;
+          assert_equal ~msg:(label ^ " -O1 stderr") expected_diag o1_stderr;
+          let status, stdout, stderr = run [ "check"; source ] in
+          assert_equal ~msg:(label ^ " check status: " ^ stderr) 1 status;
+          assert_equal ~msg:(label ^ " check stdout") "" stdout;
+          assert_equal ~msg:(label ^ " check stderr")
+            (Printf.sprintf "fail: %s\n%s" source expected_diag)
+            stderr))
+    [
+      ("no-validator", r10_no_validator_source, 3);
+      ("no-validator-pragma", r10_no_validator_pragma_source, 4);
+    ]
+
 let test_parallel_check_and_eval _ =
   let check = check_args recovery_source "Cancel" ["--custodian-hex"; ff] in
   let eval =
@@ -919,6 +972,8 @@ let suite =
     "generic-check-policy-pragma-refusal"
     >:: test_generic_check_policy_pragma_refusal;
     "generic-check-policy-flag-parity" >:: test_generic_check_policy_flag_parity;
+    "check-reports-compile-triple-no-validator"
+    >:: test_check_reports_compile_triple_no_validator;
     "contract-compile-unchecked-refusal-is-located"
     >:: test_contract_compile_unchecked_refusal_is_located;
   ]

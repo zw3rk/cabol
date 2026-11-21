@@ -783,8 +783,13 @@ let cmd_check args ~family_diagnostic =
                   let checked =
                     match Syntax_parser.parse ~filename:path src with
                     | Error error ->
+                        (* Lane 99 r10 (review r9 N1): the shared
+                           parse-error home — the same admission order
+                           `compile` uses, so `check` reports compile's
+                           code, text and span. *)
                         Error
-                          (Adabasic_canonical_cli.check_error_outcome error)
+                          (Adabasic_canonical_cli
+                           .canonical_parse_error_outcome error)
                     | Ok program -> (
                         (* Lane 99 r2 item 3 (q2 multi): report check-detected
                            refusals exactly as `compile` reports them (the
