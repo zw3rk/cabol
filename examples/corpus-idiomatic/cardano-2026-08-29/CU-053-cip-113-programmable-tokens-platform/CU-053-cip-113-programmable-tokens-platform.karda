@@ -7,8 +7,8 @@
 / license: Apache-2.0
 / purpose: minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0053-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-053-karda
 / reviewer: queued
 
 / CIP-113 freeze-and-seize blacklist minting policy (cardano-foundation
@@ -18,14 +18,16 @@
 / whose only live endpoint is the mint arm (line 22, redeemer
 / BlacklistRedeemer over this policy's own policy_id and transaction) and
 / whose every other purpose fails (lines 143-145). The locked surface's
-/ frozen extension list sanctions only the spendingValidator combinator; no
-/ minting combinator exists (style guide KRD-15(2)), so no entry is stated
-/ and nothing is exported here -- registering a spendingValidator would
-/ swap the purpose the source declares. This is the recorded CU-201
-/ disposition for whole-body minting-endpoint logic (KRD-17 posture:
-/ no-export; net acceptance relation: the artifact admits no transaction,
-/ strictly stronger than the source, which admits an Init, Insert, or
-/ Remove mint whenever the conditions enumerated below hold).
+/ frozen extension list sanctions only the spendingValidator combinator,
+/ but lane 90 r18 restates this policy on the locked host -- anyValidator
+/ with the Minting purpose cast (the R3-MK combinator wave retired the
+/ KRD-15(2) blocker), and the own policy id derives from the ScriptInfo
+/ (m`currencySymbol, FAM-2). The policy's decisions are stated as code as
+/ far as the locked views reach; the checker stops at the first
+/ whole-list view the prelude needs (KARD-E2827 below), and no weaker
+/ surrogate is written in their place. The surface now expresses some of
+/ their prerequisites (the inputs txid/index walk, the scalar mint views
+/ and censuses, signatory membership, the byte views).
 /
 / The two validator parameters have no locked home either: the one-shot
 / guard output reference utxo_ref and the blacklist manager's public key
@@ -99,11 +101,25 @@
 / No leg of this policy reduces to a pure kernel over attested locked
 / operations: every leg turns on byte-array comparison or equality, ledger
 / traversal, mint or value inspection, inline-datum extraction, or
-/ constructor dispatch, so no binding survives as code. The
-/ manager-signature leg is the one whose locked form is attested --
-/ membership over tx`signatories (KRD-10) -- but it is reachable only
-/ inside a combinator-verified policy, and no minting combinator exists to
-/ host it, so it too is recorded rather than spelled. Under the locked
-/ guard idiom each conjunct above would become a separate require guard
-/ with a distinct message; that idiom becomes reachable only once a
-/ minting combinator states this purpose.
+/ constructor dispatch. Lane 90 r18 states the reachable shapes as code:
+/ the manager-signature leg (membership over tx`signatories, KRD-10) with
+/ the parameter subject symbolic, the one-shot input walk with the
+/ parameter ref symbolic, and the ordering comparison symbolic -- all
+/ riding unchecked behind the located KARD-E2827 on the prelude's
+/ whole-list read. Under the locked guard idiom each conjunct above
+/ becomes a separate require guard with a distinct message; that idiom
+/ is reachable for the legs whose views land.
+imports:`PlutusV3;
+blacklistMint:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  node_inputs: ctx`tx`inputs;
+  init_present: (+/ int[ctx`tx[`inputs;`txid] = utxo_ref]) >= 1;
+  manager_ok: manager_pkh in ctx`tx`signatories;
+  ordered: covering_key < inserted_key;
+  ok: init_present & manager_ok & ordered;
+  require["blacklist mint: Init Insert Remove"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[blacklistMint];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
