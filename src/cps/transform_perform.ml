@@ -9795,18 +9795,23 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
      built, which the post-resolution wrapper binds (silencing the
      validator downstream). The keep fires only where, without it,
      the merged tree would produce a wrong value, a crash, or an
-     unlocated error: the paste binds the name at its first located
-     read, and the name belongs to the nested region — either it is
-     a loop counter a nested performed paragraph reads (a paragraph
-     performed from a performed paragraph: the R15 shape r15b2,
-     n3-*, the f6 caseonly cell), or a nested paragraph writes and
-     reads it itself (the f6 undeclared-shared cell). A paste binder
-     whose reads stay in entry-performed paragraphs means the paste
-     itself threads the value to its own reads — the merged tree
-     produces the COBOL value (the kp / c7_f / c7_g / m10 / q1-c7_i
-     classes, 40 b0 cells) — so the keep stays silent. The span is
-     lane 69's recorded read span (R20-B3), so the keep and lane 69's
-     own validator report the same span (m09 at 18:21).
+     unlocated error. The keep fires in two shapes. (1) A loop
+     counter read outside its own loop statement (lane 69's recorded
+     uses, plumbing excluded): the value there is genuinely unbound
+     — the R15 shape (r15b2, n3-*, the f6 caseonly cell) and lane
+     69's thru/para-before-loop pins (c17, c26, c62). Loop-machinery
+     reads (header, increment) sit inside the loop statement and do
+     not count, so pure loop shapes (k07, the q1 TAV/TBV cells) stay
+     silent. (2) A nested performed paragraph (performed from a
+     performed paragraph) that the paste binds and that writes and
+     reads the name itself (the f6 undeclared-shared cell). A paste
+     binder whose reads stay in entry-performed paragraphs means the
+     paste itself threads the value to its own reads — the merged
+     tree produces the COBOL value (the kp / c7_f / c7_g / m10 /
+     q1-c7_i classes, 40 b0 cells, plus k09 whose nested read is
+     reached by the outer MOVE) — so the keep stays silent. The span
+     is lane 69's recorded read span (R20-B3), so the keep and lane
+     69's own validator report the same span (m09 at 18:21).
      Compiler-minted names ([Utils.fresh_var_locs]) are machinery,
      never a user read. Returns the name with its span. *)
   let keep_bound_unreached bound f r =
@@ -9959,31 +9964,40 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
           List.exists (fun a -> binds_name a v) args
       | _ -> false
     in
-    (* [v] is a loop counter: some paste binder carries lane 69's
-       loop-counter introduction for a case-matching spelling. *)
-    let is_loop_counter v =
-      let rec walk t =
-        match t with
-        | TLocated (_, t') -> walk t'
-        | (TLet (_, e, body) as node) ->
-            List.exists
-              (fun (n, q) ->
-                Transform_expr.same_ident n v
-                && Utils.cbl84_is_loop_counter_intro q)
-              (Utils.cbl84_binder_tagged node)
-            || walk e || walk body
-        | TLetCont (_, _, c, a) -> walk c || walk a
-        | TIf (c, th, el) -> walk c || walk th || walk el
-        | TApp (f_, args) ->
-            walk f_ || List.exists walk args
-        | TContApp (_, args) | TPrimApp (_, args, _) ->
-            List.exists walk args
-        | _ -> false
-      in
-      walk r
+    (* Lane 69's recorded tables for [v] (case-insensitive, plumbing
+       excluded): installs give (operand, statement) spans, uses give
+       (operand, statement) spans. *)
+    let table_spans tbl v =
+      List.filter_map
+        (fun (n, op, st, q) ->
+          if Transform_expr.same_ident n v
+             && not (Utils.cbl84_is_plumbing_seq q)
+          then Some (op, st)
+          else None)
+        !tbl
     in
-    let has_nested_reader v =
-      List.exists (fun e -> is_nested e.spec.pname && reads_name e v) funcs
+    (* Loop-counter introductions for [v]: the statement spans of its
+       installs registered as loop-counter intros. *)
+    let loop_stmts v =
+      List.filter_map
+        (fun (n, _op, st, q) ->
+          if Transform_expr.same_ident n v
+             && Utils.cbl84_is_loop_counter_intro q
+          then Some st
+          else None)
+        !Utils.cbl84_flow_installs
+    in
+    (* A loop-counter read outside its own loop statement: the value
+       there is genuinely unbound (the counter does not reach it).
+       Loop-machinery reads (header, increment) sit inside the loop
+       statement and do not count. *)
+    let loop_outside_use v =
+      match loop_stmts v with
+      | [] -> false
+      | loops ->
+          List.exists
+            (fun (_op, st) -> not (List.exists (fun ls -> ls = st) loops))
+            (table_spans Utils.cbl84_unbound_uses v)
     in
     let has_nested_writer_reader v =
       List.exists
@@ -10004,11 +10018,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
             else if
               lane69_records v && List.mem v free && not (List.mem v params)
             then "defer"
-            else if not (paste_binds_first_read v r false) then "nobind"
             else if
               not
-                ((is_loop_counter v && has_nested_reader v)
-                || has_nested_writer_reader v)
+                (loop_outside_use v
+                || (paste_binds_first_read v r false
+                   && has_nested_writer_reader v))
             then "nonested"
             else "FIRE"
           in
