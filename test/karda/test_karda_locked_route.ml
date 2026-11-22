@@ -2036,6 +2036,91 @@ let test_diag_near_txid_literal _ =
     (mint_diag_source
        ("n: ctx`tx[`inputs;`txid] = \"" ^ String.make 63 '1' ^ "\";"))
 
+(* ADDENDUM 10 (user decision 2026-11-23): the input-txid slot is a strict
+   key slot. Only a 64-hex literal (32 bytes) or a declared constant /
+   script parameter of txid type is accepted; any other quoted literal
+   refuses located KARD-E2823 with "got N characters" (64 non-hex keeps
+   the "does not decode" wording). *)
+let assert_txid_refusal_at ~label ~line ~expect src =
+  match compile_auto ~path:(label ^ ".karda") src with
+  | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code KARD-E2823 in: " ^ message)
+        (contains_sub ~sub:"KARD-E2823" message);
+      assert_bool
+        (label ^ ": expected located span at line " ^ string_of_int line
+         ^ " in: " ^ message)
+        (contains_sub ~sub:(Printf.sprintf "line %d," line) message);
+      assert_bool
+        (label ^ ": expected " ^ expect ^ " in: " ^ message)
+        (contains_sub ~sub:expect message)
+
+let txid_eq_source lit =
+  mint_diag_source ("n: ctx`tx[`inputs;`txid] = \"" ^ lit ^ "\";")
+
+let txid_eq_source_left lit =
+  mint_diag_source ("n: \"" ^ lit ^ "\" = ctx`tx[`inputs;`txid];")
+
+let test_diag_txid_width_table _ =
+  let cases =
+    [ ("empty", "", "got 0 characters");
+      ("len-1", "1", "got 1 characters");
+      ("abc123", "abc123", "got 6 characters");
+      ("len-31", String.make 31 '1', "got 31 characters");
+      ("len-32", String.make 32 '1', "got 32 characters");
+      ("len-62", String.make 62 '1', "got 62 characters");
+      ("len-63", String.make 63 '1', "got 63 characters");
+      ("len-65", String.make 65 '1', "got 65 characters");
+      ("len-66", String.make 66 '1', "got 66 characters");
+      ("len-128", String.make 128 '1', "got 128 characters");
+      ("nonhex-64", String.make 64 'z', "got a 64-character string that does not decode") ]
+  in
+  List.iter
+    (fun (name, lit, expect) ->
+      assert_txid_refusal_at ~label:("diag-txid-width-" ^ name) ~line:3
+        ~expect
+        (txid_eq_source lit);
+      assert_txid_refusal_at ~label:("diag-txid-width-left-" ^ name) ~line:3
+        ~expect
+        (txid_eq_source_left lit))
+    cases
+
+let test_diag_txid_const_and_param _ =
+  (* A short quoted literal through a declared constant is still a quoted
+     literal and refuses with its width. *)
+  let const_short =
+    String.concat "\n"
+      [ "imports:`PlutusV3;";
+        "p:{[ctx]";
+        "  authority_id: \"abc123\";";
+        "  n: ctx`tx[`inputs;`txid] = authority_id;";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  assert_txid_refusal_at ~label:"diag-txid-const-short" ~line:4
+    ~expect:"got 6 characters" const_short;
+  (* A script parameter carrying a short quoted literal refuses at the use
+     site with the same width diagnostic. *)
+  let param_short =
+    String.concat "\n"
+      [ "imports:`PlutusV3;";
+        "chk:{[c;t]";
+        "  n: c`tx[`inputs;`txid] = t;";
+        "  1b";
+        " };";
+        "p:{[ctx]";
+        "  r: chk[ctx; \"abc123\"];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  assert_txid_refusal_at ~label:"diag-txid-param-short" ~line:3
+    ~expect:"got 6 characters" param_short
+
 let test_diag_minting_narrow_non_view _ =
   assert_refusal_at ~label:"diag-minting-narrow-non-view" ~code:"KARD-E2903"
     ~line:3
@@ -4279,6 +4364,8 @@ let () =
              "where-lambda-arg" >:: test_diag_where_lambda_arg;
              "bad-txid-literal" >:: test_diag_bad_txid_literal;
              "near-txid-literal" >:: test_diag_near_txid_literal;
+             "txid-width-table" >:: test_diag_txid_width_table;
+             "txid-const-and-param" >:: test_diag_txid_const_and_param;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
