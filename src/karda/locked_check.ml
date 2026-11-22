@@ -708,12 +708,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          policies) and integers (input indexes, mint quantities); any
          other row pairing refuses here, before the like-units rule, so
          row lists never meet ordering comparisons or foreign widths. *)
-      (* The older route hex-decodes a 64-hex quoted authority txid
-         (decode_txid: exactly-64 decodes; hex-alphabet near-widths
-         refuse; anything else stays raw bytes). Mirror it for a
-         quoted-string scalar against the txid view (resolved through
-         names); every other scalar shape compares raw. Hoisted out of
-         the arms: both orders share one decode. *)
+      (* ADDENDUM 10 (user decision 2026-11-23): the input-txid slot is a
+         strict key slot. A quoted-string scalar against the txid view
+         (resolved through names) must be exactly 64 hex characters
+         decoding to 32 bytes; any other quoted width refuses. Declared
+         constants / script parameters of non-quoted type (TBytes,
+         TUnknown, ...) keep comparing as before — only quoted literals
+         are gated. Hoisted out of the arms: both orders share one
+         decode. *)
       let rec list_is_txid_view env = function
         | LInputsTxid -> true
         | LName n -> (
@@ -727,14 +729,6 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | LBytes raw, TString when list_is_txid_view env list_e ->
             let s = Bytes.to_string raw in
             let len = String.length s in
-            let is_hex =
-              len > 0
-              && String.for_all
-                   (function
-                     | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
-                     | _ -> false)
-                   s
-            in
             if len = 64 then
               (match Cabol_common.Hex.decode s with
               | Some b when Bytes.length b = 32 -> LBytes b
@@ -744,23 +738,21 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                        "quoted authority TxId must be exactly 64 \
                         hexadecimal characters (32 bytes), got a \
                         64-character string that does not decode"))
-            else if is_hex && len >= 62 && len <= 66 then
+            else
               refuse code_cmp_types span
                 (Printf.sprintf
                    "quoted authority TxId must be exactly 64 \
                     hexadecimal characters (32 bytes), got %d characters"
                    len)
-            else scalar_e
         | _ -> scalar_e
       in
       let elem_eq =
         match op, lty, rty with
         | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash) ->
-            (* The older route hex-decodes a 64-hex quoted authority txid
-               (decode_txid: exactly-64 decodes; hex-alphabet near-widths
-               refuse; anything else stays raw bytes). Mirror it for a
-               quoted-string scalar against the txid view (resolved through
-               names); every other scalar shape compares raw.
+            (* ADDENDUM 10: the txid slot is strict — a quoted-string
+               scalar against the txid view (resolved through names) must
+               be exactly 64 hex (32 bytes); any other quoted width
+               refuses. Non-quoted scalars compare as before.
                Lane 90 r10 F-A: a bare name denoting a where nest resolves
                to the nest (the emitter materializes no where binding, so
                the A2b inline path is the only sound lowering). *)
